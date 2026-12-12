@@ -237,7 +237,8 @@ Pins: a ragequit, a public deposit and an ASP root each queued on a `private` ch
 one without a sponsor policy; each with a wrong signature from a cheap-kind UA refused `BAD_SIGNATURE` with no work
 unit spent and no simulated call, the same entry correctly signed queued (the positive control); one with a wrong
 signature from an `mldsa65` UA refused `BAD_SIGNATURE` with one unit spent, and the same entry refused `QUOTA` with
-nothing simulated when no unit is left; an entry the announce does not list refused;
+nothing simulated when no unit is left; the same entry correctly signed by that `mldsa65` UA queued at exactly one
+unit, the simulated registry check and the intake simulation both on it; an entry the announce does not list refused;
 `intent_id` equal to the digest the token builds for the same fields (its pinned typehashes).
 
 <a id="PQP-0170"></a>**PQP-0170 — A `poolNoteOut` entry at door A arrives without a verdict: the node's proof check at

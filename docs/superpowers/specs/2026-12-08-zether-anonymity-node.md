@@ -197,8 +197,9 @@ follows unchanged.
 Pins: each of the four signed entries with a wrong `auth` on a cheap-kind UA refused `BAD_SIGNATURE` with no work unit
 spent and no simulated call, the same entry correctly signed queued (the positive control); one wrong `auth` on an
 `mldsa65` UA refused `BAD_SIGNATURE` with one unit spent, and the same entry refused `QUOTA` with nothing simulated when
-no unit is left; a public deposit, a ragequit and an ASP root queued on a `private` chain at fee 0 and refused on a
-`public` one without a sponsor policy.
+no unit is left; the same entry with a correct `auth` on that `mldsa65` UA queued with exactly one unit spent (the
+registry check and the intake simulation share it); a public deposit, a ragequit and an ASP root queued on a `private`
+chain at fee 0 and refused on a `public` one without a sponsor policy.
 
 ## 4. Reads and feed rows
 

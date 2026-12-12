@@ -786,7 +786,8 @@ one body, `op` the parent and `children` its dependants in chain order.
   intake, zero requests for a child before its parent's record is canonical, each child's request at a block holding
   that record, the three sent in order; the parent's proof changed: refused whole, zero rows; the link's proof
   changed: accepted, then `POOL_PAIR_REFUSED` by the op-14 check, zero parent sends). The verdict request it
-  needs is Part F's (Tasks 13, 15): the pin is written here and runs once Part F's client exists.
+  needs is Part F's (Tasks 13, 15): the pin is written here and marked ignored, its reason naming Task 15 Step 2,
+  where it runs.
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::`, `store::`).
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `group-inserted-partially`; `child-released-at-the-head`;
   `fee-deferred-parent-sent-first`; `group-cap-per-item-only`; `op14-check-without-a-budget-unit`.
@@ -875,8 +876,9 @@ over the statement the token's view returns (`422 POOL_NOT_ADMITTED: proof`, zer
 `202`), the simulation moved to the first lease after the verdict; the entry holds its `first_spend` claim from
 intake, so a withdraw waiting under `POOL_ROOT_STALE` for an association root keeps it until its bound (PQP-0170's
 stated limit). An entry carrying a verdict, and every entry on a `PRECOMPILE` token, keeps NODE-GW-0003's order. The
-first lease's verdict request is Part F's (Tasks 13, 15): this task builds the intake half; the pins that need a
-verdict run once Part F's client exists.
+first lease's verdict request is Part F's (Tasks 13, 15): this task builds the intake half; every pin of Step 1
+whose path reaches the first lease's verdict request or carries a verdict is written here and marked ignored, its
+reason naming Task 15 Step 2, where it runs; the intake pins run here.
 
 - [ ] **Step 1: Write the failing tests:** NODE-GW-0003's PQZ pins (a step 2 queued on a `private` chain and
   refused on a `public` one; a withdraw whose root left the window refused `POOL_ROOT_STALE` with zero queued, on a
@@ -887,7 +889,8 @@ verdict run once Part F's client exists.
   (a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
   one without a sponsor policy; each with a wrong signature from a cheap-kind UA `BAD_SIGNATURE` with no work unit
   spent and no simulated call, correctly signed queued as the control; `wrong_sig_on_mldsa65_ua_costs_one_unit`
-  (`BAD_SIGNATURE`, one unit spent); `wrong_sig_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated); an
+  (`BAD_SIGNATURE`, one unit spent); `wrong_sig_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated);
+  `correct_sig_on_mldsa65_ua_queued_at_one_unit` (queued, exactly one unit spent); an
   entry `fee0_entries` does not list refused; `intent_id` equal to the token's digest for the same fields);
   PQP-0170's pins (an `OFFCHAIN` withdraw with no verdict: `202`, one unit and zero simulations at intake, then one
   request signed by the lane key, the verdict, one simulation and the send, in that order, one proof verify in all
@@ -900,8 +903,9 @@ verdict run once Part F's client exists.
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `step2-on-public-taken-without-a-policy`;
   `linked-withdraw-alone-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `signed-entry-simulated-before-its-signature`,
-  `non-cheap-signature-check-takes-no-unit` and `client-intent-id-kept` (PQP-0169); `skips-the-intake-check`,
-  `simulates-before-the-verdict` and `checks-a-proof-carrying-a-verdict` (PQP-0170).
+  `non-cheap-signature-check-takes-no-unit` and `client-intent-id-kept` (PQP-0169); `skips-the-intake-check`
+  (PQP-0170). PQP-0170's `simulates-before-the-verdict` and `checks-a-proof-carrying-a-verdict` need the ignored
+  pins and run in Task 15 Step 6.
 - [ ] **Step 6: Commit** `pqz-pool node T11: the PQZ entries at door A (PQP-0131, PQP-0169, PQP-0170)`.
 
 ## Part F — verdicts (waits for the verifier-service round)
@@ -1000,10 +1004,15 @@ no usable verdict or attachment.
 - [ ] **Step 1: tests:** the rule's pins; `pool_note_out_request_signed_only_after_the_local_check`;
   `step2_verdict_never_renewed_by_the_node`; `rotation_to_an_unfit_quorum_waits_quorum_unfit_zero_requests`;
   `fit_checked_before_every_broadcast`.
-- [ ] **Steps 2–4:** red; implement; G-node (`pool::`).
-- [ ] **Step 5: Mutants** (`POOL_TASK=15`): `lane-signature-before-the-local-check`; `step2-renewed-by-the-node`;
-  `request-made-over-the-gas-fit`; `psid-of-the-token-not-of-the-entry`.
-- [ ] **Step 6: Commit** `pqz-pool node T15: verdict classes and the gas fit (NODE-JOB-0034)`.
+- [ ] **Step 2: The deferred PQP-0170 pins:** the pins Tasks 7 and 11 wrote and marked ignored (Task 7's
+  `offchain_group_without_verdicts_parent_checked_children_at_release`; Task 11's pins that reach the first lease's
+  verdict request or carry a verdict) lose their ignore mark and run red beside Step 1's tests. No pool test stays
+  ignored for Part F after this step.
+- [ ] **Steps 3–5:** red; implement; G-node (`pool::`, with the filters of those pins).
+- [ ] **Step 6: Mutants** (`POOL_TASK=15`): `lane-signature-before-the-local-check`; `step2-renewed-by-the-node`;
+  `request-made-over-the-gas-fit`; `psid-of-the-token-not-of-the-entry`; Task 11's `simulates-before-the-verdict`
+  and `checks-a-proof-carrying-a-verdict` (PQP-0170), each killed by a pin of Step 2 by name.
+- [ ] **Step 7: Commit** `pqz-pool node T15: verdict classes and the gas fit (NODE-JOB-0034)`.
 
 ### Task 16: The attachment route ([NODE-JOB-0035](../../node/job-api.md#NODE-JOB-0035), [NODE-JOB-0036](../../node/job-api.md#NODE-JOB-0036))
 
@@ -1179,7 +1188,7 @@ closes the round.
   beside {SH-6 → Task 4} once SH-3 is in; {SH-9, Task 19} and {SH-11, Task 21} beside Part E. Two tasks that edit
   `N/gateway.rs`, `N/submit.rs` or `N/store/sqlite.rs` do not run in parallel.
 - **On a `PRECOMPILE` token nothing of Part F is needed:** the round closes its `PRECOMPILE` runs first; the
-  `OFFCHAIN` steps of Tasks 9, 11, 21, 22 and 23 wait for Part F (ruling 14).
+  `OFFCHAIN` steps of Tasks 7, 9, 11, 21, 22 and 23 wait for Part F (ruling 14).
 - **One capped slot per work tree.** The whole node suite is CI's.
 - A task that finds a rule it cannot follow as stated stops and adds it to the open points; it does not choose.
   A task that needs a change in a contract, `ua-rs`, the SDK or the service stops likewise.
@@ -1283,6 +1292,6 @@ closes the round.
 | PQP-0136 | SH-11, 21 | |
 | PQP-0137 | 1 | the rows into `threat-model.md`; each control built by the task of its rule |
 | PQP-0169 | 1, 11, 20 | owner 2026-12-13 (open point 3, reading (b)) |
-| PQP-0170 | 1, 7, 11; Part F (13, 15) for the first lease's verdict request | controller call 2026-12-13 (round 2, P-3) |
+| PQP-0170 | 1, 7, 11; Part F (13, 15) for the first lease's verdict request; 15 Step 2 runs the pins 7 and 11 defer | controller call 2026-12-13 (round 2, P-3) |
 | §7 items 1 … 11 | 1; 2; SH-2, 3; SH-3, 5; SH-4, 6; 7, 8; 12 … 18; SH-1; SH-8, 9 … 11, SH-9, 19; SH-5, SH-11, 21; 22 | in the spec's order |
 | §8, PQP-0091's Change (L4) | 23 | the door renewal run against the node |

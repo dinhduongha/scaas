@@ -798,7 +798,8 @@ gateway a wallet chose: the same signed bytes at two gateways end as one landing
   signed entries with a wrong `auth` on a cheap-kind UA refused `BAD_SIGNATURE` with no work unit spent and no
   simulated call, the same entry correctly signed queued as the control;
   `wrong_auth_on_mldsa65_ua_costs_one_unit` (`BAD_SIGNATURE`, one unit spent);
-  `wrong_auth_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated));
+  `wrong_auth_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated);
+  `correct_auth_on_mldsa65_ua_queued_at_one_unit` (queued, exactly one unit spent));
   `fee0_signed_entry_taken_on_private_refused_on_public`; `exclusion_not_taken_at_the_door`;
   `same_public_deposit_at_two_nodes_one_lands_one_consumed`.
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
