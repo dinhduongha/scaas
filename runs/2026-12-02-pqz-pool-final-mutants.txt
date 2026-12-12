@@ -1,4 +1,9 @@
-# final mutants at commit 1653c9986 (name | outcome | test)
+# final mutants at commit d19291092 (name | outcome | test)
+fr-f1-spent-v-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
+fr-f1-change-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
+fr-f1-step-a-w-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
+fr-f1-ragequit-v-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
+fr-f1-beta-unchecked | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
 fr-c3-codec-net-again | killed | PATH=$HOME/.foundry/bin:$PATH BOUNDS_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-../../../scripts/capped} forge test --match-test test_codec_bound_is_gross
 fr-c2-hash-no-capacity | killed | PATH=$HOME/.foundry/bin:$PATH BOUNDS_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-../../../scripts/capped} forge test --match-test test_hash_equals_vectors
 fr-c2-ragequit-no-label | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_solidity_hashes_in_execution
@@ -6,4 +11,32 @@ fr-c2-no-assoc-leaf | killed | python3 -I pqz-core/nethermind/test_pool_ceilings
 fr-c4-price-unchecked | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_invalid_prices_refused
 fr-e1-duplicate-variant | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_variant_sets_unique_and_equal
 fr-e1-missing-length | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_variant_sets_unique_and_equal
-7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+fr-c1-valid-pooled | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Pool_row_price_is_the_dearest_groups_own_p99' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-c1-first-adversarial | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Pool_row_price_is_the_dearest_groups_own_p99' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-e2-label-trusted | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_group_is_the_wires' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-e2-control-any-answer | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_group_is_the_wires' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-c7-unknown-mode-in-path | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_group_is_the_wires' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-e1-shapes-unchecked | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~PoolCeilings_shapes_complete_and_unique' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-c5-selftest-from-pool | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Calibrate_selftest_price_and_default_group' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-e4-pool-by-default | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Calibrate_selftest_price_and_default_group' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+fr-c5-selftest-import | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+fr-b1-mismatch-panics | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_fault
+fr-b1-mismatch-panics-offchain | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/offchain/Cargo.toml --release --offline -j2 --features test-hooks --test pool_fault
+fr-a2-failure-rebuilt | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,pool-circuit-cache-on-demand,test-hooks --test pool_oom_cold
+fr-a1-no-shape-reserve | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,pool-circuit-cache-on-demand,test-hooks --test pool_oom_cold
+fr-a1-shape-reserve-one-build | killed elsewhere | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,pool-circuit-cache-on-demand,test-hooks --test pool_oom_cold
+fr-a1-lookup-first | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,pool-circuit-cache-on-demand,test-hooks --test pool_oom_cold
+fr-a4-sum-wraps | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_circuit_file
+fr-a4-index-truncated | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_circuit_file
+fr-e3-forms-kept | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_circuit_file
+fr-b2-unpinned-read | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,pool-circuit-cache-file,test-hooks --test pool_circuit_cache
+fr-a5-zero-smooth | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --lib fft::
+fr-a6-full-row-unrecorded | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_cs range_refuses_2_pow_32
+fr-b5-no-early-op13 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 pool::tests::merkle_hash_op_leaves_the_frame_decoder
+fr-b4-pool-from-file | killed | R=$PWD; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T/out" "$T/pqz-core/fuzz" "$T/pqz-core/params/sets" "$T/smartcontracts/vectors/pqz-pool/n2304-kmax4096"; ln -s "$R"/pqz-core/fuzz/* "$T/pqz-core/fuzz/"; ln -s "$R"/pqz-core/params/sets/* "$T/pqz-core/params/sets/"; for d in pqz fndsa ua; do ln -s "$R/smartcontracts/vectors/$d" "$T/smartcontracts/vectors/"; done; for f in "$R"/smartcontracts/vectors/pqz-pool/n2304-kmax4096/*; do [ "${f##*/}" = merkle-op.json ] || ln -s "$f" "$T/smartcontracts/vectors/pqz-pool/n2304-kmax4096/"; done; if PQZ_SET=n2304-kmax4096 python3 -I "$T/pqz-core/fuzz/seeds.py" "$T/out"; then echo "B-4: seeds written without merkle-op.json at a pool set"; exit 1; fi
+fr-d3-chain-script-unselected | killed | python3 -I .github/ci_changes.py
+fr-d5-float-price | killed | python3 -I pqz-core/nethermind/chain/check-provisional-ids.py --check
+fr-d5-null-is-absent | killed | python3 -I pqz-core/nethermind/chain/check-provisional-ids.py --check
+fr-f2-rho-unreduced | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2048-kmax1024,prove,test-hooks --test pool_circuit_cache
+fr-f3-forced-skipped | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_circuit_cache
+40 mutants, 39 killed, 1 survived (1 killed elsewhere), 0 not loaded
