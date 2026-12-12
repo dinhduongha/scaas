@@ -11,11 +11,11 @@ namespace Nethermind.Pqz;
 public static class SelfTest
 {
 #if PQZ_SET_N2048_KMAX1024
-    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "25baebe3f581adfe070842a87df94512e02802ba92aee2c9779fabb8a147ed14";
+    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "826516cb581c9fc1e3661395e6644790f64a96cf8a66444d7aefe645de5fac15";
 #elif PQZ_SET_N2304_KMAX4096
-    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "09f63d785d15a8d309be93bed8f2cb5343bb61dc07b6d473e0e284f2da741b2c";
+    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "a0ccab7955b38f3a648b89456663b4b154533c9f7f59552ef5443a93beeca04b";
 #elif PQZ_SET_N2560_KMAX16384
-    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "7e796d06ae58893b6ec8c7519593dd4550b888c4e8671c7e3a44c7e38a435979";
+    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "9112c1efccc1afa6dce9da085867aa5d3f9f9284aa72f3ea4a3f20971a2e3af8";
 #elif PQZ_SET_N2816_KMAX65536
     public const string Set = "n2816-kmax65536", ExpectedHash = "1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740", ExpectedLibrarySha256 = "b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88";
 #else
@@ -26,8 +26,12 @@ public static class SelfTest
     // the set's reviewed libpqz_ffi.so, the Dockerfile's `ffi` stage with --build-arg PQZ_SET=<set> (a reproducible
     // build: features pqzl-rust + set-<set>, no prove, no test-hooks). The plugin refuses to start with any other
     // library; build-image.sh reads the set's line and refuses an image whose freshly built library differs. A library
-    // change = a reviewed new value here. The values above: the pool Merkle hash tree with the gate cth/wasm-div fix
-    // (90c8d4cd1: verify_circuit's omega_n by fft::root, no 64-bit division; n2816-kmax65536, without PQZH, unchanged),
+    // change = a reviewed new value here. The values above: the pool Merkle hash tree with the lighter PQZH
+    // verifier (0ad4dbd7e: P1b, the constants pass on a values-free builder; P2, the interleaved eta powers and batch
+    // inversion; n2816-kmax65536, without PQZH, unchanged), built by ffi-hashes.sh from commit 116b93511's archive twice
+    // without the build cache, rustc 1.100.1, toolchain digest 11b2fb3f…, byte-identical
+    // (runs/2026-12-12-pins-pool-merkle-p1b-p2.txt); before them the pool Merkle hash tree with the gate
+    // cth/wasm-div fix (90c8d4cd1: verify_circuit's omega_n by fft::root, no 64-bit division; n2816-kmax65536, without PQZH, unchanged),
     // built by ffi-hashes.sh from commit d3aac8d0a's archive twice without the build cache, rustc 1.100.1, toolchain
     // digest 11b2fb3f…, byte-identical (runs/2026-12-09-pins-pool-merkle-cth-fix.txt); before them the pool Merkle hash
     // tree (op 13, op 15's merkle_kat, the
