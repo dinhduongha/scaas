@@ -66,7 +66,9 @@ rules are ARCH-POS-0014 and ARCH-POS-0022. This skill is the procedure; on any d
 
 ## Close a round
 
-1. **Adjudicate.** A fresh Fable agent checks every P0–P2 against the frozen tree; it did not write the reports it judges.
+1. **Adjudicate** (ARCH-POS-0037). One fresh agent, any model, that wrote neither the code nor the reports, writes one row
+   per P0–P2 (ruling, evidence `file:line`, fix) against the frozen tree; P3, wording-only and test-tooling findings go
+   straight to the fix list unverified. Reports are at most about one page.
 2. **Rule.** The owner rules on each finding.
 3. **Fix and re-audit.**
    - Fixes go on `main` through PRs; every check is red first, then its mutant.
