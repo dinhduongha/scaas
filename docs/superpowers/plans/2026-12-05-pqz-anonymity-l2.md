@@ -471,7 +471,9 @@ checks over the whole.
     `runtime_profile_production_chain_unused`: a profile with the right key for an unlisted chain whose id is outside
     the test list is not used, Solidity installed) and mutants (`dp-profile-any-genesis`,
     `dp-profile-overrides-listed`, `dp-profile-on-mainnet`); Task U5 applies the key rule and the listed-chain rule
-    in `script/pqz/e2e.py`, a test tool that deploys no production registry (FP-13).
+    in `script/pqz/e2e.py`, a test tool that deploys no production registry (FP-13). The sender
+    (`script/pq_verifiers.py`), which `deploy.sh evm` runs before `DeployBase`, reads the profile under the same three
+    conditions (re-review R2-1), built in Task U4 with its test and mutants.
 20. **Part U is a group of its own** (owner 2026-12-12: the Merkle plan's Part C joins this plan; controller call on the
     gates, ARCH-POS-0043). It ends after Task U5 with the group end's runs of "Gate recipes"; no task of it edits
     `src/pqz/`, so the other three sets run `others sensitive` and `others modules`. A task's own "the other sets" steps
@@ -1152,6 +1154,10 @@ creation moved after the five simulations), `smartcontracts/scripts/deploy.sh` (
   a creation goes out as the same signed bytes. A read no node completes, or one the majority option does not agree on,
   is that rule's read failure, named apart from `PQ_PROBE_FAILED`, nothing sent.
 - With `UA_GEN_BOOK` it does not run (Task U2).
+- **The run-time profile** (FP-9's "Test profiles", re-review R2-1): the sender reads it under `DeployBase`'s rule
+  (controller call 19): only when the chain id is on `_isTestChain`'s list (the sender's copy of the list equals it,
+  tested), `chain-uids.json` has no row for the `(chain id, block-zero hash)` read from the node, and the profile's key
+  equals that pair; otherwise `chain-uids.json` alone.
 
 - [ ] **Step 1: Write the failing tests** (a counting RPC stub over every send of `deploy.sh evm`'s step):
   `revert_refused_zero_sends` (one kind's simulation reverts, another's passes, the `0x0142` verifier still to create:
@@ -1160,7 +1166,12 @@ creation moved after the five simulations), `smartcontracts/scripts/deploy.sh` (
   `failover_mid_read_restarts` (node 1 fails after its first call: every call of the read on node 2, at the same pinned
   block); `majority_compares_at_one_block_hash`; `same_signed_bytes_to_every_node`; in `UADeploy.t.sol`,
   `sender_address_equals_deploybase` (per kind and installed cap, the sender's address against `DeployBase`'s
-  function; the means is the implementer's).
+  function; the means is the implementer's); `sender_runtime_profile_confined` (R2-1; a profile listing the five
+  addresses as active, each case on its own: keyed to another block-zero hash; keyed to a chain `chain-uids.json`
+  lists, content conflicting with the row; keyed to an unlisted chain id outside the list: no wrapper simulation and
+  no send; the control, the same content keyed to a test chain id, simulates and sends every creation);
+  `sender_test_chain_list_equals_deploybase` (the sender's list against `_isTestChain` over every listed id and each
+  range's edges and neighbours).
 - [ ] **Step 2: Run** `python3 -I smartcontracts/evm/script/test_pq_verifiers.py`. Expected red: the first new test
   (the step still sends `0x0142` first and probes on its own).
 - [ ] **Step 3: Implement**; the moves.
@@ -1170,7 +1181,8 @@ creation moved after the five simulations), `smartcontracts/scripts/deploy.sh` (
   `0x0142` verifier still to create (the machine's run): a fresh anvil started and stopped by the case's runner as
   `mldsa_on_local.sh` does (no anvil left, also after a failure), the stand-in at the candidate the run-time profile
   lists (keyed to that anvil) set by `anvil_setCode`, the deploy through `scripts/capped`, foreground, its log
-  git-ignored. `scripts/format.sh --check`. Expected: PASS.
+  git-ignored; and the same case on an anvil started with a chain id outside `_isTestChain`'s list (R2-1): zero wrapper
+  simulations and sends, the five kinds Solidity. `scripts/format.sh --check`. Expected: PASS.
 - [ ] **Step 5: Commit** `ua deploy: the PQ verify chain step only sends (fndsa-precompile FP-9, FP-13)`.
 - [ ] **Step 6: Mutants** (`POOL_TASK=U4`): `sd-send-before-all-simulated` killed by
   `revert_refused_zero_sends`; `sd-0142-first` (the `0x0142` creation before the simulations) killed by the same test;
@@ -1178,7 +1190,9 @@ creation moved after the five simulations), `smartcontracts/scripts/deploy.sh` (
   `sd-read-failure-as-probe` killed by `read_failure_not_probe_failed`; `sd-latest` (a read at `latest`) killed by
   `failover_mid_read_restarts`' pinned-block assertion; `sd-failover-partial` (the read continues on the next node)
   killed by the same test; `sd-address-drift` (the sender's overhead constant changed) killed by
-  `sender_address_equals_deploybase`.
+  `sender_address_equals_deploybase`; R2-1: `sd-profile-on-mainnet` (the test-chain condition dropped),
+  `sd-profile-overrides-listed` (the listed-chain condition dropped) and `sd-profile-any-genesis` (the key compared on
+  the chain id only), each killed by its case of `sender_runtime_profile_confined`.
 
 ### Task U5: The deploy sets, the matrix, the gas rows and the e2e runs
 
@@ -1212,7 +1226,8 @@ node.
   and block-zero hash, listing the five addresses with their activation. A reader uses it only when its key equals the
   chain id and block-zero hash read from the node and `chain-uids.json` has no row for that pair (L-2); otherwise the
   readers read `chain-uids.json` alone. `DeployBase`
-  takes it by Task U2's route (controller call 19); `script/pqz/e2e.py` applies the same key rule.
+  takes it by Task U2's route and the sender by Task U4's (controller call 19); `script/pqz/e2e.py` applies the same
+  key rule.
 - **The local e2e** (`copy.sh`, `chain/e2e.py`): the five kinds register and verify on the precompile path after the
   activating block; on the Solidity path with the listing left out; and in the opposite-mode run. On the precompile
   path, every `ua` and `typed` row of `verify.json` by `eth_call` on each deployed Falcon wrapper, answering the row's
@@ -2533,8 +2548,12 @@ Closes: PQP-0009's accounting paragraph.
   R-3: op 9 binds no key version, so the verifier's check holds at its pinned block only: step A's verdict signed,
   the recipient rotated to another version, step A landing with that verdict; step B at the old version
   `StaleKeyVersion`, the record unconsumed; step B at the new version with a verdict over the new key landing, the
-  record consumed once; the control: no rotation, step B at the first version landing; the verifier's refusal of
-  an invalid new key is VS-0018's pin, the verifier-service plan's); opening token: step 1's absent `O_t`, the payouts' `openingTo` /
+  record consumed once; a second case (re-review R2-2: in the first, step A's landing version is step B's), the
+  same up to step A's landing, then a rotation after it as in Task 15's `test_rotationBetweenSteps_reprovedLands`:
+  step B at step A's landing version `StaleKeyVersion`, the record unconsumed; step B at the newest version with a
+  verdict over that key landing, the record consumed once; the control:
+  no rotation, step B at the first version landing; the verifier's refusal of an invalid new key is VS-0018's pin,
+  the verifier-service plan's); opening token: step 1's absent `O_t`, the payouts' `openingTo` /
   `openingAuditor` and `openingsHash` at step B (`test_stepB_openingsHash_openingToken`) and the hidden
   ragequit; on the merged form (a `PRECOMPILE` token, no openings) the empty openings only; the blob's tail as
   CTR-PQZ-0040.
@@ -2546,7 +2565,7 @@ Closes: PQP-0009's accounting paragraph.
   `offchain-step1-compares-poolPsid` killed by `test_step1_offchain_ownId`; `offchain-merged-form-accepted` killed by
   `test_offchain_mergedEntry_refusedByForm`; Task 15's `stepB-keyversion-from-stepA` (step B requiring the
   version of step A's time, so a rotation has no remedy), run again on the `OFFCHAIN` token, killed by
-  `test_offchain_recipientRotatesBeforeStepALands`.
+  `test_offchain_recipientRotatesBeforeStepALands`'s rotation after step A lands (R2-2).
 - [ ] **Step 6: Commit** `pqz-pool L2 T24: OFFCHAIN and opening-token passes over every pool entry`.
 
 Closes: PQP-0060 and PQP-0061 per entry; the opening-token rows of PQP-0020, PQP-0027, PQP-0028, PQP-0030.

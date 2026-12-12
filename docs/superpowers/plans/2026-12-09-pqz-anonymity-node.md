@@ -887,8 +887,12 @@ reason naming Task 15 Step 2, where it runs; the intake pins run here.
   budget, the next withdraw `QUOTA` with no simulation); PQP-0131's pin (a queued withdraw under `POOL_ROOT_STALE`
   read with that reason; a `dead` one with `POOL_REPROVE`); `step1_twin_taken_on_the_signed_door`; PQP-0169's pins
   (a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
-  one without a sponsor policy; each with a wrong signature from a cheap-kind UA `BAD_SIGNATURE` with no work unit
-  spent and no simulated call, correctly signed queued as the control; `wrong_sig_on_mldsa65_ua_costs_one_unit`
+  one without a sponsor policy; a ragequit and a public deposit each with a wrong signature from a cheap-kind UA
+  `BAD_SIGNATURE` with no work unit spent and no simulated call, correctly signed passing the signature check and
+  refused `SIMULATION_REVERT` with that entry's first refusal (`UAPqzHolder`; `PoolNotDepositor()`), never queued;
+  the ASP root with an eligible `mldsa65` `aspUA` configured, its wrong signature made by another UA, and the
+  cheap-kind check of its digest a unit test of the signature check (re-review R2-3);
+  `wrong_sig_on_mldsa65_ua_costs_one_unit`
   (`BAD_SIGNATURE`, one unit spent); `wrong_sig_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated);
   `correct_sig_on_mldsa65_ua_queued_at_one_unit` (queued, exactly one unit spent); an
   entry `fee0_entries` does not list refused; `intent_id` equal to the token's digest for the same fields);

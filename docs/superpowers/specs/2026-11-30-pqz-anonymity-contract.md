@@ -89,12 +89,9 @@ whose precompile passes op 6 and answers op 15 with another word, e.g. `…00` b
 rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among them: it reverts `SelfTestFailed`
 whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 15 call is made. **The last
 case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
-activation has no pool for ever, with no error. The publish order of the pool release keeps that case out, and it is
-stated once, in [PWR-0016](2026-12-04-public-wraps.md#PWR-0016) of the public-wraps spec, by op 6's three answers: the
-precompile answers (the release only after the pool schedule is in force and the sink pointer stored); no precompile
-of this set, a call that succeeds with another answer (after the sink pointer alone, so `CUSTOM` on an `OFFCHAIN`
-token, PQP-0060, has a release: ARCH-POS-0018; review of 2026-12-13, S-7); no answer, a failed call (nothing
-published: a starved op 6 is not an absence, re-review R-2). Its tests are the plan's Task 27.
+activation has no pool for ever, with no error. The publish order of the pool release keeps that case out; it is
+stated once, by op 6's answers, in [PWR-0016](2026-12-04-public-wraps.md#PWR-0016) of the public-wraps spec (review
+of 2026-12-13, S-7; re-reviews R-2 and R2-4). Its tests are the plan's Task 27.
 **The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
 [PWR-0002](2026-12-04-public-wraps.md#PWR-0002)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
 it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a

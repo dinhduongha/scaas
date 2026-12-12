@@ -234,15 +234,17 @@ registered pool token door A takes these three entries as `call` jobs in `~gatew
   signer. A post whose id names a stored row answers `200` with that row's state and never replaces its body.
 
 Pins: a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
-one without a sponsor policy; each with a wrong signature from a cheap-kind UA refused `BAD_SIGNATURE` with no work
-unit spent and no simulated call, the same entry correctly signed by that UA passing the node's signature check and
-refused by the intake simulation, `SIMULATION_REVERT` with the refusal that entry reaches first (the contract spec's
-§6: the public deposit the holder refusal, `UAPqzHolder`; the ragequit `PoolNotDepositor()`, PQP-0030, since no
-deposit record names a cheap-kind depositor; the ASP root its signer's refusal, `aspUA` being a CTR-PQZ-0012 holder,
-PQP-0002, which a cheap-kind UA never is); the positive control of the
+one without a sponsor policy; a ragequit and a public deposit each with a wrong signature from a cheap-kind UA
+refused `BAD_SIGNATURE` with no work unit spent and no simulated call, the same entry correctly signed by that UA
+passing the node's signature check and refused by the intake simulation, `SIMULATION_REVERT` with the refusal that
+entry reaches first (the contract spec's §6: the public deposit the holder refusal, `UAPqzHolder`; the ragequit
+`PoolNotDepositor()`, PQP-0030, since no deposit record names a cheap-kind depositor); the positive control of the
 cheap check: a cheap kind holds no PQZ key, CTR-PQZ-0012, so no cheap-kind entry is ever queued; the queued control is
-the `mldsa65` row below; review of 2026-12-13, S-9 and its re-review); one with a wrong
-signature from an `mldsa65` UA refused `BAD_SIGNATURE` with one unit spent, and the same entry refused `QUOTA` with
+the `mldsa65` row below; review of 2026-12-13, S-9 and its re-review). The ASP root names no signer: its signer is the
+token's `aspUA`, which must be a CTR-PQZ-0012 holder (PQP-0002, PQP-0038), so no cheap-kind signature reaches its
+door (re-review R2-3); its rows below run with an eligible `mldsa65` `aspUA` configured, the wrong signature made by
+another UA, and the cheap-kind check of its digest is a unit test of the node's signature check. Each of the three with a
+wrong signature for an `mldsa65` signer refused `BAD_SIGNATURE` with one unit spent, and the same entry refused `QUOTA` with
 nothing simulated when no unit is left; the same entry correctly signed by that `mldsa65` UA queued at exactly one
 unit, the simulated registry check and the intake simulation both on it; an entry the announce does not list refused;
 `intent_id` equal to the digest the token builds for the same fields (its pinned typehashes).

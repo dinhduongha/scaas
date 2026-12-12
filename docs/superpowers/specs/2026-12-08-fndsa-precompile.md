@@ -396,13 +396,15 @@ codegen): `MLDSA_PRECOMPILE`, as built, for the three ML-DSA kinds and `FNDSA_PR
   that lists the five addresses with their activation, checks the precompile path with it, and checks the Solidity path
   on the same copy with the listing left out. forge's deploy harness supplies its profile from test code. **What keeps
   a test profile out of production** (the pool L2 re-review of 2026-12-13, R-4, after L-2): the entry points are one
-  code path (`deploy.sh evm` over `DeployBase`), so the line is the chain, not the script. `DeployBase` reads a
-  run-time profile only when all three hold: the chain id is on the fixed list of test and dev chains
-  (`DeployBase._isTestChain`, owner 2026-10-20: every other chain is a mainnet); `chain-uids.json` has no row for the
-  chain's `(chain id, block-zero hash)`; and the profile's key equals that pair. Otherwise it reads `chain-uids.json`
-  alone, so a production chain `chain-uids.json` does not list gets Solidity for every kind (the rule above), whatever
-  a profile keyed to its public identifiers says. Tests: a profile with the right key on a chain id outside the list,
-  unlisted, is not used and the five kinds install Solidity with no precompile address called; the control, the same
+  code path (`deploy.sh evm`: the sender, then `DeployBase`), so the line is the chain, not the script. `DeployBase`
+  and the sender each read a run-time profile only when all three hold: the chain id is on the fixed list of test and
+  dev chains (`DeployBase._isTestChain`, owner 2026-10-20: every other chain is a mainnet; the sender holds the same
+  list, a test compares the two); `chain-uids.json` has no row for the chain's `(chain id, block-zero hash)`; and the
+  profile's key equals that pair. Otherwise each reads `chain-uids.json` alone, so on a production chain
+  `chain-uids.json` does not list the sender simulates and sends nothing and every kind gets Solidity (the rule above),
+  whatever a profile keyed to its public identifiers says (re-review R2-1: the sender runs first). Tests, for each
+  reader: a profile with the right key on a chain id outside the list, unlisted, is not used (the five kinds install
+  Solidity with no precompile address called; the sender makes no simulation and no send); the control, the same
   profile content keyed to the local copy, is used.
 - The deploy JSON records, per kind, the verifier's address and its path (`precompile <address>`, else `cache` for
   ML-DSA, MD-15 unchanged, and `solidity` for Falcon), and the two flags (`mldsa_precompile`, as built, and
