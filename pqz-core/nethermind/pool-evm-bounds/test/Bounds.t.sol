@@ -445,13 +445,32 @@ contract BoundsTest is Test {
         }
     }
 
+    /// the larger hash of the two generator rows, less the meter's own cost (re-review Y-4)
     function _hashFig(uint256 m) internal returns (Fig memory f) {
         HashCost h = _hash(m);
+        uint256 mc = h.meter();
         for (uint256 k; k < 2; ++k) {
             (uint256 g,,) = h.hash(
                 _words8(m, string.concat(HASHES[k], ".capacity")), _words8(m, string.concat(HASHES[k], ".input"))
             );
-            if (g > f.measured) f = Fig(g, 0, 0, string.concat(M[m], " ", HASHES[k], "'s generator row"));
+            if (g - mc > f.measured) f = Fig(g - mc, 0, 0, string.concat(M[m], " ", HASHES[k], "'s generator row"));
+        }
+    }
+
+    /// a hash figure is its interval less the meter's own cost, as every other figure (re-review Y-4)
+    function test_hash_figure_less_meter() public {
+        for (uint256 m; m < 2; ++m) {
+            HashCost h = _hash(m);
+            uint256 raw;
+            for (uint256 k; k < 2; ++k) {
+                (uint256 g,,) = h.hash(
+                    _words8(m, string.concat(HASHES[k], ".capacity")), _words8(m, string.concat(HASHES[k], ".input"))
+                );
+                raw = _max(raw, g);
+            }
+            uint256 mc = h.meter();
+            assertGt(mc, 0, "the meter costs gas");
+            assertEq(_hashFig(m).measured, raw - mc, string.concat(M[m], ": the hash figure less the meter"));
         }
     }
 

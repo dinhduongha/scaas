@@ -13,6 +13,12 @@ import {PqzPoolPermP2 as P22304} from "sets/n2304-kmax4096/PqzPoolPermP2.sol";
 abstract contract HashCost {
     function _permute(uint256[16] memory s) internal pure virtual;
 
+    /// the meter's own cost (re-review Y-4: deducted from each hash figure, as BoundsTree's from its intervals)
+    function meter() external view returns (uint256 g) {
+        g = gasleft();
+        g -= gasleft();
+    }
+
     /// the digest as PQP-0008's two words, and the gas from before the state's allocation to after the packing; a word
     /// >= q is refused by the permutation. `m` holds the message, its missing words 0 (the length is in the capacity)
     function hash(uint256[8] calldata cap, uint256[8] calldata m)
