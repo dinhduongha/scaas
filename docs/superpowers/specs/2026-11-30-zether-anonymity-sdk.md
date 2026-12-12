@@ -208,13 +208,38 @@ rule caps a token fee, so the confirmation row that shows it (ZAP-0075) is the o
 executed event and no lane nonce of the user's, so its facts are its consumption read (as
 [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)'s: the nullifier or the record), made from the ordered pages the wallet
 already reads at a final block (ZAP-0056), never by a read keyed by the note: **landed** when the record the operation
-writes is there with its own values (a withdraw of either form: its nullifier in the `poolSpends` pages with kind 1 or
-3 and `leaves[changeIndex]` equal to the change leaf it proved; a ragequit: its nullifier with kind 2; a deposit: its
-label in the `poolDeposits` pages with the leaf it built; an ASP root: `aspSeq` at its `seq` with its root; a payment
-KEM version: CLI-SDK-0018's registry record); **consumed** when that record was written by another operation (under
-`CREATOR` the depositor's ragequit ahead of the payee's withdraw: the nullifier spent with kind 2, the payee shown its
-note revoked, never paid; a deposit's counter used by another build's label, ZAP-0059); **expired** when the entry's
-`validUntilBlock` is below a final block's number with the record absent. **No pool operation has a cancel**: an entry
+writes is there with the values of one of its attempts (ZAP-0059), which the result names: a withdraw of either form,
+its nullifier in the `poolSpends` pages with its kind (1 or 3), that attempt's `fee` and `leaves[changeIndex]` equal to
+the change leaf it proved, for kind 1 also its `amount`, for kind 3 also the credit record `R_w` holding its `Y_rcpt`
+and credit and `withdrawMemos[nf]` its `wMemo`, and with an in-pool transfer the delivery record of the change leaf
+equal to the one it sealed; a ragequit, its nullifier with kind 2 (the payout is the label's depositor's, fixed by the
+deposit record); a deposit, its label in the `poolDeposits` pages and `leaves[leafIndex]` of that record equal to the
+leaf it built; an ASP root, the ring slot of its `seq` in `poolAspRoots()` holding its root (the slot is there while
+`aspSeq − seq < 30`); a payment KEM version, CLI-SDK-0018's registry record. **What a public-amount record does not
+prove** (Codex L3L4 B-1): a kind-1 record holds neither the recipient nor the leg, and without an in-pool transfer the
+change leaf follows from the note, the amount and the fee alone (ZAP-0053's `ρ′`), so two withdraws of one note with
+one amount and fee to two recipients leave the same record. Only the note's seed proves either (the proof takes
+`ask`), so the other can only come from another device of that seed, or a restore of it. The SDK therefore reports a
+kind-1 withdraw without an in-pool transfer as landed with `payout: unproven`: the note was spent by a withdraw of
+this amount and fee, and the recipient and leg are this operation's unless another device of the seed spent the note;
+it never states more. A hidden-amount withdraw (its record names `Y_rcpt`) and a withdraw with an in-pool transfer
+(its delivery record is one build's) are landed with `payout: proven`. Decisive evidence for the plain kind-1 case
+(the `PoolWithdrawn` event, or a field in the record) is an open point for the owner, not taken here. **Consumed**
+when that record was written by another operation: under `CREATOR` the depositor's ragequit ahead of the payee's
+withdraw (the nullifier spent with kind 2, the payee shown its note revoked, never paid); a withdraw's nullifier with
+a kind, amount, fee, change leaf, credit record or delivery record of none of its attempts (another device of the
+seed); a deposit's label there with another leaf (another build at that counter: the label is the counter's,
+ZAP-0024, so it cannot tell two builds apart; Codex L3L4 B-6), or absent while the depositor's counter is past the
+build's (a hidden deposit: `sendCounter`, which any Zether transfer of the account also advances; a public one:
+`poolNonce(ua)`; both reads keyed by the wallet's own UA, ZAP-0056, as
+[NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s consumption reads); an ASP root whose `seq`'s ring slot holds
+another root. An ASP root whose slot has left the ring (`aspSeq − seq ≥ 30` at the wallet's next final read) is
+shown as **sequence passed**: its `seq` was taken, by this publication or by another of the same `aspUA` (the only
+signer), which state no longer tells apart (Codex L3L4 B-8, C-10); the `PoolAspRoot(root, seq)` event, where logs
+are served, decides it. **Expired** when the attempt's block bound is below a final block's number with the record
+absent: the entry's `validUntilBlock`, and for a hidden deposit the earlier of it and `t.validUntilBlock` (ZAP-0015
+checks both and the node uses the earlier, NODE-JOB-0030; Codex L3L4 B-7, C-9); an operation expires when each of its
+attempts has. **No pool operation has a cancel**: an entry
 handed to a relayer stays live until it lands, is consumed or expires, so the wallet shows it as live until then and
 never as cancelled. The relayed exclusion (`mtxZetherPoolExclude`) keeps CLI-SDK-0018's facts (the router's event and
 nonce).
@@ -264,7 +289,15 @@ off-chain request or of a hidden-amount withdraw (controller call 64 as restated
 payee's published request and key, a published request for token A refused when paying token B, a stored `kemPk`
 one byte off its `kemPkHash` refused (the matching record paid; owner 2026-12-02); a note shown as
 received only once its block is final (controller call 66); the terminal facts above (a `CREATOR` withdraw consumed by
-the depositor's ragequit shown revoked, never landed; a withdraw past its block bound shown expired, never cancelled);
+the depositor's ragequit shown revoked, never landed; a withdraw past its block bound shown expired, never cancelled;
+two devices of one seed withdrawing one note with one amount and fee to two recipients, one landing: neither reports
+the other's recipient as paid, both `payout: unproven`, and the same pair as hidden-amount withdraws to two `Y_rcpt`:
+one landed and proven, the other consumed (Codex L3L4 B-1); a deposit whose counter another build took, its label
+there with another leaf, and one whose `sendCounter` a plain transfer took, its label absent: both consumed, the
+build's own record landed as control (B-6); a hidden deposit whose `t.validUntilBlock` passes before the entry's
+bound, expired at the earlier one, in both orders and at equality (B-7, C-9); an ASP root of `seq` 12 read at `aspSeq`
+13 landed by its ring slot, another root in that slot consumed, the slot rotated out shown sequence passed (B-8,
+C-10));
 ZAP-0059's relayer failover (the first relayer refusing: a second build bound to the second relayer, both attempts shown
 live until one lands); ZAP-0060's re-prove rule (a `POOL_ROOT_STALE` while the own ring read still holds the root: no
 proof, the next relayer; the root gone: one re-prove).
