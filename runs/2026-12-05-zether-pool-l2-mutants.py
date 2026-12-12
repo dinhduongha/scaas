@@ -150,6 +150,19 @@ NOREC17 = SND17 + REQ17
 
 # Task 35: ZetherLib's inner fee as built
 T35 = "test/zether/ZetherFeeBeneficiary.t.sol"
+# Task 31 Step 0: the release form of the entry generators (zether-pool-vectors release <entry>)
+VEC = "clients/zether-prover/pool/src/bin/zether-pool-vectors.rs"
+
+
+def pool_test(sel):
+    return (
+        "cd clients/zether-prover/pool && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked "
+        f"--offline --release -j2 --features test-hooks {sel}"
+    )
+
+
+REL31_INT = pool_test("--test release release_entry_refuses_another_string")
+REL31_KEY = pool_test("--bin zether-pool-vectors release_rows_per_key")
 ZERO35 = "        if (ZetherTypes.UA.unwrap(beneficiary) == bytes32(0)) return 0;\n"
 FEE35 = "    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) private pure returns (uint256) {\n" + ZERO35
 
@@ -655,6 +668,41 @@ TASKS = {
         ("inv-live-notes-left-out", [(TINV, CONS27, CONS27.replace(" + liveAll,", ","))], forge(T27, "invariant_poolConserves"), "invariant_poolConserves"),
     ],
     # Task 35: the inner fee's beneficiary under an unshield's recipient rule (CTR-ZTH-0005's Change of 2026-12-08)
+    # Task 31: Step 0's release form of the entry generators; the deploy's two (Steps 1-4)
+    "31": [
+        (
+            "rel-entries-test-string",
+            [(VEC, "            srs: powers.srs().map_err(|e| format!(\"{e:?}\"))?,\n            label: \"release\",",
+              "            srs: Keys::test()?.srs,\n            label: \"release\",")],
+            REL31_INT,
+            "not its release key",
+        ),
+        (
+            "rel-transcript-unpinned",
+            [(VEC, "    if digest != setup::POOL_TRANSCRIPT_SHA256 {\n        return Err(format!(\"NOT_RELEASE",
+              "    if false {\n        return Err(format!(\"NOT_RELEASE")],
+            REL31_INT,
+            "a changed transcript accepted",
+        ),
+        (
+            "rel-keys-unchecked",
+            [(VEC, "    if on_disk != keys_file.as_bytes() {\n        return Err(\"MISMATCH keys-release.json\".into());",
+              "    if on_disk.is_empty() && false {\n        return Err(\"MISMATCH keys-release.json\".into());")],
+            REL31_INT,
+            "a changed key row accepted",
+        ),
+        (
+            "rel-first-key-only",
+            [
+                (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree",
+                 "            e.insert(k.pair(file.ids[0])?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut tree"),
+                (VEC, "            e.insert(k.pair(id)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut token",
+                 "            e.insert(k.pair(16)?);\n        }\n        let (pk, vk) = &keyset[&id];\n        let mut token"),
+            ],
+            REL31_KEY,
+            "withdraws key 4:",
+        ),
+    ],
     "35": [
         (
             "fee-beneficiary-zether-check-restored",

@@ -965,27 +965,8 @@ const NAMES: [&str; 12] = [
 /// verified when made. `keys-release.json` (written by `zether-pool-setup keys`) is the input: its rows must equal the
 /// keys made here and `keys::POOL_KEY_DIGESTS`. Writes or checks `proofs-release.json`.
 fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
-    let b = read_file(transcript, &transcript.display().to_string())?;
-    let digest: [u8; 32] = Sha256::digest(&b).into();
-    if digest != setup::POOL_TRANSCRIPT_SHA256 {
-        return Err(format!("NOT_RELEASE sha256 {}", hex::encode(digest)));
-    }
-    let (powers, _) = setup::powers_from_json(&b, "release").map_err(|e| format!("{e:?}"))?;
-    drop(b);
-    eprintln!("[vectors] release: transcript ok, making the 19 keys");
+    let (powers, digest, keys_file) = release_string(transcript, dir)?;
     let g = Gen::of(powers);
-    let rows = keys::keys(&g.powers).map_err(|e| format!("{e:?}"))?;
-    let keys_file = keys::rows_json(&rows, &g.powers) + "\n";
-    let on_disk = read_in(dir, "keys-release.json")?;
-    if on_disk != keys_file.as_bytes() {
-        return Err("MISMATCH keys-release.json".into());
-    }
-    for r in &rows {
-        if r.digest != keys::POOL_KEY_DIGESTS[r.circuit_id as usize] {
-            return Err(format!("MISMATCH POOL_KEY_DIGESTS[{}]", r.circuit_id));
-        }
-    }
-    eprintln!("[vectors] release: keys equal keys-release.json and POOL_KEY_DIGESTS; proving");
     let (mut proofs, _) = g.proof_rows();
     for p in &mut proofs {
         p["srs"] = json!("release");
@@ -1016,13 +997,103 @@ fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The release string, refused by name before any proof (`release` and every `release <entry>`, one code path; the
+/// Zether pool L2 plan's Task 31 Step 0): the transcript's sha256 is `POOL_TRANSCRIPT_SHA256` (`NOT_RELEASE`), the 19
+/// keys made from it equal `dir`'s `keys-release.json` (`MISMATCH keys-release.json`) and `keys::POOL_KEY_DIGESTS`.
+/// Returns the string, the transcript's sha256 and the key file's text.
+fn release_string(transcript: &Path, dir: &Path) -> Result<(Powers, [u8; 32], String), String> {
+    let b = read_file(transcript, &transcript.display().to_string())?;
+    let digest: [u8; 32] = Sha256::digest(&b).into();
+    if digest != setup::POOL_TRANSCRIPT_SHA256 {
+        return Err(format!("NOT_RELEASE sha256 {}", hex::encode(digest)));
+    }
+    let (powers, _) = setup::powers_from_json(&b, "release").map_err(|e| format!("{e:?}"))?;
+    drop(b);
+    eprintln!("[vectors] release: transcript ok, making the 19 keys");
+    let rows = keys::keys(&powers).map_err(|e| format!("{e:?}"))?;
+    let keys_file = keys::rows_json(&rows, &powers) + "\n";
+    let on_disk = read_in(dir, "keys-release.json")?;
+    if on_disk != keys_file.as_bytes() {
+        return Err("MISMATCH keys-release.json".into());
+    }
+    for r in &rows {
+        if r.digest != keys::POOL_KEY_DIGESTS[r.circuit_id as usize] {
+            return Err(format!("MISMATCH POOL_KEY_DIGESTS[{}]", r.circuit_id));
+        }
+    }
+    eprintln!("[vectors] release: keys equal keys-release.json and POOL_KEY_DIGESTS; proving");
+    Ok((powers, digest, keys_file))
+}
+
+/// The string an entry generator proves over: the test string (`"srs": "test-insecure"`, the committed entry files) or
+/// the release's (`"srs": "release"`, `release <entry>`, Task 31 Step 0). `verify` is the tests': a row proved under
+/// `srs` and checked under another string's verifying key.
+struct Keys {
+    srs: plonk::Srs,
+    label: &'static str,
+    verify: Option<plonk::Srs>,
+}
+
+impl Keys {
+    fn test() -> Result<Keys, String> {
+        let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
+            .srs()
+            .map_err(|e| format!("{e:?}"))?;
+        Ok(Keys {
+            srs,
+            label: SRS,
+            verify: None,
+        })
+    }
+
+    /// The release string, only from [`release_string`]'s checked powers.
+    fn release(powers: &Powers) -> Result<Keys, String> {
+        Ok(Keys {
+            srs: powers.srs().map_err(|e| format!("{e:?}"))?,
+            label: "release",
+            verify: None,
+        })
+    }
+
+    fn is_release(&self) -> bool {
+        self.label == "release"
+    }
+
+    /// Circuit `id`'s proving key and the verifying key its rows are checked under.
+    fn pair(&self, id: u8) -> Result<(ProvingKey, VerifyingKey), String> {
+        let (pk, vk, _) = keys::preprocess_id(&self.srs, id).map_err(|e| format!("{e:?}"))?;
+        let vk = match &self.verify {
+            Some(v) => keys::preprocess_id(v, id).map_err(|e| format!("{e:?}"))?.1,
+            None => vk,
+        };
+        Ok((pk, vk))
+    }
+
+    /// A release-form file's comment (the test form keeps the committed file's own).
+    fn comment(&self, cmd: &str, test_comment: &str) -> String {
+        if !self.is_release() {
+            return test_comment.into();
+        }
+        format!("Generated by zether-pool-vectors release {cmd}, do not edit. The rows of `{cmd}` (the same fixture form and generator as the test form) proved under the release keys: the keys made from the release's final transcript (srs/eip4844-2p15.json, POOL_TRANSCRIPT_SHA256), equal to keys-release.json and POOL_KEY_DIGESTS; each row's keyDigest is its key's. A fixture written from chain state into a directory made at run time; never a committed vector. UNAUDITED.")
+    }
+}
+
+/// A release-form row names the digest of the verifying key that checked it (Task 31 Step 0); a test-form row is as
+/// committed.
+fn mark(row: &mut Value, k: &Keys, vk: &VerifyingKey) {
+    if k.is_release() {
+        row["srs"] = json!(k.label);
+        row["keyDigest"] = json!(hx(&vk.digest().expect("a key's digest")));
+    }
+}
+
 /// zether-pool L2 Task 18 (the L2 plan's controller call 6, its call of 2026-12-09): the hidden deposit rows bound to the
 /// entry. Reads `entries-fixture.json` (the forge fixture: each row's chain words, token, label, leaf, `entryRef`, `p`,
 /// the witness value and the statement digest `D` the library's typed builder gave) and `entries-transfer.json`
 /// (zether-cli: zether-prover's transfer under the pool opTag over `D`, its opening `s`); makes each row's deposit proof,
 /// Σ link and opening PoK under key 18 (one seed per call, `ctxSource` "call"), every honest row verified and the forged
 /// one (`wv != v`, `cp_value_mismatch_deposit`) refused at "deposit 2 cCp" alone. Writes or checks `entries.json`.
-fn entries(check: bool, dir: &Path) -> Result<(), String> {
+fn entries(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
     let fix_b = read_in(dir, "entries-fixture.json")?;
     let xfer_b = read_in(dir, "entries-transfer.json")?;
     let fix: Value = serde_json::from_slice(&fix_b).map_err(|_| "MISMATCH entries-fixture.json")?;
@@ -1043,10 +1114,7 @@ fn entries(check: bool, dir: &Path) -> Result<(), String> {
         plonk::g1_from_bytes(&a).map_err(|e| format!("point at {at}: {e:?}"))
     };
     let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
-    let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
-        .srs()
-        .map_err(|e| format!("{e:?}"))?;
-    let (pk, vk, _) = keys::preprocess_id(&srs, 18).map_err(|e| format!("{e:?}"))?;
+    let (pk, vk) = k.pair(18)?;
     let fixed = fix["rows"].as_array().ok_or("rows")?;
     let proved = xfer["rows"].as_array().ok_or("rows")?;
     if fixed.len() != proved.len() {
@@ -1137,14 +1205,18 @@ fn entries(check: bool, dir: &Path) -> Result<(), String> {
         row["transferProof"] = x["proof"].clone();
         row["depositProof"] = row["proof"].take();
         row.as_object_mut().unwrap().remove("proof");
+        mark(&mut row, k, &vk);
         rows.push(row);
         eprintln!("[vectors] entries: {name}");
     }
-    let o = json!({
-        "comment": "Generated by zether-pool-vectors entries, do not edit. zether-pool L2 Task 18: the hidden deposit rows bound to the entry (the L2 plan's controller call 6): zether-prover's transfer under the pool opTag over the statement digest D (entries-transfer.json), the deposit proof, Σ link and opening PoK under key 18 of the test string (srs test-insecure). Test keys only. UNAUDITED.",
+    let mut o = json!({
+        "comment": k.comment("entries", "Generated by zether-pool-vectors entries, do not edit. zether-pool L2 Task 18: the hidden deposit rows bound to the entry (the L2 plan's controller call 6): zether-prover's transfer under the pool opTag over the statement digest D (entries-transfer.json), the deposit proof, Σ link and opening PoK under key 18 of the test string (srs test-insecure). Test keys only. UNAUDITED."),
         "inputs": {"entries-fixture.json": sha(&fix_b), "entries-transfer.json": sha(&xfer_b)},
         "rows": rows,
     });
+    if k.is_release() {
+        o["srs"] = json!(k.label);
+    }
     let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
     if check {
         if read_in(dir, "entries.json")? != text.as_bytes() {
@@ -1229,7 +1301,7 @@ const HIDDENS: WithdrawFile = WithdrawFile {
 /// its key (the test string, one seed per call) for the owner of `kat::withdraw_wit`'s keys (`ask`, `nk`, `d`), the note
 /// not passed on with the row's `ρ` (its leaf checked against the row's tree first). An honest row is verified by the
 /// reference verifier; a forged one must be refused by it (`refusedBy`). Writes or checks the file's rows.
-fn withdraws(check: bool, dir: &Path, file: &WithdrawFile) -> Result<(), String> {
+fn withdraws(check: bool, dir: &Path, file: &WithdrawFile, k: &Keys) -> Result<(), String> {
     let fix_b = read_in(dir, file.fixture)?;
     let fix: Value =
         serde_json::from_slice(&fix_b).map_err(|_| format!("MISMATCH {}", file.fixture))?;
@@ -1260,9 +1332,6 @@ fn withdraws(check: bool, dir: &Path, file: &WithdrawFile) -> Result<(), String>
             .map_err(|e| format!("{k}: {e:?}"))
     };
     let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
-    let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
-        .srs()
-        .map_err(|e| format!("{e:?}"))?;
     let mut keyset = BTreeMap::new();
     let (ask, nk, d) = (f(0xa5c), f(0x5eed), f(0xd1));
     let a = note::owner(note::ivk(note::ak(ask), nk), d);
@@ -1275,9 +1344,9 @@ fn withdraws(check: bool, dir: &Path, file: &WithdrawFile) -> Result<(), String>
             return Err(format!("{name}: circuit {id} is not one of {:?}", file.ids));
         }
         if let std::collections::btree_map::Entry::Vacant(e) = keyset.entry(id) {
-            e.insert(keys::preprocess_id(&srs, id).map_err(|x| format!("{x:?}"))?);
+            e.insert(k.pair(id)?);
         }
-        let (pk, vk, _) = &keyset[&id];
+        let (pk, vk) = &keyset[&id];
         let mut tree = Tree::new();
         let leaves = r["leaves"].as_array().ok_or("leaves")?;
         for l in leaves {
@@ -1407,14 +1476,18 @@ fn withdraws(check: bool, dir: &Path, file: &WithdrawFile) -> Result<(), String>
             row["forge"] = r["forge"].clone();
             row["refusedBy"] = json!(format!("{e:?}"));
         }
+        mark(&mut row, k, vk);
         rows.push(row);
         eprintln!("[vectors] {}: {name}", file.cmd);
     }
-    let o = json!({
-        "comment": file.comment,
+    let mut o = json!({
+        "comment": k.comment(file.cmd, file.comment),
         "inputs": {file.fixture: sha(&fix_b)},
         "rows": rows,
     });
+    if k.is_release() {
+        o["srs"] = json!(k.label);
+    }
     let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
     if check {
         if read_in(dir, file.out)? != text.as_bytes() {
@@ -1466,7 +1539,7 @@ const EXCL_RAGEQUITS: RagequitFile = RagequitFile {
     comment: "Generated by zether-pool-vectors exclude-ragequits, do not edit. zether-pool L2 Task 24: the CHAIN_DERIVED token's ragequit rows bound to the entry (the L2 plan's controller call 27): each row's proof under key 17 (CREATOR) of the test string (srs test-insecure) over the statement digest of the fixture's ragequit. Test keys only. UNAUDITED.",
 };
 
-fn ragequits(check: bool, dir: &Path, file: &RagequitFile) -> Result<(), String> {
+fn ragequits(check: bool, dir: &Path, file: &RagequitFile, k: &Keys) -> Result<(), String> {
     use zether_pool::circuit::ragequit::{RagequitPublic, RagequitWit};
     let fix_b = read_in(dir, file.fixture)?;
     let fix: Value =
@@ -1482,9 +1555,6 @@ fn ragequits(check: bool, dir: &Path, file: &RagequitFile) -> Result<(), String>
         zether_pool::poseidon::fr_from_be32(&b32(v, k)?).ok_or(format!("{k}: not below r"))
     };
     let num = |v: &Value, k: &str| v[k].as_u64().ok_or(format!("{k}: missing"));
-    let srs = Powers::test_insecure(16_384 + 3, 2, SRS_SEED)
-        .srs()
-        .map_err(|e| format!("{e:?}"))?;
     let mut keyset = BTreeMap::new();
     let (ask, nk, d) = (f(0xa5c), f(0x5eed), f(0xd1));
     let a = note::owner(note::ivk(note::ak(ask), nk), d);
@@ -1498,9 +1568,9 @@ fn ragequits(check: bool, dir: &Path, file: &RagequitFile) -> Result<(), String>
         }
         let creator = id == 17;
         if let std::collections::btree_map::Entry::Vacant(e) = keyset.entry(id) {
-            e.insert(keys::preprocess_id(&srs, id).map_err(|x| format!("{x:?}"))?);
+            e.insert(k.pair(id)?);
         }
-        let (pk, vk, _) = &keyset[&id];
+        let (pk, vk) = &keyset[&id];
         let mut token = [0u8; 20];
         token.copy_from_slice(
             &hex::decode(r["token"].as_str().ok_or("token")?.trim_start_matches("0x"))
@@ -1565,19 +1635,24 @@ fn ragequits(check: bool, dir: &Path, file: &RagequitFile) -> Result<(), String>
         if !plonk::verify(vk, &p.inputs(), &[], &proof) {
             return Err(format!("{name}: the proof does not verify"));
         }
-        rows.push(json!({
+        let mut row = json!({
             "name": name, "circuitId": id, "seed": seed, "srs": SRS, "ctxSource": "call",
             "token": r["token"].clone(), "label": fr(&label), "leafIndex": index, "amount": amount,
             "nullifier": fr(&nf), "validUntilBlock": vub, "leaf": fr(&p.leaf), "digest": hx(&digest),
             "ctx": fr(&p.ctx), "proof": hx(&proof.to_bytes()),
-        }));
+        });
+        mark(&mut row, k, vk);
+        rows.push(row);
         eprintln!("[vectors] {}: {name}", file.cmd);
     }
-    let o = json!({
-        "comment": file.comment,
+    let mut o = json!({
+        "comment": k.comment(file.cmd, file.comment),
         "inputs": {file.fixture: sha(&fix_b)},
         "rows": rows,
     });
+    if k.is_release() {
+        o["srs"] = json!(k.label);
+    }
     let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
     if check {
         if read_in(dir, file.out)? != text.as_bytes() {
@@ -1596,89 +1671,86 @@ fn ragequits(check: bool, dir: &Path, file: &RagequitFile) -> Result<(), String>
     Ok(())
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("release") {
-        let (check, rest) = match args.get(1).map(String::as_str) {
-            Some("--check") => (true, &args[2..]),
-            Some("write") => (false, &args[2..]),
-            _ => {
-                eprintln!(
-                    "usage: zether-pool-vectors release write|--check <transcript.json> [dir]"
-                );
-                std::process::exit(2);
-            }
-        };
-        let Some(t) = rest.first() else {
-            eprintln!("usage: zether-pool-vectors release write|--check <transcript.json> [dir]");
-            std::process::exit(2);
-        };
-        let dir = rest.get(1).map(PathBuf::from).unwrap_or_else(default_dir);
-        if let Err(e) = release(check, Path::new(t), &dir) {
-            println!("{e}");
-            std::process::exit(1);
-        }
-        return;
+/// The entry generators by subcommand, each run over the string `k` (`entries`, the five withdraw tables, the two
+/// ragequit tables); `None` for another word.
+fn entry_cmd(cmd: &str, check: bool, dir: &Path, k: &Keys) -> Option<Result<(), String>> {
+    if cmd == "entries" {
+        return Some(entries(check, dir, k));
     }
     if let Some(file) = [&RAGEQUITS, &EXCL_RAGEQUITS]
         .into_iter()
-        .find(|r| args.first().map(String::as_str) == Some(r.cmd))
+        .find(|r| r.cmd == cmd)
     {
-        let check = match args.get(1).map(String::as_str) {
-            Some("--check") => true,
-            Some("write") => false,
-            _ => {
-                eprintln!(
-                    "usage: zether-pool-vectors {} write|--check [dir]",
-                    file.cmd
-                );
-                std::process::exit(2);
-            }
-        };
-        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
-        if let Err(e) = ragequits(check, &dir, file) {
-            println!("{e}");
-            std::process::exit(1);
-        }
-        return;
+        return Some(ragequits(check, dir, file, k));
     }
-    if let Some(file) = [&WITHDRAWS, &LINKS, &HIDDENS, &ASPS, &EXCLUDES]
+    [&WITHDRAWS, &LINKS, &HIDDENS, &ASPS, &EXCLUDES]
         .into_iter()
-        .find(|w| args.first().map(String::as_str) == Some(w.cmd))
-    {
-        let check = match args.get(1).map(String::as_str) {
-            Some("--check") => true,
-            Some("write") => false,
-            _ => {
-                eprintln!(
-                    "usage: zether-pool-vectors {} write|--check [dir]",
-                    file.cmd
-                );
-                std::process::exit(2);
-            }
-        };
-        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
-        if let Err(e) = withdraws(check, &dir, file) {
-            println!("{e}");
-            std::process::exit(1);
-        }
-        return;
+        .find(|w| w.cmd == cmd)
+        .map(|file| withdraws(check, dir, file, k))
+}
+
+/// The entry subcommands, in `entry_cmd`'s order.
+const ENTRY_CMDS: [&str; 8] = [
+    "entries",
+    "ragequits",
+    "exclude-ragequits",
+    "withdraws",
+    "links",
+    "hiddens",
+    "asps",
+    "excludes",
+];
+
+fn usage(u: &str) -> ! {
+    eprintln!("usage: zether-pool-vectors {u}");
+    std::process::exit(2);
+}
+
+fn mode(a: Option<&String>, u: &str) -> bool {
+    match a.map(String::as_str) {
+        Some("--check") => true,
+        Some("write") => false,
+        _ => usage(u),
     }
-    if args.first().map(String::as_str) == Some("entries") {
-        let check = match args.get(1).map(String::as_str) {
-            Some("--check") => true,
-            Some("write") => false,
-            _ => {
-                eprintln!("usage: zether-pool-vectors entries write|--check [dir]");
-                std::process::exit(2);
-            }
-        };
-        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
-        if let Err(e) = entries(check, &dir) {
-            println!("{e}");
-            std::process::exit(1);
+}
+
+fn done(r: Result<(), String>) {
+    if let Err(e) = r {
+        println!("{e}");
+        std::process::exit(1);
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("release") {
+        // Task 31 Step 0: `release <entry> write|--check <transcript.json> <dir>`, an entry generator over the release
+        // string, after `release_string`'s checks; the fixture is read from and the rows written into `dir`
+        if let Some(cmd) = args.get(1).filter(|c| ENTRY_CMDS.contains(&c.as_str())) {
+            let u = format!("release {cmd} write|--check <transcript.json> <dir>");
+            let check = mode(args.get(2), &u);
+            let (Some(t), Some(dir)) = (args.get(3), args.get(4)) else {
+                usage(&u)
+            };
+            let dir = PathBuf::from(dir);
+            let r = release_string(Path::new(t), &dir).and_then(|(powers, _, _)| {
+                let k = Keys::release(&powers)?;
+                entry_cmd(cmd, check, &dir, &k).expect("an entry subcommand")
+            });
+            return done(r);
         }
-        return;
+        let u = "release write|--check <transcript.json> [dir] | release <entry> write|--check <transcript.json> <dir>";
+        let check = mode(args.get(1), u);
+        let Some(t) = args.get(2) else { usage(u) };
+        let dir = args.get(3).map(PathBuf::from).unwrap_or_else(default_dir);
+        return done(release(check, Path::new(t), &dir));
+    }
+    if let Some(cmd) = args.first().filter(|c| ENTRY_CMDS.contains(&c.as_str())) {
+        let check = mode(args.get(1), &format!("{cmd} write|--check [dir]"));
+        let dir = args.get(2).map(PathBuf::from).unwrap_or_else(default_dir);
+        let r = Keys::test()
+            .and_then(|k| entry_cmd(cmd, check, &dir, &k).expect("an entry subcommand"));
+        return done(r);
     }
     let (check, rest) = match args.first().map(String::as_str) {
         Some("--check") => (true, &args[1..]),
@@ -1763,5 +1835,168 @@ mod file_test {
         write_in(&t, "notes.json", b"y").unwrap();
         assert_eq!(read_in(&t, "notes.json").unwrap(), b"y");
         std::fs::remove_dir_all(&t).unwrap();
+    }
+}
+
+/// The Zether pool L2 plan's Task 31 Step 0: every entry generator's release form, per key. Each key's first honest
+/// fixture row (and a table's first forged row) is proved by its table's generator over the release string, in a fresh
+/// directory: verified under the release verifying key and marked with that key's digest; the same row proved under the
+/// test keys is refused by the release verifying key, and the release-form row by the test verifying key.
+#[cfg(all(test, unix))]
+mod release_entry_test {
+    use super::*;
+    use std::sync::OnceLock;
+
+    /// The release string, through `release_string`'s checks over the committed transcript and `keys-release.json`.
+    fn strings() -> &'static (plonk::Srs, plonk::Srs) {
+        static S: OnceLock<(plonk::Srs, plonk::Srs)> = OnceLock::new();
+        S.get_or_init(|| {
+            let t = default_dir().join("srs/eip4844-2p15.json");
+            let (powers, _, _) = release_string(&t, &default_dir()).expect("the release string");
+            (
+                Keys::test().unwrap().srs,
+                Keys::release(&powers).unwrap().srs,
+            )
+        })
+    }
+
+    fn keys(prove: &plonk::Srs, verify: Option<&plonk::Srs>, label: &'static str) -> Keys {
+        Keys {
+            srs: prove.clone(),
+            label,
+            verify: verify.cloned(),
+        }
+    }
+
+    fn fresh() -> PathBuf {
+        (0..)
+            .map(|i| {
+                std::env::temp_dir().join(format!("zether-pool-rel-{}-{i}", std::process::id()))
+            })
+            .find(|t| match std::fs::create_dir(t) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+                Err(e) => panic!("{e}"),
+            })
+            .unwrap()
+    }
+
+    /// The table of `cmd`: its fixture files, its output file.
+    fn table(cmd: &str) -> (Vec<&'static str>, &'static str) {
+        if cmd == "entries" {
+            return (
+                vec!["entries-fixture.json", "entries-transfer.json"],
+                "entries.json",
+            );
+        }
+        if let Some(r) = [&RAGEQUITS, &EXCL_RAGEQUITS]
+            .into_iter()
+            .find(|r| r.cmd == cmd)
+        {
+            return (vec![r.fixture], r.out);
+        }
+        let w = [&WITHDRAWS, &LINKS, &HIDDENS, &ASPS, &EXCLUDES]
+            .into_iter()
+            .find(|w| w.cmd == cmd)
+            .unwrap();
+        (vec![w.fixture], w.out)
+    }
+
+    fn forged(r: &Value) -> bool {
+        !r["forge"].is_null() || (r["wv"].is_u64() && r["wv"] != r["v"])
+    }
+
+    /// A directory holding `cmd`'s fixture cut to the row at the first index `pick` takes (the rows of every fixture
+    /// file of the table at that index).
+    fn one_row(cmd: &str, pick: impl Fn(&Value) -> bool) -> PathBuf {
+        let (files, _) = table(cmd);
+        let first: Value =
+            serde_json::from_slice(&read_in(&default_dir(), files[0]).unwrap()).unwrap();
+        let i = first["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(pick)
+            .unwrap_or_else(|| panic!("{cmd}: no such row"));
+        let t = fresh();
+        for f in files {
+            let mut v: Value =
+                serde_json::from_slice(&read_in(&default_dir(), f).unwrap()).unwrap();
+            let r = v["rows"][i].take();
+            v["rows"] = json!([r]);
+            std::fs::write(t.join(f), serde_json::to_vec(&v).unwrap()).unwrap();
+        }
+        t
+    }
+
+    fn rows_of(dir: &Path, cmd: &str) -> Vec<Value> {
+        let v: Value = serde_json::from_slice(&read_in(dir, table(cmd).1).unwrap()).unwrap();
+        assert_eq!(v["srs"], "release", "{cmd}: the file's string");
+        v["rows"].as_array().unwrap().clone()
+    }
+
+    /// Each of the ten keys an entry of the L2 plan proves under (18, 0, 4, 1, 8, 9, 2, 6, 16, 17), through each of
+    /// the eight tables.
+    #[test]
+    fn release_rows_per_key() {
+        let (test, rel) = strings();
+        let cases: [(&str, u8); 11] = [
+            ("entries", 18),
+            ("withdraws", 0),
+            ("withdraws", 4),
+            ("links", 1),
+            ("hiddens", 8),
+            ("hiddens", 9),
+            ("asps", 2),
+            ("excludes", 6),
+            ("ragequits", 16),
+            ("ragequits", 17),
+            ("exclude-ragequits", 17),
+        ];
+        for (cmd, id) in cases {
+            let of_key = |r: &Value| {
+                !forged(r) && (cmd == "entries" || r["circuitId"].as_u64() == Some(id as u64))
+            };
+            // the positive control: proved and verified under the release key, marked with its digest
+            let d = one_row(cmd, of_key);
+            entry_cmd(cmd, false, &d, &keys(rel, None, "release"))
+                .unwrap()
+                .unwrap_or_else(|e| panic!("{cmd} key {id}: the release row refused: {e}"));
+            let rows = rows_of(&d, cmd);
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["srs"], "release", "{cmd} key {id}");
+            assert_eq!(
+                rows[0]["keyDigest"],
+                hx(&keys::POOL_KEY_DIGESTS[id as usize]),
+                "{cmd} key {id}: not proved under the release key {id}"
+            );
+            // the test keys' row under the release verifying key, and the release row under the test one
+            for (p, v, what) in [(test, rel, "test-key row"), (rel, test, "release-key row")] {
+                let r = entry_cmd(cmd, false, &d, &keys(p, Some(v), "release")).unwrap();
+                assert!(
+                    r.is_err(),
+                    "{cmd} key {id}: a {what} accepted by the other string's key"
+                );
+            }
+            std::fs::remove_dir_all(&d).unwrap();
+        }
+    }
+
+    /// A forged row of each table that has one is refused under the release keys as in the test form.
+    #[test]
+    fn release_forged_rows_refused() {
+        let (_, rel) = strings();
+        for cmd in ["entries", "links", "hiddens"] {
+            let d = one_row(cmd, forged);
+            entry_cmd(cmd, false, &d, &keys(rel, None, "release"))
+                .unwrap()
+                .unwrap_or_else(|e| panic!("{cmd}: {e}"));
+            let r = &rows_of(&d, cmd)[0];
+            assert!(
+                r["refusedBy"].is_string() || r["refusedAt"].is_string(),
+                "{cmd}: the forged row carries no refusal: {r}"
+            );
+            std::fs::remove_dir_all(&d).unwrap();
+        }
     }
 }
