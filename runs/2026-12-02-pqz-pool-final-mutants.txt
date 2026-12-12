@@ -1,7 +1,9 @@
-# final mutants at commit 0c1c097e0 (name | outcome | test)
-fr-f1-spent-v-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
-fr-f1-change-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
-fr-f1-step-a-w-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
-fr-f1-ragequit-v-below-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
-fr-f1-beta-unchecked | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2048-kmax1024,test-hooks --test pool_fixture
-5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# final mutants at commit 1653c9986 (name | outcome | test)
+fr-c3-codec-net-again | killed | PATH=$HOME/.foundry/bin:$PATH BOUNDS_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-../../../scripts/capped} forge test --match-test test_codec_bound_is_gross
+fr-c2-hash-no-capacity | killed | PATH=$HOME/.foundry/bin:$PATH BOUNDS_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-../../../scripts/capped} forge test --match-test test_hash_equals_vectors
+fr-c2-ragequit-no-label | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_solidity_hashes_in_execution
+fr-c2-no-assoc-leaf | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_solidity_hashes_in_execution
+fr-c4-price-unchecked | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_invalid_prices_refused
+fr-e1-duplicate-variant | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_variant_sets_unique_and_equal
+fr-e1-missing-length | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_variant_sets_unique_and_equal
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

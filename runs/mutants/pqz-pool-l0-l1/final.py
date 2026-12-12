@@ -2,7 +2,7 @@
 """The mutants of the final L0 + L1 code review's fixes (Codex areas A-F, 2026-12-12), one group per finding; run with
 POOL_TASK=final runs/2026-12-02-pqz-pool-l0-l1-mutants.py run [name...]."""
 
-from _common import LIG
+from _common import LIG, run_tests
 
 REL = "pqz-core/pqzh/ligero/src/pool/rel.rs"
 # F-1 at the set whose q is smallest
@@ -10,6 +10,11 @@ F1 = LIG.replace("set-n2304-kmax4096", "set-n2048-kmax1024") + " --test pool_fix
 
 BT = "pqz-core/nethermind/pool-evm-bounds/test/Bounds.t.sol"
 HC = "pqz-core/nethermind/pool-evm-bounds/src/HashCost.sol"
+POOL = "pqz-core/nethermind/Calibrate/Pool.cs"
+CAL = "pqz-core/nethermind/Calibrate/Program.cs"
+ADD = "pqz-core/nethermind/chain/add-schedule.py"
+ROW, GROUP = "Pool_row_price_is_the_dearest_groups_own_p99", "MerkleHash_group_is_the_wires"
+SHAPES, SELF = "PoolCeilings_shapes_complete_and_unique", "Calibrate_selftest_price_and_default_group"
 PC = "pqz-core/nethermind/pool_ceilings.py"
 
 
@@ -146,5 +151,86 @@ MUTANTS = [
         [(PC, "            if k not in ml:\n                raise", "            if False:\n                raise")],
         ceilings("test_variant_sets_unique_and_equal"),
         "AssertionError",
+    ),
+    # C-1: the valid groups' samples priced together
+    (
+        "fr-c1-valid-pooled",
+        [
+            (
+                POOL,
+                "        double v = valid.Max(x => x.p99);",
+                "        double v = Cal.Pct(samples.Where(s => !s.Adversarial).SelectMany(s => s.Ms).ToList(), 0.99);",
+            )
+        ],
+        run_tests(ROW),
+        ROW,
+    ),
+    # C-1: the first adversarial group, not the dearest
+    (
+        "fr-c1-first-adversarial",
+        [(POOL, "OrderByDescending(x => x.p99).FirstOrDefault()", "FirstOrDefault()")],
+        run_tests(ROW),
+        ROW,
+    ),
+    # E-2: the label not compared with the wire
+    (
+        "fr-e2-label-trusted",
+        [
+            (
+                POOL,
+                "        if (label.Length != 3 || label[0] != modeLabel",
+                "        if (label.Length != 3 && label[0] != modeLabel",
+            )
+        ],
+        run_tests(GROUP),
+        GROUP,
+    ),
+    # E-2: a refusal expecting another answer taken
+    (
+        "fr-e2-control-any-answer",
+        [(POOL, "            if (expect != new string('0', 64)) throw", "            if (expect.Length != 64) throw")],
+        run_tests(GROUP),
+        GROUP,
+    ),
+    # C-7: an unknown mode counted as a PATH control
+    (
+        "fr-c7-unknown-mode-in-path",
+        [(POOL, "return matrix <= 1 && mode <= 1 ?", "return matrix <= 1 ?")],
+        run_tests(GROUP),
+        GROUP,
+    ),
+    # E-1: a shape given twice, another missing, taken
+    (
+        "fr-e1-shapes-unchecked",
+        [(POOL, "        if (twice.Length + missing.Length + unknown.Length > 0)", "        if (unknown.Length > 0)")],
+        run_tests(SHAPES),
+        SHAPES,
+    ),
+    # C-5: a pool row's gas as op 6's price
+    (
+        "fr-c5-selftest-from-pool",
+        [(CAL, 'Where(r => (int)r!["op"]! <= PqzSchedule.OpMulti)', 'Where(r => (int)r!["op"]! > 0)')],
+        run_tests(SELF),
+        SELF,
+    ),
+    # E-4: the pool group at every set by default
+    (
+        "fr-e4-pool-by-default",
+        [(CAL, "?? setHasPool;", "?? true;")],
+        run_tests(SELF),
+        SELF,
+    ),
+    # C-5: the old import of whatever the pass holds
+    (
+        "fr-c5-selftest-import",
+        [
+            (
+                ADD,
+                '        if low is None or cs.get("selftestGas") != low:',
+                '        low = cs.get("selftestGas", 1)\n        if False:',
+            )
+        ],
+        "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+        "a pool-only pass",
     ),
 ]

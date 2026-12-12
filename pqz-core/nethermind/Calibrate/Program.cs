@@ -75,6 +75,16 @@ static class Cal
         return null;
     }
 
+    /// <summary>Whether the pool group runs: with no --ops the set decides (a set without a pool has no row to price,
+    /// final review E-4); a selection naming op 13 runs it at any set, and <see cref="Pool.Run"/> refuses a set without
+    /// a pool.</summary>
+    internal static bool PoolGroup(HashSet<int>? ops, bool setHasPool) => ops?.Contains(PqzSchedule.OpPoolMerkleHash) ?? setHasPool;
+
+    /// <summary>D6: selftestGas is the smallest gas of the PQZ rows (ops 1 .. 7) timed; null where none was (a pool-only
+    /// pass): that output then has no selftestGas (final review C-5).</summary>
+    internal static long? SelftestGas(JsonArray rows) =>
+        rows.Where(r => (int)r!["op"]! <= PqzSchedule.OpMulti).Min(r => (long?)(long)r!["gas"]!);
+
     static void W(string s)
     {
         Console.WriteLine(s);
@@ -132,7 +142,7 @@ static class Cal
         string dataDir = Path.GetDirectoryName(Path.GetFullPath(corpusPath))!;
         string poolPath = Opt("--pool", Path.Combine(dataDir, "corpus-pool.jsonl")), ceilPath = Opt("--ceilings", Path.Combine(dataDir, "pool-ceilings.json"));
         // the pool group: the proof ops 8 .. 12 and 14, the Merkle hash 13 and the pool self-test 15 (complete: above)
-        bool poolOps = ops is null || ops.Contains(PqzSchedule.OpPoolMerkleHash);
+        bool poolOps = PoolGroup(ops, PqzSetIds.PoolIdMds != "");
         // fndsa-precompile FP-10, FP-13 (h): the Falcon and ML-DSA rows (a full run, every priced run, a --pq pass), each
         // answered once against its word before anything is timed or written: a wrong word (an all-zero backend, say)
         // ends the run with no schedule and no pass output
@@ -223,7 +233,6 @@ static class Cal
         W("");
         W("| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |");
         W("|---|---|---|---|---|---|---|---|---|---|---|---|");
-        long minGas = long.MaxValue;
         List<string> notes = [];
         foreach (var (k, id) in keys)
         {
@@ -264,7 +273,6 @@ static class Cal
             }
             double p99v = Pct(tv, 0.99), tRow = Math.Max(p99v, pAdv);
             long gas = GasOf(tRow, tEc);
-            minGas = Math.Min(minGas, gas);
             byte[] big = valid.MaxBy(x => x.Length)!;
             long direct = DirectTx(big, gas);
             long maxProof = id == "pqzl" ? 98_304 : 262_144;
@@ -302,9 +310,10 @@ static class Cal
             W($"poolSelftestGas = the smallest pool row = {poolSelf:N0} (controller call 39)");
         }
 
+        long? selftestGas = SelftestGas(rowsOut);
         W("");
         if (cold > 0) W($"OP_SELFTEST cold (first call in a fresh process, {coldMs.Count} processes): p50 {F(Pct(coldMs, 0.5))} ms, p99 {F(Pct(coldMs, 0.99))} ms ⇒ cold price would be {GasOf(Pct(coldMs, 0.99), tEc):N0} gas");
-        W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; selftestGas = the smallest row = {minGas:N0} (D6, R3)");
+        W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; {(selftestGas is { } sg ? $"selftestGas = the smallest row = {sg:N0} (D6, R3)" : "no PQZ row timed: no selftestGas written")}");
 
         // ML-DSA and Falcon (fndsa-precompile FP-10, FP-13 (h)): the PQ verify rows, every call checking its word; the pass
         // output for pq_price.py. The three ML-DSA keys of this one-schedule output are the rows' largest raw gas (the
@@ -331,11 +340,11 @@ static class Cal
         {
             ["timestamp"] = "0x0", // filled in by patch-chainspec.py / the runbook
             ["pqz"] = rowsOut,
-            ["selftestGas"] = minGas,
             ["mldsa44Gas"] = mlGas[0],
             ["mldsa65Gas"] = mlGas[1],
             ["mldsa87Gas"] = mlGas[2],
         };
+        if (selftestGas is { } sgas) sched0["selftestGas"] = sgas;
         if (poolSelf is { } ps) sched0["poolSelftestGas"] = ps;
         foreach (Pool.MerklePrice m in merkle) sched0[m.Field] = m.Gas; // PQP-0054: the four prices with the pool rows
         JsonObject engine = new() { ["schedules"] = new JsonArray(sched0) };

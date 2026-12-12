@@ -12,13 +12,13 @@ using Nethermind.Pqz;
 /// 1000·⌈6000·t_row / t_ecMul / 1000⌉), with the process' peak resident memory over the row's calls (VmHWM after a
 /// clear_refs reset; review U-2) and every shape of the row's key from <c>pool-ceilings.json</c> (controller call 14 as
 /// amended: one scheduled price per key, one disposition per shape). Valid inputs: every proved variant of the pool
-/// corpus sharing the row's (op, id, stmtLen), the dearest variant sharing it among them (plan: one row per key at the
-/// dearest variant sharing it); a row none of whose variants has its own proof is timed on its (op, id)'s dearest
+/// corpus sharing the row's (op, id, stmtLen), each variant timed apart with its own adversarial inputs, the row's price from
+/// the dearest group's own p99 (<see cref="SelectRow"/>); a row none of whose variants has its own proof is timed on its (op, id)'s dearest
 /// variant (item 12), an upper bound, marked "via dearest". Adversarial: one-bit proof flips of the valid inputs, the
 /// corpus' negative, forced and cheat rows of the key, and the statement's last word flipped. Op 13 (PQP-0054, the
 /// Merkle hash plan's Task 11): per mode and matrix the p99 of each valid shape through the plugin's call, the APPEND
 /// price the larger of its two shapes', the refusals timed apart as controls and never inside a valid p99 (controller
-/// call 4). Dry: each input answered once against its expected bytes, no clock.</summary>
+/// call 4); matrix, mode and shape are the input's own bytes and lengths, never its label's word. Dry: each input answered once against its expected bytes, no clock.</summary>
 static class Pool
 {
     sealed record In(string Kind, string Name, string Id, string Form, byte[] Input, string Expect, bool Dearest);
@@ -34,10 +34,67 @@ static class Pool
     /// p99 (reported apart) and the gas.</summary>
     internal sealed record MerklePrice(string Field, double P99Ms, string Shape, double ControlP99Ms, long Gas);
 
+    /// <summary>One sample list of a proof row for <see cref="SelectRow"/>: one variant's valid inputs, or one of its
+    /// adversarial groups.</summary>
+    internal sealed record RowSamples(string Name, bool Adversarial, List<double> Ms);
+
+    /// <summary>A row's times: the largest p50 and p99 of its valid groups, the largest p99 of its adversarial groups with
+    /// its name, and t_row, the larger p99.</summary>
+    internal sealed record RowTime(double P50Valid, double P99Valid, double P99Adversarial, string Worst, double TRow);
+
+    /// <summary>The time a key is priced at, no clock (final review C-1; PQP-0053): the largest p99 over its groups, each
+    /// group's over its own samples. A p99 over the variants' samples together can hide one variant's slow tail.</summary>
+    internal static RowTime SelectRow(IReadOnlyList<RowSamples> samples)
+    {
+        var p = samples.Select(s => (s.Name, s.Adversarial, p50: Cal.Pct(s.Ms, 0.5), p99: Cal.Pct(s.Ms, 0.99))).ToList();
+        var valid = p.Where(x => !x.Adversarial).ToList();
+        if (valid.Count == 0) throw new InvalidOperationException("a row without a valid group");
+        var adv = p.Where(x => x.Adversarial).OrderByDescending(x => x.p99).FirstOrDefault();
+        double v = valid.Max(x => x.p99);
+        return new RowTime(valid.Max(x => x.p50), v, adv.p99, adv.Name ?? "", Math.Max(v, adv.p99));
+    }
+
     static readonly byte[] One = [.. new byte[31], 1], Zero = new byte[32];
 
     static (int op, uint len, string id) Key(byte[] x) =>
         (x[0], (uint)(x[1] << 24 | x[2] << 16 | x[3] << 8 | x[4]), Convert.ToHexStringLower(x.AsSpan(37, 32)));
+
+    /// <summary>The variant's opTag, the statement's first word: the variants sharing a key differ in it.</summary>
+    static string OpTag(byte[] x) => Convert.ToHexStringLower(x.AsSpan(5, 32));
+
+    /// <summary>The group of an op 13 row from its wire bytes and lengths (final review E-2): (matrix, mode, shape); a
+    /// control's shape is "refusal", (-1, -1) where its matrix or mode byte names nothing. A label naming another group
+    /// is refused, and so is a control expecting anything but the zero word: either would price one operation's time as
+    /// another's. An APPEND's set bits are its length, which the op itself checks against the index.</summary>
+    internal static (int matrix, int mode, string shape) MerkleKey(string kind, string form, byte[] x, string expect)
+    {
+        Exception Bad(string why) => new InvalidOperationException($"op 13 {kind} \"{form}\": {why}");
+        if (x.Length < 3 || x[0] != PqzSchedule.OpPoolMerkleHash) throw Bad("not an op 13 input");
+        (int matrix, int mode) = (x[1], x[2]);
+        string[] label = form.Split(' ');
+        string shape, modeLabel = mode switch { 0 => "APPEND", 1 => "PATH", _ => "REFUSED" };
+        if (kind == "merkle-control")
+        {
+            if (expect != new string('0', 64)) throw Bad($"a refusal expects the zero word, not {expect}");
+            shape = "refusal";
+        }
+        else
+        {
+            shape = (mode, x.Length, expect.Length / 2) switch
+            {
+                (0, 2_144, 64) => "append-32",
+                (0, 2_080, 128) => "append-31",
+                (1, 2_144, 2_048) => "path",
+                _ => throw Bad($"mode {mode}, {x.Length} B in, {expect.Length / 2} B out: no calibrated shape"),
+            };
+            if (matrix > 1) throw Bad($"matrix {matrix}");
+        }
+        if (label.Length != 3 || label[0] != modeLabel || label[1] != shape || (matrix <= 1 && label[2] != MatrixName[matrix]))
+            throw Bad($"the input is {modeLabel} {shape} matrix {matrix}");
+        return matrix <= 1 && mode <= 1 ? (matrix, mode, shape) : (-1, -1, shape);
+    }
+
+    static readonly string[] ModeName = ["APPEND", "PATH"], MatrixName = ["mds", "p2"];
 
     static byte[] Want(string expect) => expect switch { "1" => One, "0" => Zero, _ => Convert.FromHexString(expect) };
 
@@ -74,6 +131,30 @@ static class Pool
             k => k["shapes"]!.AsArray().Select(x => x!.AsObject()).Select(x => new Shape((string)x["variant"]!, (string)x["shape"]!,
                 (string)x["kind"]!, (long?)x["figure"], (long)x["lengthCharge"]!, (string)x["status"]!, (long)x["calldata"]!, (long)x["floor"]!,
                 x["execution"] is JsonArray ex && ex.All(e => e!["gas"] is not null) ? ex.Sum(e => (long)e!["gas"]!) : null)).ToList());
+    }
+
+    /// <summary>The shapes a set must hold (final review E-1): every (variant, matrix) basic; a withdraw of the CREATOR
+    /// flag C as a pass too; a note-in as the stored-node association step too. A shape missing or doubled would leave
+    /// its key's other shapes in place and lose that one's ceiling.</summary>
+    internal static void CheckShapes(IEnumerable<Shape> shapes)
+    {
+        HashSet<string> want = [];
+        foreach (string mx in MatrixName)
+            foreach ((string rel, string flags) in new[] { ("NOTE-IN", "C"), ("WITHDRAW", "ACL"), ("WITHDRAW-COMMIT", "ACL"),
+                ("WITHDRAW-HIDDEN", "CU"), ("NOTE-OUT", "U"), ("RAGEQUIT-PUB", "C"), ("RAGEQUIT-HID", "CU"), ("LINK", "") })
+                for (int f = 0; f < 1 << flags.Length; f++)
+                {
+                    int Bit(char c) => flags.IndexOf(c) is var i and >= 0 ? f >> i & 1 : 0;
+                    string v = $"{rel} A{Bit('A')}C{Bit('C')}L{Bit('L')}U{Bit('U')} {mx}";
+                    want.Add(v + " basic");
+                    if (rel == "NOTE-IN") want.Add(v + " assoc-step-2");
+                    if (rel.StartsWith("WITHDRAW") && Bit('C') == 1) want.Add(v + " pass");
+                }
+        List<string> got = shapes.Select(x => $"{x.Variant} {x.Name}").ToList();
+        string[] twice = got.GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
+        string[] missing = want.Except(got).ToArray(), unknown = got.Except(want).ToArray();
+        if (twice.Length + missing.Length + unknown.Length > 0)
+            throw new InvalidOperationException($"pool-ceilings.json: twice [{string.Join(", ", twice)}], missing [{string.Join(", ", missing)}], unknown [{string.Join(", ", unknown)}]");
     }
 
     /// <summary>Task 30 Step 2 (PQP-0053), one scheduled price of a key against each of its shapes, by the shape's kind; the
@@ -136,6 +217,8 @@ static class Pool
         if (keys.Distinct().Count() != keys.Count || ceil.Count != keys.Count || keys.Any(k => !ceil.ContainsKey(k)))
             throw new InvalidOperationException($"the library's {keys.Count} pool rows are not pool-ceilings.json's {ceil.Count} keys at {SelfTest.Set}");
 
+        CheckShapes(ceil.Values.SelectMany(x => x));
+
         // a schedule holding the complete pool row set, poolSelftestGas and op 13's four prices (PQP-0051), so op 15
         // answers its digest and op 13 is priced
         JsonArray rows = new(keys.Select(k => (JsonNode)new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = 1 }).ToArray());
@@ -159,8 +242,7 @@ static class Pool
             if (src.Count == 0) throw new InvalidOperationException($"pool row op {k.op} {k.id} {k.len}: no valid input, own or dearest");
             string via = (own.Count > 0 ? "" : "via dearest ") + string.Join(" + ", src.Select(r => r.Form));
             List<byte[]> valid = src.Select(r => r.Input).ToList();
-            List<byte[]> negs = corpus.Where(r => r.Kind is "negative" or "forced" or "cheat" && r.Expect == "0" && Mine(r.Input) && r.Input.Length <= PqzNative.MaxInput)
-                .Select(r => r.Input).ToList();
+            List<In> negs = corpus.Where(r => r.Kind is "negative" or "forced" or "cheat" && r.Expect == "0" && Mine(r.Input) && r.Input.Length <= PqzNative.MaxInput).ToList();
             List<Shape> shapes = ceil[k];
             string id8 = k.id[..8];
             if (dry)
@@ -172,37 +254,38 @@ static class Pool
                 w($"| {k.op} | {id8} | {k.len} | {via} | {valid.Count} | {negs.Count} | {wrong} | {Cal.F(peak)} | {sh} |");
                 continue;
             }
-            List<double> tv = [];
-            double peakMiB = PeakMiB(() => tv = Cal.Time(valid, n, x => Is(x, One)));
-            List<byte[]> flips = [];
-            HashSet<string> seen = [];
-            while (flips.Count < n)
+            // each variant of the key apart (one opTag each), and each of its adversarial groups apart
+            List<RowSamples> rs = [];
+            void Adv(string name, List<byte[]> inputs) => rs.Add(new($"{name} ({inputs.Count})", true, Cal.Time(inputs, n, x => Is(x, Zero))));
+            double peakMiB = PeakMiB(() =>
             {
-                byte[] x = (byte[])valid[rng.Next(valid.Count)].Clone();
-                int stmtEnd = 5 + (int)Key(x).len;
-                x[stmtEnd + rng.Next(x.Length - stmtEnd)] ^= (byte)(1 << rng.Next(8));
-                if (seen.Add(Convert.ToHexString(Keccak.Compute(x).Bytes))) flips.Add(x);
+                foreach (In r in src) rs.Add(new(r.Form, false, Cal.Time([r.Input], n, x => Is(x, One))));
+            });
+            foreach (In r in src)
+            {
+                int stmtEnd = 5 + (int)Key(r.Input).len;
+                List<byte[]> flips = [];
+                HashSet<string> seen = [];
+                while (flips.Count < n)
+                {
+                    byte[] x = (byte[])r.Input.Clone();
+                    x[stmtEnd + rng.Next(x.Length - stmtEnd)] ^= (byte)(1 << rng.Next(8));
+                    if (seen.Add(Convert.ToHexString(Keccak.Compute(x).Bytes))) flips.Add(x);
+                }
+                Adv($"{r.Form}: proof bit flips", flips);
+                byte[] last = (byte[])r.Input.Clone();
+                last[stmtEnd - 1] ^= 1;
+                Adv($"{r.Form}: stmt last word", [last]);
             }
-            List<byte[]> lastWord = valid.Select(b =>
-            {
-                byte[] x = (byte[])b.Clone();
-                x[5 + (int)Key(x).len - 1] ^= 1;
-                return x;
-            }).ToList();
-            double pAdv = 0;
-            string worst = "";
-            foreach (var (name, inputs) in new[] { ("proof bit flips", flips), ("pool negatives", negs), ("stmt last word", lastWord) }.Where(t => t.Item2.Count > 0))
-            {
-                double p = Cal.Pct(Cal.Time(inputs, n, x => Is(x, Zero)), 0.99);
-                if (p > pAdv) { pAdv = p; worst = $"{name} ({inputs.Count})"; }
-            }
-            double p99v = Cal.Pct(tv, 0.99), tRow = Math.Max(p99v, pAdv);
-            long gas = Cal.GasOf(tRow, tEc);
+            foreach (var g in negs.GroupBy(r => OpTag(r.Input)))
+                Adv($"{g.First().Form}: pool negatives", g.Select(r => r.Input).ToList());
+            RowTime t = SelectRow(rs);
+            long gas = Cal.GasOf(t.TRow, tEc);
             minGas = Math.Min(minGas ?? long.MaxValue, gas);
             List<string> disp = Dispositions(gas, shapes);
             foreach (string d in disp.Where(d => !d.Contains(": ok: ")))
                 notes.Add($"pool op {k.op} {id8} {k.len} (gas {gas:N0}): {d}");
-            w($"| {k.op} | {id8} | {k.len} | {via} | {valid.Count} | {Cal.F(Cal.Pct(tv, 0.5))} | {Cal.F(p99v)} | {Cal.F(pAdv)} | {worst} | {Cal.F(tRow)} | {gas:N0} | {Cal.F(peakMiB)} | {string.Join("; ", disp)} |");
+            w($"| {k.op} | {id8} | {k.len} | {via} | {valid.Count} | {Cal.F(t.P50Valid)} | {Cal.F(t.P99Valid)} | {Cal.F(t.P99Adversarial)} | {t.Worst} | {Cal.F(t.TRow)} | {gas:N0} | {Cal.F(peakMiB)} | {string.Join("; ", disp)} |");
             rowsOut.Add(new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = gas });
         }
         // the shapes the controller queued for the owner, recorded whatever the prices (calls of 2026-12-07)
@@ -210,10 +293,10 @@ static class Pool
             foreach (Shape x in shapes.Where(x => x.Kind == "over-cap"))
                 w($"over-cap, to owner (ARCH-POS-0018): op {k.op} {k.id[..8]} {k.len} ({x.Variant} {x.Name})");
 
-        // op 13 (PQP-0054): per mode and matrix its valid shapes and its controls
-        var merkleIn = corpus.Where(r => r.Kind is "merkle" or "merkle-control").ToList();
-        static (int matrix, int mode, string shape) MKey(In r) => (r.Form.EndsWith(" p2") ? 1 : 0, r.Form.StartsWith("PATH ") ? 1 : 0, r.Form.Split(' ')[1]);
-        string[] modeName = ["APPEND", "PATH"], matrixName = ["mds", "p2"];
+        // op 13 (PQP-0054): per mode and matrix its valid shapes and its controls, then the controls whose selector names
+        // neither (final review C-7), each row in one group
+        var merkleIn = corpus.Where(r => r.Kind is "merkle" or "merkle-control").Select(r => (r.Kind, r.Input, r.Expect, key: MerkleKey(r.Kind, r.Form, r.Input, r.Expect))).ToList();
+        int grouped = 0;
         w("");
         w(dry ? "| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |" : "| op 13 | mode | matrix | p99 by shape (ms) | p99 controls (ms) | price p99 ms | gas |");
         w(dry ? "|---|---|---|---|---|---|" : "|---|---|---|---|---|---|---|");
@@ -222,18 +305,19 @@ static class Pool
         for (int mode = 0; mode <= 1; mode++)
             for (int matrix = 0; matrix <= 1; matrix++)
             {
-                var mine = merkleIn.Where(r => r.Form.Split(' ')[0] == modeName[mode] && MKey(r).matrix == matrix).ToList();
-                var validBy = mine.Where(r => r.Kind == "merkle").GroupBy(r => MKey(r).shape).OrderBy(g => g.Key).ToList();
+                var mine = merkleIn.Where(r => (r.key.matrix, r.key.mode) == (matrix, mode)).ToList();
+                var validBy = mine.Where(r => r.Kind == "merkle").GroupBy(r => r.key.shape).OrderBy(g => g.Key).ToList();
+                grouped += mine.Count;
                 var ctl = mine.Where(r => r.Kind == "merkle-control").ToList();
                 string[] want = mode == 0 ? ["append-31", "append-32"] : ["path"];
                 if (!validBy.Select(g => g.Key).SequenceEqual(want) || ctl.Count == 0)
-                    throw new InvalidOperationException($"op 13 {modeName[mode]} {matrixName[matrix]}: valid shapes [{string.Join(", ", validBy.Select(g => g.Key))}], controls {ctl.Count}");
+                    throw new InvalidOperationException($"op 13 {ModeName[mode]} {MatrixName[matrix]}: valid shapes [{string.Join(", ", validBy.Select(g => g.Key))}], controls {ctl.Count}");
                 cases++;
                 if (dry)
                 {
                     int wrong = mine.Count(r => !Is(r.Input, Want(r.Expect)));
                     bad += wrong;
-                    w($"| 13 | {modeName[mode]} | {matrixName[matrix]} | {string.Join(", ", validBy.Select(g => $"{g.Key} {g.Count()} ({g.First().Input.Length:N0} B in, {g.First().Expect.Length / 2:N0} B out)"))} | {ctl.Count} | {wrong} |");
+                    w($"| 13 | {ModeName[mode]} | {MatrixName[matrix]} | {string.Join(", ", validBy.Select(g => $"{g.Key} {g.Count()} ({g.First().Input.Length:N0} B in, {g.First().Expect.Length / 2:N0} B out)"))} | {ctl.Count} | {wrong} |");
                     continue;
                 }
                 foreach (var g in validBy)
@@ -243,14 +327,27 @@ static class Pool
                 }
                 samples.Add(new MerkleSamples(matrix, mode, "refusal", true, Cal.Time(ctl.Select(r => r.Input).ToList(), n, x => Is(x, Zero))));
             }
-        if (!dry)
+        var none = merkleIn.Where(r => r.key.matrix < 0).ToList();
+        if (grouped + none.Count != merkleIn.Count || none.Count == 0)
+            throw new InvalidOperationException($"op 13: {grouped} inputs in the four cases and {none.Count} of an unknown selector, of {merkleIn.Count}");
+        if (dry)
+        {
+            int wrong = none.Count(r => !Is(r.Input, Zero));
+            bad += wrong;
+            w($"| 13 | unknown selector | - | - | {none.Count} | {wrong} |");
+        }
+        else
         {
             merkle = SelectMerkle(samples, tEc);
+            double noneP99 = Cal.Pct(Cal.Time(none.Select(r => r.Input).ToList(), n, x => Is(x, Zero)), 0.99);
+            w($"| 13 | unknown selector | - | - | {Cal.F(noneP99)} | - | - |");
+            if (noneP99 > merkle.Min(p => p.P99Ms))
+                notes.Add($"op 13: the unknown selectors' p99 {Cal.F(noneP99)} ms is above the smallest priced p99 {Cal.F(merkle.Min(p => p.P99Ms))} ms: to the owner (PQP-0054)");
             foreach (MerklePrice p in merkle)
             {
                 int i = Array.IndexOf(PqzSchedule.MerkleFields, p.Field);
                 var by = samples.Where(x => x.Mode == i / 2 && x.Matrix == i % 2 && !x.Control).Select(x => $"{x.Shape} {Cal.F(Cal.Pct(x.Ms, 0.99))}");
-                w($"| 13 | {modeName[i / 2]} | {matrixName[i % 2]} | {string.Join(", ", by)} | {Cal.F(p.ControlP99Ms)} | {Cal.F(p.P99Ms)} ({p.Shape}) | {p.Gas:N0} |");
+                w($"| 13 | {ModeName[i / 2]} | {MatrixName[i % 2]} | {string.Join(", ", by)} | {Cal.F(p.ControlP99Ms)} | {Cal.F(p.P99Ms)} ({p.Shape}) | {p.Gas:N0} |");
                 if (p.ControlP99Ms > p.P99Ms)
                     notes.Add($"op 13 {p.Field}: the controls' p99 {Cal.F(p.ControlP99Ms)} ms is above the priced p99 {Cal.F(p.P99Ms)} ms: to the owner (PQP-0054, a refusal path not bounded by the priced work)");
             }

@@ -179,6 +179,7 @@ otherwise keep holding the lock.
 ```sh
 # 1. Extract the pinned Nethermind reference and build the input corpus
 scripts/capped sh -c 'pqz-core/nethermind/ref.sh && python3 -I pqz-core/nethermind/corpus.py pqz-core/nethermind/bin/corpus.jsonl'
+python3 -I pqz-core/nethermind/corpus.py --pool pqz-core/nethermind/bin/corpus-pool.jsonl   # the set's pool inputs
 # 2. Build the pqz-ffi shared library the tests load (default features: the set n2304-kmax4096, the corpus' set)
 scripts/capped sh -c 'cd pqz-core/ffi && cargo build --release --offline'                     # cdylib for the tests
 # 3. Build the test-only fault-hook library
@@ -203,7 +204,9 @@ PASS=1 scripts/capped pqz-core/nethermind/calibrate.sh pqz1                     
 writes nothing, before any clock read. The pool corpus (`corpus.py --pool`) holds op 13's inputs from the set's
 `merkle-op.json` (the calib image carries that file): per matrix the `APPEND` inputs at 32 and 31 set bits, the `PATH`
 inputs and the refusals as controls; `--dry` answers the four mode and matrix cases (every output's bytes and length).
-A priced run takes each `APPEND` price from the larger p99 of its two shapes and reports the controls apart.
+A priced run takes each `APPEND` price from the larger p99 of its two shapes and reports the controls apart, those of
+an unknown mode or matrix in their own group. A proof key shared by several variants is priced from the dearest group's
+own p99. A pass without ops 1 to 7 writes no `selftestGas`, and `add-schedule.py --selftest` refuses one.
 `pool_ceilings.py` writes `pool-ceilings.json` per shape (calldata, floor, kind; a figure only where every execution
 input is known, else `unresolved`); the calibration checks one scheduled price per key against each shape. The output
 label holds the image label (`runs/<date>-calib-<label>*`), so each set's run writes its own files.
@@ -214,8 +217,9 @@ set's `selftest.json` hash) and an unknown set does not compile. The tests of an
 (PQZL only): build its library (`cd pqz-core/ffi && CARGO_TARGET_DIR=target/neth-<set> cargo build --release --offline
 --no-default-features --features pqzl-rust,set-<set>`), its fault-hook library (`cd fault-hooks && cargo build --release
 --offline --no-default-features --features pqz-ffi/set-<set>`, copied to a directory of its own as `libpqz_ffi.so`) and
-its corpus (`PQZ_SET=<set> corpus.py bin/corpus-<set>.jsonl`), then `PQZ_SET=<set> PQZ_FFI_DIR=<abs dir> PQZ_CORPUS=<abs
-file> PQZ_HOOKS_DIR=<abs dir> scripts/capped pqz-core/nethermind/run-tests.sh` (log `runs/<date>-test-<set>.txt`; the
+its corpus (`PQZ_SET=<set> corpus.py bin/corpus-<set>.jsonl`; at a set with a pool also `corpus.py --pool
+bin/corpus-pool-<set>.jsonl`), then `PQZ_SET=<set> PQZ_FFI_DIR=<abs dir> PQZ_CORPUS=<abs file> [PQZ_POOL_CORPUS=<abs
+file>] PQZ_HOOKS_DIR=<abs dir> scripts/capped pqz-core/nethermind/run-tests.sh` (log `runs/<date>-test-<set>.txt`; the
 script passes `-p:PqzSet=$PQZ_SET`). `SelfTest.ExpectedLibrarySha256` holds each set's reviewed library (the
 Dockerfile's `ffi` stage with `--build-arg PQZ_SET=<set>`, logs `runs/2026-10-26-r01b-ffi-<set>.txt`; R0 review fix part
 b), and `PQZ_SET=<set> build-image.sh <label>` builds that set's library, plugin and image (the `calib` target and

@@ -124,7 +124,11 @@ def main(src, cal, ts, out, *flags):
     if len(set(keys)) != len(keys):
         sys.exit(f"duplicate rows: {sorted({k for k in keys if keys.count(k) > 1}, key=str)}")
     if "--selftest" in flags:
-        s["selftestGas"] = cs["selftestGas"]
+        # D6: the smallest gas of the calibration's own PQZ rows; a pass that timed none has no price for op 6
+        low = min((r["gas"] for r in cs["pqz"] if r["op"] <= 7), default=None)
+        if low is None or cs.get("selftestGas") != low:
+            sys.exit(f"{cal}: selftestGas {cs.get('selftestGas')} is not its smallest op 1 .. 7 row's gas ({low})")
+        s["selftestGas"] = low
     if "--mldsa87" in flags or "--mldsa" in flags:
         s["mldsa87Gas"] = MLDSA87_GAS
     if "--mldsa" in flags:
@@ -221,12 +225,18 @@ def check():
 
         def refused(name, want, *flags):
             try:
-                main(src, cal, later(), out, "--ops", "1", *flags)
+                main(src, cal, later(), out, *(() if "--ops" in flags else ("--ops", "1")), *flags)
                 raise AssertionError(name)
             except SystemExit as e:
                 assert isinstance(e.code, str) and e.code.startswith(want), (name, e.code)
                 print(f"  refused ({name}): {e.code}")
 
+        # final review C-5: a pool-only pass (no op 1 .. 7 row) gives op 6 no price, absent or the old 2^63 - 1
+        pool = {"op": 9, "id": ids["pqzl"], "stmtLen": 448, "gas": 7}
+        for v in ({}, {"selftestGas": 2**63 - 1}):
+            json.dump({"schedules": [{"pqz": [pool]} | v]}, open(cal, "w"))
+            refused(f"a pool-only pass {v}", f"{cal}: selftestGas", "--ops", "9", "--selftest")
+        json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
         # fndsa-precompile FP-4: a dropped optional key, each on its own (an earlier schedule carries it, a later not)
         for k, v in (("mldsa87Gas", MLDSA87_GAS), ("fndsa512Gas", 211), ("fndsa1024Gas", 223)):
             chainspec([dict(sched, **{k: v}), dict(sched, timestamp="0x1")])

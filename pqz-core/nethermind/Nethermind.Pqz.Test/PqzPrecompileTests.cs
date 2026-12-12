@@ -672,7 +672,7 @@ public class PqzPrecompileTests
 /// <summary>The calibration's selection (owner 2026-12-08; the Merkle hash plan's Task 11: op 13 joins the pool group, so
 /// the pool dry run is entered by <c>--ops 13,15</c>, was <c>--ops 15</c> alone, now refused): the production entry
 /// <c>Cal.Exec</c> on the set's library, its main corpus and its pool corpus (<c>corpus.py --pool</c>, beside the main
-/// corpus or <c>PQZ_POOL_CORPUS</c>). The start-up probe runs before the selection, so its success alone proves nothing:
+/// corpus at the default set, else <c>PQZ_POOL_CORPUS</c>: another set's file beside it is never taken). The start-up probe runs before the selection, so its success alone proves nothing:
 /// the test requires the pool dry run's op 15 line, op 13's four cases, a positive row count and no wrong answer.</summary>
 public class CalibrateTests
 {
@@ -681,7 +681,8 @@ public class CalibrateTests
     {
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
         string pool = Environment.GetEnvironmentVariable("PQZ_POOL_CORPUS")
-            ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl");
+            ?? (Repo.Set == "n2304-kmax4096" ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl")
+                : throw new InvalidOperationException($"PQZ_POOL_CORPUS: the pool corpus of {Repo.Set} (corpus.py --pool)"));
         string ceil = Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json");
         string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
         Func<long> clock = Cal.Clock;
@@ -791,6 +792,84 @@ public class CalibrateTests
             one.Add(new(matrix, 1, "path", false, C(5, 10)));
         }
         Assert.Throws<InvalidOperationException>(() => Pool.SelectMerkle(one, 6));
+    }
+
+    /// <summary>Final review C-1 (PQP-0053): a key shared by two variants is priced from the dearest group's own p99, no
+    /// clock. Six slow samples among one variant's 500 move its p99 and are past the p99 of the two variants' 1,000
+    /// together; the same for its adversarial groups.</summary>
+    [Test]
+    public void Pool_row_price_is_the_dearest_groups_own_p99()
+    {
+        static List<double> Tail(double v, double slow) => [.. Enumerable.Repeat(v, 494), .. Enumerable.Repeat(slow, 6)];
+        static List<double> C(double v) => Enumerable.Repeat(v, 500).ToList();
+        Assert.That(Cal.Pct([.. Tail(2, 9), .. C(2)], 0.99), Is.EqualTo(2.0), "the control: the pooled p99 hides the tail");
+        Pool.RowTime t = Pool.SelectRow([new("a", false, C(2)), new("b", false, Tail(2, 9)), new("a: flips", true, C(1)), new("b: flips", true, C(3))]);
+        Assert.That((t.P50Valid, t.P99Valid, t.P99Adversarial, t.Worst, t.TRow), Is.EqualTo((2.0, 9.0, 3.0, "b: flips", 9.0)), "a valid tail");
+        t = Pool.SelectRow([new("a", false, C(2)), new("b", false, C(2)), new("a: flips", true, Tail(1, 11)), new("b: flips", true, C(3))]);
+        Assert.That((t.P99Valid, t.P99Adversarial, t.Worst, t.TRow), Is.EqualTo((2.0, 11.0, "a: flips", 11.0)), "an adversarial tail");
+        Assert.Throws<InvalidOperationException>(() => Pool.SelectRow([new("a", true, C(2))]), "no valid group");
+    }
+
+    /// <summary>Final review E-2 and C-7 (PQP-0054): an op 13 row's group comes from its bytes and lengths; a label naming
+    /// another matrix, mode or shape, and a refusal expecting anything but the zero word, are refused; a control whose
+    /// matrix or mode byte names nothing has its own group.</summary>
+    [Test]
+    public void MerkleHash_group_is_the_wires()
+    {
+        static byte[] In(int matrix, int mode, int len) => [13, (byte)matrix, (byte)mode, .. new byte[len - 3]];
+        static string Out(int len) => new('1', 2 * len);
+        string zero = new('0', 64);
+        // positive controls: every group
+        foreach ((int m, string name) in new[] { (0, "mds"), (1, "p2") })
+        {
+            Assert.That(Pool.MerkleKey("merkle", $"APPEND append-32 {name}", In(m, 0, 2_144), Out(64)), Is.EqualTo((m, 0, "append-32")));
+            Assert.That(Pool.MerkleKey("merkle", $"APPEND append-31 {name}", In(m, 0, 2_080), Out(128)), Is.EqualTo((m, 0, "append-31")));
+            Assert.That(Pool.MerkleKey("merkle", $"PATH path {name}", In(m, 1, 2_144), Out(2_048)), Is.EqualTo((m, 1, "path")));
+            Assert.That(Pool.MerkleKey("merkle-control", $"PATH refusal {name}", In(m, 1, 100), zero), Is.EqualTo((m, 1, "refusal")));
+            Assert.That(Pool.MerkleKey("merkle-control", $"REFUSED refusal {name}", In(m, 2, 100), zero), Is.EqualTo((-1, -1, "refusal")), "an unknown mode");
+            Assert.That(Pool.MerkleKey("merkle-control", $"APPEND refusal {name}", In(255, 0, 100), zero), Is.EqualTo((-1, -1, "refusal")), "an unknown matrix");
+        }
+        void Refused(string why, string kind, string form, byte[] x, string expect) =>
+            Assert.Throws<InvalidOperationException>(() => Pool.MerkleKey(kind, form, x, expect), why);
+        Refused("another matrix", "merkle", "PATH path p2", In(0, 1, 2_144), Out(2_048));
+        Refused("another mode", "merkle", "APPEND append-32 mds", In(0, 1, 2_144), Out(2_048));
+        Refused("another shape", "merkle", "APPEND append-31 mds", In(0, 0, 2_144), Out(64));
+        Refused("a length of no shape", "merkle", "APPEND append-32 mds", In(0, 0, 2_144), Out(128));
+        Refused("a valid row of an unknown matrix", "merkle", "PATH path mds", In(2, 1, 2_144), Out(2_048));
+        Refused("a refusal that answers", "merkle-control", "PATH refusal mds", In(0, 1, 100), zero[..63] + "1");
+        Refused("a refusal of another matrix", "merkle-control", "PATH refusal p2", In(0, 1, 100), zero);
+        Refused("not op 13", "merkle-control", "PATH refusal mds", [12, 0, 1], zero);
+    }
+
+    /// <summary>Final review E-1 (PQP-0053): the committed <c>pool-ceilings.json</c> holds every variant's every shape once at
+    /// each set; one shape replaced by a copy of another keeps every count and is refused, naming both.</summary>
+    [Test]
+    public void PoolCeilings_shapes_complete_and_unique()
+    {
+        string path = Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json");
+        foreach (string set in new[] { "n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384" })
+        {
+            List<Pool.Shape> shapes = Pool.ReadCeilings(path, set).Values.SelectMany(x => x).ToList();
+            Pool.CheckShapes(shapes);
+            Assert.That(shapes, Has.Count.EqualTo(86), set);
+            int i = shapes.FindIndex(x => x.Variant == "WITHDRAW A1C1L0U0 mds" && x.Name == "pass"), j = shapes.FindIndex(x => x.Variant == "WITHDRAW A1C1L0U0 mds" && x.Name == "basic");
+            shapes[i] = shapes[j];
+            string? why = Assert.Throws<InvalidOperationException>(() => Pool.CheckShapes(shapes))!.Message;
+            Assert.That(why, Does.Contain("twice [WITHDRAW A1C1L0U0 mds basic]").And.Contain("missing [WITHDRAW A1C1L0U0 mds pass]"), set);
+        }
+    }
+
+    /// <summary>Final review C-5 and E-4: a pass that timed no PQZ row has no <c>selftestGas</c> (it exported
+    /// <c>long.MaxValue</c>); with no <c>--ops</c> the pool group runs where the set has a pool, and a selection naming it
+    /// runs it at any set (refused there by <c>Pool.Run</c>).</summary>
+    [Test]
+    public void Calibrate_selftest_price_and_default_group()
+    {
+        static JsonArray Rows(params (int op, long gas)[] r) => new(r.Select(x => (JsonNode)new JsonObject { ["op"] = x.op, ["gas"] = x.gas }).ToArray());
+        Assert.That(Cal.SelftestGas(Rows((8, 5), (14, 3))), Is.Null, "a pool-only pass");
+        Assert.That(Cal.SelftestGas(Rows((1, 9), (7, 6), (8, 5))), Is.EqualTo(6), "the smallest PQZ row, never a pool row");
+        Assert.That((Cal.PoolGroup(null, true), Cal.PoolGroup(null, false)), Is.EqualTo((true, false)), "no --ops: the set's");
+        Assert.That((Cal.PoolGroup([13, 15], false), Cal.PoolGroup([7], true)), Is.EqualTo((true, false)), "--ops: the selection's");
     }
 
     /// <summary>L1 plan Task 29's reader_dispositions (PQP-0053's pins; untimed, no clock): <c>Calibrate/Pool.cs</c> reads
