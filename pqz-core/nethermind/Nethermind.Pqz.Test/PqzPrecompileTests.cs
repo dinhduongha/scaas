@@ -860,6 +860,27 @@ public class CalibrateTests
         }
     }
 
+    /// <summary>Re-review Y-2 (PQP-0053, call 14): each shape sits under its own variant's key at each set; op 11's two MDS
+    /// keys with their shape lists exchanged keep every variant and shape (<c>CheckShapes</c> passes) and are refused,
+    /// naming a moved shape.</summary>
+    [Test]
+    public void PoolCeilings_shapes_under_their_keys()
+    {
+        string path = Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json");
+        foreach (string set in new[] { "n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384" })
+        {
+            var ceil = Pool.ReadCeilings(path, set);
+            var rows = Pool.ReadRows(path, set);
+            Pool.CheckKeys(ceil, rows);
+            var mds = ceil.Keys.Where(k => k.op == 11 && k.id == rows["NOTE-OUT A0C0L0U0 mds"].id).ToArray();
+            Assert.That(mds, Has.Length.EqualTo(2), set);
+            (ceil[mds[0]], ceil[mds[1]]) = (ceil[mds[1]], ceil[mds[0]]);
+            Pool.CheckShapes(ceil.Values.SelectMany(x => x));
+            string? why = Assert.Throws<InvalidOperationException>(() => Pool.CheckKeys(ceil, rows))!.Message;
+            Assert.That(why, Does.Contain("shapes under another key").And.Contain("NOTE-OUT A0C0L0U"), set);
+        }
+    }
+
     /// <summary>Final review C-5 and E-4: a pass that timed no PQZ row has no <c>selftestGas</c> (it exported
     /// <c>long.MaxValue</c>); with no <c>--ops</c> the pool group runs where the set has a pool, and a selection naming it
     /// runs it at any set (refused there by <c>Pool.Run</c>).</summary>

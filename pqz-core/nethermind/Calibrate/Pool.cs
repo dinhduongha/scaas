@@ -133,6 +133,23 @@ static class Pool
                 x["execution"] is JsonArray ex && ex.All(e => e!["gas"] is not null) ? ex.Sum(e => (long)e!["gas"]!) : null)).ToList());
     }
 
+    /// <summary>The set's statement rows of <c>pool-ceilings.json</c>: per variant ("RELATION AxCxLxUx matrix") its key.</summary>
+    internal static Dictionary<string, (int op, uint len, string id)> ReadRows(string path, string set) =>
+        JsonNode.Parse(File.ReadAllText(path))!["sets"]![set]!["rows"]!.AsArray().Select(r => r!.AsObject()).ToDictionary(
+            r => $"{(string)r["relation"]!} {(string)r["flags"]!} {(string)r["matrix"]!}",
+            r => ((int)r["op"]!, (uint)r["stmtLen"]!, ((string)r["id"]!)[2..]));
+
+    /// <summary>Each shape under its own variant's key (re-review Y-2): two keys' shape lists exchanged keep every
+    /// variant and shape of the set, so <see cref="CheckShapes"/> passes, and a price would meet the other key's
+    /// ceilings.</summary>
+    internal static void CheckKeys(Dictionary<(int op, uint len, string id), List<Shape>> ceil, Dictionary<string, (int op, uint len, string id)> rows)
+    {
+        string[] bad = ceil.SelectMany(k => k.Value.Where(x => !rows.TryGetValue(x.Variant, out var r) || r != k.Key)
+            .Select(x => $"{x.Variant} {x.Name} under op {k.Key.op} stmtLen {k.Key.len}")).ToArray();
+        if (bad.Length > 0)
+            throw new InvalidOperationException($"pool-ceilings.json: shapes under another key [{string.Join(", ", bad)}]");
+    }
+
     /// <summary>The shapes a set must hold (final review E-1): every (variant, matrix) basic; a withdraw of the CREATOR
     /// flag C as a pass too; a note-in as the stored-node association step too. A shape missing or doubled would leave
     /// its key's other shapes in place and lose that one's ceiling.</summary>
@@ -218,6 +235,7 @@ static class Pool
             throw new InvalidOperationException($"the library's {keys.Count} pool rows are not pool-ceilings.json's {ceil.Count} keys at {SelfTest.Set}");
 
         CheckShapes(ceil.Values.SelectMany(x => x));
+        CheckKeys(ceil, ReadRows(ceilPath, SelfTest.Set));
 
         // a schedule holding the complete pool row set, poolSelftestGas and op 13's four prices (PQP-0051), so op 15
         // answers its digest and op 13 is priced
