@@ -296,10 +296,10 @@ MUTANTS = [
         COLD,
         "never a verdict of a rebuild",
     ),
-    # A-1: the reserve below a salted variant's builds
+    # A-1: the reserve below the largest shape build (36.5 MB at n2304) and above the verify's own allocations
     (
         "fr-a1-shape-reserve-one-build",
-        [(CACHE, "pub const SHAPE_RESERVE: usize = 48 << 20;", "pub const SHAPE_RESERVE: usize = 24 << 20;")],
+        [(CACHE, "pub const SHAPE_RESERVE: usize = 48 << 20;", "pub const SHAPE_RESERVE: usize = 34 << 20;")],
         COLD,
         "SHAPE_RESERVE",
     ),
