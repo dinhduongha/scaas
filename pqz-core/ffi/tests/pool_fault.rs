@@ -45,6 +45,33 @@ fn op15_panic_is_a_node_fault() {
     assert_eq!(c_abi(&op15), (PQZ_FFI_OK, d));
 }
 
+/// Final L0 + L1 review B-1: a cached circuit that is not the statement's variant's is a node fault (status 4, nothing
+/// written) on an ordinary pool input, never an invalid proof; the next call answers
+#[cfg(feature = "pqzh")]
+#[test]
+fn another_cached_circuit_is_a_node_fault() {
+    if !pqz_stmt::pool::HAS_POOL {
+        return;
+    }
+    let _g = HOOKS.lock().unwrap_or_else(|e| e.into_inner());
+    assert!(pool::init().is_ok());
+    let &(st, pf) = selftest::pool_pairs()
+        .iter()
+        .find(|(st, _)| st[32..64] == pqz_stmt::pool::PQZH_POOL_ID_MDS)
+        .expect("an MDS pair");
+    let x = stmt::input(12, st, pf);
+    pqzh::TEST_OTHER_SHAPE.store(true, Relaxed);
+    let r = (c_abi(&x), counted(&x));
+    pqzh::TEST_OTHER_SHAPE.store(false, Relaxed);
+    assert_eq!(
+        r.0,
+        (PQZ_FFI_NODE_FAULT, [0xEE; 32]),
+        "status 4, out untouched"
+    );
+    assert_eq!(r.1, (PQZ_FFI_NODE_FAULT, 0, [0xEE; 48]), "count 0");
+    assert_eq!(c_abi(&x), (PQZ_FFI_OK, VALID), "the control");
+}
+
 /// `pqz_precompile_bytes` with a 32-byte capacity: (status, count, the destination and a 16-byte tail); all prefilled
 fn counted(inp: &[u8]) -> (i32, usize, [u8; 48]) {
     let mut out = [0xEEu8; 48];

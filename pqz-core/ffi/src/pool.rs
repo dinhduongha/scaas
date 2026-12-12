@@ -49,7 +49,7 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
 /// The pool circuit cache (owner 2026-12-07): makes the pool verifier's cached circuits once per process
 /// (`pqzh_ligero::pool::circuit_cache`, its provider chosen by pqz-ffi's feature `pool-circuit-cache-{preload,on-demand,file,off}`, preload when
 /// none is named): preload builds all 62 (37 to 40 MiB resident at the sets with a pool since the path factoring); file loads them from the file
-/// named by the environment variable `PQZ_POOL_CIRCUIT_FILE` (its keccak256 pinned per set in the library); on-demand and off
+/// named by the environment variable `PQZ_POOL_CIRCUIT_FILE` (its keccak256 pinned per set in the library; a set without a pin refuses before it opens the path); on-demand and off
 /// make nothing here. Called by op 15 ([`crate::selftest::pool_digest`], the node plugin's start-up probe), so a node
 /// holds them before any priced call. `Err(NodeFault)` if they could not be made: the pool verify then refuses every
 /// input ([`ready`])
@@ -58,6 +58,10 @@ pub fn init() -> Result<usize, NodeFault> {
     use pqzh_ligero::pool::circuit_cache;
     let ell = crate::pqzh::PARAMS.ell;
     if circuit_cache::MODE == "file" {
+        // no pin, no file could pass: nothing is read (final review B-2)
+        if circuit_cache::FILE_DIGEST.is_none() {
+            return Err(NodeFault);
+        }
         let path = std::env::var_os("PQZ_POOL_CIRCUIT_FILE").ok_or(NodeFault)?;
         let bytes = std::fs::read(path).map_err(|_| NodeFault)?;
         return circuit_cache::load(&bytes, ell).map_err(|_| NodeFault);

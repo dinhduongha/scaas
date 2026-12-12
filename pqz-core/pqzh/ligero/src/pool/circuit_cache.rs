@@ -145,6 +145,12 @@ pub fn build_all(ell: usize) -> Result<Vec<[Option<CachedCircuit>; 2]>, CircuitC
 /// 2026-12-07 (`pqz-core/research/pool-gap --shapes`), plus one variant's build ([`rel::BUILD_RESERVE`](super::rel::BUILD_RESERVE)) while they are made
 pub const ALL_RESERVE: usize = 96 << 20;
 
+/// one shape's reserve (on-demand), checked before its build as [`rel::BUILD_RESERVE`](super::rel::BUILD_RESERVE): at least the bytes
+/// [`build_shape`] holds live at its peak, a salted variant's base and two unit builds at once
+/// (pqz-ffi's tests/pool_oom_cold.rs measures every variant: the largest is WITHDRAW-COMMIT A1C1L1U0 over P2, 36.0, 36.5
+/// and 38.2 MB at n2048-kmax1024, n2304-kmax4096 and n2560-kmax16384)
+pub const SHAPE_RESERVE: usize = 48 << 20;
+
 // ---- the file format (circuit-cache-file's bytes; `src/bin/pool_circuit_file.rs` writes them per set) ----
 
 /// the format's magic, its version in the last byte (2: the forms table, the exact dedup; 3: the virtual slots)
@@ -234,10 +240,21 @@ pub fn digest(bytes: &[u8]) -> [u8; 32] {
 /// [`serialise`]'s inverse at `ell`: every count and length checked against the bytes left, every form id in the
 /// table, every slot below its variant's rows and virtual slots (a virtual slot's own form below itself) and every
 /// coefficient below q; the variants' entries, nothing after
-/// them. The forms are [`intern`]ed (shared with any equal form of the process)
+/// them. The forms are [`intern`]ed (shared with any equal form of the process) only once the whole file is valid: a
+/// refused file leaves nothing in the process (final review E-3)
 pub fn deserialise(
     bytes: &[u8],
     ell: usize,
+) -> Result<Vec<[Option<CachedCircuit>; 2]>, CircuitCacheError> {
+    drop(parse(bytes, ell, |t| t.into())?);
+    parse(bytes, ell, intern)
+}
+
+/// [`deserialise`], each form made by `form`
+fn parse(
+    bytes: &[u8],
+    ell: usize,
+    form: impl Fn(&[(usize, Fq)]) -> Form,
 ) -> Result<Vec<[Option<CachedCircuit>; 2]>, CircuitCacheError> {
     struct R<'a>(&'a [u8]);
     impl R<'_> {
@@ -316,7 +333,7 @@ pub fn deserialise(
             .map(|_| Ok((r.slot(usize::MAX)?, r.fq()?)))
             .collect::<Result<Vec<_>, CircuitCacheError>>()?;
         let top = t.iter().map(|x| x.0 + 1).max().unwrap_or(0);
-        table.push((intern(&t), top));
+        table.push((form(&t), top));
     }
     let mut all = Vec::with_capacity(OP_TAGS.len());
     for _ in 0..OP_TAGS.len() {
@@ -327,7 +344,8 @@ pub fn deserialise(
                 1 => {}
                 _ => return Err(CircuitCacheError::FileFormat),
             }
-            let m = r.u64()? as usize;
+            // no conversion that drops bits (a wasm32 `usize`) and no sum that wraps (final review A-4)
+            let m = usize::try_from(r.u64()?).map_err(|_| CircuitCacheError::FileFormat)?;
             let slots = m.checked_mul(ell).ok_or(CircuitCacheError::FileFormat)?;
             let nt = r.count(24)?;
             let triples = (0..nt)
@@ -335,6 +353,7 @@ pub fn deserialise(
                 .collect::<Result<Vec<_>, CircuitCacheError>>()?;
             // the virtual slots: slot m l + x's form reaches real slots and virtual slots below it only
             let nv = r.count(4)?;
+            let all_slots = slots.checked_add(nv).ok_or(CircuitCacheError::FileFormat)?;
             let mut virt = Vec::with_capacity(nv);
             for x in 0..nv {
                 let (f, top) = table.get(r.u32()?).ok_or(CircuitCacheError::FileFormat)?;
@@ -343,19 +362,13 @@ pub fn deserialise(
                 }
                 virt.push(f.clone());
             }
-            let slots = slots + nv;
+            let slots = all_slots;
             let lin = r.list(&table, slots)?;
             let mut salt = [vec![], vec![]];
             for s in &mut salt {
                 let n = r.count(24)?;
                 *s = (0..n)
-                    .map(|_| {
-                        let e = r.u64()? as usize;
-                        if e >= lin.len() {
-                            return Err(CircuitCacheError::FileFormat);
-                        }
-                        Ok((e, r.slot(slots)?, r.fq()?))
-                    })
+                    .map(|_| Ok((r.slot(lin.len())?, r.slot(slots)?, r.fq()?)))
                     .collect::<Result<Vec<_>, CircuitCacheError>>()?;
             }
             let nr = r.count(8)?;
@@ -488,7 +501,7 @@ mod provider {
         let pin = FILE_DIGEST.ok_or(CircuitCacheError::FileUnpinned)?;
         load_pinned(bytes, ell, &pin)
     }
-    /// [`load`] against `pin` (the test's own digest while no set pins one)
+    /// [`load`] against `pin` (a test's own digest while no set pins one)
     pub fn load_pinned(
         bytes: &[u8],
         ell: usize,
@@ -504,14 +517,16 @@ mod provider {
     }
 }
 
-/// on-demand (`circuit-cache-on-demand`): skeleton (owner 2026-12-07): each variant's shape built and cached at its first use
+/// on-demand (`circuit-cache-on-demand`): skeleton (owner 2026-12-07): each variant's shape built and cached at its first
+/// use, its memory reserved first; only a success is kept, so a failure is answered by name and the next use tries again
+/// (final review A-1, A-2). Two first uses at once build the same shape twice and keep one
 #[cfg(feature = "circuit-cache-on-demand")]
 mod provider {
     use super::*;
     use std::sync::OnceLock;
 
     /// per variant and matrix: `(ell, shape)` once built
-    static SLOTS: [[OnceLock<(usize, Option<CachedCircuit>)>; 2]; OP_TAGS.len()] =
+    static SLOTS: [[OnceLock<(usize, CachedCircuit)>; 2]; OP_TAGS.len()] =
         [const { [const { OnceLock::new() }; 2] }; OP_TAGS.len()];
 
     pub fn shape(
@@ -520,18 +535,20 @@ mod provider {
         (n, f, m): (PoolName, Flags, PoolMatrix),
         ell: usize,
     ) -> Result<Option<&'static CachedCircuit>, CircuitCacheError> {
-        let (e, k) = SLOTS[i][j].get_or_init(|| {
-            (
-                ell,
-                std::panic::catch_unwind(|| build_shape(n, f, m, ell))
-                    .ok()
-                    .flatten(),
-            )
-        });
+        let slot = &SLOTS[i][j];
+        if slot.get().is_none() {
+            drop(crate::try_vec::<u8>(SHAPE_RESERVE).map_err(|_| CircuitCacheError::Reserve)?);
+            let k = std::panic::catch_unwind(|| build_shape(n, f, m, ell))
+                .ok()
+                .flatten()
+                .ok_or(CircuitCacheError::Build)?;
+            let _ = slot.set((ell, k));
+        }
+        let (e, k) = slot.get().ok_or(CircuitCacheError::Build)?;
         if *e != ell {
             return Err(CircuitCacheError::Ell);
         }
-        k.as_ref().map(Some).ok_or(CircuitCacheError::Build)
+        Ok(Some(k))
     }
     pub fn init(_ell: usize) -> Result<usize, CircuitCacheError> {
         Ok(0)
@@ -568,8 +585,9 @@ mod provider {
     }
 }
 
-/// file: [`load`] against a caller's pin (tests and the generator's self-check, while no set pins its file)
-#[cfg(feature = "circuit-cache-file")]
+/// file: [`load`] against a caller's pin: tests only, while no set pins its file (final review A-3: a caller's pin is
+/// no pin, so no production build exports it)
+#[cfg(all(feature = "circuit-cache-file", feature = "test-hooks"))]
 pub fn load_pinned(bytes: &[u8], ell: usize, pin: &[u8; 32]) -> Result<usize, CircuitCacheError> {
     provider::load_pinned(bytes, ell, pin)
 }

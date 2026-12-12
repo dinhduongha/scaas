@@ -2,6 +2,8 @@
 //! `verify_offchain`'s start-up contract (the pool circuit cache, owner 2026-12-07; the default mode preload): a pool input
 //! before the start-up call `pool_selftest_digest` is a node fault from both paths, never a verdict; after it the same
 //! input is valid. A process of its own (the cached circuits are per process). UNAUDITED.
+// a test-hooks build makes the circuits on first use (pqz-ffi's `init_on_first_use`): no start-up contract to test
+#![cfg(not(feature = "test-hooks"))]
 use pqz_ffi::stmt as st;
 use pqz_ffi::stmt::pool::HAS_POOL;
 use pqz_ffi::{precompile, Error, NodeFault, VALID};

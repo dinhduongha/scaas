@@ -15,16 +15,18 @@ use std::fs;
 use pool_common::{apply_edits, field, num, unhex, vectors};
 use pqz_ffi::pqzh::PARAMS;
 use pqz_stmt::SET;
-use pqzh_ligero::fq::{Fq, F4};
+use pqzh_ligero::fq::{Fq, F4, Q};
 use pqzh_ligero::pool::rel;
 
+/// the file's rows; a file the set must hold and does not is an error, never no rows (final review F-3)
 fn lines(file: &str, key: &str) -> Vec<String> {
     let p = vectors().join(SET).join(file);
-    if !p.exists() {
+    if !pqz_stmt::pool::HAS_POOL {
+        assert!(!p.exists(), "{file}: a set without a pool");
         return vec![];
     }
-    fs::read_to_string(p)
-        .unwrap()
+    fs::read_to_string(&p)
+        .unwrap_or_else(|e| panic!("{}: {e}", p.display()))
         .lines()
         .filter(|l| l.contains(key))
         .map(str::to_string)
@@ -66,6 +68,24 @@ fn make() -> bool {
                 circuit_cache::load_pinned(&bad, PARAMS.ell, &circuit_cache::digest(&b)).err(),
                 Some(circuit_cache::CircuitCacheError::FileDigest)
             );
+            // final review B-2: with no pin the named path is never opened (a FIFO would block here for ever, and a
+            // file would be read whole); the fault comes first
+            let d = std::env::temp_dir().join(format!("pqz-circuit-{}", std::process::id()));
+            assert!(std::process::Command::new("mkfifo")
+                .arg(&d)
+                .status()
+                .unwrap()
+                .success());
+            std::env::set_var("PQZ_POOL_CIRCUIT_FILE", &d);
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || tx.send(pqz_ffi::pool::init()));
+            let r = rx.recv_timeout(std::time::Duration::from_secs(20));
+            std::fs::remove_file(&d).unwrap();
+            assert_eq!(
+                r,
+                Ok(Err(pqz_ffi::NodeFault)),
+                "an unpinned set opens no file"
+            );
             circuit_cache::load_pinned(&b, PARAMS.ell, &circuit_cache::digest(&b)).unwrap();
         }
         #[cfg(not(feature = "pool-circuit-cache-file"))]
@@ -91,8 +111,10 @@ fn cached_combination_is_the_full_build() {
     assert!(!rows.is_empty());
     let rhos = [
         F4([Fq(3), Fq(5), Fq(7), Fq(11)]),
-        F4([Fq(0x1234_5678_9abc), Fq(1), Fq(0), Fq(0x0fed_cba9_8765)]),
+        // below q at every set (final review F-2)
+        F4([0x1234_5678_9abc, 1, 0, 0x0fed_cba9_8765].map(|x| Fq(x % Q))),
     ];
+    assert!(rhos.iter().flat_map(|r| r.0).all(|x| x.0 < Q), "canonical");
     let mut salted = 0;
     for r in &rows {
         let (op, st) = (num(r, "op") as u8, unhex(field(r, "stmt")));
@@ -116,7 +138,7 @@ fn cached_combination_is_the_full_build() {
 fn cached_answers_are_the_rebuild_answers() {
     make();
     pqzh_ligero::ligero::hooks::CROSS.store(true, std::sync::atomic::Ordering::Relaxed);
-    let (mut pos, mut neg) = (0, 0);
+    let (mut pos, mut neg, mut cheats, mut forced) = (0, 0, 0, 0);
     for r in lines("stmts.json", "\"relation\":") {
         let Some(pf) = proof_file(&r) else { continue };
         let (op, st) = (num(&r, "op") as u8, unhex(field(&r, "stmt")));
@@ -129,7 +151,15 @@ fn cached_answers_are_the_rebuild_answers() {
         assert!(both(&name, op, &st, &pf), "{name}: the honest proof");
         pos += 1;
     }
-    for r in lines("cheat.json", "\"name\":") {
+    // PQP-0119: the cheat proofs at the design set only
+    let design = SET == "n2304-kmax4096";
+    let cheat_rows = if design {
+        lines("cheat.json", "\"name\":")
+    } else {
+        assert!(!vectors().join(SET).join("cheat.json").exists());
+        vec![]
+    };
+    for r in cheat_rows {
         let pf = proof_file(&r).unwrap();
         assert!(!both(
             field(&r, "name"),
@@ -137,7 +167,7 @@ fn cached_answers_are_the_rebuild_answers() {
             &unhex(field(&r, "stmt")),
             &pf
         ));
-        neg += 1;
+        cheats += 1;
     }
     for r in lines("forced.json", "\"circuit\":") {
         let (op, st, pf) = (
@@ -146,7 +176,7 @@ fn cached_answers_are_the_rebuild_answers() {
             unhex(field(&r, "proof")),
         );
         assert!(!both(field(&r, "circuit"), op, &st, &pf));
-        neg += 1;
+        forced += 1;
     }
     let stmts = lines("stmts.json", "\"relation\":");
     for r in lines("negatives.json", "\"edits\":") {
@@ -172,7 +202,10 @@ fn cached_answers_are_the_rebuild_answers() {
         neg += 1;
     }
     eprintln!(
-        "pool_circuit_cache {SET}: {pos} positives, {neg} refusals, cached and rebuild alike"
+        "pool_circuit_cache {SET}: {pos} positives, {cheats} cheats, {forced} forced, {neg} mutated, cached and rebuild alike"
     );
-    assert!(pos > 0 && neg > 0);
+    if pqz_stmt::pool::HAS_POOL {
+        assert!(pos > 0 && neg > pos, "each positive mutated");
+        assert_eq!((cheats, forced), (if design { 79 } else { 0 }, 4));
+    }
 }

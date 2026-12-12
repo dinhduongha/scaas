@@ -772,6 +772,12 @@ pub enum Why {
 #[cfg(feature = "test-hooks")]
 pub static TEST_PANIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Test hook (final L0 + L1 review B-1): while set, the pool verify takes its variant's cached circuit over the other
+/// matrix, so its consistency check meets a circuit that is not the statement's
+#[cfg(feature = "test-hooks")]
+pub static TEST_OTHER_SHAPE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// true = valid; anything else (malformed, wrong length, failed check, panic, out of memory) = false
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
     try_verify(op, stmt, proof, p) == Ok(true)

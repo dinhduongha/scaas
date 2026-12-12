@@ -21,6 +21,8 @@ use pqzh_ligero::Params;
 
 struct Cap;
 static LIMIT: AtomicUsize = AtomicUsize::new(usize::MAX);
+/// the first request refused since it was set to 0
+static REFUSED: AtomicUsize = AtomicUsize::new(0);
 static RECORD: AtomicBool = AtomicBool::new(false);
 static LARGEST: AtomicUsize = AtomicUsize::new(0);
 /// the bytes live now and their peak while RECORD is set (L0+L1 review cx E-1: the sum one build holds at once, not
@@ -48,6 +50,7 @@ unsafe impl GlobalAlloc for Cap {
         if l.size() >= LIMIT.load(SeqCst)
             || LIVE.load(SeqCst).saturating_add(l.size()) > CEIL.load(SeqCst)
         {
+            let _ = REFUSED.compare_exchange(0, l.size(), SeqCst, SeqCst);
             return std::ptr::null_mut();
         }
         let p = unsafe { System.alloc(l) };
@@ -243,16 +246,25 @@ fn pool_comb_after_precheck_is_a_fault() {
 }
 
 /// L0 review group 6 (Codex R-9): op 15's digest under a verifier fault is `Err(NodeFault)`, never a panic, and only a
-/// success is cached: the same call unarmed then answers the digest
+/// success is cached: the same call unarmed then answers the digest. The cached circuits are made first (final review
+/// B-3: cold, their reservation was refused instead, tests/pool_oom_cold.rs): what is refused is the first framed input
 #[test]
 fn pool_digest_fault_not_cached() {
     let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     if !pqz_stmt::pool::HAS_POOL {
         return;
     }
+    pool::init().expect("the cached circuits");
+    REFUSED.store(0, SeqCst);
     LIMIT.store(50_000, SeqCst);
     let r = std::panic::catch_unwind(pqz_ffi::selftest::pool_digest);
     LIMIT.store(usize::MAX, SeqCst);
+    let (st, pf) = pqz_ffi::selftest::pool_pairs()[0];
+    assert_eq!(
+        REFUSED.load(SeqCst),
+        5 + st.len() + pf.len(),
+        "the self-test's framed input"
+    );
     assert_eq!(r.ok(), Some(Err(NodeFault)), "a fault, not a panic");
     let d = pqz_ffi::selftest::pool_digest().expect("the retry computes");
     let want = pqz_ffi::selftest::pool_report()

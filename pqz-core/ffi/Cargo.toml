@@ -188,6 +188,11 @@ required-features = ["prove", "test-hooks"]
 name = "pool_circuit_cache"
 required-features = ["prove", "test-hooks", "pqzh"]
 
+# the cached circuits' own memory, cold (a process of its own; on-demand: --features pool-circuit-cache-on-demand)
+[[test]]
+name = "pool_oom_cold"
+required-features = ["prove", "test-hooks", "pqzh"]
+
 # spike C's verify options (owner 2026-12-07): the generic PQZH path against the reference, field for field
 [[test]]
 name = "verify_options"
