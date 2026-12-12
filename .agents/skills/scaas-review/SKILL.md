@@ -42,14 +42,17 @@ integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev`
 7. **Dispatch.** One reviewer per area, in parallel. The prompt is one line: "Read `<dir>/BRIEF.md`. Your area is `<X>`. Write
    `<dir>/<reviewer>-<X>.md`." Here `<reviewer>` is the tool in lower case (`fable`, `codex`, `agy`) and `<X>` is the area's
    letter, e.g. `fable-A.md`. Codex runs only when the owner asks, with the model and effort from its config.
-8. **Collect and verify.** Write `<dir>/STATUS.md`, one row per finding, in the §5 row format. Before any fix, a fresh
-   Fable agent (neither the writer nor the reporter) challenges each P0–P2 against the tree and rules it **confirmed**,
-   **wording** or **rejected** with evidence (ARCH-POS-0037, `docs/review.md` §3). Then rule on each row: fix (confirmed
-   or wording; a wording row is fixed in the text only), reject (with the verifier's reason), or ask the owner.
-9. **Fix**, task by task, on a work branch.
+8. **Collect and verify.** Write `<dir>/STATUS.md`, one row per finding, in the §5 row format. One fresh agent, any
+   model, neither the writer nor the reporter, verifies and then fixes (ARCH-POS-0037, `docs/review.md` §3). Before any
+   fix it fills each P0–P2 row: ruling **confirmed**, **wording** (fixed in the text only) or **rejected**, evidence
+   `file:line`, fix; no prose beyond the row. P3 rows, findings that name only the text and test-tooling findings (at
+   most P3) are not verified and go straight to the fix. A question for the owner stays a row too.
+9. **Fix**, task by task, on a work branch, by the same agent.
    - Each new check gets its test **red first**, with the red line pasted in the commit, then a mutant.
    - Gates are sized to the change (AGENTS.md "Verify").
    - Update STATUS.md with the commit.
+10. **Re-review** the fix diff only, in one report covering every area. Loop until no P0–P2 remains; P3 rows are fixed
+   with no further round. Every agent report is at most about one page.
 
 ## Check before dispatch
 
