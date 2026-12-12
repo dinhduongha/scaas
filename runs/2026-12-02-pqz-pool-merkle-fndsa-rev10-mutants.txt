@@ -1,4 +1,4 @@
-# merkle-fndsa-rev10 mutants at commit 94afc4163 (name | outcome | test)
+# merkle-fndsa-rev10 mutants at commit f8f486970 (name | outcome | test)
 fp-word-6 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 fp-per-word-dropped-1024 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 pc-base-two-passes | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
@@ -22,8 +22,20 @@ pc-existing-output-taken | killed | python3 -I -B pqz-core/nethermind/test_pq_pr
 pc-class-unchecked | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
 pc-withheld-print-id | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
 pc-no-kind-priced-silent | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-words-floor | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-kind-type-unchecked | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-exclusive-create-uncaught | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-directory-uncaught | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+pc-gas-float-overflow | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+cs-log-only | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
+md-msglen-swapped | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~PqVerify_mldsa_rows_empty_context' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+md-class-relabelled | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~PqVerify_mldsa_rows_empty_context' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 cv-timed-word-unchecked | killed | python3 -I smartcontracts/vectors/fndsa/test_check.py
 fv-no-long-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
+fv-timed-short-lengths | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
 fv-longer-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
 fz-max-len-8192 | killed | PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh fndsa 1 rev10-mutant
-27 mutants, 27 killed, 0 survived (0 killed elsewhere), 0 not loaded
+fz-scan-seeds-only | killed | echo "$out" | grep -q 'is 68611 B, longer than -max_len=68610'
+fz-links-unfollowed | killed | echo "$out" | grep -q 'is 68611 B, longer than -max_len=68610'
+fz-find-error-masked | killed | echo "$out" | grep -q 'could not read'
+39 mutants, 39 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -77,17 +77,22 @@ if [ "$T" = pool_op15 ]; then
         fi
     else echo "pool_op15_seed_digest: no pool at $PQZ_SET (no $SJ)" | tee -a "$LOG"; fi
 fi
-# fndsa (FP-8): a seed longer than -max_len would be truncated, its row never replayed whole: refused
+# a work corpus from other honest inputs holds valid proofs the oracle does not know (a false "wrong accept"): drop it
+H=$(cat "$B/honest.bin" "$B/pool_honest.bin" | sha256sum | cut -c1-64)
+[ "$(cat "$W.honest" 2>/dev/null)" = "$H" ] || { rm -rf "$W" && mkdir -p "$W" && echo "$H" >"$W.honest"; }
+# fndsa (FP-8): an input longer than -max_len would be truncated, never replayed whole: refused, in every directory the
+# campaign reads (the seeds, the work corpus, corpus/ and regress/)
 if [ "$T" = fndsa ]; then
-    big=$(find "$SEEDS" -type f -size +"$ML"c | head -1)
+    # -L: a link counts by its target's size (libFuzzer reads it); a find error refuses the run
+    big=$(find -L "$W" "corpus/$T" "regress/$T" "$SEEDS" -type f -size +"$ML"c -print -quit) || {
+        echo "fuzz/run.sh fndsa: the length check could not read its input directories" | tee -a "$LOG"
+        exit 1
+    }
     [ -z "$big" ] || {
         echo "fuzz/run.sh fndsa: seed $(basename "$big") is $(wc -c <"$big") B, longer than -max_len=$ML" | tee -a "$LOG"
         exit 1
     }
 fi
-# a work corpus from other honest inputs holds valid proofs the oracle does not know (a false "wrong accept"): drop it
-H=$(cat "$B/honest.bin" "$B/pool_honest.bin" | sha256sum | cut -c1-64)
-[ "$(cat "$W.honest" 2>/dev/null)" = "$H" ] || { rm -rf "$W" && mkdir -p "$W" && echo "$H" >"$W.honest"; }
 {
     echo "# fuzz $T (binary $X), $S s, $(date -Is), commit $(git rev-parse --short HEAD), $(clang-18 --version | head -1), $(rustc --version)"
     "$B/$X" -max_total_time="$S" -max_len=$ML $LIM -timeout=120 -print_final_stats=1 \

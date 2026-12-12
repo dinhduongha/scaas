@@ -88,12 +88,18 @@ public class PqVerifyTests
 
     /// <summary>FP-13 (h): each ML-DSA positive verifies under the plugin's ML-DSA path (pure ML-DSA, the empty context)
     /// and each late refusal does not; per level both classes, with two or more distinct word counts of at least 1 KiB and
-    /// one row of 65,536 B and none longer (FP-7, revision 10).</summary>
+    /// one row of 65,536 B and none longer (FP-7, revision 10); each row's input is pk + sig + its msgLen bytes.</summary>
     [Test]
     public void PqVerify_mldsa_rows_empty_context()
     {
         if (!System.Security.Cryptography.MLDsa.IsSupported) Assert.Fail("ML-DSA not supported by this OpenSSL: the test needs the SDK image");
         List<PqVerify.Row> rows = PqVerify.Load(Falcon, MlDsaRows).Where(r => r.Kind.StartsWith("mldsa")).ToList();
+        // msgLen comes from the file: every loaded row (calibration times them all, any class) holds that many message bytes
+        foreach (PqVerify.Row r in rows)
+        {
+            int frame = r.Kind switch { "mldsa44" => MlDsa.Pk44 + MlDsa.Sig44, "mldsa65" => MlDsa.Pk65 + MlDsa.Sig65, _ => MlDsa.Pk87 + MlDsa.Sig87 };
+            Assert.That(r.Input.Length, Is.EqualTo(frame + r.MsgLen), $"{r.Id}: pk + sig + msgLen bytes");
+        }
         foreach (string level in new[] { "mldsa44", "mldsa65", "mldsa87" })
             foreach ((string cls, int word) in new[] { ("timed-valid", 1), ("timed-late", 0) })
             {

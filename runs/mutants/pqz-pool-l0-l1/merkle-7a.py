@@ -38,13 +38,6 @@ MUTANTS = [
         CHECK,
         "fndsa512-norm-eq: norm",
     ),
-    # the long timed rows at one length
-    (
-        "fv-timed-one-length",
-        [(GEN, "231, 232, 1024, 2048, 4096];", "231, 232, 4096, 4096, 4096];")],
-        TV + " fndsa_timed_rows_cover_fit",
-        "word counts of at least 1 KiB",
-    ),
     # the twin equal to the positive (the generator's falcon-rs check of the twin dropped with it)
     (
         "fv-probe-twin-equal",
@@ -93,5 +86,16 @@ MUTANTS = [
         [(FN, "                if iszero(lt(v, Q)) { ok := 0 }", "                if 0 { ok := 0 }")],
         WIRE,
         "fndsa512-pk-coeff-q",
+    ),
+]
+# superseded, kept and not run (Codex E-6, 2026-12-10): revision 10's TIMED ends in 65,536, so the text no longer occurs;
+# the successor is merkle-fndsa-rev10's fv-timed-short-lengths
+SUPERSEDED = [
+    # the long timed rows at one length
+    (
+        "fv-timed-one-length",
+        [(GEN, "231, 232, 1024, 2048, 4096];", "231, 232, 4096, 4096, 4096];")],
+        TV + " fndsa_timed_rows_cover_fit",
+        "word counts of at least 1 KiB",
     ),
 ]

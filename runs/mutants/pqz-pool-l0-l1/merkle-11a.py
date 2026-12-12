@@ -16,33 +16,6 @@ WORD = "PqVerify_wrong_word_is_wrong"
 ZERO = "PqVerify_all_zero_backend_writes_no_schedule"
 
 MUTANTS = [
-    # the base taken over the first pass only
-    (
-        "pc-base-one-pass",
-        [
-            (
-                PP,
-                'for p in passes for r in p["rows"] if r["kind"] == k)',
-                'for p in passes[:1] for r in p["rows"] if r["kind"] == k)',
-            )
-        ],
-        T,
-        "FAIL: test_base_covers_every_row_of_both_passes",
-    ),
-    # the slope never compared with 6 per word
-    (
-        "pc-slope-skipped",
-        [(PP, "                if s > WORD:", "                if False:")],
-        T,
-        "FAIL: test_slope_over_6_refused",
-    ),
-    # a fit over one repeated length admitted (rows counted, not distinct word counts)
-    (
-        "pc-single-length-fit",
-        [(PP, "if len({x for x, _ in fit}) < 2:", "if len(fit) < 2:")],
-        T,
-        "FAIL: test_repeated_lengths_refused",
-    ),
     # the call checks only that it succeeded, not its word
     (
         "pc-success-not-word",
@@ -81,5 +54,36 @@ MUTANTS = [
         ],
         T,
         "FAIL: test_calibrate_pass_leaves_engine_pqz",
+    ),
+]
+# superseded, kept and not run (Codex E-6, 2026-12-10): revision 10 replaced the slope fit and the two-pass base, so their
+# texts no longer occur; the successors are merkle-fndsa-rev10's pc-base-two-passes and pc-long-left-out
+SUPERSEDED = [
+    # the base taken over the first pass only
+    (
+        "pc-base-one-pass",
+        [
+            (
+                PP,
+                'for p in passes for r in p["rows"] if r["kind"] == k)',
+                'for p in passes[:1] for r in p["rows"] if r["kind"] == k)',
+            )
+        ],
+        T,
+        "FAIL: test_base_covers_every_row_of_both_passes",
+    ),
+    # the slope never compared with 6 per word
+    (
+        "pc-slope-skipped",
+        [(PP, "                if s > WORD:", "                if False:")],
+        T,
+        "FAIL: test_slope_over_6_refused",
+    ),
+    # a fit over one repeated length admitted (rows counted, not distinct word counts)
+    (
+        "pc-single-length-fit",
+        [(PP, "if len({x for x, _ in fit}) < 2:", "if len(fit) < 2:")],
+        T,
+        "FAIL: test_repeated_lengths_refused",
     ),
 ]

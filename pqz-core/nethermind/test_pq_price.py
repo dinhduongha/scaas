@@ -191,6 +191,7 @@ class PqPrice(unittest.TestCase):
             ("rows not a list", {"pass": "fixture-rowsdict", "rows": {}}),
             ("a row not an object", {"pass": "fixture-rowstr", "rows": ["x"]}),
             ("a kind outside WORD", other),
+            ("a kind that is a list", strip(falcon_pass(40_000), "kind", ["fndsa512"])),
             ("a row without class", strip(falcon_pass(40_000), "class")),
             ("a msgLen not a number", strip(falcon_pass(40_000), "msgLen", "96")),
             ("a msgLen NaN", strip(falcon_pass(40_000), "msgLen", float("nan"))),
@@ -216,6 +217,17 @@ class PqPrice(unittest.TestCase):
                 r = cli(a, b, out)
                 self.assertEqual(r.returncode, 0, f"msgLen {v!r}: " + r.stdout + r.stderr)
                 self.assertEqual(json.load(open(out))["fndsa512"], want, f"msgLen {v!r}")
+
+    def test_fractional_msglen_words(self):
+        # FP-10's words = ceil(msgLen / 32) for any finite msgLen: 32.5 B is two words, on the row that sets the base
+        a, b = falcon_pass(40_000), falcon_pass(40_000)
+        next(r for r in a["rows"] if r["kind"] == "fndsa512").update({"msgLen": 32.5, "gas": 50_000})
+        self.assertEqual(P.price([a, b])[0]["fndsa512"], 50_000 - 64 * 2)
+        self.assertIs(type(P.words(96.0)), int, "an integer word count, so the base stays exact")
+        # a float gas beside a huge finite msgLen: integer arithmetic, no overflow; the ordinary row sets the base
+        a, b = falcon_pass(40_000), falcon_pass(40_000)
+        next(r for r in a["rows"] if r["kind"] == "fndsa512").update({"msgLen": 1e308, "gas": 1.0})
+        self.assertEqual(P.price([a, b])[0]["fndsa512"], 40_000)
 
     def test_non_number_gas_withheld(self):
         # a gas that is no finite number (null, a string, missing, an integer too large for a float): that kind withheld
@@ -272,6 +284,22 @@ class PqPrice(unittest.TestCase):
             self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
             self.assertIn("exists", r.stdout)
             self.assertEqual(open(c, "rb").read(), before, "the pass file left as it was")
+            # a dangling symlink (os.path.exists is false): the exclusive create refuses it by the same name
+            link = os.path.join(d, "link.json")
+            os.symlink(os.path.join(d, "nowhere.json"), link)
+            r = cli(a, b, link)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("exists", r.stdout)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(d, "nowhere.json")), "nothing written through the link")
+            # an existing directory spelled with a trailing slash, and a new name ending in /: refused by one wording
+            os.mkdir(os.path.join(d, "outdir"))
+            for name in ("outdir", "newdir"):
+                r = cli(a, b, os.path.join(d, name) + os.sep)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("a directory or a path ending in /; give a new file name", r.stdout, name)
+                self.assertNotIn("Traceback", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(d, "newdir")), "nothing made at the new name")
             out = os.path.join(d, "prices.json")
             self.assertEqual(cli(a, b, out).returncode, 0, "positive control: a new path")
 
@@ -348,6 +376,13 @@ class CalibratePass(unittest.TestCase):
         r = self.run_sh("lbl", env={"PASS": "1"})
         self.assertNotEqual(r.returncode, 0, "the same pass on the same day")
         self.assertIn("exists", r.stdout + r.stderr)
+        # a pass stopped after its -pq.json, before its log: a retry of that pass is refused, the file kept
+        label = self.run_sh("lbl", "--print-label", env={"PASS": "2"}).stdout.strip()
+        pq = os.path.join(self.d, "runs", f"{label}-pq.json")
+        open(pq, "w").write("interrupted\n")
+        r = self.run_sh("lbl", env={"PASS": "2"})
+        self.assertNotEqual(r.returncode, 0, "only the -pq.json of the pass exists")
+        self.assertEqual(open(pq).read(), "interrupted\n", "the pass output left as it was")
         r = self.run_sh("lbl", env={"PASS": "x1"})
         self.assertNotEqual(r.returncode, 0, "a pass id is a number")
         self.assertNotEqual(self.run_sh("lbl").returncode, 0, "a pass id is required")

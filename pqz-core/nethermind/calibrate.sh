@@ -25,10 +25,12 @@ if [ "${1:-}" = --print-label ]; then
 fi
 D=$(date +%F)-calib-$L-pass$P${1:+-ops$(echo "$*" | tr -cd 0-9)}
 mkdir -p runs
-if [ -e "runs/$D.txt" ]; then
-    echo "runs/$D.txt exists: a pass is never overwritten on the same day (another PASS)" >&2
-    exit 2
-fi
+for f in "runs/$D.txt" "runs/$D-pq.json" "runs/$D-engine-pqz.json"; do
+    if [ -e "$f" ]; then
+        echo "$f exists: a pass is never overwritten on the same day (another PASS)" >&2
+        exit 2
+    fi
+done
 PRE="load before: $(cut -d" " -f1-3 /proc/loadavg)"
 docker run --rm --memory 4g --cpus 4 -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$(pwd)/runs:/out" "$TAG" \
     run /opt/pqz-calibrate/data/corpus.jsonl /opt/pqz-calibrate/data/fresh.jsonl /opt/pqz-calibrate/data/ua /out --label "$D" "$@"

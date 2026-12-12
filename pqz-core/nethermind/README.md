@@ -242,9 +242,10 @@ only its run directory, its outputs named with its pass id (`PASS=<n>`, never ov
 changes only through the reset step or `chain/add-schedule.py`. The Falcon prices come from every pass's `-pq.json`
 (two or more, `pq_price.py <pass-1-pq.json> <pass-2-pq.json> [...] <prices.json>`; FP-10, revision 10): per kind the
 largest `gas − w · words` over every row of every pass, rounded up, `w` 64 for a Falcon degree and 6 for an ML-DSA
-level; the whole input is refused for fewer than two passes, different kinds, an unreadable file, or a duplicate or
-missing `pass` id; a kind without its 65,536-byte row in each class in every pass, or with a non-finite figure, is
-withheld (printed with its rows, for the owner) and the others are priced. The table holds the priced kinds only;
+level; the whole input is refused for fewer than two passes, different kinds, an unreadable file, a duplicate or
+missing `pass` id, or an output path that exists (each run writes its table to a new path, and `add-schedule.py` reads
+it only after `pq_price.py` exited 0, the plan's Task 13); a kind without its 65,536-byte row in each class in every
+pass, or with a non-finite figure, is withheld (printed with its rows, for the owner) and the others are priced. The table holds the priced kinds only;
 `add-schedule.py` refuses a kind it lacks. The ML-DSA figures go to the owner, never into a schedule
 (`mldsa_rows.mjs` writes the ML-DSA rows, `mldsa-rows.json`).
 
