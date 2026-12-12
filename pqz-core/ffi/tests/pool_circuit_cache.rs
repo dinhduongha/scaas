@@ -96,7 +96,7 @@ fn make() -> bool {
 }
 
 /// a row's variant: (relation, flags, matrix)
-fn key(r: &str) -> (String, String, String) {
+fn variant(r: &str) -> (String, String, String) {
     let f = |k| field(r, k).to_string();
     (f("relation"), f("flags"), f("matrix"))
 }
@@ -158,7 +158,7 @@ fn cached_answers_are_the_rebuild_answers() {
             field(&r, "matrix")
         );
         assert!(both(&name, op, &st, &pf), "{name}: the honest proof");
-        proved.insert(key(&r));
+        proved.insert(variant(&r));
         pos += 1;
     }
     // PQP-0119: the cheat proofs at the design set only
@@ -209,7 +209,7 @@ fn cached_answers_are_the_rebuild_answers() {
         );
         apply_edits(&r, &mut op, &mut st, &mut pf);
         assert!(!both(field(&r, "name"), op, &st, &pf));
-        mutated.insert(key(&r));
+        mutated.insert(variant(&r));
         neg += 1;
     }
     eprintln!(
