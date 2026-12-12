@@ -277,19 +277,24 @@ that names the link, a rebuild for another relayer at a new fee, a KEM version's
 each exit of "committed fee below every quote" are each a review of their own through the same gate, never a
 prompt beside it and never sent unasked; while a proof runs the form says so and takes no key, as the PQZ
 family's forms do. **(offchain)** the verifier request's row (PQP-0114's last row) is drawn in the review of a
-step on an `OFFCHAIN` token. The registration with a family on draws PQP-0114's registration row before
-`prepare_register` is called, since that call signs the payment KEM record: cancelled at the gate, zero payment-KEM
-signatures and an empty request record, the split registration included (review Z-3's twin).
+step on an `OFFCHAIN` token. The registration with a family on draws what the SDK's `review_register` returns (PQP-0114's registration row with each
+family's `kemPkHash` or the family left out, and the transactions it takes) through the gate before
+`prepare_register` is called, since that call signs the payment KEM record: cancelled at the gate, zero signatures
+and zero sends, the request record holding only `review_register`'s reads, a registration that splits included;
+gone on, `prepare_register` is called with only the families the review listed and each write passes the gate as
+its own review, a later write cancelled leaving the earlier writes' operations drawn with their SDK states
+(review Z-3's twin; round-3 rereads P3-1, Z3-3's twin).
 
-- [ ] **Step 1: tests:** the registration cancelled at the gate (signature and request counters at zero; confirmed
-  as the control); per pool operation, `every field and every PQP-0114 line drawn before confirm` and
+- [ ] **Step 1: tests:** the registration cancelled at the gate (signature and send counters at zero, the request
+  record `review_register`'s alone; confirmed as the control, the drawn hashes and transactions equal to the writes
+  that follow, one transaction and split); a split's second write cancelled (the first drawn with its SDK state); per pool operation, `every field and every PQP-0114 line drawn before confirm` and
   `confirm dead until the last line`, with a transfer's review as the control; the approval without a signature
   through the gate; the rebuilt fee asked again; an exit reviewed before it is sent. Red: no pool form exists.
 - [ ] **Steps 2–4:** the forms; green; G-tui; the new golden frames.
 - [ ] **Step 5: Mutants** (`POOL_TASK=3`): `pool-review-line-dropped` (one PQP-0114 line filtered out of the
   document), `pool-approval-skips-gate` (the withdraw submitted without the review), `pool-warning-below-gate`
   (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `committed-fee-exit-unreviewed`,
-  `register-signs-before-gate`, each killed by its test.
+  `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L7 T3: the pool's reviews`.
 
 **Closes:** §28.15 row 1.
@@ -308,8 +313,10 @@ wallet alone has no exit); "unpassed"; "spendable using an older root" with the 
 posts push that root out). **The ASP lists** (PQP-0123's row; controller call 2026-12-13, the owner may override;
 review P-7): the scan form takes one file the user names per posted root's whole leaf list, on the user's action,
 whatever the wallet's notes match, read within the wallet's size limit and handed to the scan; the TUI parses
-nothing of it; a missing or oversized file is drawn by the SDK's or the file's refusal code with nothing handed to
-the scan, and a list the SDK refuses as `AspListRefused`. A revocable note is drawn with its depositor and as revocable, never as
+nothing of it; a missing or oversized file is refused alone, drawn by its refusal code with nothing of it handed to
+the scan, the other lists still handed to it, and a list the SDK refuses is drawn as `AspListRefused`; in each case a
+note a verified older list includes is drawn "spendable using an older root" with its line, and one no usable list
+includes "no verified witness" (round-3 reread P3-4). A revocable note is drawn with its depositor and as revocable, never as
 settled and never added into any figure, a spendable note beside it as the control; on a view handle the notes
 are drawn as "watched" (full) or "received; this handle does not report spend status" (incoming), never as a
 balance and never as spendable; `unknown` and `unverified` are drawn as those words, never as a number or a blank;
@@ -319,13 +326,13 @@ family's decrypted balances are (forgotten at the seed's lock, read by nothing t
 
 - [ ] **Step 1: tests** (§28.15): `a_revocable_note_is_not_money` (searched in every figure the frame draws; the
   spendable control); the view handle's two displays and no balance; `unknown` never a digit; one frame per state
-  with the SDK's name in it; a frame with mixed states holds no total; the ASP lists: a missing file, an oversized
-  one, a malformed newer list beside a valid older one (drawn "no verified witness" or "spendable using an older
-  root" with its line, as the SDK classifies), a valid list as the control. Red: no notes view exists.
+  with the SDK's name in it; a frame with mixed states holds no total; the ASP lists: a missing, an oversized and a malformed newer list, each beside a valid older one that
+  includes the note (drawn "spendable using an older root" with its line and the refusal's code, in all three), the
+  same three with no usable older list (drawn "no verified witness"), a valid newer list as the control. Red: no notes view exists.
 - [ ] **Steps 2–4:** the view; green; G-tui; golden frames.
 - [ ] **Step 5: Mutants** (`POOL_TASK=4`): `revocable-in-total` (a total drawn that includes it),
   `view-handle-as-balance`, `unknown-as-zero`, `state-renamed` (a state drawn under a word of the TUI's),
-  `older-root-line-dropped`, `asp-file-unbounded`, each killed by its test.
+  `older-root-line-dropped`, `asp-file-unbounded`, `asp-bad-file-stops-scan`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L7 T4: the pool's notes and their states`.
 
 **Closes:** §28.15 rows 2 and 3 (the notes' half).
@@ -395,7 +402,8 @@ detail, at any size and in scrollback after the alternate screen closes; the imp
 and the chain whose registry it checks, never typed or pasted key text shown on screen; before
 `pqz_anon_view_key_import` is called the import dialog draws PQP-0126's notice (the nodes read learn this device
 watches `<ua>`, at import and at each later scan of a shared or full handle) and reads nothing until the user goes
-on (review P-3); `AnonTierRefused` is
+on (review P-3); `<ua>` is the watched UA the user names in the dialog, the call's input, and bytes of another UA are
+drawn as the SDK's `Argument` (round-3 reread P3-2); `AnonTierRefused` is
 drawn by its code for a tier or scope above the handle's; the import display lists every registered version with
 its status as the SDK gives it; after a restore or an import the dedications' confirm draws the entries the SDK
 shows before they are added, and until it is answered a request is refused as the SDK refuses it
@@ -407,11 +415,12 @@ shows before they are added, and until it is answered a request is refused as th
 - [ ] **Step 1: tests:** a known key under the test's fixed seed searched in every frame the App drew, in every
   byte the terminal writer was given (OSC 52 among them, the clipboard turned on) and in the log; the export
   before the gate refused; the control: a public id copied with the clipboard on is found; the dedications drawn
-  before they are added; an export to an existing file and to a symlink refused with the target unchanged; the
+  before they are added; an export to an existing file and to a symlink refused with the target unchanged; a new export
+  created under umask `000` readable and writable by its owner alone (round-3 reread P3-7); the
   import cancelled at its notice with the request recorder empty, gone on as the control. Red: no dialog exists.
 - [ ] **Steps 2–4:** the dialogs; green; G-tui.
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `viewkey-drawn` (the bytes shown as a code), `viewkey-osc52`,
-  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-import-before-notice`, each killed
+  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-file-0644` (the mode widened), `viewkey-import-before-notice`, each killed
   by its test.
 - [ ] **Step 6: Commit** `pqz-pool L7 T7: the view key's export and import, the dedications`.
 

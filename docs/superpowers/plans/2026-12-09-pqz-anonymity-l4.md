@@ -716,6 +716,18 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
 
 **Restated from the spec (round 2):** PQP-0116's first-receive row (round-2 review P-9): first, before any send, the sealed store's dedication list is checked: version 1 dedicated to another pool (on any chain) is `KemVersionDedicated` with zero sends. Test: a first receive whose store holds version 1 dedicated to another pool refused, zero sends, and with version 1 undedicated sent (the positive control).
 
+
+**Added (round-3 rereads P3-1, Z3-1):** `review_register` (ZAP-0077's row after the registration's; built once, by
+whichever L4 round comes first): read-only, the registration's inputs in, the registration's review rows out (per
+family carried: the family, version 1, `kemPkHash`; a family the registry does not list as left out; the
+transactions the auto-split takes), with zero signatures, zero sends and nothing kept, its reads only the public
+reads `prepare_register` makes before it signs; its refusals are `prepare_register`'s. Tests, on the fake chain
+with a counting signer: `review_register_signs_and_sends_nothing` (both counters zero, the request record equal to
+those reads); `review_register_equals_the_writes` (its hashes and transactions equal the writes `prepare_register`
+builds, one transaction and split); `review_register_names_an_unlisted_family_left_out` (a listed family as the
+control). Mutants: `review-register-signs` (the entry's signature made in the review), `review-register-split-fixed`
+(one transaction reported always), each killed by its test.
+
 - [ ] **Step 1: Write the failing tests:** the registration items of PQP-0118's Tests, one each
   (`default_registration_carries_both_families`, `split_and_single_leave_the_same_state`,
   `restart_between_split_steps_resumes`, `cached_mldsa65_splits_on_a_200m_block`, `registry_without_the_view_refused`,
@@ -737,7 +749,8 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
 
 **Interfaces:**
 - Produces: the export after PQP-0114's row is confirmed, with the dedication entries of its scope; the import
-  checked against the named chain's registry, its display listing every registered version with its status;
+  checked against the named chain's registry, under the watched UA the caller names (every read of it
+  keyed by that UA; bytes of another UA `Argument` from `ua-rs`, nothing kept; round-3 reread P3-2), its display listing every registered version with its status;
   `AnonTierRefused` with zero sends for every call of PQP-0116's last row on a view handle of either tier, and for
   an export above the handle's tier or scope. The gate is one check at each call's entry, before any read.
 
@@ -747,10 +760,13 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   on an incoming and on a full handle, with the same call on the spend handle as its control;
   `full_export_from_incoming_refused`, `shared_or_other_version_export_from_per_version_refused`,
   `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names);
-  `view_handle_keeps_exactly_the_listed_calls` (the list in the test against the module's, both ways).
+  `view_handle_keeps_exactly_the_listed_calls` (the list in the test against the module's, both ways);
+  `import_naming_another_ua_refused` (every recorded read keyed by the named UA; the bytes' own UA named as the
+  control).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=16`): `gate-after-the-first-read` killed by a zero-sends assertion;
-  `full-handle-may-publish-kem` and `incoming-handle-exports-full` killed by their tests.
+  `full-handle-may-publish-kem` and `incoming-handle-exports-full` killed by their tests;
+  `import-reads-under-the-bytes-ua` (the UA taken from the bytes, the named one ignored) killed by the import's test.
 - [ ] **Step 6: Commit** `pqz-pool L4 T16: view keys and the tier gate (PQP-0116, PQP-0126)`.
 
 ### Task 17: Group custody (`pqz_anon_custody_attest`, `pqz_anon_custody_check`)
