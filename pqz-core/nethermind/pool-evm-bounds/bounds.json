@@ -1,7 +1,7 @@
 {
  "generator": "pqz-core/nethermind/pool-evm-bounds/bounds.py",
  "status": "UNAUDITED. PQP-0053's conservative EVM-side bounds before L2 (regular gas, forge under isolate = true, op prices excluded); L2's own measurement replaces them",
- "commit": "ca26ed1d95c3df92dd3cea018d72ef7193ebfd6a",
+ "commit": "26cca87669e49c4d79213f7dea6a07f8ab004c12",
  "sets": {
   "n2048-kmax1024": {
    "append": {
@@ -53,16 +53,16 @@
     "justification": "as codec1 with two v legs (the auditor copy)"
    },
    "hashMds": {
-    "gas": 138264,
-    "measured": 138264,
+    "gas": 138257,
+    "measured": 138257,
     "allowance": 0,
     "state": 0,
     "worst": "mds h5's generator row",
     "justification": "one sponge of one permutation in Solidity over the Cauchy matrix, the set's generated PqzPoolPermMds: the label H_6(pi; n) or the association leaf H_5(label), the dearer generator row; the state filled, the permutation (its gas does not move with the words), the digest packed; pi's read is the entry's work"
    },
    "hashP2": {
-    "gas": 89607,
-    "measured": 89607,
+    "gas": 89600,
+    "measured": 89600,
     "allowance": 0,
     "state": 0,
     "worst": "p2 h5's generator row",
@@ -119,16 +119,16 @@
     "justification": "as codec1 with two v legs (the auditor copy)"
    },
    "hashMds": {
-    "gas": 141636,
-    "measured": 141636,
+    "gas": 141629,
+    "measured": 141629,
     "allowance": 0,
     "state": 0,
     "worst": "mds h5's generator row",
     "justification": "one sponge of one permutation in Solidity over the Cauchy matrix, the set's generated PqzPoolPermMds: the label H_6(pi; n) or the association leaf H_5(label), the dearer generator row; the state filled, the permutation (its gas does not move with the words), the digest packed; pi's read is the entry's work"
    },
    "hashP2": {
-    "gas": 92979,
-    "measured": 92979,
+    "gas": 92972,
+    "measured": 92972,
     "allowance": 0,
     "state": 0,
     "worst": "p2 h5's generator row",

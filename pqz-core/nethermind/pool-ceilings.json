@@ -592,7 +592,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         }
        ],
        "figure": null,
@@ -629,11 +629,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 138264
+         "gas": 138257
         }
        ],
        "figure": null,
@@ -662,7 +662,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         }
        ],
        "figure": null,
@@ -699,11 +699,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 138264
+         "gas": 138257
         }
        ],
        "figure": null,
@@ -739,7 +739,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         }
        ],
        "figure": null,
@@ -776,11 +776,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 89607
+         "gas": 89600
         }
        ],
        "figure": null,
@@ -809,7 +809,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         }
        ],
        "figure": null,
@@ -846,11 +846,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 89607
+         "gas": 89600
         }
        ],
        "figure": null,
@@ -2762,7 +2762,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "depositor authorization",
@@ -2787,7 +2787,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "depositor authorization",
@@ -2819,7 +2819,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "codec",
@@ -2848,7 +2848,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "codec",
@@ -2884,7 +2884,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "codec",
@@ -2913,7 +2913,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 138264
+         "gas": 138257
         },
         {
          "item": "codec",
@@ -2949,7 +2949,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "depositor authorization",
@@ -2974,7 +2974,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "depositor authorization",
@@ -3006,7 +3006,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "codec",
@@ -3035,7 +3035,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "codec",
@@ -3071,7 +3071,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "codec",
@@ -3100,7 +3100,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 89607
+         "gas": 89600
         },
         {
          "item": "codec",
@@ -3764,7 +3764,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         }
        ],
        "figure": null,
@@ -3801,11 +3801,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 92979
+         "gas": 92972
         }
        ],
        "figure": null,
@@ -3834,7 +3834,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         }
        ],
        "figure": null,
@@ -3871,11 +3871,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 92979
+         "gas": 92972
         }
        ],
        "figure": null,
@@ -3911,7 +3911,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         }
        ],
        "figure": null,
@@ -3948,11 +3948,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 141636
+         "gas": 141629
         }
        ],
        "figure": null,
@@ -3981,7 +3981,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         }
        ],
        "figure": null,
@@ -4018,11 +4018,11 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "H_5(association leaf) in Solidity",
-         "gas": 141636
+         "gas": 141629
         }
        ],
        "figure": null,
@@ -5934,7 +5934,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "depositor authorization",
@@ -5959,7 +5959,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "depositor authorization",
@@ -5991,7 +5991,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "codec",
@@ -6020,7 +6020,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "codec",
@@ -6056,7 +6056,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "codec",
@@ -6085,7 +6085,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 92979
+         "gas": 92972
         },
         {
          "item": "codec",
@@ -6121,7 +6121,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "depositor authorization",
@@ -6146,7 +6146,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "depositor authorization",
@@ -6178,7 +6178,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "codec",
@@ -6207,7 +6207,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "codec",
@@ -6243,7 +6243,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "codec",
@@ -6272,7 +6272,7 @@
         },
         {
          "item": "H_6(label) in Solidity",
-         "gas": 141636
+         "gas": 141629
         },
         {
          "item": "codec",
