@@ -2477,13 +2477,10 @@ Codex review unless marked) it came from.
   whose start-up id check knows the pool ids (PQP-0051). A `PRECOMPILE` token has a pool only where op 15's self-test
   passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-0002). An `OFFCHAIN` token makes no op 15 call:
   `DEFAULT` resolves to off, and `CUSTOM` may turn the pool on with the Solidity tree hash and the verifier's verdicts
-  (PQP-0002, PQP-0060). **Publish order** (public-wraps spec, PWR-0016): the pool release
-  of kinds 4 / 5 is approved and published on a chain whose precompile answers op 6 only after that chain's pool
-  schedule is active at the head block (op 15 answers `POOL_SELFTEST` in a mined block) and the sink pointer of
-  PQP-0005 is stored; on a chain without the precompile after the sink pointer alone (no `DEFAULT` token is eligible
-  there, so nothing is silent; a chain that later gains the precompile activates the pool rows in the same schedule;
-  review of 2026-12-13, S-7); anyone with a live approval publishes, so the order is bound to the approval, and the
-  deploy script repeats the checks.
+  (PQP-0002, PQP-0060). **Publish order:** the public-wraps spec's
+  [PWR-0016](2026-12-04-public-wraps.md#PWR-0016), the one statement of it (by op 6's three answers: the precompile
+  answers, no precompile of this set, no answer; reviews of 2026-12-13, S-7 and R-2); the order is bound to the
+  approval, and the deploy script repeats the checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.
 - **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–12, 14 and 15 (PQP-0062).
