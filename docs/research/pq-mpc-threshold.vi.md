@@ -183,7 +183,8 @@ thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates
     đổi lại tổng gas cao hơn và phải có trạng thái chờ trên chuỗi [inference]. Chưa có đặc tả.
 - **Kind nhóm toàn Falcon** (câu hỏi của chủ dự án 2026-12-12), tương ứng với `bls12381-multi`: một ngưỡng, danh sách thành
   viên Falcon, một chứng minh Aerie kèm bitmap người ký. *Khuyến nghị: đúng dạng cần có nếu một giao dịch phải mang hàng trăm
-  phê duyệt; chưa làm lúc này* [inference].
+  phê duyệt; chưa làm lúc này* [inference]. **Đã chốt (chủ dự án 2026-12-12): `fndsa512-multi` là hướng để sau, chưa xây gì
+  lúc này.** Tên đặt theo thuật toán khóa, không theo hệ chứng minh, vì hệ chứng minh có thể thay đổi.
   - Lợi: không bị giới hạn 16 thành viên và đọc khóa gọn hơn so với một bản ghi registry cho mỗi người; luật rõ ràng (một lược
     đồ, một chứng minh); không có vấn đề khóa giả (rogue key) vì các khóa không bao giờ cộng lại với nhau.
   - Hại: dưới khoảng 130 người ký thì `msig` rẻ hơn, còn chi phí cố định của Aerie phải trả ở mọi quy mô. Khóa thành viên nặng:
@@ -192,6 +193,14 @@ thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates
     ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
   - Chờ không mất gì: kind được thêm bằng một thế hệ registry mới ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), nên không
     cần quyết trước khi đóng băng. Trước hết cần Aerie chạy với Falcon round-3, tham số cho sản xuất, một vòng audit và precompile.
+- **`fndsa1024-multi`** (câu hỏi của chủ dự án 2026-12-12). *Khuyến nghị: thiết kế chung cho cả hai bậc, làm `fndsa512-multi`
+  trước, chỉ thêm kind thứ hai khi có nhóm thật sự giữ khóa Falcon-1024.*
+  - Phải là một kind riêng: một chứng minh Aerie chỉ gồm một bậc, không trộn được ([README](https://github.com/a16z/aerie)).
+  - Có lợi sớm hơn. Thời gian kiểm của Aerie tăng khoảng 1,3 lần (7,2 ms so với 5,5 ms ở 1.024 chữ ký, số công bố, Apple M4
+    Max), còn kiểm lẻ tăng khoảng 2,1 lần (59.160 gas so với 28.336). Trong 2^24 chỉ vừa tối đa 283 lần kiểm lẻ Falcon-1024.
+  - Không giữ được mức an toàn cao hơn của Falcon-1024: Aerie chứng minh độ chắc chắn 128 bit cổ điển cho cả hai bậc
+    (`specs/falcon-1024-ledger.md` ở đó). Làm giả chứng minh của nhóm Falcon-1024 không khó hơn so với nhóm Falcon-512. Nhóm
+    cần mức cao hơn thì dùng `msig` với thành viên `fndsa1024` hoặc `mldsa87`, kiểm từng chữ ký.
 - Chấp nhận lô chỉ gồm chữ ký Falcon cho hướng gộp chữ ký (chủ dự án 2026-12-12).
 - Ghi lại như các ca sử dụng của hướng gộp chữ ký. Chưa có kế hoạch làm token biểu quyết (chủ dự án 2026-11-05) và chưa lên
   lịch xây.

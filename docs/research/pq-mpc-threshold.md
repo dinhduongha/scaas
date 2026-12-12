@@ -187,7 +187,8 @@ proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidat
     and has no signer limit, at the price of more total gas and of a pending state on chain [inference]. Not specified.
 - **A Falcon-only group kind** (owner's question 2026-12-12), the counterpart of `bls12381-multi`: a threshold, a list of
   Falcon members, one Aerie proof with a bitmap of the signers. *Recommendation: the right form if one transaction must
-  carry hundreds of approvals; not now* [inference].
+  carry hundreds of approvals; not now* [inference]. **Ruled (owner 2026-12-12): `fndsa512-multi` is a direction for
+  later; nothing is built now.** It is named after the key algorithm, not after the proof system, which may change.
   - For: no 16-member cap and a leaner key read than one registry record per member; one clear rule (one scheme, one
     proof); no rogue-key problem, since keys are never added together.
   - Against: below about 130 signers `msig` is cheaper, and Aerie's fixed cost is paid at any size. The member keys are
@@ -197,6 +198,15 @@ proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidat
   - Waiting costs nothing: a kind arrives with a new registry generation
     ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), so it need not be decided before the freeze. First come Aerie on
     round-3 Falcon, production parameters, an audit round and a precompile.
+- **`fndsa1024-multi`** (owner's question 2026-12-12). *Recommendation: cover both degrees in one design, build
+  `fndsa512-multi` first, and add the second kind only when real groups hold Falcon-1024 keys.*
+  - It must be a kind of its own: one Aerie proof covers one degree, and the two cannot be mixed ([README](https://github.com/a16z/aerie)).
+  - It pays earlier. Aerie's verify grows about 1.3× (7.2 ms against 5.5 ms at 1,024 signatures, published, Apple M4 Max),
+    while a single check grows about 2.1× (59,160 gas against 28,336). At most 283 single Falcon-1024 checks fit in 2^24.
+  - It does not keep Falcon-1024's higher security level: Aerie proves 128-bit classical soundness for both degrees
+    (`specs/falcon-1024-ledger.md` there). Forging the proof would be no harder for a Falcon-1024 group than for a
+    Falcon-512 one. A group that wants the higher level uses `msig` with `fndsa1024` or `mldsa87` members, each
+    checked one by one.
 - Falcon-only batches are accepted for the aggregation direction (owner 2026-12-12).
 - Recorded as use cases of the aggregation direction. No voting token is planned (owner 2026-11-05) and no build is scheduled.
 
