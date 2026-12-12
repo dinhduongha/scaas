@@ -130,7 +130,18 @@ controller call 146): under `LINEAGE` a deposit whose leaf does not rebuild with
 restored by its public identity, the label, the value and the record's leaf index, its payee (UA, request, address)
 and its opening from the sealed store when present, else `unknown`; it is not a read fault (the leaf is state, read
 under the decryption-read rule); under `CREATOR` the payee's address and the opening come from the creator memo and
-the payee's UA and request from the sealed store, else `unknown`; no byte format changes. (2) Each note's line,
+the payee's UA and request from the sealed store, else `unknown`; no byte format changes. **A group UA's deposits**
+(an `msig` or a group-key UA; Codex L3L4 A-2): the depositor UA's counters are shared by every member's or
+participant's seed and a deposit record names no builder, so a deposit this seed cannot rebuild, of which its sealed
+store holds no record and (under `CREATOR`) whose creator memo does not open under its key, is **unattributed**: this
+seed's own outgoing deposit whose record went with the device, or another seed's deposit, its self-deposit included.
+It is restored by its public identity only (label, value, leaf index), shown as unattributed, never as this wallet's
+outgoing payment, and stays outside its history and balance. **A full handle and an own hidden deposit** (Codex L3L4
+D-5): the full handle lacks the hidden amount `v` (ZAP-0087), so under `LINEAGE` it cannot rebuild the leaf of a
+hidden deposit of its UA and cannot tell a self-deposit from an outgoing one by the rebuild; the delivery record does
+not decide it either (a self-deposit may carry a dummy). Such a deposit is **own or outgoing, undetermined** until its
+nullifier under the handle's `nk` at the record's leaf index is in the spend pages (then own, followed as (2)), or the
+handle's box or the sealed store holds its record. (2) Each note's line,
 followed only with its owner's nullifier material (Codex T-3): under `LINEAGE` the owner's `nk` (the spend handle or a
 full key of the owner's seed), so an outgoing deposit is not traversed by its depositor, which lacks the payee's `nk`
 and for which an unmatched nullifier would prove nothing; under `CREATOR` the line's `ρ`. Each part follows the seed's
@@ -140,7 +151,13 @@ request is B's outgoing deposit and A's received note. Compute its `nf` from `ns
 and the index and find it in the `poolSpends` pages (ZAP-0008), its kind read:
 the change leaf, `v′ = v − w − fee` with `w` from the record (kind 1) or `w = wMemo − hash2(WMEMO, nsec,
 changeLeaf)`, `changeLeaf = leaves[changeIndex]` from the pages (kind 3, ZAP-0064); the owner first (`a`, or for a `CREATOR` in-pool transfer the creator memo of the change leaf's
-delivery record), then `ρ′` per the rules above (under `CREATOR` it takes the owner); until a ragequit or a zero change. (3) Received notes and validated imported openings: ZAP-0056's scan and ZAP-0054's import, a spent one followed as (2)
+delivery record), then `ρ′` per the rules above (under `CREATOR` it takes the owner); until a ragequit or a zero change.
+**Where a `CREATOR` line ends for a seed** (ZAP-0028's continuation rule, controller call 157; Codex L3L4 A-3): the
+traversal goes on to a successor only when its `ρ′` can be derived (a chained `hash2(RHO, ρ, 0)`, or a `ρ′_free` of
+this seed's own `fvkSeed`) or its opening is held. Past a spend whose change took another seed's `ρ′_free` (the holder
+of a `passed = 0` delivery spending it) the line is **followed to its last known opening**: the verified history is
+kept, that spend is shown by its record's public values, and its successor is `not followed`, a result of the
+recovery and not a read fault. (3) Received notes and validated imported openings: ZAP-0056's scan and ZAP-0054's import, a spent one followed as (2)
 (spec review A-6); received
 hidden credits from the `poolSpends` pages, kind 3 records whose `Y_rcpt` is the
 wallet's key, opened as any incoming
@@ -152,8 +169,14 @@ BUNDLE and a COMPACT token: a hidden deposit, two partial withdraws (one of them
 received note after one partial withdraw; under `CREATOR` a deposit for another owner, the payee's partial withdraw and
 the creator's ragequit of the change; under `LINEAGE` a deposit for another owner on a private third-party request,
 restored from the seed alone: shown outgoing with its label, value and leaf index, the payee `unknown`, no read fault
-(Codex U-3, Fable F10-1); member B's deposit on member A's request of a two-seed `msig`: B's restore shows it
-outgoing, A's finds and follows it, each member's own self-deposit outside the other's (Codex U-5); a hidden credit
+(Codex U-3, Fable F10-1); member B's deposit on member A's request of a two-seed `msig`: A's restore finds and follows
+it, B's shows it outgoing where B's sealed store or (under `CREATOR`) its creator memo attributes it and unattributed
+from the seed alone under `LINEAGE`; each member's own self-deposit is unattributed in the other's restore, never
+outgoing, and a genuine outgoing payment of B with its record kept is shown outgoing beside them (Codex U-5; Codex
+L3L4 A-2); under `CREATOR` an unpassed delivery built by one seed and spent by another: the builder's restore follows
+the line to that spend and stops there, successor `not followed`, no read fault, while the spender's follows its
+change (A-3); on a full handle under `LINEAGE` an unspent hidden self-deposit with a dummy delivery beside a hidden
+deposit for another owner: both undetermined, the first shown own once its nullifier is in the spend pages (D-5); a hidden credit
 from an unrelated note: its amount recovered by the spend handle and `unknown` on the full pool handle alone (Codex
 U-13); a public deposit by a non-Zether SIGNING UA for another owner under `CREATOR`,
 its opening recovered after reinstall (Codex ALL-11); a hidden credit received before a roll-over. The test's node
@@ -342,7 +365,7 @@ rebuild with `a_k`) returns per accepted note its position, `v`, `label`, `passe
 secret-derived value it returns, for matching in the spend pages (none on an incoming handle, ZAP-0087); **`poolRecover`** (the spend and full handles; the recovery above: own deposits (on a full handle an own hidden deposit's
 value excepted, ZAP-0087),
 each note's line with `ρ′`, `wMemo`'s inverse, the creator memo's open checked against the leaf, received hidden
-credits, their amounts as (3) says; outgoing deposits by their public identity) returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`,
+credits, their amounts as (3) says; outgoing, unattributed and undetermined deposits by their public identity, a line's end as (2) says) returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`,
 never `ρ`, `ρ′`, `nsec`, an owner `a` or a pad; **`poolImport`** takes a replacement opening (ZAP-0076's wire form),
 checks it as ZAP-0054 says, keeps it in the vault and returns its position and `v`; **`zetherPoolLinkRead`** (the
 auditor's handle; review X-3) takes a spend record's location (`chainUid`, `token`, its position in the `poolSpends`

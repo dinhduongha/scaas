@@ -369,7 +369,11 @@ by `zether_anon_notes`: spendable; spendable using an older root, at risk; exclu
 (ZAP-0026); revocable (`CREATOR`, by the named depositor); locked for another owner under an exclusion, with the
 cooperative exit (ZAP-0046); outgoing, a deposit for another owner (payee or `unknown`, label, leaf index; under
 `LINEAGE` no exit by this wallet alone, the cooperative exit on the owner's handoff, ZAP-0022; Fable F10-3, controller
-call 146 of the PQZ anonymity spec's §17). **Scans by tier** (ruling 14, ZAP-0087): the reads are ZAP-0056's whole ordered pages for every
+call 146 of the PQZ anonymity spec's §17); unattributed, a group UA's deposit this seed neither rebuilds nor holds a
+record of (label, value, leaf index; another member's, or an own outgoing one whose record is lost; never counted;
+ZAP-0053, Codex L3L4 A-2); own or outgoing, undetermined, a hidden deposit on a full handle until its spend or its
+record decides (ZAP-0053, D-5); and, on a `CREATOR` line, followed to its last known opening, the successor not
+followed (ZAP-0053 (2), A-3). **Scans by tier** (ruling 14, ZAP-0087): the reads are ZAP-0056's whole ordered pages for every
 tier, so a watching device's reads equal the wallet's and tell a node nothing new. The **full** tier shows what the
 spend handle shows (every note and line, withdraws, changes, hidden amounts), except an own hidden deposit's value (Q5:
 its notes shown with their withdraws) and a received hidden credit's amount it reads no spend for (below), and never a spendable state: its notes are shown as watched. **Display states**
