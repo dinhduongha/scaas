@@ -167,8 +167,15 @@ over the admissible lists (the two maxima may come from different lists) and che
   step-2 verdict, ≈ 4.14 M at the floor (an `mldsa65` member 0.23 M): at the maximum step-2 proof with the full step-2
   ABI, a list holding it is 16,581,528 at `n2048-kmax1024` with that member alone (195,688 under 2^24: room beside it
   for at most ten EOA members and no `mldsa65`), 17,406,872 at `n2304-kmax4096` and 19,196,824 at `n2560-kmax16384`
-  (both over) [computed]; a list that does not fit is not counted, so the SDK admits only when a supported quorum
-  exists without the member (step B and the link, whose margins are smaller, likewise). **A stated limit** (owner
+  (both over) [computed]. **Which lists are priced: one predicate** (Codex C-9, B-10; it replaces "a list that does
+  not fit is not counted", which read against the maxima above gave two answers for one verifier). The SDK first
+  fixes the verifier's **eligible members** at the pinned block: its enabled and accepted slots, less every signer the
+  transport fit below leaves out, less every variable-length member (`webauthn-p256`) for which some admissible list
+  of those slots that holds it, priced at its bound, is over on either side or over the block. A member left out is
+  not asked, and a part of its is never assembled (PQP-0099). The admissible lists are then the predicate's lists over
+  the eligible members alone; the maxima above are taken over them; the continuation is admitted only when at least
+  one such list exists and every one of them fits. A fixed-length member is never left out for its size, so the
+  cap-crossing verifier above stays refused; step B and the link, whose margins are smaller, take the same rule. **A stated limit** (owner
   2026-12-02: no tighter bound than VS-0034's 64 KiB for a variable-length verifier member): a WebAuthn verifier member
   counts in a step-2 quorum only at `n2048-kmax1024`; at the larger sets a quorum must reach its threshold without it.
   **Transport fit** (Codex R5-5, R6-3; realigned to the lean service, review P-1): before counting a signer (an `msig`
@@ -238,7 +245,9 @@ over the admissible lists (the two maxima may come from different lists) and che
   admitted as its positive control; a flat 16-of-16 EOA verdict on the measured 230,686 B proof priced by its ABI (not
   `_authBytes`), its floor asserted at 15,123,352 (16,073,624 by the budget, both below 2^24) and landing; a `webauthn-p256` verifier member counted at 64,512 B: a quorum of that member alone admitted at
   `n2048-kmax1024` (16,581,528) and the same verifier refused before step 1 with zero sends at `n2304-kmax4096`
-  (17,406,872), with a quorum there that does not need the member admitted as its positive control; transport, each
+  (17,406,872), with a quorum there that does not need the member admitted as its positive control, the member left
+  out (not asked); at `n2048-kmax1024` a verifier of that member and one `mldsa65`, either alone reaching the
+  threshold: the member left out for the list of both, the `mldsa65` alone admitted (Codex C-9); transport, each
   signer asked first in JSON, then in ABI (VS-0007): an `msig` member's part at a 32,416 B assertion counted with its
   requests in JSON (65,475 B), at 32,448 B (32 B longer) not counted in JSON (65,539 B) and counted in ABI (33,472 B,
   its requests sent in ABI); a **single-key** `webauthn-p256` verifier sized as its `verdict` with its full `UASig` (the
@@ -631,7 +640,9 @@ when it signs (PQP-0104); a list with a member the wallet cannot bound within `s
 authenticator whose longest assertion exceeds it) is not counted (R6-1). A signer that fails (a), (b) or (c) is not
 asked. With no countable list, or when the signers that pass cannot reach the threshold with their worst admissible
 list within the gas fit (§10), the SDK refuses a deposit before step 1 (`AnonDepositUnavailable`, zero sends) and any
-later request `NO_FITTING_PATH` (SDK-local, zero requests sent). Pins: §10's boundary rows; a depositor's WebAuthn
+later request `NO_FITTING_PATH` (SDK-local, zero requests sent). The lists priced are §10's, over its eligible
+members: a signer that fails (a), (b) or (c) and a variable-length member §10 leaves out are outside every list, never
+asked, and their parts never assembled (PQP-0099; Codex C-9). Pins: §10's boundary rows; a depositor's WebAuthn
 authenticator bounded at 1,024 B counted, one whose longest assertion is 8,192 B not counted against a signer at the
 7,856 B floor (no other list: zero step-1 sends) and counted against a signer configured with `sig_max` 8,192 B; a
 verifier whose configured paths reach members below its threshold: `NO_FITTING_PATH`, zero requests, and with one more
@@ -641,7 +652,7 @@ member's endpoint configured: asked (the positive control).
 relayer or the node may run the same): given the `msig`'s structure and version at a block and the parts for one
 `PqzVerdict`, keep the parts whose index is an accepted, enabled slot and which verify (each a result within VS-0034's
 64 KiB, D-V6), keep one part per slot (a copy delivered on two paths counts once; R1-14, R7-3), sort by index, take the
-shortest prefix whose weight reaches the threshold, and build `UASig{keyData: "", signature: tag, members: [parts]}`
+shortest prefix whose weight reaches the threshold (**which parts it is given**, below), and build `UASig{keyData: "", signature: tag, members: [parts]}`
 with `tag` the structure's version tag ([CTR-UA-0074](../../contracts/accounts.md#CTR-UA-0074): empty at version 0, else the
 version as 8 bytes big-endian). **The predicate** is the ordinary verdict check, `requireAuthorized` through
 `UARegistry._msig` ([CTR-UA-0007](../../contracts/accounts.md#CTR-UA-0007)): members at enabled and accepted slots in
@@ -650,6 +661,17 @@ the threshold, a member after the threshold refused, **no minimality** (the "eve
 stored portable signatures and `updateMsig`, not to a verdict); the shortest index prefix reaching the threshold always
 meets it. The assembler checks the result by `eth_call` of `requireAuthorized(verifier, PURPOSE_PQZ_VERDICT,
 verdictDigest, sig)` before use. Parts made for different `verdictValidUntil` never combine (different digests).
+**Which parts it is given** (Codex B-10): the function assembles what it is handed, so its caller chooses. A caller
+that holds the admission decision (the SDK that priced the continuation, §10) hands it only the parts of §10's
+eligible members: a part of a member left out is not used, even when it arrived (a store row any member can answer),
+as PQP-0104 does for a signing list (R7-1), so the prefix is a list §10 priced and fits. A caller without that
+decision (a carrier, the node, a restored signer) hands it every verified part, checks the final encoded transaction
+(PQP-0094) and, when that does not fit, assembles again without the longest part of the prefix it tried, until a
+prefix fits or the parts no longer reach the threshold. Pins: threshold 2 over three weight-1 members at
+`n2304-kmax4096`, slot 0 a `webauthn-p256` member at 64,512 B, all three parts in hand: `[1, 2]` assembled and slot
+0's part unused by the SDK; the same parts with a caller that has no admission record: `[0, 1]` tried by its actual
+bytes, over, then `[1, 2]`; with slot 0's actual assertion short enough to fit, that caller's `[0, 1]` used (the
+positive control).
 
 <a id="PQP-0100"></a>**PQP-0100 (was VS-0053) — Fewer than k; refusals; the client's action per answer.** With fewer than
 k parts no verdict exists and the op waits. Until `verdictValidUntil` the client may ask more members, or the same
