@@ -149,7 +149,11 @@ chains may share a chain id). **Another relayer** (review Z-5): a withdraw's `ct
 (ZAP-0057), so the same bytes are refused by every other relayer; on a refusal or a timeout the SDK builds again for the
 next relayer of its list (a withdraw: `ctx` bound to that relayer and its fee, a new proof; a hidden deposit: re-signed
 at the same `sendCounter` with a fresh `t.salt`, ZAP-0053's `ρ` rule), each new fee shown and confirmed again unless the
-first confirmation covered the whole relayer list at one fee (review R2-Z-1) and keeps both attempts as one operation until one
+first confirmation covered the whole relayer list at one fee (review R2-Z-1); with an in-pool transfer the fee changes
+what the change's payee receives (`v − w − fee`: a note of 100 with a payout of 30 leaves 68 at a fee of 2 and 65 at
+5), so a confirmation of another fee shows that amount beside the fee, and the earlier attempt's while it is still
+live, and the landed result reports the payee's amount of the attempt that landed, by the record's `fee` (ZAP-0077;
+Codex L3L4 E-12); and keeps both attempts as one operation until one
 lands or each expires at its block bound (one nullifier, one counter: at most one lands), the earlier attempt shown as
 still live. A relayer-bound entry is never sent as the same bytes to another gateway (the exception to ZAP-0078's write
 rule).
@@ -319,7 +323,8 @@ bound, expired at the earlier one, in both orders and at equality (B-7, C-9); an
 13 landed by its ring slot, another root in that slot consumed, the slot rotated out shown sequence passed (B-8,
 C-10));
 ZAP-0059's relayer failover (the first relayer refusing: a second build bound to the second relayer, both attempts shown
-live until one lands); ZAP-0060's re-prove rule (a `POOL_ROOT_STALE` while the own ring read still holds the root: no
+live until one lands; with an in-pool transfer at fees 2 and 5, both payee amounts confirmed and the landed one
+reported, in each inclusion order, Codex L3L4 E-12); ZAP-0060's re-prove rule (a `POOL_ROOT_STALE` while the own ring read still holds the root: no
 proof, the next relayer; the root gone: one re-prove; a live note root beside an association root out of its window:
 the witness rebuilt at the head and one re-prove, Codex L3L4 B-5, C-8; a label an ASP dropped and whose root it posts
 again before the block bound: no new proof, the first attempt shown live and landing, B-2; under `CHAIN_DERIVED` more

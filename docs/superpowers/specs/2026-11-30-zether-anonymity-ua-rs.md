@@ -349,7 +349,9 @@ wallet rules:
 The withdraws are approved, not signed: the SDK's confirmation ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009))
 shows the leg, the recipient, the amount (or "hidden" with its value, and whether the auditor reads it, ZAP-0077's
 `auditorCopy`; Fable F9-7), the relayer and fee, under `CREATOR` an in-pool
-transfer and that the rest of the note leaves the pool in the same transaction (ZAP-0033), and ZAP-0052's warnings
+transfer as terms of its own (Codex L3L4 A-7): its payee (the request's recipient UA, KEM version and `a_k`), which
+may be another UA than the payout's recipient, and the amount that payee receives, `v − w − fee`, and that the rest of
+the note leaves the pool in the same transaction (ZAP-0033), and ZAP-0052's warnings
 (a full public withdraw of a known value, a recipient linked to the depositor). **The cooperative ragequit's owner
 proof** (ZAP-0022; review U-6) is approved, not signed: the owner's facade proves only after a confirmation row naming
 the label's depositor as the payee of the whole note and the note's value, and that the ragequit publishes the
@@ -389,7 +391,8 @@ signatures in `requirePortable`'s form; a quorum needing an ERC-1271 member (`No
 byte short and one long). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
 positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-0053's two-member
 vector), the custody attestation check (ZAP-0053's vector), the display check (a shown term that differs from the
-struct, ZAP-0075, the cooperative ragequit's row included), the proving-key digest (a transcript one byte off refused; a circuit-19 request refused),
+struct, ZAP-0075, the cooperative ragequit's row included; a withdraw paying one UA and sending its change to another
+UA's request, both payees and both amounts shown, Codex L3L4 A-7), the proving-key digest (a transcript one byte off refused; a circuit-19 request refused),
 the wire forms' length checks, `zetherPoolLinkRead`'s copy check (a nonzero payout without the copy returned
 `absent`, a genuine zero payout with it returned as 0; Codex T-9) and its epoch check (in `no_oracle.rs`'s form: a link and a
 credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control), the tree
