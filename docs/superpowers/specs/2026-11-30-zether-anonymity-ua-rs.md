@@ -382,12 +382,14 @@ checks it as ZAP-0054 says, keeps it in the vault and returns its position and `
 auditor's handle; review X-3) takes a spend record's location (`chainUid`, `token`, its position in the `poolSpends`
 pages, the reader's `ua`), its raw words and SSTORE2 bytes: the auditor link `(cA, dA, cCp)` with its `keyEpoch`
 (ZAP-0013, ZAP-0040) and, for a hidden-amount withdraw, the credit record `R_w` with its `keyEpoch`, and the labels of the
-`poolDeposits` pages the caller holds. The record's `keyEpoch` must name the handle's own auditor key (the token's
+`poolDeposits` pages the caller holds. The link and the credit are present independently (`auditorLink` may be off on
+an audited token): an all-zero link record is returned as link `absent`, with no epoch check and no key use, and the
+credit is read under its own `keyEpoch` (Codex L3L4 A-4, C-4). Each present record's `keyEpoch` must name the handle's own auditor key (the token's
 auditor key of that epoch, CTR-ZTH-0095, read in the same words, equal to the handle's), else one refusal (`Argument`)
 before the key is used (a record of another epoch, or of another auditor key, is a negative; ZAP-0013's R-4). The proof
 was checked first, on chain, before the words were written (the link's Σ, ZAP-0040; the credit's Σ, ZAP-0065; ZAP-0062 (9)),
-so the words are a proven ciphertext in state, read as `auditRead` reads a transfer's (CTR-ZTH-0009's flow,
-[ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)); it returns the label whose `[label]G` equals `cA − x_a·dA` (or none)
+so the words are a proven ciphertext in state, read as `openDisclosure` reads a transfer's (CTR-ZTH-0009's flow,
+[ARCH-POS-0013](../../decisions/ARCH-POS-0013.md); Codex L3L4 C-14); it returns the label whose `[label]G` equals `cA − x_a·dA` (or none)
 and, for a credit, checks the copy's presence first (under `OPTIONAL` a withdraw may carry none, stored as `(O, O)`,
 ZAP-0062 (7)): absent, it returns an explicit `absent` and decodes nothing; present, `w` from `(C_wa, D_wa)`; never `x_a`
 or a pad (Codex T-9); **`poolVerifyRagequit`** (any handle; it reads no secret) takes a ragequit's statement, rebuilt
@@ -409,13 +411,16 @@ handle `poolSeed`, `tier` 0; the full handle `fvkSeed`; the shared incoming hand
 `ivkSeed_v`), `tier` and `scope` ZAP-0087's wire values, `version` 0 unless `scope` is 1; the AAD is
 `"SCAAS-ZAP-BOX-V1" ‖ ua (32) ‖ chainUid ‖ token(20) ‖ u8(tier) ‖ u8(scope) ‖ u64be(version)`. So one box serves one
 UA, pool and handle, the same handle derived again (a restore from the seed, a second import of the same export)
-opens it, and a box of another UA, pool, tier or scope, or a damaged one, is `Aead` with nothing used. **An entry is
+opens it, and a box of another UA, pool, tier or scope, or a damaged one, is `Aead` with nothing used; a balance-cache box is refused the same way (another key), and a box
+over the length bound is `Argument` before any parse (ZAP-0076's rule; the plan fixes the bound from the entry size;
+Codex L3L4 CR-3). **An entry is
 used only against the canonical leaf** (Codex L3L4 E-10): before a kept `ρ` or a replacement opening is used, shown or
 taken as a duplicate, the facade rebuilds its leaf and requires `leaves[leafIndex]` of the pages the caller passes
 (the current canonical scan's, ZAP-0056); an entry whose index now holds another leaf (its checkpoint was discarded
 after a reorganisation) is dropped from the box, and the SDK drops the note and spend state it had derived from it
 (ZAP-0056's checkpoints). Tests: a box sealed by the spend handle refused by a full and an incoming handle of the same
-UA and token, and by the spend handle of another token; the box opened after a restore from the seed; an entry whose
+UA and token, and by the spend handle of another token; a balance-cache box refused `Aead` and a box over the length bound refused `Argument` (CR-3); the box opened after a
+restore from the seed; an entry whose
 index holds another leaf dropped, the entry of the canonical leaf kept.
 
 **The dummy delivery record** (ZAP-0052's Change of 2026-12-09 (c); Codex L3L4 D-8, E-11). The contract checks a
@@ -441,7 +446,8 @@ wallet rules:
 
 | Signature | Shown, besides the struct's named fields |
 |---|---|
-| hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, ZAP-0022); under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-0046's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053) |
+| hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the transfer's resolved `auditor` choice (`include` or `omit`, CTR-ZTH-0042; Codex
+L3L4 A-6, B-3, C-3); the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, ZAP-0022); under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-0046's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053) |
 | public deposit | the denomination, the payee or "self", the same mode lines; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053); on a group-key UA (`0x0110`–`0x0113`, `0x0121`), before any participant signs, ZAP-0053's custody terms: the note's secrets are the building participant's seed's, that participant alone withdraws a self-deposit's note, and the builder named by the proposal is not verified (Codex L3L4 E-5) |
 | ragequit | the label, the note's value, the payout to the depositor's own account by the label's source (a Zether credit or public units), that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§12) |
 | ASP root | the root, `seq` and the token |
@@ -507,7 +513,8 @@ struct, ZAP-0075, the cooperative ragequit's row included; a withdraw paying one
 UA's request, both payees and both amounts shown, Codex L3L4 A-7), the proving-key digest (a transcript one byte off refused; a circuit-19 request refused),
 the wire forms' length checks, `zetherPoolLinkRead`'s copy check (a nonzero payout without the copy returned
 `absent`, a genuine zero payout with it returned as 0; Codex T-9) and its epoch check (in `no_oracle.rs`'s form: a link and a
-credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control), the tree
+credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control; a kind-3
+spend with a credit copy and no link, at a non-zero auditor epoch: link `absent`, `w` returned, Codex L3L4 A-4, C-4), the tree
 calls against ZAP-0079's rows; the view keys (ZAP-0087): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, an export with one byte changed in `seed`, in `key` and in a dedication entry, its KEM branch intact, refused by `check` beside the genuine one imported (Codex L3L4 D-1, E-1), an import whose named `ua`, token or tier differs from the bytes' refused, and one given no `kemRecords` pair refused (A-8), `view_key_fields_by_tier` (ZAP-0028's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and ZAP-0053's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), one for another token refused for this token's pool; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, ZAP-0077; review R2-X-2);
 published requests (owner 2026-12-02; the payment records' rows are `smartcontracts/vectors/ua/payment_request.json`,
 Codex L3L4 C-15): the issuance check before signing a `UAPaymentRequestRecord` (a request whose
