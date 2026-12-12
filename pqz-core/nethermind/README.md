@@ -217,8 +217,9 @@ set's `selftest.json` hash) and an unknown set does not compile. The tests of an
 (PQZL only): build its library (`cd pqz-core/ffi && CARGO_TARGET_DIR=target/neth-<set> cargo build --release --offline
 --no-default-features --features pqzl-rust,set-<set>`), its fault-hook library (`cd fault-hooks && cargo build --release
 --offline --no-default-features --features pqz-ffi/set-<set>`, copied to a directory of its own as `libpqz_ffi.so`) and
-its corpus (`PQZ_SET=<set> corpus.py bin/corpus-<set>.jsonl`; at a set with a pool also `corpus.py --pool
-bin/corpus-pool-<set>.jsonl`), then `PQZ_SET=<set> PQZ_FFI_DIR=<abs dir> PQZ_CORPUS=<abs file> [PQZ_POOL_CORPUS=<abs
+its corpus (`PQZ_SET=<set> corpus.py bin/corpus-<set>.jsonl`; at a set with a pool also `PQZ_SET=<set> corpus.py --pool
+bin/corpus-pool-<set>.jsonl`: each command its own `PQZ_SET`, else the design set's inputs land under the other set's
+name), then `PQZ_SET=<set> PQZ_FFI_DIR=<abs dir> PQZ_CORPUS=<abs file> [PQZ_POOL_CORPUS=<abs
 file>] PQZ_HOOKS_DIR=<abs dir> scripts/capped pqz-core/nethermind/run-tests.sh` (log `runs/<date>-test-<set>.txt`; the
 script passes `-p:PqzSet=$PQZ_SET`). `SelfTest.ExpectedLibrarySha256` holds each set's reviewed library (the
 Dockerfile's `ffi` stage with `--build-arg PQZ_SET=<set>`, logs `runs/2026-10-26-r01b-ffi-<set>.txt`; R0 review fix part
