@@ -46,6 +46,7 @@ terminator.
 20. [Vectors](#20-vectors)
 21. [Interfaces](#21-interfaces)
 22. [Keys and families](#22-keys-and-families)
+23. [Anonymity pool (`zetherPool`)](#23-anonymity-pool-zetherpool)
 
 ## 1. Scope
 
@@ -93,6 +94,11 @@ frozen byte-exact in this file. Classical Zether runs on BLS12-381 only ([CTR-ZT
 <a id="CTR-ZTH-0026"></a>**CTR-ZTH-0026** — **`MAX_TOTAL_SHIELDED` stays 2^54** (owner): the hard cap of every token's
 `maxDecryptableShielded`. Every balance of every account is `≤ totalShielded ≤ maxDecryptableShielded ≤ 2^54 < 2^64`,
 so a valid balance is always provable and decryptable by BSGS up to 2^54.
+
+The pool's sink `H_pool` is the one exception (the Zether anonymity design, [ZAP-0014](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0014); BUILT, the pool's L2 plan
+Tasks 18 and 27, `10aa11043`, `8e3ee3ee5`; UNAUDITED): a hidden deposit credits it and nothing ever debits it (the sink
+never proves), so "every balance ≤ `totalShielded`" excepts it; `totalShielded` and `balanceOf(SHIELD_POOL) ==
+totalShielded·shieldScale` are held by the pool's ledger invariant (`PoolInvariant.t.sol`).
 
 <a id="shieldscale"></a>
 <a id="CTR-ZTH-0004"></a>**CTR-ZTH-0004** — **`shieldScale` = raw underlying units per shielded unit** (as in the code's
@@ -362,13 +368,13 @@ point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-0036](#CTR-
 
 | Offset | Len | Field |
 |---|---|---|
-| 0 | 32 | `opTag` — transfer: `keccak256("SCAAS-ZETHER-OP-TRANSFER-V1")`, burn: `keccak256("SCAAS-ZETHER-OP-BURN-V1")` |
+| 0 | 32 | `opTag` — transfer: `keccak256("SCAAS-ZETHER-OP-TRANSFER-V1")`, burn: `keccak256("SCAAS-ZETHER-OP-BURN-V1")`; the pool deposit's transfer leg (multi format): `keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/HASH")` or `…/BUNDLE` by the token's disclosure mode (§23, BUILT) |
 | 32 | 32 | `proofSystemId` |
 | 64 | 32 | `chainId` |
 | 96 | 32 | `chainUid` (the token's `chainUid()`, [CTR-ZTH-0036](#CTR-ZTH-0036)) |
 | 128 | 32 | token address (12 zero bytes ‖ 20 bytes) |
 | 160 | 32 | `bindingTag` — `keccak256("ZTX_V1_DIRECT")` or `keccak256("ZTX_V1_RELAYED")` |
-| 192 | 32 | `envelopeBinding` (header word 6) — DIRECT: 0, except a direct `mtxUnshieldUnwrap`, where it is `unwrapBinding(u, minOut)` (`keccak256(abi.encode(keccak256("SCAAS-ZETHER-UNWRAP-V1"), u, minOut))`, [CTR-ZTH-0034](#CTR-ZTH-0034)); RELAYED: the [envelope binding](#envelope-binding) (the UA envelope's under `uaExecute`, [CTR-ZTH-0051](#CTR-ZTH-0051)) |
+| 192 | 32 | `envelopeBinding` (header word 6) — DIRECT: 0, except a direct `mtxUnshieldUnwrap`, where it is `unwrapBinding(u, minOut)` (`keccak256(abi.encode(keccak256("SCAAS-ZETHER-UNWRAP-V1"), u, minOut))`, [CTR-ZTH-0034](#CTR-ZTH-0034)); RELAYED: the [envelope binding](#envelope-binding) (the UA envelope's under `uaExecute`, [CTR-ZTH-0051](#CTR-ZTH-0051)); the pool deposit's transfer leg: DIRECT with the deposit's statement digest `D` ([CTR-ZTH-0006](#CTR-ZTH-0006)) |
 | 224 | 32 | `sendCounter` |
 | 256 | 32 | `accSeq` |
 | 288 | 32 | `fee` (inner fee, shielded units) |
@@ -854,6 +860,13 @@ transcript differs ⇒ revert; putting the proof into another envelope (other `f
 binding differs ⇒ revert; another token / another chain ⇒ the header differs ⇒ revert; a replay after execution ⇒
 `sendCounter`/`accSeq`/the envelope nonce have advanced ⇒ revert.
 
+**The pool deposit's binding (the Zether anonymity design, overview §2; BUILT, the pool's L2 plan Tasks 2 and 18,
+`00ede9496`, `10aa11043`; UNAUDITED).** The transfer leg of `mtxPoolDepositHidden` is proved with `bindingTag =
+ZTX_V1_DIRECT` and `envelopeBinding` = the deposit's statement digest `D` ([ZAP-0015](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0015) (7)), not 0: the deposit is a direct
+call whose authority is the depositor's typed signature, and `D` binds the leg to that deposit (its label, entry and
+delivery), so the leg cannot be lifted into a plain transfer entry nor a plain transfer's proof into a deposit
+([ZAP-0005](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0005)'s invariant; `PoolDepositHidden.t.sol`'s copied-pair negatives on both transfer entries).
+
 <a id="direct-calls"></a>
 <a id="CTR-ZTH-0034"></a>**CTR-ZTH-0034** — **Zether runs through the generic self-call** (owner). `mtxExecute` with `m.data` =
 the real calldata of an allowlisted Zether function
@@ -882,6 +895,12 @@ envelope binding covers every envelope field except `data`, so `u` and `minOut` 
 signer's signature: the envelope signer (on `mtxExecute`, the address `m.from` the holder chose; on `uaExecute` the signing UA `m.from` the holder chose, since these proof-carrying ops are on the UA allowlist, UA-5c (a) BUILT, [CTR-ZTH-0051](#CTR-ZTH-0051)) can re-route a proof to another leg with `minOut` 0, or into public
 units through `mtxUnshield`; the relayer cannot (amount and recipient stay bound), and the signer is the holder's own choice, so there is no new attacker. Binding `u` and `minOut` when relayed
 is an open question (controller ruling, pending the owner).
+
+**No pool entry relays through the self-call** (the Zether anonymity design, [ZAP-0084](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0084); BUILT, the pool's L2
+plan Tasks 17–26; UNAUDITED): every pool entry is a direct call (a signed deposit by anyone with the depositor's
+signature, a withdraw or ragequit by anyone with the proof), none is on `mtxSelectors()` or `_uaAllowed`, none is
+batchable; `poolExclude` relays only as the router's `mtxZetherPoolExclude` ([CTR-GOV-0034](../decisions/CTR-GOV-0034.md)).
+Tested both ways against `selector_audit/` and the node's rows (`PoolViews.t.sol` `test_noPoolSelectorOnAllowLists`).
 
 <a id="direct-transfer"></a>
 <a id="CTR-ZTH-0013"></a>**CTR-ZTH-0013** — **A direct call carries no outer fee.** The caller (`msg.sender`) pays its own
@@ -1328,6 +1347,11 @@ list these selectors; the Zether roll-overs (all four) and PQZ's `mtxRollOver` a
 `setRollOverMode`, …; no compatibility shims, all chains are test chains); the two underlying paths emit `Shielded` / `Unshielded` only, since
 nothing is minted or burnt on the user's balance (controller ruling, pending the owner).
 
+**The pool entries and views (the Zether anonymity design; BUILT on branch `zether-pool-l2`, UNAUDITED)** are
+`IZetherPool`'s, inherited by `IZetherToken` and declared on the faces of kinds 2, 3, 10 and 11 (`poolExclude` and
+`poolAssocRoots` on 10 and 11 only), each a forwarder into the kind's body module O ([CTR-TOK-0030](token-wrappers.md#CTR-TOK-0030));
+none is on the relay allow-lists ([CTR-ZTH-0034](#CTR-ZTH-0034)). §23.
+
 <a id="ua-public-side"></a>
 <a id="CTR-ZTH-0051"></a>**CTR-ZTH-0051** — **The public side from and to the UA ledger, and `SHIELD_POOL`** (owner 2026-10-13,
 [CTR-UA-0027](accounts.md#CTR-UA-0027); pool: owner 2026-10-20, plan 5h D19). The confidential account is the Zether UA itself (CTR-UA-0014, CTR-UA-0016), which is also a SIGNING UA on the UA
@@ -1385,6 +1409,10 @@ stateless instance, as `ZetherDisclosure` ([CTR-ZTH-0043](#CTR-ZTH-0043)); it re
 nothing else. **Built (P3)**; every view takes `envelopeBinding` (`transferStatement` too: a multi-recipient transfer
 relays), and `unshieldUnwrapStatement` / `unwrapBinding` serve `mtxUnshieldUnwrap` (controller ruling, pending the owner).
 
+It also serves `poolDepositStatement` (the Zether anonymity design, overview §2, [ZAP-0015](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0015) (7); BUILT, the pool's
+L2 plan Tasks 2 and 18; UNAUDITED): the pool deposit's transfer statement, the pool `opTag` of the token's mode, the one
+receiver key `H_pool` (`poolSink()`), the binding `D` ([CTR-ZTH-0006](#CTR-ZTH-0006)) and no decoy floor.
+
 <a id="CTR-ZTH-0047"></a>**CTR-ZTH-0047** — **Regulated flags are refused on confidential kinds** (owner, T11). The flags
 valid on `NORMAL_ZETHER` / `WRAPPED_ZETHER` are `PAYABLE`, `RESCUABLE`; `MINTABLE` / `BURNABLE` or `BURNER` (`NORMAL_ZETHER`);
 `MINTABLE` as a hybrid, `RATE_ADJUSTABLE` / `WRAP_DISABLEABLE`, `SUPPLY_CAP_ADJUSTABLE` (`WRAPPED_ZETHER`) ([CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022);
@@ -1397,6 +1425,12 @@ flags 5–9 (`FREEZE`, `FORCE`, `PAUSE`, `ALLOWLIST`, `DENYLIST`) are refused at
 validates, not the factory) ([CTR-AS-0017](asset-suite.md#CTR-AS-0017)). This is the built state, not a permanent rule: the
 regulated confidential kinds (enum ids 10 `NORMAL_ZETHER_REGULATED`, 11 `WRAPPED_ZETHER_REGULATED`, off until published)
 follow [CTR-GOV-0017](../decisions/CTR-GOV-0017.md); BUILT (`src/regulated/NormalZetherRegulatedToken.sol`, `WrappedZetherRegulatedToken.sol`; `test/as/confidential/Zether*.t.sol`).
+
+The pool property on kinds 10 and 11 (the Zether anonymity design, [ZAP-0002](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0002), [ZAP-0022](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0022), [ZAP-0025](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0025); BUILT,
+the pool's L2 plan Tasks 20, 24 and 27, `fa85e41f6`, `da5801d3b`, `8e3ee3ee5`; UNAUDITED) requires neither `PAUSE` nor
+`FREEZE`; under `PAUSE` deposits and withdraws are refused while a ragequit stays open and is paid without the receiver
+check `R` (a [CTR-GOV-0017](../decisions/CTR-GOV-0017.md) addition, owner 2026-11-30); `poolExclude` exists on 10 and 11 only
+(`PoolRegulatedMatrix.t.sol`).
 
 <a id="precompile-gas"></a>
 <a id="CTR-ZTH-0015"></a>**CTR-ZTH-0015** — **The verifier forwards `gas()` to the precompiles** (it does not pin the
@@ -1487,6 +1521,17 @@ cryptographic audit (Σ-Bulletproofs, transcript, inner-product argument, regist
 recorded the label stays **UNAUDITED** and client screens show the warning
 ([README](README.md#production-gates-unaudited)); the curve is decided, BLS12-381 only ([CTR-ZTH-0032](#CTR-ZTH-0032)), the
 bn254 line is legacy (`smartcontracts/evm/legacy/ua6/`); gas optimization continues ([§19](#gas-measured)).
+
+- **The pool verifier set (the Zether anonymity design, [ZAP-0009](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009); BUILT on branch `zether-pool-l2`, the pool's L2
+  plan Tasks 7–11, 9 (`646587132`), 13 (`a63aa2af4`) and 14 (`bacf66124`); UNAUDITED).** A Zether release with the
+  pool property carries a fifth dependency, `deps[ENV_ZETHER_POOL]` (index 4, [CTR-TOK-0029](token-wrappers.md#CTR-TOK-0029)):
+  `ZetherPoolVerifier`, the PLONK / KZG verifier with the commit-and-prove column, its support probe (`isSupportedOnThisChain`,
+  `probeGas`) and the linked key libraries `ZetherPoolKeys` (`ZetherPoolKeysPart0`–`2`, circuits 0–18, generated from the
+  EIP-4844 2^15 sub-transcript `POOL_TRANSCRIPT_SHA256` names). The token's `initialize` recomputes `sha256(keyBytes(id))`
+  for its keys and compares it with `POOL_KEY_DIGESTS(id)` (`PoolKeyDigest`), so the token, not the library's report, is the
+  check. The release's transfer verifier also accepts the two pool deposit `opTag`s (§7); relation, transcript and
+  `proofSystemIdMulti` are unchanged. The deploy that publishes such a release (`DeployBase`, the digest refusal) is the
+  plan's Task 31 (SPECIFIED, not built).
 
 ## 17. Client decryption and limits
 
@@ -2139,3 +2184,38 @@ Zether envelopes (`metatx`/`ua_metatx` jobs naming a PQ Zether token are never e
 | Sui | Groth16 path: [networks/sui.md](../networks/sui.md#limitations) |
 | Aptos | Ristretto255, native `confidential_asset`: [networks/aptos.md](../networks/aptos.md#limitations) |
 | Solana | Token-2022 ConfidentialTransfer: [networks/solana.md](../networks/solana.md#limitations) |
+
+## 23. Anonymity pool (`zetherPool`)
+
+**Status: BUILT on branch `zether-pool-l2` (the Zether anonymity design's L2 plan, `superpowers/plans/2026-12-05-zether-anonymity-l2.md`,
+Tasks 1–27 and 35), UNAUDITED; the release deploy, the measured gas rows and the on-chain group are SPECIFIED (that
+plan's Tasks 31, 32, 36).** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
+[overview](../superpowers/specs/2026-11-30-zether-anonymity.md)); this section names what is built and where, and restates
+no rule.
+
+- **The property** (`ConfidentialConfig.zetherPool`, `IFactoryToken.ZetherPoolConfig`, [CTR-TOK-0025](token-wrappers.md#CTR-TOK-0025);
+  [ZAP-0001](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0001) … [ZAP-0003](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0003)): on kinds 2, 3, 10 and 11; `mode` `DEFAULT`, `CUSTOM` or `OFF`, resolved at `initialize`
+  against the release's pool verifier set and its probe; `poolOn()` and `poolConfig()` answer the result. `CUSTOM` with
+  `depositProofSystem = 1` (LegoGroth16, PLANNED) reverts `DepositProofSystemNotBuilt()`.
+- **State:** the ERC-7201 namespace `scaas.zether.pool` (`ZetherPoolStore`, pinned in `test/v2/layout/namespaces.json`;
+  [ZAP-0004](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0004)): the note tree and its root ring, the association tree under `CHAIN_DERIVED`, the ASP roots under `NAMED_ASP`,
+  the deposit records by label, the nullifiers, the spend log, the delivery records (SSTORE2, [ZAP-0011](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0011), [ZAP-0055](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0055)),
+  the hidden credits and the auditor links. Every ciphertext and record stays in state ([ZAP-0005](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0005), [ZAP-0011](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0011), [ZAP-0013](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0013)).
+- **Code:** the entries and views run in the kind's body module O ([CTR-TOK-0030](token-wrappers.md#CTR-TOK-0030), group id
+  13), which calls the linked libraries `ZetherPoolLib` (deposits, views, trees, derivations, the Σ links and opening PoKs),
+  `ZetherPoolSpendLib` (the withdraws and the ragequit; split from `ZetherPoolLib` by flow, `da4a8e8c2`) and `PoseidonBls`
+  (one call per tree update); the pool verifier set is the release's fifth env dependency ([CTR-ZTH-0020](#CTR-ZTH-0020)).
+- **Entries** ([ZAP-0084](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0084): direct calls only, [CTR-ZTH-0034](#CTR-ZTH-0034)): `mtxPoolDepositPublic`, `mtxPoolDepositHidden`
+  (its transfer leg under the pool `opTag`, §7), `mtxPoolWithdraw` (legs `PUBLIC` and `ZETHER`), `mtxPoolWithdrawHidden`,
+  `mtxPoolRagequit`, `mtxPoolSetAspRoot` (`NAMED_ASP`), `poolExclude` (`CHAIN_DERIVED`, kinds 10 and 11; relayed by the
+  router's `mtxZetherPoolExclude`). **Views** ([ZAP-0066](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0066)): `poolOn`, `poolConfig`, `poolSink`, `poolId`, `poolDeposit`,
+  `poolNonce`, `poolLeaves`, `poolNextIndex`, `poolRoots`, `poolDepositCount`, `poolDeliveries`, `poolDeliveryCount`,
+  `poolNullifier`, `poolCredit`, `poolAuditorLink`, `poolAspRoots`, `poolAssocRoots`, `poolDeposits`, `poolSpends`; pages
+  of at most 100 (`PageTooLarge`).
+- **Tests:** `smartcontracts/evm/test/zether/pool/` (one file per entry and per verifier part, the ledger invariant
+  `PoolInvariant.t.sol`, the regulated matrix `PoolRegulatedMatrix.t.sol`), the token against the router release
+  (`test/governance/GovRouterZetherPool.t.sol`), the vectors `smartcontracts/vectors/zether-pool/`; mutant records
+  `smartcontracts/evm/runs/2026-12-05-zether-pool-l2-<task>-mutants.txt`.
+- **Not built here:** the release deploy and the digest refusal at deploy (Task 31), the measured gas rows of
+  [ZAP-0048](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0048) and ZAP-0080 (Task 32; until then the SDK quotes by its estimate rule), the on-chain group (Task 36), the
+  prover's wall-clock figures (the owner's run), every non-EVM family ([ZAP-0072](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0072), PLANNED).

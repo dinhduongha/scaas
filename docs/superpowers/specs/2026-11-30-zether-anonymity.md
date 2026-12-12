@@ -1,6 +1,7 @@
 # Zether anonymity: a design modelled on Privacy Pools for classical Zether tokens — overview
 
-**Status:** SPECIFIED. Nothing here is built; the spike it rests on is research code, **UNAUDITED**, with an insecure test
+**Status:** SPECIFIED. L0 is built and merged; L2 on EVM is built on branch `zether-pool-l2` (its plan's Tasks 1–27 and 35;
+[zether.md §23](../../contracts/zether.md#23-anonymity-pool-zetherpool)); nothing else here is built; the spike it rests on is research code, **UNAUDITED**, with an insecure test
 SRS. Written 2026-11-30 on branch `zether-anonymity` from the owner's rulings in
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) and its Change of 2026-11-30 (on branch `pqz-anonymity`), ARCH-POS-0033 (gas
 under EIP-8037, on branch `gas-8037`), the NET-EVM-0006 Change of 2026-11-30 (EIP-2537 on every EVM target), the research
