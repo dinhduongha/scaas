@@ -77,3 +77,71 @@ fn witness_word_not_below_q_refused() {
         );
     }
 }
+
+/// Final review F-1: an amount is a `u64` (two 32-bit limbs in the circuit), not a field word: a note of `q - 1`, `q`,
+/// `q + 1` and the largest amount each relation takes proves and verifies, as the spent value, the change, step A's `w`
+/// and the ragequit's `v` (public, and hidden from digits)
+#[test]
+fn amounts_not_below_q_prove() {
+    use pqzh_ligero::fq::Q;
+    use pqzh_ligero::pool::fixture::ragequit_link::Rq;
+    use pqzh_ligero::pool::fixture::withdraw::{fixture, Amounts, Case, T};
+    let p = Params::proven();
+    let check = |op: u8, (stmt, wit): (Vec<u8>, rel::Wit), what: &str| {
+        let pf = rel::prove(op, &stmt, &wit, [3; 32], &p)
+            .unwrap_or_else(|e| panic!("{what}: the prover says {e}"));
+        assert!(rel::verify(op, &stmt, &pf, &p), "{what}: refused");
+    };
+    for x in [Q - 1, Q, Q + 1, u64::MAX] {
+        for step_a in [false, true] {
+            let c = Case {
+                step_a,
+                a: false,
+                l: false,
+                m: PoolMatrix::Mds,
+            };
+            let fee_b = u64::from(step_a);
+            let am = |w, change| Amounts {
+                w,
+                fee: 1,
+                fee_b,
+                fee_l: 0,
+                change,
+            };
+            let rest = 1 + fee_b;
+            // the spent value x; then the change and the payout x, at most what keeps v <= 2^64 - 1
+            let y = x.min(u64::MAX - rest - 2);
+            for (a, what) in [
+                (am(2, x - rest - 2), "v"),
+                (am(2, y), "change"),
+                (am(y, 2), "w"),
+            ] {
+                check(
+                    9,
+                    fixture(c, a, a.v(), None, T::Honest),
+                    &format!("{what} {x} step A {step_a}"),
+                );
+            }
+        }
+        // the public ragequit: v = x = the amount
+        check(
+            12,
+            Rq {
+                v: x,
+                amount: x,
+                ..Rq::new(false, false, false)
+            }
+            .make(),
+            &format!("ragequit {x}"),
+        );
+        check(
+            12,
+            Rq {
+                v: x,
+                ..Rq::new(false, true, false)
+            }
+            .make(),
+            &format!("hidden ragequit {x}"),
+        );
+    }
+}

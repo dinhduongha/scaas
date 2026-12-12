@@ -94,6 +94,8 @@ pub struct Rq {
     pub hid: bool,
     pub u1: bool,
     pub m: PoolMatrix,
+    /// the note's value
+    pub v: u64,
     pub beta: u64,
     /// the statement's `cm` over another `ρ`
     pub cm_other: bool,
@@ -101,7 +103,7 @@ pub struct Rq {
     pub nf_other: bool,
     /// `PUB`: the statement's amount
     pub amount: u64,
-    /// `HID`: the witness's digits (default those of `V_NOTE`; also the ciphertexts' unless `enc_d` / `enc_a`; L0+L1
+    /// `HID`: the witness's digits (default those of `v`; also the ciphertexts' unless `enc_d` / `enc_a`; L0+L1
     /// review Fable C-1: a digit 16 of the same value)
     pub digits: Option<[u64; 16]>,
     /// `HID`: `v_D` / `v_a` encrypt these digits
@@ -119,6 +121,7 @@ impl Rq {
             hid,
             u1,
             m: PoolMatrix::Mds,
+            v: V_NOTE,
             beta: 0,
             cm_other: false,
             nf_other: false,
@@ -157,7 +160,7 @@ impl Rq {
         };
         let rc = if self.cm_other { bump(&rho) } else { rho };
         let p = h::tcompress(m, h::TAG_PRE, &pi, &a, &rc);
-        let lm: Vec<Fq> = [Fq(V_NOTE & M32), Fq(V_NOTE >> 32), Fq(self.beta)]
+        let lm: Vec<Fq> = [Fq(self.v & M32), Fq(self.v >> 32), Fq(self.beta)]
             .into_iter()
             .chain(label)
             .chain(p)
@@ -181,7 +184,7 @@ impl Rq {
             let (mut e2_d, mut e2_a) = (vec![0i64; 16], vec![0i64; 16]);
             e2_d[1] = 4;
             e2_a[7] = -6;
-            let d = self.digits.unwrap_or(digits_of(V_NOTE));
+            let d = self.digits.unwrap_or(digits_of(self.v));
             let (u, vd) = encrypt(
                 &[&pk_d],
                 &[msg(self.enc_d.unwrap_or(d))],
@@ -240,7 +243,7 @@ impl Rq {
         .encode()
         .expect("a canonical statement");
         let wit = RagequitWit {
-            v: V_NOTE,
+            v: self.v,
             beta: self.beta,
             rho,
             owner: if self.c1 {

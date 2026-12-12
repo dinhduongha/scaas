@@ -1106,9 +1106,10 @@ fn build_mode<X: Val>(
     Some(b)
 }
 
-/// nonzero iff a typed witness word (`u64` or `Fq`) is `>= q`, without a branch on any word (Fable R-1 / C-5). The
-/// variants are the statement's (public), but kept or passed (`ChangeWit`) is the secret bit x: both arms read the
-/// eight words at the same place, as `change_owner`'s match
+/// nonzero iff a typed field word of the witness (`u64` or `Fq`) is `>= q`, without a branch on any word (Fable R-1 /
+/// C-5). An amount (`v`, `change_v`, step A's `w`) is a `u64`, not a field word: it enters `Fq` as two 32-bit limbs
+/// ([`limbs`]) and is never compared with q (final review F-1). The variants are the statement's (public), but kept or
+/// passed (`ChangeWit`) is the secret bit x: both arms read the eight words at the same place, as `change_owner`'s match
 fn not_below_q(w: &Wit) -> u64 {
     // 1 iff x >= q: no borrow out of x - q
     let ge = |x: u64| 1 ^ ((x as u128).wrapping_sub(crate::fq::Q as u128) >> 127) as u64;
@@ -1121,13 +1122,13 @@ fn not_below_q(w: &Wit) -> u64 {
             let WithdrawWit {
                 keys: k,
                 rho,
-                v,
+                v: _,
                 beta,
                 label,
                 idx: _,
                 path,
                 asp,
-                change_v,
+                change_v: _,
                 change,
                 link,
                 cw,
@@ -1139,7 +1140,7 @@ fn not_below_q(w: &Wit) -> u64 {
             };
             keys(k)
                 | d8(rho)
-                | us(&[*v, *beta, *change_v])
+                | ge(*beta)
                 | d8(label)
                 | path.iter().fold(0, |a, d| a | d8(d))
                 | asp
@@ -1147,7 +1148,7 @@ fn not_below_q(w: &Wit) -> u64 {
                     .map_or(0, |(_, p)| p.iter().fold(0, |a, d| a | d8(d)))
                 | d8(ch)
                 | link.as_ref().map_or(0, |(_, d)| d8(d))
-                | cw.as_ref().map_or(0, |(c, d)| ge(*c) | d8(d))
+                | cw.as_ref().map_or(0, |(_, d)| d8(d))
                 | out(o)
         }
         Wit::NoteIn(NoteInWit {
@@ -1160,7 +1161,7 @@ fn not_below_q(w: &Wit) -> u64 {
         }) => us(digits) | ge(*beta) | d8(p),
         Wit::NoteOut(NoteOutWit { rho_w, out: o }) => d8(rho_w) | us(&o.digits),
         Wit::Ragequit(RagequitWit {
-            v,
+            v: _,
             beta,
             rho,
             owner,
@@ -1170,7 +1171,7 @@ fn not_below_q(w: &Wit) -> u64 {
                 Owner::Keys(k) => keys(k),
                 Owner::Addr(a) => d8(a),
             };
-            us(&[*v, *beta]) | d8(rho) | ow | out(o)
+            ge(*beta) | d8(rho) | ow | out(o)
         }
         Wit::Link(LinkWit {
             digits,
@@ -1192,8 +1193,8 @@ pub fn prove(
 ) -> Result<Vec<u8>, &'static str> {
     let s = decode_pool(op, stmt).map_err(|_| "statement")?;
     matrix(&s.header.psid).ok_or("relation")?;
-    // every typed witness word (`u64`, `Fq`) below q, one branch-free word and one verdict (L0+L1 review Fable R-1 / C-5:
-    // a word near 2^64 overflows `Fq`'s arithmetic): the words are secret, so no branch on any of them
+    // every typed field word (`u64`, `Fq`; amounts excepted) below q, one branch-free word and one verdict (L0+L1
+    // review Fable R-1 / C-5: a word near 2^64 overflows `Fq`'s arithmetic): the words are secret, so no branch on any
     if crate::ct::verdict(not_below_q(w) != 0) {
         return Err("witness");
     }
