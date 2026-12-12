@@ -618,8 +618,10 @@ signature. **A client never puts a disclosure request on a store**; it asks a ve
 wants the token's view form on an `OFFCHAIN` token (CTR-PQZ-0081); a signer with no direct endpoint in the client's
 configuration gives no disclosure verdict, and the offline check is unaffected. **A carrier** (the holder, a
 verifier, a relayer, a
-third party): (1) reads the request row and recomputes the request's id itself; (2) reads a result for that id under
-the token's current verifier and trusts it only after checking the verdict's signature and shape, its epoch,
+third party): (1) reads the request row and recomputes the request's id itself; (2) reads the results for that id under
+the token's current verifier (for an `msig` verifier each accepted member's rows `(member, requestId)`, VS-0055, the
+members resolved at the block it pins, PQP-0097, each read within PQP-0101's bounds, one part per slot, assembled by
+PQP-0099) and trusts them only after checking the verdict's signature and shape, its epoch,
 `statementHash` and `proofHash` against the row's statement and proof, and `validUntil`; (3) **a signed form:**
 builds the node job from named fields only (the request's `op.entry`, `op.args`, and for `mtxUnshield` its
 `op.amount` and `op.recipient`, for `mtxUnshieldUnwrap` its `op.unwrap`, which the SDK puts beside `args`; `proof` and `pqzAuth`, `pqz_fee`
@@ -655,10 +657,12 @@ own field values and the signer's longest signature (its kind's length; a variab
 result fits, §10), within VS-0034's 64 KiB in one encoding (VS-0007), the encoding the client then asks it in;
 **(c) the request**, every leaf signature of its authentication within that signer's `sig_max` (VS-0005: from the
 client's configuration, else 7,856 B, the least any signer sets), so no request is `BAD_REQUEST` for a signature's
-length (VS-0005 derives `body_limit` from the same maxima). A member of the subject's own signing list whose kind has no
-fixed length counts at the longest signature the wallet's own signer for it produces, a bound the wallet never exceeds
+length (VS-0005 derives `body_limit` from the same maxima). **(d) the times**, the signer's configured `valid_max_secs`
+at least the SDK's verdict margin (OPL-0003; 180 s by default) plus 60 s, since no verdict of a shorter cap can hold; a
+cap learned only by refusal is applied from that refusal on. A member of the subject's own signing list whose kind has
+no fixed length counts at the longest signature the wallet's own signer for it produces, a bound the wallet never exceeds
 when it signs (PQP-0104); a list with a member the wallet cannot bound within `sig_max` (a foreign ERC-1271 contract, an
-authenticator whose longest assertion exceeds it) is not counted (R6-1). A signer that fails (a), (b) or (c) is not
+authenticator whose longest assertion exceeds it) is not counted (R6-1). A signer that fails (a), (b), (c) or (d) is not
 asked. With no countable list, or when the signers that pass cannot reach the threshold with their worst admissible
 list within the gas fit (§10), the SDK refuses a deposit before step 1 (`AnonDepositUnavailable`, zero sends) and any
 later request `NO_FITTING_PATH` (SDK-local, zero requests sent). The lists priced are §10's, over its eligible
@@ -667,7 +671,8 @@ asked, and their parts never assembled (PQP-0099; Codex C-9). Pins: §10's bound
 authenticator bounded at 1,024 B counted, one whose longest assertion is 8,192 B not counted against a signer at the
 7,856 B floor (no other list: zero step-1 sends) and counted against a signer configured with `sig_max` 8,192 B; a
 verifier whose configured paths reach members below its threshold: `NO_FITTING_PATH`, zero requests, and with one more
-member's endpoint configured: asked (the positive control).
+member's endpoint configured: asked (the positive control); a signer capped at 120 s not counted, one at 300 s counted
+and its verdict used.
 
 <a id="PQP-0099"></a>**PQP-0099 (was VS-0052) — Assembly by anyone.** A pure function (in `ua-rs`, used by the SDK; any
 relayer or the node may run the same): given the `msig`'s structure and version at a block and the parts for one
@@ -701,7 +706,9 @@ members on another endpoint or store, and keeps collecting parts as PQP-0105 say
 `requestId`, VS-0002; its authorization by class, PQP-0104), and members check and sign again. A refusal carries no
 signature, so it is a hint: the client reads every row a store returns for `(writer, requestId)` (an adapter that
 cannot authenticate writers returns a collection, VS-0036) and the direct fetch, keeps reading until a valid part or
-`verdictValidUntil`, and a valid part always wins over a refusal; parts are never mixed with a refusal. A member that
+`verdictValidUntil`, and a valid part always wins over a refusal; parts are never mixed with a refusal. A refusal read
+from a store selects no row of the table below and counts as a missing result row (the node's rule, PQP-0134); only a
+refusal on the direct transport of a configured endpoint selects a row. A member that
 only refuses is reported by its code. **A refusal never makes a client re-prove** (D-V10): a signer of a request checks
 the proof before it signs (PQP-0104), and a client that receives `VERDICT_ZERO` does not discard its proof for that
 answer alone. **The action per answer** (VS-0018's steps, VS-0011's records, VS-0020's routes):
@@ -723,9 +730,14 @@ answer alone. **The action per answer** (VS-0018's steps, VS-0011's records, VS-
 
 <a id="PQP-0101"></a>**PQP-0101 (was VS-0070) — Clients.** The SDK builds the request from the op it is preparing (VS-0001:
 the statement, the proof, the op's `pqzAuth`, the token's config read through `scaas-rpc`), sends it to the signers
-before it hands the op to anyone, keeps the request and its verified parts as PQP-0105 says (no reply secret exists,
+before it hands the op to anyone where its own signer authorizes the request (the debits, step 1, a ragequit, a step 2;
+PQP-0104), keeps the request and its verified parts as PQP-0105 says (no reply secret exists,
 D-V12), picks endpoints and stores from its configuration (PQP-0097), checks results (PQP-0098 and the expected verdict
-below) and assembles parts (PQP-0099). **Reading a result** (review P-6): a result body is read within 64 KiB plus 1 KiB
+below) and assembles parts (PQP-0099). A relayer-bound withdraw, step A, step B or link is handed over without a
+verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself and obtains the
+verdict after intake (PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); the
+wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). **Reading a result** (review
+P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at
 most 6, VS-0005's rule), a collection reply element by element within VS-0036's bound; a longer or deeper body is dropped
 unparsed, as an answer that did not arrive. **The expected verdict** (was VS-0010; one rule for the SDK, the node and any
@@ -793,7 +805,8 @@ still within the signers' caps, so that the parts held for that digest count (R9
 `proofHash` one it recorded when it proved or verified that statement, else it runs `pqz-offchain` on the proof against
 its rebuilt statement first. **A handed-over proof is bounded first** (review P-6): the statement's length is the set's
 for its op (op 8 for a step 2) and `len(proof) ≤ max_proof_len(R_NOTE_IN, set, matrix)` (§10) before `pqz-offchain`
-runs, and the outcome is remembered per `(deposit, proofHash)`, so one submitter's proof is verified once whatever it
+runs, and the outcome is remembered per `(proofSystemId, op, statementHash, proofHash)` (VS-0011's identity: a changed
+`validUntilBlock` is another statement), so one submitter's proof is verified once whatever it
 sends again; a proof outside those lengths, or one that fails, gets no signature, and the signer proves afresh where it
 can (a refusal of the service is never the trigger, PQP-0100). **A carrier** (a relayer or submitter dispatching a
 request whose times it did not choose, e.g. the node with a depositor's request) sends the request unchanged: it never
@@ -816,8 +829,9 @@ produced it.
   then it fetches the result by `requestId` (`GET /v1/pqz-verify/{requestId}`) or by `getResult(writer, requestId)` on
   the stores it put the row into, until a valid verdict or part, or `verdictValidUntil`. Each answer takes PQP-0100's
   action; a repeat is answered from the record (VS-0022). Through a store a missing result row is no answer (pending and
-  lost work look alike, and an identical row put again is the same `rowId`, which a signer processes once, VS-0036): where
-  no result row of a signer has appeared within 60 s of the put, the client sends the same request to that signer's
+  lost work look alike, and an identical row put again is the same `rowId`, which a signer processes once, VS-0036):
+  where no valid result row (a verdict or a part) of a signer has appeared within 60 s of the put, the client sends the
+  same request to that signer's
   endpoint where it has one, else a new request (another `expiresAt`; PQP-0104 for its authorization) before `expiresAt`.
   A transport error fails over (PQP-0097) under the same conditions.
 - **Usable** while its `verifier` and `pqzVerifierEpoch` are the token's current ones (read at each new block the
@@ -849,7 +863,8 @@ produced it.
   verdict used; D-V11's two service pins (VS-0011, VS-0022): the same proof, service and `verdictValidUntil` across a
   reassignment A (epoch 7) → B → A (epoch 9) before the epoch-7 verdict's `validUntil`, answered with a fresh epoch-9
   verdict; overlapping epoch-7 and epoch-9 requests with the epoch-7 work finishing last, the epoch-9 verdict fetchable
-  under its own `requestId` and the epoch-7 one never returned for it.
+  under its own `requestId` and the epoch-7 one never returned for it; a store holding only a refusal row, the signer's
+  endpoint up: the request sent to the endpoint at 60 s, a part arriving later on the store used.
 
 **Pins of this section** (required build tests of the SDK, and of a carrier where named): the anonymity spec's §15
 swapped-id pair refused by the client's expected verdict (PQP-0101); an `msig` assembly row (three parts out of order,
@@ -865,7 +880,8 @@ handed `verdictValidUntil`: the replacement over the same digest sent to B only 
 **result bounds** (review P-6): a store answering a 200 MB body for a `(writer, requestId)` dropped unparsed after
 65 KiB, a JSON result nested seven deep dropped before materialising, and a 64 KiB result accepted as the positive
 control; a handed-over step-2 proof one byte over `max_proof_len` refused before `pqz-offchain` runs, and the same junk
-proof handed twice verified once.
+proof handed twice verified once; the valid proof handed after the same proof failed under an altered `validUntilBlock`:
+verified and signed.
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 
@@ -925,7 +941,10 @@ own (PQP-0091), so a lost submission answer is settled from the pages.
 **Change (owner 2026-12-09).** (a) **A withdraw's relayer and fee.** The quote of `pqz_anon_withdraw` reads them from
 the announce of each gateway of the SDK's list ([PQP-0128](2026-12-08-pqz-anonymity-node.md#PQP-0128): `relayers`,
 `fee_min`, the chain's `fee_recipient`, `release_margin_blocks`) and shows them; the caller confirms them or overrides
-them with its own inputs. (b) **Registration with a family whose signer the build lacks** follows ZAP-0077's Change
+them with its own inputs. A dependent child (the link, step B) is built with a `validUntilBlock` at least
+`release_margin_blocks` past its parent's (NODE-JOB-0032's check), and again from the next relayer's announce when the
+operation is built for it (PQP-0093); pin: a pair with equal bounds is never built. (b) **Registration with a family
+whose signer the build lacks** follows ZAP-0077's Change
 of the same day (`FeatureMissing`; the shared row built once, by whichever pool's SDK round comes first).
 
 <a id="PQP-0117"></a>**PQP-0117 — Records, scanning and reads.** **Kept** in the open profile's sealed store, never in

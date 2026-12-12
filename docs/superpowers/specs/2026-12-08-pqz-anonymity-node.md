@@ -275,7 +275,10 @@ row; only a refusal on the direct transport of a configured endpoint selects the
 Pins: a store row `VERDICT_ZERO` for a proof the token accepts, the signer's endpoint up: the verdict fetched from the
 endpoint, the job sent; NODE-JOB-0036's pins with "a kept refusal marked `retryable`" read as the sixth row; a signer answering
 `VERDICT_ZERO` for a proof the token accepts and a second member signing: the verdict assembled, the job sent; every
-member refusing: the job waiting, never `dead`, ended by its block bound at a final block.
+member refusing: the job waiting, never `dead`, ended by its block bound at a final block; NODE-JOB-0036's pin "a signer
+answering `202`, restarting and then answering `404 UNKNOWN_REQUEST`" reads: the signer's durable record survives its
+restart (VS-0023) and is finalised `refused VERIFIER_FAULT`, the sixth row; `404` stays the answer for an id never taken
+or past retention (the third row).
 
 ## 5. Settings
 
