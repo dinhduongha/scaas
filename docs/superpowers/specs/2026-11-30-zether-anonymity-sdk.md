@@ -49,9 +49,17 @@ that way. The note tree's root, the association root and an ASP list's root are 
 calls (ZAP-0076, controller call 68), never by SDK code. **Which block** (controller call 66, review Z-2): every read
 that feeds a scan, an acceptance, a recovery or anything shown as a balance is made at one **final** block
 ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010): storage words, not views, review R2-Z-4), so a note is shown as received only from final blocks; the
-proof's root alone is read at the **head**: the leaf pages from the wallet's last final checkpoint to the head and the
-newest root of `poolRoots()` there, the root recomputed from them and checked against it, never fed to a decapsulation
-and never shown. The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
+proof's roots alone are read at the **head**, both of them (the note root and, with association, the association
+root: the contract checks each against its own window, ZAP-0020 (4), so call 66 reads as covering both; Codex L3L4
+E-8): the leaf pages from the wallet's last final checkpoint to the head and the newest root of `poolRoots()` there,
+the root recomputed from them and checked against it; under `CHAIN_DERIVED` the `poolDeposits` pages from that
+checkpoint to the head (from position 0 when `assocEpoch` at the head is not the checkpoint's), the association tree
+rebuilt and checked against the newest root of `poolAssocRoots()` there; under `NAMED_ASP` the ring `poolAspRoots()`
+at the head, a list the wallet holds serving as the witness when it rebuilds a root of that ring. None of these head
+reads is fed to a decapsulation or shown: acceptances, note states and balances stay the final scan's. So a finality
+lag longer than the association window (more than 29 deposits, or ASP posts, between the final block and the head)
+does not stop a withdraw; a label with no association witness at the head (excluded there, or in no held list that
+rebuilds a ring root) is not proved for, and the note's state is shown (ZAP-0078). The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
 `POOL_ROOT_STALE`), and on that refusal the SDK rebuilds the proof against the newest root (ZAP-0060). **Privacy** (Codex ALL-1; spec review A-14 closed only the path): a node sees every read, and majority
 agreement gives integrity, not query privacy. So a wallet's and an auditor's pool reads are whole ordered pages from
 position 0 or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, and the root
@@ -122,7 +130,8 @@ withdrawn (ZAP-0033). Failures drop silently. ≈ one hybrid decapsulation per r
 **`NAMED_ASP` lists** (review Z-6): the SDK fetches none; its caller (the app layer) hands it each posted root's leaf
 list as bytes with the size limit it sets (ZAP-0026's "size limit the wallet sets"), and the SDK reads the list within
 that limit before parsing, parses it by ZAP-0026's bounds, rebuilds its root through the facade's tree call and uses it
-only when that root is one of `poolAspRoots()` read at the scan's final block; any other list is dropped
+only when that root is one of `poolAspRoots()` read at the scan's final block (for the note's state; a proof's
+`aspRoot` is matched against the ring at the head, above); any other list is dropped
 (`AspListRefused`, local, nothing sent), its notes shown as ZAP-0026's "no verified witness".
 
 <a id="ZAP-0059"></a>**ZAP-0059 — Wallet.** Shows what each step reveals (§12) before signing; submits a withdraw through a relayer's gateway door by default ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller
@@ -151,13 +160,24 @@ ever, ≈ 96 M gas per expiry round) expire every proof in flight. **Honest load
 reopened): withdraws fail without any attacker once the pool sees more than `30 / (t_prove + t_queue + t_incl)`
 inserts per second; at a 60 M block and ≈ 3.2 M per insert a block holds ≈ 18, so the window is under two full blocks,
 and on a short block time a phone's proving time alone may exceed it. The ceiling is stated per prover target once
-ZAP-0048's proving times exist; each exclusion voids every association proof in flight as well. The proof's root is
+ZAP-0048's proving times exist; each exclusion voids every association proof in flight as well. The proof's roots are
 read at the head (ZAP-0056, controller call 66), so the chain's finality lag adds no term to the ceiling. The SDK proves
-against the newest root and re-proves on `POOL_ROOT_STALE` or `UnknownRoot` only when its own read of `poolRoots()`
-(the whole ring, at the head) no longer holds the proof's root; otherwise the answer is that relayer's refusal (ZAP-0059's
-next relayer; review Z-8). After `UnknownAspRoot` under `CHAIN_DERIVED` or `NAMED_ASP` it rescans first and, when the
-label is no longer in the set, ends the operation with the note's state (ZAP-0078) instead of proving again; a relayer orders a queued withdraw before newer inserts of its own
-lane (ZAP-0057); nothing on chain is added.
+against the newest roots. **A stale-root answer** (Codex L3L4 B-5, C-8): the gateway answers `POOL_ROOT_STALE` for
+`UnknownRoot` and for `UnknownAspRoot` alike ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)), so on that answer,
+and on either contract error of a self-relay, the SDK reads both windows at the head (the whole `poolRoots()` ring
+and, with association, `poolAssocRoots()` with `assocEpoch`, or `poolAspRoots()`). Both still hold the proof's roots:
+the answer is that relayer's refusal (ZAP-0059's next relayer; review Z-8). The note root is gone: it re-proves against
+the newest. The association root is gone: it rebuilds the association witness at the head (ZAP-0056) and re-proves, or,
+when the label has no witness there, proves nothing more. **Proving stops; the operation does not end** (Codex L3L4
+B-2): an attempt already handed to a relayer can still land (an ASP may post its root again, and an exclusion can
+return an earlier association root, [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)), so it stays live until it
+lands, is consumed or expires (ZAP-0077), with the note's state (ZAP-0078) shown beside it. **Where a re-proved attempt
+goes** (Codex L3L4 E-9): it is another attempt of the same operation (ZAP-0059: all kept until one lands or each
+expires) with another `intent_id`, and the gateway that still holds the stale attempt refuses it
+(`POOL_NOT_ADMITTED: pending`, one live withdraw per nullifier, ZAP-0090) until that job is `dead` (`POOL_REPROVE`, on
+final evidence, ZAP-0091). So the SDK sends it to the next relayer of its list, bound to that relayer and its fee, and
+to the first relayer again only once its stale job reads `dead`; with one relayer it waits for that. A relayer orders
+a queued withdraw before newer inserts of its own lane (ZAP-0057); nothing on chain is added.
 
 ## 22. The SDK's calls, records and quotes (SPECIFIED)
 
@@ -300,7 +320,12 @@ bound, expired at the earlier one, in both orders and at equality (B-7, C-9); an
 C-10));
 ZAP-0059's relayer failover (the first relayer refusing: a second build bound to the second relayer, both attempts shown
 live until one lands); ZAP-0060's re-prove rule (a `POOL_ROOT_STALE` while the own ring read still holds the root: no
-proof, the next relayer; the root gone: one re-prove).
+proof, the next relayer; the root gone: one re-prove; a live note root beside an association root out of its window:
+the witness rebuilt at the head and one re-prove, Codex L3L4 B-5, C-8; a label an ASP dropped and whose root it posts
+again before the block bound: no new proof, the first attempt shown live and landing, B-2; under `CHAIN_DERIVED` more
+than 30 deposits between the final block and the head: proved from the head's pages and landed, E-8; a re-proved
+attempt refused `POOL_NOT_ADMITTED: pending` by the gateway that holds the stale one, sent to the second relayer and
+settled there, and with one relayer sent only after the stale job reads `dead`, E-9).
 
 **Change (owner 2026-12-09).** (a) **A second step that waits for a chain fact** (a token's republication under a new
 KEM version; the first receive's request after version 1's `setPaymentKemKey`): the second step is prepared and
@@ -347,8 +372,8 @@ ZAP-0033). A view handle issues payment requests (ZAP-0053's checks on it) and r
 every call that proves, signs or seals for another party (ZAP-0077's last row names them), `AnonTierRefused` with zero
 sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)): every read that feeds a decryption, an acceptance or a recovery under the
-decryption-read rule ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010), ZAP-0056) at a final block, the proof's root
-alone at the head (controller call 66), whole ordered pages, and reads of nothing secret of another UA (public data
+decryption-read rule ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010), ZAP-0056) at a final block, the proof's roots
+alone at the head (both, ZAP-0056; controller call 66), whole ordered pages, and reads of nothing secret of another UA (public data
 keyed by another UA may be read: a payee's published request and `kemPk`, a watched UA's `paymentKemVersions`, read
 again at each scan by a shared or full view handle, ZAP-0087; controller call 64 as restated by the owner 2026-12-02,
 which closes review R2-Z-4); writes send the
