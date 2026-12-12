@@ -14,7 +14,7 @@ and per shape the entry can submit (a PRECOMPILE token: no opening, an empty ver
                    populated delivery (1,856 B) on a CREATOR pass shape
     floor = 15,000 + 64 B
     E = the entry's work + per tree write its EVM side and its op 13 price (the contract spec's table of tree writes) +
-        the codec where it takes a packed ciphertext + the depositor's authorization on a ragequit; the proof call's
+        each pool hash the entry computes in Solidity (HASHES) + the codec where it takes a packed ciphertext + the depositor's authorization on a ragequit; the proof call's
         length charge 3 ceil((5 + stmtLen + max_proof_len) / 32) is lengthCharge, apart, deducted once
     "7825-margin": floor <= 2^24 - 1,000,000: figure 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge
     "floor-bound": 2^24 - 1,000,000 < floor <= 2^24: figure 48 B - E - lengthCharge, a hard limit
@@ -85,7 +85,18 @@ AUTH = ("RAGEQUIT-PUB", "RAGEQUIT-HID")
 # stored-node association write of step 2 where poolAssocStep() = 2) and the codec by the v legs; bounds.json also holds
 # the exclusions' (exclusion1, exclusion2), which no proof row carries
 EVM_SIDE = {"APPEND": "append", "PATH": "pathStored"}
-EVM_BOUNDS = ("append", "pathStored", "codec1", "codec2")
+EVM_BOUNDS = ("append", "pathStored", "codec1", "codec2", "hashMds", "hashP2")
+# the pool hashes an entry computes in Solidity for its statement or its tree write (final review C-2): the label
+# H_6(pi; depositNo) where the entry takes it from the deposit record, which holds no label (PQP-0009, PQP-0021,
+# PQP-0030), and the association leaf H_5(label) of step 2 where poolAssocStep() = 2
+LABEL, ASSOC_LEAF = "H_6(label) in Solidity", "H_5(association leaf) in Solidity"
+HASHES = {
+    ("NOTE-IN", "basic"): (LABEL,),
+    ("NOTE-IN", "assoc-step-2"): (LABEL, ASSOC_LEAF),
+    ("RAGEQUIT-PUB", "basic"): (LABEL,),
+    ("RAGEQUIT-HID", "basic"): (LABEL,),
+}
+HASH_BOUND = {"mds": "hashMds", "p2": "hashP2"}
 MERKLE_FIELD = {
     ("APPEND", "mds"): "poolAppendMdsGas",
     ("APPEND", "p2"): "poolAppendP2Gas",
@@ -139,6 +150,7 @@ def execution(relation, shape, matrix, prices, bounds, nv):
         out.append({"item": f"{m} EVM side", "gas": bounds.get(EVM_SIDE[m])})
         p = None if prices is None else prices[MERKLE_FIELD[(m, matrix)]]
         out.append({"item": f"op 13 {m} {matrix}", "gas": p})
+    out += [{"item": h, "gas": bounds.get(HASH_BOUND[matrix])} for h in HASHES.get((relation, shape), ())]
     if relation in CODEC:
         out.append({"item": "codec", "gas": bounds.get("codec2" if nv == 2 else "codec1")})
     if relation in AUTH:
@@ -161,10 +173,23 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
     if bounds is None:
         r = read(BOUNDS) if os.path.isfile(BOUNDS) else {"sets": {}}
         bounds = {s: {k: v["gas"] for k, v in b.items()} for s, b in r["sets"].items()}
-    for s, b in bounds.items():
-        for k, v in b.items():
-            if type(v) is not int or v <= 0:
-                raise InputError(f"{s} {k}: the bound {v!r} is not a positive integer")
+    # a gas input is a positive integer: the plugin refuses any other price (final review C-4)
+    for what, given in (("bound", bounds), ("price", prices)):
+        for s, b in given.items():
+            for k, v in b.items():
+                if type(v) is not int or v <= 0:
+                    raise InputError(f"{s} {k}: the {what} {v!r} is not a positive integer")
+
+    def variants(s, f):
+        """{(relation, flags, matrix): row} of the set's file, each variant once"""
+        out = {}
+        for r in read(os.path.join(pool_vec, s, f))["rows"]:
+            k = (r["relation"], r["flags"], r["matrix"])
+            if k in out:
+                raise InputError(f"{s} {f}: {' '.join(k)} twice")
+            out[k] = r
+        return out
+
     sets = sorted(d for d in os.listdir(pool_vec) if os.path.isfile(os.path.join(pool_vec, d, "max-proof-len.json")))
     if not sets:
         raise InputError("no pool set")
@@ -174,12 +199,15 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
         if p is not None and sorted(p) != sorted(MERKLE_FIELD.values()):
             raise InputError(f"{s}: the price input holds {sorted(p)}, not the four op 13 fields")
         u, v = legs(s)
-        st = {
-            (r["relation"], r["flags"], r["matrix"]): r for r in read(os.path.join(pool_vec, s, "stmts.json"))["rows"]
-        }
+        # the two files hold the same variants, each once: a variant missing or doubled would lose its key a ceiling
+        # with every key still present (final review E-1)
+        st, ml = variants(s, "stmts.json"), variants(s, "max-proof-len.json")
+        for k in st:
+            if k not in ml:
+                raise InputError(f"{s} {' '.join(k)}: no max-proof-len.json row")
         rows, keys = [], {}
-        for m in read(os.path.join(pool_vec, s, "max-proof-len.json"))["rows"]:
-            r = st.get((m["relation"], m["flags"], m["matrix"]))
+        for k, m in ml.items():
+            r = st.get(k)
             if r is None or r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:
                 raise InputError(f"{s} {m['relation']} {m['flags']} {m['matrix']}: no equal stmts.json row")
             rel, fl, mx, mpl = r["relation"], r["flags"], r["matrix"], r["maxProofLen"]

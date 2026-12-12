@@ -589,6 +589,10 @@
         {
          "item": "op 13 APPEND mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
         }
        ],
        "figure": null,
@@ -622,6 +626,14 @@
         {
          "item": "op 13 PATH mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 138264
         }
        ],
        "figure": null,
@@ -647,6 +659,10 @@
         {
          "item": "op 13 APPEND mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
         }
        ],
        "figure": null,
@@ -680,6 +696,14 @@
         {
          "item": "op 13 PATH mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 138264
         }
        ],
        "figure": null,
@@ -712,6 +736,10 @@
         {
          "item": "op 13 APPEND p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
         }
        ],
        "figure": null,
@@ -745,6 +773,14 @@
         {
          "item": "op 13 PATH p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 89607
         }
        ],
        "figure": null,
@@ -770,6 +806,10 @@
         {
          "item": "op 13 APPEND p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
         }
        ],
        "figure": null,
@@ -803,6 +843,14 @@
         {
          "item": "op 13 PATH p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 89607
         }
        ],
        "figure": null,
@@ -2206,7 +2254,7 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
        "figure": null,
@@ -2242,7 +2290,7 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
        "figure": null,
@@ -2271,7 +2319,7 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
        "figure": null,
@@ -2307,7 +2355,7 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
        "figure": null,
@@ -2343,7 +2391,7 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
        "figure": null,
@@ -2372,7 +2420,7 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
        "figure": null,
@@ -2408,7 +2456,7 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
        "figure": null,
@@ -2444,7 +2492,7 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
        "figure": null,
@@ -2473,7 +2521,7 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
        "figure": null,
@@ -2509,7 +2557,7 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
        "figure": null,
@@ -2545,7 +2593,7 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
        "figure": null,
@@ -2574,7 +2622,7 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
        "figure": null,
@@ -2602,10 +2650,10 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
-       "figure": 12138318,
+       "figure": 11968773,
        "status": "resolved"
       }
      ]
@@ -2630,10 +2678,10 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
-       "figure": 12134180,
+       "figure": 11962890,
        "status": "resolved"
       }
      ]
@@ -2658,10 +2706,10 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
-       "figure": 12138318,
+       "figure": 11968773,
        "status": "resolved"
       }
      ]
@@ -2686,10 +2734,10 @@
         },
         {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         }
        ],
-       "figure": 12134180,
+       "figure": 11962890,
        "status": "resolved"
       }
      ]
@@ -2713,6 +2761,10 @@
          "gas": 100000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
+        },
+        {
          "item": "depositor authorization",
          "gas": null
         }
@@ -2732,6 +2784,10 @@
         {
          "item": "entry work (the spike's allowance)",
          "gas": 100000
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
         },
         {
          "item": "depositor authorization",
@@ -2762,8 +2818,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
+        },
+        {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         },
         {
          "item": "depositor authorization",
@@ -2787,8 +2847,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
+        },
+        {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         },
         {
          "item": "depositor authorization",
@@ -2819,8 +2883,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
+        },
+        {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         },
         {
          "item": "depositor authorization",
@@ -2844,8 +2912,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 138264
+        },
+        {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         },
         {
          "item": "depositor authorization",
@@ -2876,6 +2948,10 @@
          "gas": 100000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
+        },
+        {
          "item": "depositor authorization",
          "gas": null
         }
@@ -2895,6 +2971,10 @@
         {
          "item": "entry work (the spike's allowance)",
          "gas": 100000
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
         },
         {
          "item": "depositor authorization",
@@ -2925,8 +3005,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
+        },
+        {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         },
         {
          "item": "depositor authorization",
@@ -2950,8 +3034,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
+        },
+        {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         },
         {
          "item": "depositor authorization",
@@ -2982,8 +3070,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
+        },
+        {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         },
         {
          "item": "depositor authorization",
@@ -3007,8 +3099,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 89607
+        },
+        {
          "item": "codec",
-         "gas": 148041
+         "gas": 319331
         },
         {
          "item": "depositor authorization",
@@ -3040,10 +3136,10 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
-       "figure": 12145998,
+       "figure": 11976453,
        "status": "resolved"
       }
      ]
@@ -3068,10 +3164,10 @@
         },
         {
          "item": "codec",
-         "gas": 146987
+         "gas": 316532
         }
        ],
-       "figure": 12145998,
+       "figure": 11976453,
        "status": "resolved"
       }
      ]
@@ -3665,6 +3761,10 @@
         {
          "item": "op 13 APPEND p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
         }
        ],
        "figure": null,
@@ -3698,6 +3798,14 @@
         {
          "item": "op 13 PATH p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 92979
         }
        ],
        "figure": null,
@@ -3723,6 +3831,10 @@
         {
          "item": "op 13 APPEND p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
         }
        ],
        "figure": null,
@@ -3756,6 +3868,14 @@
         {
          "item": "op 13 PATH p2",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 92979
         }
        ],
        "figure": null,
@@ -3788,6 +3908,10 @@
         {
          "item": "op 13 APPEND mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
         }
        ],
        "figure": null,
@@ -3821,6 +3945,14 @@
         {
          "item": "op 13 PATH mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 141636
         }
        ],
        "figure": null,
@@ -3846,6 +3978,10 @@
         {
          "item": "op 13 APPEND mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
         }
        ],
        "figure": null,
@@ -3879,6 +4015,14 @@
         {
          "item": "op 13 PATH mds",
          "gas": null
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
+        },
+        {
+         "item": "H_5(association leaf) in Solidity",
+         "gas": 141636
         }
        ],
        "figure": null,
@@ -5282,7 +5426,7 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
        "figure": null,
@@ -5318,7 +5462,7 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
        "figure": null,
@@ -5347,7 +5491,7 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
        "figure": null,
@@ -5383,7 +5527,7 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
        "figure": null,
@@ -5419,7 +5563,7 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
        "figure": null,
@@ -5448,7 +5592,7 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
        "figure": null,
@@ -5484,7 +5628,7 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
        "figure": null,
@@ -5520,7 +5664,7 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
        "figure": null,
@@ -5549,7 +5693,7 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
        "figure": null,
@@ -5585,7 +5729,7 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
        "figure": null,
@@ -5621,7 +5765,7 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
        "figure": null,
@@ -5650,7 +5794,7 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
        "figure": null,
@@ -5678,10 +5822,10 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
-       "figure": 11837196,
+       "figure": 11646713,
        "status": "resolved"
       }
      ]
@@ -5706,10 +5850,10 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
-       "figure": 11832866,
+       "figure": 11640637,
        "status": "resolved"
       }
      ]
@@ -5734,10 +5878,10 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
-       "figure": 11837196,
+       "figure": 11646713,
        "status": "resolved"
       }
      ]
@@ -5762,10 +5906,10 @@
         },
         {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         }
        ],
-       "figure": 11832866,
+       "figure": 11640637,
        "status": "resolved"
       }
      ]
@@ -5789,6 +5933,10 @@
          "gas": 100000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
+        },
+        {
          "item": "depositor authorization",
          "gas": null
         }
@@ -5808,6 +5956,10 @@
         {
          "item": "entry work (the spike's allowance)",
          "gas": 100000
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
         },
         {
          "item": "depositor authorization",
@@ -5838,8 +5990,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
+        },
+        {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         },
         {
          "item": "depositor authorization",
@@ -5863,8 +6019,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
+        },
+        {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         },
         {
          "item": "depositor authorization",
@@ -5895,8 +6055,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
+        },
+        {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         },
         {
          "item": "depositor authorization",
@@ -5920,8 +6084,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 92979
+        },
+        {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         },
         {
          "item": "depositor authorization",
@@ -5952,6 +6120,10 @@
          "gas": 100000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
+        },
+        {
          "item": "depositor authorization",
          "gas": null
         }
@@ -5971,6 +6143,10 @@
         {
          "item": "entry work (the spike's allowance)",
          "gas": 100000
+        },
+        {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
         },
         {
          "item": "depositor authorization",
@@ -6001,8 +6177,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
+        },
+        {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         },
         {
          "item": "depositor authorization",
@@ -6026,8 +6206,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
+        },
+        {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         },
         {
          "item": "depositor authorization",
@@ -6058,8 +6242,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
+        },
+        {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         },
         {
          "item": "depositor authorization",
@@ -6083,8 +6271,12 @@
          "gas": 200000
         },
         {
+         "item": "H_6(label) in Solidity",
+         "gas": 141636
+        },
+        {
          "item": "codec",
-         "gas": 166281
+         "gas": 358510
         },
         {
          "item": "depositor authorization",
@@ -6116,10 +6308,10 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
-       "figure": 11844876,
+       "figure": 11654393,
        "status": "resolved"
       }
      ]
@@ -6144,10 +6336,10 @@
         },
         {
          "item": "codec",
-         "gas": 165227
+         "gas": 355710
         }
        ],
-       "figure": 11844876,
+       "figure": 11654393,
        "status": "resolved"
       }
      ]

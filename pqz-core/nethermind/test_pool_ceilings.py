@@ -220,6 +220,74 @@ class PoolCeilings(unittest.TestCase):
         key = sh[("WITHDRAW-HIDDEN", "A0C1L0U1", "mds", "pass")]["key"]
         self.assertEqual(key, sh[("WITHDRAW-HIDDEN", "A0C1L0U1", "mds", "basic")]["key"])
 
+    def test_invalid_prices_refused(self):
+        """final review C-4: a price is a positive integer, as a bound: zero, a negative, a boolean, a float or a string
+        resolves nothing"""
+        ok = prices(31_001, 37_003, 41_005, 43_007)
+        P.compute(prices={N2304: ok})  # positive control
+        for f in ok:
+            for bad in (0, -1_000, False, True, 31_001.0, "31001", None):
+                with self.assertRaisesRegex(P.InputError, f"{N2304} {f}: the price .* is not a positive integer"):
+                    P.compute(prices={N2304: ok | {f: bad}})
+
+    def test_solidity_hashes_in_execution(self):
+        """final review C-2: every entry that builds its statement's label from the deposit record carries H_6 once, the
+        stored-node step 2 its association leaf's H_5 once more, at its matrix's bound; no other entry a hash"""
+        ps = {N2304: prices(31_001, 37_003, 41_005, 43_007), N2048: prices(47_011, 53_013, 59_017, 61_019)}
+        b = self.bounds()
+        j = P.compute(prices=ps, bounds=b)
+        for s in P.FIGURE_SETS:
+            for (rel, fl, mx, sh), x in shapes(j, s).items():
+                g = b[s]["hashMds" if mx == "mds" else "hashP2"]
+                want = []
+                if rel in ("NOTE-IN", "RAGEQUIT-PUB", "RAGEQUIT-HID"):
+                    want.append(("H_6(label) in Solidity", g))
+                if sh == "assoc-step-2":
+                    want.append(("H_5(association leaf) in Solidity", g))
+                got = [(e["item"], e["gas"]) for e in x["execution"] if e["item"].endswith("in Solidity")]
+                self.assertEqual(got, want, f"{s} {rel} {fl} {mx} {sh}")
+
+    def vectors(self, edit):
+        """compute() over a copy of the design set's two inputs, `edit(stmts, max-proof-len)` applied to their rows"""
+        src = os.path.join(P.POOL_VEC, N2304)
+        with tempfile.TemporaryDirectory() as t:
+            os.mkdir(os.path.join(t, N2304))
+            js = []
+            for f in ("stmts.json", "max-proof-len.json"):
+                with open(os.path.join(src, f)) as h:
+                    js.append(json.load(h))
+            edit(js[0]["rows"], js[1]["rows"])
+            for f, j in zip(("stmts.json", "max-proof-len.json"), js, strict=True):
+                with open(os.path.join(t, N2304, f), "w") as h:
+                    json.dump(j, h)
+            return P.compute(pool_vec=t)
+
+    def test_variant_sets_unique_and_equal(self):
+        """final review E-1: a variant duplicated over another one keeps every count and loses that one's ceiling"""
+
+        def at(rows, rel, fl):
+            return next(i for i, r in enumerate(rows) if (r["relation"], r["flags"], r["matrix"]) == (rel, fl, "mds"))
+
+        self.vectors(lambda st, mp: None)  # positive control
+
+        def dup_len(st, mp):
+            mp[at(mp, "WITHDRAW", "A1C0L0U0")] = dict(mp[at(mp, "WITHDRAW", "A0C0L0U0")])
+
+        with self.assertRaisesRegex(P.InputError, "max-proof-len.json: WITHDRAW A0C0L0U0 mds twice"):
+            self.vectors(dup_len)
+
+        def dup_stmt(st, mp):
+            st.append(dict(st[at(st, "LINK", "A0C0L0U0")]))
+
+        with self.assertRaisesRegex(P.InputError, "stmts.json: LINK A0C0L0U0 mds twice"):
+            self.vectors(dup_stmt)
+
+        def short_len(st, mp):
+            del mp[at(mp, "LINK", "A0C0L0U0")]
+
+        with self.assertRaisesRegex(P.InputError, "LINK A0C0L0U0 mds: no max-proof-len.json row"):
+            self.vectors(short_len)
+
     def test_missing_input_is_error(self):
         src = os.path.join(P.POOL_VEC, N2304)
         with tempfile.TemporaryDirectory() as t:
