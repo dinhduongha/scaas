@@ -9,8 +9,8 @@ already made would re-price history and split a re-synced node from the chain. R
 chainspec without engine.Pqz, or any other difference. Prints the new rows (with the old price and the change when the
 last schedule had the row). --id (Rust PQZL roll-out, 2026-10-19) also limits the replaced rows to one proof system:
 pqzl, pqzh (the ids of the library's set: PQZ_SET, default n2304-kmax4096, from pqz-core/params/sets/<set>/set.json,
-gen_set.py's) or a hex prefix of the proofSystemId; --selftest also takes selftestGas from the calibration file (every
-other price stays). Refuses a calibration file with other than one schedule, one that lacks a row of the replaced ops
+gen_set.py's) or a hex prefix of the proofSystemId; --selftest also sets selftestGas, to the new schedule's smallest op
+1 .. 7 row (D6), after checking the calibration file's own (every other price stays). Refuses a calibration file with other than one schedule, one that lacks a row of the replaced ops
 / id that the last schedule has (that shape would become a miss), and a duplicate row (review W-F, 2026-10-19).
 --mldsa87 (CTR-UA-0039, owner 2026-11-04) also sets the optional key mldsa87Gas, which activates MLDSA87 at 0x...5caa0014 from
 that schedule on, to MLDSA87_GAS: calibrated 2026-11-15 (TODO 3zd, ../runs/2026-11-15-mldsa87-calib.txt). --mldsa (owner
@@ -128,7 +128,9 @@ def main(src, cal, ts, out, *flags):
         low = min((r["gas"] for r in cs["pqz"] if r["op"] <= 7), default=None)
         if low is None or cs.get("selftestGas") != low:
             sys.exit(f"{cal}: selftestGas {cs.get('selftestGas')} is not its smallest op 1 .. 7 row's gas ({low})")
-        s["selftestGas"] = low
+        # the new schedule's own smallest op 1 .. 7 row, the rows kept from the last schedule included (re-review Y-3:
+        # an import limited by --ops / --id may keep a cheaper row than the calibration's)
+        s["selftestGas"] = min(r["gas"] for r in s["pqz"] if r["op"] <= 7)
     if "--mldsa87" in flags or "--mldsa" in flags:
         s["mldsa87Gas"] = MLDSA87_GAS
     if "--mldsa" in flags:
@@ -193,6 +195,10 @@ def check():
         assert g["engine"]["Pqz"]["schedules"][1]["selftestGas"] == 4, g
         g = main(src, cal, later(), out, "--ops", "1", "--id", "pqzl", "--selftest")
         assert g["engine"]["Pqz"]["schedules"][1]["selftestGas"] == 3, g
+        # re-review Y-3: only the PQZH row imported (9), the kept PQZL row (5) is the schedule's smallest, not the
+        # calibration's 3
+        g = main(src, cal, later(), out, "--ops", "1", "--id", "pqzh", "--selftest")
+        assert g["engine"]["Pqz"]["schedules"][1]["selftestGas"] == 5, g
         assert not {"mldsa87Gas", "fndsa512Gas", "fndsa1024Gas"} & set(g["engine"]["Pqz"]["schedules"][1]), g
         g = main(src, cal, later(), out, "--ops", "1", "--mldsa87")
         s1 = g["engine"]["Pqz"]["schedules"][1]
