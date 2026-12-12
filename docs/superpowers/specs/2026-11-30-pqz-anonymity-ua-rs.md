@@ -372,7 +372,8 @@ proof under another auditor key is a negative, review R2-2); on an `OFFCHAIN` to
 the statement it rebuilds from those words (`pqz-ffi`'s verifier, used inside and not exposed: the proof path (B)'s
 mechanism, [CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) before the key is used, and a proof that does not
 verify, or none, is one refusal (`Argument`) with the key unused; a verifier that could not run (`pqz-ffi`'s
-`NodeFault`: the pool circuit cache not ready, a failed self-test, a resource limit) is another refusal, the facade's
+`NodeFault`: the pool circuit cache not ready or not the statement's variant, a failed self-test, a resource limit;
+final review B-1) is another refusal, the facade's
 internal-fault error, never `Argument` and never a verdict, the key unused too, so the caller reports PQP-0036's local
 verifier fault; the facade runs the pool self-test of its set (PQP-0051) before a process's first verification
 ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)); on a `PRECOMPILE` token the precompile admitted the ciphertext, so

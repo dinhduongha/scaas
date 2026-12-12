@@ -334,7 +334,7 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     `B` is the shape's encoded calldata (the contract spec's §10.1, the ABI bytes, only the legs present) at
     `max_proof_len`, the largest proof the contract accepts and never a measured proof's length, padded to 32 B.
     **Execution** `E` holds, each exactly once: the entry's work; each tree write the shape actually makes and its
-    op 13 price (the Merkle hash; op 15 before 2026-12-08); the codec where used; the ragequit's authorization where used; and the proof call's length charge
+    op 13 price (the Merkle hash; op 15 before 2026-12-08); each pool hash the entry computes in Solidity (`H_6(label)` on step 2, every shape, and on both ragequits; `H_5` of the association leaf on the stored-node step 2; final review C-2); the codec where used, gross (final review C-3); the ragequit's authorization where used; and the proof call's length charge
     `3·ceil((5 + stmtLen + maxProofLen)/32)`. The figure bounds the shape's key's **scheduled** price `G_op`. With
     `floor = 15,000 + 64·B`, every shape carries a figure and the name of its kind:
     - `7825-margin`, where `floor ≤ 2^24 − 1,000,000`: the ceiling `15,777,216 − 15,000 − 16·B − E`, the price up to

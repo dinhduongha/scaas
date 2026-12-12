@@ -51,7 +51,11 @@ step A), 10 `OP_POOL_WITHDRAW_HIDDEN`, 11 `OP_POOL_NOTE_OUT`, 12 `OP_POOL_RAGEQU
 `OP_POOL_LINK` (PQP-0029) and 15 `OP_POOL_SELFTEST` (op 13 until the owner's ruling of 2026-12-08, which gave 13 to
 PQP-0054's Merkle hash op: [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day); op 15
 takes no statement and no proof and answers its digest ([PQP-0051](#PQP-0051)). For the proof ops 8–12 and 14: input,
-output and failure rules as §9.1 there (`…01` valid, `…00` otherwise, never a revert on cryptographic failure). Before
+output and failure rules as §9.1 there (`…01` valid, `…00` otherwise, never a revert on cryptographic failure).
+A fault of the node's own verifier is a node fault, never an invalid-proof verdict (final review B-1): a buffer it
+cannot reserve, the circuit cache's provider failing to give the variant's cached circuit, or a node-side cache
+mismatch (the cached circuit is not the one the statement's constants-only pass gives). `pqz-ffi` answers status 4
+(`PQZ_FFI_NODE_FAULT`, nothing written), `pqz-offchain`'s `verify_offchain` `Err(NodeFault)`; neither answers `…00`. Before
 any cryptography it checks the `opTag` belongs to the op, the `proofSystemId` is a pool id it implements, the length is
 one of that `(op, opTag)`'s fixed lengths at the set, every field word `< q`, `1 ≤ len(proof) ≤ MAX_PROOF_PQZH` (the outer tier; the verifier's own `max_proof_len` is
 the inner, PQP-0052). A pool id serves only ops 8–12 and 14 (op 15 takes no id), and no other id serves them: ops 1–7
@@ -199,12 +203,16 @@ a check that compares the scheduled price without it passes the basic shape and 
 `2^24 − 1,000,000 − 15,000 − 16·B − E` (`7825-margin`) or `48·B − E` (`floor-bound`), with `B` the shape's encoded
 calldata and `E` everything else its transaction executes, each counted once: the entry's execution; the proof call's
 length charge `3·ceil(len/32)` on the expanded frame `5 + stmtLen + proof` at `max_proof_len` (CTR-PQZ-0010's tariff,
-which the plugin adds to `G_op`); every op 13 price; the codec; and on a ragequit the depositor's authorization
+which the plugin adds to `G_op`); every op 13 price; each pool hash the entry computes in Solidity, at its matrix's
+bound: `H_6(label)` on step 2 (`NOTE-IN`, every shape) and on both ragequits (`RAGEQUIT-PUB`, `RAGEQUIT-HID`), whose
+deposit record holds no label, and `H_5` of the association leaf on the stored-node step 2 (`poolAssocStep() = 2`)
+(final review C-2); the codec, gross: the `be8` handling it replaces is in no other item of `E`, so its gas is not
+deducted (final review C-3); and on a ragequit the depositor's authorization
 (`requireAuthorized`, whose cost depends on the signer's kind and verification path: the spike's 100,000 and 200,000
 allowances cover the nullifier and payout work, and its calldata counts only the signature's bytes). The rules above
 for a price over its row's figure apply unchanged. The codec is in `E`, and the
 contract that runs it is L2's. So L1's exit check uses, for the
-codec's net gas and for every other execution cost that replaces a spike figure, a measurement made before L2 or a
+codec's gross gas (the `be8` copy counted, final review C-3) and for every other execution cost that replaces a spike figure, a measurement made before L2 or a
 conservative upper bound with its justification, recorded with the check; no such figure exists yet. A row without a
 defensible bound stays unresolved: it has not passed. L2's build replaces the bound by its own measurement.
 
