@@ -704,8 +704,10 @@ these fields, in every pool entry that takes an output ciphertext: this one, ste
 PQP-0028, PQP-0030) and the link (`PqzPoolLink`, PQP-0029). Step 1 is op 1 and keeps op 1's arguments. No field holds two
 components.
 Checks: each present field has exactly its stored length (`BadPayload()`); every coefficient is `< q`
-(`PoolNotCanonical()`); a bit of a field that belongs to no coefficient is zero (`PoolNotCanonical()`; the stream
-has no such bit at these sets, where `PACK_BITS` is even and the counts are multiples of 4). Then the token
+(`PoolNotCanonical()`). No field has a bit that belongs to no coefficient (`PACK_BITS` is even and the counts are
+multiples of 4 at these sets): a compile-time assertion over `PqzSet` that `N·PACK_BITS` and `16·PACK_BITS` are
+multiples of 8 keeps a set with such a bit from building, so the decoder has no run-time check for it and its test is
+that assertion's (owner 2026-12-13, question Q4 of the L2 plan). Then the token
 **rebuilds the exact `be8` statement bytes** from the fields, by the expansion it already applies when it reads a
 blob, and writes the fields into the blob as received: the stored form is the wire form, so no entry packs a
 ciphertext on chain. The relations, the statement layouts (§7 of the core), the typehashes and `poolPsid` do not
@@ -1117,8 +1119,9 @@ review R1-24), `poolNoteInStatement(PqzPoolNoteIn n)` (the token computes
 `poolStepBStatement(b, out)`, `poolLinkStatement(l, link)`, `poolRagequitStatement(r, out)` return the exact bytes (and serve the SDK's proving and its
 cross-check). The four views that take a packed ciphertext field (`poolWithdrawHiddenStatement`, `poolStepBStatement`,
 `poolLinkStatement`, `poolRagequitStatement`; SPECIFIED, owner 2026-12-07) decode it with the entry's packed-field
-decoder of [PQP-0027](#PQP-0027): a present field of the wrong length reverts `BadPayload()`, a coefficient `≥ q` or a
-non-zero unused bit `PoolNotCanonical()`. Tests: those refusals at each view, and a successful view's bytes equal to
+decoder of [PQP-0027](#PQP-0027): a present field of the wrong length reverts `BadPayload()`, a coefficient `≥ q`
+`PoolNotCanonical()`; a field has no unused bit at a pool set (PQP-0027's compile-time assertion, owner 2026-12-13).
+Tests: those two refusals at each view, a synthetic `PqzSet` whose `N·PACK_BITS` is not a multiple of 8 failing to build (the assertion's negative), and a successful view's bytes equal to
 the independent statement builder's (`pqz-stmt`). The parity is of argument decoding and statement construction only: a
 view does not repeat an entry's authorization, balance or state checks.
 

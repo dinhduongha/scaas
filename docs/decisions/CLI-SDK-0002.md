@@ -6,3 +6,5 @@
 **Why.** Owner 2026-11-11 (secrets never leave the SDK, apps get handles) and 2026-11-17 (the `scaas` build opens the vault through the SDK, secrets never leave it). Plain records rather than handle objects is the controller's call: every generator carries them and no handle lifetime crosses a binding. `SecretBytes` follows the `ua-dart-frb` rule (owner 2026-11-06); copy calls instead of a pointer and one implementation in `ua-rs` answer Fable F20, F21.
 **Cost if wrong.** A generator's buffer or a log keeps a passphrase or the words after the call; a finalizer frees memory a pointer still names.
 **Source.** TODO 8b; CLI-UAL-0005; [spec](../superpowers/specs/2026-11-17-scaas-sdk.md) §5.
+
+Change (owner 2026-12-02, the pool designs' three key tiers; written down 2026-12-13, round-2 review Z-10; owner: yes; status: SPECIFIED): one exception to "no raw key export": a pool view key (incoming or full; it opens and reads, never signs or proves) leaves as `SecretBytes` from the view-key export call, only after the user confirmed its disclosure row (the Zether pool's ZAP-0087, the PQZ pool's PQP-0126).

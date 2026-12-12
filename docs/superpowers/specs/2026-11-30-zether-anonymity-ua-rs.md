@@ -44,11 +44,12 @@ native member the typed digest, a UA member `uaMessage(kind, PURPOSE_ZETHER_POOL
 the registry's portable domain: `role` 1 a deposit (`recordDigest` its signed digest, §5), 2 a payment KEM version
 (`recordDigest` the `UAPaymentKemRecord` digest, ZAP-0054), 3 a published payment request (`recordDigest` the
 `UAPaymentRequestRecord` digest, ZAP-0054). **The member attests a record it built, never a digest it was handed**
-(Codex L3L4 E-2): the attesting call takes the record's named fields (the deposit's signed struct, the
-`UAPaymentKemRecord`, the `UAPaymentRequestRecord`), rebuilds `recordDigest` itself, shows the decoded record
-(ZAP-0075) and signs only when its own seed built what the record commits to: role 1, the deposit's `rightPair`
-rebuilt from this seed (the `ρ` of this rule for the owner the display names, own `a_0` or the `a_k` of the request it
-was built on); role 2, `kemPkHash` the hash of the key this seed's root gives for that version (ZAP-0054); role 3, the
+(Codex L3L4 E-2): the attesting call takes the record's named fields (role 1 the prepared deposit: its signed struct, the payee's
+request it was built on or none for self, and its delivery; the `UAPaymentKemRecord`; the `UAPaymentRequestRecord`),
+rebuilds `recordDigest` itself, shows the decoded record (ZAP-0075) and signs only when its own seed built what the
+record commits to: role 1, the deposit's `rightPair` rebuilt from this seed (the `ρ` of this rule for the owner the
+display names, own `a_0` or the `a_k` of the given request) and its `deliveryHash` rebuilt from the given delivery,
+both equal to the struct's (round-2 review Z-5: the struct alone names no payee); role 2, `kemPkHash` the hash of the key this seed's root gives for that version (ZAP-0054); role 3, the
 same-seed check below (`a_k` and the version's key from this seed). Any other record is refused (`Argument`, nothing
 signed). A cosigner's wallet approves the `msig` deposit, KEM record or published
 request only with an attestation that verifies under that member's registered key, names a member of that `msig`, and
@@ -419,7 +420,8 @@ taken as a duplicate, the facade rebuilds its leaf and requires `leaves[leafInde
 (the current canonical scan's, ZAP-0056); an entry whose index now holds another leaf (its checkpoint was discarded
 after a reorganisation) is dropped from the box, and the SDK drops the note and spend state it had derived from it
 (ZAP-0056's checkpoints). Tests: a box sealed by the spend handle refused by a full and an incoming handle of the same
-UA and token, and by the spend handle of another token; a balance-cache box refused `Aead` and a box over the length bound refused `Argument` (CR-3); the box opened after a
+UA and token, and by the spend handle of another token; a box of a shared incoming handle refused by a per-version
+incoming handle of the same UA and token, and the reverse (one tier, two scopes; round-2 review Z-14); a balance-cache box refused `Aead` and a box over the length bound refused `Argument` (CR-3); the box opened after a
 restore from the seed; an entry whose
 index holds another leaf dropped, the entry of the canonical leaf kept.
 
@@ -429,15 +431,18 @@ record in nothing but whose key it is sealed to. The facade draws a scheme-1 key
 and X25519, as a payment KEM key's, kept nowhere), encapsulates to it as to a payee's key (`kemCt`, 1,600 B), seals 77
 fresh random bytes under `deliveryKey(1, kemSecret, chainUid, token, leaf)` with ZAP-0054's AAD (`sealedNote`, 93 B)
 and wipes the key pair and both secrets before it returns; under `CREATOR` the `creatorMemo` is the leaf's real one
-(`Fr32be(a_0) ‖ u8(0)` under the creator memo key, 49 B), so recovery opens it as any other. The record holds no
-sentinel, no fixed byte and no value derived from the seed, and it is never sealed to one of the UA's own payment KEM
+(`Fr32be(a_0) ‖ u8(0)` under the creator memo key, 49 B), so recovery opens it as any other. Its `kemCt` and `sealedNote`
+hold no sentinel, no fixed byte and no value derived from the seed, and nothing marks the record as a dummy: the
+scheme byte and, under `CREATOR`, the real creator memo are what every delivery of the mode carries (round-2 review
+Z-12); it is never sealed to one of the UA's own payment KEM
 versions (that would give a self-deposit's opening to the incoming tier, ZAP-0087). No scan opens it (ZAP-0056: a
 record no own version opens is dropped silently), so it adds no note, receipt or balance; the self-deposit's note is
 found by recovery as without it (ZAP-0053 (1)). Its hiding rests on ZAP-0055's assumption for every delivery (the
 KEM's key indistinguishability). Tests: a self-deposit with the option set lands with a populated record of the
 mode's lengths, under `LINEAGE` and `CREATOR`; the wallet's scan and a restore show the self-deposit's note once and
 nothing for the record; no key of the drawn pair is in the handle or the box after the call; a mutant that seals to an
-own version, and one that writes fixed bytes, are killed.
+own version, and one that writes fixed bytes, are killed; two builds of one leaf's creator memo byte-identical (a
+mutant that draws a fresh nonce for it killed; round-2 review Z-14).
 
 <a id="ZAP-0075"></a>**ZAP-0075 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-0027](../../clients/signers-clientkeys.md#CLI-SGN-0027); every named field decoded, the nested transfer included,
@@ -446,8 +451,7 @@ wallet rules:
 
 | Signature | Shown, besides the struct's named fields |
 |---|---|
-| hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the transfer's resolved `auditor` choice (`include` or `omit`, CTR-ZTH-0042; Codex
-L3L4 A-6, B-3, C-3); the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, ZAP-0022); under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-0046's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053) |
+| hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the transfer's resolved `auditor` choice (`include` or `omit`, CTR-ZTH-0042; Codex L3L4 A-6, B-3, C-3); the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, ZAP-0022); under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-0046's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053) |
 | public deposit | the denomination, the payee or "self", the same mode lines; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053); on a group-key UA (`0x0110`–`0x0113`, `0x0121`), before any participant signs, ZAP-0053's custody terms: the note's secrets are the building participant's seed's, that participant alone withdraws a self-deposit's note, and the builder named by the proposal is not verified (Codex L3L4 E-5) |
 | ragequit | the label, the note's value, the payout to the depositor's own account by the label's source (a Zether credit or public units), that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§12) |
 | ASP root | the root, `seq` and the token |
@@ -489,8 +493,7 @@ payment request and the off-chain resend come from another party, so the facade 
 length and refuses by length before any parse (`Argument`). A payment request (ZAP-0055): `chainUid` (32 B), `token`
 (20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64be`), `kemPkHash` (32 B), `kemPk` (1,601 B,
 controller call 64), `k` (`u32be`), `a_k` (32 B, `< r`). A resend (ZAP-0054's import): `chainUid`, `token`, `leafIndex` (`u64be`), `kemVersion` (`u64be`, the request's),
-`kemCt` (1,600 B: the ML-KEM-1024 ciphertext, 1,568 B, then the X25519 ephemeral public key, 32 B; the same split in a
-delivery record; Codex L3L4 D-7), `sealedNote` (93 B). A published request (ZAP-0054) read from the registry as storage words at the pinned layout (review R3-C-2): the
+`kemCt` (1,600 B, split as a delivery record's, [ZAP-0055](2026-11-30-zether-anonymity-contract.md#ZAP-0055); Codex L3L4 D-7), `sealedNote` (93 B). A published request (ZAP-0054) read from the registry as storage words at the pinned layout (review R3-C-2): the
 payer builds the request form above with `chainUid` the word of the registry it read, `token` the one it asked, and
 the record's `kemVersion`, `k`, `aK` and that version's key, and runs the same checks (`a_k < r`, `kemPk` against the
 stored `kemPkHash`); the chain-word and token check is the built form's, when it is used to pay another pool. Before
@@ -506,7 +509,9 @@ hashed whole against the id, the group key taken from inside it, the stored key 
 signatures in `requirePortable`'s form; a quorum needing an ERC-1271 member (`NotVerifiable`) refused in every case
 (controller call 94, review R5-U-1). Any failure `AnonRequestUnverified`, nothing built. A view key: ZAP-0087's form. ZAP-0079's delivery and derivation rows carry each form and its malformed variants (every field one
 byte short and one long), the integers big-endian, pinned by a version `0x0102030405060708` and a dedication count
-of 258 (Codex L3L4 A-9, C-6), and `kemCt`'s two parts pinned, the reversed order failing decapsulation (D-7). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
+of 258 (Codex L3L4 A-9, C-6), and `kemCt`'s two parts pinned, the reversed order failing to open the authenticated delivery (`sealedNote`'s
+AES-256-GCM-SIV tag), not required to fail decapsulation: ML-KEM's implicit rejection returns a key there (D-7;
+round-2 review Z-11). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
 positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-0053's two-member
 vector), the custody attestation check (ZAP-0053's vector), the display check (a shown term that differs from the
 struct, ZAP-0075, the cooperative ragequit's row included; a withdraw paying one UA and sending its change to another

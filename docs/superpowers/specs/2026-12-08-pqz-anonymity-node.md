@@ -307,8 +307,15 @@ The node asks a signer for nothing the token refuses by itself, and no answer of
 its bounds, its consumption or final chain evidence ([NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)). Through a
 store, a missing result row is no answer: where none appears within 60 s of the put and the signer has an endpoint, the
 same request goes to that endpoint. A refusal read from a store selects no row of the table and is a missing result
-row; only a refusal on the direct transport of a configured endpoint selects the last five rows.
-Pins: a store row `VERDICT_ZERO` for a proof the token accepts, the signer's endpoint up: the verdict fetched from the
+row; only a refusal on the direct transport of a configured endpoint selects the last five rows. **An exhausted
+attachment** (round-2 review P-4; amends NODE-JOB-0036's "Usable"): when rows 5 to 7 leave a step 2's attachment
+with too few members still able to answer to reach the threshold, the attachment stops being usable at once, before
+its `expiresAt`: the job returns to `POOL_REQUEST_AUTH` and a replacement attachment is taken, not `409`; a valid part
+that arrives later for the old attachment still wins (the first row) and is used while its verdict digest's
+`validUntil` and epoch are current.
+Pins: a threshold-2 step 2 whose second member refuses by the sixth row with one member left that already refused:
+`POOL_REQUEST_AUTH` and a replacement accepted before the old `expiresAt` (`200`, not `409`); the positive control, one
+member still able to answer: the replacement `409`; a store row `VERDICT_ZERO` for a proof the token accepts, the signer's endpoint up: the verdict fetched from the
 endpoint, the job sent; NODE-JOB-0036's pins with "a kept refusal marked `retryable`" read as the sixth row; a signer answering
 `VERDICT_ZERO` for a proof the token accepts and a second member signing: the verdict assembled, the job sent; every
 member refusing: the job waiting, never `dead`, ended by its block bound at a final block; NODE-JOB-0036's pin "a signer

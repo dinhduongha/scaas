@@ -1092,7 +1092,7 @@ tested so (R2-X-7).
   | Entry | Variants with a row of their own |
   |---|---|
   | `mtxPoolDepositHidden` | `depositProofSystem`, association, delivery (`CREATOR` memo), disclosure mode (BUNDLE or commit-reveal), the first insert of each tree |
-  | `mtxPoolDepositPublic` | association, delivery, depositor key class |
+  | `mtxPoolDepositPublic` | association, delivery, depositor key class, the first insert of each tree (round-2 review Z-9) |
   | `mtxPoolWithdraw` | leg (`PUBLIC`, `ZETHER` with a first credit), association, `CREATOR` in-pool transfer with delivery, auditor link |
   | `mtxPoolWithdrawHidden` | association, `CREATOR`, auditor link, delivery, disclosure mode, a first credit and a `pendC`-only `pending` |
   | `mtxPoolRagequit` | source (hidden: a first credit), depositor key class |

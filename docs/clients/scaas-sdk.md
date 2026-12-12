@@ -54,7 +54,11 @@ seed's words (`SeedBackup`: shown once, three-word check, [CLI-SGN-0011](signers
 drop, neither `Clone` nor `Debug`, which a binding reaches by an id and two copy calls under a lock with an explicit dispose, never
 through its generator's codec and never by a pointer handed to a garbage-collected language ([CLI-UAL-0005](ua-libraries.md#CLI-UAL-0005)'s
 rule). Sealed exits only otherwise: the sealed backup and the device link ([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
-a raw key. No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
+a raw key, with one exception (**SPECIFIED**; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
+incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
+export call only after the user confirmed its disclosure row (the Zether pool's
+[ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087), the PQZ pool's
+[PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)). No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
 `ua-rs` vault, or an address of a hidden set ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
 ## 3. The vault
