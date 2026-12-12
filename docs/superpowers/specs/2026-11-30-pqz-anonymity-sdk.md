@@ -410,7 +410,7 @@ a pointer's bytes are read within the length its record type fixes (CTR-PQZ-0040
 record), refused above it before any parse, and the read fails over to another node.
 **Privacy** (Codex ALL-7; the Zether anonymity spec's ZAP-0056 rule taken over): a node sees every read, and majority agreement
 gives integrity, not query privacy; so a wallet's and the auditor's pool reads are whole ordered pages from position 0
-or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings) plus reads
+or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings; behind it only the two `poolDeposits` rereads of **Checkpoints** below, named by public data) plus reads
 keyed by the reader's own UA (`poolDepositCount(ua)`, `poolDepositAt(ua, i)`, its PQZ account and its own PQZ key
 records at the scopes of the tokens it uses, its payment KEM versions), which name only what the node already sees the
 reader to be; never a read keyed by a nullifier, deposit
@@ -493,15 +493,28 @@ association leaf at its old `depositNo`, behind any cursor, with neither `assocE
 RR-8), so the reader also follows the **completion log** (PQP-0009, `poolCompletions` from its last position; Codex
 R2-9): each entry names the `depositNo` whose step 2 landed, and the reader inserts `H_5(H_6(π; depositNo))` there
 unless the record is `excluded`, so every reader advances by the same append-only list and never rereads from an old
-pending position. **A pending record's flag moves in place too** (Codex B-15, C-3): where `poolAssocStep() = 2` the
+pending position (the two page rereads below are single pages, not a scan resumed from one). **A pending record's flag moves in place too** (Codex B-15, C-3): where `poolAssocStep() = 2` the
 exclusion of a record still `status = 1` sets only `excluded`; the root, `assocEpoch` and every list stay (PQP-0037),
 so neither the epoch nor the completion entry (a bare `depositNo`) shows it, and a reader inserting the leaf from its
-cached record would hold another tree than the chain's and blame an honest node. So at every incremental read, at
-that read's block and before it applies the read's completion entries, the reader rereads the `poolDeposits` pages
-that hold a record it last saw `status = 1` (whole pages; the set is a function of the pages every reader of this
-pool holds, never of the reader's own notes, so it names nothing a node does not already see; at most one page per
-pending record), takes each such record's `excluded` and `status` from the reread, shows an excluded pending
-deposit as excluded on that scan (the overview's checkpoint vector, ALL-12), and inserts no leaf for it; at every incremental read it then compares the association tree it holds with that block's
+cached record would hold another tree than the chain's and blame an honest node. So a reader rereads `poolDeposits`
+pages behind its cursor, whole pages at the read's block, in two cases and no other (Codex L3L4 round 2, P-12; the
+overview's controller call 292). **(a) At a completion:** at every incremental read, before it applies the read's
+completion entries, the pages that hold the `depositNo` of each of those entries; it takes each named record's
+`excluded` and `status` from the reread and inserts no leaf for an excluded one. The tree needs no more: a pending
+record has no association leaf, so its flag reaches the tree only when its completion entry is applied. The cost is
+at most one page per completion entry of the read: it follows the pool's new completions, never the records left
+pending. **(b) The sweep:** the pages that hold a record the reader last saw `status = 1`, all of them, at the first
+incremental read whose block is 86,400 s or more, by block timestamps, after the block of its last sweep (a first
+scan and a reread from 0 read every page and count as one); it takes each such record's `excluded` and `status` and
+from that scan on shows an excluded pending deposit as excluded. The sweep serves the display alone: a pending
+deposit excluded before its step 2 is shown excluded at its completion or at the next sweep, whichever is first, so
+up to a sweep interval late (a stated limit; the overview's checkpoint vector, ALL-12). **Cost** (a stated limit): a
+credit never expires, so `K` step 1s left pending for good cost every reader at most `min(K, ⌈depositCount / 100⌉)`
+page calls per sweep, once a day while they stay pending, and nothing at the reads between; each such record cost
+its depositor a landed step 1. A reread fetches no pointer bytes again (kept, above). Both cases keep **Privacy**'s
+rule of whole pages not chosen around the reader's own position: (a)'s pages are named by the completion log's
+entries from the reader's position, (b)'s by the pending records of pages every reader of this pool holds, never by
+the reader's own notes, so they name nothing a node does not already see. At every incremental read it then compares the association tree it holds with that block's
 association root, and a difference (a node that served inconsistent pages) discards the read and fails over to
 another node, one full reread from 0 at one block as the last resort (controller call 39); a checkpoint whose
 block is no longer canonical is
@@ -1093,8 +1106,13 @@ Each "zero sends" is asserted on a counting gateway and a counting RPC list. Wit
 P-5), PQP-0101's result bounds, PQP-0104's handoff bounds and PQP-0092's
 pointer bound (a node serving a delivery record one byte longer than PQP-0081's: refused before parsing and the read
 failed over; the right length accepted) (review P-6), the pending exclusion of PQP-0092 (Codex B-15, C-3; `poolAssocStep() = 2`: a pending
-deposit excluded with no epoch change shown excluded on the next incremental scan, its later completion inserting no
-leaf, the honest node kept with no failover and no reread from 0; a reader that skips the pending pages fails it; the
+deposit excluded with no epoch change: its completion, in a later read, inserts no leaf, the page holding it reread
+at that read's block, the honest node kept with no failover and no reread from 0 (a reader that skips the reread at a
+completion fails it); shown excluded by the first read 86,400 s after the last sweep and by no read before it, or at
+its completion when that comes first; the cost (Codex L3L4 round 2, P-12), on a counting RPC list: three records
+left pending on three pages and fifty incremental reads inside one day with no completion: zero `poolDeposits` calls
+behind the cursor; one completion of another depositor's record among them: one page; the first read past the day:
+three pages, once (a reader that rereads every pending page at every read fails the count); the
 exclusion of an inserted leaf, a new `assocEpoch`, as the other case), the issuance history of PQP-0117 (Codex C-11:
 the next `k` after a restart one above the highest issued; after a restore from the seed one above the highest `k`
 found in the accepted deliveries and the published requests, the stated reissue of a never-paid `k` shown), the terminal facts of PQP-0116 (a `CREATOR`
