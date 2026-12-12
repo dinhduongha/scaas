@@ -249,22 +249,30 @@ withdraws and the cooperative ragequit's owner proof are approved, not signed, a
 the self-relay's confirmation that names the link, and a rebuild for another relayer at a new fee, are each a
 review of their own through the same gate, never a prompt beside it; while a proof runs the form says so and takes
 no key, as the Zether family's forms do. The registration with a family on draws what the SDK's `review_register` returns (ZAP-0075's registration row with each
-family's `kemPkHash` or the family left out, and the transactions it takes) through the gate before
+family's `kemPkHash` or the family left out, and the transactions it takes, each with its quote) through the gate before
 `prepare_register` is called, since that call signs the payment KEM records: cancelled at the gate, zero signatures
 and zero sends, the request record holding only `review_register`'s reads, a registration that splits included;
-gone on, `prepare_register` is called with only the families the review listed and each write passes the gate as
-its own review, a later write cancelled leaving the earlier writes' operations drawn with their SDK states
+gone on, `prepare_register` is called with the plan that was drawn, unchanged, as its `plan`; on
+`RegisterPlanMismatch` (zero signatures) the form calls `review_register` again and draws the new plan through the
+gate, what was seen before void; each write returned passes the gate as its own review and quote, drawn from the
+write and never from the plan; a write cancelled, the first included, leaves the earlier writes' operations drawn
+with their SDK states and the form saying that the payment KEM records were signed and what was sent
+(round-4 rereads Z4-1, P4-1, P4-2, P4-4's twin)
 (review Z-3; round-3 rereads Z3-1, Z3-3).
 
 - [ ] **Step 1: tests:** the registration cancelled at the gate (signature and send counters at zero, the request
-  record `review_register`'s alone; confirmed as the control, the drawn hashes and transactions equal to the writes
-  that follow, one transaction and split); a split's second write cancelled (the first drawn with its SDK state); per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
+  record `review_register`'s alone; confirmed as the control, the drawn hashes, transactions and quotes the plan's and, the chain unchanged, equal
+  to the writes that follow, one transaction and split; the plan passed equal to the one drawn); the registry's
+  family list changed behind the gate, each way: zero signatures, the new plan drawn, the confirm dead until its
+  last line, and signatures only after that confirm; a simulation refusal after the signatures: the changed write
+  drawn as its own review before it is sent; the first write cancelled (zero sends, the form not saying nothing
+  was signed); a split's second write cancelled (the first drawn with its SDK state); per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
   `confirm dead until the last line`, with a transfer's review as the control; the approval without a signature
   through the gate; the rebuilt fee asked again. Red: no pool form exists.
 - [ ] **Steps 2–4:** the forms; green; G-tui; the new golden frames.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=3`): `pool-review-line-dropped` (one ZAP-0075 line filtered out of the
   document), `pool-approval-skips-gate` (the withdraw submitted without the review), `pool-warning-below-gate`
-  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), each
+  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), `register-plan-not-the-drawn`, `register-mismatch-signs-undrawn` (the new plan passed without the gate), `register-first-cancel-says-nothing-signed`, each
   killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T3: the pool's reviews`.
 
@@ -344,7 +352,7 @@ sequence (the clipboard on or off), in the log or in an error's detail, at any s
 alternate screen closes; the import takes a place the user names, never typed or pasted key text shown on screen; before
 `zether_anon_view_key_import` is called the import dialog draws ZAP-0087's notice (the nodes read learn this device
 watches `<ua>`, at import and at each later scan of a shared or full handle) and reads nothing until the user goes
-on (review Z-2);
+on (review Z-2); `<ua>` is the UA the user names in the dialog, the call's input (round-4 reread P4-5's twin);
 `AnonTierRefused` is drawn by its code for a tier or scope above the handle's; the import display lists every
 registered version with its status as the SDK gives it. A phone's target is scaas-app's (§23.16 question 5).
 
@@ -355,10 +363,10 @@ registered version with its status as the SDK gives it. A phone's target is scaa
   before the gate refused; the control: a public id copied with the clipboard on is found; an export to an existing
   file and to a symlink refused with the target unchanged; a new export
   created under umask `000` readable and writable by its owner alone (round-3 reread Z3-4); the import cancelled at its notice with the request
-  recorder empty, gone on as the control. Red: no dialog exists.
+  recorder empty, gone on as the control; the notice's drawn UA equal to the UA named in the dialog and to the `ua` the SDK's import and its recorded registry read were given, and bytes of another UA drawn as `Argument` with nothing kept (the genuine bytes as the control; round-4 reread P4-5's twin). Red: no dialog exists.
 - [ ] **Steps 2–4:** the dialogs; green; G-tui.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=6`): `viewkey-drawn` (the bytes shown as a code), `viewkey-osc52`,
-  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-file-0644` (the mode widened), `viewkey-import-before-notice`, each killed
+  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-file-0644` (the mode widened), `viewkey-import-before-notice`, `viewkey-notice-other-ua` (the notice drawn from the bytes' or the profile's UA, not the named one), each killed
   by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T6: the view key's export and import`.
 

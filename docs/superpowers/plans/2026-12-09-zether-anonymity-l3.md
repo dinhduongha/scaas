@@ -474,6 +474,8 @@ the decapsulation stays inside; the record's signature is the UA's own under `PU
 its family with its own signature, and the split's `setPaymentKemKey` arguments from the same entry; for an `msig`
 and the group-key kinds (`0x0110`–`0x0113`, `0x0121`) it builds none by default.
 
+**Added (round-4 reread Z4-2):** `payment_kem_hash` (ZAP-0076's registration paragraph): the family and the version in, on a key handle, that record's `kemPkHash` out; public data, no signature and no decapsulation made. The SDK's unsigned registration review reads it (L4 Task 10). Tests: its value for family 1, version 1 equal to the `kemPkHash` in the entry signed afterwards, the handle's signature count unchanged by the call (the signed entry as the control); another family or version giving another value. Mutants: `pkem-hash-from-signed-entry` (the hash taken by building and signing the entry), killed by the signature count; `pkem-hash-family-ignored`, killed by the other-family case.
+
 - [ ] **Step 1: tests** (ZAP-0076's list): the seed-path rows; a Zether UA's payment KEM key made and a Zether UA's
   chat KEM key still `KemHolder`; a FROST registration by default carrying no entry; the PoP's `registrationDigest`
   equal with and without entries; an entry's signature verified against its record and one over another family or
