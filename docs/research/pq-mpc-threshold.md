@@ -43,7 +43,7 @@ PQZ `msig` holders use option (A), the operator. Details: [pqz-threshold-decrypt
 |---|---|---|---|---|
 | MuSig2 / FROST (classical) | Kinds `0x0110`–`0x0113`; ua-rs sessions on `ua-rs-sign` | [repo] | yes, built kinds | keep |
 | MPC-ECDSA (GG20, CGGMP21) | Deployed widely; many implementation breaks 2023–2025 | [paper] [vendor] | yes: native key or `0x0101` | allow via T16 external key, no work |
-| Threshold ML-DSA, FIPS 204 output | Quorus (USENIX 2026); masked-Lagrange preprint | [to appear] [preprint] | yes: verifies as `0x0130`/`0x0131`/`0x0134` | watch; T16 once mature |
+| Threshold ML-DSA, FIPS 204 output | Mithril, Quorus (USENIX 2026); TALUS, Beskar; §3.4 | [to appear] [preprint] | yes: verifies as `0x0130`/`0x0131`/`0x0134` | watch; T16 once mature |
 | Ringtail, threshold Raccoon, Tanuki | Two-round lattice threshold, own signature format | [paper] [NIST preview] | no: new kind + verifier | not before NIST or the market chooses |
 | Threshold Falcon | MPC Gaussian sampling, CCS 2026 | [to appear] | maybe `0x0132`/`0x0135` [unverified] | watch |
 | HAWK / Kettle | Threshold HAWK, ePrint 2026/2288 | [preprint] | no: no HAWK kind | watch |
@@ -132,6 +132,90 @@ added by deploy).
 **Today's alternative** is the on-chain `msig` `0x0120`: a t-of-n of ML-DSA members already works and is PQ-eligible
 ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)); it costs m signature checks and shows the quorum, which a
 threshold key would hide.
+
+### 3.4 Threshold ML-DSA and many-signer batches: update of 2026-12-12
+
+Owner interest (2026-12-12): one operation, such as a transfer, approved by several people under a post-quantum key; and
+batches of hundreds of orders from different people, for example in token governance. Nothing is scheduled.
+
+**Threshold ML-DSA.** Four of the NIST threshold call's previews sign ML-DSA. Every scheme below outputs a plain FIPS 204
+signature under one key, so §3.3's conclusion holds: no new kind and no contract change.
+
+| Scheme | Signers | Trust | Online rounds | State | Patents |
+|---|---|---|---|---|---|
+| **Mithril** (PQShield, Brave; [ePrint 2026/013](https://eprint.iacr.org/2026/013), [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/Mithril-PW01.pdf)) | up to 6; 8 planned | dishonest majority, up to `T − 1` corrupt | 3 per attempt, 6 on average; 751 ms for 4-of-6 over a WAN | Go proof of concept, C planned; an abort names nobody | two pending |
+| **Quorus** (J.P. Morgan; [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/Quorus-PW01.pdf)) | up to 64 | honest majority of the signers | 16 (Beskar's count), 16–29 (TALUS's count) | C++ research code, "should NOT be considered safe for production uses" | none declared |
+| **TALUS** (Codebat, the author of §3.3's masked-Lagrange preprint; [arXiv 2603.22109](https://arxiv.org/abs/2603.22109), [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/TALUS-PW02.pdf)) | any, `N ≥ 2T − 1` | honest majority | 2, after offline preprocessing | Rust; the distributed version unfinished; a cap of about 2^13 to 2^14 signatures per key, since a passive attack recovers the key after about 2^30 | one US provisional |
+| **Trilithium**, in SplitForge ([ePrint 2025/675](https://eprint.iacr.org/2025/675), [PW](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/SplitForge-PW01.pdf)) | 2, plus a helper for correlated randomness | the helper honest | not read | preview | none declared |
+| **Beskar** (Aarhus; [ePrint 2026/3023](https://eprint.iacr.org/2026/3023)) | attempts do not grow with the signers | honest majority, malicious security | 3 | paper with an implementation: 5 signers, under 700 ms per attempt at high latency | not checked |
+
+All rows are [NIST preview] or [preprint]; the Mithril and Quorus papers are at USENIX Security 2026. "None declared" is the
+patent column of the [NIST page](https://csrc.nist.gov/projects/threshold-cryptography/tcall-1), not a search of ours.
+
+- **A fault attack** [preprint]. A fault that makes one honest party reuse its nonce across sessions leaks that party's
+  share; `t` such faults give the whole key, shown end to end on two Mithril versions
+  ([ePrint 2026/2566](https://eprint.iacr.org/2026/2566)). A rolled-back random generator, such as a restored virtual
+  machine, is enough.
+- **Open-source code is young.** The Rust crate [`threshold-ml-dsa`](https://github.com/lattice-safe/threshold-ml-dsa)
+  (Mithril, ML-DSA-44 signing only) has two critical advisories: before 0.5.0 its key generation gave every party the whole
+  key, and versions 0.3.1 to 0.4.0 signed with rejection sampling disabled.
+- **Against an on-chain `msig`** [inference]. A threshold key costs one signature and one check and hides the quorum. The
+  signers must be online together, the chain keeps no record of who approved, and a removed member's old share still works
+  with other old shares until the remaining members have refreshed and erased theirs. An organisation that needs the
+  approval record keeps `msig`.
+- **Conclusion unchanged:** watch, and read again after the NIST packages of 2027-03-01 to 2027-03-15.
+
+**Many signers in one batch.** This is aggregation, not threshold signing: every signer keeps their own key and UA, and one
+proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidates.md](2026-12-12-lattice-aggregation-candidates.md)).
+
+- Aggregation itself adds no kind: inside one `msig` it would be another encoding of the member signatures. It does not pay
+  below about 130 signers (time basis) or 260 (op-count basis), and an `msig` has at most 16 enabled members, so a group
+  that gains from it needs a kind of its own (below).
+- **One administrator acting on many accounts** signs once; there is nothing to aggregate.
+- **Hundreds of holders each signing a vote or a consent** is the case that fits: 10,013 gas per signature at 512 signers
+  against 28,336 for a single check. Two limits: only Falcon signatures join an Aerie proof, so passkey, ed25519 and ML-DSA
+  signers are still checked one by one; and each voter's own state (a voted flag, the weight, the key read) is not reduced
+  [inference].
+- **Hundreds of people approving one large transfer** (owner 2026-12-12) is the second case that fits.
+  - Today's `msig` does not reach it: at most 16 enabled members ([CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)), so
+    16 × 16 = 256 signers over the two levels of [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038).
+  - Gas with about 21,000 for each member's record read [estimate, from the registry's measured 21,224 for a derived member],
+    other work left out: at 64 signers 3.2 M one by one against 4.8 M with Aerie; at 512 signers 25.4 M against 16.0 M. Under
+    a 2^24 (16.8 M) transaction cap (EIP-7825, regular gas only; all of this is regular gas), 512 single checks do not fit; the Aerie batch barely does.
+  - Without aggregation the same need is met by approvals collected over several transactions: each signer, or each group,
+    approves the transfer's hash, and the last approval that reaches the threshold executes it. That works with every kind
+    and has no signer limit, at the price of more total gas and of a pending state on chain [inference]. Not specified.
+- **A Falcon-only group kind** (owner's question 2026-12-12), the counterpart of `bls12381-multi`: a threshold, a list of
+  Falcon members, one Aerie proof with a bitmap of the signers. *Recommendation: the right form if one transaction must
+  carry hundreds of approvals; not now* [inference]. **Ruled (owner 2026-12-12): `fndsa512-multi` is a direction for
+  later; nothing is built now.** It is named after the key algorithm, not after the proof system, which may change.
+  - For: no 16-member cap and a leaner key read than one registry record per member; one clear rule (one scheme, one
+    proof); no rogue-key problem, since keys are never added together.
+  - Against: below about 130 signers `msig` is cheaper, and Aerie's fixed cost is paid at any size. The member keys are
+    heavy: 512 × 897 B = 459 KB, about 0.74 G of state gas at the 1,603 gas a byte measured for a PQZ key write [estimate],
+    so the kind should name members by their registered UA and read the keys they already stored. Every family needs an
+    Aerie verifier or the owner's word to leave it out ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+  - **It needs a precompile.** A single Falcon-512 check is 2.27–2.35 M gas in Solidity [repo], so about 7 fit under 2^24. An
+    Aerie check in Solidity would be about 600 M gas at 64 signers and 940 M at 512, 37 and 56 times the cap [estimate:
+    Aerie's 60.0 M and 91.4 M verify instructions at the 10 gas per instruction of the Solidity Falcon; nobody has written
+    one, and the figure may be off by a few times]. With the precompile, 512 signers cost about 5.1 M, calldata included.
+    So the kind has no software path on an EVM chain without the precompile, and building it needs the owner's explicit
+    exception to [ARCH-POS-0018](../decisions/ARCH-POS-0018.md). The other families are not estimated. There, approvals over
+    several transactions (above) are the substitute.
+  - Waiting costs nothing: a kind arrives with a new registry generation
+    ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), so it need not be decided before the freeze. First come Aerie on
+    round-3 Falcon, production parameters, an audit round and a precompile.
+- **`fndsa1024-multi`** (owner's question 2026-12-12). *Recommendation: cover both degrees in one design, build
+  `fndsa512-multi` first, and add the second kind only when real groups hold Falcon-1024 keys.*
+  - It must be a kind of its own: one Aerie proof covers one degree, and the two cannot be mixed ([README](https://github.com/a16z/aerie)).
+  - It pays earlier. Aerie's verify grows about 1.3× (7.2 ms against 5.5 ms at 1,024 signatures, published, Apple M4 Max),
+    while a single check grows about 2.1× (59,160 gas against 28,336). At most 283 single Falcon-1024 checks fit in 2^24.
+  - It does not keep Falcon-1024's higher security level: Aerie proves 128-bit classical soundness for both degrees
+    (`specs/falcon-1024-ledger.md` there). Forging the proof would be no harder for a Falcon-1024 group than for a
+    Falcon-512 one. A group that wants the higher level uses `msig` with `fndsa1024` or `mldsa87` members, each
+    checked one by one.
+- Falcon-only batches are accepted for the aggregation direction (owner 2026-12-12).
+- Recorded as use cases of the aggregation direction. No voting token is planned (owner 2026-11-05) and no build is scheduled.
 
 ## 4. Encryption and decryption of balances
 
