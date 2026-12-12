@@ -129,14 +129,15 @@ key other than the registered one (which the contract would accept by length, CT
 record read feeds a decryption** (every payer seals the recipient's openings to its `openKem`), so it follows
 [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)'s rule for such reads (named or default nodes, or discovered nodes only
 under the majority option with at least three); nodes that disagree, or a bundle that differs from the record, refuse
-the issuance with nothing issued (review U-5). A group's cosigners approve a
-group deposit, a group KEM version or a group's published request only with the building member's custody attestation (`PqzPoolCustody`,
+the issuance with nothing issued (review U-5). An `msig`'s cosigners approve its deposit, its KEM version or its published request only with the building member's custody attestation (`PqzPoolCustody`,
 PQP-0112, with ZAP-0053's fields under `PURPOSE_PQZ_POOL` and this design's record digests; controller call 53); for a
 published request (role 3) they also refuse an attestation whose member is not the one that made the request's KEM
 version: the member named by the role-2 attestation the cosigner kept in its sealed store when it approved that
 version (PQP-0117), never one handed with the request, since any member can sign a role-2 attestation naming itself for
 any registered version; a cosigner that kept none for that version (one that joined later, or a restored device)
-shows "the version's member is not verified" and approves nothing by default (controller call 83, review R4-X-2).
+shows "the version's member is not verified" and approves nothing by default (controller call 83, review R4-X-2). A
+group-key UA (MuSig2, FROST, `bls12381-multi`) has no registered member slot, so no `PqzPoolCustody` exists for it: its
+participants are shown PQP-0114's custody terms before any of them signs, and that display is its custody confirmation.
 Another member's `a_k` under that version yields notes nobody opens and rebuilds, funds lost, not stolen (review
 R3-X-2). The attestation is shown with who can spend (that member, by its spend key, for a published
 request everything paid to the published address; for a group
@@ -218,7 +219,8 @@ under a version first seen, by its scan's or the issuance's read of `paymentKemV
 sealed store knows (its own publications, the versions registered with the UA among them, known to the registering handle as shared, controller call 96, review R5-U-2; its last confirmation or its import), until the user confirms it there
 (controller calls 76, 81; reviews R3-S-1, R4-S-1). The confirm call adds entries for versions not yet confirmed; an
 entry that contradicts one the handle holds is `Argument`. **A well-formed list** (controller call 81, review
-R4-S-1): per chain at most one version per pool and one pool per version; a list that breaks it is `Argument` at
+R4-S-1): at most one version per pool and, over every chain together, one pool per version (version `v` is one key on
+every chain, above); a list that breaks it is `Argument` at
 export, at import and at confirm. `ua-rs` carries the entries and decides none of the dedication refusals but the count and the list's form (controller calls 81, 82; review R5-U-2):
 the SDK keeps the list and refuses (PQP-0116, PQP-0117; review R2-X-2). **Calls** (beside PQP-0112's): `poolViewKeyExport(ua, tier, version, dedications)` (`version` names a per-version
 incoming key, none the shared one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on
@@ -229,7 +231,10 @@ every chain; another chain is another import of the same bytes; review P-2) afte
 over the bytes before it (below), then every key word `< q` of its set; and
 the KEM key it carries rebuilt against the registered `kemPkHash` of `(ua, 2, version)` in that chain's registry (a
 per-version key: its version; the shared or full key: every version the registry lists for `(ua, 2)` whose
-`kemPkHash` the carried root rebuilds, at least one, the others shown as outside the key; controller call 70), a read
+`kemPkHash` the carried root rebuilds, at least one, the others shown as outside the key; controller call 70; so a full
+key of a UA for which the exporting seed made no family-2 version (a UA that only deposits to itself, an `msig` member
+whose seed published none) imports on no chain: the export's confirmation (PQP-0114) says so and names
+`pqz_anon_publish_kem` as the step that makes it importable (a stated limit; call 70 kept)), a read
 keyed by the watched UA (the key's `ua`, on a third party's device not the reader's own, so the nodes read learn that
 this device watches that UA, which the import shows before it reads) under ARCH-POS-0015's decryption-read rule, as
 PQP-0090's issuance check. A shared or full handle reads the watched UA's `paymentKemVersions` again at each scan, so
@@ -425,7 +430,11 @@ rules:
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation
 ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)) shows the recipient, the amount (or "hidden" with its value), every
 fee (`fee`, `feeB`, `feeL`) and its recipient, the relayer, the number of transactions (one; two with step B or the
-link; three, PQP-0036), and under `CREATOR` the kept or passed change. **The cooperative ragequit's owner proof** (PQP-0030;
+link; three, PQP-0036), and under `CREATOR` the kept or passed change; for a passed change the payee (its request's
+recipient UA, KEM version and `a_k`), the change value it receives (`v − w − fee − feeB − feeL`) and that the pass
+publishes a delivery (§13); the proving call takes the shown payee and change value as named fields and refuses
+(`Argument`, no proof) when they differ from the request and the change it builds. **The cooperative ragequit's owner
+proof** (PQP-0030;
 controller call 127, as the Zether anonymity spec's ZAP-0075) is approved, not signed: the owner's facade proves only
 after a confirmation row naming the deposit's depositor as the payee of the whole note by payout 1 and the note's
 value, and that the ragequit publishes the note's value (payout 1 is public) and nullifier and can link the withdraw
@@ -444,10 +453,13 @@ and read against PQP-0119's hash rows; the SDK calls them and computes no hash a
 ([CLI-SDK-0001](../../clients/scaas-sdk.md#CLI-SDK-0001)). **Wire forms** (review U-10): the payment request and the off-chain resend come from
 another party, so the facade takes each as named fields of fixed length and refuses by length before any parse
 (`Argument`). A payment request: `recipient` (32 B), `family` (`u8`, 2), `kemVersion` (`u64`), `kemPkHash` (32 B),
-`chainUid` (32 B), `token` (20 B), `k` (`u32`), `a_k` (64 B, 8 words each `< q`), `kemPk` (1,601 B, the canonical
+`chainUid` (32 B), `token` (20 B), `k` (`u32`, at least 1: 0 is the unversioned self address `d_0`, never a request's,
+refused `Argument` before any derivation), `a_k` (64 B, 8 words each `< q`), `kemPk` (1,601 B, the canonical
 `0x01 ‖ ek ‖ x25519` key; controller call 64) and, only on a request offering a
 hidden PQZ-account payout, `bundle`: `scope` (`u8`: 1 `registry`, 2 `offchain-shared`, 3 `offchain-token`),
-`version` (`u64`), `pqzKey` (the set's key length) and `openKem` (1,601 B on an opening scope, absent otherwise). A
+`version` (`u64`), `pqzKey` (the set's key length), `pqzKeyHash` (32 B, `keyHashOf(0x0142, pqzKey)`) and, on the two
+`offchain` scopes, `openKem` (1,601 B on an opening scope, absent otherwise) and `openKemHash` (32 B, zero when the
+record carries no opening key), PQP-0092's hashes; a `registry` bundle has neither opening field. A
 resend (PQP-0039): `chainUid`, `token`, `depositNo` (`u64`, `2^64 − 1` for a record not written by a deposit),
 `leafIndex` (`u32`, `2^32 − 1` while a hidden deposit is still in the sink, as the delivery record's `uint32`; review R2-4), `kemVersion` (`u64`, the request's),
 `kemCt` (1,600 B), `sealedNote` (133 B). A published request (ZAP-0054) read from the registry as storage words at the pinned
@@ -495,7 +507,7 @@ refused without agreement, verified with it (review R5-F-1), a genuine version-0
 refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1), a `bls12381-multi` payee verified
 (review R6-U-1); the dedication count
 (review R4-U-1): 1,024 entries accepted and 1,025 refused, at export and at import; a list with two versions for one
-`(chainUid, token)` and one with one version for two tokens of one chain refused at import (review R4-S-1); the pool reads (Codex A-4, A-6, A-7, A-9): a fresh auditor reading a link and a hidden payout from the pages alone, a node serving no logs; the sink read: a genuine sink credit read; an altered `O_a`, a non-zero recipient slot on a sink credit, and an ordinary credit with a zeroed recipient opening each unreadable; `poolLinkRead` before the verifier is ready and after a failed self-test, on a build without `test-hooks`: the fault refusal, the key unused; then the landed pair read; a requested and an unsolicited delivery at one `k` under two versions told apart by the returned version. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
+`(chainUid, token)` and one with one version for two tokens of one chain and one with one version for a pool on each of two chains refused at import (review R4-S-1); the pool reads (Codex A-4, A-6, A-7, A-9): a fresh auditor reading a link and a hidden payout from the pages alone, a node serving no logs; the sink read: a genuine sink credit read; an altered `O_a`, a non-zero recipient slot on a sink credit, and an ordinary credit with a zeroed recipient opening each unreadable; `poolLinkRead` before the verifier is ready and after a failed self-test, on a build without `test-hooks`: the fault refusal, the key unused; then the landed pair read; a requested and an unsolicited delivery at one `k` under two versions told apart by the returned version; the displays and wire forms (Codex A-3, D-5, D-6): a withdraw whose change payee alone was replaced after the confirmation: no proof; a full export of a UA with no family-2 version: the limit shown, the import refused; after one publication, imported; a request, a published record and a delivery with `k = 0` each refused, `k = 2^32 − 1` taken. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
 FN-DSA gate ([CLI-UAL-0066](../../clients/ua-libraries.md#CLI-UAL-0066)). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,
 `ua-dart-frb`) adds the builders, digests and signing calls beside its PQZ calls (a facade adds custody and the ABI, no
 cryptography, [CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)) and reads PQP-0119's typed, derivation and
