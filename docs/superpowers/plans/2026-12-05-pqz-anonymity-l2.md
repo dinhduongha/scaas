@@ -459,13 +459,19 @@ checks over the whole.
 19. **The run-time profile in `DeployBase`** (the Merkle plan's call 14, 2026-12-08).
     FP-13's key rule extends to `DeployBase`: a run-time profile, a file named by an environment variable, is read only
     when its key equals the chain id and the block-zero hash read from the node **and `chain-uids.json` has no row for
-    that `(chain id, block-zero hash)`**; otherwise `chain-uids.json` alone. A listed chain is decided by
+    that `(chain id, block-zero hash)` and the chain id is a test chain's** (`DeployBase._isTestChain`, the fixed
+    list); otherwise `chain-uids.json` alone. A listed chain is decided by
     `chain-uids.json` alone, whatever a profile keyed to it says (FP-9: production entry points read `chain-uids.json`
-    and nothing else; review of 2026-12-13, L-2). It is built in Task U2, before the first `deploy.sh evm` case
+    and nothing else; review of 2026-12-13, L-2), and so is a chain outside the test list: an unlisted production
+    chain gets Solidity, whatever a profile keyed to its public identifiers says (FP-9's "Test profiles" as amended;
+    re-review R-4). The local copy's id is 22779, on the list. It is built in Task U2, before the first `deploy.sh evm` case
     that needs it, with its confinement tests (`runtime_profile_other_genesis_unused`: a profile keyed to another
     block-zero hash is not used; `runtime_profile_listed_chain_unused`: a profile with the right key for a chain that
-    `chain-uids.json` lists, and content that conflicts with the row, is not used) and mutants (`dp-profile-any-genesis`,
-    `dp-profile-overrides-listed`); Task U5 applies the same rule in `script/pqz/e2e.py`.
+    `chain-uids.json` lists, and content that conflicts with the row, is not used;
+    `runtime_profile_production_chain_unused`: a profile with the right key for an unlisted chain whose id is outside
+    the test list is not used, Solidity installed) and mutants (`dp-profile-any-genesis`,
+    `dp-profile-overrides-listed`, `dp-profile-on-mainnet`); Task U5 applies the key rule and the listed-chain rule
+    in `script/pqz/e2e.py`, a test tool that deploys no production registry (FP-13).
 20. **Part U is a group of its own** (owner 2026-12-12: the Merkle plan's Part C joins this plan; controller call on the
     gates, ARCH-POS-0043). It ends after Task U5 with the group end's runs of "Gate recipes"; no task of it edits
     `src/pqz/`, so the other three sets run `others sensitive` and `others modules`. A task's own "the other sets" steps
@@ -513,8 +519,8 @@ Both ops, in one router release (controller calls 8, 14).
   `scaas-node/src/guard.rs`
   (their rules: `path` empty or 32 digests, `siblings` exactly 32 words, every decode bounded by length and depth)
 - Modify: `clients/ua-rs` (the two `gov_router` typed rows and calldata builders; `tests/entries.rs`'s
-  `vector_pairs("gov_router")` count 63 → 65), `clients/scaas-sdk/tests/completeness.rs` (a `PLANNED` row for each
-  of the two pairs: their SDK entry points are L4's)
+  `vector_pairs("gov_router")` count 63 → 65), `clients/scaas-sdk/src/surface.rs` (a `PLANNED` row for each
+  of the two pairs, read by `tests/completeness.rs`: their SDK entry points are L4's)
 - Modify: `smartcontracts/evm/test/gas/SdkGasRouter.t.sol`, `test/vectors/sdk_gas/<Contract>.json`,
   `clients/scaas-sdk/gas/reference/<Contract>.json` (by `generate.py`)
 - Test: `smartcontracts/evm/test/governance/GovRouterPoolExclude.t.sol`, `GovRouterTypehash.t.sol`,
@@ -1018,8 +1024,9 @@ Test `test/ua/UADeploy.t.sol`
 - No other check: `deploy.sh` holds none of the refusals, and no test-only seam keeps the moved code running.
 - **The run-time profile** (controller call 19; revision 3): `DeployBase` reads a profile from a file named by an
   environment variable only when the profile's key equals the chain id and the block-zero hash it reads from the node
-  and `chain-uids.json` has no row for that pair; another key, a listed chain, or no such file ⇒ `chain-uids.json`
-  alone (FP-9; review of 2026-12-13, L-2).
+  and `chain-uids.json` has no row for that pair and the chain id passes `_isTestChain`; another key, a listed
+  chain, a chain id outside the test list, or no such file ⇒ `chain-uids.json` alone (FP-9; review of 2026-12-13,
+  L-2, re-review R-4).
   It is built here because this task's `deploy.sh evm` cases need it; Tasks U3 to U5 use it. The variable's name and the
   means of reading block zero are the implementer's, in the commit body.
 - **The local chain** (ARCH-POS-0032, the machine's run; revision 3): the `deploy.sh evm` cases run on the local copy,
@@ -1038,7 +1045,11 @@ Test `test/ua/UADeploy.t.sol`
   `deploy.sh evm`: a profile with the chain's id and another block-zero hash is not used, `chain-uids.json` alone decides;
   the control, the same profile keyed to the chain's own hash, is used); `runtime_profile_listed_chain_unused` (L-2,
   through the harness: a chain `chain-uids.json` lists, a profile keyed to its own id and hash whose content conflicts
-  with the row: the row decides; the control is the unlisted copy above, whose profile is used).
+  with the row: the row decides; the control is the unlisted copy above, whose profile is used);
+  `runtime_profile_production_chain_unused` (R-4, through the harness: a chain id outside `_isTestChain`'s list
+  that `chain-uids.json` does not list, a profile keyed to its own id and block-zero hash: not used,
+  `chain-uids.json` alone decides (FP-9; what that installs is Task U3's `production_chain_profile_is_solidity`);
+  the control is the same profile content keyed to a test chain id, used).
 - [ ] **Step 2: Run** R-forge `test/ua/UADeploy.t.sol`. Expected red: `DRAFT_PROBE_UNCONFIRMED` (the old path answers).
 - [ ] **Step 3: Implement**; the moves.
 - [ ] **Step 4: Run** R-forge `test/ua/UADeploy.t.sol` and the other forge tests that use `DeployHarness.sol`; the
@@ -1052,7 +1063,8 @@ Test `test/ua/UADeploy.t.sol`
   `ds-chain-step-with-gen` (`deploy.sh evm` runs the chain step with `UA_GEN_BOOK`) killed by
   `gen_book_sends_no_wrapper`; revision 3: `dp-profile-any-genesis` (the run-time profile used whatever its block-zero
   hash) killed by `runtime_profile_other_genesis_unused`; `dp-profile-overrides-listed` (the profile used on a chain
-  `chain-uids.json` lists) killed by `runtime_profile_listed_chain_unused`.
+  `chain-uids.json` lists) killed by `runtime_profile_listed_chain_unused`; `dp-profile-on-mainnet` (the test-chain
+  condition dropped) killed by `runtime_profile_production_chain_unused` (R-4).
 
 ### Task U3: `DeployBase` decides each of the five kinds; the profile; the two flags
 
@@ -1099,7 +1111,11 @@ tests that pin them; the client tests that read `chain-uids.json` (`clients/scaa
   `one_key_schedule_one_of_each` (the profile lists one Falcon activation: one precompile-backed and one Solidity
   verifier); `lowered_cap_other_address` (another address; with only the larger cap's wrapper present,
   `PQ_WRAPPER_MISSING`); `flag_value_refused`; `profile_matches_testnet_chainspec` (and a control with one timestamp
-  changed).
+  changed); `production_chain_profile_is_solidity` (re-review R-4: a chain id outside `_isTestChain`'s list that
+  `chain-uids.json` does not list, a run-time profile keyed to its id and block-zero hash that lists the five
+  addresses as active, a stand-in answering at each: every kind installs the Solidity verifier and no listed address
+  is called, `vm.expectCall` count 0; the control is `wrapper_present_is_precompile` on the test chain; killed
+  mutant: Task U2's `dp-profile-on-mainnet`, run again here).
 - [ ] **Step 2: Run** R-forge `test/ua/UADeploy.t.sol`. Expected red: the first test finds a Solidity verifier
   (`FNDSA_PRECOMPILE` unread).
 - [ ] **Step 3: Implement**; the moves.
@@ -1776,9 +1792,13 @@ passing as that revert.
 is refused without it, `UAMetaTxBase`'s `_uaAllowed(f.sel)`),
 `smartcontracts/vectors/typed/typed_ops.json` (the `UAPqzPoolDepositHidden` row, by `clientkeys`), and what reads
 every row of that file in the same commit, by Task 2's pattern (review of 2026-12-13, L-1): `clients/ua-rs` (the
-`UAPqzPoolDepositHidden` typed row that `tests/wallet_typed.rs` builds, and its entry builder or an exclusion named
-as `PqzAuth`'s is; `tests/entries.rs`'s `vector_pairs("pqz")` count old → new), `clients/scaas-sdk/tests/completeness.rs`
-(a `PLANNED` row for the pair: its SDK entry point is L4's),
+`UAPqzPoolDepositHidden` typed row that `tests/wallet_typed.rs` builds **and its entry row with the calldata
+builder**, `node` set: the twin has a node row, so `tests/entries.rs`'s `table_both_ways("pqz")` refuses an
+exclusion as `PqzAuth`'s, which has no node row and no entry; `vector_pairs("pqz")` old → new, 26 → 27 on the
+built tree; the twin's message carries `mode`, `relayer` and `feeRecipient` as `UAPqzTransferSingle`'s, so
+`canon_unbound("pqz")` runs the row with a non-zero unbound value; re-review R-5),
+`clients/scaas-sdk/src/surface.rs` (a `PLANNED` row for the pair, where that table lives: its SDK entry point is
+L4's; `tests/completeness.rs` reads it),
 `P/PqzPoolStmtLib.sol`, `src/pqz/PqzLayer.sol`,
 `PqzCore.sol`, `PqzTransferLib.sol` (the sink as op 1's receiver; the folded `memoHash`; the absent `O_t`; the
 reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t.sol`, `T/PqzPoolReserved.t.sol`.
@@ -1815,7 +1835,8 @@ reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t
 - [ ] **Step 4: Run** its own tests, G-node-eq (the `UAPqzPoolDepositHidden` row of `typed.rs` and
   `typed_ops.json`, the direct overload's `guard.rs` rule), G-signers (`ua-rs`'s `table_both_ways("pqz")` and
   `wallet_typed.rs`, and the SDK's completeness test, go red on the new pair before its rows exist and green with
-  them), G-size; op 1's own suites and pins (unchanged, or old →
+  them; `entries_pqz` green needs the entry row, its count and `canon_unbound`: with the node row present and the
+  `ua-rs` row absent or `node` unset it is red, the positive control of the row, R-5), G-size; op 1's own suites and pins (unchanged, or old →
   new) at the group end.
 - [ ] **Step 5: Mutants** (`POOL_TASK=10`): `step1-memohash-unfolded`, `step1-fold-skips-delivery` killed by
   `test_foldedMemoHash_rows`; `step1-sink-not-required` killed by `test_toNotSink_reverts`; `step1-writes-pending-slot`
@@ -1824,7 +1845,9 @@ reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t
   `test_op7_legToSink_refused`; `step1-empty-opening-everywhere` killed by
   `test_openingToken_emptyOpeningTo_refusedOutsidePool`; `twin-accepts-transfer-single-auth` killed by
   `test_twin_authOverUAPqzTransferSingle_refused`; `step1-delivery-unchecked` killed by
-  `test_deliveryMalformed_table`.
+  `test_deliveryMalformed_table`; in `clients/ua-rs` (through `scripts/mutant_guard.py`, as every mutant):
+  `uars-step1-row-no-node` (the entry row's `node` unset) killed by `entries_pqz`'s `table_both_ways`;
+  `uars-step1-canon-keeps-relayer` (the row's builder not zeroing an unbound `relayer`) killed by `canon_unbound`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T10: hidden deposit step 1, sink records, reserved ids (PQP-0020, PQP-0005)`.
 
 Closes: PQP-0020; PQP-0005 (sink records, reserved ids on op 1, op 7, `mtxShield`); PQP-0009 (deposit record, per-UA list).
@@ -2013,8 +2036,9 @@ public payout destination; PQP-0009 (nullifier record, spend log).
   most the figure recorded at this task's commit plus a margin below the measured cost of one pack of `u`, both in
   the run file; the pin moves old → new only with a reason, as every gas pin); `test_pendingSlot_andCredited`;
   `test_entryPtr_andEntryRef`; **`test_nullifierRecord_auditorEpoch`** (review of 2026-12-13, S-5: the nullifier
-  record's `auditorEpoch` equals `entryAuditorEpoch[entryRef]` at epoch 0 and at a non-zero epoch, read through
-  `poolNullifier` and `poolSpends`; it shares `outBlob`'s slot: the record's slot count unchanged);
+  record's `auditorEpoch` equals `entryAuditorEpoch[entryRef]` at epoch 0 and at a non-zero epoch, read from the
+  record's storage by the fixture's slot reader, the views being Task 21's (re-review, S-5's residue); it shares
+  `outBlob`'s slot, 20 + 4 bytes: the record's slot count unchanged);
   `test_onlyFeeLeavesShieldPool`; `test_disclosure_leg0Only`;
   `test_ciphertextInState`; `test_malformedDelivery_noVerifierCall` (as Task 13's, on this entry).
 - [ ] **Steps 2–4:** red (`mtxPoolWithdrawHidden` is not a member); implement; its own tests, G-node-eq, G-size (op-1
@@ -2407,13 +2431,18 @@ rule.
   hidden deposit, a withdraw, a step A with its link and step B, a ragequit, an exclusion);
   `test_pages_countAbove100_refused` (`PageTooLarge(101)`; 100 the control); `test_pages_pastEnd_short`;
   `test_poolSpends_fullKey_andRecordsUnderIt` (the nullifier record's `auditorEpoch` among the fields served, S-5);
+  `test_view_poolNullifier` and that page test both read `auditorEpoch` of the scripted history's merged hidden
+  payout and hidden ragequit, written at a non-zero epoch, equal to `entryAuditorEpoch[entryRef]` (the assertions
+  Tasks 14 and 17 cannot make before these views exist; S-5's residue);
   `test_viewsOnPoolOffToken` (`poolOn()` false; the others' answer); `test_everyEventOfPqp42_emittedOnce` (the list,
   `vm.expectEmit` per entry); **`test_noDeliverSelector`** (`mtxPoolDeliver`'s selector is absent from every face's
   ABI artifact); `test_walletRebuildsPathFromStateAlone` (leaves pages → the root).
 - [ ] **Steps 2–4:** red (`poolRoots` is not a member); implement; `Catalogue.closureLibs` gains `PqzPoolViewLib`;
   its own tests, G-size (**the views are the largest cost in their group: over a line, stop**).
 - [ ] **Step 5: Mutants** (`POOL_TASK=21`): `view-page-cap-dropped` killed by `test_pages_countAbove100_refused`;
-  `view-spends-prefix-key` killed by `test_poolSpends_fullKey_andRecordsUnderIt`; `view-deposits-omits-excluded`
+  `view-spends-prefix-key` killed by `test_poolSpends_fullKey_andRecordsUnderIt`; `view-spends-omits-epoch`
+  (`poolSpends` serving 0 for `auditorEpoch`) killed by the same test, `view-nullifier-omits-epoch` by
+  `test_view_poolNullifier`; `view-deposits-omits-excluded`
   killed by `test_view_poolDeposits`; `view-completions-off-by-one` killed by `test_view_poolCompletions`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T21: pool views, ordered pages, events (PQP-0042)`.
 
@@ -2500,7 +2529,12 @@ Closes: PQP-0009's accounting paragraph.
   `PqzVerdictMismatch(2)`, PQP-0061); **the merged entry** apart (`test_offchain_mergedEntry_refusedByForm`:
   `PoolWithdrawForm(2)`, whatever the verdict); `test_ragequit_needsVerdict` (PQP-0060: no verdict,
   nothing leaves); `test_offchainForm_isTwoStep`; `test_stepB_quorumRaisedAfterStepA_waits` (the record kept; lands
-  when a fitting quorum is set again); opening token: step 1's absent `O_t`, the payouts' `openingTo` /
+  when a fitting quorum is set again); **`test_offchain_recipientRotatesBeforeStepALands`** (PQP-0028, re-review
+  R-3: op 9 binds no key version, so the verifier's check holds at its pinned block only: step A's verdict signed,
+  the recipient rotated to another version, step A landing with that verdict; step B at the old version
+  `StaleKeyVersion`, the record unconsumed; step B at the new version with a verdict over the new key landing, the
+  record consumed once; the control: no rotation, step B at the first version landing; the verifier's refusal of
+  an invalid new key is VS-0018's pin, the verifier-service plan's); opening token: step 1's absent `O_t`, the payouts' `openingTo` /
   `openingAuditor` and `openingsHash` at step B (`test_stepB_openingsHash_openingToken`) and the hidden
   ragequit; on the merged form (a `PRECOMPILE` token, no openings) the empty openings only; the blob's tail as
   CTR-PQZ-0040.
@@ -2510,7 +2544,9 @@ Closes: PQP-0009's accounting paragraph.
   `test_ragequit_needsVerdict`; `offchain-link-verdict-skipped` killed by `test_mtxPoolLink_withoutVerdict_refused`;
   `opening-payout-hash-unchecked-stepB` killed by `test_stepB_openingsHash_openingToken`;
   `offchain-step1-compares-poolPsid` killed by `test_step1_offchain_ownId`; `offchain-merged-form-accepted` killed by
-  `test_offchain_mergedEntry_refusedByForm`.
+  `test_offchain_mergedEntry_refusedByForm`; Task 15's `stepB-keyversion-from-stepA` (step B requiring the
+  version of step A's time, so a rotation has no remedy), run again on the `OFFCHAIN` token, killed by
+  `test_offchain_recipientRotatesBeforeStepALands`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T24: OFFCHAIN and opening-token passes over every pool entry`.
 
 Closes: PQP-0060 and PQP-0061 per entry; the opening-token rows of PQP-0020, PQP-0027, PQP-0028, PQP-0030.
@@ -2623,11 +2659,18 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
   the six pool libraries and both hash libraries, each with its code hash, the hash libraries one deployment per set
   shared by the four kinds; the per-task `closureLibs` rows are already there, this is the release pin);
   `test_deployBook_holdsSinkPointer_perChainAndSet`; `test_deployHelper_refusesWrongPointer` (a pointer whose data's
-  hash differs from the expansion is not written); `test_publishOrder_refusedBeforeSchedule` (on a chain whose
-  precompile answers op 6, the script checks that op 15 answers `POOL_SELFTEST` at the head block and that the
-  pointer is stored, before the approval: PQP-0120, PWR-0016; the one guard, controller call 15);
-  `test_publishOrder_noPrecompile_pointerOnly` (a chain without the precompile publishes after the pointer alone, no
-  op 15 read; the same chain without the pointer refused, the control; PQP-0002, review of 2026-12-13, S-7). **The release these scripts make of kind 5 is a local test release**
+  hash differs from the expansion is not written); the publish order, PWR-0016's three cases of op 6's answer (the one guard, controller call 15):
+  `test_publishOrder_refusedBeforeSchedule` (case 1, the call succeeds with `PqzSet.SELFTEST`: the script checks
+  that op 15 answers `POOL_SELFTEST` at the head block and that the pointer is stored, before the approval; the
+  control, the same chain with the pool rows and the pointer, passes);
+  `test_publishOrder_noPrecompile_pointerOnly` (case 2, the call succeeds with no data, and a second row with
+  another set's word: the publish after the pointer alone, no op 15 read; the same chain without the pointer
+  refused, the control; review of 2026-12-13, S-7); `test_publishOrder_op6Unread_refused` (case 3, re-review R-2:
+  the priced stand-in with the pre-pool schedule, op 15 answering `…00`, the pointer stored, and the check's op 6
+  call given less than its price so that it fails: refused `PUBLISH_OP6_UNREAD`, nothing approved or published,
+  never the pointer-only path; the control: the same stand-in read at its whole price is case 1 and is refused for
+  the schedule, and with the pool rows passes). The check reads the call's success and its return data apart:
+  `PqzSafety.selfTest`'s boolean alone folds cases 2 and 3. **The release these scripts make of kind 5 is a local test release**
   (anvil, the local Nethermind copy): the public-wraps spec puts the hook in the first pool release of kinds 3 and
   5, so its publication on a shared chain waits for the public-wraps plan's B4 (the spec's "Build when"); no step
   of this plan publishes a pool release of kind 5 to a shared chain.
@@ -2650,7 +2693,9 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
 - [ ] **Step 6: Mutants** (`POOL_TASK=27`): `deploy-sink-unchecked` killed by
   `test_deployHelper_refusesWrongPointer`; `deploy-publish-before-schedule` killed by
   `test_publishOrder_refusedBeforeSchedule`; `deploy-publish-needs-op15-everywhere` (op 15 required on a chain
-  without the precompile) killed by `test_publishOrder_noPrecompile_pointerOnly`; `closure-omits-hash-lib` killed by
+  without the precompile) killed by `test_publishOrder_noPrecompile_pointerOnly`; `deploy-op6-failure-read-as-absent`
+  (a failed op 6 call taken for case 2, e.g. the check made through `PqzSafety.selfTest`) killed by
+  `test_publishOrder_op6Unread_refused`; `closure-omits-hash-lib` killed by
   `test_closure_poolRelease_kinds_4_5_12_13`. **Commit** `pqz-pool L2 T27: pool release,
   LinkClosure pins, deploy scripts, component docs`.
 
@@ -3047,7 +3092,8 @@ plan's question on paging: a paged view with `count > 100` reverts `PageTooLarge
 ## Open questions of the fix round (2026-12-12)
 
 Two places where the spec is silent or differs from a built artefact; the first is closed by the owner, the second
-is not answered here and names the task it stops. No ruling is reopened by either.
+is not answered here and names the task it stops. No ruling is reopened by either. A third, of the re-review of
+2026-12-13 (R-1), is a sentence of an owner entry and stops no task.
 
 1. **Closed (owner 2026-12-13): option (a).** The unreachable per-view unused-bit test goes; a compile-time
    assertion over `PqzSet` replaces it (PQP-0027, PQP-0061; Task 14's property 2 and `packed_no_unused_bit_assert`).
@@ -3080,3 +3126,16 @@ is not answered here and names the task it stops. No ruling is reopened by eithe
    derived from the transaction pins by subtracting the intrinsic gas, the calldata and the prices. Under (a) and
    (c) Task 26 edits a second file under `pqz-core/`, which Task 9's "the only file under `pqz-core/` this plan
    edits" then names; no gate step reads either. Stops: Task 26's Step 4b only; its pins do not wait.
+3. **ARCH-POS-0038's sentence on the publish order** (re-review of 2026-12-13, R-1; open, the owner's). The entry
+   (`owner: yes`) says, under "Cost if wrong", that "the pool release is approved and published on a chain only
+   after its pool schedule is active at the head block". Read without the clause before it (a chain whose
+   precompile passes op 6), a chain without the precompile never gets a pool release, so `CUSTOM` on an `OFFCHAIN`
+   token (PQP-0060) has none there: against [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) (owner: a missing
+   precompile disables nothing). The entry's Source line carries no publish order: the sentence came with the spec
+   review of 2026-12-04, before PQP-0060's case was weighed against it. The specs and this plan follow
+   ARCH-POS-0018 through the one rule, [PWR-0016](../specs/2026-12-04-public-wraps.md#PWR-0016) (op 6's three
+   answers; Task 27's tests). Proposed Change to the entry, for the owner: the sentence reads "the pool release is
+   approved and published on a chain whose precompile answers op 6 only after its pool schedule is active at the
+   head block, on a chain without the precompile after the sink pointer alone (ARCH-POS-0018), and never on a
+   failed read of op 6 (PWR-0016)". Stops no task: Task 27 builds PWR-0016 as written; a ruling the other way
+   removes `test_publishOrder_noPrecompile_pointerOnly`'s case 2 and PQP-0060's offer on such a chain.

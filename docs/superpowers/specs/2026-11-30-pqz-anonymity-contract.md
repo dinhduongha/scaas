@@ -89,15 +89,12 @@ whose precompile passes op 6 and answers op 15 with another word, e.g. `…00` b
 rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among them: it reverts `SelfTestFailed`
 whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 15 call is made. **The last
 case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
-activation has no pool for ever, with no error; the pool release is therefore published on a chain whose precompile
-answers op 6 only after that chain's pool schedule is in force, and its approval is created only then
-([public-wraps spec](2026-12-04-public-wraps.md#PWR-0016); PQP-0120 states the order). A chain without the precompile
-(op 6 does not pass) has no silent case, since no `DEFAULT` token is eligible there and a `PRECOMPILE` creation reverts
-`SelfTestFailed`: it publishes after the sink pointer alone, so `CUSTOM` on an `OFFCHAIN` token (PQP-0060) has a
-release (ARCH-POS-0018; review of 2026-12-13, S-7). The residue: a chain that later gains the precompile activates it
-with the pool rows in the same schedule, else the silent case returns. Tests (plan Task 27): the publish refused before
-the schedule on a chain whose precompile answers op 6, and on a chain without the precompile the publish after the
-pointer alone (the control: the same chain without the pointer, refused).
+activation has no pool for ever, with no error. The publish order of the pool release keeps that case out, and it is
+stated once, in [PWR-0016](2026-12-04-public-wraps.md#PWR-0016) of the public-wraps spec, by op 6's three answers: the
+precompile answers (the release only after the pool schedule is in force and the sink pointer stored); no precompile
+of this set, a call that succeeds with another answer (after the sink pointer alone, so `CUSTOM` on an `OFFCHAIN`
+token, PQP-0060, has a release: ARCH-POS-0018; review of 2026-12-13, S-7); no answer, a failed call (nothing
+published: a starved op 6 is not an absence, re-review R-2). Its tests are the plan's Task 27.
 **The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
 [PWR-0002](2026-12-04-public-wraps.md#PWR-0002)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
 it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a
@@ -794,8 +791,15 @@ op 1's credit checks only those over the ciphertext and the keys actually used (
 re-proving, and the receiver check, met by the issuer's allow or freeze: R-5, ruling 16; on `OFFCHAIN` a recipient
 key the verifier refuses (CTR-PQZ-0030: a scoped key stored `CHECKED_NONE` whose proof fails, or a key another UA
 holds), met by the recipient's rotation and re-proving (the verifier checks the recipient's key already for step A,
-[VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 7, so this case arises only by a rotation after step A;
-review of 2026-12-13, S-4); and on `OFFCHAIN` a verifier
+[VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 7, **at the block it pinned for step A's verdict**, and
+op 9's statement binds neither that key's version nor the auditor's, so the case arises by a rotation after that
+block, before step A lands as well as after it: a step A whose verdict was signed before the rotation still lands,
+the token checking the recipient's registration only, and its step B then waits as above; the same interval holds
+for the epoch auditor's key, whose remedy is S-3's, with the owner. Test: on `OFFCHAIN`, the verdict for step A
+signed, the recipient rotated to another version, step A landing with that verdict; step B at the old version
+`StaleKeyVersion`; step B at the new version landing with a verdict over the new key, the record consumed once;
+the control, no rotation, step B at the first version landing. The verifier's half, the refused key and the zero
+verdict, is VS-0018's pin; review of 2026-12-13, S-4, re-review R-3); and on `OFFCHAIN` a verifier
 quorum raised after step A whose assembled verdict no longer fits 2^24, met by the issuer's setting a fitting quorum
 again, §18 Q9 = (a), a stated limit: the step-A record stays, no deadline, and re-proving does not help); `out`'s lengths,
 `openingsHash`; the statement from
