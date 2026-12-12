@@ -1055,7 +1055,7 @@ fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
     }
 }
 
-/// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat,
+/// [`build`]; `honest` false: no panic on an out-of-range value ([`B::honest`]; the verifier's zeros, a cheat,
 /// [`prove`]); `None` also for a witness not of the statement's shape ([`fits`])
 fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
     build_mode(s, w, ell, honest, false)

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Code review round 2 A-6: generic pool code passes no closure to a value (owner ruling 2026-12-12: `pool::cs::Val`
-//! has named operations only, computed by `Fq`), so witness code is the `Fq` impls' own. A panic payload or a `static`
-//! could still carry a value to a gadget that reads it back; this test pins, in the source under `src/pool/`, every
-//! construct that catches an unwind or sees a panic (`catch_unwind`, `resume_unwind`, panic hooks, `panic_any`, a
-//! thread's join) and every `static` declared (thread-locals included), so a new one fails here and is a reviewed
-//! change. Today's are the circuit cache's two catches around a whole build (the payload dropped, the result a
-//! refusal), the hooks' unit test, and statics no `Val` operation writes. UNAUDITED.
+//! has named operations only, computed by `Fq`, and none panics on a value: round 3 D-5), so witness code is the `Fq`
+//! impls' own. A caught unwind or a `static` could still carry a witness word to a gadget that reads it back; this test
+//! is a second guard, a text scan and not a proof. It reads the `.rs` files under `src/pool/` only and counts the names
+//! in `CATCHERS` wherever they occur and the lines that begin with `static` (after an optional `pub`). It does not see
+//! a declaration inside a line (`thread_local! { static … }` on one line), one a macro writes, or a catcher in a helper
+//! outside `src/pool/` (round 3 G-9). Within that, a new one fails here and is a reviewed change. Today's are the
+//! circuit cache's two catches around a whole build (the payload dropped, the result a refusal), the hooks' unit test,
+//! and statics no `Val` operation writes. UNAUDITED.
 use std::collections::BTreeMap;
 use std::path::Path;
 

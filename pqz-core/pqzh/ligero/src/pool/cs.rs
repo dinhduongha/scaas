@@ -33,9 +33,11 @@ mod sealed {
 /// verifier code that tries to read a value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
 ///
 /// No method takes a closure (owner ruling 2026-12-12, code review round 2 A-6): generic builder code passes no code
-/// to a value, so only `impl Val for Fq` computes from a witness (the pool's hashing included) and a value cannot
-/// leave through a capture, a panic payload or a `static` written by such code. Each operation is a named method,
-/// computed by `Fq` and nothing on [`NoVal`]:
+/// to a value, so only `impl Val for Fq` computes on one (the pool's hashing included) and a value cannot leave
+/// through a capture or a `static` written by such code. No method panics on a value either (round 3 D-5): a word out
+/// of its range is recorded in a value ([`Val::range_word`]) that only the concrete `B<Fq>` reads. This is about
+/// values: the gadgets also receive the witness's raw words, which this trait does not guard. Each operation is a
+/// named method, computed by `Fq` and nothing on [`NoVal`]:
 /// ```compile_fail,E0599
 /// use pqzh_ligero::pool::cs::Val;
 /// fn any<X: Val>(x: X) -> X {
@@ -57,7 +59,7 @@ mod sealed {
 ///     format!("{x:?}")
 /// }
 /// ```
-/// tests/pool_channels.rs pins the unwind catchers and statics under `src/pool/`.
+/// tests/pool_channels.rs lists the unwind catchers and statics its text scan finds under `src/pool/`.
 pub trait Val: sealed::Sealed + From<Fq> + Copy {
     /// the verifier's constants-only pass: no slot's form carries a term or a value
     const PASS: bool;
@@ -73,12 +75,12 @@ pub trait Val: sealed::Sealed + From<Fq> + Copy {
     fn square(self) -> Self;
     /// `self^3`
     fn cube(self) -> Self;
-    /// the word `self + off` that [`B::range`] decomposes into `bits` bits; with `honest` a word of `bits` bits or more
-    /// panics `RangeOverflow`
-    fn range_word(self, off: i64, bits: usize, honest: bool) -> Self;
+    /// the word `w = self + off` that [`B::range`] decomposes into `bits` bits; `over` becomes 1 when `w >= 2^bits`
+    /// (`bits < 64`), and nothing panics
+    fn range_word(self, off: i64, bits: usize, over: &mut Self) -> Self;
     /// bit `j` of this word
     fn bit(self, j: usize) -> Self;
-    /// a conservation's carry: the sum of the low limbs `lows` over 32
+    /// a conservation's carry: `floor(sum(lows) / 2^32)` of the low limbs `lows`
     fn carry(lows: &[Self]) -> Self;
     /// `d` when `c` is 1, else this value, by mask (`ct::mask`)
     fn select(self, c: u64, d: Fq) -> Self;
@@ -119,9 +121,12 @@ impl Val for Fq {
     fn cube(self) -> Fq {
         self * self * self
     }
-    fn range_word(self, off: i64, bits: usize, honest: bool) -> Fq {
+    fn range_word(self, off: i64, bits: usize, over: &mut Fq) -> Fq {
         let w = (self + Fq::from_i64(off)).0;
-        assert!(!honest || bits >= 64 || w >> bits == 0, "{RANGE_OVERFLOW}");
+        if bits < 64 {
+            let z = w >> bits;
+            over.0 |= (z | z.wrapping_neg()) >> 63;
+        }
         Fq(w)
     }
     fn bit(self, j: usize) -> Fq {
@@ -192,7 +197,7 @@ impl Val for NoVal {
     fn cube(self) -> NoVal {
         NoVal
     }
-    fn range_word(self, _: i64, _: usize, _: bool) -> NoVal {
+    fn range_word(self, _: i64, _: usize, _: &mut NoVal) -> NoVal {
         NoVal
     }
     fn bit(self, _: usize) -> NoVal {
@@ -385,7 +390,8 @@ impl Big {
     }
 }
 
-/// the panic of the honest builder on a value outside its range (a cheat prover sets `B::honest` false)
+/// the panic of an honest builder's [`B::check`] and [`B::circuit`] when a value was outside its range (a cheat prover
+/// sets `B::honest` false)
 pub const RANGE_OVERFLOW: &str = "RangeOverflow";
 
 /// The constraint builder over values `X` ([`Val`]): `B` (`B<Fq>`) carries the witness (the prover, the reference
@@ -400,9 +406,12 @@ pub struct B<X: Val = Fq> {
     pub rings: Vec<Ring<X>>,
     pub bigs: Vec<Big>,
     pub layout: Layout,
-    /// false only for a test-hooks cheat witness: a range takes an out-of-range value (its bits wrap, the constraint
-    /// fails) instead of panicking
+    /// an out-of-range value's bits wrap and its constraint fails; with `honest` [`B::check`] and [`B::circuit`] also
+    /// panic [`RANGE_OVERFLOW`]. False for a cheat witness, the verifier's zeros and `rel::prove`
     pub honest: bool,
+    /// 1 once a range's word overflowed ([`Val::range_word`]): a value, so only `B<Fq>` reads it (code review round 3
+    /// D-5)
+    over: X,
     /// the pool circuit cache's factored build (`circuit_cache::build_shape`, owner 2026-12-07): [`B::name`] gives a
     /// form of two or more terms a virtual slot `VIRT + x` whose terms are `virt[x]`, so every constraint that uses it
     /// carries one term instead of the whole form; the verifier's combination weighs the virtual slot once and then
@@ -544,6 +553,7 @@ impl<X: Val> B<X> {
 impl<X: Val> Wipe for B<X> {
     fn wipe(&mut self) {
         X::wipe_rows(&mut self.vals);
+        self.over.wipe_val();
         for r in &mut self.rings {
             r.x.wipe();
             r.extra.wipe();
@@ -585,6 +595,7 @@ impl<X: Val> B<X> {
             bigs: vec![],
             layout,
             honest: true,
+            over: X::from(Fq::ZERO),
             factor: false,
             virt: vec![],
         }
@@ -709,15 +720,14 @@ impl<X: Val> B<X> {
         let sz = self.put(r + 1, c, v.square());
         (x, self.sv(sz, v.square()), sz)
     }
-    /// `x` in `[0, 2^bits)`: `bits` boolean slots summing to `x`. The honest builder panics `RangeOverflow` on a value
-    /// outside; with `honest` false the bits wrap and the sum constraint fails
+    /// `x` in `[0, 2^bits)`: `bits` boolean slots summing to `x`. On a value outside the bits wrap and the sum
+    /// constraint fails, and the overflow is recorded for the honest builder's panic ([`B::honest`])
     pub fn range(&mut self, x: &V<X>, bits: u32) {
         self.range_off(x, bits as usize, 0);
     }
     /// `x + off` in `bits` bits
     fn range_off(&mut self, x: &V<X>, bits: usize, off: i64) {
-        let honest = self.honest;
-        let w = x.v.range_word(off, bits, honest);
+        let w = x.v.range_word(off, bits, &mut self.over);
         let bs: Vec<V<X>> = (0..bits).map(|j| self.bit(w.bit(j))).collect();
         let mut s = V::konst(Fq::from_i64(-off));
         for (j, b) in bs.iter().enumerate() {
@@ -804,10 +814,9 @@ impl<X: Val> B<X> {
                 let x = Fq::from_i64(xs.get(r * ell + c).copied().unwrap_or(0));
                 X::set(&mut self.vals, g.vrow(r), c, X::from(x));
                 X::set(&mut self.vals, g.srow(r), c, X::from(x * x));
-                let u = (x + Fq::from_i64(off)).0;
-                assert!(!self.honest || u >> bits == 0, "{RANGE_OVERFLOW}");
+                let u = X::from(x).range_word(off, bits, &mut self.over);
                 for j in 0..bits {
-                    X::set(&mut self.vals, g.brow(j, r), c, X::from(Fq((u >> j) & 1)));
+                    X::set(&mut self.vals, g.brow(j, r), c, u.bit(j));
                 }
             }
         }
@@ -932,12 +941,22 @@ impl B {
         self.vals[s / self.ell][s % self.ell]
     }
 
+    /// the honest builder's diagnostic, outside the shared construction (code review round 3 D-5): a panic
+    /// [`RANGE_OVERFLOW`] when a value was outside its range
+    fn refuse_overflow(&self) {
+        assert!(
+            !self.honest || !crate::ct::verdict(self.over.0 != 0),
+            "{RANGE_OVERFLOW}"
+        );
+    }
+
     /// the honest prover's check: every triple, linear constraint, ring row, range and norm holds. Every comparison runs
     /// on the secret witness, so each is a word without a branch (`a.0 ^ b.0`, nonzero where they differ; `Fq` is
     /// canonical) OR-ed into one word over the whole public shape, declassified once (`ct::verdict`) into one error:
     /// the PQZH relations' review P-B form in `cs.rs`. The work done is the public shape's, a rejected witness included
     /// (L0+L1 review cx C-1 = L-1; pqz-pool L1 Task 26a's ctgrind check)
     pub fn check(&self) -> Result<(), String> {
+        self.refuse_overflow();
         let ne = |a: Fq, b: Fq| a.0 ^ b.0;
         let mut bad = 0u64;
         for &(x, y, z) in &self.triples {
@@ -994,6 +1013,7 @@ impl B {
 impl B {
     /// the circuit (rows, triples, this builder's combination) for the crate's Ligero
     pub fn circuit(&self) -> Circuit<'_> {
+        self.refuse_overflow();
         Circuit {
             m: self.m(),
             triples: &self.triples,
