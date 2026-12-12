@@ -744,8 +744,9 @@ before it hands the op to anyone where its own signer authorizes the request (th
 PQP-0104), keeps the request and its verified parts as PQP-0105 says (no reply secret exists,
 D-V12), picks endpoints and stores from its configuration (PQP-0097), checks results (PQP-0098 and the expected verdict
 below) and assembles parts (PQP-0099). A relayer-bound withdraw, step A, step B or link is handed over without a
-verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself and obtains the
-verdict after intake (PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); the
+verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself at intake and obtains the
+verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170); reachability, PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); a state refusal the
+simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
 wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). **Reading a result** (review
 P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at

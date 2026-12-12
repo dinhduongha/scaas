@@ -52,6 +52,11 @@ the wallet binds the native id of `fee_recipient`). No rule id is added.
 signed direct pool entries; PQP-0128's `fee0_entries`, §2's gateway row, PQP-0137's threats, §7 items 9 and 11 and §8
 follow it.
 
+**Change (2026-12-13, round 2).** After the Codex re-review of the L3 and L4 fixes and its verification
+(ARCH-POS-0037), row P-3: PQP-0170 is added, the order of the proof check, the first verdict and the simulation for a
+`poolNoteOut` entry that arrives at door A without a verdict; §2's gateway row, PQP-0137's claim row, §7 item 9 and §8
+follow it.
+
 ## 0. Rulings applied
 
 Applied, not reopened:
@@ -102,7 +107,7 @@ Status of every row: **SPECIFIED**, nothing built, except the last row.
 | Verdicts | [NODE-JOB-0034](../../node/job-api.md#NODE-JOB-0034) | request by class, the proof-system id by entry, renewal, the gas fit | PQP-0095 (D-N9, D-V14); amended by §4 |
 | A depositor's request attached to a step 2 | [NODE-JOB-0035](../../node/job-api.md#NODE-JOB-0035), [NODE-JOB-0036](../../node/job-api.md#NODE-JOB-0036) | `POST /v1/jobs/{uid}/request-auth`; when an attachment is usable | PQP-0095 (D-N1 to D-N5); amended by §4 |
 | Store | [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | the block bound, the claim, the group, the requests and the held verdicts | PQP-0095 (D-N8); amended by §4 |
-| The gateway door | [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005) | the unsigned pool entries at `POST /v1/op` (and the signed direct ones, PQP-0169); the announce | PQP-0091, PQP-0093; amended by §3 |
+| The gateway door | [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005) | the unsigned pool entries at `POST /v1/op` (and the signed direct ones, PQP-0169; a `poolNoteOut` entry without a verdict, PQP-0170); the announce | PQP-0091, PQP-0093; amended by §3 |
 | Feed rows and the read route | [indexer-feeds.md](../../node/indexer-feeds.md#pqz-pool-rows) | the pool's events as final rows; `GET /v1/pool/{chain_key}/{token}/{view}`, one source per read | PQP-0092 |
 | Lanes | [NODE-LANE-0004](../../node/submit-lanes.md#NODE-LANE-0004), [NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009) | the gap-filler; the consumption read before any bump | PQP-0094 |
 | Recovery | [RB-04](../../node/runbooks.md#rb-04-foreign-nonce), [NODE-RUN-0003](../../node/runbooks.md#NODE-RUN-0003) | an unexplained winner at a pool nonce; `lane accept-nonce --confirm-winner` | — |
@@ -223,6 +228,62 @@ Pins: a ragequit, a public deposit and an ASP root each queued on a `private` ch
 one without a sponsor policy; each with a wrong signature refused `BAD_SIGNATURE` with no work unit spent and no
 simulation, the same entry correctly signed queued (the positive control); an entry the announce does not list refused;
 `intent_id` equal to the digest the token builds for the same fields (its pinned typehashes).
+
+<a id="PQP-0170"></a>**PQP-0170 — A `poolNoteOut` entry at door A arrives without a verdict: the node's proof check at
+intake, the first verdict and the simulation at the first lease.** Status: **SPECIFIED** (controller call 2026-12-13,
+§8; Codex L3L4 round 2, P-3). Amends [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003) in two sentences: "A PQZ entry
+on an `OFFCHAIN` token carries its `pqz_verdict`" holds only for an entry whose request its own signer authorizes (step
+2, PQP-0130; the ragequit, PQP-0169), and the intake order's "the simulation; the queue" does not hold for the entry
+below. A withdraw, a hidden withdraw, a step A, a step B and a link are of class `poolNoteOut`: the request is signed
+by the lane key the entry's `relayer` names ([NODE-JOB-0034](../../node/job-api.md#NODE-JOB-0034), "Renewal by
+class"), which no wallet holds, so the SDK hands the entry over without a verdict (PQP-0101), and on an `OFFCHAIN`
+token nothing simulates before one exists. For such an entry on an `OFFCHAIN` token, carrying no `pqz_verdict`:
+
+- **At intake.** NODE-GW-0003's order is unchanged up to the work budget: the named fields, the payment, the
+  admission, PQP-0133's reachability check, the unit reserved (`QUOTA` with none left). Then, in place of the
+  simulation and on that unit, the node's own check of the proof: `pqz-offchain`, with the entry's op and
+  `poolPsid()`, over the statement the token's view returns for the named fields at the block the intake reads. It is
+  the check NODE-JOB-0034 puts before the lane key signs a `poolNoteOut` request. A proof that fails, or a view that
+  reverts, is refused `422 POOL_NOT_ADMITTED: proof`, with zero queued and no request signed. A proof that passes is
+  queued and answered `202`. The intake reads no other state for the simulation it does not run (§0's lean rule): what
+  the token would refuse beyond the admission is found by the simulation below.
+- **At the job's first lease**, in this order: (1) the first verdict request, signed by the lane key, its
+  `pool_request_auth` row written before the dispatch (PQP-0132); the intake's check stands for the one before the
+  signature when the statement the view returns at the request's block equals the one the intake checked, else it
+  runs again, a unit; (2) the verdict, accepted by PQP-0132's rule and assembled as NODE-JOB-0034 states; (3) the
+  simulation with that verdict, the one NODE-GW-0003 puts at intake and here the job's first; (4) the broadcast.
+  Nothing is sent without a verdict that passed (3). What (3) refuses is
+  [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s by name with
+  [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)'s waits: a root that left the window is `POOL_ROOT_STALE` on the
+  queued job, read by the wallet as PQP-0131's `reason`, not an intake answer. While no verdict has come the job waits
+  as PQP-0134 says. A check that fails after intake (the statement moved) is NODE-JOB-0031's: the job waits under
+  `POOL_INPUT_STALE` and is `dead` with `POOL_REPROVE` only on final evidence.
+- **An entry that carries a `pqz_verdict`** (a recipient's own `poolNoteOut` request, PQP-0104) keeps NODE-GW-0003's
+  order: it is simulated with that verdict at intake, and the node checks no proof for it there. So does every entry
+  on a `PRECOMPILE` token, with the empty verdict.
+- **A dependent group** ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)) arrives in one body, `op` the parent and
+  `children` in chain order, read within the group cap. Every member's named fields, payment and admission and the
+  reachability check come first; then the parent alone takes the intake's unit and proof check. A child takes none at
+  intake: its statement reads the record its parent writes (the pending link record, the step-A record), which no
+  block holds yet. The group is inserted all or none, each child under `POOL_PARENT_PENDING`. A child's proof check,
+  its first verdict request and its simulation run at its release, in the order (1) to (4), at a pinned block that
+  holds its parent's record at a canonical block (NODE-JOB-0032's Release); a child's check that fails there is
+  NODE-JOB-0032's "state at release no longer matches the child's proof". A fee-deferred parent's link keeps
+  NODE-JOB-0032's op-14 check before the parent's broadcast, against the statement the parent would create; at the
+  link's release that check stands for (1)'s when the view's statement equals the one it checked.
+
+Pins: an `OFFCHAIN` withdraw posted with no verdict: `202`, one unit and zero simulations at intake, then one request
+signed by the lane key, the verdict, one simulation and the send, in that order, with one proof verify in all when the
+statement did not move; the same with one proof byte changed: `422 POOL_NOT_ADMITTED: proof`, zero rows, zero requests
+(a mutant that skips the intake check queues it); a signer answering `202` first: zero simulations and zero sends
+until its result is fetched; a withdraw with a valid proof whose root left the window: `202`, then `POOL_ROOT_STALE` at
+its first lease, zero sends (NODE-GW-0003's pin "refused `POOL_ROOT_STALE` with zero queued" stays for a `PRECOMPILE`
+token and for an entry carrying a verdict); a withdraw carrying a recipient's verdict: simulated at intake, no proof
+check; **the grouped body**: a step A, its link and its step B in one body on an `OFFCHAIN` link token, none carrying
+a verdict (NODE-JOB-0032's largest group): `202` with three `intent_id`s in chain order (PQP-0129), one unit taken at
+intake, zero requests for a child before its parent's record is canonical, each child's request built at a block that
+holds that record, the three sent in order; the same body with the parent's proof changed: refused whole, zero rows;
+with the link's proof changed: accepted, then `POOL_PAIR_REFUSED` by the op-14 check, zero parent sends.
 
 ## 4. Verdicts against the lean verifier service
 
@@ -357,7 +418,7 @@ a verdict signature or a request signature.
 |---|---|
 | Junk proofs at an unauthenticated door | the namespace's work budget, reserved before any verify; the fee and relayer checks first, which cost no proof work (NODE-GW-0003's order). The budget bounds the node's proof work, not the door's availability: a door held at `QUOTA` is answered by the reverse proxy's per-IP limit and by the wallet's next relayer (PQP-0093) |
 | A junk signed entry | its signature checked before any proof work, a failure costing no work unit (PQP-0169) |
-| A stranger's job blocking a holder's | one live job holds a first spend's claim: door A simulates a job before it inserts it, and the job API takes it from a keyed namespace only; a continuation claims nothing at intake, so a junk one never blocks a valid one (NODE-JOB-0030) |
+| A stranger's job blocking a holder's | one live job holds a first spend's claim: door A simulates a job before it inserts it (a `poolNoteOut` entry without a verdict on an `OFFCHAIN` token: checks its proof, PQP-0170), and the job API takes it from a keyed namespace only; a continuation claims nothing at intake, so a junk one never blocks a valid one (NODE-JOB-0030) |
 | A lying or slow verifier | a verdict is checked against the rebuilt `PqzVerdict` and the registry; the token checks it again; a refusal is a hint (PQP-0132, PQP-0134) |
 | A lying RPC node | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |
 | The node as an observer | it sees a withdraw's recipient and, on a public withdraw, its amount before the chain does, and the submitter's network address and timing, which no transaction publishes (transport metadata of the gateway that receives the entry); of the entry's own fields it learns nothing the transaction will not publish, and holds no key (PQP-0093's stated leaks). A request row put into a store (PQP-0132) shows the statement and proof to that store's readers before the transaction exists; the operator chooses the stores (PQP-0133) |
@@ -387,7 +448,7 @@ Required properties and their tests; a plan turns them into tasks. Nothing merge
 8. **The durable EVM door:** `/v1/op` items as journaled `~gateway` jobs with their origin key, `intent_id` and
    `GET /v1/intents/{id}` row (gateway.md's Transitional note). It is `docs/node/`'s to specify; door A's pool rules
    rest on it.
-9. **Door A** (NODE-GW-0003, PQP-0128 to PQP-0131, PQP-0169) and the read route and feed rows.
+9. **Door A** (NODE-GW-0003, PQP-0128 to PQP-0131, PQP-0169, PQP-0170) and the read route and feed rows.
 10. **Operations** (PQP-0135, PQP-0136); the runbook steps of RB-04 exercised on a local chain.
 11. **End to end**, local only: a hidden deposit with its step 2, a public withdraw, a two-step withdraw with its link,
     a ragequit, a public deposit and an ASP root, on a `PRECOMPILE` token and on an `OFFCHAIN` one, through door A
@@ -424,7 +485,12 @@ Still open:
    a view or an error moves §2's rows and the node rules behind them. PQP-0129's definition does not move: the id is
    over the call's bytes, whatever its fields.
 
-Controller calls (2026-12-08), made from the rules in force; not owner rulings:
+Controller calls (2026-12-08), made from the rules in force; not owner rulings (the first one 2026-12-13):
+- **A `poolNoteOut` entry without a verdict at door A** (PQP-0170; Codex L3L4 round 2, P-3): the node checks the
+  proof itself at intake in place of the simulation and refuses a failing one `POOL_NOT_ADMITTED: proof`; the first
+  verdict is requested and the simulation run at the job's first lease, a child's after its parent's record is
+  canonical. Not taken: holding the intake's answer until a verdict comes (a signer may answer `202`, and an `msig`
+  verifier's parts arrive apart), and a state read at intake in place of the simulation (§0's lean rule).
 - **A door held at `QUOTA`** (PQP-0137's first row): no stronger guarantee for one gateway; the wallet's next relayer
   (PQP-0093) is the answer.
 - **An attachment while the verifier is unreachable** (PQP-0133): accepted, as for a verifier that is down; no refusal
