@@ -578,16 +578,37 @@ missing from `paymentKemAt` is sent as `setPaymentKemKey` with its signature; a 
 none (`v: 1` omits `paymentKems`).
 
 
-**Added (round-3 rereads P3-1, Z3-1):** `review_register` (ZAP-0077's row after the registration's; built once, by
-whichever L4 round comes first): read-only, the registration's inputs in, the registration's review rows out (per
-family carried: the family, version 1, `kemPkHash`; a family the registry does not list as left out; the
-transactions the auto-split takes), with zero signatures, zero sends and nothing kept, its reads only the public
-reads `prepare_register` makes before it signs; its refusals are `prepare_register`'s. Tests, on the fake chain
-with a counting signer: `review_register_signs_and_sends_nothing` (both counters zero, the request record equal to
-those reads); `review_register_equals_the_writes` (its hashes and transactions equal the writes `prepare_register`
-builds, one transaction and split); `review_register_names_an_unlisted_family_left_out` (a listed family as the
-control). Mutants: `review-register-signs` (the entry's signature made in the review), `review-register-split-fixed`
-(one transaction reported always), each killed by its test.
+**Added (round-3 rereads P3-1, Z3-1; round-4 rereads P4-1, P4-2, P4-3, Z4-1, Z4-3):** `review_register` and the plan's binding
+(ZAP-0077's row after the registration's; built once, by whichever L4 round comes first; files beside the task's:
+`clients/scaas-sdk/src/binding_list.rs`, `tests/binding.rs`, `clients/scaas-cli/src/calls.rs`, `tests/cli.rs`).
+`review_register` is read-only: the registration's inputs in, the registration plan out, a named record of public
+data (per family carried: the family, version 1 and `kemPkHash`, from `ua-rs`'s unsigned `payment_kem_hash`,
+L3 Task 9; a family the registry does not list as left out; the transactions the auto-split takes, in order, each
+with its quote from the gas table; the review rows), with zero signatures, zero sends and nothing kept; a
+transaction without a gas table row is `GasUnquoted`; its other refusals are `prepare_register`'s. With a payment
+KEM family left on, `prepare_register` takes the plan as `Register`'s named field `plan`, makes the review's reads
+again before any signature and refuses `RegisterPlanMismatch`, zero signatures and zero sends, with no plan or
+with one that is not the plan those reads give (a transaction's largest cost may be below the plan's, never
+above); it signs the plan's records and no other. A change only the signed calldata shows (a `PaymentKemFamily`
+refusal at simulation, a higher estimate) changes the writes returned, never what was signed. The call is on
+`Account`, which both source scans read (`tests/binding.rs`'s module list; the CLI's
+`one_command_per_sdk_call_both_ways`): the commit that adds it adds its `binding_list!` row with its blocking
+twin, the plan as a named record of the bindings, `RegisterPlanMismatch` in the error tables, and the call's own
+command in the CLI's table (it prints the plan and asks nothing), the tests' floor counts moved old → new.
+Tests, on the fake chain with a counting signer: `review_register_signs_and_sends_nothing` (both counters zero,
+the request record equal to those reads); `review_register_equals_the_writes` (the chain unchanged: its hashes
+and transactions equal the writes `prepare_register` builds, one transaction and split, and the signatures made
+are exactly the plan's records; the control of the cases below); `review_register_names_an_unlisted_family_left_out`
+(a listed family as the control); `review_register_quotes_every_transaction` (a missing gas table row is
+`GasUnquoted`, zero signatures); `prepare_register_refuses_another_plan`, one case each, both counters zero and
+`RegisterPlanMismatch`: no plan, a family listed only after the review, a family no longer listed, another
+`kemPkHash`, a limit that changes the split, a cost above the plan's; `changed_writes_stay_inside_the_plan` (a
+`PaymentKemFamily` refusal at simulation and a higher estimate: the writes differ from the plan's transactions,
+hold no record outside it, none sent before its own confirmation); the binding test and the CLI's both-ways test
+red without the row, the twin or the command. Mutants: `review-register-signs` (the entry's signature made in
+the review), `review-register-split-fixed` (one transaction reported always), `review-register-unquoted` (the
+quote left out of the plan), `register-plan-unchecked` (the comparison removed: the families now listed are
+signed), `register-plan-cost-unchecked`, `register-plan-missing-accepted`, each killed by its test.
 
 - [ ] **Step 1: tests** (ZAP-0077's registration vectors, each on the fake chain): the default registration
   carrying both families' version 1, in one transaction where it fits and as `register`, `storePqzPop`, then the

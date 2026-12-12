@@ -411,6 +411,8 @@ Closes: PQP-0126's calls, wire form, custody and restore; the dedication refusal
   registration rows are Part S's; the one row this task may add is controller call 9's (family 1's root and
   version-1 seed in `ua/payment_request.json`'s generator, only when the Zether signer layer has not written it).
 
+**Added (round-4 reread Z4-2's twin):** `payment_kem_hash` (PQP-0115's registration paragraph): the family and the version in, on a key handle, that record's `kemPkHash` out; public data, no signature and no decapsulation made. The SDK's unsigned registration review reads it (L4 Task 15). Tests: its value for family 2, version 1 equal to the `kemPkHash` in the entry signed afterwards, the handle's signature count unchanged by the call (the signed entry as the control); another family or version giving another value. Mutants: `pkem-hash-from-signed-entry` (the hash taken by building and signing the entry), killed by the signature count; `pkem-hash-family-ignored`, killed by the other-family case.
+
 - [ ] **Step 1: Write the failing tests:** `payment_kem_key_from_rows` (the key of versions 1 and 7 equals
   `seeds.json`'s); `registration_digest_equal_with_and_without_entries`; `entry_signature_verifies` with
   `entry_for_other_family_or_version_refused` (`UAUnauthorized`, the existing vector's code);
