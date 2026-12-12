@@ -206,13 +206,13 @@ copy (the builder's rows still hold the words, wiped on drop; `tests/pool_wipe.r
 build to refuse what both values-free builds refuse and requires `cheat.json` at n2304-kmax4096; the wasm32 replay has
 a cached run on an on-demand module (`ffi/vectors/replay_wasm_cached.mjs`). The equivalent mutant left the list.
 
-Round 2 (Codex, 2026-12-10): one compile_fail doc test per closure bound, each failing on that bound alone; `Val` has no
-`Debug`, so generic code cannot format a value; a closure's side effects (a panic payload, a write to a `static` or a
-thread-local) stay open, the owner's call: no pool gadget reads either back, and `tests/pool_channels.rs` pins every
-unwind catcher and every `static` under `src/pool/`; closing them by construction needs named witness operations in
-place of the 17 closure call sites. The wipe test counts heap allocations during the a′‖ρ′ assembly (it read freed
-memory before); the ordinary wasm32 module builds again at n2816-kmax65536 (pqzh-ligero only in the on-demand build).
-The record, `runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`: 29 of 29 killed.
+Round 2 (Codex, 2026-12-10) and the owner's A-6 ruling (2026-12-12): `Val` has named operations only (add_const,
+lin, mul, square, cube, range_word, bit, carry, select, select_kept, tcompress, sponge), each computed by `Fq` and
+nothing on `NoVal`, so generic pool code passes no closure to a value and only the `Fq` impls compute from a witness
+(compile_fail doc test); `Val` has no `Debug`; `tests/pool_channels.rs` pins every unwind catcher and every `static`
+under `src/pool/`. The wipe test counts heap allocations during the a′‖ρ′ assembly (it read freed memory before); the
+ordinary wasm32 module builds again at n2816-kmax65536 (pqzh-ligero only in the on-demand build). The record,
+`runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`: 38 of 38 killed.
 
 Native A/B of the port (2026-12-10, host quiet by the controller's word, load average 2.94 at the start and 2.45 at the
 end): whole `pool::rel::try_verify` of the op 9 rows, a harness built once against b95488424 and once against
