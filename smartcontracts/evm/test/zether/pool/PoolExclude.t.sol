@@ -32,7 +32,7 @@ import {PoolExcludeBase} from "./harness/PoolExcludeFixture.t.sol";
 contract PoolExcludeTest is PoolExcludeBase {
     /// One exclusion of label 0 of three by the issuer (`gasTotalUsed`), measured. §10's estimate beside it: ≈ 4.7 M direct
     /// (64 permutations, the siblings, the frontier rewrites).
-    uint256 constant GAS_EXCLUDE = 5_015_604;
+    uint256 constant GAS_EXCLUDE = 5_015_560;
     uint256 constant R = ZetherPoolTypes.R;
     uint8 constant FREEZE = GovernanceBits.FREEZE;
     bytes32 constant REF = bytes32(uint256(0x5EF));

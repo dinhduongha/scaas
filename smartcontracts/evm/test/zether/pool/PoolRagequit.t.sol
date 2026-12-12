@@ -29,7 +29,7 @@ contract PoolRagequitTest is PoolRagequitBase {
     /// Row 0's whole call (`gasTotalUsed`; public source, kind 2, a native depositor's ECDSA signature), measured. §10's
     /// estimate beside it: verify ≈ 0.49 + payout ≈ 0.05 + spend slot ≈ 0.01 M regular + ≈ 0.2 M state, ≈ 0.9 M with a
     /// Schnorr signature (≈ 0.7 M regular with it).
-    uint256 constant GAS_RAGEQUIT = 673_846;
+    uint256 constant GAS_RAGEQUIT = 673_623;
     uint256 constant R = ZetherPoolTypes.R;
     /// `ZetherPoolStore.Layout`'s word of the four counters and the `deposits` mapping
     uint256 constant COUNTERS = 5;

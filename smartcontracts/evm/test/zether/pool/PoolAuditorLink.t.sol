@@ -18,7 +18,7 @@ import {PoolLinkBase} from "./harness/PoolLinkFixture.t.sol";
 contract PoolAuditorLinkTest is PoolLinkBase {
     uint256 constant R = ZetherPoolTypes.R;
     /// Row 0's whole call (`gasTotalUsed`; `PUBLIC`, a relayer fee, the link on), measured.
-    uint256 constant GAS_LINKED = 3_625_767;
+    uint256 constant GAS_LINKED = 3_629_653;
 
     string lrows;
 
