@@ -63,6 +63,24 @@ if [ -n "${FFI_REV:-}" ]; then
     CTX="--build-context ffisrc=bin/ffi-src"
     COMMIT="$COMMIT+ffi@$(git -C "$ROOT" rev-parse "$FFI_REV")"
     echo "library sources: $FFI_REV = $(git -C "$ROOT" rev-parse "$FFI_REV")"
+elif [ -n "$(find "$ROOT/vendor" -maxdepth 1 -type l)" ]; then
+    # a worktree whose vendor/ holds links into another checkout (scripts/vendor.sh link), which no build stage can follow
+    # (final L0 + L1 review C-6): the library's sources as they stand here, uncommitted ones included, with each package
+    # copied; install writes the forge links inside the copy and fetches nothing that passes its pin
+    rm -rf bin/ffi-src && mkdir -p bin/ffi-src/vendor
+    (cd "$ROOT" && git ls-files -coz --exclude-standard -- LICENSE scripts/vendor.sh pqz-core smartcontracts/vectors/pqz \
+        smartcontracts/vectors/pqz-pool smartcontracts/vectors/fndsa/verify.json ':(exclude)pqz-core/nethermind/runs' \
+        ':(exclude)pqz-core/research' | tar -c --null -T -) | tar -x -C bin/ffi-src
+    for P in $(sed -n 's/^core|\([^|]*\)|.*/\1/p' "$ROOT/scripts/vendor.sh"); do
+        cp -RL "$ROOT/vendor/$P" bin/ffi-src/vendor/
+    done
+    run sh bin/ffi-src/scripts/vendor.sh install core
+    sh bin/ffi-src/scripts/vendor.sh check core || {
+        echo "FAIL the copied vendor core group fails its check (scripts/vendor.sh check core)"
+        exit 1
+    }
+    CTX="--build-context ffisrc=bin/ffi-src"
+    echo "library sources: the work tree, its vendor links copied"
 fi
 run ./ref.sh
 # the set's corpus

@@ -90,6 +90,15 @@ JOBS = {
         "pqz-core/nethermind/test_pq_price.py",
         "pqz-core/nethermind/calibrate.sh",
         "pqz-core/nethermind/chain/add-schedule.py",
+        # the chain scripts' self-checks and the provisional schedules against the sets' ids (FP-4; final L0 + L1 review D-3)
+        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/provisional-rows.py",
+        "pqz-core/nethermind/chain/check-provisional-ids.py",
+        "pqz-core/nethermind/chain/engine-pqz",
+        "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
+        # what fndsa-vectors --check regenerates verify.json from (FP-7)
+        "smartcontracts/vectors/ua/pq_external.json",
+        "smartcontracts/vectors/ua/rs_signatures.json",
         "pqz-core/nethermind/mldsa_rows.mjs",
         "pqz-core/nethermind/mldsa-rows.json",
         # the @noble/post-quantum version mldsa_rows.mjs --check regenerates with
@@ -406,10 +415,18 @@ if __name__ == "__main__":
         "pqz-core/stmt/src/x.rs",
         "pqz-core/pqzh/ligero/src/x.rs",
         "pqz-core/fuzz/run.sh",
+        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/provisional-rows.py",
+        "pqz-core/nethermind/chain/check-provisional-ids.py",
+        "pqz-core/nethermind/chain/engine-pqz.json",
+        "pqz-core/nethermind/chain/engine-pqz-provisional-n2560.json",
+        "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
+        "smartcontracts/vectors/ua/pq_external.json",
+        "smartcontracts/vectors/ua/rs_signatures.json",
     ):
         assert needed([p])["pqz"], p
     for p in (
-        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/e2e.py",
         "pqz-core/nethermind/Nethermind.Pqz/X.cs",
         "pqz-core/gate.sh",
         "pqz-core/artifact/results.py",

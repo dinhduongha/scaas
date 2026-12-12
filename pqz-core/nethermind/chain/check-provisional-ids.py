@@ -33,6 +33,13 @@ def genesis(path):
     return next(s for s in json.loads(path.read_text())["schedules"] if int(str(s["timestamp"]), 0) == 0)
 
 
+def same(a, b, k):
+    """Key <k> absent from both schedules, or the same positive JSON integer in both."""
+    if k not in a or k not in b:
+        return k not in a and k not in b
+    return type(a[k]) is int and type(b[k]) is int and a[k] == b[k] > 0
+
+
 def check_dir(here, ids):
     """The provisional files of <here> against <ids> and <here>/engine-pqz.json's 0x0 schedule: (failures, report lines)."""
     bad, lines = 0, []
@@ -42,7 +49,8 @@ def check_dir(here, ids):
         got = rows(f)
         other = sorted({i[:8] for i in got if i not in want})
         s0 = json.loads(f.read_text())["schedules"][0]
-        keys = [f"{k} {s0.get(k, 'absent')} != {base.get(k, 'absent')}" for k in OPTIONAL if s0.get(k) != base.get(k)]
+        # an absent key is not null, and a present price is a positive JSON integer (final L0 + L1 review D-5)
+        keys = [f"{k} {s0.get(k, 'absent')} != {base.get(k, 'absent')}" for k in OPTIONAL if not same(s0, base, k)]
         fail = ([f"not the set ids {other}"] if other or not got else []) + [f"optional key {k}" for k in keys]
         lines.append(f"{f.name}: {len(got)} rows, {'ok' if not fail else 'FAIL: ' + '; '.join(fail)}")
         bad += bool(fail)
@@ -50,7 +58,7 @@ def check_dir(here, ids):
 
 
 def check():
-    """--check: fixture files, each optional key equal (passes), lost, added and changed (each fails, naming the key and
+    """--check: fixture files, each optional key equal (passes), lost, added, changed, null and a float (each fails, naming the key and
     the file); a two-schedule engine-pqz.json whose later schedule differs in an optional key, the provisional file equal
     to 0x0 (passes)."""
     ids = {f"n{i}": {f"{i:064x}"} for i in (1, 2, 3, 4)}
@@ -72,12 +80,16 @@ def check():
             ("lost", {"fndsa512Gas": 211}, "mldsa87Gas"),
             ("added", base | {"fndsa1024Gas": 223}, "fndsa1024Gas"),
             ("changed", base | {"fndsa512Gas": 210}, "fndsa512Gas"),
+            ("null", base | {"fndsa1024Gas": None}, "fndsa1024Gas"),
+            ("float", base | {"fndsa512Gas": 211.0}, "fndsa512Gas"),
         ):
             bad, lines = run(keys)
             assert bad == 1 and lines[0].startswith(
                 "engine-pqz-provisional-n1.json: 1 rows, FAIL: optional key " + k
             ), (name, lines)
             print(f"  refused ({name}): {lines[0]}")
+        null = base | {"fndsa512Gas": None}
+        assert "FAIL: optional key fndsa512Gas" in run(null, [sched("0x0", 0, **null)])[1][0], "null in both"
         two = [sched("0x0", 0, **base), sched("0x10", 0, **(base | {"fndsa512Gas": 200, "fndsa1024Gas": 223}))]
         assert run(base, two)[0] == 0, "the 0x0 schedule, not the last"
         assert run(two[1] | {"timestamp": "0x0"}, two)[0] == 1, "control: the last schedule's keys fail"

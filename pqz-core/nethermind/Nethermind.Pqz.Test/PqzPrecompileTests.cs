@@ -838,6 +838,7 @@ public class CalibrateTests
         Refused("a valid row of an unknown matrix", "merkle", "PATH path mds", In(2, 1, 2_144), Out(2_048));
         Refused("a refusal that answers", "merkle-control", "PATH refusal mds", In(0, 1, 100), zero[..63] + "1");
         Refused("a refusal of another matrix", "merkle-control", "PATH refusal p2", In(0, 1, 100), zero);
+        Refused("a refusal of another mode", "merkle-control", "APPEND refusal mds", In(0, 1, 100), zero);
         Refused("not op 13", "merkle-control", "PATH refusal mds", [12, 0, 1], zero);
     }
 

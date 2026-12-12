@@ -36,6 +36,7 @@ check_fndsa_seeds reads them back and compares them with the file as a multiset.
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -127,6 +128,10 @@ for t, seeds in (
             f.write(b)
 # the pool (module doc)
 PD = os.path.join(HERE, "../../smartcontracts/vectors/pqz-pool", k.SET)
+# whether the set has a pool is its generated metadata's word, never a vector file's absence: a file missing at a pool set
+# stops here (final L0 + L1 review B-4)
+with open(os.path.join(HERE, "../params/sets", k.SET, "rust/set.rs"), encoding="utf-8") as f:
+    HAS_POOL = re.search(r"const HAS_POOL: bool = (true|false);", f.read())[1] == "true"
 
 
 def pool_json(n):
@@ -143,7 +148,7 @@ def pin(op, s, p):
 
 
 ppos, pall, pseeds = [], [], {op: [] for op in (8, 9, 10, 11, 12, 14, 15)}
-if os.path.exists(os.path.join(PD, "stmts.json")):
+if HAS_POOL:
     pos = {}
     for r in pool_json("stmts.json")["rows"]:
         if r.get("proofFile"):
@@ -216,14 +221,14 @@ print(
 # op 13, OP_POOL_MERKLE_HASH (the Merkle hash plan's Task 7, PQP-0111). The check reads the written seeds back from disk
 # and compares them with merkle-op.json on its own: seeds/pool_merkle/ holds every row's input without the op byte, as a
 # multiset; the generic target's one op 13 seed (seeds/precompile/merkle-*) is a row's whole input whose recorded status
-# is PQZ_FFI_OK (0) and whose output is 64, 128 or 2,048 bytes (never a 32-byte refusal). A set without merkle-op.json
-# (no pool, controller call 6): the one fixed input, index-zero MDS APPEND, 0x0d then 95 zero bytes (the dedicated target
+# is PQZ_FFI_OK (0) and whose output is 64, 128 or 2,048 bytes (never a 32-byte refusal). A set without a pool
+# (controller call 6): the one fixed input, index-zero MDS APPEND, 0x0d then 95 zero bytes (the dedicated target
 # takes the 95-byte suffix, the generic one all 96).
 MERKLE_FIXED = bytes([13]) + bytes(95)
 
 
 def merkle_rows():
-    return pool_json("merkle-op.json")["rows"] if os.path.exists(os.path.join(PD, "merkle-op.json")) else None
+    return pool_json("merkle-op.json")["rows"] if HAS_POOL else None
 
 
 def check_seeds(out):

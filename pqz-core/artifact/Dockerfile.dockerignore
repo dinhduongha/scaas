@@ -7,6 +7,12 @@
 !smartcontracts/vectors/pqz
 !smartcontracts/vectors/pqz-pool
 !smartcontracts/evm/test/vectors/pqzh-ligero
+# pqz-ffi's Falcon export (fndsa-precompile FP-7, FP-15; final L0 + L1 review D-1): the script that installs and checks the
+# pinned crate in the image (never the host's copy), the Falcon vectors and their generator's two inputs
+!scripts/vendor.sh
+!smartcontracts/vectors/fndsa/verify.json
+!smartcontracts/vectors/ua/pq_external.json
+!smartcontracts/vectors/ua/rs_signatures.json
 pqz-core/build
 pqz-core/pqzl/build
 pqz-core/artifact/out

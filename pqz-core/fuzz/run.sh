@@ -57,7 +57,8 @@ python3 -I seeds.py "$B" >"$LOG" 2>&1 || {
 }
 if [ "$T" = pool_op15 ]; then
     SJ=../../smartcontracts/vectors/pqz-pool/$PQZ_SET/selftest.json
-    if [ -f "$SJ" ]; then
+    # the set's generated metadata says whether it has a pool; a missing selftest.json at a pool set fails (review B-4)
+    if grep -q 'const HAS_POOL: bool = true;' "../params/sets/$PQZ_SET/rust/set.rs"; then
         D=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['digest'][2:])" "$SJ")
         S0=
         for f in "$SEEDS"/*; do
@@ -75,7 +76,7 @@ if [ "$T" = pool_op15 ]; then
             echo "pool_op15_seed_digest: FAILED (seed ${S0:-none}; observed: $(head -c 300 "$OBS" 2>/dev/null || echo none); want: $want)" | tee -a "$LOG"
             exit 1
         fi
-    else echo "pool_op15_seed_digest: no pool at $PQZ_SET (no $SJ)" | tee -a "$LOG"; fi
+    else echo "pool_op15_seed_digest: no pool at $PQZ_SET" | tee -a "$LOG"; fi
 fi
 # a work corpus from other honest inputs holds valid proofs the oracle does not know (a false "wrong accept"): drop it
 H=$(cat "$B/honest.bin" "$B/pool_honest.bin" | sha256sum | cut -c1-64)
