@@ -1950,6 +1950,7 @@ abstract contract DeployBase is DeployBook {
     ///         `--code-size-limit 65536`, forge script `--disable-code-size-limit` (deploy.sh passes it; each transaction's
     ///         gas limit is explicit, NET-EVM-0011; docs/networks/evm.md). Each release is checked against `CHAIN_CODE_LIMIT` first (`_checkCodeFits`).
     function _deployZether(OpenFactory f, bool register, address smartKeyAccountImpl, address reg) internal {
+        _checkPoolGasFit();
         address dis = address(new ZetherDisclosure{salt: salt}());
         IZetherInnerProductVerifier ip = new ZetherInnerProductVerifierBls12381{salt: salt}();
         address tv = address(new ZetherTransferVerifierBls12381{salt: salt}(ip));
@@ -2031,6 +2032,30 @@ abstract contract DeployBase is DeployBook {
             }
         }
         if (!ok) revert IZetherPool.PoolKeyDigest(c);
+    }
+
+    /// @notice The pool's rows of the fit check (zether-pool L2 Task 32's measured rows): the token's creation with the
+    ///         property and the largest entry measured (the token's first hidden deposit, `CREATOR`, `CHAIN_DERIVED`, a
+    ///         delivery; `ZetherDeploy.t.sol` checks it is the largest pool row of the table).
+    function _poolGasFitRows() internal pure returns (string[] memory r) {
+        r = new string[](2);
+        (r[0], r[1]) = ("zether_createToken_fresh_pool", "zether_mtxPoolDepositHidden_fresh_creator_delivery_first");
+    }
+
+    /// @notice `_checkGasRowsFit` of `_poolGasFitRows` over `test/vectors/sdk_gas/ZetherToken.json`, before anything of the
+    ///         Zether stack is sent; the table's text is dropped after (the free pointer restored: the deploy's frame is
+    ///         near forge's memory limit).
+    function _checkPoolGasFit() internal view {
+        uint256 fmp;
+        assembly ("memory-safe") {
+            fmp := mload(0x40)
+        }
+        _checkGasRowsFit(
+            vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json")), _poolGasFitRows()
+        );
+        assembly ("memory-safe") {
+            mstore(0x40, fmp)
+        }
     }
 
     /// @notice ZAP-0080's fit check (Codex B-21): each named row of the SDK gas table `table` (`<row>_regular`,

@@ -8,6 +8,7 @@ import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 import {ZetherKeys} from "../helpers/ZetherKeys.sol";
@@ -112,6 +113,20 @@ contract PoolAspTest is PoolAspBase {
         assertEq(ring[0], bytes32(uint256(0x11)));
         assertEq(ring[1], bytes32(uint256(0x22)));
         assertEq(ring[2], 0);
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's ASP-root row): the first post (the first ring slot) and the next, bob's
+    /// Zether Schnorr signature, regular and state apart (`poolGasRow`).
+    function test_sdkGas_aspRoot() public {
+        _gasRow("zether_mtxPoolSetAspRoot_fresh_first", bytes32(uint256(0x11)));
+        _gasRow("zether_mtxPoolSetAspRoot_fresh_next", bytes32(uint256(0x12)));
+    }
+
+    function _gasRow(string memory key, bytes32 root) internal {
+        (, uint64 seq) = IZetherPool(atok).poolAspRoots();
+        IUARegistry.UASig memory a = _sig(bob.x, root, seq + 1, VUB);
+        IZetherPool(atok).mtxPoolSetAspRoot(root, seq + 1, VUB, a);
+        poolGasRow(key, abi.encodeCall(IZetherPool.mtxPoolSetAspRoot, (root, seq + 1, VUB, a)));
     }
 
     function test_gasPin() public {

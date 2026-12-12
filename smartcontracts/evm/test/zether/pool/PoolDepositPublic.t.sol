@@ -14,6 +14,7 @@ import {WrappedToken} from "../../../src/metatx/WrappedToken.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {PoseidonBls} from "../../../src/zether/pool/PoseidonBls.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
@@ -195,6 +196,31 @@ contract PoolDepositPublicTest is PoolFixture {
             vm.parseJsonBytes32(n, ".leaves[0].leaf")
         );
         assertEq(vm.parseJsonBytes32(n, ".leaves[0].right"), RIGHT);
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's public-deposit rows): regular and state apart (`poolGasRow`), the native
+    /// depositor's signature: kind 2 `CUSTOM` `ALL`, the token's first deposit (the note tree's first insert) and the next;
+    /// kind 10 with `CREATOR` and `CHAIN_DERIVED` (the association insert), first and next.
+    function test_sdkGas_depositPublic() public {
+        address t = _plain();
+        _gasRow("zether_mtxPoolDepositPublic_fresh_all_first", t, D2);
+        _gasRow("zether_mtxPoolDepositPublic_fresh_all", t, D2);
+        t = _token(10, 3, uint256(1) << 40, 0);
+        _units(t, 10, dAddr, 10_000 * SCALE);
+        _gasRow("zether_mtxPoolDepositPublic_fresh_chain_derived_first", t, D1);
+        _gasRow("zether_mtxPoolDepositPublic_fresh_chain_derived", t, D1);
+    }
+
+    function _gasRow(string memory key, address t, uint64 d) internal {
+        Call memory c = _call(t, d);
+        _send(t, c);
+        poolGasRow(
+            key,
+            abi.encodeCall(
+                IZetherPool.mtxPoolDepositPublic,
+                (c.depositor, c.denomination, c.rightPair, c.salt, c.nonce, c.delivery, c.validUntilBlock, c.auth)
+            )
+        );
     }
 
     function test_acceptedDeposit() public {

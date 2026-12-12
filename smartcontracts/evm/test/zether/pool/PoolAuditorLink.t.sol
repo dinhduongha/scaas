@@ -5,6 +5,7 @@ import {Vm} from "forge-std/Vm.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 import {PoolLinkBase} from "./harness/PoolLinkFixture.t.sol";
 
@@ -124,6 +125,17 @@ contract PoolAuditorLinkTest is PoolLinkBase {
     }
 
     /// Row 0's whole call, measured (new pin).
+    /// zether-pool L2 Task 32 (ZAP-0080's auditor-link row): the `PUBLIC` withdraw with the link (row 0, `circuitId` 1),
+    /// regular and state apart (`poolGasRow`).
+    function test_sdkGas_withdrawLinked() public {
+        LRow memory r = _lrow(0);
+        _send(r);
+        poolGasRow(
+            "zether_mtxPoolWithdraw_fresh_link_public",
+            abi.encodeCall(IZetherPool.mtxPoolWithdraw, (r.w, r.delivery, r.link, r.proof))
+        );
+    }
+
     function test_gasPin() public {
         LRow memory r = _lrow(0);
         _send(r);

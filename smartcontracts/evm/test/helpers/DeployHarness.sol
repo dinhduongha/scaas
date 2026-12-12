@@ -37,6 +37,10 @@ contract DeployHarness is DeployBase {
         return poolSet == address(0) ? super._poolVerifierSet() : poolSet;
     }
 
+    function poolGasFitRows() external pure returns (string[] memory) {
+        return _poolGasFitRows();
+    }
+
     function poolReleaseKeyDigests() external pure returns (bytes memory) {
         return POOL_RELEASE_KEY_DIGESTS;
     }

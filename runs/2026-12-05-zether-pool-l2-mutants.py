@@ -716,6 +716,21 @@ TASKS = {
             "next call did not revert",
         ),
     ],
+    # Task 32: the pool's SDK gas rows (the relayed exclusion's mutant waits for its row, not measured in this round)
+    "32": [
+        (
+            "gas-row-calldata-unsubtracted",
+            [("smartcontracts/evm/test/gas/SdkGasConfZetherPool.sol", "    regular = g.gasTotalUsed - 15_000 - c;", "    regular = g.gasTotalUsed - 15_000;")],
+            forge("test/zether/pool/PoolRagequit.t.sol", "test_sdkGas_ragequit"),
+            "zether_mtxPoolRagequit_fresh_public_regular",
+        ),
+        (
+            "gas-row-state-dropped",
+            [("smartcontracts/evm/test/gas/SdkGasConfZetherPool.sol", "    state = uint256(int256(g.gasStateUsed));", "    state = 0;")],
+            forge("test/zether/pool/PoolAsp.t.sol", "test_sdkGas_aspRoot"),
+            "zether_mtxPoolSetAspRoot_fresh_first_state",
+        ),
+    ],
     "35": [
         (
             "fee-beneficiary-zether-check-restored",

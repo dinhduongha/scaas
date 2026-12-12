@@ -8,6 +8,7 @@ import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 import {PoolHiddenBase} from "./harness/PoolHiddenFixture.t.sol";
 
@@ -109,6 +110,26 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
         r = _hrow(4);
         r.link.pok.zV = addmod(r.link.pok.zV, 1, R);
         _expect(r, _sel(IZetherPool.BadOpeningPok.selector));
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's hidden-amount withdraw rows): regular and state apart (`poolGasRow`), each
+    /// from setUp's state: `ALL` (row 0, `circuitId` 8), COMPACT (row 1) and the auditor link (row 4, `circuitId` 9).
+    function test_sdkGas_withdrawHidden() public {
+        uint256 s = vm.snapshotState();
+        _gasRow("zether_mtxPoolWithdrawHidden_fresh_all", 0);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolWithdrawHidden_fresh_compact", 1);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolWithdrawHidden_fresh_link", 4);
+    }
+
+    function _gasRow(string memory key, uint256 i) internal {
+        HRow memory r = _hrow(i);
+        _send(r);
+        poolGasRow(
+            key,
+            abi.encodeCall(IZetherPool.mtxPoolWithdrawHidden, (r.w, r.credit, r.sigma, r.delivery, r.link, r.proof))
+        );
     }
 
     /// Row 0's whole call, measured (new pin).

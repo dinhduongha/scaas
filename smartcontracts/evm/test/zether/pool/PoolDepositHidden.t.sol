@@ -14,6 +14,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IConfidentialToken} from "../../../src/confidential/IConfidentialToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -234,6 +235,32 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         uint256 used = vm.lastCallGas().gasTotalUsed;
         emit log_named_uint("stale counter revert gas", used);
         assertLt(used, CHEAP, "no verify ran: not the signature's, not the transfer's, not the deposit's");
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's hidden-deposit rows): regular and state apart (`poolGasRow`), each from setUp's
+    /// state: the token's first deposit (BUNDLE, `ALL`; row 0), the steady one (row 1 after row 0 on the same token),
+    /// COMPACT's first (row 3) and kind 10's first with `CREATOR`, `CHAIN_DERIVED` and a delivery (row 4: the note and
+    /// association trees' first inserts and the first `deliveryCount`).
+    function test_sdkGas_depositHidden() public {
+        uint256 s = vm.snapshotState();
+        _gasRow("zether_mtxPoolDepositHidden_fresh_bundle_first", 0);
+        _gasRow("zether_mtxPoolDepositHidden_fresh_bundle", 1);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolDepositHidden_fresh_compact_first", 3);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolDepositHidden_fresh_creator_delivery_first", 4);
+    }
+
+    function _gasRow(string memory key, uint256 i) internal {
+        Row memory r = _row(i);
+        _send(r);
+        poolGasRow(
+            key,
+            abi.encodeCall(
+                IZetherPool.mtxPoolDepositHidden,
+                (r.m, r.transferProof, r.leaf, r.sigma, r.depositProof, r.delivery, r.vub, r.auth)
+            )
+        );
     }
 
     function test_gasPin() public {

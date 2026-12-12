@@ -1,0 +1,54 @@
+# zether-pool L2 Task 32: measured pool gas rows (ZAP-0048, ZAP-0080's table). UNAUDITED.
+# Foundry 1.9.0, evm_version amsterdam, isolate = true. Each row: the pool test's own scenario (test_sdkGas_* in
+# test/zether/pool/*.t.sol, proofs under Task 6's test keys on PoolVerifierTwin), pinned by poolGasRow
+# (test/gas/SdkGasConfZetherPool.sol) into test/vectors/sdk_gas/ZetherToken.json: regular = execution gas
+# (gasTotalUsed - 15,000 intrinsic - calldata gas), state = EIP-8037 state gas. A transaction adds 21,000 and its calldata.
+# Verdicts: clients/scaas-sdk/gas/gas8037_table.py's chain profiles (regular <= the profile's cap, regular + state <= its
+# block). Stop rule (ZAP-0048): regular within 1 M of 2^24 = STOP. None.
+row | regular | state | total | does not fit (chain profiles) | within 1 M of 2^24
+zether_createToken_fresh_pool | 1,903,196 | 3,390,480 | 5,293,676 | fits all | no
+zether_mtxPoolDepositHidden_fresh_bundle | 5,901,374 | 2,350,080 | 8,251,454 | fits all | no
+zether_mtxPoolDepositHidden_fresh_bundle_first | 5,911,454 | 5,581,440 | 11,492,894 | fits all | no
+zether_mtxPoolDepositHidden_fresh_compact_first | 5,793,902 | 5,791,050 | 11,584,952 | fits all | no
+zether_mtxPoolDepositHidden_fresh_creator_delivery_first | 8,682,234 | 11,762,640 | 20,444,874 | fits all | no
+zether_mtxPoolDepositPublic_fresh_all | 2,976,290 | 587,520 | 3,563,810 | fits all | no
+zether_mtxPoolDepositPublic_fresh_all_first | 2,986,370 | 4,112,640 | 7,099,010 | fits all | no
+zether_mtxPoolDepositPublic_fresh_chain_derived | 5,704,346 | 685,440 | 6,389,786 | fits all | no
+zether_mtxPoolDepositPublic_fresh_chain_derived_first | 5,724,506 | 7,344,000 | 13,068,506 | fits all | no
+zether_mtxPoolRagequit_fresh_creator | 628,067 | 195,840 | 823,907 | fits all | no
+zether_mtxPoolRagequit_fresh_hidden_source | 628,047 | 195,840 | 823,887 | fits all | no
+zether_mtxPoolRagequit_fresh_public | 628,047 | 195,840 | 823,887 | fits all | no
+zether_mtxPoolSetAspRoot_fresh_first | 105,310 | 195,840 | 301,150 | fits all | no
+zether_mtxPoolSetAspRoot_fresh_next | 105,310 | 97,920 | 203,230 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_all | 4,049,921 | 3,720,960 | 7,770,881 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_compact | 3,737,322 | 2,926,890 | 6,664,212 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_link | 4,093,010 | 3,797,460 | 7,890,470 | fits all | no
+zether_mtxPoolWithdraw_fresh_creator_delivery | 3,325,561 | 3,537,360 | 6,862,921 | fits all | no
+zether_mtxPoolWithdraw_fresh_link_public | 3,567,749 | 1,458,090 | 5,025,839 | fits all | no
+zether_mtxPoolWithdraw_fresh_public | 3,302,226 | 587,520 | 3,889,746 | fits all | no
+zether_mtxPoolWithdraw_fresh_zether_first_credit | 3,394,165 | 1,077,120 | 4,471,285 | fits all | no
+zether_poolExclude_direct | 4,983,032 | 0 | 4,983,032 | fits all | no
+
+# old (spec §10 estimate, tagged "estimate") -> new (measured, regular | state)
+hidden deposit ALL steady: estimate 7.52 M | 2.6 M -> bundle 5,901,374 | 2,350,080
+hidden deposit, token's first: estimate ~13.5 M total -> bundle_first 11,492,894 total
+largest deposit as the token's first (CHAIN_DERIVED, delivery): estimate ~22.56 M total (BUNDLE) -> creator_delivery_first 20,444,874 total (8,682,234 | 11,762,640)
+public deposit ALL: estimate ~2.9 M + sig | 0.49-0.59 M -> all 2,976,290 | 587,520 (first 4,112,640 state)
+public deposit CHAIN_DERIVED: estimate ~5.6 M + sig | ~0.6 M -> 5,704,346 | 685,440 (first 7,344,000 state)
+withdraw PUBLIC: estimate 3.26 M | 0.30 M -> 3,302,226 | 587,520
+withdraw auditor link: estimate +0.22 M | +0.69 M -> link_public 3,567,749 | 1,458,090
+withdraw CREATOR delivery: estimate ~3.36 M | ~3.07 M -> 3,325,561 | 3,537,360
+hidden withdraw ALL: estimate 3.61 M | 1.5-2.4 M -> 4,049,921 | 3,720,960
+ragequit: estimate ~0.7 M | ~0.2 M -> 628,047 | 195,840
+exclusion direct: estimate ~4.7 M | ~0 -> 4,983,032 | 0
+ASP root: estimate ~0.05 M + sig | ~0.1 M -> 105,310 | 195,840 (first)
+token creation with the property: not estimated -> 1,903,196 | 3,390,480
+
+# Not measured here (need new proof tables or fixtures; reported to the owner):
+# - the integrated maximum (circuitId 15: CREATOR, association, auditor link, delivery, BUNDLE, two columns): no fixture
+#   or generator table proves circuit 15; the pool's minimum block limit stays undetermined (ZAP-0048).
+# - a hidden credit to a pendC-only pending, the worst-case root scan (last ring slot), the BUNDLE + CHAIN_DERIVED +
+#   delivery deposit: no fixture state for them.
+# - the relayed mtxZetherPoolExclude on the real token (review R2-2): the GovernanceRouter stub rows stay as they are.
+# - reference/ rows: none yet (prepared.rs lists the pool entries UNMEASURED: the pool's nonce is no envelope lane, so the
+#   fresh / used split is the SDK entry point's call).

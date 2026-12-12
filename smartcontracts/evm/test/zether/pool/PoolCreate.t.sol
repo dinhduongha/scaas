@@ -6,6 +6,7 @@ import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {PoseidonBls} from "../../../src/zether/pool/PoseidonBls.sol";
@@ -204,6 +205,20 @@ contract PoolCreateTest is PoolFixture {
             IFactoryToken.ZetherPoolConfig memory z = IZetherPool(_check(i)).poolConfig();
             assertEq(abi.encode(z), abi.encode(_zp(DEFAULT)), "the defaults");
         }
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's creation row, the deploy's fit check): kind 2 `DEFAULT` over the set (the probe,
+    /// the four key digests, the sink, the empty roots), regular and state apart (`poolGasRow`).
+    function test_sdkGas_createWithPool() public {
+        uint64 v = _release(2, SET_OK);
+        bytes memory cd = abi.encodeCall(
+            factory.createToken,
+            (IOpenFactory.TokenKind.NORMAL_ZETHER, v, abi.encode(_pcfg(2, false, _zp(DEFAULT))), bytes32("gas"))
+        );
+        (bool ok, bytes memory ret) = address(factory).call(cd);
+        assertTrue(ok, "created");
+        poolGasRow("zether_createToken_fresh_pool", cd);
+        assertTrue(IZetherPool(abi.decode(ret, (address))).poolOn(), "the pool on");
     }
 
     function test_default_noVerifierSet_off() public {

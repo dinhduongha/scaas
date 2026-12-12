@@ -13,6 +13,7 @@ import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {PoseidonBls} from "../../../src/zether/pool/PoseidonBls.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -118,6 +119,16 @@ contract PoolExcludeTest is PoolExcludeBase {
         assertEq(roots[0], want, "the recomputed root");
         assertEq(w, 1);
         assertEq(e, 1);
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's exclusion row): `poolExclude` direct by the holder of bit 5 (label 0 of three),
+    /// regular and state apart (`poolGasRow`).
+    function test_sdkGas_exclude() public {
+        bytes32[32] memory s = _sib(xtok, 0);
+        (bytes32 label, bytes32 word) = (_labelOf(xtok, 0), _uid(xtok));
+        vm.prank(issuer);
+        IZetherPool(xtok).poolExclude(label, REF, s, word);
+        poolGasRow("zether_poolExclude_direct", abi.encodeCall(IZetherPool.poolExclude, (label, REF, s, word)));
     }
 
     function test_gasPin() public {

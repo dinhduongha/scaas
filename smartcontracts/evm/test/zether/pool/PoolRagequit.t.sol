@@ -11,6 +11,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -301,6 +302,28 @@ contract PoolRagequitTest is PoolRagequitBase {
         assertTrue(IZetherPool(r.t).poolDeposit(r.label).excluded);
         _send(r);
         _record(r.t, r.nullifier, V);
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's ragequit rows): regular and state apart (`poolGasRow`), each from setUp's
+    /// state: a public lineage (row 0, `circuitId` 16), a hidden source (row 2) and `CREATOR` (row 3, `circuitId` 17).
+    function test_sdkGas_ragequit() public {
+        uint256 s = vm.snapshotState();
+        _gasRow("zether_mtxPoolRagequit_fresh_public", 0);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolRagequit_fresh_hidden_source", 2);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolRagequit_fresh_creator", 3);
+    }
+
+    function _gasRow(string memory key, uint256 i) internal {
+        Rq memory r = _row(i);
+        _send(r);
+        poolGasRow(
+            key,
+            abi.encodeCall(
+                IZetherPool.mtxPoolRagequit, (r.label, r.leafIndex, r.amount, r.nullifier, r.vub, r.proof, r.auth)
+            )
+        );
     }
 
     function test_gasPin() public {

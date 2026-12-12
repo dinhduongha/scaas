@@ -424,4 +424,39 @@ contract ZetherDeployTest is Test {
         vm.expectRevert("gas row absent: missing (sdk_gas)");
         h.checkGasRowsFit(table, r);
     }
+
+    /// Task 32 Step 4: the deploy's fit rows over the measured table: the largest-entry row is the largest pool entry row
+    /// (regular + state) of `ZetherToken.json`, and every pool row fits 2^24 regular here (the deploy refuses otherwise).
+    function test_poolGasFitRowsAreTheLargest() public {
+        DeployHarness h = new DeployHarness();
+        string[] memory r = h.poolGasFitRows();
+        string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json"));
+        uint256 top = vm.parseJsonUint(j, string.concat(".", r[1]));
+        string[] memory keys = vm.parseJsonKeys(j, "$");
+        uint256 n;
+        for (uint256 i; i < keys.length; ++i) {
+            bytes memory k = bytes(keys[i]);
+            if (k.length < 14 || keccak256(_slice(k, 14)) != keccak256("zether_mtxPool")) continue;
+            if (_endsWith(k, "_regular") || _endsWith(k, "_state")) continue;
+            ++n;
+            assertLe(vm.parseJsonUint(j, string.concat(".", keys[i])), top, keys[i]);
+        }
+        assertGt(n, 10, "the pool rows");
+        h.checkGasRowsFit(j, r);
+    }
+
+    function _slice(bytes memory b, uint256 n) internal pure returns (bytes memory o) {
+        o = new bytes(n);
+        for (uint256 i; i < n; ++i) {
+            o[i] = b[i];
+        }
+    }
+
+    function _endsWith(bytes memory b, bytes memory s) internal pure returns (bool) {
+        if (b.length < s.length) return false;
+        for (uint256 i; i < s.length; ++i) {
+            if (b[b.length - s.length + i] != s[i]) return false;
+        }
+        return true;
+    }
 }

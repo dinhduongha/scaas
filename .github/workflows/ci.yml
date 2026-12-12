@@ -10,6 +10,7 @@
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
 #                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline
 #                  python3 -I script/sdk_gas.py self-test; SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}';
+#                  SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_';
 #                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned)
 #                  in clients/clientkeys npm ci --ignore-scripts (Node 26.13.1), forge build src test/helpers, then python3 script/pqz/e2e.py --self-test (offline)
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
@@ -431,6 +432,8 @@ jobs:
           python3 -I script/sdk_gas.py self-test
           rm -f cache/test-fixtures/sdk-gas-seen.log
           SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}'
+          # zether-pool L2 Task 32: the pool's rows, pinned by the pool tests' own scenarios (their test_sdkGas_ functions)
+          SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_'
           python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log
       - name: forge build (scaas-testnet profile)
         if: matrix.set == 'n2304-kmax4096'

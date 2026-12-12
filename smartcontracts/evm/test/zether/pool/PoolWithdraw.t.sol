@@ -12,6 +12,7 @@ import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -262,6 +263,24 @@ contract PoolWithdrawTest is PoolWithdrawBase {
         _expect(bad, _sel(IZetherPool.NotAField.selector));
         _send(r);
         _fund(NormalZetherToken(r.t), alice, 1);
+    }
+
+    /// zether-pool L2 Task 32 (ZAP-0080's withdraw rows): regular and state apart (`poolGasRow`), each from setUp's
+    /// state: the `PUBLIC` leg (row 0, `circuitId` 0), the `ZETHER` leg's first credit (row 1) and the `CREATOR` in-pool
+    /// transfer with a delivery (row 5, `circuitId` 4).
+    function test_sdkGas_withdraw() public {
+        uint256 s = vm.snapshotState();
+        _gasRow("zether_mtxPoolWithdraw_fresh_public", 0);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolWithdraw_fresh_zether_first_credit", 1);
+        vm.revertToState(s);
+        _gasRow("zether_mtxPoolWithdraw_fresh_creator_delivery", 5);
+    }
+
+    function _gasRow(string memory key, uint256 i) internal {
+        Row memory r = _row(i);
+        _send(r);
+        poolGasRow(key, abi.encodeCall(IZetherPool.mtxPoolWithdraw, (r.w, r.delivery, r.link, r.proof)));
     }
 
     function test_gasPin() public {

@@ -355,6 +355,51 @@
       "test/pqchat/PqChatSdkGas.t.sol",
       "PqChatSdkGasTest",
       "test_sdkGas_pqchat"
+    ],
+    [
+      "test/zether/pool/PoolDepositHidden.t.sol",
+      "PoolDepositHiddenTest",
+      "test_sdkGas_depositHidden"
+    ],
+    [
+      "test/zether/pool/PoolDepositPublic.t.sol",
+      "PoolDepositPublicTest",
+      "test_sdkGas_depositPublic"
+    ],
+    [
+      "test/zether/pool/PoolWithdraw.t.sol",
+      "PoolWithdrawTest",
+      "test_sdkGas_withdraw"
+    ],
+    [
+      "test/zether/pool/PoolAuditorLink.t.sol",
+      "PoolAuditorLinkTest",
+      "test_sdkGas_withdrawLinked"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawHidden.t.sol",
+      "PoolWithdrawHiddenTest",
+      "test_sdkGas_withdrawHidden"
+    ],
+    [
+      "test/zether/pool/PoolRagequit.t.sol",
+      "PoolRagequitTest",
+      "test_sdkGas_ragequit"
+    ],
+    [
+      "test/zether/pool/PoolExclude.t.sol",
+      "PoolExcludeTest",
+      "test_sdkGas_exclude"
+    ],
+    [
+      "test/zether/pool/PoolAsp.t.sol",
+      "PoolAspTest",
+      "test_sdkGas_aspRoot"
+    ],
+    [
+      "test/zether/pool/PoolCreate.t.sol",
+      "PoolCreateTest",
+      "test_sdkGas_createWithPool"
     ]
   ],
   "base": [
