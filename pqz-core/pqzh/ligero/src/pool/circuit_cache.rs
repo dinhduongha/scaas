@@ -98,6 +98,13 @@ pub fn init(ell: usize) -> Result<usize, CircuitCacheError> {
 
 /// file: the shapes from the bytes of [`serialise`] (the set's generator output), after their digest, length and
 /// `ell`; the resident bytes. Other providers: [`CircuitCacheError::Mode`]
+#[cfg_attr(
+    all(feature = "circuit-cache-file", not(feature = "test-hooks")),
+    doc = "A production file-mode build exports no load against a caller's pin (re-review X-6):",
+    doc = "```compile_fail,E0425",
+    doc = "let _ = pqzh_ligero::pool::circuit_cache::load_pinned;",
+    doc = "```"
+)]
 pub fn load(bytes: &[u8], ell: usize) -> Result<usize, CircuitCacheError> {
     provider::load(bytes, ell)
 }
@@ -470,7 +477,11 @@ mod provider {
         held::shape(i, j, ell)
     }
     pub fn init(ell: usize) -> Result<usize, CircuitCacheError> {
-        held::once(ell, || build_all(ell))
+        held::once(ell, || {
+            let all = build_all(ell)?;
+            super::super::rel::rows_record_all(&all, ell);
+            Ok(all)
+        })
     }
     pub fn load(_bytes: &[u8], _ell: usize) -> Result<usize, CircuitCacheError> {
         Err(CircuitCacheError::Mode)
@@ -587,6 +598,13 @@ mod provider {
 
 /// file: [`load`] against a caller's pin: tests only, while no set pins its file (final review A-3: a caller's pin is
 /// no pin, so no production build exports it)
+#[cfg_attr(
+    all(feature = "circuit-cache-file", feature = "test-hooks"),
+    doc = "With `test-hooks` it is nameable (the positive control of the `compile_fail` test without it):",
+    doc = "```no_run",
+    doc = "let _ = pqzh_ligero::pool::circuit_cache::load_pinned;",
+    doc = "```"
+)]
 #[cfg(all(feature = "circuit-cache-file", feature = "test-hooks"))]
 pub fn load_pinned(bytes: &[u8], ell: usize, pin: &[u8; 32]) -> Result<usize, CircuitCacheError> {
     provider::load_pinned(bytes, ell, pin)

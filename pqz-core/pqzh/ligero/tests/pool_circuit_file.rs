@@ -71,4 +71,15 @@ fn refused_files_wrap_nothing_and_leave_no_form() {
     let k = all[0][0].as_ref().expect("the first variant");
     assert_eq!((k.m, k.virt.len(), k.lin.len()), (3, 2, 1));
     assert_eq!(interned().0, n0 + 1, "an accepted file's form is kept");
+    // a row count whose low 32 bits are a valid count and whose high word is not 0 (re-review X-6): refused where a
+    // `usize` has 32 bits (wasm32; a truncating conversion would read 3 rows), its own count where it has 64
+    let wide = deserialise(&file(&form, 1 << 32 | 3, 2, Some(0)), ELL);
+    if usize::BITS == 32 {
+        assert_eq!(wide.err(), bad, "a row count above usize");
+    } else {
+        let m = wide.expect("a valid file at 64 bits")[0][0]
+            .as_ref()
+            .map(|k| k.m);
+        assert_eq!(m.map(|m| m as u64), Some(1 << 32 | 3));
+    }
 }

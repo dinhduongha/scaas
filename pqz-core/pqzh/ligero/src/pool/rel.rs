@@ -1371,6 +1371,19 @@ fn rows_record(slot: &AtomicU64, ell: usize, rows: usize) {
     slot.store((ell as u64) << 32 | rows as u64, Ordering::Relaxed);
 }
 
+/// preload (re-review X-2): the row counts of every shape [`circuit_cache::build_all`] built, `all`'s order (OP_TAGS, then
+/// MDS and P2), so the length bound holds before the first verify of each variant; the verifier's own builds, nothing
+/// read from a file
+pub(crate) fn rows_record_all(all: &[[Option<CachedCircuit>; 2]], ell: usize) {
+    for (row, pair) in ROWS.iter().zip(all) {
+        for (slot, k) in row.iter().zip(pair) {
+            if let Some(k) = k {
+                rows_record(slot, ell, k.m);
+            }
+        }
+    }
+}
+
 /// the row count of the variant `(n, f)` over `m` at `ell` (Q4): the recorded one, else its zero statement's circuit
 /// built once and recorded. The flags are normalised first (letters `n` does not vary on ignored, as `op_tag` and
 /// `stmt_len`; L0+L1 review cx R-10)
@@ -1393,8 +1406,10 @@ pub fn rows(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<usize> {
 /// is refused before any build or cache lookup; a verify builds its circuit once. `Err` is a [`Fault`], never an
 /// invalid proof: a verifier buffer not reserved (group 3: the combination's buffers fallible, the build behind
 /// [`BUILD_RESERVE`]'s precheck), or a cached circuit the provider could not give or not the statement's. Only a
-/// provider not initialised yet ([`CircuitCacheError::NotBuilt`], which pqz-ffi refuses itself) and `circuit-cache-off`
-/// take the per-call build.
+/// provider not initialised, or whose init / load failed ([`CircuitCacheError::NotBuilt`]), and `circuit-cache-off`
+/// take the per-call build: the reference verifier, the same verdict at another cost. The guarantee of no verdict
+/// before the cached circuits is `pqz_ffi::pool::verify`'s, which refuses while its provider is not ready (re-review
+/// X-1); a direct caller of this function has none.
 pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool, Fault> {
     try_verify_with(op, stmt, proof, p, true)
 }
