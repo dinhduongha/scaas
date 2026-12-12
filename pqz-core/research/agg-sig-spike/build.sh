@@ -14,6 +14,7 @@ set -eu
 X=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$X/../../.." && pwd)
 LAB=18b6814bc81ebcdf1c6b7e033fe648d35005937d
+AERIE=49b6c212c209286c536196f53618823ffdf0e899
 SIMDE=71fd833d9666141edcd1d3c109a80e228303d8d7 # tag v0.8.2
 L=$X/lazer
 D=$X/deps
@@ -41,6 +42,17 @@ if [ ! -d "$D/simde" ]; then
 fi
 [ "$(git -C "$D/simde" rev-parse HEAD)" = "$SIMDE" ] || {
     echo "simde is not at $SIMDE" >&2
+    exit 1
+}
+# Aerie (github.com/a16z/aerie, MIT or Apache-2.0; research release): aerie_run.py, aerie_opcount.py, aerie-xcheck/
+if [ ! -d "$D/aerie" ]; then
+    say "fetch aerie $AERIE"
+    git init -q "$D/aerie"
+    git -C "$D/aerie" fetch -q --depth 1 https://github.com/a16z/aerie.git "$AERIE"
+    git -C "$D/aerie" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$D/aerie" rev-parse HEAD)" = "$AERIE" ] || {
+    echo "aerie is not at $AERIE" >&2
     exit 1
 }
 if [ ! -f "$D/root/usr/include/mpfr.h" ]; then
@@ -71,6 +83,12 @@ make lazer.h liblazer.so CPPFLAGS="$INC" \
     >"$X/out-lazer.log" 2>&1
 # AGG_TIMING=<depth> builds LaBRADOR's own phase timing in (TIMING, CPU time); the timed runs use the plain build.
 TFLAGS=${AGG_TIMING:+-DTIMING -DTIMING_DEPTH=$AGG_TIMING}
+say "portable-lib/liblabrador38.so (SIMDe's portable C, x86-64 baseline; select it with LD_LIBRARY_PATH)"
+rm -f liblabrador38.so
+make liblabrador38.so LABRADOR_CFLAGS="$TFLAGS -std=gnu2x -w -fmax-errors=1 -flto=auto -fwrapv -ffast-math -march=x86-64 \
+    -O3 -DNDEBUG -fvisibility=hidden -DSIMDE_NO_NATIVE -I$X/portable-inc -I$D/simde -include $X/avx512shim.h" \
+    >"$X/out-labrador-portable.log" 2>&1
+mkdir -p "$X/portable-lib" && mv liblabrador38.so "$X/portable-lib/"
 say "liblabrador38.so (AVX-512 through SIMDe) ${TFLAGS}"
 rm -f liblabrador38.so
 make liblabrador38.so LABRADOR_CFLAGS="$TFLAGS -std=gnu2x -w -fmax-errors=1 -flto=auto -fwrapv -ffast-math -march=native \

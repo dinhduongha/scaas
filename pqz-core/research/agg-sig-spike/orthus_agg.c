@@ -22,7 +22,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef __wasi__
 #include <sys/resource.h>
+#endif
 #include <time.h>
 
 #define LENVEC 4
@@ -319,13 +321,17 @@ int main(int argc, char **argv) {
         free(i3);
     }
 
+    double max_rss_mib = 0; /* not available on wasm32-wasi */
+#ifndef __wasi__
     struct rusage ru;
     getrusage(RUSAGE_SELF, &ru);
+    max_rss_mib = ru.ru_maxrss / 1024.0;
+#endif
     printf("RESULT {\"impl\": \"orthus\", \"mode\": \"%s\", \"falcon\": 512, \"n\": %zu, \"verify_ok\": %s, "
            "\"tampered_target_rejected\": %s, \"falcon_verify_raw_checked\": %zu, \"t_keys_sign_s\": %.3f, "
            "\"t_preprocess_s\": %.3f, \"t_prove_s\": %.3f, \"t_verify_preprocess_s\": %.3f, "
            "\"t_verify_s\": %.3f, \"proof_kib_estimate\": %.2f, \"max_rss_mib\": %.1f}\n",
            REAL ? "real" : "fixed", SIGS, vfy ? "true" : "false", vfy_bad == -1 ? "null" : (vfy_bad ? "false" : "true"),
-           checked, t_keys_sign, t_pre, t_prove, t_pre2, t_vfy, ((double)pibits) / 8192, ru.ru_maxrss / 1024.0);
+           checked, t_keys_sign, t_pre, t_prove, t_pre2, t_vfy, ((double)pibits) / 8192, max_rss_mib);
     return vfy ? 0 : 1;
 }

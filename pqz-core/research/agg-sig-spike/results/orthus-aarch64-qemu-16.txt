@@ -1,0 +1,1 @@
+RESULT {"impl": "orthus", "mode": "real", "falcon": 512, "n": 16, "verify_ok": true, "tampered_target_rejected": true, "falcon_verify_raw_checked": 16, "t_keys_sign_s": 0.515, "t_preprocess_s": 0.120, "t_prove_s": 143.863, "t_verify_preprocess_s": 0.114, "t_verify_s": 71.623, "proof_kib_estimate": 110.62, "max_rss_mib": 299.7}

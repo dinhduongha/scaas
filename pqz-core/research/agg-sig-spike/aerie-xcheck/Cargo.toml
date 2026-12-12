@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Cross-platform functional check of Aerie (github.com/a16z/aerie, cloned by build.sh into deps/aerie): prove and
+# verify one Falcon-512 aggregate of N honest FN-DSA signatures, single-threaded, on x86-64, aarch64 (qemu) or
+# wasm32-wasip1 (node). Research only; not part of any build of the product.
+[package]
+name = "aerie-xcheck"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "LicenseRef-Vegan-Community-1.0"
+
+[workspace]
+
+[dependencies]
+aerie = { path = "../deps/aerie/crates/aerie", default-features = false, features = ["prover"] }
+aerie-falcon-witness = { path = "../deps/aerie/crates/aerie-falcon-witness", features = ["honest-vectors"] }
+
+[profile.release]
+debug = false

@@ -3,3 +3,7 @@
 /out/
 /orthus_agg
 /orthus_agg_portable
+/portable-lib/
+/orthus_agg.aarch64
+/orthus_agg.wasm32
+/aerie-xcheck/target/

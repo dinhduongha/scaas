@@ -183,11 +183,20 @@ static inline simde__m128i shim_aeskeygenassist(simde__m128i a, int rcon) {
     memcpy(&a, r, 16);
     return a;
 }
-#if defined(SIMDE_NO_NATIVE)
+#if !defined(SIMDE_X86_AES_NATIVE) /* portable x86-64, AArch64, wasm32 */
 #undef _mm_aeskeygenassist_si128
 #define _mm_aeskeygenassist_si128(a, imm) shim_aeskeygenassist((a), (imm))
+#endif
+#if !defined(__POPCNT__)
 #define _popcnt32(x) __builtin_popcount((unsigned)(x)) /* from x86intrin.h in the native build */
 #define _popcnt64(x) __builtin_popcountll((unsigned long long)(x))
+#endif
+
+/* clang on a non-x86 target (SIMDe's NEON / SIMD128 back-ends) insists on a constant shift immediate; LaBRADOR's polz.c
+ * shifts by a variable. The count-register form has the same semantics (a count above 15 gives zero). */
+#if defined(__clang__) && !defined(__x86_64__)
+#undef _mm512_srli_epi16
+#define _mm512_srli_epi16(a, imm) simde_mm512_srl_epi16((a), simde_mm_set_epi64x(0, (int64_t)(imm)))
 #endif
 
 /* mask-register conversions: plain integers here */

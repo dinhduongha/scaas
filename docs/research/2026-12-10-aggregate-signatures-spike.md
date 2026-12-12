@@ -34,6 +34,8 @@ measurements. Status: **research**. Nothing is decided or planned, and the owner
   portable build without AVX2 or AES-NI runs at about 1.7× the AVX2 build's verify time. Its verify is still seconds;
   under the PQZ rule or an op-count rule it pays only in the thousands of signatures with a native-speed verifier
   [hypothetical]. Recommendation: keep it as research, build no op now.
+- **Follow-up, 2026-12-12 (§9).** Aerie, a newer lattice aggregator, verifies in milliseconds and breaks even at
+  N ≈ 130 under the PQZ rule. That changes the price verdict above, not the decision.
 
 ## 1. What LaZer's demo proves, and what a real Falcon aggregate needs (question 1)
 
@@ -478,6 +480,16 @@ Limits of this count:
   3. Does the 9× hold at N = 1,000–10,000 natively? Only a native AVX-512 run or the paper's tables (PDF refused)
      would say [unverified].
   4. The LaZer path's completeness failures (§2) remain unexplained.
+
+## 9. Follow-up (2026-12-12): other candidates and the levers
+
+The owner kept question 1 open and asked for two more branches: other lattice proof systems (Akita, Aerie,
+LatticeFold+) and the levers on the LaZer / Orthus path. They are in
+[2026-12-12-lattice-aggregation-candidates.md](2026-12-12-lattice-aggregation-candidates.md).
+
+In short: Aerie verifies a Falcon-512 aggregate in milliseconds, not seconds. It breaks even with single
+precompile verifies at about N ≈ 130 under the PQZ rule, which supersedes §8.5's verdict on price. Its framing
+(FN-DSA, not round-3) and its research status are the blockers.
 
 ## Sources
 
