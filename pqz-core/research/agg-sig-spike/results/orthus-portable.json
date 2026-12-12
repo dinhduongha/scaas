@@ -1,0 +1,114 @@
+[
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 16,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 16,
+  "t_keys_sign_s": 0.09,
+  "t_preprocess_s": 0.005,
+  "t_prove_s": 10.085,
+  "t_verify_preprocess_s": 0.005,
+  "t_verify_s": 6.917,
+  "proof_kib_estimate": 110.62,
+  "max_rss_mib": 289.5,
+  "load_before": [
+   5.8,
+   9.81,
+   10.15
+  ],
+  "load_after": [
+   5.68,
+   9.53,
+   10.05
+  ],
+  "wall_s": 23.6,
+  "exe": "orthus_agg"
+ },
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 16,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 16,
+  "t_keys_sign_s": 0.091,
+  "t_preprocess_s": 0.009,
+  "t_prove_s": 18.239,
+  "t_verify_preprocess_s": 0.012,
+  "t_verify_s": 11.089,
+  "proof_kib_estimate": 110.62,
+  "max_rss_mib": 290.1,
+  "load_before": [
+   5.68,
+   9.53,
+   10.05
+  ],
+  "load_after": [
+   4.18,
+   8.61,
+   9.71
+  ],
+  "wall_s": 40.7,
+  "exe": "orthus_agg_portable"
+ },
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 64,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 64,
+  "t_keys_sign_s": 0.396,
+  "t_preprocess_s": 0.01,
+  "t_prove_s": 10.384,
+  "t_verify_preprocess_s": 0.01,
+  "t_verify_s": 6.621,
+  "proof_kib_estimate": 110.62,
+  "max_rss_mib": 303.5,
+  "load_before": [
+   4.18,
+   8.61,
+   9.71
+  ],
+  "load_after": [
+   4.78,
+   8.47,
+   9.64
+  ],
+  "wall_s": 24.1,
+  "exe": "orthus_agg"
+ },
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 64,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 64,
+  "t_keys_sign_s": 0.526,
+  "t_preprocess_s": 0.02,
+  "t_prove_s": 19.083,
+  "t_verify_preprocess_s": 0.018,
+  "t_verify_s": 11.315,
+  "proof_kib_estimate": 110.62,
+  "max_rss_mib": 304.1,
+  "load_before": [
+   4.78,
+   8.47,
+   9.64
+  ],
+  "load_after": [
+   4.94,
+   7.95,
+   9.41
+  ],
+  "wall_s": 42.7,
+  "exe": "orthus_agg_portable"
+ }
+]

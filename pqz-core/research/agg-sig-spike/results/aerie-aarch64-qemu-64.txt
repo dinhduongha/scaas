@@ -1,0 +1,2 @@
+[capped] slot acquired
+RESULT {"impl": "aerie", "arch": "aarch64", "n": 64, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 3.016, "t_setup_s": 0.388, "t_prove_s": 1.761, "t_verify_s": 0.1545, "proof_bytes": 63321}

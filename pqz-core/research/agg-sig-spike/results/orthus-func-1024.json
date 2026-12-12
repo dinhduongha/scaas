@@ -1,0 +1,34 @@
+[
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 1024,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 1024,
+  "t_keys_sign_s": 6.002,
+  "t_preprocess_s": 0.083,
+  "t_prove_s": 15.74,
+  "t_verify_preprocess_s": 0.079,
+  "t_verify_s": 8.27,
+  "proof_kib_estimate": 112.65,
+  "max_rss_mib": 489.4,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "avx2-simde",
+  "exe": "orthus_agg",
+  "load_before": [
+   2.43,
+   4.17,
+   4.45
+  ],
+  "load_after": [
+   2.44,
+   3.96,
+   4.37
+  ],
+  "wall_s": 38.9
+ }
+]

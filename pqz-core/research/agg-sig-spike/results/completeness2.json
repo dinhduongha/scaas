@@ -1,0 +1,486 @@
+[
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 7,
+  "t_keygen_s": 2.8001225819843967,
+  "t_sign_s": 0.24774139399414707,
+  "t_falcon_check_s": 0.17752250799276226,
+  "half_bound_fail": 0,
+  "max_normsq": 32516643,
+  "beta2": 34034726,
+  "t_prove_s": 21.947145788000853,
+  "t_verify_statement_s": 0.29389465100030066,
+  "t_verify_params_s": 0.0011054040005546995,
+  "t_verify_labrador_s": 10.51079079900046,
+  "t_verify_s": 10.80579592399954,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.5625,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "avx2-simde",
+  "exe": "agg_bench.py",
+  "load_before": [
+   3.99,
+   5.35,
+   4.87
+  ],
+  "load_after": [
+   3.8,
+   5.09,
+   4.81
+  ],
+  "wall_s": 48.1
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 8,
+  "t_keygen_s": 2.776933529999951,
+  "t_sign_s": 0.24556731698248768,
+  "t_falcon_check_s": 0.17604328699599137,
+  "half_bound_fail": 0,
+  "max_normsq": 31849766,
+  "beta2": 34034726,
+  "t_prove_s": 22.05864527599988,
+  "t_verify_statement_s": 0.2978014969994547,
+  "t_verify_params_s": 0.001131963999796426,
+  "t_verify_labrador_s": 10.461278942999343,
+  "t_verify_s": 10.760217182998531,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.66796875,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "avx2-simde",
+  "exe": "agg_bench.py",
+  "load_before": [
+   3.8,
+   5.09,
+   4.81
+  ],
+  "load_after": [
+   4.5,
+   5.06,
+   4.81
+  ],
+  "wall_s": 48.0
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 9,
+  "t_keygen_s": 2.7491116659748513,
+  "t_sign_s": 0.23447105301784177,
+  "t_falcon_check_s": 0.16201446401464636,
+  "half_bound_fail": 1,
+  "max_normsq": 31848846,
+  "beta2": 34034726,
+  "t_prove_s": 22.046806872998786,
+  "t_verify_statement_s": 0.3267284089997702,
+  "t_verify_params_s": 0.001120462000471889,
+  "t_verify_labrador_s": 10.863423852999404,
+  "t_verify_s": 11.191275950001,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.5,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "avx2-simde",
+  "exe": "agg_bench.py",
+  "load_before": [
+   4.5,
+   5.06,
+   4.81
+  ],
+  "load_after": [
+   4.72,
+   5.03,
+   4.81
+  ],
+  "wall_s": 48.4
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 10,
+  "t_keygen_s": 2.859193274027348,
+  "t_sign_s": 0.2504006769959233,
+  "t_falcon_check_s": 0.1780308410161524,
+  "half_bound_fail": 0,
+  "max_normsq": 31379330,
+  "beta2": 34034726,
+  "t_prove_s": 22.022368223999365,
+  "t_verify_statement_s": 0.3100366740000027,
+  "t_verify_params_s": 0.0011247299989918247,
+  "t_verify_labrador_s": 10.532781968000563,
+  "t_verify_s": 10.843948691999685,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.59765625,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "avx2-simde",
+  "exe": "agg_bench.py",
+  "load_before": [
+   4.72,
+   5.03,
+   4.81
+  ],
+  "load_after": [
+   4.22,
+   4.87,
+   4.77
+  ],
+  "wall_s": 48.3
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 11,
+  "t_keygen_s": 3.0002368049845245,
+  "t_sign_s": 0.2707783580353862,
+  "t_falcon_check_s": 0.20428817902757146,
+  "half_bound_fail": 0,
+  "max_normsq": 31832918,
+  "beta2": 34034726,
+  "t_prove_s": 22.157727890000388,
+  "t_verify_statement_s": 0.31176774900086457,
+  "t_verify_params_s": 0.001505076999819721,
+  "t_verify_labrador_s": 10.585116300999289,
+  "t_verify_s": 10.898411619000399,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.73828125,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "avx2-simde",
+  "exe": "agg_bench.py",
+  "load_before": [
+   4.22,
+   4.87,
+   4.77
+  ],
+  "load_after": [
+   4.12,
+   4.77,
+   4.74
+  ],
+  "wall_s": 48.8
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 12,
+  "t_keygen_s": 2.84969479999927,
+  "t_sign_s": 0.2561123460309318,
+  "t_falcon_check_s": 0.18873076601266803,
+  "half_bound_fail": 2,
+  "max_normsq": 32464307,
+  "beta2": 34034726,
+  "t_prove_s": 22.451638160000584,
+  "t_verify_statement_s": 0.4712428809998528,
+  "t_verify_params_s": 0.0015152169999055332,
+  "t_verify_labrador_s": 14.794160728999486,
+  "t_verify_s": 15.26692557899878,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.69921875,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "avx2-simde",
+  "exe": "agg_bench.py",
+  "load_before": [
+   4.12,
+   4.77,
+   4.74
+  ],
+  "load_after": [
+   6.98,
+   5.37,
+   4.94
+  ],
+  "wall_s": 53.2
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 7,
+  "t_keygen_s": 2.752227197981483,
+  "t_sign_s": 0.24166654198597826,
+  "t_falcon_check_s": 0.16897622501164733,
+  "half_bound_fail": 0,
+  "max_normsq": 31801184,
+  "beta2": 34034726,
+  "t_prove_s": 42.408097030000135,
+  "t_verify_statement_s": 0.32435817800069344,
+  "t_verify_params_s": 0.0012541239993879572,
+  "t_verify_labrador_s": 18.854299642000115,
+  "t_verify_s": 19.179918293999435,
+  "verify_ok": false,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.91015625,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "portable",
+  "exe": "agg_bench.py",
+  "load_before": [
+   6.98,
+   5.37,
+   4.94
+  ],
+  "load_after": [
+   4.11,
+   4.82,
+   4.78
+  ],
+  "wall_s": 85.4
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 8,
+  "t_keygen_s": 2.845659058975798,
+  "t_sign_s": 0.2505706550036848,
+  "t_falcon_check_s": 0.18078151401641662,
+  "half_bound_fail": 0,
+  "max_normsq": 32069740,
+  "beta2": 34034726,
+  "t_prove_s": 44.015301306000765,
+  "t_verify_statement_s": 0.33137777899901266,
+  "t_verify_params_s": 0.001192016999993939,
+  "t_verify_labrador_s": 18.91003239100064,
+  "t_verify_s": 19.242607185999077,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.60546875,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "portable",
+  "exe": "agg_bench.py",
+  "load_before": [
+   4.11,
+   4.82,
+   4.78
+  ],
+  "load_after": [
+   3.38,
+   4.39,
+   4.63
+  ],
+  "wall_s": 87.2
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 9,
+  "t_keygen_s": 2.7719829919933545,
+  "t_sign_s": 0.24327823598468967,
+  "t_falcon_check_s": 0.17245536800510308,
+  "half_bound_fail": 2,
+  "max_normsq": 32370063,
+  "beta2": 34034726,
+  "t_prove_s": 43.08130456099934,
+  "t_verify_statement_s": 0.4067411899995932,
+  "t_verify_params_s": 0.0012812350014428375,
+  "t_verify_labrador_s": 19.1982990409997,
+  "t_verify_s": 19.606328398000187,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.46875,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "portable",
+  "exe": "agg_bench.py",
+  "load_before": [
+   3.38,
+   4.39,
+   4.63
+  ],
+  "load_after": [
+   3.13,
+   4.07,
+   4.49
+  ],
+  "wall_s": 86.6
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 10,
+  "t_keygen_s": 2.767129398003817,
+  "t_sign_s": 0.24605367004187428,
+  "t_falcon_check_s": 0.17369764302020485,
+  "half_bound_fail": 0,
+  "max_normsq": 32090866,
+  "beta2": 34034726,
+  "t_prove_s": 45.473029488000975,
+  "t_verify_statement_s": 0.3839994289992319,
+  "t_verify_params_s": 0.0012432929997885367,
+  "t_verify_labrador_s": 21.26976078500047,
+  "t_verify_s": 21.655008968000402,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.69921875,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "portable",
+  "exe": "agg_bench.py",
+  "load_before": [
+   3.13,
+   4.07,
+   4.49
+  ],
+  "load_after": [
+   4.62,
+   4.46,
+   4.6
+  ],
+  "wall_s": 92.0
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 11,
+  "t_keygen_s": 2.8844622620181326,
+  "t_sign_s": 0.2641193630097405,
+  "t_falcon_check_s": 0.19216293102363124,
+  "half_bound_fail": 0,
+  "max_normsq": 31635450,
+  "beta2": 34034726,
+  "t_prove_s": 45.000647584000035,
+  "t_verify_statement_s": 0.3607600770010322,
+  "t_verify_params_s": 0.0012123749984311871,
+  "t_verify_labrador_s": 20.46141595500012,
+  "t_verify_s": 20.823393345001023,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.84765625,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "portable",
+  "exe": "agg_bench.py",
+  "load_before": [
+   4.62,
+   4.46,
+   4.6
+  ],
+  "load_after": [
+   3.47,
+   4.11,
+   4.46
+  ],
+  "wall_s": 89.8
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 12,
+  "t_keygen_s": 2.738120165964574,
+  "t_sign_s": 0.23675482399812608,
+  "t_falcon_check_s": 0.16319326899429143,
+  "half_bound_fail": 0,
+  "max_normsq": 32495166,
+  "beta2": 34034726,
+  "t_prove_s": 42.73354627200024,
+  "t_verify_statement_s": 0.347050678999949,
+  "t_verify_params_s": 0.0012109330000384944,
+  "t_verify_labrador_s": 19.12082284400094,
+  "t_verify_s": 19.46908955500112,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.67578125,
+  "proof_kib_estimate": 106.54,
+  "errors": [
+   "ldr_tail_reduce(): the system check is not satisfied"
+  ],
+  "lib": "portable",
+  "exe": "agg_bench.py",
+  "load_before": [
+   3.47,
+   4.11,
+   4.46
+  ],
+  "load_after": [
+   2.89,
+   3.78,
+   4.31
+  ],
+  "wall_s": 85.7
+ },
+ {
+  "mode": "demo",
+  "falcon": 512,
+  "n": 1024,
+  "seed": 1,
+  "resampled": 3,
+  "t_keys_sign_statement_s": 1.677813698999671,
+  "t_prove_s": 86.03032133299894,
+  "t_verify_s": 30.522353877999194,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": false,
+  "max_rss_mib": 2639.33203125,
+  "proof_kib_estimate": 110.22,
+  "errors": [],
+  "lib": "portable",
+  "exe": "agg_bench.py",
+  "load_before": [
+   2.89,
+   3.78,
+   4.31
+  ],
+  "load_after": [
+   2.17,
+   3.22,
+   4.04
+  ],
+  "wall_s": 118.6
+ }
+]

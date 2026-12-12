@@ -1,0 +1,71 @@
+[
+ {
+  "records": 64,
+  "envelope_bytes": 63337,
+  "verify_calls": 4,
+  "verify_ir_all_calls": 239832365,
+  "callees_seen": [
+   "4",
+   "8"
+  ],
+  "returncode": 0,
+  "verify_ir": 59958091
+ },
+ {
+  "records": 128,
+  "envelope_bytes": 66239,
+  "verify_calls": 4,
+  "verify_ir_all_calls": 258015267,
+  "callees_seen": [
+   "4",
+   "8"
+  ],
+  "returncode": 0,
+  "verify_ir": 64503816
+ },
+ {
+  "records": 256,
+  "envelope_bytes": 73095,
+  "verify_calls": 4,
+  "verify_ir_all_calls": 313735378,
+  "callees_seen": [
+   "4",
+   "8"
+  ],
+  "returncode": 0,
+  "verify_ir": 78433844
+ },
+ {
+  "records": 512,
+  "envelope_bytes": 83653,
+  "verify_calls": 4,
+  "verify_ir_all_calls": 365582573,
+  "callees_seen": [
+   "4"
+  ],
+  "returncode": 0,
+  "verify_ir": 91395643
+ },
+ {
+  "records": 1024,
+  "envelope_bytes": 104253,
+  "verify_calls": 4,
+  "verify_ir_all_calls": 421379134,
+  "callees_seen": [
+   "4"
+  ],
+  "returncode": 0,
+  "verify_ir": 105344783
+ },
+ {
+  "records": 10000,
+  "envelope_bytes": 466389,
+  "verify_calls": 4,
+  "verify_ir_all_calls": 1355021559,
+  "callees_seen": [
+   "4"
+  ],
+  "returncode": 0,
+  "verify_ir": 338755389
+ }
+]
