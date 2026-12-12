@@ -30,19 +30,34 @@ ragequit by their signatures and hold no opening), and it says so before buildin
 UA (MuSig2, FROST, `bls12381-multi`) that receives: its payment KEM version is derived from the seed of the
 participant whose wallet builds it, so it carries none by default and is registered on the group's explicit choice
 after these terms are shown (ZAP-0054's wallet rule; controller call 87, review R5-X-3). Since withdraw authority is the spend
-secret alone (ruling 5), that member can also withdraw a self-deposit's note alone (Codex RR-8). **Custody attestation**
+secret alone (ruling 5), that member can also withdraw a self-deposit's note alone (Codex RR-8). **A group-key UA that
+deposits** (a SIGNING kind, so a public depositor; Codex L3L4 E-5) is the same case: the note's secrets come from the
+seed of the participant whose wallet builds the deposit, who alone holds its opening and alone can withdraw a
+self-deposit's note. Its participants have no member key on chain, so no custody attestation can name the builder:
+each participant's wallet shows these terms, and the builder's name as a statement of the proposal that is not
+verified, before it contributes to the group's signature (ZAP-0075). **Custody attestation**
 (Codex R2-3; controller call 42): a cosigner cannot infer the building member from `kemPkHash` or a public deposit's
 `rightPair`, so a proposal's member name is not evidence. The building member signs, off chain and as itself (as it
 signs `acceptMembership`, CTR-UA-0037: a native member the typed digest, a UA member `uaMessage(kind,
 PURPOSE_ZETHER_POOL, digest)`), `ZetherPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)` under
 the registry's portable domain: `role` 1 a deposit (`recordDigest` its signed digest, §5), 2 a payment KEM version
 (`recordDigest` the `UAPaymentKemRecord` digest, ZAP-0054), 3 a published payment request (`recordDigest` the
-`UAPaymentRequestRecord` digest, ZAP-0054). A cosigner's wallet approves the `msig` deposit, KEM record or published
+`UAPaymentRequestRecord` digest, ZAP-0054). **The member attests a record it built, never a digest it was handed**
+(Codex L3L4 E-2): the attesting call takes the record's named fields (the deposit's signed struct, the
+`UAPaymentKemRecord`, the `UAPaymentRequestRecord`), rebuilds `recordDigest` itself, shows the decoded record
+(ZAP-0075) and signs only when its own seed built what the record commits to: role 1, the deposit's `rightPair`
+rebuilt from this seed (the `ρ` of this rule for the owner the display names, own `a_0` or the `a_k` of the request it
+was built on); role 2, `kemPkHash` the hash of the key this seed's root gives for that version (ZAP-0054); role 3, the
+same-seed check below (`a_k` and the version's key from this seed). Any other record is refused (`Argument`, nothing
+signed). A cosigner's wallet approves the `msig` deposit, KEM record or published
 request only with an attestation that verifies under that member's registered key, names a member of that `msig`, and
 carries the exact digest it is asked to sign; the member it shows comes from the verified attestation, never from the
 proposal text. For a published request (role 3) it also refuses an attestation whose member is not the one that made
 the request's KEM version: the member named by the role-2 attestation this cosigner kept in its sealed store when it
-approved that version (ZAP-0078), never one handed with the request, since any member can sign a role-2 attestation
+approved that version (ZAP-0078), and only while that kept attestation's `recordDigest` is the digest of the record
+now registered for the version, rebuilt from the `kemPkHash` the registry holds (read under the decryption-read rule):
+two members can each propose a record for one version and one lands (write-once, `UAKemVersion`), so an approval kept
+for the proposal that lost is no evidence and counts as none kept (Codex L3L4 E-3); never one handed with the request, since any member can sign a role-2 attestation
 naming itself for any registered version; a cosigner that kept none for that version (one that joined later, or a
 restored device) shows "the version's member is not verified" and approves nothing by default (controller call 83,
 review R4-X-2). Another member's `a_k` under that version yields notes nobody opens and rebuilds, funds lost, not
@@ -54,7 +69,11 @@ transaction with the proposal naming member C while A attested: B shows A; an at
 one bound to another record digest, are refused; for role 3, one bound to another request record's digest, and A's
 attestation for a request under a version B made, are refused (review R3-X-2), and so is B's role-3 attestation for a
 request under A's version handed with B's own role-2 attestation for that version, the cosigner holding A's
-(review R4-X-2); a cosigner holding no role-2 attestation for the version shows its member as not verified. Field elements: `F_s(info) =
+(review R4-X-2); a cosigner holding no role-2 attestation for the version shows its member as not verified; A and B
+each proposing a record for one version, the cosigner having approved A's: with B's landed, A's role-3 attestation is
+refused and the member shown as not verified, with A's landed it is accepted (Codex L3L4 E-3); an attesting call over
+a deposit, a KEM record and a request another seed built, each refused with nothing signed, the own ones attested
+(E-2). Field elements: `F_s(info) =
 OS2IP(HKDF-SHA256(ikm = s, salt = ∅, info, L = 64)) mod r` (64 bytes as CTR-ZTH-0030, so the bias is negligible);
 on a result 0, `u32be(c)` is appended to `info`, `c` from 1 up, until it is non-zero; a vector at each. **Three
 branches per token** (owner 2026-12-02, the overview's ruling 14, option O4): `poolSeed` itself is the spend key's,
@@ -357,7 +376,7 @@ wallet rules:
 | Signature | Shown, besides the struct's named fields |
 |---|---|
 | hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, ZAP-0022); under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-0046's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053) |
-| public deposit | the denomination, the payee or "self", the same mode lines |
+| public deposit | the denomination, the payee or "self", the same mode lines; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-0053); on a group-key UA (`0x0110`–`0x0113`, `0x0121`), before any participant signs, ZAP-0053's custody terms: the note's secrets are the building participant's seed's, that participant alone withdraws a self-deposit's note, and the builder named by the proposal is not verified (Codex L3L4 E-5) |
 | ragequit | the label, the note's value, the payout to the depositor's own account by the label's source (a Zether credit or public units), that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§12) |
 | ASP root | the root, `seq` and the token |
 | exclusion | the label, `ref`, the chain word, that it is permanent and voids every association proof in flight |
@@ -365,7 +384,7 @@ wallet rules:
 | registration with payment KEM entries (owner 2026-12-02) | beside the registration's own rows, per family on: the family, version 1 and `kemPkHash`; that private receiving is on by default and may be switched off per family (then the version is registered at the first receive); that the record is public and write-once and shows that this UA holds a payment KEM key of that family, naming no token; that anyone may copy the record to any chain's registry, so switching a family off on one chain does not keep it off there once it is on anywhere; that each family on asks one more signature (a passkey: one more assertion); when the registration splits, the transactions it takes (review R5-U-2) |
 | payment KEM version of a group UA (an `msig`, `0x0110`–`0x0113`, `0x0121`; controller call 87, review R5-X-3) | before any participant signs the `UAPaymentKemRecord`: ZAP-0053's custody terms, that the version is derived from the seed of the participant whose wallet builds it, who alone opens and spends what is paid to it, and who can spend, recover and ragequit; that the group registers it by its explicit choice, never by default |
 | published payment request (owner 2026-12-02) | the chain, the token, the version and `k`; that the request is public, serves every payer and payment, has no amount and no expiry, and cannot be withdrawn (write-once); that it shows everyone that this UA receives this token through the pool (review R3-X-4); that payers using it pay one address (ZAP-0052's payer-linking); under a dedicated version, the dedication it falls under (ZAP-0087) |
-| custody attestation | the `msig`, the member, the role and the record it attests; for role 3, that everything paid to the published address is spent by that member alone (ruling 5; review R3-X-2) |
+| custody attestation | the `msig`, the member, the role and the record it attests, decoded from the named fields the call was given (Codex L3L4 E-2); for role 3, that everything paid to the published address is spent by that member alone (ruling 5; review R3-X-2) |
 | view key export (ZAP-0087; confirmed, not signed) | the tier, the UA and the token; in general terms, drawn from the overview's known disclosures (§11's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, every note delivered to or opened for the UA's addresses of its scope and, under `CREATOR`, those notes' withdraws and the amounts and changes of those withdraws and of later steps of their lines; a full key, all an incoming key may and the withdraws, changes and hidden amounts on that token of every note this seed built or received and of their lines (on a group UA, this member's or participant's seed; Codex T-2, U-5), past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link earlier steps of its line (controller call 141 of the PQZ anonymity spec's §17); for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the tokens the wallet dedicated it to (else every token that uses it), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the token's history (late dedication, ZAP-0087; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70), and the UA's deliveries on every other Zether pool token under them (review R2-Z-5); the dedication entries the bytes carry (controller call 71); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
 
 The withdraws are approved, not signed: the SDK's confirmation ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009))
