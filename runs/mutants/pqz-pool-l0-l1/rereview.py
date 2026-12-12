@@ -14,11 +14,12 @@ BT = "pqz-core/nethermind/pool-evm-bounds/test/Bounds.t.sol"
 FFI = T18.replace(" --test pool_vectors", "")
 # the Ligero crate's doctests under the file provider, without test-hooks (a production file-mode build)
 DOC = LIG.replace(",test-hooks", ",circuit-cache-file") + " --doc"
-# the file reader's test where a usize has 32 bits: wasm32-wasip1 under Node's WASI (wasi_run.mjs beside this file)
+# the file reader's test where a usize has 32 bits: wasm32-wasip1 under Node's WASI (wasi_run.mjs beside this file);
+# --nocapture: a panic aborts there, and a captured panic message would be lost with the process
 WASM = (
     'CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $PWD/runs/mutants/pqz-pool-l0-l1/wasi_run.mjs" '
     + LIG.replace(",test-hooks", "")
-    + " --target wasm32-wasip1 --test pool_circuit_file"
+    + " --target wasm32-wasip1 --test pool_circuit_file -- --nocapture"
 )
 # X-6: fuzz/run.sh pool_op15 over a copy of the design set's pool vectors without selftest.json must fail its seed check
 # (its own runs/ directory: nothing written into the work tree)
