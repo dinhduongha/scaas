@@ -18,7 +18,9 @@ catchers and statics under src/pool/ (A-6, tests/pool_channels.rs); the wipe tes
 dangling cheat.json link (D-4); the ordinary wasm32 module at n2816-kmax65536 (F-2); each fixture of the cached replay
 counted apart (B-4). The A-6 redesign (owner ruling 2026-12-12): `Val` has named operations only, so the closure
 bounds' mutants are retired; a6-closure-method puts a closure-taking method back, and one mutant per named operation
-changes its `Fq` side (v-*), killed by the honest builds or, for the hashes, pool::cs::val_tests."""
+changes its `Fq` side (v-*), killed by the honest builds or, for the hashes, pool::cs::val_tests. Round 3 (Codex, same
+day): each v-* names its failure (G-7); d5-*, the out-of-range panic back in the generic range and big group, the overflow
+unrecorded, and each concrete boundary's refusal removed (D-5, tests/pool_cs.rs)."""
 
 CS = "pqz-core/pqzh/ligero/src/pool/cs.rs"
 FQ = "pqz-core/pqzh/ligero/src/fq.rs"
@@ -59,7 +61,15 @@ HON = (
     " --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_gadgets --test pool_withdraw"
     " --test pool_creator"
 )
+# an honest creator proof's own witness refused by the prover's check
+REFUSED = 'the honest prover: "witness"'
 VALH = lib("pool::cs::val_tests")
+HASHES = "pool::cs::val_tests::fq_hashes_are_the_pool_hashes ... FAILED"
+# the builder's range: no generic code unwinds on a value; the honest panic at the concrete boundary (round 3 D-5)
+RANGE = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_cs range"
+)
 # the ordinary wasm32 module at the set without PQZH (code review round 2 F-2); the build's output in a log beside it
 WASM16 = (
     "CAPPED_MEM=3G ${CAPPED:-scripts/capped} sh -c 'cd pqz-core/ffi/wasm && mkdir -p target/n2816 && CARGO_TARGET_DIR=target/n2816"
@@ -327,83 +337,118 @@ MUTANTS = [
         "v-add-const",
         [(CS, '    fn add_const(self, c: Fq) -> Fq {\n        self + c\n', '    fn add_const(self, c: Fq) -> Fq {\n        self + c + Fq::ONE\n')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: lin
     (
         "v-lin",
         [(CS, '        a * self + b * o\n', '        a * self + b * o + Fq::ONE\n')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: mul
     (
         "v-mul",
         [(CS, '    fn mul(self, o: Fq) -> Fq {\n        self * o\n', '    fn mul(self, o: Fq) -> Fq {\n        self * o + Fq::ONE\n')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: square
     (
         "v-square",
         [(CS, '    fn square(self) -> Fq {\n        self * self\n', '    fn square(self) -> Fq {\n        self * self + Fq::ONE\n')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: cube
     (
         "v-cube",
         [(CS, '        self * self * self\n', '        self * self * self + Fq::ONE\n')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: range: the word
     (
         "v-range-word",
         [(CS, '        let w = (self + Fq::from_i64(off)).0;', '        let w = (self + Fq::from_i64(off + 1)).0;')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: range: a bit
     (
         "v-bit",
         [(CS, '        Fq((self.0 >> j) & 1)', '        Fq((self.0 >> (j + 1)) & 1)')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: conservation: the carry
     (
         "v-carry",
         [(CS, '        Fq((low >> 32) as u64)', '        Fq((low >> 31) as u64)')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: selection: select
     (
         "v-select",
         [(CS, '        Fq((d.0 & k) | (self.0 & !k))', '        Fq((self.0 & k) | (d.0 & !k))')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: selection: select_kept
     (
         "v-select-kept",
         [(CS, '        self.select(z & (passed ^ 1), d)', '        self.select(z & passed, d)')],
         HON,
-        'FAILED',
+        REFUSED,
     ),
     # owner 2026-12-12, hashing: tcompress
     (
         "v-tcompress",
         [(CS, '        super::hash::tcompress(m, tag, dom, a, r)', '        super::hash::tcompress(m, tag, dom, r, a)')],
         VALH,
-        'FAILED',
+        HASHES,
     ),
     # owner 2026-12-12, hashing: sponge (used by a cheat only, so its own test)
     (
         "v-sponge",
         [(CS, '        super::hash::sponge(m, tag, dom, r)', '        super::hash::sponge(m, tag ^ 1, dom, r)')],
         VALH,
-        'FAILED',
+        HASHES,
+    ),
+    # code review round 3 D-5: a range's word panics in generic code again
+    (
+        "d5-range-panics",
+        [(CS, "            over.0 |= (z | z.wrapping_neg()) >> 63;", '            assert!(z == 0, "{RANGE_OVERFLOW}");\n            over.0 |= (z | z.wrapping_neg()) >> 63;')],
+        RANGE,
+        "generic builder code reads the witness value 2 by a panic, long false",
+    ),
+    # D-5: a big group's value panics in generic code again
+    (
+        "d5-big-panics",
+        [(CS, "                let u = X::from(x).range_word(off, bits, &mut self.over);", '                assert!((x + Fq::from_i64(off)).0 >> bits == 0, "{RANGE_OVERFLOW}");\n                let u = X::from(x).range_word(off, bits, &mut self.over);')],
+        RANGE,
+        "generic builder code reads the witness value 2 by a panic, long true",
+    ),
+    # D-5: the overflow is not recorded, so the honest diagnostic is gone
+    (
+        "d5-overflow-unrecorded",
+        [(CS, "            over.0 |= (z | z.wrapping_neg()) >> 63;", "            over.0 |= (z & z.wrapping_neg()) >> 63;")],
+        RANGE,
+        "the honest builder's check: \"\"",
+    ),
+    # D-5: check() without the honest diagnostic
+    (
+        "d5-check-silent",
+        [(CS, "    pub fn check(&self) -> Result<(), String> {\n        self.refuse_overflow();\n", "    pub fn check(&self) -> Result<(), String> {\n")],
+        RANGE,
+        "the honest builder's check: \"\"",
+    ),
+    # D-5: circuit() without the honest diagnostic
+    (
+        "d5-circuit-silent",
+        [(CS, "    pub fn circuit(&self) -> Circuit<'_> {\n        self.refuse_overflow();\n", "    pub fn circuit(&self) -> Circuit<'_> {\n")],
+        RANGE,
+        "the honest builder's circuit: \"\"",
     ),
 ]
