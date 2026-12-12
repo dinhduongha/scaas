@@ -275,7 +275,10 @@ row; only a refusal on the direct transport of a configured endpoint selects the
 Pins: a store row `VERDICT_ZERO` for a proof the token accepts, the signer's endpoint up: the verdict fetched from the
 endpoint, the job sent; NODE-JOB-0036's pins with "a kept refusal marked `retryable`" read as the sixth row; a signer answering
 `VERDICT_ZERO` for a proof the token accepts and a second member signing: the verdict assembled, the job sent; every
-member refusing: the job waiting, never `dead`, ended by its block bound at a final block.
+member refusing: the job waiting, never `dead`, ended by its block bound at a final block; NODE-JOB-0036's pin "a signer
+answering `202`, restarting and then answering `404 UNKNOWN_REQUEST`" reads: the signer's durable record survives its
+restart (VS-0023) and is finalised `refused VERIFIER_FAULT`, the sixth row; `404` stays the answer for an id never taken
+or past retention (the third row).
 
 ## 5. Settings
 
@@ -320,7 +323,7 @@ a verdict signature or a request signature.
 | A stranger's job blocking a holder's | one live job holds a first spend's claim: door A simulates a job before it inserts it, and the job API takes it from a keyed namespace only; a continuation claims nothing at intake, so a junk one never blocks a valid one (NODE-JOB-0030) |
 | A lying or slow verifier | a verdict is checked against the rebuilt `PqzVerdict` and the registry; the token checks it again; a refusal is a hint (PQP-0132, PQP-0134) |
 | A lying RPC node | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |
-| The node as an observer | it sees a withdraw's recipient, amount and the sender's network address before the chain does; it learns nothing the transaction will not publish, and holds no key (PQP-0093's stated leaks). A request row put into a store (PQP-0132) shows the statement and proof to that store's readers before the transaction exists; the operator chooses the stores (PQP-0133) |
+| The node as an observer | it sees a withdraw's recipient and, on a public withdraw, its amount before the chain does, and the submitter's network address and timing, which no transaction publishes (transport metadata of the gateway that receives the entry); of the entry's own fields it learns nothing the transaction will not publish, and holds no key (PQP-0093's stated leaks). A request row put into a store (PQP-0132) shows the statement and proof to that store's readers before the transaction exists; the operator chooses the stores (PQP-0133) |
 | The node withholding or delaying | it can; it cannot alter or forge: every unsigned entry is bound by its proof, every signed one by its signature. A wallet builds again for another relayer (PQP-0093) |
 | A decryption oracle | none exists: the node decrypts nothing and its answers depend on public state only ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)) |
 | Server-side request forgery through verifier paths | no URL from the chain, a job or an answer is dialled (PQP-0133) |
