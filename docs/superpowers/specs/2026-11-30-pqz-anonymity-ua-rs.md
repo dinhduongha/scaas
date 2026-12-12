@@ -223,8 +223,9 @@ the SDK keeps the list and refuses (PQP-0116, PQP-0117; review R2-X-2). **Calls*
 incoming key, none the shared one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on
 a shared incoming handle for a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after PQP-0114's row was shown
 and confirmed; `poolViewKeyImport(bytes, chainUid)` returns a view handle of that tier for the pools of that chain, with its dedication entries (the key covers
-every chain; another chain is another import of the same bytes; review P-2) after two checks, each a refusal
-(`Argument`) with nothing kept: the length, before any parse (PQP-0115's rule), every key word `< q` of its set; and
+every chain; another chain is another import of the same bytes; review P-2) after three checks, each a refusal
+(`Argument`) with nothing kept: the length, before any parse (PQP-0115's rule), then the wire form's `check` recomputed
+over the bytes before it (below), then every key word `< q` of its set; and
 the KEM key it carries rebuilt against the registered `kemPkHash` of `(ua, 2, version)` in that chain's registry (a
 per-version key: its version; the shared or full key: every version the registry lists for `(ua, 2)` whose
 `kemPkHash` the carried root rebuilds, at least one, the others shown as outside the key; controller call 70), a read
@@ -241,8 +242,16 @@ shared, 1 one version; 1 only with tier 1), `ua` (32 B), `seed` (32 B, `ivkSeed`
 `version` (`u64`) and `paymentKemSeed` (96 B, ZAP-0054's per-version seed); then `dedications`: a count (`u16`; at most
 1,024 entries, enforced by `ua-rs` at export and at import, `Argument` above it, before any parse; the SDK's confirm
 call takes at most the same number; controller call 82, review R4-U-1) and per entry `chainUid` (32 B), `token` (20 B)
-and `version` (`u64`), 60 B; its length is fixed by `scope` and the count, checked before any parse; a scope-1 entry naming another version
-is refused (`Argument`). The dedication point and the earlier versions stay in the exporting wallet's sealed store as
+and `version` (`u64`), 60 B; last, `check` (32 B): `keccak256("SCAAS-PQZ-POOL-VIEWKEY-V1" ‖ every byte before it)`; its length is fixed by `scope` and the count, checked before any parse; a scope-1 entry naming another version
+is refused (`Argument`). **What `check` is for** (Codex A-1): without it an export whose `o` (or `ak`) was changed to
+another canonical word, its KEM material intact, passes the length, the word range and the KEM check, and the handle
+then issues addresses the spend key cannot rebuild: a `LINEAGE` payment to one is lost, the cooperative exit included
+(PQP-0030 needs the owner's key chain to that leaf). `check` covers `seed`, 32 secret bytes, so nobody without the key
+recomputes it: bytes altered in transit or at rest by a party that does not hold them are refused at import, and so is
+plain corruption. It authenticates no exporter: a holder of the key can form other bytes with their own `check`, which
+is PQP-0114's stated limit (an incoming key's holder can direct payments away from the UA), not a new one. A handle's
+own export (a full handle's incoming key, a shared handle's per-version one) computes the `check` of the bytes it
+returns. The dedication point and the earlier versions stay in the exporting wallet's sealed store as
 display data (PQP-0117), never in the bytes: no check reads them and an importer could not verify them (controller
 call 75, review R3-U-1); the importing device shows that the key may miss a dedicated pool's earlier deliveries and
 that the earlier versions' keys come from the exporter.
@@ -421,7 +430,7 @@ option), the custody attestation check (PQP-0090's vectors), the display check (
 struct, PQP-0114, the envelope row included), the salt (a caller salt refused outside `vectors`), `poolLinkRead`'s
 verification (in `no_oracle.rs`'s form: a crafted `(u, v)` with no proof and with the proof of another link refused on
 an `OFFCHAIN` token with the key unused; the landed pair read as the positive control), the wire forms' length
-checks; the view keys (PQP-0126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, `view_key_fields_by_tier` (PQP-0011's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and PQP-0090's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), a full handle exporting the incoming tier and refused the full one from an incoming handle; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, PQP-0116; review R2-X-2); `poolScan`'s version binding (review R2-X-1): a note for an `a_k` of version `v` delivered under version `w` fails the leaf check and is dropped (the same note under `v` as positive control), and one `k` under two versions gives two addresses; published requests (owner 2026-12-02): the issuance check before
+checks; the view keys (PQP-0126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, the wire form's `check` (Codex A-1: an export with one word of `o` changed to another canonical word, one with its `seed` changed, one with its tier byte changed and one with a dedication entry changed, each with the genuine KEM material kept and the old `check`, refused at import; the unaltered bytes imported; a mutant that skips the `check` killed by the `o` case), `view_key_fields_by_tier` (PQP-0011's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and PQP-0090's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), a full handle exporting the incoming tier and refused the full one from an incoming handle; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, PQP-0116; review R2-X-2); `poolScan`'s version binding (review R2-X-1): a note for an `a_k` of version `v` delivered under version `w` fails the leaf check and is dropped (the same note under `v` as positive control), and one `k` under two versions gives two addresses; published requests (owner 2026-12-02): the issuance check before
 signing a `UAPaymentRequestRecord` (a request whose `a_k` comes from another seed refused, the own one signed), a
 published request for token A refused when paying token B, a stored `kemPk` that does not match its `kemPkHash`
 refused (the matching record paid); the role-3 custody attestation (PQP-0090's vector: another request digest, another
