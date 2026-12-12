@@ -24,6 +24,12 @@ L6 CLI and bindings → L7 clients; the node a side service.
 
 These items of §10 are the SDK's; the figures they read are the [contract file](2026-11-30-pqz-anonymity-contract.md)'s §10 and the gas rows of PQP-0120.
 
+**The caps** (ARCH-POS-0033, CLI-SDK-0009; Codex B-3, C-8). In this file "2^24" stands for the chain profile's regular
+cap (`tx_gas_cap`; none where the profile names none; lowered by `Limits::max_regular_gas`) and "the block" for the
+total cap (regular + state gas against the block gas limit, or a lower `Limits::max_gas`). Every figure against 2^24 is
+the SCaaS testnet profile's fixture (EIP-7825), not a rule of another chain. Pin: the 16,862,104 step B refused on that
+profile and at a lower configured cap, admitted on a profile with no transaction cap whose block takes it.
+
 - **PQZH value token** (`n2048-kmax1024`, review A-17; Codex RR-14, R2-8): its step 1 is a PQZH op 1 (16.38–16.48 M),
   floor-bound, so its fit is a calldata count of the **current** op-1 ABI (the named `UAEnvelope` call with the
   verdict parameter and both opening structs even when empty; the historical rows of
@@ -285,7 +291,7 @@ receipt, reads `depositNo` from the `poolDepositAt(ua, i)` whose record's `commi
 with the statement (PQP-0094's handoff check) and sends it on a path NODE-JOB-0030 names for step 2 (a gateway's door,
 [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller call 65; a job-API submitter; or self-relay from a native
 payer: step 2 is unsigned). **Before step 1** the SDK requires one such path for step 2 (a gateway counts only when its `GET /v1/gateway` lists
-that it takes step 2 for this token, review R2-X-2), else it refuses the whole
+that it takes step 2 for this token, review R2-X-2); a self-relay counts only when CLI-SDK-0009's own figure for the budgeted step-2 transaction, its margin included, passes both caps (at `n2304-kmax4096` 203,588 B of budgeted calldata are 13,029,632 at 64 gas a byte and 19,544,448 with the half margin, over 2^24 [computed, Codex B-2]: `GasAboveTxCap`, so that payer is no path), else it refuses the whole
 operation `SubmitPathNone` ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)) with zero sends (review X-2: a funded
 step 1 with no step-2 path leaves the credit in the sink). A failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
 step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-0094; an expired verdict is renewed over the same proof,
@@ -305,7 +311,11 @@ re-proved only as above. Nothing else of this rule changes. **Recovery from
 the seed and state alone** (ruling 2; review A-18), by
 PQP-0092's reads only (ordered whole pages and reads keyed by the wallet's own UA, Codex ALL-7): for each own deposit
 (`poolDepositAt(ua, i)`, keyed by its own UA; its record from the `poolDeposits` pages) still `status = 1`, take its `sendCounter`, key version and salt,
-re-derive `(r, e1, e2)` from `seed_enc` (CTR-PQZ-0019, CTR-PQZ-0023; on an opening token from its `seed_leg`), recover the
+re-derive `(r, e1, e2)` from `seed_enc` (CTR-PQZ-0019, CTR-PQZ-0023; on an opening token from its `seed_leg`; `seed_enc`
+comes from the depositor's PQZ key seed at the record's `keyVersion`, which the mnemonic gives for a single-key UA and
+not for an `msig`, whose operator drew that version fresh (CLI-SGN-0049, CLI-SGN-0050): an `msig` depositor's pending
+hidden deposit is recovered from the mnemonic and the vault or backup entry `(ua, keyVersion, pqzKeyHash)`, a stated
+limit shown on PQP-0114's step-1 row of a group UA), recover the
 digits from `v_t − pk_poolᵀ r − e2 = Δ·d` (no decryption: the sink has no secret), **re-encrypt and compare with the
 stored `(u, v_t)` byte for byte** (so a lying node cannot feed it another credit; review F-11), re-derive `ρ` from the
 record's salt, `a` = `a_0` (PQP-0090) or, for a deposit for another owner, from the creator memo of the deposit's delivery
@@ -896,14 +906,21 @@ step 1 is a direct call, with no executed event and no lane nonce of the user's,
 column of [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s rows, read from the ordered pages the wallet already reads
 at a final block (PQP-0092), never by a read keyed by the note: **landed** when the record the operation writes is there
 with its own values (a withdraw, merged withdraw or step A: its nullifier in the `poolSpends` pages with its event (1, or
-3 for step A) and `leaves[changeIndex]` equal to the change leaf it proved; step B and the link: their spend log entries (events 5 and 4); step 2: the
-deposit's completion entry and its leaf; a ragequit: its nullifier with event 2; a public deposit and an
-ASP root: the depositor's or `aspUA`'s UA nonce used with its record); **consumed** when that record was written by
+3 for step A) and `leaves[changeIndex]` equal to the change leaf it proved, the nullifier record's `salt` equal to the salt of one of the operation's own attempts (PQP-0093) and its `w`, `fee` and, where the record holds it, recipient equal to that attempt's; step B and the link: their spend log entries (events 5 and 4); step 2: the
+deposit's completion entry and its leaf; a ragequit: its nullifier with event 2 and its own salt; a public deposit and
+an ASP root: the depositor's or `aspUA`'s UA nonce used with its record); an ASP root whose nonce is used while its root is
+not in `poolAspRoots()` (pushed out by 30 later posts while the wallet was away, or the nonce used by another operation
+of `aspUA`) ends **consumed**, shown "not in the current window", never landed: a root outside the ring serves no proof
+either way; **consumed** when that record was written by
 another operation (under `CREATOR` the depositor's ragequit ahead of the payee's withdraw: the nullifier spent with
-event 2, the payee shown its note revoked, never paid); **expired** when the struct's `validUntilBlock` is below
+event 2, the payee shown its note revoked, never paid), or by another device's attempt on the same note: the nullifier
+there with another salt, whatever the change leaf (under `CREATOR` with `β = 1` two attempts of equal amount and fees
+prove one change leaf); **expired** when the struct's `validUntilBlock` is below
 a final block's number with the record absent. **No pool operation has a cancel**: an unsigned entry handed to a
 relayer stays live until it lands, is consumed or expires, so the wallet shows it as live until then and never as
-cancelled. Step 1 keeps CLI-SDK-0018's facts (its envelope's event and UA nonce).
+cancelled. Step 1 keeps CLI-SDK-0018's facts (its envelope's event and UA nonce). The SDK sends step 1 as its
+`UAEnvelope` twin only, and its landing is also read from state: the deposit record whose `commitment` and salt are its
+own (PQP-0091), so a lost submission answer is settled from the pages.
 
 **Change (owner 2026-12-09).** (a) **A withdraw's relayer and fee.** The quote of `pqz_anon_withdraw` reads them from
 the announce of each gateway of the SDK's list ([PQP-0128](2026-12-08-pqz-anonymity-node.md#PQP-0128): `relayers`,
@@ -993,7 +1010,7 @@ fail beside its positive control, and a killed mutant run through `scripts/mutan
 `KemHashMismatch` (a request whose `kemPk` is one byte off its `kemPkHash`, for a deposit and for a passed change, and a
 published record whose stored key is one byte off its stored hash; the matching key), a published request for token A
 refused when paying token B (`AnonRequestForeign`; owner 2026-12-02), a payment by UA alone reading the payee's
-published request and key, `AnonBlockTooSmall`, `SubmitPathNone` (no gateway, submitter or payer configured: zero step-1 sends; one
+published request and key, `AnonBlockTooSmall`, `SubmitPathNone` (no gateway, submitter or payer configured: zero step-1 sends; the only path a native payer whose quote is over the cap: zero step-1 sends; one
 configured), `HandoffMismatch` (another deposit, another leaf, another statement; the matching handoff), `ProofNotValid`
 (a proof one byte over `max_proof_len`, a proof changed in one place; the valid one), `PayoutBundleRequired`,
 `PayoutBundleMismatch`, the self-relay display (a self-relayed withdraw sent only after the confirmation that names the link; without it, zero
@@ -1042,3 +1059,8 @@ withdraw consumed by the depositor's ragequit shown revoked, never landed; a wit
 never cancelled), the relayer failover of PQP-0093 (the first relayer refusing: a second build bound to the second
 relayer, both attempts shown live until one lands), and the committed-fee state of PQP-0093 (every quote above `feeB`:
 the state named, the recipient's own send of step B with `relayer = 0` offered after the display, never sent unasked).
+With them (Codex review of 2026-12-12): an `msig` depositor's pending step 1 restored after a rotation of its PQZ key:
+completed with the vault entry of the record's version, shown pending with the missing key version named without it
+(A-2); two devices withdrawing one `CREATOR` `β = 1` note, equal amount and fees, two recipients: one landed, the other
+consumed; two competing ragequits likewise (B-1); an ASP post read back after more than 30 later posts: consumed, never
+landed (E-5).
