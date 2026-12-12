@@ -13,14 +13,10 @@
 # Moves to the first stable Nethermind release on the 10 line whose runtime is >= 10.0.15 (ref.sh, harness.sh,
 # leak/run.sh, NOTICE-pqz.txt with it). Review by 2026-12-31.
 ARG BASE=nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
-# rust:1.100.1-* is not published yet (2026-11-29, still not on 2026-11-30): the 1.100.0 image by digest, and rustup
-# installs the pinned 1.100.1 below; the installed toolchain is then pinned by digest (RUST_TOOLCHAIN_SHA256: the sha256
-# over `sha256sum` of every file of its sysroot, sorted by path, except lib/rustlib/components, which lists the components
-# in the order rustup finished installing them; review F-4, S2-1), so a different compiler fails the build before it
-# compiles anything, and the same compiler passes whatever the download order. Moves to rust:1.100.1-trixie@sha256:… and drops the rustup step once that image is
-# published (review by 2026-12-31).
-ARG RUST=rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
-ARG RUST_TOOLCHAIN_SHA256=11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+# The root rust-toolchain.toml's 1.100.1 (ARCH-POS-0012), as published, by digest (2026-12-13; it was the 1.100.0 image
+# plus a rustup-installed 1.100.1 pinned by its sysroot digest until this image was published, ARCH-POS-0030): the digest
+# pins the toolchain's files, and the rust stage still refuses any other compiler before it compiles anything.
+ARG RUST=rust:1.100.1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2
 ARG SDK=mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154d81a219f18f0dc5e71cb6c852199d4022edf4daec9
 ARG PQZ_SET=n2304-kmax4096
 
@@ -32,16 +28,14 @@ FROM scratch AS ffisrc
 COPY . /
 
 FROM ${RUST} AS rust
-ARG RUST_TOOLCHAIN_SHA256
 # No clang: the node's library is built --no-default-features --features pqzl-rust (no C backend, ffi/build.rs compiles
 # no C), so the library follows the base image's link environment (its gcc / binutils / glibc, pinned by its digest)
 # and the toolchain below (review S-2: the clang 19 step guarded nothing here and was removed).
-# = the root rust-toolchain.toml (ARCH-POS-0012); the ffi build needs no wasm32 target
-ENV RUSTUP_TOOLCHAIN=1.100.1 CARGO_BUILD_JOBS=2
+# = the root rust-toolchain.toml (ARCH-POS-0012); the ffi build needs no wasm32 target. RUSTUP_AUTO_INSTALL=0: rustup
+# never downloads a toolchain the image lacks (a 1.100.0 image would otherwise fetch 1.100.1 unpinned and pass the check)
+ENV RUSTUP_TOOLCHAIN=1.100.1 RUSTUP_AUTO_INSTALL=0 CARGO_BUILD_JOBS=2
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version \
- && D=$(cd "$(rustc --print sysroot)" && find . -type f ! -path ./lib/rustlib/components -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1) \
- && echo "rust toolchain 1.100.1 sha256 $D" && [ "$D" = "$RUST_TOOLCHAIN_SHA256" ]
+RUN V=$(rustc --version) && echo "rust toolchain: $V" && [ "$V" = "rustc 1.100.1 (20ddd0171 2026-11-25)" ]
 WORKDIR /src
 COPY --from=ffisrc /LICENSE ./
 COPY --from=ffisrc /pqz-core/pqzl/check_symbols.sh pqz-core/pqzl/

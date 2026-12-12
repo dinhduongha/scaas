@@ -7,8 +7,9 @@
 #   pqz-core/nethermind/ffi-hashes.sh [commit] [set...]   commit default HEAD, sets default all four
 #   NC=1 ...                                               the rust and ffi stages without the build cache
 #   OUT=<dir> ...                                          keep each set's library in <dir>/<set>/ (default: removed)
-# The rustc and toolchain-digest columns come from the rust stage's build log: a run served from the build cache says so
-# instead (NC=1 rebuilds it).
+# The rustc column comes from the rust stage's build log: a run served from the build cache says so instead (NC=1
+# rebuilds it). The toolchain is the rust image's, pinned by the Dockerfile's digest (until 2026-12-13 a rustup install
+# pinned by its sysroot digest, printed as a toolchain column).
 # Docker bypasses scripts/capped: BuildKit is capped at 3 GiB (scripts/capped's cap) and the cargo build at 2 jobs (the
 # Dockerfile). The vendored crates (fndsa-precompile FP-15): scripts/vendor.sh install core (falcon-rs from the cargo cache,
 # else static.crates.io; the forge libraries from GitHub, by commit), then check core, into the archive before docker.
@@ -50,16 +51,15 @@ for s in $SETS; do
         --build-arg PQZ_SET="$s" ${NC:+--no-cache-filter rust,ffi} --target ffi-export -o "$o" "$T" >"$T/build-$s.log" 2>&1; then
         got=$(sha256sum "$o/libpqz_ffi.so" | cut -d' ' -f1)
         rustc=$(sed -n 's/.*\(rustc 1\.[0-9.]* ([0-9a-f]* [0-9-]*)\).*/\1/p' "$T/build-$s.log" | head -n 1)
-        tc=$(sed -n 's/.*rust toolchain [0-9.]* sha256 \([0-9a-f]\{64\}\).*/\1/p' "$T/build-$s.log" | head -n 1)
-        [ -n "$tc" ] || rustc='rust stage from the build cache (no rustc / toolchain line)'
+        [ -n "$rustc" ] || rustc='rust stage from the build cache (no rustc line)'
     else
-        got=BUILD-FAILED rustc='' tc=''
+        got=BUILD-FAILED rustc=''
         tail -n 20 "$T/build-$s.log"
     fi
     if [ "$got" = "$exp" ]; then eq=yes; else
         eq=NO
         bad=1
     fi
-    echo "$s | $got | $exp | $eq${rustc:+ | $rustc}${tc:+ | toolchain $tc}"
+    echo "$s | $got | $exp | $eq${rustc:+ | $rustc}"
 done
 exit $bad

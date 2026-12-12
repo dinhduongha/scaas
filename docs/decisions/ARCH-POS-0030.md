@@ -319,3 +319,12 @@ repository archived) is ignored in `deny.toml` and `.cargo/audit.toml` of `scaas
 `pqcrypto-falcon` is a dev-dependency only, kept on PQClean as an independent cross-check of the contracts' Falcon verifiers
 beside the clients' `falcon-rs`; `serialization` is off (no `serde` in its lock entry); the tests only sign (`detached_sign`,
 then `as_bytes`) and never deserialise or verify a `DetachedSignature`. Review 2027-02-28, with the crate's other entries.
+
+Change (controller, owner: no, owner may override, 2026-12-13; status: BUILT on branch `pqz-anonymity-build`): **the
+Nethermind plugin's Rust build image is `rust:1.100.1-trixie`**, by digest
+(`sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2`, published 2026-12-04). This ends the
+exception of 2026-11-29 above (the `rust:1.100.0-trixie` image plus a rustup-installed 1.100.1, pinned by the
+`RUST_TOOLCHAIN_SHA256` sysroot digest): the rustup step and the sysroot digest are gone, the image digest pins the
+toolchain, and the `rust` stage still refuses any `rustc --version` other than `rustc 1.100.1 (20ddd0171 2026-11-25)`
+before it compiles anything, with `RUSTUP_AUTO_INSTALL=0` so that rustup cannot fetch an unpinned 1.100.1 into another
+image (a control on the 1.100.0 image: refused, "toolchain '1.100.1-x86_64-unknown-linux-gnu' is not installed"). The `SelfTest.ExpectedLibrarySha256` pins are rebuilt on it (`ffi-hashes.sh`).
