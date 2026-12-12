@@ -82,6 +82,7 @@ needs; `ivkSeed`, below it, holds the addresses alone; so a view key cannot prov
 | the payout parent seed `seed_out` (PQP-0064; the leg seed derived from it) | `fvkSeed` | `label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖ keccak256(pk_R) ‖ u64be(kv_R) ‖ keccak256(pk_a) ‖ u64be(kv_a)` | 32 B |
 | the link group's seed (PQP-0036) | `poolSeed` | `"SCAAS-PQZ-POOL-LINK-ENC-V1" ‖ chainUid ‖ token ‖ nf ‖ salt ‖ keccak256(pk_a)` | 32 B |
 | `wMemo`'s pad (PQP-0028) | `fvkSeed` | `"SCAAS-PQZ-POOL-WMEMO-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | 8 B |
+| the kept-entries box key (PQP-0112's Change of 2026-12-09) | the handle's own branch: `poolSeed`, `fvkSeed`, `ivkSeed` or `ivkSeed_v` | `"SCAAS-PQZ-POOL-BOX-V1" ‖ ua` | 32 B |
 | the creator memo key (PQP-0081) | `fvkSeed` | `"SCAAS-PQZ-POOL-CREATOR-MEMO-V1" ‖ chainUid ‖ token ‖ id` | 32 B |
 
 The address of `k` is `a_k = C_3(C_14(H_13(ask), nk), d_k)` (PQP-0011's key chain) at the token's set and `hashMatrix`,
@@ -294,7 +295,12 @@ struct that binds `proofHash` only after the proof exists.
 (PQP-0064, sealed through the guarded `seal_leg`), the link's `ρ_l` and group seed (PQP-0036), `wMemo`'s pad (PQP-0028), the
 family-2 payment KEM key and its decapsulation (PQP-0080), the delivery's sealing and opening and the creator memo
 (PQP-0081), and **a received note's `ρ` and `seedLeg`** (PQP-0081): the facade opens them, keeps them in `ua-rs`'s vault
-keyed `(pool, leafIndex)` (where PQP-0092's import keeps a resend) or re-opens the delivery record when the vault lacks
+keyed by **the delivery's identity** (where PQP-0092's import keeps a resend; Codex A-5, C-4): `(pool, depositNo)` for
+a deposit's delivery (`depositNo ≠ 2^64 − 1`), pending or completed, and `(pool, leafIndex)` for a withdraw's change
+(`depositNo = 2^64 − 1`), the contract layer's reading of a delivery record (PQP-0009, "The delivery's leaf index":
+`2^32 − 1` is no marker of its own, every hidden deposit still in the sink carries it, and it is also the tree's last
+leaf), so two pending deposits for one payee never share a key, an entry is never re-keyed when step 2 lands (its leaf
+is the deposit record's), and a change at the last leaf never meets a pending deposit; or re-opens the delivery record when the vault lacks
 them, and never returns them (under `CREATOR` a received `ρ` gives its note's nullifier; review U-3;
 withholding it is the API's restriction, not a limit of an exported key's bytes, which hold the KEM seeds).
 **Proving** runs in `ua-rs`'s `pqz` facade (`pqz-ffi` with `prove`, as op 1 today): the caller names the op,
@@ -338,10 +344,23 @@ CLI-UAL-0021's sender form; `facade_pqz_state.rs` gains a state row that reprodu
 
 **Change (owner 2026-12-09): where a kept `ρ`, `seedLeg` and a replacement opening rest.** `ua-rs` stays I/O-free
 ([CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) and has no store that outlives the process. The facade
-seals the kept entries, keyed `(pool, leafIndex)`, into a box under a key of the handle, in the way of
-`seal_balance_cache`, and returns the box; the caller (the SDK, PQP-0117) stores it and passes it back as a named input
+seals the kept entries of one pool, keyed by the delivery's identity (above), into a box and returns the box; the caller (the SDK, PQP-0117) stores it and passes it back as a named input
 of the calls that need an entry. "`ua-rs`'s vault" above, in PQP-0092's import and in PQP-0117 reads as this box. No
-entry of it is returned in clear.
+entry of it is returned in clear. **The box's key and form** (Codex D-3): the box has `seal_balance_cache`'s outer form
+(`{iv, ct}`, AES-256-GCM, a fresh 12-byte IV from the OS RNG at every seal and every reseal) and nothing else of it:
+that cache's key comes from a PQZ account key, which a view handle and a UA that only receives do not hold, and its
+`open_balance_cache` returns the plaintext to its caller, which this box never does. The box key is
+`HKDF-SHA256(ikm = s, salt = ∅, info = "SCAAS-PQZ-POOL-BOX-V1" ‖ ua (32), L = 32)` with `s` the handle's own branch of
+PQP-0090 (`poolSeed` on the spend handle, `fvkSeed` on a full handle, `ivkSeed` on a shared incoming handle,
+`ivkSeed_v` on a per-version one), so every handle has one, a restored device rebuilds it from what it was restored
+from, and no handle opens the box of another tier; the associated data is `"pqz-pool-box" ‖ chainUid (32) ‖ token
+(20)`, so a box serves one pool. It is opened only inside the pool calls that take it as a named input; no call
+returns its plaintext, and `open_balance_cache` refuses it (another key). Each of these is one refusal (`Argument`)
+with nothing read: a balance-cache box, a box of another UA, pool or handle tier, a box changed in one byte, and one over
+the box's length bound, checked before any parse (PQP-0115's rule; the bound is a constant the plan fixes from the
+entry size). A caller with no usable box passes none: the entries are opened again from the delivery records
+(above), and a replacement opening it held is gone, PQP-0092's stated limit. The box carries no counter: an older box
+handed back loses only the entries added since, which the same re-opening restores.
 
 <a id="PQP-0113"></a>**PQP-0113 — The verifier request on an `OFFCHAIN` token.** The request is the verifier service's
 (plain fields, `requestId` the content hash, VS-0002); `ua-rs` signs its `PqzVerifyRequest` under
@@ -430,7 +449,13 @@ option), the custody attestation check (PQP-0090's vectors), the display check (
 struct, PQP-0114, the envelope row included), the salt (a caller salt refused outside `vectors`), `poolLinkRead`'s
 verification (in `no_oracle.rs`'s form: a crafted `(u, v)` with no proof and with the proof of another link refused on
 an `OFFCHAIN` token with the key unused; the landed pair read as the positive control), the wire forms' length
-checks; the view keys (PQP-0126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, the wire form's `check` (Codex A-1: an export with one word of `o` changed to another canonical word, one with its `seed` changed, one with its tier byte changed and one with a dedication entry changed, each with the genuine KEM material kept and the old `check`, refused at import; the unaltered bytes imported; a mutant that skips the `check` killed by the `o` case), `view_key_fields_by_tier` (PQP-0011's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and PQP-0090's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), a full handle exporting the incoming tier and refused the full one from an incoming handle; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, PQP-0116; review R2-X-2); `poolScan`'s version binding (review R2-X-1): a note for an `a_k` of version `v` delivered under version `w` fails the leaf check and is dropped (the same note under `v` as positive control), and one `k` under two versions gives two addresses; published requests (owner 2026-12-02): the issuance check before
+checks; the kept entries (Codex A-5, C-4, D-3): two pending hidden deposits for one payee imported as replacement
+openings and completed in the reverse order, each kept under its own deposit number and read after its step 2 with no
+re-keying, and a change delivered at leaf `2^32 − 1` kept beside a pending deposit (a mutant keying by `leafIndex`
+alone loses one of the two pending entries); the box: a balance-cache box, a full handle's box given to the spend
+handle of the same UA, a box of another pool and one changed in one byte each refused with nothing read,
+`open_balance_cache` refusing a pool box, two seals of one content under two IVs, and a spend handle restored from the
+mnemonic opening the box its first install sealed (the positive control); the view keys (PQP-0126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, the wire form's `check` (Codex A-1: an export with one word of `o` changed to another canonical word, one with its `seed` changed, one with its tier byte changed and one with a dedication entry changed, each with the genuine KEM material kept and the old `check`, refused at import; the unaltered bytes imported; a mutant that skips the `check` killed by the `o` case), `view_key_fields_by_tier` (PQP-0011's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and PQP-0090's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), a full handle exporting the incoming tier and refused the full one from an incoming handle; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, PQP-0116; review R2-X-2); `poolScan`'s version binding (review R2-X-1): a note for an `a_k` of version `v` delivered under version `w` fails the leaf check and is dropped (the same note under `v` as positive control), and one `k` under two versions gives two addresses; published requests (owner 2026-12-02): the issuance check before
 signing a `UAPaymentRequestRecord` (a request whose `a_k` comes from another seed refused, the own one signed), a
 published request for token A refused when paying token B, a stored `kemPk` that does not match its `kemPkHash`
 refused (the matching record paid); the role-3 custody attestation (PQP-0090's vector: another request digest, another

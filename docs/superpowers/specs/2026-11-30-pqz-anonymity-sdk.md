@@ -503,7 +503,8 @@ leaf with `a_k` of the sealed `k` and the UA and KEM version the request was iss
 on an opening token, on a handle that holds the note's nullifier material (PQP-0091) follows the note's spend status in
 the `poolSpends` pages (a spent note is followed to its change, never shown at its old value), and on an incoming
 handle keeps it receipt-only as its scan does ("received; this handle does not report spend status", never a balance,
-PQP-0117; Codex T-3), and merges by `(pool, leafIndex)` with what the scan and the vault already hold, before
+PQP-0117; Codex T-3), and merges by the delivery's identity (PQP-0112: `(pool, depositNo)` for a deposit's delivery, `(pool, leafIndex)`
+for a withdraw's change; never the sink's `2^32 − 1` as a key, Codex A-5, C-4) with what the scan and the vault already hold, before
 any balance is shown; it keeps the opening in the device vault, outside seed-only recovery (a stated limit). Failures
 stay local: dropped, no read keyed by the note, nothing sent back.
 
@@ -924,7 +925,7 @@ continuation pending or landed, a note received, revoked or excluded, a job wait
 
 **Change (owner 2026-12-09): the sealed store needs no user profile.** What a pool wallet keeps between calls (a
 note's opening, `ρ` and `seedLeg`, a replacement opening, the sealed records above) is sealed by `ua-rs` into a box
-under a key of the handle (PQP-0112's Change of the same day); the SDK stores that box as an item of the `SecureStore`
+under the handle's box key (PQP-0112's Change of the same day: its own key and associated data, one box per pool, never the balance cache's; Codex D-3); the SDK stores that box as an item of the `SecureStore`
 it was opened over, whichever it is, and hands it back to `ua-rs`. No pool call needs feature `user-profile`.
 "`ua-rs`'s vault", "the vault" and "the device vault" (PQP-0092) read as that box.
 
