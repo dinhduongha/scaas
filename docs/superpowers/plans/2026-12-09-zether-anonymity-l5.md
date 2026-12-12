@@ -178,8 +178,9 @@ module for it" is read from L4's tree: the pool's files sit under `src/confident
   the task records that and goes to Step 5 (the mutant is then the proof it can fail).
 - [ ] **Steps 2–4:** what Step 1 showed missing, nothing else; G-sdk in both cells.
 - [ ] **Step 5: Mutants** (`ZPL5_TASK=3`): `sdk-appcore-name-dropped` (one app core's name removed from the test's
-  list), killed by the second control; `sdk-appcore-dep` (`pqchat-core` added to the SDK's `[dependencies]` in the
-  scratch tree, the lock regenerated there), killed by the check.
+  list), killed by the second control; `sdk-appcore-dep` (the scratch lock given one `[[package]]` entry named
+  `pqchat-core`, no manifest edit: `pqchat-core` depends on the SDK, so a real dependency would be a cycle Cargo
+  refuses before the check runs; review Z-12), killed by the check with the name in its failure.
 - [ ] **Step 6: Commit** `zether-pool L5 T3: the SDK names no app core with the pool built in`.
 
 **Closes:** §23.3's row for the SDK.

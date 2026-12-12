@@ -16,8 +16,9 @@ request traces through the CLI's commands and S3's states printed as the SDK giv
 
 **What it does not build:** no logic (§23.8: "L6 holds no logic"): no check, read, record, digest or proof; no SDK
 call (a call the CLI or a binding lacks is an L4 finding); no signer wrapper code (L3 Task 25: this plan reads its
-result); no screen (L7); no file form for a public value, no reference string from a file, nothing for the browser
-beyond the list (§23.12's questions 4, 6 and 8: open); nothing for a payment request carried as a PqChat message or
+result); no screen (L7); no file form for a public value but the ASP lists' files (§23.9 "The ASP lists",
+controller call 2026-12-13), no reference string from a file, nothing for the browser beyond the list (§23.12's
+question 4 for the dedications, 6 and 8: open); nothing for a payment request carried as a PqChat message or
 a QR payload (PLANNED); nothing of the PQZ pool.
 
 **Architecture:** as §23.8 states it. The CLI's commands are one table (`clients/scaas-cli/src/calls.rs`, `calls!`
@@ -63,7 +64,7 @@ column says what a task needs **technically**; whether it may start before the m
 
 | L4 output | L4 task | Read here by |
 |---|---|---|
-| feature `zether-anon` of `scaas-sdk`, its bit in `Sdk::features`; the 13 refusal codes of ZAP-0077's last column in the SDK's one code table (`KemKeyNotOwn`, `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `AnonRequestForeign`, `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `HandoffMismatch`, `AspListRefused`, `OpeningRefused`, `CustodyAttestationRefused`, `AnonTierRefused`, `RegistryReleaseUnsupported`), with `GasAboveTxCap`, `GasAboveBlockShare`, `GasFieldUnknown`, `Argument` reused | 1 | 1, 15 |
+| feature `zether-anon` of `scaas-sdk`, its bit in `Sdk::features`; the refusal codes of ZAP-0077's last column in the SDK's one code table (`KemKeyNotOwn`, `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `AnonRequestForeign`, `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `HandoffMismatch`, `AspListRefused`, `OpeningRefused`, `CustodyAttestationRefused`, `AnonTierRefused`, `RegistryReleaseUnsupported`, `ViewKeyCheckUnconfirmed`, `AnonRecipientKeyMismatch`; review Z-8), with `GasAboveTxCap`, `GasAboveBlockShare`, `GasFieldUnknown`, `Argument` reused | 1 | 1, 15 |
 | the pool's operation classes in S3's machine: which decrypt in `prepare`, their states, no cancel | 2 | 11, 12 |
 | `zether_anon_scan`, `zether_anon_notes`, the note states by name | 7 | 4 |
 | the `NAMED_ASP` leaf lists as the scan's input, with the caller's size limit | 8 | 3, 4 |
@@ -116,8 +117,9 @@ the 30 s wait; `scaas commands` (each command's `sdk`, `flags`, `secret_fds`, `c
 the load check (`AbiMismatch`); the bindings' drift check per language; `tests/cli.rs`'s use of the SDK tests' fake
 chain under `dev-chain-profiles`.
 
-**Tasks that wait for an owner's answer:** 9 in part (question 5), 14 (question 7), 16 in part (question 8); the
-rest follow "the built behaviour is today's" (§23.12) and the readings marked "planned" below.
+**Tasks that wait for an owner's answer:** 16 in part (question 8); the rest follow "the built behaviour is
+today's" (§23.12) and the readings marked "planned" below. Question 5 now asks only whether an option may allow
+overwriting (Task 9 builds ZAP-0082's refusal, review Z-1); question 7 is answered (owner 2026-12-09; review Z-9).
 
 ## Global Constraints
 
@@ -138,8 +140,10 @@ rest follow "the built behaviour is today's" (§23.12) and the readings marked "
 - **Explicit parameters:** a command's options are the call's named inputs; no packed value holding several fields.
 - **The SDK's states, never the CLI's:** a pool operation is printed in the SDK's state; never "failed" or
   "cancelled" for a row that may still land (ZAP-0077 "No pool operation has a cancel"; OPL-0008).
-- **Zero sends is counted:** every "nothing is proved, signed or sent" of a task is asserted on the fake chain's
-  gateway and RPC write counters and the SDK's heavy-job count, beside a positive control that sends.
+- **Zero sends is counted:** every "nothing is sent, signed or released" of a task is asserted on the fake chain's
+  gateway and RPC write counters and the signer's signature count, beside a positive control that sends. Local
+  proving for a decrypting preview is OPL-0007's and is not counted (§23.11 row 3; review Z-11); the cooperative
+  exit's owner proof is: the SDK's heavy-job count stays at its value until that confirmation is answered `y`.
 - **No test feature in a product build:** `python3 scripts/check_test_features.py` stays green; the CLI never links
   `vectors` (`one_command_per_sdk_call_both_ways` asserts it).
 - **No binding written by hand** (CLI-SDK-0012): a generated surface moves only by its generator, in the commit that
@@ -305,8 +309,8 @@ call needs a command or an `EXCLUDED` row.
 
 **Files:** Modify `clients/scaas-cli/tests/cli.rs`, `clients/scaas-cli/src/calls.rs` (`EXCLUDED`)
 
-**Waits for:** L4 Tasks 8, 12 (the bounds the rules give: an ASP root's leaf list under the caller's size limit,
-1,024 dedication entries); Task 2.
+**Waits for:** L4 Task 12 (the bound the rule gives: 1,024 dedication entries); Task 2. An ASP root's leaf list is
+not among the values: the scan takes it from files (§23.9 "The ASP lists", Task 4).
 
 **Required properties:** one test decides, for every pool call, whether it is a command or an `EXCLUDED` row: a
 call is `EXCLUDED` when a value its rule allows cannot pass a limit (one command-line argument of 131,072 B; 1 MiB
@@ -317,8 +321,8 @@ limit" whose values all fit. The list is the same in every build. An output with
 is not a reason to exclude: it keeps `OutputTooLarge`, nothing printed. Each excluded row's reason names the value
 and question 4.
 
-- [ ] **Step 1: test** as above, with its control (a bounded call that fits has its command). Red: the calls
-  carrying a leaf list or the dedication entries are neither.
+- [ ] **Step 1: test** as above, with its control (a bounded call that fits has its command). Red: the call
+  carrying the dedication entries is neither.
 - [ ] **Steps 2–4:** the rows; green; G-cli. The task's commit body lists the excluded calls and each value's
   largest size, so the owner sees what question 4 costs (open point 2).
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=3`): `limit-row-dropped` (one limit-excluded call given a command),
@@ -335,8 +339,9 @@ Every task of this part has the same frame, stated once. **Files of each task,**
 named fields (CLI-CMD-0002); a refusal prints the SDK's code and exits with the fixed code (CLI-CMD-0001), each of
 the call's refusals of ZAP-0077's last column shown once through the binary beside a call that succeeds; a command
 on the confirm side prints the SDK's review (ZAP-0075's row for the step among its lines, the fee in token units,
-the SDK's warnings as it gives them) before it asks, and answered `n` proves, signs and sends nothing
-(`NotConfirmed`), answered `y` runs once (§23.11 row 3); no flag takes a secret. **Steps of each task:** tests
+the SDK's warnings as it gives them) before it asks, and answered `n` signs, sends and releases nothing
+(`NotConfirmed`; local proving for the preview is OPL-0007's, and the cooperative exit's owner proof runs only after
+its own `y`), answered `y` runs once (§23.11 row 3; review Z-11); no flag takes a secret. **Steps of each task:** tests
 first (red: `UnknownCommand`), the rows, green, G-cli, the task's mutants, the commit; the temporary `EXCLUDED`
 rows of Task 2 for these calls are removed in the same commit.
 
@@ -351,9 +356,17 @@ request's read, the auditor's scan, the custody check and the opening's import, 
 note is printed with the SDK's state under its name (`unknown` and `unverified` as those words, never a number; a
 view handle's notes as the SDK's tier display, never a balance); the import's result goes to the command's output
 and exit code only, and after it the CLI makes no request (§23.9's last row): the fake chain's request record is
-equal after a merged opening and after `OpeningRefused`.
+equal after a merged opening and after `OpeningRefused`. **The ASP lists** (§23.9; controller call 2026-12-13;
+review Z-6): the scan's command takes one file the user names per posted root's whole leaf list, on the user's
+command, whatever the wallet's notes match; each file is read within the wallet's size limit that the command hands
+the scan, refused above it before any parse (`FileTooLarge`) or when it cannot be read (`FileUnreadable`), and
+passed to `zether_anon_scan` as its named input; the CLI parses nothing of it; a note is printed as the SDK
+classifies it ("no verified witness", "spendable using an older root" with its line, `AspListRefused` by its code).
+Tests: a missing file; an oversized one (nothing handed to the scan); a malformed newer list beside a valid older
+one (the SDK's `AspListRefused` and "spendable using an older root"); a valid list as the control.
 
-- [ ] **Step 5: Mutants** (`ZPL6_TASK=4`): `import-follow-up-read` (one read added after a merged import), killed
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=4`): `asp-file-unbounded` (the size check removed), killed by the oversized
+  test; `import-follow-up-read` (one read added after a merged import), killed
   by the equal-record test; `notes-unknown-as-zero` (the `unknown` state printed as 0), killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T4: the pool's reading commands`.
 
@@ -364,12 +377,20 @@ equal after a merged opening and after `OpeningRefused`.
 **Required properties:** commands for `zether_anon_request`, `zether_anon_publish_request`,
 `zether_anon_publish_kem` and the dedications' confirm (unless Task 3 excluded it); the registration command that
 exists gains the two `payment_kem` switches as the struct's named fields, both on by default as the SDK's; the
-first-receive path of a request (a KEM record sent first) passes the confirm before anything is sent; a published
-request shown as pending is printed as the SDK's state.
+first-receive path of a request (a KEM record sent first) passes the confirm before anything is sent; answered `n`
+at a later confirm of that operation (after the KEM record was sent), the command prints the earlier operation's id
+and its SDK state and the refusal's detail names only the declined step, never "nothing was signed or sent" (review
+P-6's twin); a published request shown as pending is printed as the SDK's state. With a `payment_kem` switch on, the
+registration command prints the registration's ZAP-0075 row (each family on among its lines) and asks **before**
+`prepare_register` is called, since that call signs the payment KEM records (review Z-3): answered `n`, zero
+payment-KEM signatures and an empty RPC record, a registration that splits into several transactions included; `y`
+as the control.
 
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=5`): `first-receive-no-confirm` (the KEM record sent before the answer),
   killed by row 3's test; `register-switch-default-off` (a switch defaulted in the CLI), killed by a test that
-  compares the command's default against the SDK's.
+  compares the command's default against the SDK's; `register-signs-before-confirm` (`prepare_register` called
+  before the answer), killed by the signature count; `later-n-says-nothing-sent` (the shared "nothing was signed or
+  sent" detail after the KEM record was sent), killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T5: requests, KEM versions, dedications`.
 
 ### Task 6: The deposits (ZAP-0077's two deposit rows)
@@ -395,12 +416,15 @@ shared path cannot print; `tests/cli.rs`
 **Required properties:** commands for both withdraws; a self-relay is sent only after the confirmation that names
 the link is printed and answered, apart from the review's confirm if the SDK gives it apart; a rebuild for another
 relayer at a new fee prints the new fee and asks again (ZAP-0059: "each new fee shown and confirmed again"), and
-without that answer nothing of the second build leaves; under `--yes` the built behaviour is today's (§23.12: `--yes`
+without that answer nothing of the second build leaves; answered `n` there while the first attempt is live, the
+command prints the first attempt's operation id and its SDK state and the refusal's detail names only the declined
+rebuild, never "nothing was signed or sent" (review P-6's twin); under `--yes` the built behaviour is today's (§23.12: `--yes`
 answers every confirm but a seed's reveal) until question 1 is answered, and the test pins exactly that, so the
 answer moves one test.
 
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=7`): `self-relay-link-not-printed`, `rebuild-fee-not-asked`, each killed by
-  its test (`n` at that prompt: zero sends of that build; `y` as the control).
+  its test (`n` at that prompt: zero sends of that build; `y` as the control); `rebuild-n-says-nothing-sent`, killed
+  by the test that reads the live first attempt's id and state.
 - [ ] **Step 6: Commit** `zether-pool L6 T7: the withdraw commands`.
 
 ### Task 8: The ragequit, the cooperative exit, the resend, the custody attestation (ZAP-0077)
@@ -422,27 +446,38 @@ ordinary value; `HandoffMismatch` by name before anything is signed), `zether_an
 **Files:** Modify `clients/scaas-cli/src/calls.rs`, `src/config.rs` or `src/main.rs` (the file's write and read),
 `tests/cli.rs`
 
-**Waits for:** L4 Task 16; Task 2; question 5 of §23.12 for an existing path and a symlink (planned: today's).
+**Waits for:** L4 Task 16; Task 2.
 
 **Required properties:** the export prints ZAP-0075's row and asks before the SDK returns bytes; it writes the
-bytes to a file the user names, created owner-only, and to nothing else: not stdout, not stderr, not `--json`, not
-an error's detail (the `--json` answer names the file and the tier, no byte of the key); the import reads a file or
-a descriptor (stdin among them), never a flag's value or the environment; the import file is bounded and refused by
+bytes to a new file the user names, created in one step, exclusive and owner-only (`O_CREAT | O_EXCL`, mode `0600`,
+as `write_new` in `clients/scaas-profile/src/export.rs`): an existing path or a symlink there is refused
+(`Argument`), the destination left unchanged and nothing written (ZAP-0082; review Z-1); and to nothing else: not
+stdout, not stderr, not `--json`, not an error's detail (the `--json` answer names the file and the tier, no byte
+of the key); the import reads a file or a descriptor (stdin among them), never a flag's value or the environment;
+before `zether_anon_view_key_import` is called the import prints ZAP-0087's notice (the nodes read learn this device
+watches `<ua>`, at import and at each later scan of a shared or full handle) and asks, so answered `n` nothing is
+read (review Z-2); the key is read as raw bytes into a wiped buffer bounded by the wire form's largest length
+(`ua-rs`'s constant for the tier, not a number in the CLI), from the file and from a descriptor alike, not as the
+CLI's 4,096 B secret line (`SECRET_MAX`; review Z-7: a shared key with 31 dedication entries is already over it);
+the import file is bounded and refused by
 name (`FileTooLarge`, `FileUnreadable`) and refused when readable by group or others, as the CLI's credential
 files; `AnonTierRefused` by its name for a tier or scope above the handle's; the key's bytes are held in the type
-the CLI uses for a secret and wiped. For an existing path or a symlink the built behaviour is today's file
-creation (§23.12) and one test pins it, so question 5's answer moves one test.
+the CLI uses for a secret and wiped.
 
 **Restated from the spec (round 2):** ZAP-0082 (verdict Z-1; round-2 reread Z2-3): the export and the import each print `check`, the wire form's last field, as 64 hex digits (the only part of the bytes printed); the command of `zether_anon_view_key_check_confirm` shows the imported handle's `check` and needs a confirm. Tests (§23.11's view key row): the export's bytes before `check` on stdout, stderr or `--json` fail; `check` missing from either output, or differing from the SDK's value, fails (both printed as the control); the confirm answered `n` confirms nothing.
 
 - [ ] **Step 1: tests** (§23.11 row 4): the export's bytes searched in stdout, stderr and the `--json` line (a
   known key under the test's fixed seed); the created file's mode; an import given the key as a flag's value and
   through the environment refused (`Argument`), the same by a descriptor accepted; a group-readable import file
-  refused; `no_secret_flag_exists` over the pool's flags (row 5). Red: `UnknownCommand`.
+  refused; an export to an existing `0644` file and to a symlink each refused (`Argument`) with the target's bytes
+  and mode unchanged, a new path as the control; the import's notice answered `n` with the RPC recorder empty, `y`
+  as the control; a 1,024-entry export round-tripped through the file and through a descriptor;
+  `no_secret_flag_exists` over the pool's flags (row 5). Red: `UnknownCommand`.
 - [ ] **Steps 2–4:** implement, green; G-cli.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=9`): `viewkey-in-json` (the bytes added to the answer), `viewkey-file-0644`
-  (the mode widened), `viewkey-import-flag` (a flag accepted), `viewkey-export-before-confirm`, each killed by its
-  test.
+  (the mode widened), `viewkey-overwrites` (`create_new` dropped: an existing file or a symlink written through),
+  `viewkey-import-before-notice` (the read made before the answer), `viewkey-import-flag` (a flag accepted),
+  `viewkey-export-before-confirm`, each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T9: the view key's file`.
 
 **Closes:** ZAP-0082's view-key clause; §23.11 rows 4 and 5.
@@ -451,14 +486,14 @@ creation (§23.12) and one test pins it, so question 5's answer moves one test.
 
 **Waits for:** L4 Task 26; Task 2.
 
-**Required properties:** `admin` commands for the exclusion and the ASP root, named after the SDK's calls; a `ref`
-rebuilt after `AssociationPathStale` is printed again with its ZAP-0075 row and asked again before it is signed
+**Required properties:** `admin` commands for the exclusion and the ASP root, named after the SDK's calls; an
+exclusion whose `siblings` the SDK rebuilt after `AssociationPathStale` (`ref` unchanged; review Z-10) is printed again with its ZAP-0075 row and asked again before it is signed
 again, under the SDK's call (the CLI re-signs nothing unseen and adds no retry of its own); the relayed exclusion
 follows `op state` as every router operation. Last step of Part B: no `EXCLUDED` row carries Task 2's temporary
 reason, and `one_command_per_sdk_call_both_ways` is green with no file left out of `sdk_calls`.
 
-- [ ] **Step 5: Mutants** (`ZPL6_TASK=10`): `exclude-resign-unseen` (the rebuilt `ref` signed without the second
-  prompt), killed by its test; `pool-call-without-command` (one pool row removed from `calls!`), killed by
+- [ ] **Step 5: Mutants** (`ZPL6_TASK=10`): `exclude-resign-unseen` (the rebuilt exclusion signed without the
+  second prompt), killed by its test, which also asserts `ref` equal across the two reviews; `pool-call-without-command` (one pool row removed from `calls!`), killed by
   `one_command_per_sdk_call_both_ways` (§23.11 row 1).
 - [ ] **Step 6: Commit** `zether-pool L6 T10: the issuer's and the ASP's commands`.
 
@@ -471,19 +506,27 @@ reason, and `one_command_per_sdk_call_both_ways` is green with no file left out 
 **Waits for:** L4 Tasks 2, 25, 28; Tasks 6–8.
 
 **Required properties:** a pool command waits at most 30 s for the SDK's state and prints it; `op state` prints a
-pool operation's state as the SDK names it, on each terminal fact (landed, consumed, expired) and while live; a
+pool operation's state as the SDK names it, on each terminal fact (landed, consumed, expired) and while live, a
+landed withdraw with the SDK's `payout: unproven` or `payout: proven` and an ASP root whose slot left the ring as
+the SDK's "sequence passed" (review Z-5; the stated limit B-1 unchanged); a
 withdraw consumed by the depositor's ragequit is printed as the SDK's "consumed" with the note revoked, never as
 landed or paid; a row past the wait, or whose send answered an error, is never printed as failed or cancelled and
 never exits with a code that reads as "not sent" while it may land; the CLI offers no cancel for a pool operation:
 the commands that cancel or hand off an operation answer the SDK's `Argument` for a pool row and send nothing;
-`op resume` on a pool row does what the SDK's `resume` does and nothing more.
+`op resume` on a pool row does what the SDK's `resume` does and nothing more; `op resend` and `op resend-imported`
+on a pool withdraw row (a self-relay by the generic `resend`, ZAP-0059) print the SDK's line that names the link and
+ask; answered `n`, zero sends (review Z-4).
 
-- [ ] **Step 1: tests** on the fake chain: one per terminal fact; the live row after 30 s; two attempts of one
+- [ ] **Step 1: tests** on the fake chain: one per terminal fact and per distinction (`payout: unproven` for two
+  withdraws of one note with equal amount and fee to two recipients, `payout: proven` as the control; a rotated ASP
+  slot as "sequence passed"); `op resend` and `op resend-imported` on a pool withdraw row answered `n` (zero sends)
+  and `y` (the control), the link line in the printed review; the live row after 30 s; two attempts of one
   withdraw both printed live until one lands; the cancel commands on a pool row. Red where the shared path prints a
   word of its own.
 - [ ] **Steps 2–4:** fix what is red; G-cli.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=11`): `op-timeout-as-failed` (the state after the wait printed as an
-  error), `op-consumed-as-landed`, each killed by its test.
+  error), `op-consumed-as-landed`, `op-unproven-as-paid`, `resend-link-not-printed` (the link line dropped from the
+  resend's review), each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T11: pool operations through op state`.
 
 **Closes:** §23.9's send row for the pool; OPL-0008's wording at the CLI.
@@ -529,8 +572,9 @@ feature's guard, with its blocking twin, or a row of `tests/binding.rs`'s Rust-o
 tests of §23.8 hold with no pool file left out of `exported` (whatever L4 left there is removed in this commit);
 the wasm export set equals the list's; the FRB surface of the reference library names the same calls; a record a
 pool call takes or gives is a named record; the only pool value typed `SecretBytes` is a view key's bytes, and no
-other pool type carries one (a handle is an id, not key material); a refusal crosses as its code (the 13 codes
-answer by name in each generated surface that has an error table); the call that ends a preview without sending
+other pool type carries one (a handle is an id, not key material); a refusal crosses as its code (the codes of ZAP-0077's last column,
+`ViewKeyCheckUnconfirmed` and `AnonRecipientKeyMismatch` among them, answer by name in each generated surface that
+has an error table; review Z-8); the call that ends a preview without sending
 (L4 Task 30) is bound in every surface, since an application over the JS binding must make it after every
 `prepare` error (BCF-0006); every language of `bindings/langs` is regenerated and its `--check` is green.
 
@@ -551,12 +595,14 @@ answer by name in each generated surface that has an error table); the call that
 
 **Files:** Create `runs/2026-12-09-zether-pool-l6-wrappers.txt`. Code only as a finding returned to L3 Task 25.
 
-**Waits for:** L3 Task 25; question 7 of §23.12 (the L3 plan's open point 4): which wrappers.
+**Waits for:** L3 Tasks 25 and 25b, merged. Question 7 of §23.12 is answered (owner 2026-12-09; ZAP-0076's
+Change; review Z-9).
 
 **Required properties:** the wrappers' pool code is L3 Task 25's, not rebuilt here. This task holds §23.11's row
 from the tree: for each of `clients/ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`,
-every pool entry point the wrapper offers has a test that reads a row of ZAP-0079 for it, and a wrapper that offers
-none says so; the record is one line per wrapper and entry point (`wrapper | entry point | reader test | list`); an
+every pool entry point of ZAP-0076's list is offered and has a test that reads the rows of ZAP-0079 for it, each
+refusal list read as RFP-0004 states; a wrapper that lacks an entry point is a finding, not an allowed answer; for
+`ua-dart` the record names, per Dart implementation, its red-first test and its mutants; the record is one line per wrapper and entry point (`wrapper | entry point | reader test | list`); an
 entry point with no reader is a finding fixed under L3 Task 25's properties, and its mutant there (one row's
 outcome replaced in a scratch copy: the wrapper's reader red) is run once more for the row. An app reaches the pool
 through the SDK's bindings, never through a wrapper (§23.10): no generated surface of Task 13 names a wrapper's
@@ -600,7 +646,8 @@ overview's layer table, `docs/superpowers/specs/README.md`; `clients/scaas-sdk/b
 lock only by open point 3's answer
 
 - [ ] **Step 1:** BUILT only where code and tests exist, with the commit; the questions of §23.12 still open stay
-  listed as open; the browser stays PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
+  listed as open, question 7 marked answered (owner 2026-12-09) and question 4 answered for the ASP lists
+  (controller call 2026-12-13); the browser stays PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
 - [ ] **Step 2:** the JS build's feature, if open point 3's answer is to link it: G-list's wasm lines, the JS
   language's G-bind; no claim about proving time is written.
 - [ ] **Step 3:** G-docs, `python3 scripts/test_docs_check.py`; commit `zether-pool L6 T16: docs`.
@@ -615,7 +662,8 @@ lock only by open point 3's answer
 stopped on `n` (nothing sent) then sent on `y`, the payee's scan and notes, a withdraw followed by `op state` to
 its chain fact, a view-key export to a file and its import in a second profile whose notes print as the tier's
 display. The gateway path only where a built node serves the pool's door; without it the test self-relays and says
-so in its summary line.
+so in its summary line. A step whose command Task 3 excluded runs through the SDK in the same test, and the summary
+line names it (review P-9's twin).
 
 - [ ] **Step 1:** write the ignored tests; run them alone, as the CLI's `cli-e2e` gate runs (no other heavy job
   beside it; ask the owner before the run if other sessions are busy). No timing is read from the run.
@@ -648,7 +696,7 @@ so in its summary line.
 
 - **Order.** 1 → 2 → 3. Part B after 3: 4, 5, 6, 8, 9 and 10 side by side in `calls.rs` only if one agent holds
   the file (one writer per file: otherwise in the order written); 7 after 6; 11 after 6–8; 12 after 6. Part C: 13
-  beside Part B once 1 is in (other files); 14 whenever L3 Task 25 is merged; 15 after Part B. Part D last: 16, 17,
+  beside Part B once 1 is in (other files); 14 whenever L3 Tasks 25 and 25b are merged; 15 after Part B. Part D last: 16, 17,
   18.
 - **Gate once on the final tree:** the full matrix runs at Task 18 only.
 - **A call the CLI needs and the SDK lacks** (a second confirmation it cannot reach, a state it cannot read, an
@@ -669,24 +717,25 @@ file picker, the download's display for the reference string (the L7 spec's §23
 
 ## Open points for the owner
 
-§23.12's eight questions are the spec's own and stay open; this plan decides none. Listed here with what each holds
+§23.12's eight questions are the spec's own; this plan decides none. Listed here with what each holds
 back, then the points the plan found.
 
-**The spec's questions (§23.12), unchanged:**
+**The spec's questions (§23.12):**
 
 - **Q1 `--yes`** for the view-key export, the self-relay's link confirmation and a rebuild at a new fee. Until
   answered: today's (`--yes` answers them); Tasks 7 and 9 pin that in one test each.
 - **Q2 the call names** (`zether_anon_*` or `prepare_*`): the L4 plan's open point 13. Task 2's list holds under
   either.
 - **Q3 a token fee under `--yes`:** name the fee in the script, or accepted. Until answered: accepted, as built.
-- **Q4 values longer than one argument:** a file form for a public value. Until answered: Task 3's `EXCLUDED`
-  rows.
-- **Q5 the view key's file:** also refuse an existing path and a symlink. Until answered: today's creation; Task 9
-  pins it in one test.
+- **Q4 values longer than one argument:** a file form for a public value. **Answered for the ASP lists**
+  (controller call 2026-12-13, the owner may override; review Z-6): one file per posted root's whole leaf list,
+  Task 4. For the dedications: Task 3's `EXCLUDED` row until answered.
+- **Q5 the view key's file:** ZAP-0082 now refuses an existing path and a symlink (review Z-1), built by Task 9;
+  the question left is whether an explicit option may allow overwriting.
 - **Q6 the reference string without a network:** from a file for an air-gapped machine. Until answered: nothing
   built (the L4 plan's open point 8 names the source).
-- **Q7 the wrappers without Zether key code:** all eight, or those that offer Zether calls. The L3 plan's open
-  point 4; Task 14 waits.
+- **Q7 the wrappers without Zether key code:** **answered** (owner 2026-12-09; ZAP-0076's Change): all eight,
+  `ua-dart` in Dart. Task 14 records it (review Z-9).
 - **Q8 the browser:** measure, or leave the pool out of the web build. Open point 3 below.
 
 **Points this plan found:**
@@ -697,11 +746,9 @@ back, then the points the plan found.
    tested at the SDK (`feature_tree.rs`) and the CLI's half asserts only that its command list follows the SDK's
    bit. Reading B: the CLI gains a pass-through feature, on by default, and CI gains a cell without it. Task 1
    waits.
-2. **§23.9's limits against a usable CLI.** If the scan takes each posted root's leaf list in its own call
-   (ZAP-0077's scanning row under `NAMED_ASP`), Task 3's test makes the scan an `EXCLUDED` row in every build, and
-   a CLI wallet then cannot scan a token of any ASP mode until Q4 is answered. Reading A (the spec as written,
-   planned): excluded, the cost stated in Task 3's commit. Reading B: the limit excludes a call only for tokens
-   whose mode needs the long value, which makes the list differ by input, not "the same in every build".
+2. **§23.9's limits against a usable CLI.** Closed for the scan: it takes the ASP lists from files (§23.9 "The ASP
+   lists", controller call 2026-12-13; review Z-6). The dedications' call stays an `EXCLUDED` row, its cost stated
+   in Task 3's commit.
 3. **§23.8 "the three builds" against Q8.** The JS binding is one of the three; Q8 asks whether the pool is left
    out of the web build until bridge mode. Reading A (planned, Task 16 Step 2 waits): the JS build links the
    feature only on the owner's answer to Q8; the list rows of Task 13 carry the feature's guard either way.
@@ -711,11 +758,12 @@ back, then the points the plan found.
    reads every other `impl` block whatever its feature. Reading A (planned): L4 adds the pool's files to both
    scans' exceptions for its round, and Tasks 2 and 13 here remove them. Reading B: the list rows and the
    `EXCLUDED` rows land in the L4 round, and this plan's Tasks 2 and 13 only replace them.
-5. **§23.11 row 3, "anything is proved".** The CLI can count sends on the fake chain; a proof that ran is visible
-   only through the SDK (its heavy-job count, a test's value the bindings keep Rust-only). Reading A (planned): the
-   test reads that count in process, on the same command path the binary runs. Reading B: the confirm is asked
-   before `prepare` for the pool's commands, which changes the CLI's one confirm of an operation (review, quote,
-   ask) and is not what §23.9 says.
+5. **§23.11 row 3, the cooperative exit's owner proof.** Row 3 counts what is sent, signed or released, and local
+   proving for a preview is OPL-0007's (review Z-11); only the owner proof of `zether_anon_ragequit_prove` must not
+   run before its own `y`. The CLI can count sends on the fake chain; a proof that ran is visible only through the
+   SDK (its heavy-job count, a test's value the bindings keep Rust-only). Reading A (planned): the test reads that
+   count in process, on the same command path the binary runs, for that call. Reading B: none other; listed so the
+   count's source is stated.
 6. **S4 §6's CLI row for the classes that exist today** (controller call 3). The row is PROPOSED and no CLI trace
    test exists for the tokens' debits. Reading A (planned): the first L6 round builds the recorder and those rows
    with its own. Reading B: the tokens' rows are a round of their own, and Task 12 builds the recorder for the
@@ -727,12 +775,13 @@ back, then the points the plan found.
 |---|---|---|
 | ZAP-0082 one command per call, named after it, named inputs, `--json` | 4–10 | names: controller call 1 |
 | ZAP-0082 refusals and exit codes | 4–10, 15 | |
-| ZAP-0082 no secret on the command line; the view key's file | 9 | Q1, Q5 |
-| ZAP-0082 the excluded list | 3 | Q4; open point 2 |
+| ZAP-0082 no secret on the command line; the view key's file | 9 | Q1; Q5 (overwrite only) |
+| ZAP-0082 the excluded list | 3 | Q4 (open but for the ASP lists); open point 2 |
+| §23.9 the ASP lists from files | 4 | controller call 2026-12-13 |
 | §23.9's rows: confirm classes, the send, no oracle | 2, 4, 6–8, 11 | |
 | ZAP-0086 every call bound or Rust-only | 13 | |
 | ZAP-0086 CLI-SDK-0012 unchanged: named records, `SecretBytes`, codes, the load check | 1, 13 | |
-| ZAP-0086 the wrappers | 14 | built by L3 Task 25; Q7 |
+| ZAP-0086 the wrappers | 14 | built by L3 Tasks 25, 25b; Q7 answered |
 | ZAP-0086 the reference string, the browser | — | Q6, Q8; nothing built |
 | §23.11 rows 1–8 | 10, 2, 4–10, 9, 9, 1, 13, 14 | in the table's order |
 | ZAP-0077's refusals through the binary | 15 | |

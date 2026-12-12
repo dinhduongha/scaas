@@ -64,7 +64,7 @@ and §23.16's question 1 (which pool screens exist).
 
 | Lower-layer output | From | Read here by |
 |---|---|---|
-| feature `zether-anon` of `scaas-sdk`, its bit; the 13 refusal codes of ZAP-0077 by name | L4 Task 1 | 2, 7 |
+| feature `zether-anon` of `scaas-sdk`, its bit; the refusal codes of ZAP-0077's last column by name (review Z-8) | L4 Task 1 | 2, 7 |
 | the pool's operation classes in S3's machine: which decrypt in `prepare`, their states, no cancel | L4 Task 2 | 5, 8 |
 | `zether_anon_scan`, `zether_anon_notes`; each note's state by name and what each tier shows (ZAP-0078) | L4 Tasks 7, 16 | 4, 8 |
 | the prepared values of the deposits, the withdraws, the ragequit and its cooperative form, the KEM version, the published request, the exclusion and the ASP root, each with its review fields | L4 Tasks 11, 14, 20–24, 26 | 3 |
@@ -196,7 +196,8 @@ nothing passes the same view-model; a note's view-model carries the SDK's state 
 its depositor, and has no field a front-end could sum it through before question 2 is answered; a view handle's
 view-model has the tier's display words and no balance field; an operation's view-model has the SDK's states and
 no cancel action for a pool class; the view-key export's view-model has a target the user names and **no field
-that holds the key's bytes**; a refusal is its code; no view-model has a field that a scan's result, an imported
+that holds the key's bytes**; the scan's view-model takes the ASP lists' files the user names (ZAP-0083's row,
+controller call 2026-12-13) and no list fetched for a match; a refusal is its code; no view-model has a field that a scan's result, an imported
 opening or a decrypted value fills and that a service outside the device reads. It says which parts are scaas-app's
 alone (its screens, its tests, question 5's phone target) and that the browser is PLANNED.
 
@@ -239,23 +240,27 @@ feature, or not offered), and no row is left unassigned.
 new file beside `tests/review.rs`
 
 **Required properties:** for **each** pool operation the TUI offers (both deposits, both withdraws, the ragequit,
-the cooperative exit's owner proof and the depositor's signature, the KEM version, the published request, and the
-issuer's and ASP's entries if Task 2 offers them): every field of the pool struct and every line of ZAP-0075's row
+the cooperative exit's owner proof and the depositor's signature, the KEM version, the published request, the
+registration with a `payment_kem` switch on, and the issuer's and ASP's entries if Task 2 offers them): every field of the pool struct and every line of ZAP-0075's row
 for the step, the SDK's warnings among them (a full public withdraw of a known value; a recipient linked to the
 depositor), is drawn before the confirm key is live, and the key is dead until the last line was drawn
 (CLI-TUI-0002's test, run per pool operation over the review fields the SDK's prepare gives, as data); the
 withdraws and the cooperative ragequit's owner proof are approved, not signed, and pass the same screen and gate;
 the self-relay's confirmation that names the link, and a rebuild for another relayer at a new fee, are each a
 review of their own through the same gate, never a prompt beside it; while a proof runs the form says so and takes
-no key, as the Zether family's forms do.
+no key, as the Zether family's forms do. The registration with a family on draws ZAP-0075's registration row
+before `prepare_register` is called, since that call signs the payment KEM records: cancelled at the gate, zero
+payment-KEM signatures and an empty request record, a registration that splits included (review Z-3).
 
-- [ ] **Step 1: tests:** per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
+- [ ] **Step 1: tests:** the registration cancelled at the gate (signature and request counters at zero; confirmed
+  as the control); per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
   `confirm dead until the last line`, with a transfer's review as the control; the approval without a signature
   through the gate; the rebuilt fee asked again. Red: no pool form exists.
 - [ ] **Steps 2–4:** the forms; green; G-tui; the new golden frames.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=3`): `pool-review-line-dropped` (one ZAP-0075 line filtered out of the
   document), `pool-approval-skips-gate` (the withdraw submitted without the review), `pool-warning-below-gate`
-  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, each killed by its test.
+  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `register-signs-before-gate`, each
+  killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T3: the pool's reviews`.
 
 **Closes:** §23.15 row 1.
@@ -271,18 +276,26 @@ its depositor and as revocable, never as settled and never added into any figure
 the control; on a view handle the notes are drawn as "watched" (full) or "received; this handle does not report
 spend status" (incoming), never as a balance; `unknown` and `unverified` are drawn as those words, never as a
 number or a blank; the paused token's line ("the depositor can still revoke it and the payee cannot withdraw") is
-drawn on the note as the SDK gives it; an excluded or revoked note is drawn as that state; until question 2 is
+drawn on the note as the SDK gives it; an excluded or revoked note is drawn as that state; "no verified witness"
+and "spendable using an older root" with the SDK's line (spend before newer posts push that root out) as those
+states. **The ASP lists** (ZAP-0083's row; controller call 2026-12-13, the owner may override; review Z-6): the
+scan form takes one file the user names per posted root's whole leaf list, on the user's action, whatever the
+wallet's notes match, read within the wallet's size limit and handed to the scan; the TUI parses nothing of it; a
+missing or oversized file is drawn by its refusal code with nothing handed to the scan, and a list the SDK refuses
+as `AspListRefused`; until question 2 is
 answered the view draws no sum of notes at all, so nothing is added into the token's public balance or its Zether
 account balance; the notes are read from the SDK each time the view opens and kept as the Zether family's
 decrypted balances are (forgotten at the seed's lock, read by nothing the TUI does).
 
 - [ ] **Step 1: tests** (§23.15): `a_revocable_note_is_not_money` (searched in every figure the frame draws;
   the spendable control); the view handle's two displays and no balance; `unknown` never a digit; a frame with
-  mixed states holds no total. Red: no notes view exists.
+  mixed states holds no total; the ASP lists: a missing file, an oversized one, a malformed newer list beside a
+  valid older one (drawn "no verified witness" or "spendable using an older root" with its line, as the SDK
+  classifies), a valid list as the control. Red: no notes view exists.
 - [ ] **Steps 2–4:** the view; green; G-tui; golden frames.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=4`): `revocable-in-total` (a total drawn that includes it),
-  `view-handle-as-balance`, `unknown-as-zero`, `state-renamed` (a state drawn under a word of the TUI's), each
-  killed by its test.
+  `view-handle-as-balance`, `unknown-as-zero`, `state-renamed` (a state drawn under a word of the TUI's),
+  `older-root-line-dropped`, `asp-file-unbounded`, each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T4: the pool's notes and their states`.
 
 **Closes:** §23.15 rows 2 and 3 (the notes' half).
@@ -293,18 +306,22 @@ decrypted balances are (forgotten at the seed's lock, read by nothing the TUI do
 beside `tests/activity.rs`
 
 **Required properties:** a pool operation is drawn in the SDK's state, live until it lands, is consumed or
-expires; a row that may still land is never drawn as failed or cancelled, whatever its send answered and however
-long it waits; a withdraw consumed by the depositor's ragequit is drawn as the payee's note revoked, never paid;
+expires; a landed withdraw is drawn with the SDK's `payout: unproven` or `payout: proven`, never as paid to its
+recipient when unproven, and an ASP root whose slot left the ring as the SDK's "sequence passed" (review Z-5; the
+stated limit B-1 unchanged); a row that may still land is never drawn as failed or cancelled, whatever its send
+answered and however long it waits; a withdraw consumed by the depositor's ragequit is drawn as the payee's note revoked, never paid;
 two attempts of one withdraw are both drawn live until one lands; the list offers no cancel for a pool row (the
 actions it offers for a lane's operation are absent, and the key does nothing), with a lane's operation as the
 control; nothing is sent, resent or dropped by a timer, an event or a decrypted value: a pool event only redraws.
 
-- [ ] **Step 1: tests** on the headless App with fixed states: one per terminal fact; the live row past its wait;
+- [ ] **Step 1: tests** on the headless App with fixed states: one per terminal fact and per distinction
+  (`payout: unproven` for two withdraws of one note with equal amount and fee to two recipients, `payout: proven`
+  as the control; a rotated ASP slot as "sequence passed"); the live row past its wait;
   the two attempts; the cancel key on a pool row and on the control; an event that changes no command. Red where
   the list offers its usual actions.
 - [ ] **Steps 2–4:** fix; green; G-tui.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=5`): `pool-row-cancel-offered`, `consumed-as-paid`, `live-as-failed`,
-  `event-resends`, each killed by its test.
+  `event-resends`, `unproven-as-paid`, each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T5: pool operations in the activity list`.
 
 **Closes:** §23.15 row 3 (the operations' half); OPL-0008's wording at the TUI.
@@ -314,9 +331,14 @@ control; nothing is sent, resent or dropped by a timer, an event or a decrypted 
 **Files:** Modify `src/vm/` and `src/ui/` (the export and import dialogs); Test a new file beside `tests/seeds.rs`
 
 **Required properties:** the export shows ZAP-0075's row through the review's gate, then the bytes go from the SDK
-to the place the user names and to nothing else; the key's bytes never appear in a drawn frame, in an OSC 52
+to the place the user names and to nothing else, as a new owner-only file created in one step (as L6 Task 9's
+path): an existing path or a symlink there is refused, the destination left unchanged (ZAP-0082; review Z-1); the
+key's bytes never appear in a drawn frame, in an OSC 52
 sequence (the clipboard on or off), in the log or in an error's detail, at any size and in scrollback after the
-alternate screen closes; the import takes a place the user names, never typed or pasted key text shown on screen;
+alternate screen closes; the import takes a place the user names, never typed or pasted key text shown on screen; before
+`zether_anon_view_key_import` is called the import dialog draws ZAP-0087's notice (the nodes read learn this device
+watches `<ua>`, at import and at each later scan of a shared or full handle) and reads nothing until the user goes
+on (review Z-2);
 `AnonTierRefused` is drawn by its code for a tier or scope above the handle's; the import display lists every
 registered version with its status as the SDK gives it. A phone's target is scaas-app's (§23.16 question 5).
 
@@ -324,10 +346,13 @@ registered version with its status as the SDK gives it. A phone's target is scaa
 
 - [ ] **Step 1: tests:** a known key under the test's fixed seed searched in every frame the App drew, in every
   byte the terminal writer was given (OSC 52 among them, the clipboard turned on) and in the log; the export
-  before the gate refused; the control: a public id copied with the clipboard on is found. Red: no dialog exists.
+  before the gate refused; the control: a public id copied with the clipboard on is found; an export to an existing
+  file and to a symlink refused with the target unchanged; the import cancelled at its notice with the request
+  recorder empty, gone on as the control. Red: no dialog exists.
 - [ ] **Steps 2–4:** the dialogs; green; G-tui.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=6`): `viewkey-drawn` (the bytes shown as a code), `viewkey-osc52`,
-  `viewkey-logged`, `viewkey-export-before-gate`, each killed by its test.
+  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-import-before-notice`, each killed
+  by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T6: the view key's export and import`.
 
 **Closes:** §23.15 row 4.
@@ -336,7 +361,8 @@ registered version with its status as the SDK gives it. A phone's target is scaa
 
 **Files:** Modify the TUI's error table; Test `tests/errors.rs`
 
-**Required properties:** each of the 13 codes of ZAP-0077's last column, `GasAboveTxCap`, and a contract error of
+**Required properties:** each of the codes of ZAP-0077's last column (`ViewKeyCheckUnconfirmed` and
+`AnonRecipientKeyMismatch` among them; review Z-8), `GasAboveTxCap`, and a contract error of
 the pool under its own name are drawn by their code with a message, an unknown code as itself; text the TUI did
 not write (a detail, a depositor's or an ASP's name) passes the inert filter; no pool refusal ends the session.
 The TUI reads no refusal list (S6: no table line of RFP-0008 is its).

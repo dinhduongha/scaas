@@ -410,7 +410,7 @@ is printed as the SDK's state, with the SDK's line that anyone may land a pendin
 prints the entries the SDK shows before they are added. With the `payment_kem.pqz_pool` switch on, the
 registration command prints the registration's PQP-0114 row (the switch among its lines) and asks **before**
 `prepare_register` is called, since that call signs the payment KEM record (review Z-3's twin): answered `n`, zero
-payment-KEM signatures and an empty RPC record, the split registration (register, then `storePqzPop`) included; `y`
+payment-KEM signatures and an empty RPC record, a registration that splits into several transactions included; `y`
 as the control. Tests: the republication answered `n` after the KEM record landed (the earlier operation's id and
 state printed); the registration's `n` on the signature and RPC counters.
 

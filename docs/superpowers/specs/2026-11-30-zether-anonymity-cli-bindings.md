@@ -33,6 +33,12 @@ are open), D-3 (the subsection numbers). No rule id is added.
 **Revision 3 (2026-12-08).** After the second Fable review. Row fixed: R2-6 (§23.9, §23.12: the test that makes a call
 an `EXCLUDED` row). No rule id is added.
 
+**Revision 4 (2026-12-13).** After the Codex review of L5 to L7 and its verification
+([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Rows fixed: Z-1 (§23.9, §23.11, §23.12: the view key's file is
+created new; an existing path or a symlink is refused), Z-2's notice part (§23.9: the import's notice before its
+read), Z-6 (§23.9, §23.12 question 4: the ASP lists from files the user names; a controller call), Z-9 (§23.12
+question 7 marked answered). No rule id is added.
+
 ## 23. CLI and bindings (part of §23)
 
 ### 23.8 What exists today, and what L6 adds (BUILT, without the pool)
@@ -57,16 +63,31 @@ those rows and the tests of §23.11.
 <a id="ZAP-0082"></a>**ZAP-0082 — The CLI.** One command per SDK call of ZAP-0077, named after it, its options the
 call's named inputs, its `--json` the SDK's API ([CLI-CMD-0002](../../clients/scaas-cli.md#CLI-CMD-0002)), every refusal
 a named code and a fixed exit code ([CLI-CMD-0001](../../clients/scaas-cli.md#CLI-CMD-0001)); no secret on the command
-line; the view-key export writes its bytes to a file the user names, created owner-only, never to stdout or `--json`,
+line; the view-key export writes its bytes to a new file the user names, created owner-only in one step (exclusive
+create, mode `0600`, as `write_new` in `clients/scaas-profile/src/export.rs`): an existing path or a symlink there is
+refused (`Argument`) and left unchanged, nothing written (review Z-1); never to stdout or `--json`,
 except `check`, the wire form's last field (ZAP-0087), which the export and the import each print as 64 hex digits
-for the user to compare; the import reads a file or stdin (ZAP-0087's custody; review X-6); the command of
+for the user to compare; the import reads a file or stdin (ZAP-0087's custody; review X-6) and, before
+`zether_anon_view_key_import` is called, prints that the nodes read learn this device watches `<ua>`, at import and
+at each later scan of a shared or full handle (ZAP-0087's notice), and asks: answered `n`, nothing is read (review
+Z-2); the command of
 `zether_anon_view_key_check_confirm` shows the imported handle's `check` and is a command that needs a confirm,
 answered only after the user has compared the two values (verdict Z-1); a call the CLI does not offer is listed in its
 excluded list ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)).
 
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
-at most 1 MiB (`OutputTooLarge`, nothing printed). Until question 4 of §23.12 is answered, a call is an `EXCLUDED` row when a value its rule allows cannot
-pass a limit (the ASP root's leaf list; the dedications), so the list is the same in every build.
+at most 1 MiB (`OutputTooLarge`, nothing printed). A call is an `EXCLUDED` row when a value its rule allows cannot
+pass a limit and no file form below carries it (the dedications), so the list is the same in every build.
+
+**The ASP lists** (controller call 2026-12-13, the owner may override; review Z-6; question 4 of §23.12 for this
+value). The SDK fetches no `NAMED_ASP` list and takes each posted root's leaf list from its caller (ZAP-0056's
+`NAMED_ASP` lists); the scan's command takes them from files the user names, one file per posted root's whole leaf list,
+read on the user's command, whatever the wallet's notes match, within the wallet's size limit that the command hands
+the scan (ZAP-0026), refused above it before any parse (`FileTooLarge`) or when it cannot be read (`FileUnreadable`),
+and passes each to `zether_anon_scan` as its named input. A list the SDK refuses is its `AspListRefused` and its notes
+the SDK's "no verified witness"; a note a verified older list includes while a newer one is refused or missing is
+the SDK's "spendable using an older root" with its line (ZAP-0026). With this file form the scan is a command, not
+an `EXCLUDED` row.
 
 How the CLI's existing rules read for the pool's commands; none of this is new:
 
@@ -104,17 +125,17 @@ Each negative has its positive control and is run once with its guard removed, t
 | One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of ZAP-0077 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call (`zether_anon_view_key_check_confirm` among them) |
 | The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one; `zether_anon_view_key_check_confirm` is on the first side. It holds whichever names question 2 settles |
 | Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is sent, signed or released (local proving for the preview is OPL-0007's; Codex L3L4 E-14); the cooperative exit's owner proof (`zether_anon_ragequit_prove`, ZAP-0075) made before its own confirmation is answered `y`, or a handoff released after `n` (round-2 review Z-14); `y` as the control |
-| The view key's file | `tests/cli.rs` | the export's bytes before `check` appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment; `check` is missing from the export's or the import's output, or differs from the value the SDK returned (`check` printed by both as the control); `zether_anon_view_key_check_confirm` answered `n` confirms the handle |
+| The view key's file | `tests/cli.rs` | the export's bytes before `check` appear on stdout, on stderr or in `--json`; the file is readable by group or others; an export to an existing `0644` file or to a symlink is not refused, or the target's bytes change (review Z-1); the import's notice answered `n` and the RPC record is not empty (`y` as the control; review Z-2); an import takes the key from a flag's value or the environment; `check` is missing from the export's or the import's output, or differs from the value the SDK returned (`check` printed by both as the control); `zether_anon_view_key_check_confirm` answered `n` confirms the handle |
 | No pool secret flag | `tests/cli.rs` (`no_secret_flag_exists`) | a flag of a pool command takes a secret |
+| The ASP lists' files | `tests/cli.rs` | a missing file is not `FileUnreadable`, an oversized one not `FileTooLarge` with nothing parsed, or a malformed newer list beside a valid older one does not print the SDK's `AspListRefused` and "spendable using an older root" (a valid list as the control; review Z-6) |
 | The feature | `tests/cli.rs`, `clients/scaas-sdk/tests/feature_tree.rs` | a build without `zether-anon` lists a pool command or exports a pool call (ZAP-0077) |
 | The pool's calls in the list | `clients/scaas-sdk/tests/binding.rs` | a pool call is in neither `binding_list!` nor a Rust-only list; a twin is missing; the wasm export set differs |
 | Each wrapper reads the pool's rows | each `ua-*` test (ZAP-0076) | a wrapper offers a pool entry point and its test reads no row of ZAP-0079 for it |
 
 ### 23.12 Open, for the owner
 
-Questions only; none is a rule of this spec. Questions 1 and 5 are answered before the L6 plan: left open, the
-built behaviour is today's, `--yes` answering every confirm but a seed's reveal and a create that leaves an existing
-file's mode.
+Questions only; none is a rule of this spec. Question 1 is answered before the L6 plan: left open, the built
+behaviour is today's, `--yes` answering every confirm but a seed's reveal.
 
 1. **`--yes`.** The CLI's `--yes` answers a confirm for a script (never a seed's reveal). Should it answer the
    view-key export (ZAP-0087: it cannot be revoked), a self-relay's confirmation that names the link, and a rebuild
@@ -127,12 +148,16 @@ file's mode.
 4. **Values longer than one argument.** An ASP root's leaf list and 1,024 dedication entries can exceed one
    command-line argument (§23.9's limits), and a call whose rule allows such a value is an `EXCLUDED` row until this is
    answered.
-   The CLI has no file form for a public value today. Add one?
-5. **The view key's file**: the frame says "created owner-only". Also refuse an existing path and a symlink?
+   The CLI has no file form for a public value today. Add one? **Answered for the ASP root's leaf list**
+   (controller call 2026-12-13, the owner may override; review Z-6): §23.9's "The ASP lists". The dedications keep
+   their `EXCLUDED` row while the rest stays open.
+5. **The view key's file**: ZAP-0082 creates it new and refuses an existing path and a symlink (review Z-1). Should
+   an explicit option allow overwriting an existing file?
 6. **The reference string without a network** (ZAP-0078): the SDK downloads it. Should the CLI take it from a file
    for an air-gapped machine?
 7. **The wrappers without Zether key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
    `ua-cs` and `ua-dart` hold no Zether key code today. ZAP-0076 says every wrapper adds the pool's builders, digests
-   and signing calls. All eight, or only the wrappers that offer Zether calls today?
+   and signing calls. All eight, or only the wrappers that offer Zether calls today? **Answered** (owner 2026-12-09;
+   ZAP-0076's Change): all eight, each reading every pool row of ZAP-0079 with its refusal lists, `ua-dart` in Dart.
 8. **The browser.** No figure exists for a pool proof on wasm32 without threads against ZAP-0060's window. Measure
    with the L4 build, or leave the pool out of the web build until bridge mode?
