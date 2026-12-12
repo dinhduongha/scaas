@@ -367,12 +367,12 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
 - Produces: `poolViewKeyExport` and `poolViewKeyImport` with PQP-0126's wire form (the fixed length by `scope` and
   the count, checked before any parse). Properties: no handle exports a tier or scope above its own; the export
   answers only when the shown terms the caller confirmed (tier, UA, scope and version, the dedication entries)
-  equal what it would export; an import keeps nothing on a refusal; every key word `< q` of its set; the carried
+  equal what it would export; an import keeps nothing on a refusal; the bytes' `ua` equals the UA the caller names, else `Argument` (round-3 reread P3-2); every key word `< q` of its set; the carried
   KEM key rebuilds the registered `kemPkHash` (a per-version key: its version; a shared or full key: at least one
   listed version, the others reported as outside the key); at most 1,024 entries, per chain at most one version
   per pool and one pool per version, a scope-1 entry naming another version refused; entries carried byte for
   byte. Rows: the three exportable forms with entries, and each malformed form with `error: "Argument"` and its
-  accept twin.
+  accept twin (an import naming another UA than the bytes' among them).
 
 **Restated from the spec (round 2):** PQP-0126 (verdict P-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; PQP-0114's row); a handle's own export (a full handle's incoming key, a shared handle's per-version one) does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (PQP-0116, PQP-0117; L4 Task 16), not this layer's. Test: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the returned `check` differs from the one the export's row showed, the genuine bytes returning the shown value as control.
 

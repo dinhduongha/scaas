@@ -233,10 +233,10 @@ export, at import and at confirm. `ua-rs` carries the entries and decides none o
 the SDK keeps the list and refuses (PQP-0116, PQP-0117; review R2-X-2). **Calls** (beside PQP-0112's): `poolViewKeyExport(ua, tier, version, dedications)` (`version` names a per-version
 incoming key, none the shared one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on
 a shared incoming handle for a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after PQP-0114's row was shown
-and confirmed; `poolViewKeyImport(bytes, chainUid)` returns a view handle of that tier for the pools of that chain, with its dedication entries (the key covers
-every chain; another chain is another import of the same bytes; review P-2) after three checks, each a refusal
+and confirmed; `poolViewKeyImport(bytes, ua, chainUid)` returns a view handle of that tier for the pools of that chain, with its dedication entries (the key covers
+every chain; another chain is another import of the same bytes; review P-2) after these checks, each a refusal
 (`Argument`) with nothing kept: the length, before any parse (PQP-0115's rule), then the wire form's `check` recomputed
-over the bytes before it (below), then every key word `< q` of its set; and
+over the bytes before it (below), then the bytes' own `ua` equal to the named one (the caller states which UA it imports, so the SDK's reads are keyed by a UA the user was shown, PQP-0116; round-3 reread P3-2), then every key word `< q` of its set; and
 the KEM key it carries rebuilt against the registered `kemPkHash` of `(ua, 2, version)` in that chain's registry (a
 per-version key: its version; the shared or full key: every version the registry lists for `(ua, 2)` whose
 `kemPkHash` the carried root rebuilds, at least one, the others shown as outside the key; controller call 70; so a full

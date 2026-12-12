@@ -233,7 +233,8 @@ Roles are the spec's; names are controller call 1.
 2. **The class list's sides come from ZAP-0077's table, not from this plan.** "Needs a confirm": every call that
    can prove, sign, seal or send on any path (§23.9: "every pool command that proves, signs, seals or sends has its
    confirm"); that is at least the calls ZAP-0077's view-handle row refuses "(each proves, signs or seals for
-   another party)", the view-key export and the dedications' confirm (each shows a row and then acts), the two
+   another party)", the view-key export, the view key's import (its notice is asked before any read; round-3
+   reread P3-2) and the dedications' confirm (each shows a row and then acts), the two
    `admin` calls, and a call that sends on its first-receive path. "Read-only": the rest. Task 2 writes the list
    from L4's built calls and the test holds every pool call to exactly one side.
 3. **Rules of the CLI that are not the pool's are built once.** S4's trace test "through the CLI's commands" does
@@ -291,7 +292,7 @@ commit; an `EXCLUDED` pool call is on a side too (its class is known when its co
 at `sdk_calls` to keep `one_command_per_sdk_call_both_ways` green is removed here, so from this commit on a pool
 call needs a command or an `EXCLUDED` row.
 
-**Restated from the spec (round 2):** ZAP-0082 and §23.11 row 2 (round-2 reread Z2-3): `zether_anon_view_key_check_confirm` is on the "needs a confirm" side of the test's two-sided list.
+**Restated from the spec (round 2):** ZAP-0082 and §23.11 row 2 (round-2 reread Z2-3): `zether_anon_view_key_check_confirm` is on the "needs a confirm" side of the test's two-sided list. So is `zether_anon_view_key_import` (round-3 reread P3-2), and the mutant `class-pool-call-moved` is run for it too.
 
 - [ ] **Step 1: test:** the two lists and the three failures above. Red: every pool call is on neither side and
   has no command.
@@ -362,11 +363,16 @@ command, whatever the wallet's notes match; each file is read within the wallet'
 the scan, refused above it before any parse (`FileTooLarge`) or when it cannot be read (`FileUnreadable`), and
 passed to `zether_anon_scan` as its named input; the CLI parses nothing of it; a note is printed as the SDK
 classifies it ("no verified witness", "spendable using an older root" with its line, `AspListRefused` by its code).
-Tests: a missing file; an oversized one (nothing handed to the scan); a malformed newer list beside a valid older
-one (the SDK's `AspListRefused` and "spendable using an older root"); a valid list as the control.
+A file the command
+refuses is refused alone: its name and code are printed, nothing of it is handed to the scan, the other lists are,
+and the scan runs (round-3 reread P3-4). Tests: a missing, an oversized and a malformed newer list, each beside a
+valid older one whose list includes the wallet's note: the file's code (`FileUnreadable`, `FileTooLarge`) or the
+SDK's `AspListRefused`, and the note printed "spendable using an older root" with its line, in all three; the same
+three with no usable older list: "no verified witness"; a valid newer list as the control.
 
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=4`): `asp-file-unbounded` (the size check removed), killed by the oversized
-  test; `import-follow-up-read` (one read added after a merged import), killed
+  test; `asp-bad-file-stops-scan` (the command
+  returns at the first refused file), killed by the three older-root cases; `import-follow-up-read` (one read added after a merged import), killed
   by the equal-record test; `notes-unknown-as-zero` (the `unknown` state printed as 0), killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T4: the pool's reading commands`.
 
@@ -380,17 +386,27 @@ exists gains the two `payment_kem` switches as the struct's named fields, both o
 first-receive path of a request (a KEM record sent first) passes the confirm before anything is sent; answered `n`
 at a later confirm of that operation (after the KEM record was sent), the command prints the earlier operation's id
 and its SDK state and the refusal's detail names only the declined step, never "nothing was signed or sent" (review
-P-6's twin); a published request shown as pending is printed as the SDK's state. With a `payment_kem` switch on, the
-registration command prints the registration's ZAP-0075 row (each family on among its lines) and asks **before**
-`prepare_register` is called, since that call signs the payment KEM records (review Z-3): answered `n`, zero
-payment-KEM signatures and an empty RPC record, a registration that splits into several transactions included; `y`
-as the control.
+P-6's twin); a published request shown as pending is printed as the SDK's state. With a `payment_kem` switch on, the registration command calls the SDK's `review_register` (ZAP-0077's row; L4 Task 10), prints what it
+returns (ZAP-0075's registration row: each family carried with version 1 and its `kemPkHash`, a family left out; the
+transactions the registration takes) and asks **before** `prepare_register` is called, since that call signs the
+payment KEM records (review Z-3; round-3 reread Z3-1): answered `n`, zero signatures and zero sends, and the request
+record holds only `review_register`'s reads; answered `y`, `prepare_register` is called with only the families the
+review listed, and each write keeps its own confirmation; a later write of a split registration answered `n`
+prints the earlier writes' operation ids and SDK states, the refusal's detail naming only the declined write
+(round-3 reread Z3-3; today's loop loses them, `clients/scaas-cli/src/main.rs` `finish`). A republication answered `n`
+also prints the SDK's line that payers by UA still pay under the earlier version (ZAP-0077; round-3 reread P3-6's twin).
+Tests: the republication answered `n` after the KEM record landed (the earlier operation's id and state and that
+line printed); the registration's `n` on the signature and send counters, the request record equal to
+`review_register`'s alone; the printed hashes and transactions equal to the writes after `y`, for a one-transaction
+registration and a split one; the split's second write answered `n` (the first write's id and state printed, the
+declined write not sent).
 
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=5`): `first-receive-no-confirm` (the KEM record sent before the answer),
   killed by row 3's test; `register-switch-default-off` (a switch defaulted in the CLI), killed by a test that
   compares the command's default against the SDK's; `register-signs-before-confirm` (`prepare_register` called
   before the answer), killed by the signature count; `later-n-says-nothing-sent` (the shared "nothing was signed or
-  sent" detail after the KEM record was sent), killed by its test.
+  sent" detail after the KEM record was sent), `register-later-n-loses-ops` (the loop's shared refusal at a later write),
+  `republication-n-warning-dropped`, `register-review-not-the-sdks` (the row built in the CLI), each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T5: requests, KEM versions, dedications`.
 
 ### Task 6: The deposits (ZAP-0077's two deposit rows)
@@ -456,7 +472,13 @@ stdout, not stderr, not `--json`, not an error's detail (the `--json` answer nam
 of the key); the import reads a file or a descriptor (stdin among them), never a flag's value or the environment;
 before `zether_anon_view_key_import` is called the import prints ZAP-0087's notice (the nodes read learn this device
 watches `<ua>`, at import and at each later scan of a shared or full handle) and asks, so answered `n` nothing is
-read (review Z-2); the key is read as raw bytes into a wiped buffer bounded by the wire form's largest length
+read (review Z-2); a one-shot command reads
+its confirmation from stdin (`answer` in `clients/scaas-cli/src/main.rs`), so when the key comes from descriptor 0
+the notice is answered by `--yes` or on the terminal, never from stdin, with neither the command is `NoTerminal`
+and nothing is read, and the command's buffered text reader takes no byte of the key (the raw unbuffered reader
+alone reads it); in a session descriptor 0 is `Argument` and a descriptor read before is `SecretFdReused`, as for
+every secret (round-3 reread Z3-2); Task 16 writes the view key's exception to "one line, at most 4,096 bytes" into
+`docs/clients/scaas-cli.md`; the key is read as raw bytes into a wiped buffer bounded by the wire form's largest length
 (`ua-rs`'s constant for the tier, not a number in the CLI), from the file and from a descriptor alike, not as the
 CLI's 4,096 B secret line (`SECRET_MAX`; review Z-7: a shared key with 31 dedication entries is already over it);
 the import file is bounded and refused by
@@ -471,12 +493,16 @@ the CLI uses for a secret and wiped.
   through the environment refused (`Argument`), the same by a descriptor accepted; a group-readable import file
   refused; an export to an existing `0644` file and to a symlink each refused (`Argument`) with the target's bytes
   and mode unchanged, a new path as the control; the import's notice answered `n` with the RPC recorder empty, `y`
-  as the control; a 1,024-entry export round-tripped through the file and through a descriptor;
+  as the control; the key on descriptor 0: a 1,024-entry key under `--yes` imported
+  (the control), and with neither `--yes` nor a terminal `NoTerminal` with the RPC recorder empty and no byte of
+  the key taken as an answer; the key on another descriptor with `y` and with `n` on stdin; in a session
+  descriptor 0 refused `Argument`; a descriptor read before refused `SecretFdReused`; a 1,024-entry export round-tripped through the file and through a descriptor;
   `no_secret_flag_exists` over the pool's flags (row 5). Red: `UnknownCommand`.
 - [ ] **Steps 2–4:** implement, green; G-cli.
 - [ ] **Step 5: Mutants** (`ZPL6_TASK=9`): `viewkey-in-json` (the bytes added to the answer), `viewkey-file-0644`
   (the mode widened), `viewkey-overwrites` (`create_new` dropped: an existing file or a symlink written through),
-  `viewkey-import-before-notice` (the read made before the answer), `viewkey-import-flag` (a flag accepted),
+  `viewkey-import-before-notice` (the read made before the answer), `viewkey-answer-from-key-stdin` (the
+  notice's answer read from stdin while the key is on descriptor 0), `viewkey-import-flag` (a flag accepted),
   `viewkey-export-before-confirm`, each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L6 T9: the view key's file`.
 
@@ -647,7 +673,9 @@ lock only by open point 3's answer
 
 - [ ] **Step 1:** BUILT only where code and tests exist, with the commit; the questions of §23.12 still open stay
   listed as open, question 7 marked answered (owner 2026-12-09) and question 4 answered for the ASP lists
-  (controller call 2026-12-13); the browser stays PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
+  (controller call 2026-12-13); `docs/clients/scaas-cli.md` states the view key's exception to "one line, at most
+  4,096 bytes" (raw bytes bounded by the wire form) and that a key on descriptor 0 is confirmed by `--yes` or on the
+  terminal (round-3 reread Z3-2); the browser stays PLANNED with [CLI-SDK-0037](../../decisions/CLI-SDK-0037.md).
 - [ ] **Step 2:** the JS build's feature, if open point 3's answer is to link it: G-list's wasm lines, the JS
   language's G-bind; no claim about proving time is written.
 - [ ] **Step 3:** G-docs, `python3 scripts/test_docs_check.py`; commit `zether-pool L6 T16: docs`.
