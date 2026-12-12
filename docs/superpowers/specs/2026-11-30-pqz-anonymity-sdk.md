@@ -246,8 +246,10 @@ over the admissible lists (the two maxima may come from different lists) and che
   `_authBytes`), its floor asserted at 15,123,352 (16,073,624 by the budget, both below 2^24) and landing; a `webauthn-p256` verifier member counted at 64,512 B: a quorum of that member alone admitted at
   `n2048-kmax1024` (16,581,528) and the same verifier refused before step 1 with zero sends at `n2304-kmax4096`
   (17,406,872), with a quorum there that does not need the member admitted as its positive control, the member left
-  out (not asked); at `n2048-kmax1024` a verifier of that member and one `mldsa65`, either alone reaching the
-  threshold: the member left out for the list of both, the `mldsa65` alone admitted (Codex C-9); transport, each
+  out (not asked); at `n2048-kmax1024` a threshold-2 verifier of that member at slot 0 and two `mldsa65` at
+  slots 1 and 2, weight 1 each: the list of the member and one `mldsa65` is over (16,581,528 + 225,280 = 16,806,808
+  [computed]), so the member is left out and the deposit admitted on the two `mldsa65` alone, and the same verifier
+  without the second `mldsa65` refused before step 1 with zero sends (Codex C-9); transport, each
   signer asked first in JSON, then in ABI (VS-0007): an `msig` member's part at a 32,416 B assertion counted with its
   requests in JSON (65,475 B), at 32,448 B (32 B longer) not counted in JSON (65,539 B) and counted in ABI (33,472 B,
   its requests sent in ABI); a **single-key** `webauthn-p256` verifier sized as its `verdict` with its full `UASig` (the
