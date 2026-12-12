@@ -10,6 +10,7 @@
 
 mod pool_common;
 
+use std::collections::BTreeSet;
 use std::fs;
 
 use pool_common::{apply_edits, field, num, unhex, vectors};
@@ -94,6 +95,12 @@ fn make() -> bool {
     circuit_cache::MODE != "off"
 }
 
+/// a row's variant: (relation, flags, matrix)
+fn key(r: &str) -> (String, String, String) {
+    let f = |k| field(r, k).to_string();
+    (f("relation"), f("flags"), f("matrix"))
+}
+
 /// the answer both ways; they must agree
 fn both(name: &str, op: u8, st: &[u8], pf: &[u8]) -> bool {
     let cached = rel::try_verify(op, st, pf, &PARAMS).unwrap();
@@ -139,6 +146,8 @@ fn cached_answers_are_the_rebuild_answers() {
     make();
     pqzh_ligero::ligero::hooks::CROSS.store(true, std::sync::atomic::Ordering::Relaxed);
     let (mut pos, mut neg, mut cheats, mut forced) = (0, 0, 0, 0);
+    // the variants proved and the variants mutated: every positive's group present (re-review X-5)
+    let (mut proved, mut mutated) = (BTreeSet::new(), BTreeSet::new());
     for r in lines("stmts.json", "\"relation\":") {
         let Some(pf) = proof_file(&r) else { continue };
         let (op, st) = (num(&r, "op") as u8, unhex(field(&r, "stmt")));
@@ -149,6 +158,7 @@ fn cached_answers_are_the_rebuild_answers() {
             field(&r, "matrix")
         );
         assert!(both(&name, op, &st, &pf), "{name}: the honest proof");
+        proved.insert(key(&r));
         pos += 1;
     }
     // PQP-0119: the cheat proofs at the design set only
@@ -199,13 +209,15 @@ fn cached_answers_are_the_rebuild_answers() {
         );
         apply_edits(&r, &mut op, &mut st, &mut pf);
         assert!(!both(field(&r, "name"), op, &st, &pf));
+        mutated.insert(key(&r));
         neg += 1;
     }
     eprintln!(
         "pool_circuit_cache {SET}: {pos} positives, {cheats} cheats, {forced} forced, {neg} mutated, cached and rebuild alike"
     );
     if pqz_stmt::pool::HAS_POOL {
-        assert!(pos > 0 && neg > pos, "each positive mutated");
+        assert!(pos > 0, "positives");
+        assert_eq!(mutated, proved, "each positive mutated");
         assert_eq!((cheats, forced), (if design { 79 } else { 0 }, 4));
     }
 }

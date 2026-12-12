@@ -27,8 +27,9 @@ default = ["pqz-ffi/default"]
 # tests only (tests/pool_fault.rs): pqz-ffi's fault hooks; never in a normal build (scripts/check_test_features.py)
 test-hooks = ["pqz-ffi/test-hooks"]
 
+# a build with PQZH only (re-review X-3: the hook it sets is not in a build without it)
 [[test]]
 name = "pool_fault"
-required-features = ["test-hooks"]
+required-features = ["test-hooks", "pqz-ffi/pqzh"]
 
 [workspace]

@@ -46,11 +46,12 @@ fn op15_panic_is_a_node_fault() {
 }
 
 /// Final L0 + L1 review B-1: a cached circuit that is not the statement's variant's is a node fault (status 4, nothing
-/// written) on an ordinary pool input, never an invalid proof; the next call answers
+/// written) on an ordinary pool input, never an invalid proof; the next call answers. A provider that caches circuits
+/// only (re-review X-4): off has none to swap, and file loads none without a pin
 #[cfg(feature = "pqzh")]
 #[test]
 fn another_cached_circuit_is_a_node_fault() {
-    if !pqz_stmt::pool::HAS_POOL {
+    if !pqz_stmt::pool::HAS_POOL || !matches!(pool::CIRCUIT_CACHE_MODE, "preload" | "on-demand") {
         return;
     }
     let _g = HOOKS.lock().unwrap_or_else(|e| e.into_inner());

@@ -34,6 +34,11 @@ pub fn rows() -> Vec<PoolRow> {
 #[cfg(feature = "pqzh")]
 pub use pqzh_ligero::pool::rel::Wit;
 
+/// the pool circuit cache's provider of this build: `preload`, `on-demand`, `file` or `off` (pqz-ffi's feature
+/// `pool-circuit-cache-*`)
+#[cfg(feature = "pqzh")]
+pub use pqzh_ligero::pool::circuit_cache::MODE as CIRCUIT_CACHE_MODE;
+
 /// The pool verify: `Ok(true)` only for a canonical pool statement of op `op` (8-12, 14) whose proof Q2's verifier
 /// accepts within the relation's `max_proof_len`. The statement's `π` is not checked against its `chainUid` and `token`
 /// (PQP-0005's `pool_dom`): a caller that does not take `π` from the pool itself checks it (L0 review Fable C-3).
