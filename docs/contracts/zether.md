@@ -1530,8 +1530,12 @@ bn254 line is legacy (`smartcontracts/evm/legacy/ua6/`); gas optimization contin
   EIP-4844 2^15 sub-transcript `POOL_TRANSCRIPT_SHA256` names). The token's `initialize` recomputes `sha256(keyBytes(id))`
   for its keys and compares it with `POOL_KEY_DIGESTS(id)` (`PoolKeyDigest`), so the token, not the library's report, is the
   check. The release's transfer verifier also accepts the two pool deposit `opTag`s (§7); relation, transcript and
-  `proofSystemIdMulti` are unchanged. The deploy that publishes such a release (`DeployBase`, the digest refusal) is the
-  plan's Task 31 (SPECIFIED, not built).
+  `proofSystemIdMulti` are unchanged. The deploy publishes the set as `deps[4]` of kinds 2, 3, 10 and 11
+  (`DeployBase._deployZether`, JSON `zether_pool_verifier_set`) after refusing a set that is not the release's: its
+  transcript and, per circuit, `sha256(keyBytes)` and `POOL_KEY_DIGESTS` against the deploy's own pins
+  (`POOL_RELEASE_KEY_DIGESTS`, equal to `keys-release.json`), else `PoolKeyDigest(circuitId)`; and, before anything of the
+  stack is sent, the fit check of the measured pool rows ([§23](#23-anonymity-pool-zetherpool)). BUILT on the branch (the
+  plan's Task 31, `efbcbdb77`; tests `test/zether/ZetherDeploy.t.sol`); the anvil e2e of the release is SPECIFIED.
 
 ## 17. Client decryption and limits
 
@@ -2188,8 +2192,8 @@ Zether envelopes (`metatx`/`ua_metatx` jobs naming a PQ Zether token are never e
 ## 23. Anonymity pool (`zetherPool`)
 
 **Status: BUILT on branch `zether-pool-l2` (the Zether anonymity design's L2 plan, `superpowers/plans/2026-12-05-zether-anonymity-l2.md`,
-Tasks 1–27 and 35), UNAUDITED; the release deploy, the measured gas rows and the on-chain group are SPECIFIED (that
-plan's Tasks 31, 32, 36).** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
+Tasks 1–27, 31 (Step 0, Step 1) and 35, and Task 32's measurable rows), UNAUDITED; the release's anvil e2e (Task 31
+Steps 2–4), the integrated-maximum gas row and the on-chain group (Task 36) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
 [overview](../superpowers/specs/2026-11-30-zether-anonymity.md)); this section names what is built and where, and restates
 no rule.
 
@@ -2216,6 +2220,13 @@ no rule.
   `PoolInvariant.t.sol`, the regulated matrix `PoolRegulatedMatrix.t.sol`), the token against the router release
   (`test/governance/GovRouterZetherPool.t.sol`), the vectors `smartcontracts/vectors/zether-pool/`; mutant records
   `smartcontracts/evm/runs/2026-12-05-zether-pool-l2-<task>-mutants.txt`.
-- **Not built here:** the release deploy and the digest refusal at deploy (Task 31), the measured gas rows of
-  [ZAP-0048](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0048) and ZAP-0080 (Task 32; until then the SDK quotes by its estimate rule), the on-chain group (Task 36), the
+- **Deploy and gas (BUILT):** the release deploy with the digest refusal and the fit check (Task 31 Step 1, §16's pool
+  verifier set); the release-key entry proofs `zether-pool-vectors release <entry>` (Task 31 Step 0); the measured rows
+  of ZAP-0080's table, regular and state apart, in `test/vectors/sdk_gas/ZetherToken.json` (`zether_mtxPool*`,
+  `zether_poolExclude_direct`, `zether_createToken_fresh_pool`; `runs/2026-12-05-zether-pool-l2-gas.txt`), every row within
+  2^24 regular on every chain profile; the deploy checks the creation row and the largest entry row (the token's first
+  hidden `CREATOR` deposit with a delivery, 8,682,234 regular + 11,762,640 state).
+- **Not built here:** the release's anvil e2e (Task 31 Steps 2–4); the integrated-maximum row ([ZAP-0048](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0048),
+  `circuitId` 15: no proof table yet), the `pendC`-only credit and the worst root scan rows, the relayed
+  `mtxZetherPoolExclude` on a real token, and the SDK reference rows (no SDK entry point yet); the on-chain group (Task 36), the
   prover's wall-clock figures (the owner's run), every non-EVM family ([ZAP-0072](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0072), PLANNED).
