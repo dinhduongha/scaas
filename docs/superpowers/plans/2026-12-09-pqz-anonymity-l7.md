@@ -278,23 +278,31 @@ each exit of "committed fee below every quote" are each a review of their own th
 prompt beside it and never sent unasked; while a proof runs the form says so and takes no key, as the PQZ
 family's forms do. **(offchain)** the verifier request's row (PQP-0114's last row) is drawn in the review of a
 step on an `OFFCHAIN` token. The registration with a family on draws what the SDK's `review_register` returns (PQP-0114's registration row with each
-family's `kemPkHash` or the family left out, and the transactions it takes) through the gate before
+family's `kemPkHash` or the family left out, and the transactions it takes, each with its quote) through the gate before
 `prepare_register` is called, since that call signs the payment KEM record: cancelled at the gate, zero signatures
 and zero sends, the request record holding only `review_register`'s reads, a registration that splits included;
-gone on, `prepare_register` is called with only the families the review listed and each write passes the gate as
-its own review, a later write cancelled leaving the earlier writes' operations drawn with their SDK states
+gone on, `prepare_register` is called with the plan that was drawn, unchanged, as its `plan`; on
+`RegisterPlanMismatch` (zero signatures) the form calls `review_register` again and draws the new plan through the
+gate, what was seen before void; each write returned passes the gate as its own review and quote, drawn from the
+write and never from the plan; a write cancelled, the first included, leaves the earlier writes' operations drawn
+with their SDK states and the form saying that the payment KEM records were signed and what was sent
+(round-4 rereads P4-1, P4-2, P4-4)
 (review Z-3's twin; round-3 rereads P3-1, Z3-3's twin).
 
 - [ ] **Step 1: tests:** the registration cancelled at the gate (signature and send counters at zero, the request
-  record `review_register`'s alone; confirmed as the control, the drawn hashes and transactions equal to the writes
-  that follow, one transaction and split); a split's second write cancelled (the first drawn with its SDK state); per pool operation, `every field and every PQP-0114 line drawn before confirm` and
+  record `review_register`'s alone; confirmed as the control, the drawn hashes, transactions and quotes the plan's and, the chain unchanged, equal
+  to the writes that follow, one transaction and split; the plan passed equal to the one drawn); the registry's
+  family list changed behind the gate, each way: zero signatures, the new plan drawn, the confirm dead until its
+  last line, and signatures only after that confirm; a simulation refusal after the signatures: the changed write
+  drawn as its own review before it is sent; the first write cancelled (zero sends, the form not saying nothing
+  was signed); a split's second write cancelled (the first drawn with its SDK state); per pool operation, `every field and every PQP-0114 line drawn before confirm` and
   `confirm dead until the last line`, with a transfer's review as the control; the approval without a signature
   through the gate; the rebuilt fee asked again; an exit reviewed before it is sent. Red: no pool form exists.
 - [ ] **Steps 2–4:** the forms; green; G-tui; the new golden frames.
 - [ ] **Step 5: Mutants** (`POOL_TASK=3`): `pool-review-line-dropped` (one PQP-0114 line filtered out of the
   document), `pool-approval-skips-gate` (the withdraw submitted without the review), `pool-warning-below-gate`
   (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `committed-fee-exit-unreviewed`,
-  `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), each killed by its test.
+  `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), `register-plan-not-the-drawn`, `register-mismatch-signs-undrawn` (the new plan passed without the gate), `register-first-cancel-says-nothing-signed`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L7 T3: the pool's reviews`.
 
 **Closes:** §28.15 row 1.
@@ -417,10 +425,10 @@ shows before they are added, and until it is answered a request is refused as th
   before the gate refused; the control: a public id copied with the clipboard on is found; the dedications drawn
   before they are added; an export to an existing file and to a symlink refused with the target unchanged; a new export
   created under umask `000` readable and writable by its owner alone (round-3 reread P3-7); the
-  import cancelled at its notice with the request recorder empty, gone on as the control. Red: no dialog exists.
+  import cancelled at its notice with the request recorder empty, gone on as the control; the notice's drawn UA equal to the UA named in the dialog and to the `ua` the SDK's import and its recorded registry read were given, and bytes of another UA drawn as `Argument` with nothing kept (the genuine bytes as the control; round-4 reread P4-5). Red: no dialog exists.
 - [ ] **Steps 2–4:** the dialogs; green; G-tui.
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `viewkey-drawn` (the bytes shown as a code), `viewkey-osc52`,
-  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-file-0644` (the mode widened), `viewkey-import-before-notice`, each killed
+  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-file-0644` (the mode widened), `viewkey-import-before-notice`, `viewkey-notice-other-ua` (the notice drawn from the bytes' or the profile's UA, not the named one), each killed
   by its test.
 - [ ] **Step 6: Commit** `pqz-pool L7 T7: the view key's export and import, the dedications`.
 
