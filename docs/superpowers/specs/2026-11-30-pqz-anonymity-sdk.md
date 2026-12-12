@@ -475,7 +475,15 @@ association leaf at its old `depositNo`, behind any cursor, with neither `assocE
 RR-8), so the reader also follows the **completion log** (PQP-0009, `poolCompletions` from its last position; Codex
 R2-9): each entry names the `depositNo` whose step 2 landed, and the reader inserts `H_5(H_6(π; depositNo))` there
 unless the record is `excluded`, so every reader advances by the same append-only list and never rereads from an old
-pending position; at every incremental read it then compares the association tree it holds with that block's
+pending position. **A pending record's flag moves in place too** (Codex B-15, C-3): where `poolAssocStep() = 2` the
+exclusion of a record still `status = 1` sets only `excluded`; the root, `assocEpoch` and every list stay (PQP-0037),
+so neither the epoch nor the completion entry (a bare `depositNo`) shows it, and a reader inserting the leaf from its
+cached record would hold another tree than the chain's and blame an honest node. So at every incremental read, at
+that read's block and before it applies the read's completion entries, the reader rereads the `poolDeposits` pages
+that hold a record it last saw `status = 1` (whole pages; the set is a function of the pages every reader of this
+pool holds, never of the reader's own notes, so it names nothing a node does not already see; at most one page per
+100 pending records), takes each such record's `excluded` and `status` from the reread, shows an excluded pending
+deposit as excluded on that scan (the overview's checkpoint vector, ALL-12), and inserts no leaf for it; at every incremental read it then compares the association tree it holds with that block's
 association root, and a difference (a node that served inconsistent pages) discards the read and fails over to
 another node, one full reread from 0 at one block as the last resort (controller call 39); a checkpoint whose
 block is no longer canonical is
@@ -908,7 +916,10 @@ outgoing deposit for another owner (deposit number, value, leaf index, the payee
 by position; Fable F10-3, F11-7), each note with its line (PQP-0091), each pending obligation of a spend (a step A without step B, a withdraw or step A
 without its link) with what re-proving needs, each verifier request with its verified parts while usable (PQP-0105),
 the auditor's verified link evidence (PQP-0036), the checkpoints and caches of PQP-0092, replacement
-openings (the vault, outside seed-only recovery) and unrequested notes, apart; the payment KEM versions dedicated to
+openings (the vault, outside seed-only recovery) and unrequested notes, apart; **the payment requests this handle
+issued** (Codex C-11: per request the pool, the payment KEM version and `k`, off chain or published; PQP-0090's next
+unused `k` of a version is the one above the highest kept for it, and PQP-0093's "a delivery to an address it gave no
+request for" is a delivery whose pool, version and `k` match none kept), outside seed-only recovery; the payment KEM versions dedicated to
 a pool (PQP-0126: chain, token and version; as display data only, the dedication point, the block at which the
 version's `setPaymentKemKey` landed on that chain, which a restored wallet re-reads from the `UAPaymentKemSet` event
 (display data, absent when the logs are not served; controller call 84, review R4-S-2), and the list of earlier
@@ -916,7 +927,15 @@ versions that still cover the pool's history; controller call 75); each signed `
 it lands or is dead (the token's count passed its `seq`; controller call 80, review R4-C-1); a cosigner's approved
 role-2 custody attestations (PQP-0090; controller call 83, review R4-X-2),
 outside seed-only recovery: a wallet restored from the seed, and a view handle, hold the entries the user confirmed or
-the import carried, and issue no request before (`KemDedicationsUnconfirmed`, controller call 71). **Note states** shown by
+the import carried, and issue no request before (`KemDedicationsUnconfirmed`, controller call 71). **The issuance
+history after a restore** (Codex C-11; a stated limit): a wallet restored from the seed, and a handle just imported,
+hold no issued requests. An accepted delivery passed the leaf rebuild with `a_k` (PQP-0092), an address only a holder
+of the UA's incoming keys can have made, so such a handle takes the version and `k` of every delivery it accepts, and
+of every request the UA published for the token (read from the registry, keyed by its own UA), as issued, records
+them, and issues above the highest `k` it has seen for the version; what the lost history told apart (a request
+another device or a view key's holder issued, shown unrequested before) is no longer told apart, and a `k` issued
+before the restore and never paid may be issued again (one address handed to two payers, ZAP-0052's payer-linking,
+PQP-0126's stated limit for two issuing devices). **Note states** shown by
 `pqz_anon_notes`: spendable; pending (in the sink, waiting for step B or the link, waiting with a named node reason, or
 "committed fee below every quote" with PQP-0093's exits);
 revocable (`CREATOR`, by the named depositor); excluded, or no verified witness, with its exit (PQP-0038); unrequested;
@@ -1011,7 +1030,12 @@ and by a public deposit: zero sends; the published one paid; review R4-X-3), the
 Each "zero sends" is asserted on a counting gateway and a counting RPC list. With them: §10's lying-node pin (review
 P-5), PQP-0101's result bounds, PQP-0104's handoff bounds and PQP-0092's
 pointer bound (a node serving a delivery record one byte longer than PQP-0081's: refused before parsing and the read
-failed over; the right length accepted) (review P-6), the terminal facts of PQP-0116 (a `CREATOR`
+failed over; the right length accepted) (review P-6), the pending exclusion of PQP-0092 (Codex B-15, C-3; `poolAssocStep() = 2`: a pending
+deposit excluded with no epoch change shown excluded on the next incremental scan, its later completion inserting no
+leaf, the honest node kept with no failover and no reread from 0; a reader that skips the pending pages fails it; the
+exclusion of an inserted leaf, a new `assocEpoch`, as the other case), the issuance history of PQP-0117 (Codex C-11:
+the next `k` after a restart one above the highest issued; after a restore from the seed one above the highest `k`
+found in the accepted deliveries and the published requests, the stated reissue of a never-paid `k` shown), the terminal facts of PQP-0116 (a `CREATOR`
 withdraw consumed by the depositor's ragequit shown revoked, never landed; a withdraw past its block bound shown expired,
 never cancelled), the relayer failover of PQP-0093 (the first relayer refusing: a second build bound to the second
 relayer, both attempts shown live until one lands), and the committed-fee state of PQP-0093 (every quote above `feeB`:
