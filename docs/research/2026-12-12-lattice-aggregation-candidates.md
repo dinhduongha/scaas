@@ -56,6 +56,13 @@ Status: **research**. Nothing is decided or planned.
   can be closed as candidates. Building a PQZ op still waits on the framing question, an audit round and the
   owner's question 1 (§4).
 
+**Owner rulings (2026-12-12).**
+- Question 1: aggregation stays an open direction; Aerie is the candidate carried forward, LaZer and Orthus are closed
+  as candidates.
+- Message format: Aerie is adapted to the registry's round-3 Falcon (`HashToPoint(salt ‖ msg)`, as in
+  `smartcontracts/evm/src/ua/FnDsa.sol`); no FN-DSA kind is added for it.
+- Not now: no build, adaptation or timing run is scheduled; the work waits for the owner's word.
+
 ## 1. Branch A: other lattice proof systems
 
 ### 1.1 Akita (ePrint 2026/1983)
