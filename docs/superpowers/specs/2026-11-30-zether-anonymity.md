@@ -1098,6 +1098,8 @@ tested so (R2-X-7).
   | `mtxPoolRagequit` | source (hidden: a first credit), depositor key class |
   | `poolExclude` and the router's `mtxZetherPoolExclude`, `mtxPoolSetAspRoot` | signer key class |
   | the token's creation with the property; the family-1 payment KEM record | — |
+  | `setPaymentRequest` (Codex L3L4 C-16) | family, signer key class |
+  | registration with payment KEM entries (Codex L3L4 C-16) | entry count, signer key class |
 
   Until a row is measured the SDK quotes by its estimate rule (ZAP-0078); a pin moves only with old → new figures in the
   commit.

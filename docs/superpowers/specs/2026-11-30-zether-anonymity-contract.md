@@ -1185,7 +1185,8 @@ contract checks the length only; Codex L3L4 D-7), takes `deliveryKey(1, kemSecre
 leaf)` (the Zether anchor is the leaf) and ZAP-0054's AAD, and seals `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)` (77 B): `sealedNote` 93
 B. Under `CREATOR`, a record for a leaf owned by another (a deposit with `passed = 1`, an in-pool transfer) also carries
 `creatorMemo`: `Fr32be(a) ‖ u8(passed)` (33 B) sealed with AES-256-GCM-SIV under the creator memo key of ZAP-0053 (zero
-nonce, single-use key, AAD `chainUid ‖ token(20) ‖ Fr32be(leaf)`), 49 B, so the label's depositor reopens its line after
+nonce, one key per leaf, deterministic; the plaintext is fixed by the leaf, so a rebuild repeats the same bytes; Codex
+L3L4 D-13; AAD `chainUid ‖ token(20) ‖ Fr32be(leaf)`), 49 B, so the label's depositor reopens its line after
 a reinstall (spec review A-7). `ZetherPoolDelivery {uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo;}` (the third
 member renamed 2026-12-06 from `sealed`, a reserved word of Solidity; one name with the PQZ design's PQP-0081, in the
 struct, the ABI, the node's JSON and the vectors; no Zether typehash names it, and `deliveryHash` is over
