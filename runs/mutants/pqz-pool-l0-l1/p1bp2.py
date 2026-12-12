@@ -16,7 +16,9 @@ in wasm32 (ffi/vectors/replay_wasm_cached.mjs on the on-demand module). Round 2 
 bound, each against the doc test that fails on that bound alone (G-4); `Val` without `Debug` and the pinned unwind
 catchers and statics under src/pool/ (A-6, tests/pool_channels.rs); the wipe test's allocation count (D-3); the
 dangling cheat.json link (D-4); the ordinary wasm32 module at n2816-kmax65536 (F-2); each fixture of the cached replay
-counted apart (B-4)."""
+counted apart (B-4). The A-6 redesign (owner ruling 2026-12-12): `Val` has named operations only, so the closure
+bounds' mutants are retired; a6-closure-method puts a closure-taking method back, and one mutant per named operation
+changes its `Fq` side (v-*), killed by the honest builds or, for the hashes, pool::cs::val_tests."""
 
 CS = "pqz-core/pqzh/ligero/src/pool/cs.rs"
 FQ = "pqz-core/pqzh/ligero/src/fq.rs"
@@ -51,6 +53,13 @@ CHAN = (
     " --release --offline -j2 --features set-n2304-kmax4096 --test pool_channels"
 )
 ABSENT = lib("pool::rel::pass_tests::a_dangling_link_is_not_absent")
+# the honest builds of the named value operations (owner 2026-12-12, A-6 redesign): every witness word they compute
+HON = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_gadgets --test pool_withdraw"
+    " --test pool_creator"
+)
+VALH = lib("pool::cs::val_tests")
 # the ordinary wasm32 module at the set without PQZH (code review round 2 F-2); the build's output in a log beside it
 WASM16 = (
     "CAPPED_MEM=3G ${CAPPED:-scripts/capped} sh -c 'cd pqz-core/ffi/wasm && mkdir -p target/n2816 && CARGO_TARGET_DIR=target/n2816"
@@ -198,62 +207,6 @@ MUTANTS = [
         DOC,
         COMPILED,
     ),
-    # review A-2: map2's closure may borrow a local (no 'static), in the trait and both values
-    (
-        "a2-map2-not-static",
-        [
-            (CS, "    fn map2(self, o: Self, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Self;",
-             "    fn map2(self, o: Self, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync) -> Self;"),
-            (CS, "    fn map2(self, o: Fq, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Fq {",
-             "    fn map2(self, o: Fq, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync) -> Fq {"),
-            (CS, "    fn map2(self, _: NoVal, _: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> NoVal {",
-             "    fn map2(self, _: NoVal, _: impl Fn(Fq, Fq) -> Fq + Copy + Sync) -> NoVal {"),
-        ],
-        DOC,
-        COMPILED,
-    ),
-    # code review round 2 G-4: one bound dropped at a time, in the trait and both values; map's closure FnMut
-    (
-        "a2-map-fnmut",
-        [
-            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Self;",
-             "    fn map(self, f: impl FnMut(Fq) -> Fq + Copy + Sync + 'static) -> Self;"),
-            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Fq {",
-             "    fn map(self, mut f: impl FnMut(Fq) -> Fq + Copy + Sync + 'static) -> Fq {"),
-            (CS, "    fn map(self, _: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {",
-             "    fn map(self, _: impl FnMut(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {"),
-        ],
-        DOC,
-        COMPILED,
-    ),
-    # G-4: map's closure without Sync
-    (
-        "a2-map-not-sync",
-        [
-            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Self;",
-             "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + 'static) -> Self;"),
-            (CS, "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Fq {",
-             "    fn map(self, f: impl Fn(Fq) -> Fq + Copy + 'static) -> Fq {"),
-            (CS, "    fn map(self, _: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {",
-             "    fn map(self, _: impl Fn(Fq) -> Fq + Copy + 'static) -> NoVal {"),
-        ],
-        DOC,
-        COMPILED,
-    ),
-    # G-4: derive's closure without Copy
-    (
-        "a2-derive-not-copy",
-        [
-            (CS, "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
-             "        xs: &[Self],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Sync + 'static,"),
-            (CS, "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
-             "        xs: &[Fq],\n        f: impl Fn(&[Fq]) -> [Fq; M] + Sync + 'static,"),
-            (CS, "        _: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,",
-             "        _: impl Fn(&[Fq]) -> [Fq; M] + Sync + 'static,"),
-        ],
-        DOC,
-        COMPILED,
-    ),
     # code review round 2 A-6: Val formats again (generic code could print a value)
     (
         "a6-val-debug",
@@ -264,7 +217,7 @@ MUTANTS = [
     # A-6: a gadget catches an unwind
     (
         "a6-gadget-catch-unwind",
-        [(CS, "        let z = x.v.map2(y.v, |x, y| x * y);", "        let _ = std::panic::catch_unwind(|| 0u8);\n        let z = x.v.map2(y.v, |x, y| x * y);")],
+        [(CS, "        let z = x.v.mul(y.v);", "        let _ = std::panic::catch_unwind(|| 0u8);\n        let z = x.v.mul(y.v);")],
         CHAN,
         "an unwind catcher or a static under src/pool/ that the list does not hold",
     ),
@@ -281,8 +234,8 @@ MUTANTS = [
         [
             (
                 REL,
-                "    let a2r: [X; 16] = std::array::from_fn(|i| if i < 8 { a2[i].v } else { rho2v[i - 8].v });",
-                "    let a2r: Vec<X> = vals(&a2).into_iter().chain(vals(&rho2v)).collect();",
+                "    let (a2x, r2x) = (vals(&a2), vals(&rho2v));",
+                "    let (a2x, r2x): ([X; 8], _) =\n        (vals(&a2).to_vec().try_into().unwrap_or_else(|_| unreachable!()), vals(&rho2v));",
             )
         ],
         WIPE,
@@ -361,5 +314,96 @@ MUTANTS = [
         [(RWC, 'for (const row of P("forced.json").rows)', 'for (const row of P("forced.json").rows.slice(0, 0))')],
         WASMC,
         '"forced":0',
+    ),
+    # owner 2026-12-12 (A-6 redesign): a closure-taking method on Val again
+    (
+        "a6-closure-method",
+        [(CS, '    /// `self + c`\n    fn add_const(self, c: Fq) -> Self;', '    /// `self + c`\n    fn add_const(self, c: Fq) -> Self;\n    fn map(self, _: impl Fn(Fq) -> Fq) -> Self {\n        self\n    }')],
+        DOC,
+        "Test compiled successfully, but it's marked `compile_fail`",
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: add_const
+    (
+        "v-add-const",
+        [(CS, '    fn add_const(self, c: Fq) -> Fq {\n        self + c\n', '    fn add_const(self, c: Fq) -> Fq {\n        self + c + Fq::ONE\n')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: lin
+    (
+        "v-lin",
+        [(CS, '        a * self + b * o\n', '        a * self + b * o + Fq::ONE\n')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: mul
+    (
+        "v-mul",
+        [(CS, '    fn mul(self, o: Fq) -> Fq {\n        self * o\n', '    fn mul(self, o: Fq) -> Fq {\n        self * o + Fq::ONE\n')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: square
+    (
+        "v-square",
+        [(CS, '    fn square(self) -> Fq {\n        self * self\n', '    fn square(self) -> Fq {\n        self * self + Fq::ONE\n')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: arithmetic: cube
+    (
+        "v-cube",
+        [(CS, '        self * self * self\n', '        self * self * self + Fq::ONE\n')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: range: the word
+    (
+        "v-range-word",
+        [(CS, '        let w = (self + Fq::from_i64(off)).0;', '        let w = (self + Fq::from_i64(off + 1)).0;')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: range: a bit
+    (
+        "v-bit",
+        [(CS, '        Fq((self.0 >> j) & 1)', '        Fq((self.0 >> (j + 1)) & 1)')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: conservation: the carry
+    (
+        "v-carry",
+        [(CS, '        Fq((low >> 32) as u64)', '        Fq((low >> 31) as u64)')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: selection: select
+    (
+        "v-select",
+        [(CS, '        Fq((d.0 & k) | (self.0 & !k))', '        Fq((self.0 & k) | (d.0 & !k))')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12 (A-6 redesign), one per named family, the Fq side: selection: select_kept
+    (
+        "v-select-kept",
+        [(CS, '        self.select(z & (passed ^ 1), d)', '        self.select(z & passed, d)')],
+        HON,
+        'FAILED',
+    ),
+    # owner 2026-12-12, hashing: tcompress
+    (
+        "v-tcompress",
+        [(CS, '        super::hash::tcompress(m, tag, dom, a, r)', '        super::hash::tcompress(m, tag, dom, r, a)')],
+        VALH,
+        'FAILED',
+    ),
+    # owner 2026-12-12, hashing: sponge (used by a cheat only, so its own test)
+    (
+        "v-sponge",
+        [(CS, '        super::hash::sponge(m, tag, dom, r)', '        super::hash::sponge(m, tag ^ 1, dom, r)')],
+        VALH,
+        'FAILED',
     ),
 ]
