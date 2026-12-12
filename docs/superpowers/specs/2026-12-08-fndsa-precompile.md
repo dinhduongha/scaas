@@ -111,8 +111,8 @@ review round (§7).
     none.
 
 Not ruled, recorded as the controller's calls (the owner may override each): no SLH-DSA precompile (its Solidity verify
-is 0.79 M, hash-only, already on the SHA-256 precompile `0x02`); the layout of FP-2, not EIP-8052's (§6 item 1); the
-addresses of FP-2 (§6 item 2).
+is 0.79 M, hash-only, already on the SHA-256 precompile `0x02`); the addresses of FP-2 (§6 item 2). The layout of FP-2,
+not EIP-8052's, is the owner's (2026-12-10, §6 item 1).
 
 ## 1. Why
 
@@ -152,7 +152,7 @@ kind ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)).
 `FNDSA512` at `0x…5caa0015` and `FNDSA1024` at `0x…5caa0016` (the next free addresses after `MLDSA87` `0x…5caa0014`).
 - Input: `pk ‖ sig ‖ msg`, split at fixed lengths: `pk` 897 B (`0x09 ‖ h`) / 1,793 B (`0x0A ‖ h`); `sig` the round-3
   padded signature, 666 B (`0x39 ‖ salt(40) ‖ compressed s2`, zero-padded) / 1,280 B (`0x3A ‖ …`); `msg` every byte after,
-  any length, the empty message included.
+  any length, the empty message included. One call, not EIP-8052's two (owner 2026-12-10, §6 item 1).
 - Output: always exactly 32 bytes: the word 1 iff the signature verifies, else the word 0. An input shorter than
   `PK + SIG` is the word 0. The call never reverts on any input; a fault of the node is FP-5's, never a word.
 - Verdict: the acceptance set of `Falcon.verify(logn, pk, msg, sig)` in `FnDsa.sol`, byte for byte: the headers `pk[0] =
@@ -194,7 +194,9 @@ holds the address, the schedule's price and the fault boundary; it adds no crypt
 **FP-4 (the schedule, the keep rule, the genesis guard).** Two optional keys per `engine.Pqz` schedule, `fndsa512Gas` and
 `fndsa1024Gas`, as `mldsa87Gas` is optional: before a key's first schedule its address is out of the precompile set
 (`PqzReleaseSpec`) and priced as no schedule prices it (`ulong.MaxValue`). Each value is a positive integer, refused at
-start-up otherwise. The keys belong to every set's schedule alike: Falcon does not depend on the PQZ parameter set.
+start-up otherwise. `add-schedule.py` puts no upper bound on a price: the node refuses to start on one beyond a 64-bit
+signed integer, so it fails closed (owner 2026-12-10). The keys belong to every set's schedule alike: Falcon does not
+depend on the PQZ parameter set.
 `add-schedule.py` writes them (`--fndsa512`, `--fndsa1024`) from FP-10's figures, never an estimate.
 - **Keep**, on every chain (one rule; the plugin needs no input on the chain's commitment): once a schedule carries a
   key, every later schedule carries it. The plugin refuses at start-up a chain spec that drops an activated key, by name
@@ -403,11 +405,14 @@ two or more passes. The checker is given every pass of the calibration, never a 
 - the rows timed are FP-7's timed rows, by id; every timed call checks the exact expected word (1 or 0), not only
   that the call succeeded, so an all-zero backend fails the calibration before any schedule is produced;
 - the price: per kind, the base is the maximum over every row of every pass of `gas − w · words`, rounded up, where
-  `gas` is the row's p99 as gas against the reference, `words` is `⌈msg / 32⌉` and `w` is the kind's charge per
+  `gas` is the row's p99 as gas against the reference, `words` is `⌈msgLen / 32⌉` (a fractional `msgLen` rounded up
+  too) and `w` is the kind's charge per
   word (the table of §2: 64 for a Falcon degree, 6 for an ML-DSA level). It is the smallest base whose charge covers every
   row at its own length. Nothing else enters a price: no fit, no limit on a slope;
 - the whole input is refused, with nothing written, for fewer than two passes, passes that hold different kinds, a
-  file that cannot be read, two passes with the same `pass` id or a pass without one;
+  file that cannot be read (a row whose `msgLen` is not a finite number included), two passes with the same `pass` id
+  or a pass without one, and an output path that exists; a directory or a path ending in `/` is refused by name, and a
+  new file name must be given (owner 2026-12-10);
 - per kind: a kind without a row of 65,536 B in each class in every pass, or with a non-finite figure, gets no price
   and goes to the owner with its rows; every other kind is priced. The table the checker writes holds the priced
   kinds only, and `add-schedule.py` refuses a kind the table lacks. The ML-DSA levels' figures go to the owner
@@ -606,7 +611,9 @@ in the same commit.
   unreadable file ⇒ everything refused; the same pass under two file names, and a pass without an id ⇒ everything
   refused, with two passes of distinct ids as the positive control (the tests' fixture gives each pass its own id);
   a 64 KiB row missing in one class of one pass ⇒ that kind withheld, the others priced; a non-finite figure ⇒ that
-  kind withheld, the others priced; `add-schedule.py` asked for a withheld kind ⇒ refused. Mutants, one per check:
+  kind withheld, the others priced; a `msgLen` that is not a finite number ⇒ everything refused; a fractional `msgLen`
+  ⇒ its words rounded up; an existing output path, a directory and a path ending in `/` ⇒ refused by name, nothing
+  written; `add-schedule.py` asked for a withheld kind ⇒ refused. Mutants, one per check:
   the base over the first two passes only, the long rows left out of the maximum, 6 for a Falcon kind, the pass
   count check skipped, the kind-set check skipped, the pass-id check skipped, the long-row check skipped, a
   non-finite figure priced, one kind's failure refusing the whole table. The timed rows (FP-7): each
@@ -700,7 +707,11 @@ prices enter" says; this directory's README (the row under L1 verification).
 
 ## 6. Open, for the owner
 
-1. **EIP-8052.** Not followed. It is a draft (2025-10-17), Falcon-512 only, split into a hash-to-point call (input
+1. **EIP-8052.** Resolved (owner 2026-12-10): not followed; FP-2 stays as built, one call, `pk ‖ sig ‖ msg` with a
+   message of any length, 64 gas per message word. EIP-8052's two-call form, which takes a 32-byte message hash, is
+   not followed. On the UA path the registry already passes the 32-byte `ua_msg`, so the hashing work on that path
+   matches EIP-8052's. No comment goes to the EIP-8052 authors. EIP-8052 as described: a draft (2025-10-17), Falcon-512 only,
+   split into a hash-to-point call (input
    `m ‖ salt ‖ compressed s2`, output the 896-byte challenge) and a core call (input the signature, a 896-byte key form and
    the challenge, output 1 on success and no data otherwise; malformed input burns the supplied gas), with a strict `<`
    bound; it also carries no header byte on the key or the signature and takes the public key in the NTT domain, so
@@ -895,3 +906,9 @@ agent before its fix (ARCH-POS-0037), all P3: C2-1 and C2-2 confirmed, C2-3, C2-
 scoping of text and no new check: what `MldsaVerifier` shares of FP-6 (C2-1); FP-10's closing text is Falcon's, an
 ML-DSA figure enters no schedule (C2-2); the built ML-DSA floors stay (C2-3 → §2); the long-row test's wording
 (C2-4 → §4); a long row raises the base (C2-5 → §3).
+
+**Revision 10, owner rulings of 2026-12-10.** Recorded, no rule changed in code: FP-2's one-call layout stays,
+EIP-8052 not followed (§6 item 1 resolved, §0, FP-2); `pq_price.py`'s refusal of an existing output path, a
+directory or a path ending in `/`, and of a non-finite `msgLen`, and words rounded up for a fractional one (FP-10,
+§4); no upper bound on a price in `add-schedule.py`, the node failing closed beyond a 64-bit signed integer (B-6
+rejected → FP-4).
