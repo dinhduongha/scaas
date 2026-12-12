@@ -121,7 +121,7 @@ MUTANTS = [
         [
             (
                 CPI,
-                "        keys = [f\"{k} {s0.get(k, 'absent')} != {base.get(k, 'absent')}\" for k in OPTIONAL if s0.get(k) != base.get(k)]\n",
+                "        keys = [f\"{k} {s0.get(k, 'absent')} != {base.get(k, 'absent')}\" for k in OPTIONAL if not same(s0, base, k)]\n",
                 "        keys = []\n",
             )
         ],

@@ -11,14 +11,15 @@ T = (
 
 # L0 review group 3: a pool verifier buffer not had is a fault, never an abort (Codex C-4, R-4, E-2; Fable R-4, E-3)
 MUTANTS = [
-    # re-anchored at the pool circuit cache (6748bcac7): the precheck of the cached path, pqz-ffi's default
+    # re-anchored at the pool circuit cache (6748bcac7): the precheck of the cached path, pqz-ffi's default; again at the
+    # final review's B-1 (verify_cached returns a Fault and checks the length after the pass)
     (
         "rv3-no-precheck",
         [
             (
                 RF,
-                "        return Ok(false);\n    }\n    drop(crate::try_vec::<u8>(BUILD_RESERVE)?);\n    #[cfg(feature = \"stage-clock\")]",
-                "        return Ok(false);\n    }\n    #[cfg(feature = \"stage-clock\")]",
+                ") -> Result<bool, Fault> {\n    drop(crate::try_vec::<u8>(BUILD_RESERVE)?);\n    #[cfg(feature = \"stage-clock\")]",
+                ") -> Result<bool, Fault> {\n    #[cfg(feature = \"stage-clock\")]",
             )
         ],
         T,
