@@ -1045,8 +1045,8 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   genuine request of that UA and token, or a genuine record that never landed; each is signed by the UA, so the
   payment goes to the payee's own address, under an earlier version, opened by the root key; no node chooses where
   the value goes. **The limit of a request whose `kemPkHash` is zero** (owner 2026-12-13) concerns only a UA whose
-  holders can publish two payment KEM keys under one version, each from a seed of its own: the group UAs (MuSig2,
-  FROST, `bls12381-multi`); a single-seed UA has one key per version, since its root takes no chain. For such a UA a
+  holders can publish two payment KEM keys under one version, each from a seed of its own: the group UAs (`msig`,
+  MuSig2, FROST, `bls12381-multi`); a single-seed UA has one key per version, since its root takes no chain. For such a UA a
   node can serve the request beside the other key's genuine record of that version: both signatures verify, the
   delivery is sealed to the other key while the address is the requesting holder's, and the note is undeliverable
   (stuck, not stolen: no one else can spend it). A request with `kemPkHash` set closes it; setting it stays the UA's

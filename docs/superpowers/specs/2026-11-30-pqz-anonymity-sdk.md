@@ -594,7 +594,9 @@ keeps pool notes in the device vault. **Another relayer** (review Z-5): a withdr
 so its bytes are refused by every other relayer; on a refusal or a timeout the SDK builds again for the next relayer
 of its list (a fresh salt, `ctx` bound to that relayer, a new proof; each new fee shown and confirmed again unless the
 first confirmation covered the whole relayer list at one fee, review R3-Z-1) and keeps both attempts as one operation until one
-lands or each expires at its block bound (one nullifier: at most one lands), the earlier attempt shown as still live;
+lands or each expires at its block bound (one nullifier: at most one lands), the earlier attempt shown as still live
+(on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until
+its bound, PQP-0170, so the next attempt goes to another relayer, or waits for that bound when there is none);
 a relayer-bound entry is never sent as the same bytes to another gateway (the exception to PQP-0117's write rule).
 **A committed fee below every quote** (review P-2): `feeB` and `feeL` are fixed at the first spend (§6), so after a
 gas-price rise or a quorum raised within the cap no relayer may take step B or the link at its quote (the node's
@@ -773,7 +775,10 @@ below) and assembles parts (PQP-0099). A relayer-bound withdraw, step A, step B 
 verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself at intake and obtains the
 verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170); reachability, PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); a state refusal the
 simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
-wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). **Reading a result** (review
+wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). On an `OFFCHAIN` token such a
+job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit): an attempt re-proved for the
+same relayer is refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds it for another relayer, or waits for the
+bound when the list has no other. **Reading a result** (review
 P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at
 most 6, VS-0005's rule), a collection reply element by element within VS-0036's bound; a longer or deeper body is dropped

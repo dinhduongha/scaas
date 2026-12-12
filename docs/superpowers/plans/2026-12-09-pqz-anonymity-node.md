@@ -612,7 +612,8 @@ an amendment replaces.
 | PQP-0132 | NODE-JOB-0034 "Transport"; NODE-JOB-0036; NODE-STO-0011 | the plain request on two transports; the fetch by `requestId` or `(writer, requestId)`; `pool_request_auth` without `sealed` and `reply_master`, its `signers` column; the acceptance rule; the pins |
 | PQP-0133 | NODE-JOB-0034 "Transport"; NODE-JOB-0035 "Checks"; [NODE-STO-0003](../../node/store.md#NODE-STO-0003)'s toml-only list; job-api.md §6 step 8 and §14 | signers from the chain, paths and caps from `[pqz_verifier]`; the result bound per element; the times of an attached request; `422 PQZ_VERIFIER_UNREACHABLE`; the announce of such a token; the pins |
 | PQP-0134 | NODE-JOB-0036 "Delivery and holding"; NODE-JOB-0036 "Usable" | the node's table of seven answers in place of `retryable`; the store sentences; an exhausted attachment no longer usable (round-2 review P-4); the pins |
-| PQP-0169 | NODE-GW-0003 (the PQZ signed entries' "`UAEnvelope` twins" sentence, then for step 1 only) | door A takes the ragequit, the public deposit and the ASP root as `call` jobs: the signature checked before any proof work (`BAD_SIGNATURE`, zero sends), the fee-0 rule, `fee0_entries`, the `intent_id` as the signed typed digest; the pins (owner 2026-12-13, open point 3 closed) |
+| PQP-0169 | NODE-GW-0003 (the PQZ signed entries' "`UAEnvelope` twins" sentence, then for step 1 only) | door A takes the ragequit, the public deposit and the ASP root as `call` jobs: the signature checked before any proof work (`BAD_SIGNATURE`, zero sends; a cheap kind after the parse, no work unit and nothing simulated; any other kind at the budget step, the unit reserved, `QUOTA` when none is left and nothing simulated, the simulated registry check, then the intake simulation on that unit: round-2 reread Z2-1), the fee-0 rule, `fee0_entries`, the `intent_id` as the signed typed digest; the pins (owner 2026-12-13, open point 3 closed) |
+| PQP-0170 | NODE-GW-0003 (its two sentences: "A PQZ entry on an `OFFCHAIN` token carries its `pqz_verdict`", held only for an entry whose request its own signer authorizes; the intake order's "the simulation; the queue", not held for a `poolNoteOut` entry without a verdict) | on an `OFFCHAIN` token a `poolNoteOut` entry without a verdict: at intake the order up to the work unit, then the node's proof check on that unit (`422 POOL_NOT_ADMITTED: proof`, zero queued, no request signed), `202`; at the first lease the first verdict request, the verdict, the simulation, the broadcast; a dependent group's parent alone checked at intake, each child at its release; the claim a queued entry holds until its bound (round-2 reread P2-2); the pins (controller call 2026-12-13, round 2 P-3) |
 | PQP-0135 | `D/store.md` §4, §6, §7; NODE-JOB-0030; NODE-JOB-0037's status line | `pool_release_margin_blocks` in the chain's row, no default, refused when a chain serves a pool token without it; the rest is SH-D's |
 | PQP-0136 | `D/ops.md` §4, §8, §10 | beside SH-D's: verdict requests by outcome class; the alert on any job under `POOL_QUORUM_UNFIT` |
 | PQP-0137 | `D/threat-model.md` §2 | beside SH-D's: a lying or slow verifier; request forgery through verifier paths; the store's readers; the group cap and the result bound |
@@ -629,9 +630,9 @@ amended section keeps the status **SPECIFIED**; the BUILT tags are Task 24's.
 - [ ] **Step 3:** the checks of Step 1 pass; G-docs.
 - [ ] **Step 4:** the review by a fresh Fable agent (skill `scaas-review`; the report in
   `scratchpad/pqz-pool-node-docs-review-<YYYYMMDD-HHMM>/`); verification; fixes; again until no P0–P2 is open.
-- [ ] **Step 5: Commit** `docs(node): the PQZ pool's amendments (PQP-0127 … PQP-0137, PQP-0169)`.
+- [ ] **Step 5: Commit** `docs(node): the PQZ pool's amendments (PQP-0127 … PQP-0137, PQP-0169, PQP-0170)`.
 
-Closes: PQP-0127; the text of PQP-0128 … PQP-0137 and PQP-0169.
+Closes: PQP-0127; the text of PQP-0128 … PQP-0137, PQP-0169 and PQP-0170.
 
 ## Part B — the frame
 
@@ -779,7 +780,13 @@ one body, `op` the parent and `children` its dependants in chain order.
   `group_inserted_all_or_none`; `one_byte_over_the_group_cap_refused_before_allocation`;
   `child_released_only_when_the_parent_is_canonical_plus_the_margin`;
   `fee_deferred_parent_not_sent_before_its_childs_check`; `parent_failed_ends_its_queued_children`; the work-budget
-  pins of NODE-JOB-0030 that name a fee-deferred pair.
+  pins of NODE-JOB-0030 that name a fee-deferred pair; PQP-0170's grouped-body pin
+  (`offchain_group_without_verdicts_parent_checked_children_at_release`: a step A, its link and its step B in one body
+  on an `OFFCHAIN` link token, none carrying a verdict: `202` with three `intent_id`s in chain order, one unit at
+  intake, zero requests for a child before its parent's record is canonical, each child's request at a block holding
+  that record, the three sent in order; the parent's proof changed: refused whole, zero rows; the link's proof
+  changed: accepted, then `POOL_PAIR_REFUSED` by the op-14 check, zero parent sends). The verdict request it
+  needs is Part F's (Tasks 13, 15): the pin is written here and runs once Part F's client exists.
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::`, `store::`).
 - [ ] **Step 5: Mutants** (`POOL_TASK=7`): `group-inserted-partially`; `child-released-at-the-head`;
   `fee-deferred-parent-sent-first`; `group-cap-per-item-only`; `op14-check-without-a-budget-unit`.
@@ -851,27 +858,51 @@ three withdraw forms, the step B and the link, as `call` jobs in `~gateway` thro
 rows of Tasks 2, 4 and 10; a dependent group in one body (Task 7); step 2 under NODE-GW-0001's fee-0 rule; step 1
 arrives as its `UAEnvelope` twin on the signed door, as the PQZ debits do. It also takes the ragequit, the public deposit and the
 ASP root ([PQP-0169](../specs/2026-12-08-pqz-anonymity-node.md#PQP-0169); owner 2026-12-13, open point 3 closed):
-after the named fields are parsed and bounded, the entry's typed digest rebuilt and its signature checked as the token
-does, by the UA record cache's path, before any work unit or simulation (`BAD_SIGNATURE`, zero sends); each under
+the entry's typed digest rebuilt from the named fields and its signature checked as the token does, by the UA record
+cache's path, before any proof work (restated after the round-2 reread, Z2-1): a cheap kind right after the named
+fields are parsed and bounded, with no work unit reserved and nothing simulated; any other kind (every PQ kind,
+`msig`, ERC-1271) at SH-8's budget step, after the fee-0, announce and admission checks: the unit reserved (none
+left: `QUOTA`, nothing simulated), the simulated registry check, then the intake simulation on that same unit; a
+failure `BAD_SIGNATURE`, zero sends, no intake simulation; each under
 the fee-0 rule; only when `fee0_entries` lists it for the token; its `intent_id` the signed typed digest (a client
 value that differs `400 BAD_PAYLOAD`). `GET /v1/intents/{intent_id}` answers `reason` with NODE-JOB-0031's names and the terminal errors
 `POOL_REPROVE`, `POOL_PARENT_FAILED` and a contract error by name. S3's send step posts one body to the gateways a
-wallet chose and may post it again: a repeated body never makes a second job (Task 10's pin).
+wallet chose and may post it again: a repeated body never makes a second job (Task 10's pin). A `poolNoteOut`
+entry (a withdraw, a hidden withdraw, a step A, a step B, a link) on an `OFFCHAIN` token without a `pqz_verdict`
+takes [PQP-0170](../specs/2026-12-08-pqz-anonymity-node.md#PQP-0170)'s order (controller call 2026-12-13, round 2
+P-3): NODE-GW-0003's order up to the work unit, then on that unit the node's own `pqz-offchain` check of the proof
+over the statement the token's view returns (`422 POOL_NOT_ADMITTED: proof`, zero queued, no request signed; a pass
+`202`), the simulation moved to the first lease after the verdict; the entry holds its `first_spend` claim from
+intake, so a withdraw waiting under `POOL_ROOT_STALE` for an association root keeps it until its bound (PQP-0170's
+stated limit). An entry carrying a verdict, and every entry on a `PRECOMPILE` token, keeps NODE-GW-0003's order. The
+first lease's verdict request is Part F's (Tasks 13, 15): this task builds the intake half; the pins that need a
+verdict run once Part F's client exists.
 
 - [ ] **Step 1: Write the failing tests:** NODE-GW-0003's PQZ pins (a step 2 queued on a `private` chain and
-  refused on a `public` one; a withdraw whose root left the window refused `POOL_ROOT_STALE` with zero queued; a
+  refused on a `public` one; a withdraw whose root left the window refused `POOL_ROOT_STALE` with zero queued, on a
+  `PRECOMPILE` token and for an entry carrying a verdict only, as PQP-0170 narrows it; a
   linked withdraw with its link in one body queued as a pair, the withdraw alone refused; `~gateway` past its
   budget, the next withdraw `QUOTA` with no simulation); PQP-0131's pin (a queued withdraw under `POOL_ROOT_STALE`
   read with that reason; a `dead` one with `POOL_REPROVE`); `step1_twin_taken_on_the_signed_door`; PQP-0169's pins
   (a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
-  one without a sponsor policy; each with a wrong signature `BAD_SIGNATURE` with no work unit spent and no
-  simulation, correctly signed queued as the control; an entry `fee0_entries` does not list refused; `intent_id`
-  equal to the token's digest for the same fields).
+  one without a sponsor policy; each with a wrong signature from a cheap-kind UA `BAD_SIGNATURE` with no work unit
+  spent and no simulated call, correctly signed queued as the control; `wrong_sig_on_mldsa65_ua_costs_one_unit`
+  (`BAD_SIGNATURE`, one unit spent); `wrong_sig_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated); an
+  entry `fee0_entries` does not list refused; `intent_id` equal to the token's digest for the same fields);
+  PQP-0170's pins (an `OFFCHAIN` withdraw with no verdict: `202`, one unit and zero simulations at intake, then one
+  request signed by the lane key, the verdict, one simulation and the send, in that order, one proof verify in all
+  when the statement did not move; one proof byte changed: `422 POOL_NOT_ADMITTED: proof`, zero rows, zero requests;
+  a signer answering `202` first: zero simulations and zero sends until its result is fetched; a valid proof whose
+  root left the window: `202`, then `POOL_ROOT_STALE` at its first lease, zero sends; the same withdraw re-proved and
+  posted to this gateway while the first waits: `POOL_NOT_ADMITTED: pending`, zero rows, queued once the first ends
+  at its bound, and on a `PRECOMPILE` token queued at once as the control; a withdraw carrying a recipient's
+  verdict: simulated at intake, no proof check).
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `step2-on-public-taken-without-a-policy`;
-  `linked-withdraw-alone-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `signed-entry-simulated-before-its-signature`
-  and `client-intent-id-kept` (PQP-0169).
-- [ ] **Step 6: Commit** `pqz-pool node T11: the PQZ entries at door A (PQP-0131, PQP-0169)`.
+  `linked-withdraw-alone-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `signed-entry-simulated-before-its-signature`,
+  `non-cheap-signature-check-takes-no-unit` and `client-intent-id-kept` (PQP-0169); `skips-the-intake-check`,
+  `simulates-before-the-verdict` and `checks-a-proof-carrying-a-verdict` (PQP-0170).
+- [ ] **Step 6: Commit** `pqz-pool node T11: the PQZ entries at door A (PQP-0131, PQP-0169, PQP-0170)`.
 
 ## Part F — verdicts (waits for the verifier-service round)
 
@@ -1252,5 +1283,6 @@ closes the round.
 | PQP-0136 | SH-11, 21 | |
 | PQP-0137 | 1 | the rows into `threat-model.md`; each control built by the task of its rule |
 | PQP-0169 | 1, 11, 20 | owner 2026-12-13 (open point 3, reading (b)) |
+| PQP-0170 | 1, 7, 11; Part F (13, 15) for the first lease's verdict request | controller call 2026-12-13 (round 2, P-3) |
 | §7 items 1 … 11 | 1; 2; SH-2, 3; SH-3, 5; SH-4, 6; 7, 8; 12 … 18; SH-1; SH-8, 9 … 11, SH-9, 19; SH-5, SH-11, 21; 22 | in the spec's order |
 | §8, PQP-0091's Change (L4) | 23 | the door renewal run against the node |

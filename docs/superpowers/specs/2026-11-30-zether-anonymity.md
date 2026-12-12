@@ -98,7 +98,7 @@ flowchart BT
 | L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096, ZAP-0097, ZAP-0099 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
 | L6 CLI and bindings | [cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | §23 part: ZAP-0082, ZAP-0086 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
 | L7 clients (scaas-app, TUI) | [clients](2026-11-30-zether-anonymity-clients.md) | §23 part: ZAP-0083 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
-| node (side service) | [node](2026-12-08-zether-anonymity-node.md) (ZAP-0088 … ZAP-0095, 2026-12-08); §13 here | ZAP-0057, ZAP-0058 | SPECIFIED as a requirement and in the node's rules ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); ZAP-0058 PLANNED | L2 | its own round | not reviewed |
+| node (side service) | [node](2026-12-08-zether-anonymity-node.md) (ZAP-0088 … ZAP-0095, 2026-12-08; ZAP-0120, owner 2026-12-13); §13 here | ZAP-0057, ZAP-0058 | SPECIFIED as a requirement and in the node's rules ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); ZAP-0058 PLANNED | L2 | its own round | not reviewed |
 | cross-layer: vectors + `clientkeys` | §14 here | ZAP-0079 | SPECIFIED | every layer | with each layer | not reviewed |
 | cross-layer: operations (deploy, catalogue, gas rows) | §18 here | ZAP-0080 | SPECIFIED | every layer | with each layer | not reviewed |
 

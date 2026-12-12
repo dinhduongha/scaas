@@ -287,6 +287,8 @@ commit; an `EXCLUDED` pool call is on a side too (its class is known when its co
 at `sdk_calls` to keep `one_command_per_sdk_call_both_ways` green is removed here, so from this commit on a pool
 call needs a command or an `EXCLUDED` row.
 
+**Restated from the spec (round 2):** ZAP-0082 and §23.11 row 2 (round-2 reread Z2-3): `zether_anon_view_key_check_confirm` is on the "needs a confirm" side of the test's two-sided list.
+
 - [ ] **Step 1: test:** the two lists and the three failures above. Red: every pool call is on neither side and
   has no command.
 - [ ] **Steps 2–4:** the lists; the test stays red on "no command" until Tasks 3–10 land their rows, so this task's
@@ -431,6 +433,8 @@ files; `AnonTierRefused` by its name for a tier or scope above the handle's; the
 the CLI uses for a secret and wiped. For an existing path or a symlink the built behaviour is today's file
 creation (§23.12) and one test pins it, so question 5's answer moves one test.
 
+**Restated from the spec (round 2):** ZAP-0082 (verdict Z-1; round-2 reread Z2-3): the export and the import each print `check`, the wire form's last field, as 64 hex digits (the only part of the bytes printed); the command of `zether_anon_view_key_check_confirm` shows the imported handle's `check` and needs a confirm. Tests (§23.11's view key row): the export's bytes before `check` on stdout, stderr or `--json` fail; `check` missing from either output, or differing from the SDK's value, fails (both printed as the control); the confirm answered `n` confirms nothing.
+
 - [ ] **Step 1: tests** (§23.11 row 4): the export's bytes searched in stdout, stderr and the `--json` line (a
   known key under the test's fixed seed); the created file's mode; an import given the key as a flag's value and
   through the environment refused (`Argument`), the same by a descriptor accepted; a group-readable import file
@@ -530,6 +534,8 @@ answer by name in each generated surface that has an error table); the call that
 (L4 Task 30) is bound in every surface, since an application over the JS binding must make it after every
 `prepare` error (BCF-0006); every language of `bindings/langs` is regenerated and its `--check` is green.
 
+**Restated from the spec (round 2):** ZAP-0077's new call `zether_anon_view_key_check_confirm` (verdict Z-1) has its command and its list entry.
+
 - [ ] **Step 1: tests:** `tests/binding.rs` with the exception removed. Red: every pool call is in neither list.
 - [ ] **Steps 2–4:** the rows; regenerate one language per commit where a generator's run is heavy; green; G-list,
   G-bind, G-ffi.
@@ -574,6 +580,8 @@ the Part B task that owns the call; the CLI maps no pool code to another name an
 pool beyond CLI-CMD-0001's list (`NotConfirmed`, `FileTooLarge`, `FileUnreadable`, `OutputTooLarge`, `Argument`).
 S6: the CLI and the bindings read no refusal list, so no table line of RFP-0008 is theirs; if a task above added a
 reader of one, it follows RFP-0004 and RFP-0005 and its line is added.
+
+**Restated from the spec (round 2):** ZAP-0077's new refusals `ViewKeyCheckUnconfirmed` (verdict Z-1) and `AnonRecipientKeyMismatch` (round-2 review Z-13) take their exit codes.
 
 - [ ] **Step 1:** build the record from the tests; a missing cell goes back to its task.
 - [ ] **Step 2:** G-refusals where the script exists; commit `zether-pool L6 T15: the pool's refusals through the

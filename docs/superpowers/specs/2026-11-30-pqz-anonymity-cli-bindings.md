@@ -57,7 +57,10 @@ rows and the tests of §28.11.
 call's named inputs, its `--json` the SDK's API ([CLI-CMD-0002](../../clients/scaas-cli.md#CLI-CMD-0002)), every refusal
 a named code and a fixed exit code ([CLI-CMD-0001](../../clients/scaas-cli.md#CLI-CMD-0001)); no secret on the command
 line; the view-key export writes its bytes to a file the user names, created owner-only, never to stdout or `--json`,
-and the import reads a file or stdin (PQP-0126's custody; review X-6); a call the CLI does not offer is listed in its
+except `check`, the wire form's last field (PQP-0126), which the export and the import each print as 64 hex digits
+for the user to compare; the import reads a file or stdin (PQP-0126's custody; review X-6); the command of
+`pqz_anon_view_key_check_confirm` shows the imported handle's `check` and is a command that needs a confirm, answered
+only after the user has compared the two values (verdict P-1); a call the CLI does not offer is listed in its
 excluded list, as for every SDK call ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)).
 
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
@@ -99,10 +102,10 @@ Each negative has its positive control and is run once with its guard removed, t
 
 | Test | Where | Fails when |
 |---|---|---|
-| One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of PQP-0116 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call |
-| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one. It holds whichever names question 2 settles |
+| One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of PQP-0116 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call (`pqz_anon_view_key_check_confirm` among them) |
+| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one; `pqz_anon_view_key_check_confirm` is on the first side. It holds whichever names question 2 settles |
 | Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is proved, signed or sent; `y` as the control |
-| The view key's file | `tests/cli.rs` | the export's bytes appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment |
+| The view key's file | `tests/cli.rs` | the export's bytes before `check` appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment; `check` is missing from the export's or the import's output, or differs from the value the SDK returned (`check` printed by both as the control); `pqz_anon_view_key_check_confirm` answered `n` confirms the handle |
 | No pool secret flag | `tests/cli.rs` (`no_secret_flag_exists`) | a flag of a pool command takes a secret |
 | The pool's calls in the list | `clients/scaas-sdk/tests/binding.rs` | a pool call is in neither `binding_list!` nor a Rust-only list; a twin is missing; the wasm export set differs |
 | Each wrapper reads the pool's rows | each `ua-*` test (PQP-0115) | a wrapper offers a pool entry point and its test reads no row of PQP-0119 for it |

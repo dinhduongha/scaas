@@ -58,7 +58,10 @@ those rows and the tests of §23.11.
 call's named inputs, its `--json` the SDK's API ([CLI-CMD-0002](../../clients/scaas-cli.md#CLI-CMD-0002)), every refusal
 a named code and a fixed exit code ([CLI-CMD-0001](../../clients/scaas-cli.md#CLI-CMD-0001)); no secret on the command
 line; the view-key export writes its bytes to a file the user names, created owner-only, never to stdout or `--json`,
-and the import reads a file or stdin (ZAP-0087's custody; review X-6); a call the CLI does not offer is listed in its
+except `check`, the wire form's last field (ZAP-0087), which the export and the import each print as 64 hex digits
+for the user to compare; the import reads a file or stdin (ZAP-0087's custody; review X-6); the command of
+`zether_anon_view_key_check_confirm` shows the imported handle's `check` and is a command that needs a confirm,
+answered only after the user has compared the two values (verdict Z-1); a call the CLI does not offer is listed in its
 excluded list ([CLI-SDK-0017](../../clients/scaas-cli.md#CLI-SDK-0017)).
 
 Two fixed limits bound a command today: one command-line argument on Linux is at most 131,072 B, and the CLI prints
@@ -98,10 +101,10 @@ Each negative has its positive control and is run once with its guard removed, t
 
 | Test | Where | Fails when |
 |---|---|---|
-| One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of ZAP-0077 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call |
-| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one. It holds whichever names question 2 settles |
+| One command per pool call, both ways | `clients/scaas-cli/tests/cli.rs` (`one_command_per_sdk_call_both_ways`) | a call of ZAP-0077 has neither a command nor an `EXCLUDED` row, or a pool command names no SDK call (`zether_anon_view_key_check_confirm` among them) |
+| The class of every pool command | `tests/cli.rs` (`every_command_declares_its_confirm_class`) | for a pool call the expected class comes from an explicit two-sided list in the test (needs a confirm; read-only), not from the call's name: a pool call is on neither side, one on the first side is listed without a confirm, or one on the second with one; `zether_anon_view_key_check_confirm` is on the first side. It holds whichever names question 2 settles |
 | Each such command reaches its confirm | `tests/cli.rs` | answered `n`, anything is sent, signed or released (local proving for the preview is OPL-0007's; Codex L3L4 E-14); the cooperative exit's owner proof (`zether_anon_ragequit_prove`, ZAP-0075) made before its own confirmation is answered `y`, or a handoff released after `n` (round-2 review Z-14); `y` as the control |
-| The view key's file | `tests/cli.rs` | the export's bytes appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment |
+| The view key's file | `tests/cli.rs` | the export's bytes before `check` appear on stdout, on stderr or in `--json`; the file is readable by group or others; an import takes the key from a flag's value or the environment; `check` is missing from the export's or the import's output, or differs from the value the SDK returned (`check` printed by both as the control); `zether_anon_view_key_check_confirm` answered `n` confirms the handle |
 | No pool secret flag | `tests/cli.rs` (`no_secret_flag_exists`) | a flag of a pool command takes a secret |
 | The feature | `tests/cli.rs`, `clients/scaas-sdk/tests/feature_tree.rs` | a build without `zether-anon` lists a pool command or exports a pool call (ZAP-0077) |
 | The pool's calls in the list | `clients/scaas-sdk/tests/binding.rs` | a pool call is in neither `binding_list!` nor a Rust-only list; a twin is missing; the wasm export set differs |

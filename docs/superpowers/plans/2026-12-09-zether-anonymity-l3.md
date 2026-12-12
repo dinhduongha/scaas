@@ -399,6 +399,8 @@ fixed-length forms with every field one byte short and one long (`Argument`, wit
 refused beside `r − 1`, a `kemPk` whose hash is not `kemPkHash`, a request for token A used for token B and for
 another chain word.
 
+**Restated from the spec (round 2):** ZAP-0076 (round-2 review Z-11): `kemCt`'s two parts, split as a delivery record's (ZAP-0055), pinned; the reversed order fails to open the authenticated delivery (`sealedNote`'s AES-256-GCM-SIV tag), not required to fail decapsulation (ML-KEM's implicit rejection returns a key there).
+
 - [ ] **Step 1: tests:** each sealed row opened again from the row's key and AAD and equal to its plaintext; the
   decapsulation of each `kemCt` equal to the row's `kemSecret`; L2's lists byte-identical (`git diff --exit-code`
   over them after the run).
@@ -505,6 +507,8 @@ entry; `ua-rs` writes nothing and no entry leaves in clear; a box sealed under a
 refused before any entry is used, with nothing returned. The creator memo opens only for its leaf; every failure is
 one local refusal with nothing returned.
 
+**Restated from the spec (round 2):** ZAP-0074 (round-2 review Z-12, Z-14), for the self-deposit's populated delivery record (ZAP-0074's option, which no task of this plan named before: built here, with the delivery): its `kemCt` and `sealedNote` hold no sentinel, no fixed byte and no value derived from the seed, and nothing marks it a dummy (the scheme byte and, under `CREATOR`, the real creator memo are what every delivery of the mode carries); test: two builds of one leaf's creator memo byte-identical, a mutant that draws a fresh nonce for it killed.
+
 - [ ] **Step 1: tests:** every seal and open row of `delivery.json`; `open_returns_no_rho`; a note for `a_k`
   delivered under another version dropped (R-6); under `CREATOR` a `passed = 0` delivery reported unpassed
   (controller call 110); `seal_refuses_unchecked_request`; the refusal rows through the reader of RFP-0004; the
@@ -557,6 +561,8 @@ version)` hashes to the registry's `kemPkHash` the caller read, and `a_k` is thi
 handle the KEM seed comes from the export and `a_k` from the handle's `o` and `ivkSeed_v`, the check unchanged. The
 dedication refusals and the gap limit's bookkeeping are the SDK's.
 
+**Restated from the spec (round 2):** The published request's `kemPkHash` (ZAP-0054, owner 2026-12-13; ZAP-0074): by default the hash of the rebuilt key; the issuing handle signs a zero one only when the caller asks for it and no other value; an `msig` cosigner accepts zero or the hash of the version's registered record (round-2 reread Q2-4). L2 Task 25d is its prerequisite; this task is restated from the spec before it starts.
+
 - [ ] **Step 1: tests:** ZAP-0053's vector: a two-member `msig` with two seeds, member A's version published, member
   B's request for it refused, A's accepted; a `UAPaymentRequestRecord` whose `a_k` comes from another seed refused,
   the own one signed and verified by Task 11's check; three sparse versions published out of order, a request under
@@ -579,6 +585,8 @@ under that member's registered key, names a member of that `msig`, and carries t
 shown comes from the verified attestation, never from proposal text; for role 3 the member must be the one named by
 the role-2 attestation the caller passes as the one it **kept** for that version, and with none kept the answer is
 "not verified" and no approval.
+
+**Restated from the spec (round 2):** ZAP-0053 (round-2 review Z-5): role 1's attesting call takes the prepared deposit: its signed struct, the payee's request it was built on or none for self, and its delivery; it rebuilds `rightPair` from this seed (the `ρ` for the owner the display names, own `a_0` or the given request's `a_k`) and `deliveryHash` from the given delivery, both equal to the struct's, else `Argument`, nothing signed (the struct alone names no payee).
 
 - [ ] **Step 1: tests:** every custody row of Task 7 with its outcome; `member_shown_from_attestation` (the proposal
   names C, A attested: A is shown).
@@ -603,6 +611,8 @@ per-version key: its version; a shared or full key: at least one listed version,
 key). A view handle has, by type, no proving and no signing call; an incoming handle has no `poolRecover` and its
 scan returns no nullifier. `ua-rs` carries the dedication entries byte for byte and decides only their count (1,024)
 and the list's form; every dedication refusal is the SDK's.
+
+**Restated from the spec (round 2):** ZAP-0087 (verdict Z-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; ZAP-0075's row); a handle's own export does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (ZAP-0077; L4 Task 16), not this layer's. Tests: an export with `seed` and `key` replaced, and one made from the same UA's shared key for another token with this token named, each with a genuine KEM branch and `check` recomputed over the changed bytes, import, and the returned `check` differs from the genuine export's, the genuine bytes returning the shown value as control. ZAP-0074 (round-2 review Z-14): a box of a shared incoming handle refused by a per-version incoming handle of the same UA and token, and the reverse.
 
 - [ ] **Step 1: tests** (ZAP-0076's list): an export refused unconfirmed; `view_key_fields_by_tier` (the three
   exportable forms' exact fields against `derivations.json`, the spend handle as issuer and control; no field of a
@@ -734,6 +744,8 @@ the struct's decoded named field, the nested transfer included
 entries, the group UA's KEM version (the custody terms required before any participant signs), the published
 request, the custody attestation, the view-key export (confirmed, not signed). The text shown is the caller's; this
 layer checks the terms and returns the decoded fields.
+
+**Restated from the spec (round 2):** ZAP-0075's rows: the view key export row shows the export's `check` (all 32 bytes, 64 hex digits) and that the importing device shows the same value and must be told they are equal before it issues a request (verdict Z-1); the published payment request row shows `kemPkHash`, and on a group UA with it zero the stated limit of ZAP-0054 (round-2 reread Q2-6), with its pin.
 
 - [ ] **Step 1: tests:** per row of ZAP-0075's table, the equal terms signed and one differing term refused; the
   exclusion's digest with a non-zero unbound `relayer` and `feeRecipient` equal to CTR-GOV-0034's row; a group UA's

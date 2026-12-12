@@ -200,6 +200,8 @@ that holds the key's bytes**; a refusal is its code; no view-model has a field t
 opening or a decrypted value fills and that a service outside the device reads. It says which parts are scaas-app's
 alone (its screens, its tests, question 5's phone target) and that the browser is PLANNED.
 
+**Restated from the spec (round 2):** ZAP-0083 with verdict Z-1: the view-model carries the export's `check`, the import's recomputed `check` and the `zether_anon_view_key_check_confirm` entry.
+
 - [ ] **Step 1:** write the subsection from ZAP-0083's table, row by row.
 - [ ] **Step 2:** G-docs; commit `specs L7: what a view-model contract carries for the Zether pool`. A review of
   the edit follows the skill `scaas-review`; the reviewer is not the writer. The list is then handed to scaas-app's
@@ -318,6 +320,8 @@ alternate screen closes; the import takes a place the user names, never typed or
 `AnonTierRefused` is drawn by its code for a tier or scope above the handle's; the import display lists every
 registered version with its status as the SDK gives it. A phone's target is scaas-app's (§23.16 question 5).
 
+**Restated from the spec (round 2):** §23.14's view-key row and §23.15 row 4 (verdict Z-1; round-2 reread Z2-3): the bytes are never drawn except `check`, the wire form's last field: the export screen draws it, the import screen draws the value `poolViewKeyImport` recomputed, each as 64 hex digits, and the import screen offers the confirm of `zether_anon_view_key_check_confirm` only with that value drawn. Test: the bytes before `check` in a drawn frame, an OSC 52 sequence or the log fail; `check` not drawn on either screen fails (drawn on both as the control); a request issued before the confirm fails.
+
 - [ ] **Step 1: tests:** a known key under the test's fixed seed searched in every frame the App drew, in every
   byte the terminal writer was given (OSC 52 among them, the clipboard turned on) and in the log; the export
   before the gate refused; the control: a public id copied with the clipboard on is found. Red: no dialog exists.
@@ -336,6 +340,8 @@ registered version with its status as the SDK gives it. A phone's target is scaa
 the pool under its own name are drawn by their code with a message, an unknown code as itself; text the TUI did
 not write (a detail, a depositor's or an ASP's name) passes the inert filter; no pool refusal ends the session.
 The TUI reads no refusal list (S6: no table line of RFP-0008 is its).
+
+**Restated from the spec (round 2):** ZAP-0077's new refusals `ViewKeyCheckUnconfirmed` (verdict Z-1) and `AnonRecipientKeyMismatch` (round-2 review Z-13) are drawn by their names.
 
 - [ ] **Step 1: test:** `errors_by_code` over the pool's codes, each named; the control: a code the table lacks is
   drawn as itself. Red: the pool's codes have no message.

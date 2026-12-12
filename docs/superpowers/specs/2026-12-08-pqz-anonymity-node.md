@@ -57,6 +57,11 @@ follow it.
 `poolNoteOut` entry that arrives at door A without a verdict; §2's gateway row, PQP-0137's claim row, §7 item 9 and §8
 follow it.
 
+**Change (2026-12-13, round-2 reread).** Rows Z2-1 and P2-2, verified (ARCH-POS-0037): PQP-0169's check of a signer
+the node cannot verify itself moves to NODE-GW-0003's budget step and takes a work unit, a cheap kind stays checked at
+no unit (PQP-0137's row and PQP-0169's pins follow it); PQP-0170 states the claim an `OFFCHAIN` withdraw past its root
+window keeps.
+
 ## 0. Rulings applied
 
 Applied, not reopened:
@@ -207,13 +212,17 @@ root (`mtxPoolPostAspRoot`) are direct calls with the signature in their argumen
 registered pool token door A takes these three entries as `call` jobs in `~gateway`, on
 [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s wire rows:
 
-- **The signature before any proof work.** After the named fields are parsed and bounded (`HEX_ARGS_REFUSED`), the node
-  rebuilds the entry's typed digest from them and checks its signature (`poolAuth`; the ASP root's `auth`) as the token
-  does, `requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, sig)`, by the path of the
-  [UA record cache](../../node/gateway.md#ua-cache) (a cheap kind in the node, the rest by a simulated call of the
-  registry's check). A failure is `BAD_SIGNATURE`, zero sends: no unit of the work budget is reserved and no intake
-  simulation runs for it. It is the one check of what the token enforces that this door makes for these entries (an
-  exception to §0's lean rule, by the same ruling). The rest of NODE-GW-0003's order follows unchanged.
+- **The signature before any proof work.** The node rebuilds the entry's typed digest from the named fields and checks
+  its signature (`poolAuth`; the ASP root's `auth`) as the token does,
+  `requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, sig)`, by the path of the
+  [UA record cache](../../node/gateway.md#ua-cache), at the step that path's cost decides. A signer of a cheap kind is
+  checked in the node right after the named fields are parsed and bounded (`HEX_ARGS_REFUSED`): no unit of the work
+  budget is reserved and nothing is simulated for it. A signer of any other kind (every PQ kind, `msig`, ERC-1271) is
+  checked by a simulated call of the registry's check at NODE-GW-0003's budget step: after the fee-0, announce and
+  admission checks, the unit is reserved (none left: `QUOTA`, nothing simulated), then the simulated registry check
+  runs, then the intake simulation on that same unit. A failure is `BAD_SIGNATURE`, zero sends, and no intake simulation
+  runs for it. It is the one check of what the token enforces that this door makes for these entries (an exception to
+  §0's lean rule, by the same ruling). The rest of NODE-GW-0003's order follows unchanged.
 - **Fee 0.** None of the three pays a relayer (no struct has a fee field), so each is under
   [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule, as step 2 is: a `private` chain takes it, a `public`
   one only under a matching sponsor policy.
@@ -225,8 +234,10 @@ registered pool token door A takes these three entries as `call` jobs in `~gatew
   signer. A post whose id names a stored row answers `200` with that row's state and never replaces its body.
 
 Pins: a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
-one without a sponsor policy; each with a wrong signature refused `BAD_SIGNATURE` with no work unit spent and no
-simulation, the same entry correctly signed queued (the positive control); an entry the announce does not list refused;
+one without a sponsor policy; each with a wrong signature from a cheap-kind UA refused `BAD_SIGNATURE` with no work
+unit spent and no simulated call, the same entry correctly signed queued (the positive control); one with a wrong
+signature from an `mldsa65` UA refused `BAD_SIGNATURE` with one unit spent, and the same entry refused `QUOTA` with
+nothing simulated when no unit is left; an entry the announce does not list refused;
 `intent_id` equal to the digest the token builds for the same fields (its pinned typehashes).
 
 <a id="PQP-0170"></a>**PQP-0170 — A `poolNoteOut` entry at door A arrives without a verdict: the node's proof check at
@@ -271,6 +282,13 @@ token nothing simulates before one exists. For such an entry on an `OFFCHAIN` to
   NODE-JOB-0032's "state at release no longer matches the child's proof". A fee-deferred parent's link keeps
   NODE-JOB-0032's op-14 check before the parent's broadcast, against the statement the parent would create; at the
   link's release that check stands for (1)'s when the view's statement equals the one it checked.
+- **The claim a queued entry holds (a stated limit).** An entry queued here holds its `first_spend` claim
+  ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)) from intake. A withdraw whose association root left the window
+  is answered `202` and then waits under `POOL_ROOT_STALE`, which [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)
+  ends only at either bound, since an association root may return; until then a re-proved attempt of the same note at
+  this gateway is refused `422 POOL_NOT_ADMITTED: pending`. On a `PRECOMPILE` token, or for an entry carrying a verdict,
+  the same withdraw is refused at intake and holds no claim, so the re-proved attempt can go at once. The wallet sends
+  the re-proved attempt to another relayer, or waits for the bound (PQP-0101, PQP-0093).
 
 Pins: an `OFFCHAIN` withdraw posted with no verdict: `202`, one unit and zero simulations at intake, then one request
 signed by the lane key, the verdict, one simulation and the send, in that order, with one proof verify in all when the
@@ -278,7 +296,9 @@ statement did not move; the same with one proof byte changed: `422 POOL_NOT_ADMI
 (a mutant that skips the intake check queues it); a signer answering `202` first: zero simulations and zero sends
 until its result is fetched; a withdraw with a valid proof whose root left the window: `202`, then `POOL_ROOT_STALE` at
 its first lease, zero sends (NODE-GW-0003's pin "refused `POOL_ROOT_STALE` with zero queued" stays for a `PRECOMPILE`
-token and for an entry carrying a verdict); a withdraw carrying a recipient's verdict: simulated at intake, no proof
+token and for an entry carrying a verdict); the same withdraw re-proved against a root in the window and posted to the
+same gateway while the first waits: `422 POOL_NOT_ADMITTED: pending`, zero rows, and queued once the first ends at its
+bound (the control: on a `PRECOMPILE` token the re-proved attempt is queued at once); a withdraw carrying a recipient's verdict: simulated at intake, no proof
 check; **the grouped body**: a step A, its link and its step B in one body on an `OFFCHAIN` link token, none carrying
 a verdict (NODE-JOB-0032's largest group): `202` with three `intent_id`s in chain order (PQP-0129), one unit taken at
 intake, zero requests for a child before its parent's record is canonical, each child's request built at a block that
@@ -375,8 +395,9 @@ its `expiresAt`: the job returns to `POOL_REQUEST_AUTH` and a replacement attach
 that arrives later for the old attachment still wins (the first row) and is used while its verdict digest's
 `validUntil` and epoch are current.
 Pins: a threshold-2 step 2 whose second member refuses by the sixth row with one member left that already refused:
-`POOL_REQUEST_AUTH` and a replacement accepted before the old `expiresAt` (`200`, not `409`); the positive control, one
-member still able to answer: the replacement `409`; a store row `VERDICT_ZERO` for a proof the token accepts, the signer's endpoint up: the verdict fetched from the
+`POOL_REQUEST_AUTH` and a replacement accepted before the old `expiresAt` (`200`, not `409`); the positive control, enough
+members still able to answer to reach the threshold with the parts held (threshold 2: one part held and one member
+still able to answer): the replacement `409`; a store row `VERDICT_ZERO` for a proof the token accepts, the signer's endpoint up: the verdict fetched from the
 endpoint, the job sent; NODE-JOB-0036's pins with "a kept refusal marked `retryable`" read as the sixth row; a signer answering
 `VERDICT_ZERO` for a proof the token accepts and a second member signing: the verdict assembled, the job sent; every
 member refusing: the job waiting, never `dead`, ended by its block bound at a final block; NODE-JOB-0036's pin "a signer
@@ -424,7 +445,7 @@ a verdict signature or a request signature.
 | Threat | Control |
 |---|---|
 | Junk proofs at an unauthenticated door | the namespace's work budget, reserved before any verify; the fee and relayer checks first, which cost no proof work (NODE-GW-0003's order). The budget bounds the node's proof work, not the door's availability: a door held at `QUOTA` is answered by the reverse proxy's per-IP limit and by the wallet's next relayer (PQP-0093) |
-| A junk signed entry | its signature checked before any proof work, a failure costing no work unit (PQP-0169) |
+| A junk signed entry | its signature checked before any proof work: no unit for a cheap kind, one unit otherwise (PQP-0169) |
 | A stranger's job blocking a holder's | one live job holds a first spend's claim: door A simulates a job before it inserts it (a `poolNoteOut` entry without a verdict on an `OFFCHAIN` token: checks its proof, PQP-0170), and the job API takes it from a keyed namespace only; a continuation claims nothing at intake, so a junk one never blocks a valid one (NODE-JOB-0030) |
 | A lying or slow verifier | a verdict is checked against the rebuilt `PqzVerdict` and the registry; the token checks it again; a refusal is a hint (PQP-0132, PQP-0134) |
 | A lying RPC node | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |

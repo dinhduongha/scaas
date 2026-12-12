@@ -793,7 +793,9 @@ Not built. [ZAP-0054](../specs/2026-11-30-zether-anonymity-contract.md#request-k
 Change of 2026-12-13 the ruling. Part S is in `dev`, so this task has its own branch and worktree from `dev`
 (`request-kem-hash`), its own gate and merge, and is the prerequisite of every task that builds the request record's
 digest, signing or check above the contract: the Zether pool's L3 plan Tasks 7, 11 and 12 and L4 plan Task 14, the PQZ
-pool's L3 plan Tasks 6 and 7 and L4 plan Task 14 (each restated from the spec before it starts). **How it lands:**
+pool's L3 plan Tasks 6 and 7 and L4 plan Task 14, and the tasks that rebuild the request digest for the role-3 custody
+attestation and its display: the PQZ pool's L3 plan Tasks 9 and 20 and L4 plan Task 17, the Zether pool's L3 plan
+Tasks 13 and 19 and L4 plan Task 15 (each restated from the spec before it starts). **How it lands:**
 a change to the registry's source for the release every chain is reset to; nothing deployed is upgraded and no
 migration is written (CTR-UA-0075's stated limit: a registry of an earlier release is no target of this one).
 
@@ -804,7 +806,9 @@ migration is written (CTR-UA-0075's stated limit: a registry of an earlier relea
 (regenerated, never edited); `clients/ua-rs` (`src/ua_portable.rs`, `src/json.rs`, `src/wallet/entries/registry.rs`,
 `tests/ua_portable.rs`) and, through it, every `ua-*` wrapper; `clients/scaas-sdk/gas/` (`inputs.json`,
 `reference/`); `docs/contracts/accounts.md` (CTR-UA-0075's Change becomes BUILT); `docs/node/ops.md` (the job shape
-note); Test `smartcontracts/evm/test/ua/PaymentRequest.t.sol`, the `test/v2/layout/` row.
+note); `docs/node/job-api.md` (the `setPaymentRequest` row of the named-entries table: `kemPkHash` between
+`kemVersion` and `k`, always named, the zero word written out, an absent one `BAD_PAYLOAD: args.kemPkHash: missing`);
+`docs/node/gateway.md` (NODE-GW-0003's selector list: `setPaymentRequest` `0x55904983` → `0xd25ec809`); Test `smartcontracts/evm/test/ua/PaymentRequest.t.sol`, the `test/v2/layout/` row.
 
 **Interfaces:** Produces the record with `kemPkHash` between `kemVersion` and `k` in the struct, the type string, the
 entry's arguments and the views' returns; the typehash and the selector exactly as ZAP-0054 gives them, each old
@@ -823,7 +827,9 @@ typehash, topic and layout row byte for byte).
   `test_views_returnKemPkHash` (zero and set; `(0, 0, 0, "", "")` at count 0); `test_layoutRows` (the new word; a zero
   one unwritten); `test_requestDigest_rows` over the regenerated rows, per family one row with the word zero and one
   with it set; the `clientkeys` test and `ua-rs`'s `tests/ua_portable.rs` over the same rows; the node's `TYPED` / `PLAIN` rows and `guard.rs`'s registry rule equal
-  to the contract both ways (the selector audit; the old selector refused); `test_gas_setPaymentRequest_family1` and
+  to the contract both ways (the selector audit; the old selector refused); the node's job with `kemPkHash`
+  absent refused `BAD_PAYLOAD: args.kemPkHash: missing`, zero sends, beside the same job with the zero word written
+  out, accepted (the control); `test_gas_setPaymentRequest_family1` and
   `_family2`, each with the word zero and set, with their `sdk_gas` and `reference` rows.
 - [ ] **Steps 2–4:** red (the pins hold the old values; the new argument is a compile error first); implement;
   regenerate the vectors by their generator; G-default, `script/pqz/at-set.sh others sensitive` and `others modules`
@@ -835,7 +841,10 @@ typehash, topic and layout row byte for byte).
   `test_requestDigest_rows`; `pr-keyhash-not-stored` killed by `test_views_returnKemPkHash`.
 - [ ] **Step 6: Commit** `registry: the payment request's optional kemPkHash`, the typehash, selector, gas and size
   figures old → new in the message, a note for operators on the job shape change (`docs/node/ops.md`: a job built
-  for the old `setPaymentRequest` shape is refused, never sent), CTR-UA-0075's Change tagged BUILT, **UNAUDITED**;
+  for the old `setPaymentRequest` shape is refused, never sent), the `setPaymentRequest` row of
+  `docs/node/job-api.md` (`kemPkHash` between `kemVersion` and `k`, always named, the zero word written out, absent
+  `BAD_PAYLOAD: args.kemPkHash: missing`) and NODE-GW-0003's selector in `docs/node/gateway.md` (`0x55904983` →
+  `0xd25ec809`), CTR-UA-0075's Change tagged BUILT, **UNAUDITED**;
   G-docs.
 - [ ] **Step 7: Gate and merge** as Task S-end's Steps 2 to 5 on this branch (the anvil deploy of the node e2e, since
   the registry's deploy bytes move; a `scaas-review` round looped until no P0 – P2 is open; the full CI run on the

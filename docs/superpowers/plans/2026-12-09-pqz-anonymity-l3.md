@@ -286,8 +286,10 @@ six"). Required properties: every `pqz` build of `ua-rs` carries the pool hash c
 constants, both matrices) of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024`, public constants only; the
 prover and verifier of a build stay the one set it links; the verify path of the Nethermind plugin is not touched (no
 file it compiles changes behaviour; its own tests and the plugin's KATs unchanged). Tests: `all_sets_hash_in_every_build`
-(at each of the four per-set builds, the six instances' `o` and `ak` of one fixed seed equal across builds: an export
-byte-identical from every build); `active_set_constants_identical` (the build's own set's constants byte-identical to
+(at each of the three pool-set builds, the six instances' `o` and `ak` of one fixed seed equal across builds: an export
+byte-identical from every one; at the `n2816-kmax65536` build, which controller call 8 gives no pool command, the
+carried constants byte-identical to the other builds', read in the library, while its pool commands answer
+`PqzSetMismatch` as Task 22 pins; open point 2 asks whether call 8 exempts derivation and the view-key export there); `active_set_constants_identical` (the build's own set's constants byte-identical to
 the one-set constants before the change, the positive control that nothing of the linked set moved). The edit is in
 `pqzh/ligero/src`, so AGENTS.md's gate rule for that path applies (affected steps now; the full gate once, on the
 round's final core tree).
@@ -371,6 +373,8 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
   per pool and one pool per version, a scope-1 entry naming another version refused; entries carried byte for
   byte. Rows: the three exportable forms with entries, and each malformed form with `error: "Argument"` and its
   accept twin.
+
+**Restated from the spec (round 2):** PQP-0126 (verdict P-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; PQP-0114's row); a handle's own export (a full handle's incoming key, a shared handle's per-version one) does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (PQP-0116, PQP-0117; L4 Task 16), not this layer's. Test: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the returned `check` differs from the one the export's row showed, the genuine bytes returning the shown value as control.
 
 - [ ] **Step 1: Write the failing tests:** `viewkey_rows` and `viewkey_refusals` (RFP-0004's three assertions);
   `view_key_fields_by_tier` (each form's exact fields against values computed from `seeds.json`, none a value of
@@ -460,6 +464,8 @@ first-receive fallback are L4's.
   issued otherwise. The payer's side: `a_k` words `< q`, `kemPk` against `kemPkHash`, the chain word and the
   token; a note-only request refused for a hidden PQZ-account payout before any proving call.
 
+**Restated from the spec (round 2):** The published request's `kemPkHash` (ZAP-0054, owner 2026-12-13; PQP-0090): by default the hash of the rebuilt key; the issuing handle signs a zero one only when the caller asks for it and no other value; an `msig` cosigner accepts zero or the hash of the version's registered record (round-2 reread Q2-4). L2 Task 25d is its prerequisite; this task is restated from the spec before it starts.
+
 - [ ] **Step 1: Write the failing tests:** `issue_own_request` (the control);
   `issue_refused_kempkhash_of_other_seed`; `issue_refused_bundle_off_record` (version, `pqzKeyHash`,
   `openKemHash`, one at a time); `issue_refused_nodes_disagree`; `bundle_hashes_from_registry_vectors` (the row's
@@ -544,6 +550,8 @@ first-receive fallback are L4's.
   `uaMessage(kind, PURPOSE_PQZ_POOL, digest)`); the cosigner's check, whose answer names the attesting member, or
   "not verified" when the cosigner hands no kept role-2 attestation for the version. Keeping the role-2
   attestation is the SDK's sealed store (PQP-0117); `ua-rs` takes it as a named input.
+
+**Restated from the spec (round 2):** PQP-0090 and PQP-0112 (round-2 review P-15): the attesting call takes the record, never a bare digest; a record another member's seed built, handed as the record, is refused with nothing signed (role 1 another builder's commitment, role 2 another seed's `kemPkHash`, role 3 another seed's `a_k`), the own role shown and attested as the control; mutant: one that skips the seed check and attests the digest it rebuilds from the record it is handed, killed by the role-2 case.
 
 - [ ] **Step 1: Write the failing tests:** `custody_rows` (digest and message per role, both member forms);
   `proposal_names_c_attested_by_a_shows_a`; `attestation_naming_c_signed_by_a_refused`;
@@ -682,6 +690,8 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
   Task 12. Step B takes its salt and plaintext from the step-A record's words and re-derives `ρ_w`. None is
   signed: the authority is the proof (ruling 4).
 
+**Restated from the spec (round 2):** PQP-0114 (round-2 review P-13): the approval of a pass, for a hidden-deposit line on an opening token, shows that the payee learns the line's deposit number and its step-1 amount through the sealed `seedLeg` (§13, PQP-0081); pinned: that line shown for such a pass, absent for a public-deposit line and for a token without openings.
+
 - [ ] **Step 1: Write the failing tests:** the common four per command; `withdraw_statement_rows` (every variant
   of `stmts.json` at the default set, the dearest per op at the two others); `proofs_verify`;
   `change_rho_is_h8_of_rho_with_first_pass_domain`; `passed_change_delivers_and_carries_creator_memo`;
@@ -744,6 +754,8 @@ hand-built fields.
   returns the box and takes it back as a named input of every call that needs an entry; `ua-rs` writes nothing; a
   box of another handle, or altered, is refused before any entry is used, with nothing returned.
 
+**Restated from the spec (round 2):** PQP-0112 (round-2 review P-11): the box carries no counter (no rollback detection, by design): an older box handed back loses the entries added since; re-opening from the delivery records restores the opened deliveries' entries (`ρ`, `seedLeg`), the rest added since is gone as after a restore from the seed; PQP-0117's issuance rule keeps an older box from issuing a paid `k` again. Tests (round-2 review P-15), in separate fixtures each reachable under PQP-0007's capacity rule: a change delivered at leaf `2^32 − 1` with no reservation outstanding kept under `(pool, leafIndex)`, and a pending deposit kept beside a change at a lower leaf.
+
 - [ ] **Step 1: Write the failing tests:** `scan_finds_received_notes` (the history's deliveries);
   `scan_incoming_handle_returns_no_nullifier` (both modes; the spend handle as control);
   `note_for_version_v_delivered_under_w_dropped` (the same note under `v` accepted);
@@ -797,6 +809,8 @@ hand-built fields.
   unchanged), answered with its position and `v`. The merge with what the scan
   holds, and whether a spent note is shown, are L4's.
 
+**Restated from the spec (round 2):** PQP-0112 (round-2 review P-10): `poolImport` refuses a sealed `k = 0` (`Argument`, as the scan drops it) and returns the opening's position, `v`, `k` and the payment KEM version of the key that opened it. Tests: a sealed `k = 0` refused beside an accepted opening; the returned `k` and version equal to the fixture's.
+
 - [ ] **Step 1: Write the failing tests:** `valid_replacement_accepted`; `wrong_amount_refused` and
   `wrong_position_refused`; `same_opening_twice_one_kept_entry`; `imported_entry_used_from_the_box` (the box handed to a proving
   call, the record withheld); `refused_import_leaves_box_unchanged`; `import_on_incoming_handle_receipt_only` (no
@@ -821,6 +835,8 @@ Modify `T/no_oracle.rs`, `T/facade_pqz_state.rs`; Create `T/pqz_pool_link.rs`.
   statement before the key is used; on `PRECOMPILE` `proof` and `ctx` are empty and the words are read as
   `auditRead`'s. It answers the deposit number `n`. A pool payout is located by its nullifier, `entryRef` as
   PQP-0027 derives it (no sender UA, no `sendCounter`).
+
+**Restated from the spec (round 2):** PQP-0112 (round-2 review P-15): a fresh auditor reads a link on a `PRECOMPILE` token from the pages alone, and a link on an `OFFCHAIN` token from the pages with the retained proof and `ctx` of PQP-0036; without them it stays unread.
 
 - [ ] **Step 1: Write the failing tests:** in `no_oracle.rs`: `link_crafted_uv_no_proof_refused`,
   `link_proof_of_another_link_refused`, `link_valid_proof_under_other_auditor_key_refused` (each `Argument`, key
@@ -850,6 +866,8 @@ Closes (Tasks 16 … 19): PQP-0112's reading calls and "a pool payout's location
   digest shown (on a group UA, the digest the custody attestation carries); the exclusion's relayed signature with
   PQP-0114's terms (the deposit number, `ref`, the chain word); the `Expect` rows of the payment KEM version, the
   group UA's version (PQP-0090's custody terms before any participant signs) and the published request.
+
+**Restated from the spec (round 2):** PQP-0114's step-1 row (round-2 review P-2): on an `msig`, that a pending hidden deposit is recovered from the mnemonic and the vault or backup entry `(ua, keyVersion, pqzKeyHash)` of the key version it uses, not from the mnemonic alone (PQP-0091's stated limit, CLI-SGN-0049). The view key export row shows the export's `check` (verdict P-1; Task 3); the published payment request row shows `kemPkHash`, and on a group UA with it zero ZAP-0054's stated limit (round-2 reread Q2-6), with its pin.
 
 - [ ] **Step 1: Write the failing tests:** `envelope_row` (the digest of `typed_ops.json`);
   `envelope_not_signed_when_fields_rebuild_other_auth`; `envelope_signing_transfer_single_type_refused`;
@@ -895,6 +913,8 @@ here, at the layer that signs them, and `requestId` gets its first implementatio
   proof verified. The assembly: a pure function from a structure, its version and parts to PQP-0099's `UASig`
   (parts at accepted and enabled slots that verify, one per slot, sorted, the shortest prefix reaching the
   threshold, the version tag). The `eth_call` that checks the result is L4's.
+
+**Restated from the spec (round 2):** PQP-0114's verifier request row (round-2 review P-14): for `disclose`, that the request carries the amount in clear to the verifier asked, its RPC nodes and a TLS terminator, and goes on no store (VS-0062).
 
 - [ ] **Step 1: Write the failing tests:** in `clientkeys`, the stage's own test and its `--check` (run twice,
   byte-identical); in `ua-rs`: `verify_request_rows` (per pool class: `requestId`, `hashStruct`, digest and
@@ -1109,6 +1129,11 @@ families (was open point 3; controller call 9).
    Reading (a): `ua-dart` proves in Dart too, a second prover held to `proofs/` and `entries.json`. Reading (b):
    `ua-dart` offers the named groups and the scan's open, and its line for the proof lists says "no entry point";
    an app that proves uses `ua-dart-frb`. Task 23b builds the named groups and waits for this on the rest.
+2. **Derivation and the view-key export at `n2816-kmax65536`** (round-2 reread P2-3). Q1 makes every `pqz` build
+   carry all three pool sets' hash constants; controller call 8 makes every pool command of the
+   `n2816-kmax65536` build answer `PqzSetMismatch`. Reading (a): call 8 stays whole, and that build carries the
+   constants but exports nothing (Task 1's test as written). Reading (b): call 8 exempts derivation and the view-key
+   export, so that build exports the same bytes as the others. Task 1 builds reading (a) until the owner rules.
 
 ## Appendix: every rule of the L3 spec, and its task
 

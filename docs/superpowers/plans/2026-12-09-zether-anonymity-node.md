@@ -22,7 +22,8 @@ an operator sees (ZAP-0093, ZAP-0094), and the local end-to-end runs with a rela
 groups, key checks or verdicts ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032) …
 [NODE-JOB-0036](../../node/job-api.md#NODE-JOB-0036) and the request and verdict tables of
 [NODE-STO-0011](../../node/store.md#NODE-STO-0011) are the PQZ pool's), no lane binding of `relayer`, no check of a
-Zether signature (the token and the intake simulation decide), no decryption of anything
+Zether signature (the token and the intake simulation decide) but a signed entry's `auth` at door A
+([ZAP-0120](../specs/2026-12-08-zether-anonymity-node.md#ZAP-0120)), no decryption of anything
 ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)), no check of what the token enforces (owner 2026-12-01), no
 mesh path for a pool job, the private submission of an exclusion (PLANNED, the spec's §8 item 4).
 
@@ -93,7 +94,7 @@ Zether signature, bound to the test chain, the test token and the payee the node
 proof and holds no Zether key. Task 0 records the source that exists at the entry: L3's `ua-rs` calls (when L3 is
 merged), `clients/zether-prover` where it covers the entry, or rows of `smartcontracts/vectors/zether-pool/`
 generated for the node's fixed test payee. With none, the steps that land an entry wait for L3; the refusal tests
-(a junk proof or signature refused by the simulation) do not wait.
+(a junk proof or signature refused by the simulation, but a signed entry's `auth` at door A, ZAP-0120) do not wait.
 
 ### L4 and this round
 
@@ -192,7 +193,7 @@ every pin it moves; the full matrix runs once, at the round's end, on CI. No PQZ
 6. **A read that tells the node whose note it is.** A keyed view served; a page read from a second source inside
    one logical read: SH-9, Task 9.
 7. **A check the token already makes.** A Zether signature, a beneficiary's kind or a pool mode checked by the
-   node: every task.
+   node, but a signed entry's `auth` at door A (ZAP-0120, Task 8): every task.
 8. **A digest that differs from the wallet's.** An `intent_id` not equal to the vectors' row: Task 7.
 
 ## File Structure
@@ -603,7 +604,7 @@ an amendment replaces.
 | ZAP-0093 | `D/store.md` §4, §6; NODE-JOB-0030; NODE-JOB-0037's status line | SH-D's rows; `pool_release_margin_blocks` is not read for a Zether pool job; the fee file's `functions` entries for the two withdraws and the hidden deposit |
 | ZAP-0094 | `D/ops.md` §4, §8, §10 | SH-D's text; nothing of this pool's own |
 | ZAP-0095 | `D/threat-model.md` §2 | beside SH-D's: a junk signed entry; the window passing a queued withdraw; another relayer taking the fee |
-| ZAP-0120 | NODE-GW-0003 ("the node pre-checks no Zether signature", controller call 69) | a signed entry's `auth` checked at door A over the typed digest, as the token does, by the UA record cache's path, before any work unit or simulation (`BAD_SIGNATURE`, zero sends); the pins (owner 2026-12-13) |
+| ZAP-0120 | NODE-GW-0003 ("the node pre-checks no Zether signature", controller call 69) | a signed entry's `auth` checked at door A over the typed digest, as the token does, by the UA record cache's path, before any proof work: a cheap kind after the parse, no work unit and nothing simulated; any other kind at the budget step, the unit reserved (`QUOTA` when none is left, nothing simulated), the simulated registry check, then the intake simulation on that unit (`BAD_SIGNATURE`, zero sends); the pins (owner 2026-12-13; round-2 reread Z2-1) |
 
 `D/submit-lanes.md`: no rule of the spec's §3 to §6 amends it; the task checks that its two pool rules
 (NODE-LANE-0004, NODE-LANE-0009) still agree with the amended job-api.md text ("a withdraw sent from any lane")
@@ -669,10 +670,12 @@ only when its `t.beneficiaryUA` is that id and the transfer's inner fee is at or
 `POOL_FEE_BELOW_QUOTE`, zero sends. The public deposit, the ragequit and the ASP root pay nothing. A withdraw
 leaves from any lane: no check compares `relayer` with a lane's address. With `fee_recipient` unset the payee is
 32 zero bytes and only an entry whose minimum is `"0"` is taken (SH-6). The node checks neither the kind of the
-beneficiary nor a Zether signature: the token and the simulation decide.
+beneficiary nor a Zether signature: the token and the simulation decide, but a signed entry's `auth` at door A
+(ZAP-0120, Task 8).
 
 - [ ] **Step 1: Write the failing tests:** NODE-JOB-0030's two Zether pins (a withdraw sent from a lane whose
-  address is not `relayer` landing; the hidden deposit's `auth` refused by simulation when signed by another UA);
+  address is not `relayer` landing; the hidden deposit's `auth` refused by simulation when signed by another UA, a
+  pin of the job API's path only: at door A ZAP-0120 checks it first, Task 8);
   ZAP-0089's pins for the intake (a withdraw naming the listed `relayer` at the minimum queued and sent from any
   lane; one naming another payee, or a fee below the rate, refused `POOL_FEE_BELOW_QUOTE`, zero sends; a hidden
   deposit naming the listed `relayer` as `t.beneficiaryUA` at the minimum queued; another beneficiary or a lower
@@ -778,11 +781,13 @@ Each digest equals the pool vectors' row for the same fields.
 **Required properties:** `POST /v1/op` takes, on a Zether pool token, the two withdraws and the four signed
 entries as `call` jobs in `~gateway` through SH-8's intake with the Zether rows of Tasks 2, 3 and 7: the hidden
 deposit as a paying entry, the public deposit, the ragequit and the ASP root under NODE-GW-0001's fee-0 rule. The
-exclusion is not taken at the door (a job of a namespace). A signed entry's `auth` is checked first, after
-its named fields are parsed and bounded, over the typed digest as the token does, by the UA record cache's path
-([ZAP-0120](../specs/2026-12-08-zether-anonymity-node.md#ZAP-0120), owner 2026-12-13): a wrong one is `BAD_SIGNATURE`
-with no work unit reserved and no simulation; a correctly signed junk entry is refused by the intake simulation, at
-one unit of the work budget. `GET /v1/intents/{intent_id}`
+exclusion is not taken at the door (a job of a namespace). A signed entry's `auth` is checked over the typed digest as the token does, by the UA record cache's path
+([ZAP-0120](../specs/2026-12-08-zether-anonymity-node.md#ZAP-0120), owner 2026-12-13, restated after the round-2
+reread, Z2-1): a cheap kind right after its named fields are parsed and bounded, with no work unit reserved and
+nothing simulated; any other kind (every PQ kind, `msig`, ERC-1271) at SH-8's budget step, after the payment, fee-0
+and admission checks: the unit reserved (none left: `QUOTA`, nothing simulated), the simulated registry check, then
+the intake simulation on that same unit. A wrong one is `BAD_SIGNATURE`, zero sends, no intake simulation; a correctly
+signed junk entry is refused by the intake simulation, at one unit of the work budget. `GET /v1/intents/{intent_id}`
 answers `reason`: `POOL_ROOT_STALE` or `POOL_WORK_BUDGET` while queued, `POOL_REPROVE` or a contract error by name
 when terminal. S3's send step posts a relayer-bound entry to its relayer only and a fee-0 signed entry to every
 gateway a wallet chose: the same signed bytes at two gateways end as one landing and one `consumed`.
@@ -790,14 +795,16 @@ gateway a wallet chose: the same signed bytes at two gateways end as one landing
 - [ ] **Step 1: Write the failing tests:** NODE-GW-0003's Zether pin (a withdraw whose `relayer` is this node's fee
   recipient queued and one naming another refused); ZAP-0091's pin (a queued withdraw under `POOL_ROOT_STALE` read
   with that reason; a `dead` one with `POOL_REPROVE`); `junk_signed_entry_refused_by_simulation_one_unit` (correctly signed); ZAP-0120's pins (each of the four
-  signed entries with a wrong `auth` refused `BAD_SIGNATURE` with no work unit spent and no simulation, the same
-  entry correctly signed queued as the control);
+  signed entries with a wrong `auth` on a cheap-kind UA refused `BAD_SIGNATURE` with no work unit spent and no
+  simulated call, the same entry correctly signed queued as the control;
+  `wrong_auth_on_mldsa65_ua_costs_one_unit` (`BAD_SIGNATURE`, one unit spent);
+  `wrong_auth_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated));
   `fee0_signed_entry_taken_on_private_refused_on_public`; `exclusion_not_taken_at_the_door`;
   `same_public_deposit_at_two_nodes_one_lands_one_consumed`.
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
 - [ ] **Step 5: Mutants** (`ZPN_TASK=8`): `fee0-entry-on-public-taken-without-a-policy`;
   `exclusion-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `consumed-reported-dead`;
-  `signed-entry-simulated-before-its-auth` (ZAP-0120).
+  `signed-entry-simulated-before-its-auth` (ZAP-0120); `non-cheap-auth-check-takes-no-unit` (ZAP-0120).
 - [ ] **Step 6: Commit** `zether-pool node T8: the Zether entries at door A (ZAP-0091, ZAP-0120)`.
 
 ## Part F — reads, the job API, operations

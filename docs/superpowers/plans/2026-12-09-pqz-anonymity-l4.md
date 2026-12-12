@@ -452,6 +452,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   needs feature `user-profile`. Property: a restore from the
   seed alone holds none of the items the spec puts outside seed-only recovery, and says so by state, not by error.
 
+**Restated from the spec (round 2):** PQP-0117: an imported view handle's `check` confirmation (PQP-0126, verdict P-1) is kept with the handle, absent until `pqz_anon_view_key_check_confirm`.
+
 - [ ] **Step 1: Write the failing tests:** `each_kind_round_trips_sealed`, `nothing_in_clear_in_the_profile_directory`
   (a byte scan for a known deposit number and salt), `two_handles_of_one_profile_see_one_record_set`,
   `seed_only_restore_has_no_vault_only_items`, `a_closed_profile_refuses_every_record_call`,
@@ -509,6 +511,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   checkpoint no longer canonical discarded and the reader resumed from its last canonical one; every cache entry
   keyed by chain and, for a key, by `(registry, scope, ua, version)`, carrying the checkpoint it was learned
   under, dropped when learned after the checkpoint resumed from, kept when at or below a canonical one.
+
+**Restated from the spec (round 2):** PQP-0092 "Checkpoints" (round-2 review P-12; the overview's controller call 292): a reader rereads `poolDeposits` pages behind its cursor, whole pages at the read's block, in two cases and no other: (a) at a completion, before applying the read's completion entries, the pages holding each entry's `depositNo`, taking `excluded` and `status` from the reread and inserting no leaf for an excluded record; (b) the sweep, every page holding a record last seen `status = 1`, at the first incremental read 86,400 s or more (block timestamps) after the last sweep (a first scan and a reread from 0 count as one); the display-only lateness and the cost `min(K, ⌈depositCount / 100⌉)` page calls per sweep are stated limits; both keep **Privacy**'s whole-page rule. Pins (PQP-0092's tests): a pending deposit excluded with no epoch change: its completion inserts no leaf, the page reread at that read's block, no failover and no reread from 0 (a reader that skips the reread fails); shown excluded by the first read 86,400 s after the last sweep and by none before, or at its completion when first; on a counting RPC list, three records pending on three pages and fifty reads inside one day with no completion: zero `poolDeposits` calls behind the cursor; one completion among them: one page; the first read past the day: three pages, once.
 
 - [ ] **Step 1: Write the failing tests:** `incremental_read_at_one_block`, `new_assoc_epoch_rereads_deposits_from_zero`,
   `completion_log_inserts_at_the_old_deposit_no`, `excluded_record_not_inserted`,
@@ -611,6 +615,8 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   (`OpeningRefused`): no read keyed by the note, nothing sent back; the payer's resend sealed to the request's
   custody version with the payee's `kemPk` kept from the paid request, never read again.
 
+**Restated from the spec (round 2):** PQP-0092 (round-2 review P-10): the `k` and KEM version `poolImport` returns (PQP-0112) classify the imported note against the requests this handle issued (PQP-0117) as a scanned note's do, also when the original delivery is unreadable; a sealed `k = 0` is refused. Test: an unreadable original delivery and a replacement opening for an issued `k`: the request marked paid by the returned `k` and version; the same opening sealed with `k = 0`: refused, nothing kept.
+
 - [ ] **Step 1: Write the failing tests:** `creator_note_shown_revocable_with_its_depositor`,
   `unrequested_note_never_selected_with_others`, `duplicate_nullifier_note_kept_apart`,
   `import_<wrong_leaf|wrong_commitment|failed_sink_check>_refused_locally` beside `matching_opening_merged`,
@@ -638,6 +644,8 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   after a restore (ruling 16; PQP-0092's Change of 2026-12-09): the wallet reads its own UA's `UAPaymentKemSet`
   log, filtered by that UA, through `scaas-rpc`'s existing log read; display data only, absent when the logs are
   not served, and nothing is refused for its absence; no log query names another UA.
+
+**Restated from the spec (round 2):** PQP-0117 (round-2 review P-11): the next unused `k` of a version is the one above the highest `k` of it kept, or seen in an accepted delivery (a scanned or imported note) or in a published request, on every handle; test: an older box handed back after a request was issued and paid: the next request takes a `k` above the paid one. PQP-0116's request row takes `ViewKeyCheckUnconfirmed` (an imported handle whose `check` is not confirmed) and `KemVersionDedicated` (round-2 review P-9). A shared view handle whose export names no dedication issues with no dedication confirm once its `check` is confirmed. The request record's `kemPkHash` (ZAP-0054, owner 2026-12-13) is L2 Task 25d's prerequisite, restated before Task 14 starts.
 
 - [ ] **Step 1: Write the failing tests:** `dedication_point_read_from_own_ua_log_after_restore`,
   `dedication_point_absent_when_logs_not_served` (no refusal), `dedication_log_query_names_only_the_own_ua` (the
@@ -673,6 +681,8 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   least three nodes; `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `AnonRequestForeign`, each with
   zero sends; the request built is note-only.
 
+**Restated from the spec (round 2):** PQP-0116's publish-KEM row (round-2 review P-9): `KemVersionDedicated`, zero sends, for a version number already used in a registry the wallet uses, or held in the sealed store as dedicated to another pool, the same dedication excepted. Test: `pqz_anon_publish_kem` with a number dedicated to another pool on another chain refused, zero sends, and with the same dedication taken.
+
 - [ ] **Step 1: Write the failing tests:** PQP-0118's `AnonRequestUnverified` list, one test per item with the
   honest read as its control; `AnonRequestNone` for a hidden and for a public deposit; a published request for
   token A refused when paying token B; `older_genuine_request_pays_the_payees_own_address` (the stated residue);
@@ -704,6 +714,8 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   group-key UA only on the group's explicit choice with the custody terms shown first; on a view handle
   `AnonTierRefused`, zero sends.
 
+**Restated from the spec (round 2):** PQP-0116's first-receive row (round-2 review P-9): first, before any send, the sealed store's dedication list is checked: version 1 dedicated to another pool (on any chain) is `KemVersionDedicated` with zero sends. Test: a first receive whose store holds version 1 dedicated to another pool refused, zero sends, and with version 1 undedicated sent (the positive control).
+
 - [ ] **Step 1: Write the failing tests:** the registration items of PQP-0118's Tests, one each
   (`default_registration_carries_both_families`, `split_and_single_leave_the_same_state`,
   `restart_between_split_steps_resumes`, `cached_mldsa65_splits_on_a_200m_block`, `registry_without_the_view_refused`,
@@ -728,6 +740,8 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   checked against the named chain's registry, its display listing every registered version with its status;
   `AnonTierRefused` with zero sends for every call of PQP-0116's last row on a view handle of either tier, and for
   an export above the handle's tier or scope. The gate is one check at each call's entry, before any read.
+
+**Restated from the spec (round 2):** PQP-0116 (verdict P-1): `pqz_anon_view_key_import` shows the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits) and returns it; the export's PQP-0114 row shows the export's `check`; `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; its inputs the handle and the `check` its display showed; another value `Argument`, nothing kept); without the confirmation the handle scans and reads but issues no request and makes no export (`ViewKeyCheckUnconfirmed`). Tests: PQP-0116's `ViewKeyCheckUnconfirmed` row (an export with `o` replaced, the KEM material genuine and `check` recomputed: its display's `check` differs, zero requests and no export while its scan runs; the genuine export: zero requests before the confirm, one after; another value refused `Argument`).
 
 - [ ] **Step 1: Write the failing tests:** `view_handle_<call>_refused_zero_sends` for each call of the last row,
   on an incoming and on a full handle, with the same call on the spend handle as its control;
@@ -829,6 +843,8 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   countable list a deposit refused `AnonDepositUnavailable` before step 1 and any later request `NO_FITTING_PATH`,
   SDK-local, zero requests.
 
+**Restated from the spec (round 2):** PQP-0098 (round-2 review P-5): a signer that fails (a), (b), (c) or (d), and a variable-length member §10 leaves out, are outside every list, never asked, and their parts never assembled (Task 22's search runs over the rest).
+
 - [ ] **Step 1: Write the failing tests:** the size table's boundary rows (a member part at 32,416 B counted in
   JSON and at 32,448 B only in ABI; a single-key verdict at 32,320 B in JSON and at 32,352 B only in ABI; 64,416 B
   and 64,448 B in ABI); `webauthn_member_alone_admitted_at_n2048` (16,581,528) beside
@@ -886,6 +902,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   epoch or verifier never an answer; an assembled verdict checked by the same `eth_call` before use; no pool
   statement view ever called with the wallet's own note values.
 
+**Restated from the spec (round 2):** PQP-0099 (round-2 review P-5): when the prefix does not fit, the SDK searches the lists the predicate admits over the verified parts (at most 16 members, so at most 2^16 lists) in a fixed order, by encoded length ascending, then by index list lexicographically, and takes the first whose final transaction fits; none fits: it holds the parts and waits (PQP-0100). Pins: PQP-0099's, including threshold 2 with slot 0 weight 1 and a short part and slot 1 weight 2 with a part long enough that `[0, 1]` is over: `[1]` used, never a refusal for the threshold.
+
 - [ ] **Step 1: Write the failing tests** (§20's pins): `swapped_psid_pair_refused_by_the_expected_verdict`;
   the `msig` assembly row at version 0 and at version 1 used end to end; `part_after_the_threshold_dropped`,
   `part_at_an_unaccepted_slot_dropped`, `parts_of_two_valid_until_never_combine`;
@@ -914,6 +932,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   the request and its verified parts kept across a restart while a verdict over it can still be used. "now" for
   every comparison of this task is the head's time of Task 3.
 
+**Restated from the spec (round 2):** PQP-0105 (round-2 review P-6): every `verdictValidUntil` candidate, drawn or the fallback, is also at least the head time plus the verdict margin (OPL-0003) plus 60 s, at every request, retry and renewal; a signer whose caps leave no such candidate is not asked for that request. Pin: a signer whose `valid_max_secs` is 300 s with an `expiresAt` 60 s ahead: every drawn `verdictValidUntil` at least head time + 240 s, never 120 s; a cap that leaves no such candidate: that signer not asked.
+
 - [ ] **Step 1: Write the failing tests:** one `answer_<code>_action` per row of PQP-0100's table; PQP-0105's
   pins by name (`no_dispatch_after_12_02_replacement_at_12_03`, `verdict_of_12_01_used_until_12_10`,
   `second_part_fetched_at_12_03_no_new_signature`, `the_same_through_a_store_across_a_restart`,
@@ -940,6 +960,8 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   first (the statement's length for its op, `len(proof) ≤ max_proof_len`) before `pqz-offchain` runs, the outcome
   remembered per `(deposit, proofHash)`; `pqz_anon_request_auth` returning the five fields to attach, or
   `HandoffMismatch` / `ProofNotValid`; a carrier sending a request unchanged.
+
+**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit; round-2 reread P2-2): an attempt re-proved for the same relayer is refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds it for another relayer, or waits for the bound.
 
 - [ ] **Step 1: Write the failing tests:** `handoff_naming_another_<deposit|leaf|statement>_refused` beside the
   matching handoff; `proof_one_byte_over_max_proof_len_refused_before_verification`,
@@ -1006,6 +1028,8 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   a final block's number with the record absent); no pool operation has a cancel: an unsigned entry handed to a
   relayer is shown live until it lands, is consumed or expires; step 1 keeps CLI-SDK-0018's facts.
 
+**Restated from the spec (round 2):** PQP-0116 "When an operation ends" (round-2 review P-7, P-8): a withdraw's record `w` is read as the record holds it (the attempt's `w` for a public payout, 0 for a hidden one, step A included, PQP-0009), the record's `salt` equal to one of the operation's own attempts; an ASP root lands when `aspUA`'s UA nonce is used and its root sits in `poolAspRoots()` at a ring sequence above the `aspSeq` read when the post was built, else it ends consumed ("not in the current window", or "root in the window by an earlier post"), never landed. Pins: two attempts on one note, one hidden payout and one public, each landing in turn: the hidden one landed against a record `w` of 0, the public one against its own `w`, the other consumed; an ASP root posted again while the same root is in the ring, its nonce then used by another `aspUA` operation: consumed, "root in the window by an earlier post", never landed; the root posted at a new sequence: landed (the control).
+
 - [ ] **Step 1:** the pool classes' row of §2 (each saying whether its `prepare` decrypts, ruling 7), columns of §4
   and cells of §5 written into the S3 page under OPL-0001's Change of 2026-12-09; reviewed; G-docs.
 - [ ] **Step 2: Write the failing tests:** `pool_cell_<call>_<state>` per cell Step 1 wrote;
@@ -1066,6 +1090,8 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   (re-derive, recover the digits, re-encrypt and compare byte for byte, the commitment check), then step 2; a
   fresh install without a submitter holding the job proves step 2 afresh.
 
+**Restated from the spec (round 2):** PQP-0091 (round-2 review P-2): on an `msig` a fresh install recovers the credit from the seed and state with the vault entry `(ua, keyVersion, pqzKeyHash)` of the key version it uses, not from the mnemonic alone (CLI-SGN-0049). PQP-0091's self-relay figure for step 2 is the computed one (round-2 review P-16: at `n2304-kmax4096` 206,248 B of proof, 13,199,872 gas at 64 a byte, 19,799,808 with the half margin, over 2^24: `GasAboveTxCap`).
+
 - [ ] **Step 1: Write the failing tests:** `stopped_between_the_steps_completed_from_a_fresh_install` for a
   self-deposit and for a deposit to another owner; `lying_node_cannot_feed_another_credit`;
   `expired_verdict_renewed_over_the_same_proof_no_reprove`, `expired_struct_reproves`;
@@ -1088,6 +1114,8 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   hidden deposit and none of its pricing; the exclusion direct or by the router's `mtxPqzPoolExclude` (the
   `PLANNED` rows L2's Part S left in `tests/completeness.rs` become entry points); the ASP root posted by `aspUA`.
   Their terminal facts are Task 26's (the UA nonce used with its record).
+
+**Restated from the spec (round 2):** PQP-0116 "The paths of the signed direct entries" (PQP-0124, PQP-0169): a public deposit, a ragequit and an ASP root go by self-relay from a native payer, through a job-API submitter, or at a gateway whose announce lists the entry in `fee0_entries`; with none of them `SubmitPathNone`, zero sends; a gateway that does not list it is no path for it. Test: with no listing gateway, no submitter and no native payer, `SubmitPathNone` with zero sends; a listing gateway taking it as control.
 
 - [ ] **Step 1: Write the failing tests:** `public_deposit_lands_with_its_leaf_index`,
   `public_deposit_<AnonRequestForeign|KemHashMismatch|AnonRequestNone|AnonRequestUnverified>` each beside its
@@ -1144,6 +1172,8 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   display; on `OFFCHAIN` only the exits that state names), never sent unasked; a job's waiting reason shown from
   the gateway's status as a hint, never as an end.
 
+**Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt goes to another relayer, or waits for that bound when there is none. Test: one relayer holding such a job: the next attempt held until the bound; two relayers: sent to the second.
+
 - [ ] **Step 1: Write the failing tests:** `withdraw_goes_through_a_relayer_by_default`;
   `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`; `through_a_gateway_no_such_row`;
   `first_relayer_refuses_second_build_bound_to_the_second_both_live`; `relayer_bound_bytes_never_sent_to_another_gateway`;
@@ -1169,6 +1199,8 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   field, and the proof within the set's bound); `…_sign` refusing `HandoffMismatch` before it signs for each case
   PQP-0116 lists, the proof verified locally by the call PQP-0104 uses after the length bound; the two shown terms
   (the deposit's depositor and the note's value) confirmed first.
+
+**Restated from the spec (round 2):** The ragequit's path is PQP-0116's signed direct entry path (Task 29): `fee0_entries`, a submitter or a native payer, else `SubmitPathNone`, zero sends.
 
 - [ ] **Step 1: Write the failing tests:** `ragequit_public_and_hidden_land`; `unfit_exit_refused`;
   `cooperative_exit_between_two_wallets_sharing_no_state_lands`; one `sign_refuses_<case>` per case of the list

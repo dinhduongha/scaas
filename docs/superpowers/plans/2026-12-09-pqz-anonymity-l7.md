@@ -222,6 +222,8 @@ scan's result, an imported opening or a decrypted value fills and that a service
 says which parts are scaas-app's alone (its screens, its tests, question 5's phone target) and that the browser is
 PLANNED.
 
+**Restated from the spec (round 2):** PQP-0123 with verdict P-1: the view-model carries the export's `check`, the import's recomputed `check` and the `pqz_anon_view_key_check_confirm` entry.
+
 - [ ] **Step 1:** write the subsection from PQP-0123's table, row by row.
 - [ ] **Step 2:** G-docs; commit `specs L7: what a view-model contract carries for the PQZ pool`. A review of the
   edit follows the skill `scaas-review`; the reviewer is not the writer. The list is then handed to scaas-app's
@@ -384,6 +386,8 @@ shows before they are added, and until it is answered a request is refused as th
 (`KemDedicationsUnconfirmed`, by its code), the TUI adding no entry of its own. A phone's target is scaas-app's
 (§28.16 question 5).
 
+**Restated from the spec (round 2):** §28.14's view-key row and §28.15 row 5 (verdict P-1; round-2 reread, the twin of Z2-3): the bytes are never drawn except `check`, the wire form's last field: the export screen draws it, the import screen draws the value `poolViewKeyImport` recomputed, each as 64 hex digits, and the import screen offers the confirm of `pqz_anon_view_key_check_confirm` only with that value drawn. Test: the bytes before `check` in a drawn frame, an OSC 52 sequence or the log fail; `check` not drawn on either screen fails (drawn on both as the control); a request issued before the confirm fails.
+
 - [ ] **Step 1: tests:** a known key under the test's fixed seed searched in every frame the App drew, in every
   byte the terminal writer was given (OSC 52 among them, the clipboard turned on) and in the log; the export
   before the gate refused; the control: a public id copied with the clipboard on is found; the dedications drawn
@@ -404,6 +408,8 @@ from this plan), `PqzSetMismatch`, and a contract error of the pool under its ow
 with a message, an unknown code as itself; text the TUI did not write (a detail, a depositor's or an ASP's name, a
 node's waiting reason) passes the inert filter; no pool refusal ends the session. The TUI reads no refusal list
 (S6: no table line of RFP-0008 is its). **(offchain)** §20's refusals the same way.
+
+**Restated from the spec (round 2):** PQP-0116's new refusal `ViewKeyCheckUnconfirmed` (verdict P-1) is drawn by its name.
 
 - [ ] **Step 1: test:** `errors_by_code` over the pool's codes, each named; the control: a code the table lacks is
   drawn as itself. Red: the pool's codes have no message.

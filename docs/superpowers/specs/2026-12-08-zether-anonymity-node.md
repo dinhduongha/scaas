@@ -54,6 +54,10 @@ R3-8 (ZAP-0089: `relayer` when `fee_recipient` is unset). No rule id is added.
 the PQZ specs): ZAP-0120 is added, a signed entry's signature checked at door A before any proof work; §0, ZAP-0095,
 §7 item 7 and §8 follow it.
 
+**Change (2026-12-13, round-2 reread).** Row Z2-1, verified (ARCH-POS-0037): ZAP-0120's check of a kind the node cannot
+verify itself moves to NODE-GW-0003's budget step and takes a work unit; a cheap kind stays checked at no unit. ZAP-0095's
+row and ZAP-0120's pins follow it.
+
 ## 0. Rulings applied
 
 Applied, not reopened:
@@ -181,14 +185,20 @@ here: door A takes the four signed entries (`mtxPoolDepositHidden`, `mtxPoolDepo
 jobs; the public deposit, the ragequit and the ASP root pay no relayer and are under
 [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule (a `private` chain takes them, a `public` one only under
 a matching sponsor policy), announced per token in `fee0_entries` (ZAP-0089); their `intent_id` is the typed digest
-their `auth` signs (ZAP-0090). The rule: after the named fields are parsed and bounded (`HEX_ARGS_REFUSED`), the node
-checks `auth` over that digest as the token does, `requireAuthorized(ua, PURPOSE_ZETHER_POOL, digest, auth)`, by the
-path of the [UA record cache](../../node/gateway.md#ua-cache) (a cheap kind in the node, the rest by a simulated call of
-the registry's check). A failure is `BAD_SIGNATURE`, zero sends: no unit of the work budget is reserved and no intake
-simulation runs for it. The rest of NODE-GW-0003's order follows unchanged.
-Pins: each of the four signed entries with a wrong `auth` refused `BAD_SIGNATURE` with no work unit spent and no
-simulation, the same entry correctly signed queued (the positive control); a public deposit, a ragequit and an ASP root
-queued on a `private` chain at fee 0 and refused on a `public` one without a sponsor policy.
+their `auth` signs (ZAP-0090). The rule: the node checks `auth` over that digest as the token does,
+`requireAuthorized(ua, PURPOSE_ZETHER_POOL, digest, auth)`, by the path of the
+[UA record cache](../../node/gateway.md#ua-cache), at the step that path's cost decides. A cheap kind is checked in the
+node right after the named fields are parsed and bounded (`HEX_ARGS_REFUSED`): no unit of the work budget is reserved
+and nothing is simulated for it. Any other kind (every PQ kind, `msig`, ERC-1271) is checked by a simulated call of the
+registry's check, at NODE-GW-0003's budget step: after the payment, fee-0 and admission checks, the unit is reserved
+(none left: `QUOTA`, nothing simulated), then the simulated registry check runs, then the intake simulation on that same
+unit. A failure is `BAD_SIGNATURE`, zero sends, and no intake simulation runs for it. The rest of NODE-GW-0003's order
+follows unchanged.
+Pins: each of the four signed entries with a wrong `auth` on a cheap-kind UA refused `BAD_SIGNATURE` with no work unit
+spent and no simulated call, the same entry correctly signed queued (the positive control); one wrong `auth` on an
+`mldsa65` UA refused `BAD_SIGNATURE` with one unit spent, and the same entry refused `QUOTA` with nothing simulated when
+no unit is left; a public deposit, a ragequit and an ASP root queued on a `private` chain at fee 0 and refused on a
+`public` one without a sponsor policy.
 
 ## 4. Reads and feed rows
 
@@ -259,7 +269,7 @@ and `intent_id`, never a proof or a signature.
 | Threat | Control |
 |---|---|
 | Junk proofs at an unauthenticated door | the namespace's work budget, reserved before the intake simulation; the payee and fee checks first, which cost no proof work (NODE-GW-0003's order). The budget bounds the node's proof work, not the door's availability: a door held at `QUOTA` is answered by the reverse proxy's per-IP limit and by the wallet's next relayer (ZAP-0059) |
-| A junk signed entry | its `auth` checked before any proof work, a failure costing no work unit (ZAP-0120) |
+| A junk signed entry | its `auth` checked before any proof work: no unit for a cheap kind, one unit otherwise (ZAP-0120) |
 | A stranger's job blocking a holder's | one live job holds a nullifier's claim; door A simulates a job before it inserts it, and the job API takes it from a keyed namespace only (NODE-JOB-0030) |
 | The window passing a queued withdraw | a queued withdraw of a lane is ordered before that lane's newer inserts (NODE-JOB-0030; ZAP-0060); a root that left the window is `POOL_ROOT_STALE`, never `dead` by itself |
 | A lying RPC node | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |
