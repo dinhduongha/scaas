@@ -63,7 +63,8 @@ A and X, and the owner's ruling on the registry size; re-review 2026-12-09, adju
 applied under ARCH-POS-0037: 11 confirmed, 3 wording, none rejected; controller call 16; Codex pass C, rows C-1 …
 C-14: 9 confirmed, 5 wording, none rejected; fix round 2026-12-12 for the Change of 2026-12-07, the note above, not
 yet reviewed). The spec is SPECIFIED.
-Part S (Tasks 2, 3, 25, S-end) is built and merged into `dev` (PR #74, `12c1797a8`); nothing else of L2 is built. Every relation,
+Part S (Tasks 2, 3, 25, S-end) is built and merged into `dev` (PR #74, `12c1797a8`); nothing else of L2 is built
+(Task 25d, added 2026-12-13 for the owner's ruling on the request record's `kemPkHash`, is not built). Every relation,
 hash,
 statement and contract this plan builds is **UNAUDITED**; the pool release is an audit unit
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: the Zether pool has its own L2 plan.
@@ -785,6 +786,63 @@ commit: `scaas-node/src/{typed,guard,abi,indexer}.rs`, `test/vectors/selector_au
 
 Closes: PQP-0080; ZAP-0054's contract part for both families. Its seed path, the payer by UA, the wallet's default and
 the auto-split are L3 and L4.
+
+**25d — the request record's optional `kemPkHash` (owner 2026-12-13; added after Part S merged).**
+
+Not built. [ZAP-0054](../specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash) is the rule; ARCH-POS-0031's
+Change of 2026-12-13 the ruling. Part S is in `dev`, so this task has its own branch and worktree from `dev`
+(`request-kem-hash`), its own gate and merge, and is the prerequisite of every task that builds the request record's
+digest, signing or check above the contract: the Zether pool's L3 plan Tasks 7, 11 and 12 and L4 plan Task 14, the PQZ
+pool's L3 plan Tasks 6 and 7 and L4 plan Task 14 (each restated from the spec before it starts). **How it lands:**
+a change to the registry's source for the release every chain is reset to; nothing deployed is upgraded and no
+migration is written (CTR-UA-0075's stated limit: a registry of an earlier release is no target of this one).
+
+**Files:** as 25b: `IUARegistry.sol`, `UAKinds.sol`, `UAPayKem.sol`, `UARegistryPayLib.sol`, `UARegistry.sol`,
+`UAStore`'s `PayReq`; `scaas-node/src/{typed,guard,abi}.rs`; `test/vectors/selector_audit/<Contract>.json`,
+`test/vectors/sdk_gas/<Contract>.json`; `clients/clientkeys/src/payment-request.js`,
+`scripts/ua-payment-vectors.mjs` and its `node --test` file; `smartcontracts/vectors/ua/payment_request.json`
+(regenerated, never edited); `clients/ua-rs` (`src/ua_portable.rs`, `src/json.rs`, `src/wallet/entries/registry.rs`,
+`tests/ua_portable.rs`) and, through it, every `ua-*` wrapper; `clients/scaas-sdk/gas/` (`inputs.json`,
+`reference/`); `docs/contracts/accounts.md` (CTR-UA-0075's Change becomes BUILT); `docs/node/ops.md` (the job shape
+note); Test `smartcontracts/evm/test/ua/PaymentRequest.t.sol`, the `test/v2/layout/` row.
+
+**Interfaces:** Produces the record with `kemPkHash` between `kemVersion` and `k` in the struct, the type string, the
+entry's arguments and the views' returns; the typehash and the selector exactly as ZAP-0054 gives them, each old
+value reproduced first; the error `UAPaymentRequestKey`; the event unchanged. Required properties: a zero
+`kemPkHash` is accepted for every UA kind and writes no new storage word; a non-zero one is accepted only when equal
+to the hash stored for `(ua, family, kemVersion)`; the check order is ZAP-0054's (after the version, before the
+length); the signature covers the word, zero included; nothing else of the registry moves (every other selector,
+typehash, topic and layout row byte for byte).
+
+- [ ] **Step 1: Write the failing tests:** `test_setPaymentRequestSelectorIsPinned` (`0x55904983` → `0xd25ec809`) and
+  `test_UAPaymentRequestRecordTypehashIsPinned` (`0xa02d6f3b…e629` → `0xb0a40e7b…2f8a`), the old values reproduced
+  from the old strings in the test; `test_requestChecks_inOrder` with `UAPaymentRequestKey` in its place;
+  `test_kemPkHash_zero_accepted_everyKind` (a single key, an `msig`, `bls12381-multi`), `test_kemPkHash_ofVersion_accepted`
+  (the positive control) and `test_kemPkHash_ofAnotherVersion_refused`, `test_kemPkHash_oneBitOff_refused`;
+  `test_kemPkHash_signed` (a record signed with the word zero and sent with it set, and the reverse: `UAUnauthorized`);
+  `test_views_returnKemPkHash` (zero and set; `(0, 0, 0, "", "")` at count 0); `test_layoutRows` (the new word; a zero
+  one unwritten); `test_requestDigest_rows` over the regenerated rows, per family one row with the word zero and one
+  with it set; the `clientkeys` test and `ua-rs`'s `tests/ua_portable.rs` over the same rows; the node's `TYPED` / `PLAIN` rows and `guard.rs`'s registry rule equal
+  to the contract both ways (the selector audit; the old selector refused); `test_gas_setPaymentRequest_family1` and
+  `_family2`, each with the word zero and set, with their `sdk_gas` and `reference` rows.
+- [ ] **Steps 2–4:** red (the pins hold the old values; the new argument is a compile error first); implement;
+  regenerate the vectors by their generator; G-default, `script/pqz/at-set.sh others sensitive` and `others modules`
+  (a registry change, not a PQZ one), G-size (the registry's rows old → new; a split is the owner's), G-node-eq,
+  G-node, G-ck, G-signers, `generate.py` and the SDK's gas tests.
+- [ ] **Step 5: Mutants** (through `scripts/mutant_guard.py`): `pr-keyhash-unchecked` (any non-zero word accepted)
+  killed by `test_kemPkHash_ofAnotherVersion_refused`; `pr-keyhash-zero-refused` killed by
+  `test_kemPkHash_zero_accepted_everyKind`; `pr-digest-omits-keyhash` killed by `test_kemPkHash_signed` and
+  `test_requestDigest_rows`; `pr-keyhash-not-stored` killed by `test_views_returnKemPkHash`.
+- [ ] **Step 6: Commit** `registry: the payment request's optional kemPkHash`, the typehash, selector, gas and size
+  figures old → new in the message, a note for operators on the job shape change (`docs/node/ops.md`: a job built
+  for the old `setPaymentRequest` shape is refused, never sent), CTR-UA-0075's Change tagged BUILT, **UNAUDITED**;
+  G-docs.
+- [ ] **Step 7: Gate and merge** as Task S-end's Steps 2 to 5 on this branch (the anvil deploy of the node e2e, since
+  the registry's deploy bytes move; a `scaas-review` round looped until no P0 – P2 is open; the full CI run on the
+  owner's word; the merge into `dev` the owner's).
+
+Closes: ZAP-0054's `kemPkHash` at the contract, the node and the vectors. The payer's check and the wallet's default
+are L3 and L4 of each pool.
 
 ### Task S-end: Part S's gate and merge
 

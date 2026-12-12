@@ -108,7 +108,9 @@ for that UA derives `a_k`, rebuilds the KEM public key and issues the request on
 by the owner 2026-12-02: the payer reads nothing secret of the payee and may read its public records, PQP-0092). **A
 published request** (ZAP-0054, owner 2026-12-02) passes the same check before the wallet signs its
 `UAPaymentRequestRecord`: `a_k` and the KEM key from one seed, the version the registered one, the version's
-dedication respected (PQP-0126), its `seq` the token's current `paymentRequestCount` (ZAP-0054); it is a note-only request. So for a group UA only the member whose seed made that KEM version issues its
+dedication respected (PQP-0126), its `seq` the token's current `paymentRequestCount` (ZAP-0054), its `kemPkHash` by
+default the hash of that rebuilt key ([ZAP-0054](2026-11-30-zether-anonymity-contract.md#request-kem-hash)'s optional
+field, owner 2026-12-13: the signer signs a zero one only when the caller asks for it, and no other value); it is a note-only request. So for a group UA only the member whose seed made that KEM version issues its
 requests, and the member that opens a delivery also rebuilds its leaf and holds the UA's keys. On a view handle
 (PQP-0126) the version's KEM seed comes from the export (a per-version key's seed, or derived from the carried root),
 and `a_k` from the handle's `o` and `ivkSeed_v`; the check is unchanged. **The same-seed check covers
@@ -485,9 +487,12 @@ resend (PQP-0039): `chainUid`, `token`, `depositNo` (`u64`, `2^64 − 1` for a r
 `kemCt` (1,600 B), `sealedNote` (133 B). A published request (ZAP-0054) read from the registry as storage words at the pinned
 layout (review R3-C-2): the payer builds the request form above with `chainUid` the word of the registry it read,
 `token` the one it asked, the record's `kemVersion`, `k`, `a_k` and that version's key (`bundle` absent), and runs the
-same checks (`a_k` words `< q`, `kemPk` against the stored `kemPkHash`); the chain-word and token check is the built
+same checks (`a_k` words `< q`, `kemPk` against the stored `kemPkHash` of the key record and, when the request
+record's own `kemPkHash` word is non-zero, against that word too, `KemHashMismatch`:
+[ZAP-0054](2026-11-30-zether-anonymity-contract.md#request-kem-hash), owner 2026-12-13, Codex L3L4 D-1; a zero word
+adds no check); the chain-word and token check is the built
 form's, when it is used to pay another pool. Before it, the published-request check (controller call 79, review
-R4-X-1; ZAP-0054's payer rule): both digests rebuilt from the words read (`seq` the index read) and both stored
+R4-X-1; ZAP-0054's payer rule): both digests rebuilt from the words read (`seq` the index read, `kemPkHash` the word read) and both stored
 signatures verified over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` under key data whose hash is the payee's UA,
 by the portable record checks `ua-rs` already has (`ua_portable::check_*`, and `check_*_current` with CTR-UA-0074's
 reader rule for an `msig`), the caller passing whether its reads agreed under ARCH-POS-0015's majority option with at
@@ -519,7 +524,12 @@ handle of the same UA, a box of another pool and one changed in one byte each re
 mnemonic opening the box its first install sealed (the positive control); the view keys (PQP-0126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, the wire form's `check` (Codex A-1: an export with one word of `o` changed to another canonical word, one with its `seed` changed, one with its tier byte changed and one with a dedication entry changed, each with the genuine KEM material kept and the old `check`, refused at import; the unaltered bytes imported; a mutant that skips the `check` killed by the `o` case; and the substitution with `check` recomputed, verdict P-1: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the `check` returned beside its handle differs from the one the export's row showed, while the genuine bytes return the shown value, the positive control), `view_key_fields_by_tier` (PQP-0011's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and PQP-0090's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), a full handle exporting the incoming tier and refused the full one from an incoming handle; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, PQP-0116; review R2-X-2); `poolScan`'s version binding (review R2-X-1): a note for an `a_k` of version `v` delivered under version `w` fails the leaf check and is dropped (the same note under `v` as positive control), and one `k` under two versions gives two addresses; published requests (owner 2026-12-02): the issuance check before
 signing a `UAPaymentRequestRecord` (a request whose `a_k` comes from another seed refused, the own one signed), a
 published request for token A refused when paying token B, a stored `kemPk` that does not match its `kemPkHash`
-refused (the matching record paid); the role-3 custody attestation (PQP-0090's vector: another request digest, another
+refused (the matching record paid); the request's own `kemPkHash` (ZAP-0054, owner 2026-12-13; a two-seed group UA
+with two genuine family-2 records A and B for one version): a request naming key A read with key B's record refused
+`KemHashMismatch`, nothing built (red before the check), the same request read with A's record built (the positive
+control), a request with `kemPkHash` zero read with either record built as before the field (the stated limit,
+shown), the request digest of a zero and of a non-zero word against `payment_request.json`, the wallet's own request
+signed with its key's hash and with zero on request, another hash refused by the signer; the role-3 custody attestation (PQP-0090's vector: another request digest, another
 member's version, refused; review R3-X-2; a member's own role-2 attestation handed for another's version refused
 against the kept one, review R4-X-2); the published-request check (ZAP-0054's vectors, review R4-X-1): a substituted
 `aK`, a substituted `kemPk` with its matching hash and key data of another UA, each refused beside the honest read, an

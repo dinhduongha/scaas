@@ -1539,7 +1539,9 @@ publication order, read through `paymentKemAt(ua, 2, version)`, `paymentKemCount
 from, n)` (`n ≤ 100`) and `paymentKemLatest(ua, 2)` (the last published, not the highest number); a payment request
 names its version explicitly, and a restored wallet finds every own family-2 version, sparse or out of order, by count
 and pages (PQP-0092). It includes ZAP-0054's **published payment requests** (owner 2026-12-02; owner: yes; optional):
-`UAPaymentRequestRecord` with `family = 2` and `aK` the 64-byte address at the token's hash instance,
+`UAPaymentRequestRecord` with `family = 2` and `aK` the 64-byte address at the token's hash instance, its optional
+`kemPkHash` (owner 2026-12-13, Codex L3L4 D-1: [ZAP-0054](2026-11-30-zether-anonymity-contract.md#request-kem-hash)'s field,
+check and stated limit, nothing restated here),
 `setPaymentRequest`, its views and its gas row, the same rule for both families; a published family-2 request is a
 note-only request (PQP-0090): a hidden PQZ-account payout still takes an off-chain request with its payout-key bundle.
 It includes ZAP-0054's **payment KEM entry at UA registration** (owner 2026-12-02; owner: yes): `register`'s

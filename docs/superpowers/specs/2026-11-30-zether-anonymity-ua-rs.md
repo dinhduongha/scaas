@@ -99,7 +99,9 @@ issues the request, carrying that key (`kemPk`, controller call 64 as restated b
 reads nothing secret of the payee and may read its public records), only
 when its `keccak256` equals the registry's `kemPkHash` for `(ua, 1, version)`; a **published request** (ZAP-0054, owner
 2026-12-02) passes the same check, and the version's dedication (ZAP-0087), before the wallet signs its
-`UAPaymentRequestRecord`, its `seq` the token's current `paymentRequestCount` (ZAP-0054); so for an `msig`
+`UAPaymentRequestRecord`, its `seq` the token's current `paymentRequestCount` (ZAP-0054) and its `kemPkHash` by
+default the hash of that rebuilt key ([ZAP-0054](2026-11-30-zether-anonymity-contract.md#request-kem-hash)'s optional
+field, owner 2026-12-13: the signer signs a zero one only when the caller asks for it, and no other value); so for an `msig`
 UA only the member whose seed made that KEM version issues its requests, and the member that opens a delivery also
 rebuilds its leaf. On a view handle (ZAP-0087) the version's KEM seed comes from the export (a per-version key's seed,
 or derived from the carried root) and `a_k` from the handle's `o` and `ivkSeed_v`; the check is unchanged. Vector: a two-member `msig` with two seeds, member A's KEM version published, member B's request for
@@ -508,9 +510,11 @@ controller call 64), `k` (`u32be`), `a_k` (32 B, `< r`). A resend (ZAP-0054's im
 `kemCt` (1,600 B, split as a delivery record's, [ZAP-0055](2026-11-30-zether-anonymity-contract.md#ZAP-0055); Codex L3L4 D-7), `sealedNote` (93 B). A published request (ZAP-0054) read from the registry as storage words at the pinned layout (review R3-C-2): the
 payer builds the request form above with `chainUid` the word of the registry it read, `token` the one it asked, and
 the record's `kemVersion`, `k`, `aK` and that version's key, and runs the same checks (`a_k < r`, `kemPk` against the
-stored `kemPkHash`); the chain-word and token check is the built form's, when it is used to pay another pool. Before
+stored `kemPkHash` of the key record and, when the request record's own `kemPkHash` word is non-zero, against that
+word too, `KemHashMismatch`: [ZAP-0054](2026-11-30-zether-anonymity-contract.md#request-kem-hash), owner 2026-12-13,
+Codex L3L4 D-2; a zero word adds no check); the chain-word and token check is the built form's, when it is used to pay another pool. Before
 it, the published-request check (controller call 79, review R4-X-1; ZAP-0054's payer rule): both digests rebuilt from
-the words read (`seq` the index read) and both stored signatures verified over `uaMessage(kind,
+the words read (`seq` the index read, `kemPkHash` the word read) and both stored signatures verified over `uaMessage(kind,
 PURPOSE_PAYMENT_KEM, digest)` under key data whose hash is the payee's UA, by the portable record checks `ua-rs`
 already has (`ua_portable::check_*`, and `check_*_current` with CTR-UA-0074's reader rule for an `msig`), the caller
 passing whether its reads agreed under ARCH-POS-0015's majority option with at least three nodes (an `msig` payee at
@@ -536,7 +540,13 @@ calls against ZAP-0079's rows; the view keys (ZAP-0087): an export refused uncon
 published requests (owner 2026-12-02; the payment records' rows are `smartcontracts/vectors/ua/payment_request.json`,
 Codex L3L4 C-15): the issuance check before signing a `UAPaymentRequestRecord` (a request whose
 `a_k` comes from another seed refused, the own one signed), a published request for token A refused when paying token
-B, a stored `kemPk` that does not match its `kemPkHash` refused (the matching record paid); the role-3 custody
+B, a stored `kemPk` that does not match its `kemPkHash` refused (the matching record paid); the request's own
+`kemPkHash` (ZAP-0054, owner 2026-12-13; a two-seed group UA with two genuine family-1 records A and B for one
+version): a request naming key A read with key B's record refused `KemHashMismatch`, nothing built (red before the
+check), the same request read with A's record built (the positive control), a request with `kemPkHash` zero read with
+either record built as before the field (the stated limit, shown), the request digest of a zero and of a non-zero
+word against `payment_request.json`, the wallet's own request signed with its key's hash and with zero on request,
+another hash refused by the signer; the role-3 custody
 attestation (ZAP-0053's vector: another request digest, another member's version, refused; review R3-X-2; a member's
 own role-2 attestation handed for another's version refused against the kept one, review R4-X-2); the published-request
 check (ZAP-0054's vectors, review R4-X-1): a substituted `aK`, a substituted `kemPk` with its matching hash and key data
