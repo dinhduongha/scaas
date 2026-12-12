@@ -62,6 +62,9 @@ Status: **research**. Nothing is decided or planned.
 - Message format: Aerie is adapted to the registry's round-3 Falcon (`HashToPoint(salt ‖ msg)`, as in
   `smartcontracts/evm/src/ua/FnDsa.sol`); no FN-DSA kind is added for it.
 - Not now: no build, adaptation or timing run is scheduled; the work waits for the owner's word.
+- Licences: the experiment code derived from third-party sources stays in the research directory under its upstream
+  licence, with the upstream header and a source line in its README: `orthus_agg.c` (Apache-2.0, from LaBRADOR's
+  `aggsig.c`) and `aerie-xcheck/Cargo.lock` (MIT or Apache-2.0), so the measured figures stay reproducible.
 
 ## 1. Branch A: other lattice proof systems
 
