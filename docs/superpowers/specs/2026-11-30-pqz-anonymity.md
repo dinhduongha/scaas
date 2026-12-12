@@ -512,7 +512,8 @@ left of a received 10 after a withdraw of 3 (ALL-8); the final slots with pendin
 refused once the reserved slots fill the tree, a reserved step 2 landing at a full tree, a withdraw there refused
 `TreeFull()` and a ragequit landing (ALL-9; the terminal spend dropped, owner 2026-12-01); node retries after each receipt of every continuation (ALL-10); two
 adjacent deposits completing out of order, a pending exclusion and a full recomputation of the stored-node association
-tree (ALL-11); checkpoint vectors: an exclusion behind the cursor shown on the next scan, a checkpoint on a reorganised
+tree (ALL-11); checkpoint vectors: an exclusion behind the cursor shown on the next scan (a pending record's, where
+`poolAssocStep() = 2`: at its completion or the next daily sweep, PQP-0092, call 292), a checkpoint on a reorganised
 block discarded (ALL-12); the ASP list cases of PQP-0038's four states, a list that does not rebuild its root and one with a
 duplicate position refused (ALL-13); an auditor replacement between step A and step B (the recipient named auditor)
 and a key rotation before the link, both completing (ALL-14); a service request through its verdict per pool class
@@ -1974,6 +1975,12 @@ next audit round). The owner closed the L0 review loop after this round:
      omission mutant is applied to both encoders (Fable F14-5; owner: no; SPECIFIED).
 291. PQZ only: PQP-0021's "a relayer of step 2 can refuse or delay it, never change it" points at A6 (Fable lead;
      owner: no; SPECIFIED).
+292. PQZ only: a reader rereads a `poolDeposits` page behind its cursor in two cases: the page of a record a
+     completion entry of the read names (all the association tree needs), and every page holding a pending record
+     once per 86,400 s (the display of a pending deposit excluded before its step 2). Before, every pending record
+     cost every reader a page at every incremental read, for good, since a credit never expires. An excluded pending
+     deposit is shown up to a day late; ALL-12's vector follows (Codex L3L4 round 2, P-12; PQP-0092; owner: no;
+     SPECIFIED).
 
 ## 18. Open questions for the owner
 

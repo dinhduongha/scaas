@@ -410,7 +410,7 @@ a pointer's bytes are read within the length its record type fixes (CTR-PQZ-0040
 record), refused above it before any parse, and the read fails over to another node.
 **Privacy** (Codex ALL-7; the Zether anonymity spec's ZAP-0056 rule taken over): a node sees every read, and majority agreement
 gives integrity, not query privacy; so a wallet's and the auditor's pool reads are whole ordered pages from position 0
-or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings) plus reads
+or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings; behind it only the two `poolDeposits` rereads of **Checkpoints** below, named by public data) plus reads
 keyed by the reader's own UA (`poolDepositCount(ua)`, `poolDepositAt(ua, i)`, its PQZ account and its own PQZ key
 records at the scopes of the tokens it uses, its payment KEM versions), which name only what the node already sees the
 reader to be; never a read keyed by a nullifier, deposit
@@ -493,15 +493,28 @@ association leaf at its old `depositNo`, behind any cursor, with neither `assocE
 RR-8), so the reader also follows the **completion log** (PQP-0009, `poolCompletions` from its last position; Codex
 R2-9): each entry names the `depositNo` whose step 2 landed, and the reader inserts `H_5(H_6(π; depositNo))` there
 unless the record is `excluded`, so every reader advances by the same append-only list and never rereads from an old
-pending position. **A pending record's flag moves in place too** (Codex B-15, C-3): where `poolAssocStep() = 2` the
+pending position (the two page rereads below are single pages, not a scan resumed from one). **A pending record's flag moves in place too** (Codex B-15, C-3): where `poolAssocStep() = 2` the
 exclusion of a record still `status = 1` sets only `excluded`; the root, `assocEpoch` and every list stay (PQP-0037),
 so neither the epoch nor the completion entry (a bare `depositNo`) shows it, and a reader inserting the leaf from its
-cached record would hold another tree than the chain's and blame an honest node. So at every incremental read, at
-that read's block and before it applies the read's completion entries, the reader rereads the `poolDeposits` pages
-that hold a record it last saw `status = 1` (whole pages; the set is a function of the pages every reader of this
-pool holds, never of the reader's own notes, so it names nothing a node does not already see; at most one page per
-pending record), takes each such record's `excluded` and `status` from the reread, shows an excluded pending
-deposit as excluded on that scan (the overview's checkpoint vector, ALL-12), and inserts no leaf for it; at every incremental read it then compares the association tree it holds with that block's
+cached record would hold another tree than the chain's and blame an honest node. So a reader rereads `poolDeposits`
+pages behind its cursor, whole pages at the read's block, in two cases and no other (Codex L3L4 round 2, P-12; the
+overview's controller call 292). **(a) At a completion:** at every incremental read, before it applies the read's
+completion entries, the pages that hold the `depositNo` of each of those entries; it takes each named record's
+`excluded` and `status` from the reread and inserts no leaf for an excluded one. The tree needs no more: a pending
+record has no association leaf, so its flag reaches the tree only when its completion entry is applied. The cost is
+at most one page per completion entry of the read: it follows the pool's new completions, never the records left
+pending. **(b) The sweep:** the pages that hold a record the reader last saw `status = 1`, all of them, at the first
+incremental read whose block is 86,400 s or more, by block timestamps, after the block of its last sweep (a first
+scan and a reread from 0 read every page and count as one); it takes each such record's `excluded` and `status` and
+from that scan on shows an excluded pending deposit as excluded. The sweep serves the display alone: a pending
+deposit excluded before its step 2 is shown excluded at its completion or at the next sweep, whichever is first, so
+up to a sweep interval late (a stated limit; the overview's checkpoint vector, ALL-12). **Cost** (a stated limit): a
+credit never expires, so `K` step 1s left pending for good cost every reader at most `min(K, ⌈depositCount / 100⌉)`
+page calls per sweep, once a day while they stay pending, and nothing at the reads between; each such record cost
+its depositor a landed step 1. A reread fetches no pointer bytes again (kept, above). Both cases keep **Privacy**'s
+rule of whole pages not chosen around the reader's own position: (a)'s pages are named by the completion log's
+entries from the reader's position, (b)'s by the pending records of pages every reader of this pool holds, never by
+the reader's own notes, so they name nothing a node does not already see. At every incremental read it then compares the association tree it holds with that block's
 association root, and a difference (a node that served inconsistent pages) discards the read and fails over to
 another node, one full reread from 0 at one block as the last resort (controller call 39); a checkpoint whose
 block is no longer canonical is
@@ -744,8 +757,9 @@ before it hands the op to anyone where its own signer authorizes the request (th
 PQP-0104), keeps the request and its verified parts as PQP-0105 says (no reply secret exists,
 D-V12), picks endpoints and stores from its configuration (PQP-0097), checks results (PQP-0098 and the expected verdict
 below) and assembles parts (PQP-0099). A relayer-bound withdraw, step A, step B or link is handed over without a
-verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself and obtains the
-verdict after intake (PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); the
+verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which checks the proof itself at intake and obtains the
+verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170); reachability, PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); a state refusal the
+simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
 wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). **Reading a result** (review
 P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at
@@ -909,7 +923,7 @@ does not match):
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
 | availability | `pqz_anon_availability` | token | available or not; the continuation that does not fit; the largest fitting quorum (§10) | — |
-| payment request (spend handle or either view key, PQP-0126) | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-0092), the payment KEM key `kemPk` among them (controller call 64), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-0090's same-seed check), `PayoutBundleNotCurrent`, `KemVersionDedicated` (a version dedicated to another pool, or another version for a pool with a dedicated one; PQP-0126), `KemDedicationsUnconfirmed` (a wallet restored from the seed before the user confirms the dedications, or any handle under a version first seen outside the versions its sealed store knows and not yet confirmed there; PQP-0126, controller calls 71, 76, 81) |
+| payment request (spend handle or either view key, PQP-0126) | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-0092), the payment KEM key `kemPk` among them (controller call 64), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-0090's same-seed check), `PayoutBundleNotCurrent`, `KemVersionDedicated` (a version dedicated to another pool, or another version for a pool with a dedicated one; PQP-0126), `KemDedicationsUnconfirmed` (a wallet restored from the seed before the user confirms the dedications, or any handle under a version first seen outside the versions its sealed store knows and not yet confirmed there; PQP-0126, controller calls 71, 76, 81), `ViewKeyCheckUnconfirmed` (an imported view handle whose `check` the user has not yet confirmed equal to the value the exporting device showed; PQP-0126, verdict P-1) |
 | dedications (PQP-0126, controller calls 76, 81) | `pqz_anon_dedications_confirm` (the spend handle or a view handle) | own UA, the entries (`chainUid`, token, version each; an empty list is a valid answer; at most 1,024, controller call 82) | the entries shown, then added to the sealed store (PQP-0117) for versions not yet confirmed; the versions the registry lists that no entry names are shared | `Argument` (an entry naming a version the registry does not list for the UA, or, on a per-version handle, another version; an entry that contradicts one the handle holds; a list with two versions for one `(chainUid, token)` or one version for two pools, of one chain or of two; more than 1,024 entries; reviews R4-S-1, R4-U-1) |
 | published request (owner 2026-12-02, ZAP-0054, PQP-0080) | `pqz_anon_publish_request` (the spend handle: it signs), `pqz_anon_published_request` (anyone: the read) | token, own UA, payment KEM version, `k` (`seq` from the token's current count); for the read, the payee UA and token | operation (the registry's `setPaymentRequest`, relayed by the gateway's registry writes, NODE-GW-0003, fee 0 allowed); the signed record kept as pending in the sealed store until it lands or is dead (the token's count passed its `seq`), its display saying that anyone may land a pending one (controller call 80, review R4-C-1); for the read the request's named fields, verified (ZAP-0054's payer rule), no bundle, its chain word the registry's and its token the one asked | as `pqz_anon_request`'s (a pool's dedication covers its published request, controller call 74); for the read `AnonRequestNone` (none published), `AnonRequestUnverified` (a record or key whose signature does not verify under the UA's key data, or an `msig` structure not tied to the id without the majority option; controller call 79), `KemHashMismatch` |
 | hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, a payee UA whose published request the SDK reads and verifies, PQP-0092, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `AnonDepositUnavailable` (step 2 or another continuation would not fit, or a fit read could not be made, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-0092), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`), `AnonRequestNone` (a payee UA with none published), `AnonRequestUnverified` (a published request that does not verify, ZAP-0054), `AnonBlockTooSmall` (§10's block rule), `SubmitPathNone` (no path for step 2, PQP-0091) |
@@ -926,7 +940,7 @@ does not match):
 | group custody (PQP-0090, PQP-0112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit, KEM version or published request) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record, 3 a published family-2 request) and the record itself as named fields, never a bare digest (role 1 the prepared deposit operation, role 2 the `UAPaymentKemRecord`, role 3 the `UAPaymentRequestRecord`; `ua-rs` rebuilds the digest and shows the record, PQP-0112; Codex D-2, E-1); for the check the same record, from the transaction the cosigner is asked to approve, and the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-0090); a role-2 attestation the cosigner approves is kept in its sealed store (PQP-0117) | `CustodyAttestationRefused` (on `…_attest`: a record this handle's seed did not make, PQP-0112's three role checks, nothing signed; on `…_check`: it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-0090's vector; review R2-X-3), or for role 3 names another member than the role-2 attestation this cosigner kept for the version (reviews R3-X-2, R4-X-2); the cosigner approves nothing); with no kept role-2 attestation for the version, "the version's member is not verified" and no approval by default (controller call 83) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-0034) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-0036 | — |
-| view keys (ruling 17, PQP-0126) | `pqz_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71), `pqz_anon_view_key_import` (the watching device) | own UA, tier and, for an incoming key, the shared scope or one version (a pool's dedicated version); the export's bytes and the chain whose registry the import checks (PQP-0126) | the bytes, after PQP-0114's row is confirmed; a view handle of that tier for that chain's pools, its import display listing every registered version with its status (PQP-0126, controller call 81) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed; controller calls 81, 82) |
+| view keys (ruling 17, PQP-0126) | `pqz_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71), `pqz_anon_view_key_import` (the watching device), `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; verdict P-1) | own UA, tier and, for an incoming key, the shared scope or one version (a pool's dedicated version); the export's bytes and the chain whose registry the import checks (PQP-0126); for the confirm call the handle and the `check` its display showed | the bytes, after PQP-0114's row, which shows their `check`, is confirmed; a view handle of that tier for that chain's pools, its import display showing the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits, to compare with the exporting device's) and listing every registered version with its status (PQP-0126, controller call 81); for the confirm call the confirmation kept with the handle (PQP-0117) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); `ViewKeyCheckUnconfirmed` (an export from an imported handle whose `check` is not confirmed; a request the same, above); for the confirm call `Argument` (a value other than the handle's `check`); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed; controller calls 81, 82) |
 | on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, `pqz_anon_resend_opening`, `pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check`, `pqz_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
 **The paths of the signed direct entries** (PQP-0124; Codex E-4). A ragequit, a public deposit and an ASP root are
@@ -987,7 +1001,7 @@ versions that still cover the pool's history; controller call 75); each signed `
 it lands or is dead (the token's count passed its `seq`; controller call 80, review R4-C-1); a cosigner's approved
 role-2 custody attestations (PQP-0090; controller call 83, review R4-X-2),
 outside seed-only recovery: a wallet restored from the seed, and a view handle, hold the entries the user confirmed or
-the import carried, and issue no request before (`KemDedicationsUnconfirmed`, controller call 71). **The issuance
+the import carried, and issue no request before (`KemDedicationsUnconfirmed`, controller call 71); an imported view handle's `check` confirmation (PQP-0126), kept with the handle and absent until `pqz_anon_view_key_check_confirm`: without it the handle scans and reads but issues no request and makes no export (`ViewKeyCheckUnconfirmed`, verdict P-1). **The issuance
 history after a restore** (Codex C-11; a stated limit): a wallet restored from the seed, and a handle just imported,
 hold no issued requests. An accepted delivery passed the leaf rebuild with `a_k` (PQP-0092), an address only a holder
 of the UA's incoming keys can have made, so such a handle takes the version and `k` of every delivery it accepts, and
@@ -1067,9 +1081,9 @@ shared or another version's export from a per-version handle; the same calls on 
 from a shared handle, and a request on each view handle, as positive controls), `KemVersionDedicated` (both directions,
 for `pqz_anon_request` and for `pqz_anon_publish_request`: a request or a publication for another pool under a
 dedicated version, one for the dedicated pool under another version; the dedicated pair issued and published as
-control; review R4-X-3), `KemDedicationsUnconfirmed` (a wallet restored from the seed, the UA
+control; review R4-X-3), `ViewKeyCheckUnconfirmed` (verdict P-1: an export with `o` replaced, the KEM material genuine and `check` recomputed, imports, its display's `check` differs from the one the export's row showed, and with no confirmation it issues zero requests and makes no export while its scan runs; the genuine export imported: zero requests before `pqz_anon_view_key_check_confirm`, one after; the confirm call given another value refused `Argument`, nothing kept; the confirmation still there after the profile is closed and reopened; a mutant that drops the gate is killed by the zero-requests case), `KemDedicationsUnconfirmed` (a wallet restored from the seed, the UA
 with two versions: zero requests before `pqz_anon_dedications_confirm`, one after, an empty list accepted; a shared
-view handle whose export names no dedication issues at once, both versions shared; a version published after the
+view handle whose export names no dedication issues with no dedication confirm (its `check` confirmed), both versions shared; a version published after the
 import refused on the handle until confirmed there; the same on the original spend handle for a version another
 device of the seed published; reviews R2-Z-2, R3-S-1, R4-S-1), the confirm call's `Argument` (an entry that
 contradicts a held one, a list with two versions for one pool of one chain, one with a version for two pools (of one
@@ -1092,8 +1106,13 @@ Each "zero sends" is asserted on a counting gateway and a counting RPC list. Wit
 P-5), PQP-0101's result bounds, PQP-0104's handoff bounds and PQP-0092's
 pointer bound (a node serving a delivery record one byte longer than PQP-0081's: refused before parsing and the read
 failed over; the right length accepted) (review P-6), the pending exclusion of PQP-0092 (Codex B-15, C-3; `poolAssocStep() = 2`: a pending
-deposit excluded with no epoch change shown excluded on the next incremental scan, its later completion inserting no
-leaf, the honest node kept with no failover and no reread from 0; a reader that skips the pending pages fails it; the
+deposit excluded with no epoch change: its completion, in a later read, inserts no leaf, the page holding it reread
+at that read's block, the honest node kept with no failover and no reread from 0 (a reader that skips the reread at a
+completion fails it); shown excluded by the first read 86,400 s after the last sweep and by no read before it, or at
+its completion when that comes first; the cost (Codex L3L4 round 2, P-12), on a counting RPC list: three records
+left pending on three pages and fifty incremental reads inside one day with no completion: zero `poolDeposits` calls
+behind the cursor; one completion of another depositor's record among them: one page; the first read past the day:
+three pages, once (a reader that rereads every pending page at every read fails the count); the
 exclusion of an inserted leaf, a new `assocEpoch`, as the other case), the issuance history of PQP-0117 (Codex C-11:
 the next `k` after a restart one above the highest issued; after a restore from the seed one above the highest `k`
 found in the accepted deliveries and the published requests, the stated reissue of a never-paid `k` shown), the terminal facts of PQP-0116 (a `CREATOR`
