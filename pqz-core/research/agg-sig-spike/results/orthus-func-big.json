@@ -1,0 +1,86 @@
+[
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 2048,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 2048,
+  "t_keys_sign_s": 16.553,
+  "t_preprocess_s": 0.276,
+  "t_prove_s": 29.212,
+  "t_verify_preprocess_s": 0.222,
+  "t_verify_s": 12.651,
+  "proof_kib_estimate": 110.9,
+  "max_rss_mib": 768.0,
+  "load_before": [
+   14.34,
+   13.95,
+   8.81
+  ],
+  "load_after": [
+   13.78,
+   13.89,
+   9.2
+  ],
+  "wall_s": 73.9,
+  "exe": "orthus_agg"
+ },
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 8192,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 8192,
+  "t_keys_sign_s": 67.093,
+  "t_preprocess_s": 0.928,
+  "t_prove_s": 72.281,
+  "t_verify_preprocess_s": 0.84,
+  "t_verify_s": 16.834,
+  "proof_kib_estimate": 110.9,
+  "max_rss_mib": 1688.1,
+  "load_before": [
+   13.78,
+   13.89,
+   9.2
+  ],
+  "load_after": [
+   14.49,
+   14.84,
+   10.45
+  ],
+  "wall_s": 180.8,
+  "exe": "orthus_agg"
+ },
+ {
+  "impl": "orthus",
+  "mode": "fixed",
+  "falcon": 512,
+  "n": 512,
+  "verify_ok": true,
+  "tampered_target_rejected": null,
+  "falcon_verify_raw_checked": 0,
+  "t_keys_sign_s": 4.14,
+  "t_preprocess_s": 0.032,
+  "t_prove_s": 16.91,
+  "t_verify_preprocess_s": 0.031,
+  "t_verify_s": 9.144,
+  "proof_kib_estimate": 110.62,
+  "max_rss_mib": 345.2,
+  "load_before": [
+   14.49,
+   14.84,
+   10.45
+  ],
+  "load_after": [
+   15.44,
+   15.08,
+   10.68
+  ],
+  "wall_s": 30.5,
+  "exe": "orthus_agg"
+ }
+]

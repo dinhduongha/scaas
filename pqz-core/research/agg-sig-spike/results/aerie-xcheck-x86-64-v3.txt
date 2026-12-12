@@ -1,0 +1,4 @@
+RESULT {"impl": "aerie", "arch": "x86_64", "n": 64, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 0.356, "t_setup_s": 0.024, "t_prove_s": 0.228, "t_verify_s": 0.0055, "proof_bytes": 63321}
+RESULT {"impl": "aerie", "arch": "x86_64", "n": 512, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 2.862, "t_setup_s": 0.043, "t_prove_s": 0.470, "t_verify_s": 0.0096, "proof_bytes": 83612}
+RESULT {"impl": "aerie", "arch": "x86_64", "n": 1024, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 5.781, "t_setup_s": 0.062, "t_prove_s": 0.630, "t_verify_s": 0.0114, "proof_bytes": 104280}
+RESULT {"impl": "aerie", "arch": "x86_64", "n": 10000, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 56.592, "t_setup_s": 0.712, "t_prove_s": 4.657, "t_verify_s": 0.0473, "proof_bytes": 466378}

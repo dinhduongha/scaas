@@ -1,0 +1,2 @@
+exe,falcon,falcon_verify_raw_checked,impl,load_after,load_before,max_rss_mib,mode,n,proof_kib_estimate,t_keys_sign_s,t_preprocess_s,t_prove_s,t_verify_preprocess_s,t_verify_s,tampered_target_rejected,verify_ok,wall_s
+orthus_agg,512,10000,orthus,"[12.67, 14.24, 11.37]","[14.62, 14.9, 10.74]",2400.0,real,10000,112.65,80.401,1.027,85.623,0.819,20.993,True,True,214.7
