@@ -482,7 +482,7 @@ cached record would hold another tree than the chain's and blame an honest node.
 that read's block and before it applies the read's completion entries, the reader rereads the `poolDeposits` pages
 that hold a record it last saw `status = 1` (whole pages; the set is a function of the pages every reader of this
 pool holds, never of the reader's own notes, so it names nothing a node does not already see; at most one page per
-100 pending records), takes each such record's `excluded` and `status` from the reread, shows an excluded pending
+pending record), takes each such record's `excluded` and `status` from the reread, shows an excluded pending
 deposit as excluded on that scan (the overview's checkpoint vector, ALL-12), and inserts no leaf for it; at every incremental read it then compares the association tree it holds with that block's
 association root, and a difference (a node that served inconsistent pages) discards the read and fails over to
 another node, one full reread from 0 at one block as the last resort (controller call 39); a checkpoint whose
