@@ -158,6 +158,14 @@ contract PoolTypedTest is Test {
         );
     }
 
+    /// @notice The vector's domain is the one a Zether token signs under (CTR-MTX-0002, `ZetherLayer._domainName`;
+    ///         `ZetherRevertPaths.t.sol` pins the token's side to the same literal). Every digest below is built from the
+    ///         vector's domain, so without this check a wrong name in the vector passes them all (review D-11).
+    function test_vectorDomain_isTheZetherTokenDomain() public view {
+        assertEq(vm.parseJsonString(vec, ".domain.name"), "SCaaS ZetherToken");
+        assertEq(vm.parseJsonString(vec, ".domain.version"), "1");
+    }
+
     // ------------------------------------------------------------------ the pins (§5, ZAP-0085: referenced types sorted)
 
     function test_ZetherPoolDepositHiddenStatementTypehashIsPinned() public pure {

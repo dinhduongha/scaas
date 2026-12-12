@@ -120,7 +120,7 @@ export const digest = (domain, t, m) =>
 export const ctxOf = (d) => (BigInt(d) % R).toString();
 
 export const DOMAIN = {
-  name: "SCaaS NormalZetherToken",
+  name: "SCaaS ZetherToken",
   version: "1",
   chainId: 22779,
   verifyingContract: "0x7a11ce0000000000000000000000000000000001",
