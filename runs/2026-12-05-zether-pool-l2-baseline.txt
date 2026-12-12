@@ -162,3 +162,12 @@ mtxPoolWithdraw, empty proof | 129944 | 129944 | 0 (both at the calldata floor)
 With real bodies (pairing checks) execution passes the floor; the forwarding then adds about the view's figure (one
 DELEGATECALL to the module, the calldata and return copies), about 3.9 K per entry.
 No stop: no face or O module over a line.
+
+## Tasks 28-30: the registry release is in dev (one check, no source change)
+tree: af53bd51e (zether-pool-l2), default set n2304-kmax4096. UNAUDITED.
+step | commit | rc | counts
+part-s-merge | 12c1797a8 | 0 | PR #74 (pool-shared, Part S, the PQZ plan's Task S-end) is an ancestor of this branch (merge-base --is-ancestor; merged in by 77c96db01)
+ua-suite | af53bd51e | 0 | forge test --match-path 'test/ua/**': 70 suites, 1003 passed, 0 failed, 0 skipped (PaymentKem 17, PaymentKemRegister 10 + 1, PaymentRequest 11)
+fixture-family-1 | af53bd51e | 0 | PoolFixture's registry (_poolStack, the real UARegistry): paymentKemFamilies() bit 1 set (a scratch test, not committed: 1 passed)
+gas-rows | af53bd51e | 0 | family-1 rows present by name: test/vectors/sdk_gas/UARegistry.json payment-kem-family1_setPaymentKemKey_{fresh,used}_{mldsa87,zether-bls12381} and payment-request-family1_setPaymentRequest_{fresh,used}_{mldsa87,zether-bls12381} (each with _regular/_state); clients/scaas-sdk/gas/reference/UARegistry.json rows payment-kem-family1, payment-request-family1 (setPaymentKemKey, setPaymentRequest)
+Result: green; nothing of ZAP-0054 built or edited here.
