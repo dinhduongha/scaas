@@ -41,6 +41,7 @@ SETUP = (
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 CEC = "smartcontracts/evm/src/factory/ChainEnvCode.sol"
 T13 = "test/zether/pool/PoolEnvCap.t.sol"
+GRZ = "smartcontracts/evm/test/gas/SdkGasRouterZetherPool.t.sol"
 T14 = "test/zether/pool/PoolCreate.t.sol"
 T15 = "test/zether/pool/PoolDelivery.t.sol"
 T16 = "test/zether/pool/PoolTyped.t.sol"
@@ -716,7 +717,8 @@ TASKS = {
             "next call did not revert",
         ),
     ],
-    # Task 32: the pool's SDK gas rows (the relayed exclusion's mutant waits for its row, not measured in this round)
+    # Task 32: the pool's SDK gas rows; the relayed exclusion's row (its measurement's target left at Part S's stub: the
+    # pin of the real token's row refuses the stub's figure)
     "32": [
         (
             "gas-row-calldata-unsubtracted",
@@ -729,6 +731,17 @@ TASKS = {
             [("smartcontracts/evm/test/gas/SdkGasConfZetherPool.sol", "    state = uint256(int256(g.gasStateUsed));", "    state = 0;")],
             forge("test/zether/pool/PoolAsp.t.sol", "test_sdkGas_aspRoot"),
             "zether_mtxPoolSetAspRoot_fresh_first_state",
+        ),
+        (
+            "gas-relayed-exclude-stub-target",
+            [
+                (GRZ, 'import {sgReadKey} from "./SdkGasOps.sol";\n', 'import {sgReadKey} from "./SdkGasOps.sol";\nimport {PoolExcludeGasStub} from "../governance/PoolExcludeStub.sol";\n'),
+                (GRZ, "        bytes memory cd = _call(xtok);\n", "        bytes memory cd = _call(address(new PoolExcludeGasStub()));\n"),
+                (GRZ, "(bytes32[32] memory sib,) = _tree(_leavesOf(t, 100), 0);", "(bytes32[32] memory sib,) = _tree(_leavesOf(xtok, 100), 0);"),
+                (GRZ, "(bytes32 label, bytes32 u) = (_labelOf(t, 0), EnvKit.codeUidOf(t));", "(bytes32 label, bytes32 u) = (_labelOf(xtok, 0), EnvKit.codeUidOf(t));"),
+            ],
+            forge("test/gas/SdkGasRouterZetherPool.t.sol", "test_gas_relayedZetherPoolExclude_realToken"),
+            "gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular: ",
         ),
     ],
     "35": [

@@ -28,6 +28,8 @@ zether_mtxPoolWithdraw_fresh_link_public | 3,567,749 | 1,458,090 | 5,025,839 | f
 zether_mtxPoolWithdraw_fresh_public | 3,302,226 | 587,520 | 3,889,746 | fits all | no
 zether_mtxPoolWithdraw_fresh_zether_first_credit | 3,394,165 | 1,077,120 | 4,471,285 | fits all | no
 zether_poolExclude_direct | 4,983,032 | 0 | 4,983,032 | fits all | no
+gov_router_mtxZetherPoolExclude_fresh_zetherpool1271 | 5,059,549 | 97,920 | 5,157,469 | fits all | no
+gov_router_mtxZetherPoolExclude_used_zetherpool1271 | 5,059,549 | 0 | 5,059,549 | fits all | no
 
 # old (spec §10 estimate, tagged "estimate") -> new (measured, regular | state)
 hidden deposit ALL steady: estimate 7.52 M | 2.6 M -> bundle 5,901,374 | 2,350,080
@@ -43,12 +45,16 @@ ragequit: estimate ~0.7 M | ~0.2 M -> 628,047 | 195,840
 exclusion direct: estimate ~4.7 M | ~0 -> 4,983,032 | 0
 ASP root: estimate ~0.05 M + sig | ~0.1 M -> 105,310 | 195,840 (first)
 token creation with the property: not estimated -> 1,903,196 | 3,390,480
+relayed mtxZetherPoolExclude (review R2-2; the router's rows, test/gas/SdkGasRouterZetherPool.t.sol, the real kind-10 token,
+  a granted ERC-1271 wallet holder; pinned in test/vectors/sdk_gas/GovernanceRouter.json): old (Part S's router-and-stub
+  floor) -> new: fresh 253,685 (57,845 | 195,840) -> 5,157,469 (5,059,549 | 97,920); used 155,765 (57,845 | 97,920) ->
+  5,059,549 (5,059,549 | 0); the stub's ua row 268,800 dropped (bit 5 is contract-only on kinds 10 and 11: no single-key
+  derived signer, the entry listed in ua_native); an msig holder not measured
 
 # Not measured here (need new proof tables or fixtures; reported to the owner):
 # - the integrated maximum (circuitId 15: CREATOR, association, auditor link, delivery, BUNDLE, two columns): no fixture
 #   or generator table proves circuit 15; the pool's minimum block limit stays undetermined (ZAP-0048).
 # - a hidden credit to a pendC-only pending, the worst-case root scan (last ring slot), the BUNDLE + CHAIN_DERIVED +
 #   delivery deposit: no fixture state for them.
-# - the relayed mtxZetherPoolExclude on the real token (review R2-2): the GovernanceRouter stub rows stay as they are.
 # - reference/ rows: none yet (prepared.rs lists the pool entries UNMEASURED: the pool's nonce is no envelope lane, so the
 #   fresh / used split is the SDK entry point's call).

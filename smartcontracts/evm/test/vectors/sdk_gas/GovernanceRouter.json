@@ -1056,13 +1056,10 @@
   "gov_router_mtxUnpause_used_regulated": 90108,
   "gov_router_mtxUnpause_used_regulated_regular": 90108,
   "gov_router_mtxUnpause_used_regulated_state": 0,
-  "gov_router_mtxZetherPoolExclude_fresh_stub": 253685,
-  "gov_router_mtxZetherPoolExclude_fresh_stub_regular": 57845,
-  "gov_router_mtxZetherPoolExclude_fresh_stub_state": 195840,
-  "gov_router_mtxZetherPoolExclude_ua_stub": 268800,
-  "gov_router_mtxZetherPoolExclude_ua_stub_regular": 72960,
-  "gov_router_mtxZetherPoolExclude_ua_stub_state": 195840,
-  "gov_router_mtxZetherPoolExclude_used_stub": 155765,
-  "gov_router_mtxZetherPoolExclude_used_stub_regular": 57845,
-  "gov_router_mtxZetherPoolExclude_used_stub_state": 97920
+  "gov_router_mtxZetherPoolExclude_fresh_zetherpool1271": 5157469,
+  "gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular": 5059549,
+  "gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_state": 97920,
+  "gov_router_mtxZetherPoolExclude_used_zetherpool1271": 5059549,
+  "gov_router_mtxZetherPoolExclude_used_zetherpool1271_regular": 5059549,
+  "gov_router_mtxZetherPoolExclude_used_zetherpool1271_state": 0
 }

@@ -2246,39 +2246,27 @@
       "entry": "mtxZetherPoolExclude",
       "kind": "gov_router",
       "fresh": true,
-      "gas": 254000,
-      "measured": 253685,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_stub",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 532,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_ua_stub-gov_router_mtxZetherPoolExclude_fresh_stub-verify_0x0108_delta"
-      },
+      "gas": 5158000,
+      "measured": 5157469,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271",
       "regular": {
-        "gas": 58000,
-        "measured": 57845,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_stub_regular"
-      },
-      "stand_in": "router and stub target (CTR-GOV-34): the router's pipeline and the holder's signature over a stub that records its arguments as one word, a 32-word siblings array; a floor of the relayed exclusion, never a quote for it: no token's exclusion is in the figure"
+        "gas": 5060000,
+        "measured": 5059549,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular"
+      }
     },
     {
       "entry": "mtxZetherPoolExclude",
       "kind": "gov_router",
       "fresh": false,
-      "gas": 156000,
-      "measured": 155765,
-      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_stub",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 532,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_ua_stub-gov_router_mtxZetherPoolExclude_fresh_stub-verify_0x0108_delta"
-      },
+      "gas": 5060000,
+      "measured": 5059549,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271",
       "regular": {
-        "gas": 58000,
-        "measured": 57845,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_stub_regular"
-      },
-      "stand_in": "router and stub target (CTR-GOV-34): the router's pipeline and the holder's signature over a stub that records its arguments as one word, a 32-word siblings array; a floor of the relayed exclusion, never a quote for it: no token's exclusion is in the figure"
+        "gas": 5060000,
+        "measured": 5059549,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271_regular"
+      }
     }
   ]
 }
