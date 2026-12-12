@@ -165,8 +165,9 @@ chế của [trang NIST](https://csrc.nist.gov/projects/threshold-cryptography/t
 **Nhiều người ký trong một lô.** Đây là gộp chữ ký, không phải ký ngưỡng: mỗi người giữ khóa và UA riêng, một chứng minh cho
 thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates.md](2026-12-12-lattice-aggregation-candidates.md)).
 
-- Không thêm kind. Trong một `msig`, nó chỉ là một cách mã hóa khác của chữ ký thành viên, và không có lợi khi dưới khoảng
-  130 người ký (tính theo thời gian) hoặc 260 (tính theo số phép toán).
+- Bản thân việc gộp không thêm kind: trong một `msig` nó chỉ là một cách mã hóa khác của chữ ký thành viên. Nó không có lợi
+  khi dưới khoảng 130 người ký (tính theo thời gian) hoặc 260 (tính theo số phép toán), mà `msig` chỉ có tối đa 16 thành viên
+  đang bật, nên nhóm đủ lớn để có lợi cần một kind riêng (bên dưới).
 - **Một quản trị viên tác động nhiều tài khoản** chỉ ký một lần; không có gì để gộp.
 - **Hàng trăm người nắm giữ cùng ký biểu quyết hoặc đồng ý** là trường hợp phù hợp: 10.013 gas mỗi chữ ký ở 512 người, so với
   28.336 khi kiểm lẻ. Hai giới hạn: chỉ chữ ký Falcon vào được chứng minh Aerie, nên người dùng passkey, ed25519 và ML-DSA vẫn
@@ -180,6 +181,17 @@ thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates
   - Không cần gộp, nhu cầu này vẫn đáp ứng được bằng cách thu phê duyệt qua nhiều giao dịch: mỗi người hoặc mỗi nhóm duyệt mã
     băm của lệnh chuyển, phê duyệt cuối cùng đạt ngưỡng thì thực thi. Cách này chạy với mọi kind và không giới hạn số người ký,
     đổi lại tổng gas cao hơn và phải có trạng thái chờ trên chuỗi [inference]. Chưa có đặc tả.
+- **Kind nhóm toàn Falcon** (câu hỏi của chủ dự án 2026-12-12), tương ứng với `bls12381-multi`: một ngưỡng, danh sách thành
+  viên Falcon, một chứng minh Aerie kèm bitmap người ký. *Khuyến nghị: đúng dạng cần có nếu một giao dịch phải mang hàng trăm
+  phê duyệt; chưa làm lúc này* [inference].
+  - Lợi: không bị giới hạn 16 thành viên và đọc khóa gọn hơn so với một bản ghi registry cho mỗi người; luật rõ ràng (một lược
+    đồ, một chứng minh); không có vấn đề khóa giả (rogue key) vì các khóa không bao giờ cộng lại với nhau.
+  - Hại: dưới khoảng 130 người ký thì `msig` rẻ hơn, còn chi phí cố định của Aerie phải trả ở mọi quy mô. Khóa thành viên nặng:
+    512 × 897 B = 459 KB, khoảng 0,74 G gas state theo mức 1.603 gas mỗi byte đo được khi ghi khóa PQZ [estimate], nên kind này
+    nên gọi thành viên bằng UA đã đăng ký và đọc khóa họ đã lưu. Mọi họ chuỗi đều cần verifier Aerie, hoặc chủ dự án cho phép bỏ
+    ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+  - Chờ không mất gì: kind được thêm bằng một thế hệ registry mới ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), nên không
+    cần quyết trước khi đóng băng. Trước hết cần Aerie chạy với Falcon round-3, tham số cho sản xuất, một vòng audit và precompile.
 - Chấp nhận lô chỉ gồm chữ ký Falcon cho hướng gộp chữ ký (chủ dự án 2026-12-12).
 - Ghi lại như các ca sử dụng của hướng gộp chữ ký. Chưa có kế hoạch làm token biểu quyết (chủ dự án 2026-11-05) và chưa lên
   lịch xây.

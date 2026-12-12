@@ -168,8 +168,9 @@ patent column of the [NIST page](https://csrc.nist.gov/projects/threshold-crypto
 **Many signers in one batch.** This is aggregation, not threshold signing: every signer keeps their own key and UA, and one
 proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidates.md](2026-12-12-lattice-aggregation-candidates.md)).
 
-- It adds no kind. Inside one `msig` it would be another encoding of the member signatures, and does not pay below about
-  130 signers (time basis) or 260 (op-count basis).
+- Aggregation itself adds no kind: inside one `msig` it would be another encoding of the member signatures. It does not pay
+  below about 130 signers (time basis) or 260 (op-count basis), and an `msig` has at most 16 enabled members, so a group
+  that gains from it needs a kind of its own (below).
 - **One administrator acting on many accounts** signs once; there is nothing to aggregate.
 - **Hundreds of holders each signing a vote or a consent** is the case that fits: 10,013 gas per signature at 512 signers
   against 28,336 for a single check. Two limits: only Falcon signatures join an Aerie proof, so passkey, ed25519 and ML-DSA
@@ -184,6 +185,18 @@ proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidat
   - Without aggregation the same need is met by approvals collected over several transactions: each signer, or each group,
     approves the transfer's hash, and the last approval that reaches the threshold executes it. That works with every kind
     and has no signer limit, at the price of more total gas and of a pending state on chain [inference]. Not specified.
+- **A Falcon-only group kind** (owner's question 2026-12-12), the counterpart of `bls12381-multi`: a threshold, a list of
+  Falcon members, one Aerie proof with a bitmap of the signers. *Recommendation: the right form if one transaction must
+  carry hundreds of approvals; not now* [inference].
+  - For: no 16-member cap and a leaner key read than one registry record per member; one clear rule (one scheme, one
+    proof); no rogue-key problem, since keys are never added together.
+  - Against: below about 130 signers `msig` is cheaper, and Aerie's fixed cost is paid at any size. The member keys are
+    heavy: 512 × 897 B = 459 KB, about 0.74 G of state gas at the 1,603 gas a byte measured for a PQZ key write [estimate],
+    so the kind should name members by their registered UA and read the keys they already stored. Every family needs an
+    Aerie verifier or the owner's word to leave it out ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+  - Waiting costs nothing: a kind arrives with a new registry generation
+    ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), so it need not be decided before the freeze. First come Aerie on
+    round-3 Falcon, production parameters, an audit round and a precompile.
 - Falcon-only batches are accepted for the aggregation direction (owner 2026-12-12).
 - Recorded as use cases of the aggregation direction. No voting token is planned (owner 2026-11-05) and no build is scheduled.
 
