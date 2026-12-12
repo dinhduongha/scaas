@@ -1,0 +1,2 @@
+errors,exe,falcon,falcon_verify_raw_checked,impl,lib,load_after,load_before,max_rss_mib,mode,n,proof_kib_estimate,t_keys_sign_s,t_preprocess_s,t_prove_s,t_verify_preprocess_s,t_verify_s,tampered_target_rejected,verify_ok,wall_s
+['ldr_tail_reduce(): the system check is not satisfied'],orthus_agg,512,1024,orthus,avx2-simde,"[2.44, 3.96, 4.37]","[2.43, 4.17, 4.45]",489.4,real,1024,112.65,6.002,0.083,15.74,0.079,8.27,True,True,38.9

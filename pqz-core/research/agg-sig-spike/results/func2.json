@@ -1,0 +1,101 @@
+[
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 8,
+  "seed": 1,
+  "t_keygen_s": 0.19623425699955988,
+  "t_sign_s": 0.015863181000440818,
+  "t_falcon_check_s": 0.017291254999690864,
+  "half_bound_fail": 0,
+  "max_normsq": 30774432,
+  "beta2": 34034726,
+  "t_prove_s": 7.463159747000191,
+  "t_verify_statement_s": 0.03370553700005985,
+  "t_verify_params_s": 0.00019156100006512133,
+  "t_verify_labrador_s": 8.25555427900008,
+  "t_verify_s": 8.289459351999994,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 102.203125,
+  "proof_kib_estimate": 104.02,
+  "load_before": [
+   12.24,
+   6.88,
+   4.91
+  ],
+  "load_after": [
+   19.1,
+   8.93,
+   5.65
+  ],
+  "wall_s": 24.5
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 64,
+  "seed": 1,
+  "t_keygen_s": 1.0053837099985685,
+  "t_sign_s": 0.11474924000185638,
+  "t_falcon_check_s": 0.10385430999849632,
+  "half_bound_fail": 0,
+  "max_normsq": 30409445,
+  "beta2": 34034726,
+  "t_prove_s": 18.24733299599984,
+  "t_verify_statement_s": 0.08793286499985697,
+  "t_verify_params_s": 0.0006562149997080269,
+  "t_verify_labrador_s": 12.66981320800005,
+  "t_verify_s": 12.75840977300004,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 156.77734375,
+  "proof_kib_estimate": 110.84,
+  "load_before": [
+   19.1,
+   8.93,
+   5.65
+  ],
+  "load_after": [
+   21.02,
+   10.84,
+   6.44
+  ],
+  "wall_s": 40.4
+ },
+ {
+  "mode": "real",
+  "falcon": 512,
+  "n": 512,
+  "seed": 1,
+  "t_keygen_s": 4.0611205290001635,
+  "t_sign_s": 0.4038103489929199,
+  "t_falcon_check_s": 0.33413472399024613,
+  "half_bound_fail": 0,
+  "max_normsq": 31743280,
+  "beta2": 34034726,
+  "t_prove_s": 24.71695429800002,
+  "t_verify_statement_s": 0.31734425700005886,
+  "t_verify_params_s": 0.0011270720001448353,
+  "t_verify_labrador_s": 10.821807833999628,
+  "t_verify_s": 11.140285124000002,
+  "verify_ok": true,
+  "verifier_rebuilt_statement": true,
+  "tampered_msg_rejected": true,
+  "max_rss_mib": 1168.578125,
+  "proof_kib_estimate": 106.54,
+  "load_before": [
+   21.02,
+   10.84,
+   6.44
+  ],
+  "load_after": [
+   11.42,
+   9.91,
+   6.37
+  ],
+  "wall_s": 54.3
+ }
+]
