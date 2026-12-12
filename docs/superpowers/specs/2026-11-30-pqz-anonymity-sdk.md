@@ -929,6 +929,14 @@ does not match):
 | view keys (ruling 17, PQP-0126) | `pqz_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71), `pqz_anon_view_key_import` (the watching device) | own UA, tier and, for an incoming key, the shared scope or one version (a pool's dedicated version); the export's bytes and the chain whose registry the import checks (PQP-0126) | the bytes, after PQP-0114's row is confirmed; a view handle of that tier for that chain's pools, its import display listing every registered version with its status (PQP-0126, controller call 81) | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle); `Argument` from `ua-rs` (more than 1,024 dedication entries, or a list that is not well formed; controller calls 81, 82) |
 | on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_ragequit_prove`, `pqz_anon_ragequit_sign`, `pqz_anon_resend_opening`, `pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check`, `pqz_anon_dedications_confirm` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
+**The paths of the signed direct entries** (PQP-0124; Codex E-4). A ragequit, a public deposit and an ASP root are
+direct calls with the signature in their arguments and no envelope twin (an exclusion is not one of them: it is relayed
+as the router's `mtxPqzPoolExclude`, the issuer and ASP row). The SDK sends one by self-relay from a native payer,
+through a job-API submitter, or at a gateway whose announce lists the entry; with none of them `SubmitPathNone`, zero
+sends. Door A takes such an entry as a `call` job when the gateway's announce lists it in `fee0_entries` for the token
+(owner 2026-12-13, [PQP-0169](2026-12-08-pqz-anonymity-node.md#PQP-0169): its signature checked before any proof work,
+under the fee-0 rule); a gateway that does not list it is no path for it.
+
 **When an operation ends** (review Z-3; CLI-SDK-0018's terminal facts read as the pool has them): every pool entry but
 step 1 is a direct call, with no executed event and no lane nonce of the user's, so its facts are the consumption
 column of [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s rows, read from the ordered pages the wallet already reads

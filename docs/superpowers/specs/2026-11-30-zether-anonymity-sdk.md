@@ -203,7 +203,9 @@ crate and its second arkworks major (ZAP-0074), so an app with plain Zether carr
 call is an operation that is quoted, confirmed, written ahead and sent ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009))
 and ends only on chain facts ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018), as the pool has them: below). Every
 pool entry is a direct call (ZAP-0084); its path is a relayer's gateway door (`POST /v1/op`,
-[NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller call 65), as ZAP-0052 asks (the exclusion excepted: a governance action, its row; Codex L3L4 B-12); a withdraw is self-relayed only on the user's choice (ZAP-0059). Inputs are
+[NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller call 65), as ZAP-0052 asks (the exclusion excepted: a governance action, its row; Codex L3L4 B-12); a public deposit, a ragequit
+or an ASP root (fee 0) goes only to a gateway whose announce lists it in `fee0_entries`
+([ZAP-0089](2026-12-08-zether-anonymity-node.md#ZAP-0089); its signature checked before any proof work, ZAP-0120); a withdraw is self-relayed only on the user's choice (ZAP-0059). Inputs are
 named fields; secrets stay in `ua-rs` (ZAP-0074). The contract's errors reach the caller under their own names
 ([CLI-SDK-0013](../../clients/scaas-sdk.md#CLI-SDK-0013)); the SDK pre-checks nothing the contract enforces, and refuses on
 its own, with zero sends, only what no contract can see. Every row is held to CLI-SDK-0009's two gas caps as every

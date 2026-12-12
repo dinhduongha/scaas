@@ -48,6 +48,10 @@ amendment named; the pin). §8's questions 7 and 8 leave as controller calls. No
 (PQP-0135: revision 3's refusal at validation is replaced by one read at the announce and the intake), R3-7 (PQP-0128:
 the wallet binds the native id of `fee_recipient`). No rule id is added.
 
+**Change (owner 2026-12-13).** After the Codex review of L3 and L4 (row E-4): PQP-0169 is added, door A takes the
+signed direct pool entries; PQP-0128's `fee0_entries`, §2's gateway row, PQP-0137's threats, §7 items 9 and 11 and §8
+follow it.
+
 ## 0. Rulings applied
 
 Applied, not reopened:
@@ -98,7 +102,7 @@ Status of every row: **SPECIFIED**, nothing built, except the last row.
 | Verdicts | [NODE-JOB-0034](../../node/job-api.md#NODE-JOB-0034) | request by class, the proof-system id by entry, renewal, the gas fit | PQP-0095 (D-N9, D-V14); amended by §4 |
 | A depositor's request attached to a step 2 | [NODE-JOB-0035](../../node/job-api.md#NODE-JOB-0035), [NODE-JOB-0036](../../node/job-api.md#NODE-JOB-0036) | `POST /v1/jobs/{uid}/request-auth`; when an attachment is usable | PQP-0095 (D-N1 to D-N5); amended by §4 |
 | Store | [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | the block bound, the claim, the group, the requests and the held verdicts | PQP-0095 (D-N8); amended by §4 |
-| The gateway door | [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005) | the unsigned pool entries at `POST /v1/op`; the announce | PQP-0091, PQP-0093; amended by §3 |
+| The gateway door | [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), [NODE-GW-0005](../../node/gateway.md#NODE-GW-0005) | the unsigned pool entries at `POST /v1/op` (and the signed direct ones, PQP-0169); the announce | PQP-0091, PQP-0093; amended by §3 |
 | Feed rows and the read route | [indexer-feeds.md](../../node/indexer-feeds.md#pqz-pool-rows) | the pool's events as final rows; `GET /v1/pool/{chain_key}/{token}/{view}`, one source per read | PQP-0092 |
 | Lanes | [NODE-LANE-0004](../../node/submit-lanes.md#NODE-LANE-0004), [NODE-LANE-0009](../../node/submit-lanes.md#NODE-LANE-0009) | the gap-filler; the consumption read before any bump | PQP-0094 |
 | Recovery | [RB-04](../../node/runbooks.md#rb-04-foreign-nonce), [NODE-RUN-0003](../../node/runbooks.md#NODE-RUN-0003) | an unexplained winner at a pool nonce; `lane accept-nonce --confirm-winner` | — |
@@ -129,7 +133,7 @@ per chain, under `pool_tokens`, one object per pool token the gateway serves:
 | `relayers` | array of address | this chain's lane addresses; a relayer-bound entry names one of them, and the node sends the job from that lane ([NODE-JOB-0008](../../node/job-api.md#NODE-JOB-0008)) |
 | `fee_min` | object | `{"fee", "feeB", "feeL"}`, decimal strings in token units: the least the intake takes for each, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves. An entry that is no fee token (`enabled = false`) has no minimum: none is announced for it |
 | `release_margin_blocks` | number | `pool_release_margin_blocks` ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)) |
-| `fee0_entries` | array of string | the fee-0 entries this gateway takes (step 2), as NODE-GW-0003 already lists them |
+| `fee0_entries` | array of string | the fee-0 entries this gateway takes: step 2, as NODE-GW-0003 already lists it, and the ragequit, the public deposit and the ASP root (PQP-0169) |
 
 The chain's `fee_recipient` is the field the announce already has; a wallet binds its native id (the address
 left-zero-padded to 32 bytes, [accounts.md](../../contracts/accounts.md)) as `feeRecipient`. `GET /v1/info` answers the same values:
@@ -187,6 +191,38 @@ posted while the job is `broadcast`: `200`, zero changes.
 node reason" (PQP-0117) and has no other source for the name. The status is a hint to the wallet: an operation ends
 only on chain facts (PQP-0116), so a wrong status changes what is shown, never what is spent.
 Pin: a queued withdraw under `POOL_ROOT_STALE` read with that reason; a `dead` one with `POOL_REPROVE`.
+
+<a id="PQP-0169"></a>**PQP-0169 — Door A takes the signed direct entries.** Status: **SPECIFIED** (owner 2026-12-13; Codex
+L3L4 E-4). Amends [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), whose sentence that the PQZ design's signed pool
+entries stay jobs of a namespace with the grant, "the PQZ ones" having "their `UAEnvelope` twins on the ordinary signed
+door", holds for step 1 only. The ragequit (`mtxPoolRagequit`), the public deposit (`mtxPoolDepositPublic`) and the ASP
+root (`mtxPoolPostAspRoot`) are direct calls with the signature in their arguments and no envelope twin
+([PQP-0124](2026-11-30-pqz-anonymity-contract.md#PQP-0124)); the exclusion is not one of them (the router's
+`mtxPqzPoolExclude`, PQP-0124's row). Every state-changing write is relayable, with a fee of 0 too (AGENTS.md), so on a
+registered pool token door A takes these three entries as `call` jobs in `~gateway`, on
+[NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)'s wire rows:
+
+- **The signature before any proof work.** After the named fields are parsed and bounded (`HEX_ARGS_REFUSED`), the node
+  rebuilds the entry's typed digest from them and checks its signature (`poolAuth`; the ASP root's `auth`) as the token
+  does, `requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, sig)`, by the path of the
+  [UA record cache](../../node/gateway.md#ua-cache) (a cheap kind in the node, the rest by a simulated call of the
+  registry's check). A failure is `BAD_SIGNATURE`, zero sends: no unit of the work budget is reserved and no intake
+  simulation runs for it. It is the one check of what the token enforces that this door makes for these entries (an
+  exception to §0's lean rule, by the same ruling). The rest of NODE-GW-0003's order follows unchanged.
+- **Fee 0.** None of the three pays a relayer (no struct has a fee field), so each is under
+  [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule, as step 2 is: a `private` chain takes it, a `public`
+  one only under a matching sponsor policy.
+- **The announce.** `fee0_entries` (PQP-0128) lists per pool token which of the three this gateway takes, as it lists
+  step 2; an entry it does not list is refused at this door, zero sends.
+- **The identity.** The job's `intent_id` is the typed digest its signature signs, computed by the node from the named
+  fields (a client value that differs is `400 BAD_PAYLOAD`), as for the Zether design's signed entries
+  ([ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090)); PQP-0129's formula stays for the entries that carry no
+  signer. A post whose id names a stored row answers `200` with that row's state and never replaces its body.
+
+Pins: a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
+one without a sponsor policy; each with a wrong signature refused `BAD_SIGNATURE` with no work unit spent and no
+simulation, the same entry correctly signed queued (the positive control); an entry the announce does not list refused;
+`intent_id` equal to the digest the token builds for the same fields (its pinned typehashes).
 
 ## 4. Verdicts against the lean verifier service
 
@@ -320,6 +356,7 @@ a verdict signature or a request signature.
 | Threat | Control |
 |---|---|
 | Junk proofs at an unauthenticated door | the namespace's work budget, reserved before any verify; the fee and relayer checks first, which cost no proof work (NODE-GW-0003's order). The budget bounds the node's proof work, not the door's availability: a door held at `QUOTA` is answered by the reverse proxy's per-IP limit and by the wallet's next relayer (PQP-0093) |
+| A junk signed entry | its signature checked before any proof work, a failure costing no work unit (PQP-0169) |
 | A stranger's job blocking a holder's | one live job holds a first spend's claim: door A simulates a job before it inserts it, and the job API takes it from a keyed namespace only; a continuation claims nothing at intake, so a junk one never blocks a valid one (NODE-JOB-0030) |
 | A lying or slow verifier | a verdict is checked against the rebuilt `PqzVerdict` and the registry; the token checks it again; a refusal is a hint (PQP-0132, PQP-0134) |
 | A lying RPC node | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |
@@ -350,10 +387,11 @@ Required properties and their tests; a plan turns them into tasks. Nothing merge
 8. **The durable EVM door:** `/v1/op` items as journaled `~gateway` jobs with their origin key, `intent_id` and
    `GET /v1/intents/{id}` row (gateway.md's Transitional note). It is `docs/node/`'s to specify; door A's pool rules
    rest on it.
-9. **Door A** (NODE-GW-0003, PQP-0128 to PQP-0131) and the read route and feed rows.
+9. **Door A** (NODE-GW-0003, PQP-0128 to PQP-0131, PQP-0169) and the read route and feed rows.
 10. **Operations** (PQP-0135, PQP-0136); the runbook steps of RB-04 exercised on a local chain.
 11. **End to end**, local only: a hidden deposit with its step 2, a public withdraw, a two-step withdraw with its link,
-    a ragequit, on a `PRECOMPILE` token and on an `OFFCHAIN` one, through door A and through the job API.
+    a ragequit, a public deposit and an ASP root, on a `PRECOMPILE` token and on an `OFFCHAIN` one, through door A
+    (step 2 and the signed direct entries under PQP-0169's fee-0 rule) and through the job API.
 
 The verdict wire format is read from one fixture generated from the service, the same file the SDK reads; a node test
 that hand-writes a verdict body is a defect.
@@ -367,6 +405,11 @@ Ruled by the owner on 2026-12-08, as proposed:
 3. **A fresh verdict by a second post** (PQP-0130): door A takes a verdict, never a request authorization, from a wallet.
 4. **A verifier the node cannot reach** (PQP-0133): refused at intake as `PQZ_VERIFIER_UNREACHABLE`, no new waiting
    reason.
+
+Ruled by the owner on 2026-12-13: **the signed direct entries at door A** (PQP-0169; Codex L3L4 E-4): door A takes the
+ragequit, the public deposit and the ASP root as `call` jobs, their signature checked before any proof work, under the
+fee-0 rule, announced per token in `fee0_entries`. The L4 side is [PQP-0116](2026-11-30-pqz-anonymity-sdk.md#PQP-0116)'s
+paragraph on the paths of the signed direct entries.
 
 Required below, before the L4 plan (written 2026-12-08):
 - **PQP-0091 (L4) gains the door-A renewal path.** PQP-0091 had one renewal path, a fresh request returned to a

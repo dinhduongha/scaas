@@ -50,6 +50,10 @@ and the intake), R3-2, R3-3 and R3-5 (ZAP-0089, §2, §8: the hidden deposit is 
 `t.beneficiaryUA` the listed `relayer`; revision 3's fee 0 for it is gone), R3-4 (§2's Payment row marked amended),
 R3-8 (ZAP-0089: `relayer` when `fee_recipient` is unset). No rule id is added.
 
+**Change (owner 2026-12-13).** One rule with the PQZ design's door for its signed direct entries (Codex L3L4 E-4 on
+the PQZ specs): ZAP-0120 is added, a signed entry's signature checked at door A before any proof work; §0, ZAP-0095,
+§7 item 7 and §8 follow it.
+
 ## 0. Rulings applied
 
 Applied, not reopened:
@@ -66,8 +70,9 @@ Applied, not reopened:
   regular + state against the block.
 - Owner 2026-12-01 (ZAP-0084): every pool entry is a direct call; none is on `mtxSelectors()` or `_uaAllowed`.
 - Owner 2026-12-01 (lean): the contract is the authority; no pre-check of what the token enforces. The node
-  pre-checks no Zether signature (controller call 69 of the anonymity specs,
-  [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)).
+  pre-checked no Zether signature (controller call 69 of the anonymity specs,
+  [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003)); since the owner's ruling of 2026-12-13 door A checks a signed
+  entry's signature before any proof work (ZAP-0120).
 - Owner rulings 2026-12-04: a relay fee is an operator rate in a fee file
   ([NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037)).
 
@@ -167,6 +172,24 @@ proves again only when its own root read confirms it (ZAP-0060). A wrong status 
 spent.
 Pin: a queued withdraw under `POOL_ROOT_STALE` read with that reason; a `dead` one with `POOL_REPROVE`.
 
+<a id="ZAP-0120"></a>**ZAP-0120 — A signed entry's signature is checked at door A before any proof work.** Status:
+**SPECIFIED** (owner 2026-12-13; one rule with the PQZ design's
+[PQP-0169](2026-12-08-pqz-anonymity-node.md#PQP-0169)). Amends [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003),
+whose "the node pre-checks no Zether signature" (controller call 69) it replaces. The rest of the PQZ rule already holds
+here: door A takes the four signed entries (`mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`,
+`mtxPoolSetAspRoot`; [ZAP-0084](2026-11-30-zether-anonymity-contract.md#ZAP-0084): direct calls, no envelope) as `call`
+jobs; the public deposit, the ragequit and the ASP root pay no relayer and are under
+[NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule (a `private` chain takes them, a `public` one only under
+a matching sponsor policy), announced per token in `fee0_entries` (ZAP-0089); their `intent_id` is the typed digest
+their `auth` signs (ZAP-0090). The rule: after the named fields are parsed and bounded (`HEX_ARGS_REFUSED`), the node
+checks `auth` over that digest as the token does, `requireAuthorized(ua, PURPOSE_ZETHER_POOL, digest, auth)`, by the
+path of the [UA record cache](../../node/gateway.md#ua-cache) (a cheap kind in the node, the rest by a simulated call of
+the registry's check). A failure is `BAD_SIGNATURE`, zero sends: no unit of the work budget is reserved and no intake
+simulation runs for it. The rest of NODE-GW-0003's order follows unchanged.
+Pins: each of the four signed entries with a wrong `auth` refused `BAD_SIGNATURE` with no work unit spent and no
+simulation, the same entry correctly signed queued (the positive control); a public deposit, a ragequit and an ASP root
+queued on a `private` chain at fee 0 and refused on a `public` one without a sponsor policy.
+
 ## 4. Reads and feed rows
 
 <a id="ZAP-0092"></a>**ZAP-0092 — The Zether pool's views and events through the node.** Status: **SPECIFIED**
@@ -236,7 +259,7 @@ and `intent_id`, never a proof or a signature.
 | Threat | Control |
 |---|---|
 | Junk proofs at an unauthenticated door | the namespace's work budget, reserved before the intake simulation; the payee and fee checks first, which cost no proof work (NODE-GW-0003's order). The budget bounds the node's proof work, not the door's availability: a door held at `QUOTA` is answered by the reverse proxy's per-IP limit and by the wallet's next relayer (ZAP-0059) |
-| A junk signed entry | the node pre-checks no Zether signature: the intake simulation refuses it, at one unit of the work budget |
+| A junk signed entry | its `auth` checked before any proof work, a failure costing no work unit (ZAP-0120) |
 | A stranger's job blocking a holder's | one live job holds a nullifier's claim; door A simulates a job before it inserts it, and the job API takes it from a keyed namespace only (NODE-JOB-0030) |
 | The window passing a queued withdraw | a queued withdraw of a lane is ordered before that lane's newer inserts (NODE-JOB-0030; ZAP-0060); a root that left the window is `POOL_ROOT_STALE`, never `dead` by itself |
 | A lying RPC node | the settlement's reads are agreed by the finality quorum; a failed or split read settles nothing (NODE-JOB-0030) |
@@ -268,7 +291,7 @@ are built; each pool has its own rows, tests and end-to-end runs.
 6. **The durable EVM door:** `/v1/op` items as journaled `~gateway` jobs with their origin key, `intent_id` and
    `GET /v1/intents/{id}` row (gateway.md's Transitional note). It is `docs/node/`'s to specify; door A's pool rules
    rest on it.
-7. **Door A** (NODE-GW-0003, ZAP-0089 to ZAP-0091), then the read route and feed rows (ZAP-0092).
+7. **Door A** (NODE-GW-0003, ZAP-0089 to ZAP-0091, ZAP-0120), then the read route and feed rows (ZAP-0092).
 8. **Operations** (ZAP-0093, ZAP-0094).
 9. **End to end**, local only: a hidden deposit, a public deposit, a withdraw on each leg, a hidden-amount withdraw, a
    ragequit, an ASP root, an exclusion through the router, through door A and through the job API; a relayer failover
@@ -295,6 +318,10 @@ Ruled by the owner on 2026-12-08:
    included; `ZetherLib._innerFee`'s check that the beneficiary is a registered Zether UA is dropped, a Change in the
    Zether contract spec, built on `zether-pool-l2`. So a hidden deposit's `t.beneficiaryUA` is a withdraw's `relayer`,
    the native id of `fee_recipient`, and the entry is charged like the others (ZAP-0089).
+
+Ruled by the owner on 2026-12-13 (one rule with the PQZ design's PQP-0169): **a signed entry at door A** (ZAP-0120):
+its signature checked before any proof work, replacing controller call 69's "no pre-check"; the door, the fee-0 rule and
+the announce were already this design's.
 
 Controller calls (2026-12-08), made from the rules in force; not owner rulings:
 - **A door held at `QUOTA`** (ZAP-0095's first row): no stronger guarantee for one gateway; the wallet's next relayer
