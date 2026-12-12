@@ -22,7 +22,8 @@ L6 CLI and bindings → L7 clients; the node a side service.
 <a id="ZAP-0053"></a>**ZAP-0053 — Seed derivations** (`ua-rs`, the one signer, for the SDK; one rule for every client; spec review F-7; byte names of ZAP-0070; layer split 2026-12-01: derived in `ua-rs`'s key worker, ZAP-0074).
 `poolSeed = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.zether-pool.v1", info = "scaas.zether-pool.1" ‖ ua (32), L =
 32)`, one per UA that deposits or receives in the pool, of any kind (Codex ALL-11): the depositor UA of a deposit (the
-Zether UA of a hidden deposit, the SIGNING UA or `msig` of a public one, CTR-ZTH-0051) and the recipient UA of a payment
+Zether UA of a hidden deposit, the registered SIGNING UA, the `msig` or the native id of a public one (a native id is
+unregistered and signs with its own key, ZAP-0066; Codex L3L4 A-1), CTR-ZTH-0051) and the recipient UA of a payment
 request; its own branch: never derived from or into a signing, Zether, BLS or KEM key (controller call). **A group
 signer** (`msig` depositor): the note's secrets come from the BIP-39 seed of the member wallet that builds the deposit,
 keyed by the `msig`'s UA id; that wallet alone holds and recovers them (the other members authorize the deposit and its
@@ -37,9 +38,9 @@ self-deposit's note. Its participants have no member key on chain, so no custody
 each participant's wallet shows these terms, and the builder's name as a statement of the proposal that is not
 verified, before it contributes to the group's signature (ZAP-0075). **Custody attestation**
 (Codex R2-3; controller call 42): a cosigner cannot infer the building member from `kemPkHash` or a public deposit's
-`rightPair`, so a proposal's member name is not evidence. The building member signs, off chain and as itself (as it
-signs `acceptMembership`, CTR-UA-0037: a native member the typed digest, a UA member `uaMessage(kind,
-PURPOSE_ZETHER_POOL, digest)`), `ZetherPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)` under
+`rightPair`, so a proposal's member name is not evidence. The building member signs, off chain and as itself (a
+native member the typed digest, a UA member `uaMessage(kind, PURPOSE_ZETHER_POOL, digest)`; Codex L3L4 A-11),
+`ZetherPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)` under
 the registry's portable domain: `role` 1 a deposit (`recordDigest` its signed digest, §5), 2 a payment KEM version
 (`recordDigest` the `UAPaymentKemRecord` digest, ZAP-0054), 3 a published payment request (`recordDigest` the
 `UAPaymentRequestRecord` digest, ZAP-0054). **The member attests a record it built, never a digest it was handed**
@@ -120,7 +121,9 @@ Codex ALL-1). (1) Own deposits: for each own counter (the `sendCounter` history,
 key `Y_t1 = H_pool` on both disclosure paths, and on commit-reveal also by the memo's `toUA_1 = 0`, ZAP-0015 (7);
 `poolNonce(ua)` of a public depositor UA), compute the label and find it in the `poolDeposits` pages (its record gives
 the leaf index); rebuild `v` (hidden: `R` by `entryRef`, the wallet's own transfer record, `v` from the memo on
-commit-reveal, CTR-ZTH-0050, and from the full record otherwise, `C_out − s·H_pool = [v]G` with `s` rebuilt from the seed
+commit-reveal, CTR-ZTH-0050 (by the pool branch of the transfer recovery: the one receiver key equals `H_pool` and the
+memo's `toUA_1` is 0, in place of the ordinary `ua_of(Y) == toUA` comparison, which the sink fails; the record rebuilt
+from the opened values equals the stored `R`; Codex L3L4 D-4), and from the full record otherwise, `C_out − s·H_pool = [v]G` with `s` rebuilt from the seed
 and `R`'s salt, CTR-ZTH-0030, as the sender's recovery of any full-record transfer; spec review R-10; public: the
 denomination), the owner (own `a_0`; under `CREATOR` for a deposit for another owner, `a ‖ passed` from the
 creator memo, which the wallet finds by opening each delivery record's memo for that record's leaf, one AEAD each;
@@ -164,7 +167,10 @@ wallet's key, opened as any incoming
 transfer (the aggregate `pending` does not give them apart after a roll-over), the amount by the Zether account's read
 key (the spend handle) or from a spend the handle reads (its own hidden withdraw's `w` by `wMemo`); a view handle holds
 no account read key, so a credit paid from an unrelated note shows with its amount `unknown` (Codex U-13; controller
-call 150). A test on a fresh install recovers, on a
+call 150). Every pool amount found by a discrete log (a full-record deposit's `v`, a received credit, an auditor
+copy's `w`) is held to the device's bound of CTR-ZTH-0019: above it the call returns the record with the amount `above
+bound` (the prover's `DecryptBound`), apart from `absent`, `unknown` and 0, and the record is kept (Codex L3L4 D-10).
+A test on a fresh install recovers, on a
 BUNDLE and a COMPACT token: a hidden deposit, two partial withdraws (one of them hidden-amount) and a ragequit; a
 received note after one partial withdraw; under `CREATOR` a deposit for another owner, the payee's partial withdraw and
 the creator's ragequit of the change; under `LINEAGE` a deposit for another owner on a private third-party request,
@@ -179,7 +185,10 @@ change (A-3); on a full handle under `LINEAGE` an unspent hidden self-deposit wi
 deposit for another owner: both undetermined, the first shown own once its nullifier is in the spend pages (D-5); a hidden credit
 from an unrelated note: its amount recovered by the spend handle and `unknown` on the full pool handle alone (Codex
 U-13); a public deposit by a non-Zether SIGNING UA for another owner under `CREATOR`,
-its opening recovered after reinstall (Codex ALL-11); a hidden credit received before a roll-over. The test's node
+its opening recovered after reinstall (Codex ALL-11); a native id's public deposit, its restore and its ragequit by
+the same wallet (Codex L3L4 A-1); a hidden credit received before a roll-over; the pool branch of the transfer
+recovery on a COMPACT token as control, refused with a wrong marker and with a changed ciphertext (D-4); an amount at
+the device's bound recovered and one above it returned `above bound` with its record kept (D-10). The test's node
 serves no logs and records every request; ZAP-0056's privacy check runs on that record.
 
 <a id="ZAP-0087"></a>**ZAP-0087 — View keys: tiers, export, import, custody, restore** (owner 2026-12-02, the overview's
@@ -324,7 +333,7 @@ hashes only after the proofs and Σ links exist (§5's two digests).
 | What | Struct | Purpose | Who signs (key kinds) | Rule |
 |---|---|---|---|---|
 | hidden deposit | `ZetherPoolDepositHidden`, nesting `ZetherPoolDepositHiddenStatement` and the typed `ZetherMulti` | `PURPOSE_ZETHER_POOL` | the depositor Zether UA (`kindOf == 0x0141`), its Schnorr | ZAP-0015 |
-| public deposit | `ZetherPoolDepositPublic` | `PURPOSE_ZETHER_POOL` | the depositor: any registered SIGNING UA or `msig` (an ML-DSA kind only through the registry's cache or a precompile) | ZAP-0017 |
+| public deposit | `ZetherPoolDepositPublic` | `PURPOSE_ZETHER_POOL` | the depositor: any registered SIGNING UA or `msig`, or a native id (Codex L3L4 A-1) (an ML-DSA kind only through the registry's cache or a precompile) | ZAP-0017 |
 | ragequit | `ZetherPoolRagequit`, nesting its statement | `PURPOSE_ZETHER_POOL` | the label's recorded depositor; in the cooperative exit the note's owner proves and the depositor signs | ZAP-0022 |
 | ASP root | `ZetherPoolAspRoot` | `PURPOSE_ZETHER_POOL` | `aspUA`, a registered UA | ZAP-0026 |
 | exclusion, relayed | `UAZetherPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-0033, [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md); review X-12) | a holder of bit 5 `FREEZE` | ZAP-0025, CTR-GOV-0034 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
