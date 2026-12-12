@@ -37,7 +37,9 @@ configuration (`Limits`), not a constant of this spec; the SDK takes `validUntil
 is the owner's, given before the withdraw's task is built. (b) **Public amounts:** the SDK warns before a full public
 withdraw and takes the amount the caller gives; it neither rounds nor splits, and the choice is the caller's.
 (c) **The dummy delivery record:** both deposit calls of ZAP-0077 take a named input the caller sets; when it is set
-on a self-deposit, the SDK writes the dummy record. It stays an option, not a rule.
+on a self-deposit, the SDK writes the dummy record. It stays an option, not a rule. The record is `ua-rs`'s to build
+(ZAP-0074's dummy delivery record: a real encapsulation to a key drawn and discarded, no marker; Codex L3L4 D-8,
+E-11), never bytes the SDK or its caller fills in.
 
 ## 13. Scanning and the wallet (part of §13; SPECIFIED)
 

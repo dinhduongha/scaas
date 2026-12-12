@@ -384,6 +384,22 @@ after a reorganisation) is dropped from the box, and the SDK drops the note and 
 UA and token, and by the spend handle of another token; the box opened after a restore from the seed; an entry whose
 index holds another leaf dropped, the entry of the canonical leaf kept.
 
+**The dummy delivery record** (ZAP-0052's Change of 2026-12-09 (c); Codex L3L4 D-8, E-11). The contract checks a
+delivery's lengths only (ZAP-0055), so the dummy is built by the delivery's own seal and differs from a payment's
+record in nothing but whose key it is sealed to. The facade draws a scheme-1 key pair from the OS generator (ML-KEM-1024
+and X25519, as a payment KEM key's, kept nowhere), encapsulates to it as to a payee's key (`kemCt`, 1,600 B), seals 77
+fresh random bytes under `deliveryKey(1, kemSecret, chainUid, token, leaf)` with ZAP-0054's AAD (`sealedNote`, 93 B)
+and wipes the key pair and both secrets before it returns; under `CREATOR` the `creatorMemo` is the leaf's real one
+(`Fr32be(a_0) ‖ u8(0)` under the creator memo key, 49 B), so recovery opens it as any other. The record holds no
+sentinel, no fixed byte and no value derived from the seed, and it is never sealed to one of the UA's own payment KEM
+versions (that would give a self-deposit's opening to the incoming tier, ZAP-0087). No scan opens it (ZAP-0056: a
+record no own version opens is dropped silently), so it adds no note, receipt or balance; the self-deposit's note is
+found by recovery as without it (ZAP-0053 (1)). Its hiding rests on ZAP-0055's assumption for every delivery (the
+KEM's key indistinguishability). Tests: a self-deposit with the option set lands with a populated record of the
+mode's lengths, under `LINEAGE` and `CREATOR`; the wallet's scan and a restore show the self-deposit's note once and
+nothing for the record; no key of the drawn pair is in the handle or the box after the call; a mutant that seals to an
+own version, and one that writes fixed bytes, are killed.
+
 <a id="ZAP-0075"></a>**ZAP-0075 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-0027](../../clients/signers-clientkeys.md#CLI-SGN-0027); every named field decoded, the nested transfer included,
 [CLI-SDK-0008](../../clients/scaas-sdk.md#CLI-SDK-0008)), beside §12's row of what the step reveals, with ZAP-0052's and ZAP-0059's
