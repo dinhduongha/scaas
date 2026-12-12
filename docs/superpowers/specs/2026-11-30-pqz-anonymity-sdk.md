@@ -361,7 +361,9 @@ other's (Codex U-5).
 <a id="PQP-0092"></a>**PQP-0092 — Delivery and scanning.** A payment request (off chain) carries ZAP-0054's `(recipient UA,
 family 2, payment KEM version, kemPkHash)` and the pool's own fields `(chainUid, token, k, a_k)` (and, only on a
 request offering a hidden PQZ-account payout, the payout-key bundle below; PQP-0090, Codex R5-6), `a_k` derived for that
-token's hash instance (its set and `hashMatrix`, read from `poolConfig()`; Codex ALL-1: the two matrices give one key set
+token's hash instance (its set, the token's parameter set by CTR-PQZ-0042's identity, and `hashMatrix`, from
+`poolConfig()`, the pair checked against `poolPsid()` (PQP-0051) before any address is derived; Codex ALL-1: the two
+matrices give one key set
 two different addresses, both canonical, so a note paid under the other instance fails the payee's leaf rebuild and,
 a `LINEAGE` deposit for another owner having no ragequit by its depositor alone and its payee proving no key chain to
 that leaf for the cooperative one, is lost); the payer's wallet shows both and refuses, before
@@ -464,7 +466,10 @@ checkpoint it was learned under; when a checkpoint is discarded as no longer can
 after the checkpoint the reader resumes from is dropped and fetched again on the replay (SSTORE2 writes by `CREATE`,
 so a replacement branch can put other bytes at the same pointer, and a key version first published on an orphaned
 branch can be another key on the canonical one); entries learned at or below a canonical checkpoint are kept, so a
-reread of a canonical page fetches none of them again. A wallet never
+reread of a canonical page fetches none of them again. The kept openings follow the same rule (Codex E-6): after a
+discarded checkpoint every entry of the box (an opened delivery's, a replacement opening's) for a position past the
+checkpoint resumed from is checked again against the replayed canonical leaf and deposit record before it is shown or
+used, and one that no longer matches is kept apart, never counted. A wallet never
 calls a statement view (PQP-0061) with its own note values (the SDK builds statements locally with the Rust builder;
 the views serve relayers, verifiers and tests). Cost [estimate]: ≈ 14–19 KB per hidden deposit or hidden payout blob
 without openings (§10's state figures at ≈ 1,530 gas per byte) and **≈ 30 KB on an opening token** (the design set's
@@ -522,8 +527,10 @@ pending deposit's record); **before showing** the note, check its deposit record
 spendability, and show that the note's exit depends on that label (review E-12 (a)); a note that fails only this
 label check is kept apart, not shown as money, with its exit (Codex ALL-12); a record that does not open or match
 is dropped silently (≈ one hybrid decapsulation per record and version; 10^6 records ≈ 30–60 s of one core, then incremental
-[estimate, research note §7.3]). The payer's SDK checks after landing that the record opens to the request's key (it
-encapsulated itself) and **shows** a record the recipient reports unopenable; the resend is off chain, to the
+[estimate, research note §7.3]). The payer's SDK checks after landing that the delivery record's bytes (`kemCt ‖
+sealedNote`) equal the ones the facade sealed, by the `keccak256` it kept with the operation (the facade checked the
+open while the encapsulation secret was live and erased it; nothing kept reopens the record after a restart) and
+**shows** a record the recipient reports unopenable; the resend is off chain, to the
 request's custody version only, never the UA's latest version as such (ruling 8, PQP-0039: no on-chain repair; Codex
 R2-4, R3-3). **Importing a replacement opening** (the Zether anonymity spec's ZAP-0054 rule taken over): the opening is
 off-chain input, so the payee's wallet accepts it only against its locally scanned canonical pages: it rebuilds the
@@ -950,7 +957,7 @@ of the same day (`FeatureMissing`; the shared row built once, by whichever pool'
 <a id="PQP-0117"></a>**PQP-0117 — Records, scanning and reads.** **Kept** in the open profile's sealed store, never in
 clear: each own deposit (deposit number, salt, step state, the step-2 proof's `proofHash` with its statement), each
 outgoing deposit for another owner (deposit number, value, leaf index, the payee's UA and request; its opening in `ua-rs`'s vault,
-by position; Fable F10-3, F11-7), each note with its line (PQP-0091), each pending obligation of a spend (a step A without step B, a withdraw or step A
+by position; Fable F10-3, F11-7), each passed change (its delivery's position, the payee's UA and the paid request, kept for PQP-0039's resend as the deposit's is; ZAP-0078 is the Zether design's record), each note with its line (PQP-0091), each pending obligation of a spend (a step A without step B, a withdraw or step A
 without its link) with what re-proving needs, each verifier request with its verified parts while usable (PQP-0105),
 the auditor's verified link evidence (PQP-0036), the checkpoints and caches of PQP-0092, replacement
 openings (the vault, outside seed-only recovery) and unrequested notes, apart; **the payment requests this handle
@@ -1082,4 +1089,6 @@ With them (Codex review of 2026-12-12): an `msig` depositor's pending step 1 res
 completed with the vault entry of the record's version, shown pending with the missing key version named without it
 (A-2); two devices withdrawing one `CREATOR` `β = 1` note, equal amount and fees, two recipients: one landed, the other
 consumed; two competing ragequits likewise (B-1); an ASP post read back after more than 30 later posts: consumed, never
-landed (E-5).
+landed (E-5); a passed change's opening resent after the payer's restart and the payee's later rotation, sealed to the
+request's custody version (C-12); a restart between the seal and the landing: the check made from the kept hash (D-4); a
+replacement opening validated at a position a reorganisation then reuses: not shown after the replay (E-6).
