@@ -141,7 +141,7 @@ ffi_wasm() {
     {
         echo "# wasm32: the verify-only lib, then the prove harness (wasm/) and the digest diff against native"
         OUT cargo build --release --offline $BF --lib --target wasm32-unknown-unknown || f=1
-        (cd wasm && CARGO_TARGET_DIR=$WT OUT cargo build --release --offline $BF --target wasm32-unknown-unknown) || f=1
+        (cd wasm && CARGO_TARGET_DIR=$WT OUT cargo build --release --offline $BF --features cache-off --target wasm32-unknown-unknown) || f=1
         W=$WT/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm
         OUT sha256sum "$W" || f=1
         ls -l "$W" | awk '{print "wasm bytes", $5}'

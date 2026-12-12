@@ -76,7 +76,7 @@ fn limbs<X: Val>(b: &mut B<X>, x: u64) -> [V<X>; 2] {
 #[allow(dead_code)]
 fn bump<X: Val>(x: &[X; 8]) -> [X; 8] {
     let mut y = *x;
-    y[0] = y[0].map(|w| w + Fq::ONE);
+    y[0] = y[0].add_const(Fq::ONE);
     y
 }
 
@@ -761,14 +761,14 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         let rho2v = frees8(b, &rho2);
         (a2, beta2, rho2v)
     };
-    let a2r: Vec<X> = vals(&a2).into_iter().chain(vals(&rho2v)).collect();
-    let mut p2 = X::derive(&a2r, |v| {
-        let (a2w, r2w) = (
-            std::array::from_fn(|i| v[i]),
-            std::array::from_fn(|i| v[8 + i]),
-        );
-        h::tcompress(m, TAG_PRE, &pid, &a2w, &r2w)
-    });
+    // the 16 hash inputs a′‖ρ′ assembled in stack arrays, as before the port (review A-3 / B-1 / C-1: a separate heap
+    // copy was freed unwiped; the builder's rows still hold the words, wiped on drop; code review round 2 G-6)
+    #[cfg(feature = "test-hooks")]
+    super::hooks::a2r_window(true);
+    let (a2x, r2x) = (vals(&a2), vals(&rho2v));
+    #[cfg(feature = "test-hooks")]
+    super::hooks::a2r_window(false);
+    let mut p2 = X::tcompress(m, TAG_PRE, &pid, &a2x, &r2x);
     if cheat!(ChangeP) {
         p2 = bump(&p2);
     }
@@ -926,11 +926,7 @@ fn creator_change<X: Val>(
         ChangeWit::Kept { rho2 } => (0u64, rho2),
         ChangeWit::Passed { a2 } => (1u64, a2),
     };
-    let pick = |c: u64, a: Fq, b: Fq| {
-        let k = crate::ct::mask(c);
-        Fq((a.0 & k) | (b.0 & !k))
-    };
-    let a2w: [X; 8] = std::array::from_fn(|j| sp.a[j].v.map(|a| pick(xw, d[j], a)));
+    let a2w: [X; 8] = std::array::from_fn(|j| sp.a[j].v.select(xw, d[j]));
     let xw = if cheat!(X2) { 2 } else { xw };
     let x = b.bit(Fq(xw));
     let xb = b.mul(&x, sp.beta);
@@ -938,7 +934,8 @@ fn creator_change<X: Val>(
     let beta2 = b.free(
         sp.beta
             .v
-            .map2(x.v, |p, q| p + q + Fq(u64::from(cheat!(BetaPrimeFlag)))),
+            .lin(Fq::ONE, x.v, Fq::ONE)
+            .add_const(Fq(u64::from(cheat!(BetaPrimeFlag)))),
     );
     b.eq(&beta2, &sp.beta.add(&x));
     // the owner: a′ = a when x = 0
@@ -954,17 +951,12 @@ fn creator_change<X: Val>(
     hd[1] = hd[1].add(&x.scale(salt[1]));
     let h8 = sponge(b, m, TAG_RHO_NEXT, &hd, sp.rho);
     // the kept ρ′ when x = 0 and β′ = 0, else H_8's wires
-    let mut rho2w: [X; 8] = std::array::from_fn(|j| {
-        beta2.v.map2(h8[j].v, |bv, hv| {
-            let z = 1 ^ ((bv.0 | bv.0.wrapping_neg()) >> 63);
-            pick(z & (xw ^ 1), d[j], hv)
-        })
-    });
+    let mut rho2w: [X; 8] = std::array::from_fn(|j| h8[j].v.select_kept(beta2.v, xw, d[j]));
     if cheat!(RhoNext) {
         rho2w = bump(&rho2w);
     }
     if cheat!(H8BarePi) {
-        rho2w = X::derive(&vals(sp.rho), |r| h::sponge(m, TAG_RHO_NEXT, pid, r));
+        rho2w = X::sponge(m, TAG_RHO_NEXT, pid, &vals(sp.rho));
     }
     let rho2 = frees8(b, &rho2w);
     for j in 0..8 {
@@ -1063,7 +1055,7 @@ fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
     }
 }
 
-/// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat,
+/// [`build`]; `honest` false: no panic on an out-of-range value ([`B::honest`]; the verifier's zeros, a cheat,
 /// [`prove`]); `None` also for a witness not of the statement's shape ([`fits`])
 fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
     build_mode(s, w, ell, honest, false)
@@ -1412,7 +1404,7 @@ pub fn comb_pair(
     let b = build_mode::<NoVal>(&s, None, ell, false, false)?;
     same_shape(&b, k);
     let salt = salt_of(&s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
-    Some((full, b.comb_with(Some((k, salt)), rho).ok()?))
+    Some((full, b.comb_with((k, salt), rho).ok()?))
 }
 
 fn try_verify_with(
@@ -1494,7 +1486,7 @@ fn verify_cached(
         comb: Box::new(|rho| {
             #[cfg(feature = "stage-clock")]
             let t0 = std::time::Instant::now();
-            let r = b.comb_with(Some((k, salt)), rho);
+            let r = b.comb_with((k, salt), rho);
             #[cfg(feature = "stage-clock")]
             super::clock::add(2, t0);
             r
@@ -1594,6 +1586,31 @@ mod pass_tests {
     use super::*;
     use crate::pool::cs::GENERIC_PERM;
 
+    /// no entry at `path`, not even a dangling link (code review round 2 D-4: `Path::exists` follows links)
+    fn absent(path: &str) -> bool {
+        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    }
+
+    /// D-4: a dangling link is not absent; a missing path is
+    #[test]
+    fn a_dangling_link_is_not_absent() {
+        let d = std::env::temp_dir().join(format!("pqzh-absent-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (link, none) = (d.join("cheat.json"), d.join("none"));
+        let _ = std::fs::remove_file(&link);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(d.join("no-target"), &link).unwrap();
+        let (l, n) = (
+            absent(link.to_str().unwrap()),
+            absent(none.to_str().unwrap()),
+        );
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir(&d);
+        assert!(n, "a missing path is absent");
+        #[cfg(unix)]
+        assert!(!l, "a dangling link read as absent");
+    }
+
     fn field<'a>(l: &'a str, k: &str) -> Option<&'a str> {
         let at = l.find(&format!("\"{k}\":"))? + k.len() + 3;
         let r = l[at..].trim_start();
@@ -1611,12 +1628,17 @@ mod pass_tests {
             pqz_stmt::SET
         );
         let mut out = vec![];
-        // cheat.json: at n2304-kmax4096 only
+        // cheat.json: at n2304-kmax4096 only, and required there (review A-5 / B-3 / D-2 / G-3; as pqz-ffi's
+        // `cheats_refused`); every file read contributes rows
         for f in ["stmts.json", "cheat.json", "forced.json"] {
-            let Ok(text) = std::fs::read_to_string(format!("{dir}/{f}")) else {
-                assert!(f == "cheat.json", "the set's {f}");
+            let path = format!("{dir}/{f}");
+            if f == "cheat.json" && pqz_stmt::SET != "n2304-kmax4096" {
+                assert!(absent(&path), "{f} only at n2304-kmax4096");
                 continue;
-            };
+            }
+            let text =
+                std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("the set's {f}: {e}"));
+            let before = out.len();
             for l in text.lines() {
                 if let (Some(op), Some(st)) = (field(l, "op"), field(l, "stmt")) {
                     let h = st.trim_start_matches("0x");
@@ -1627,6 +1649,7 @@ mod pass_tests {
                     out.push((op.trim_matches('"').parse().unwrap(), b));
                 }
             }
+            assert!(out.len() > before, "the set's {f}: no statement");
         }
         out
     }
@@ -1642,7 +1665,7 @@ mod pass_tests {
     #[test]
     fn values_free_pass_equals_the_generic_builder() {
         let ell = Params::proven().ell;
-        let (mut n, mut full, mut fuzzed, mut refused) = (0, 0, 0, 0);
+        let (mut n, mut full, mut fuzzed, mut undecoded, mut refused) = (0, 0, 0, 0, 0);
         let mut matrices = std::collections::HashSet::new();
         let mut seen = std::collections::HashSet::new();
         let mut x = 0x9E37_79B9_7F4A_7C15u64;
@@ -1664,7 +1687,7 @@ mod pass_tests {
                     }
                 }
                 let Ok(s) = decode_pool(op, &b) else {
-                    refused += 1;
+                    undecoded += 1;
                     continue;
                 };
                 let pass = build_mode::<NoVal>(&s, None, ell, false, false);
@@ -1674,7 +1697,13 @@ mod pass_tests {
                     generic.is_some(),
                     "op {op} fuzz {f}: a pass on one side only"
                 );
+                // a refusal of both values-free builds is the full build's too (review A-4 / C-3 / D-1 / G-2: the
+                // two share `build_mode::<NoVal>`)
                 let Some(pass) = pass else {
+                    assert!(
+                        build_mode::<Fq>(&s, None, ell, false, false).is_none(),
+                        "op {op} fuzz {f}: the values-free builds refuse a statement the full build builds"
+                    );
                     refused += 1;
                     continue;
                 };
@@ -1698,7 +1727,7 @@ mod pass_tests {
         }
         eprintln!(
             "pass differential at {}: {n} statements ({fuzzed} fuzzed, {full} also against the full \
-             build), {refused} refused, matrices {matrices:?}",
+             build), {undecoded} refused by the decoder, {refused} by every builder, matrices {matrices:?}",
             pqz_stmt::SET
         );
         assert!(

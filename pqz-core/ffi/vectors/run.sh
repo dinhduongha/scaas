@@ -92,8 +92,14 @@ if [ -z "$BF" ]; then OBF=; else OBF="--no-default-features --features pqz-ffi/p
 # fresh build of pqz-ffi (prove, test-hooks) still pointed at (the final gate's ffi/test E0425 / E0277)
 OT=${CARGO_TARGET_DIR:+$CARGO_TARGET_DIR-offchain}
 step offchain-test sh -c "(cd offchain && env ${OT:+CARGO_TARGET_DIR=$OT} cargo test --release --offline $OBF -- --test-threads 4 --nocapture) > $R-offchain-test.txt 2>&1"
-step wasm-build sh -c "(cd wasm && CARGO_TARGET_DIR=$WT cargo build --release --offline $BF --target wasm32-unknown-unknown) >> $R-build.txt 2>&1"
+step wasm-build sh -c "(cd wasm && CARGO_TARGET_DIR=$WT cargo build --release --offline $BF --features cache-off --target wasm32-unknown-unknown) >> $R-build.txt 2>&1"
 step wasm-replay sh -c "node vectors/replay_wasm.mjs $WT/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm $V > $R-wasm.txt 2>&1"
+# the pool verifier's cached path in wasm32 (review B-2 / F-1): the module again with the on-demand provider (its own
+# target), the pool's positives valid and its forced and cheat rows refused through it
+if [ "$POOL" = True ]; then
+    step wasm-build sh -c "(cd wasm && CARGO_TARGET_DIR=$WT/cached cargo build --release --offline --no-default-features --features pqzl-${PQZL:-rust},set-$S,cache-on-demand --target wasm32-unknown-unknown) >> $R-build.txt 2>&1"
+    step wasm-replay-cached sh -c "node vectors/replay_wasm_cached.mjs $WT/cached/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm > $R-wasm-cached.txt 2>&1"
+fi
 (cd $V && wc -c *.json README.md) >"$R-sizes.txt"
 head -1 "$R-build.txt"
 grep -h -e "pqz-vectors" -e "DIFF" -e "EXTRA" -e "self-test proofs" "$R-check.txt"
@@ -125,6 +131,12 @@ if [ "$POOL" = True ]; then
             fail=1
         }
     done
+    # the cached wasm32 replay's line: the on-demand provider, positives, forced rows and (n2304-kmax4096) cheat rows,
+    # each fixture counted apart (code review round 2 B-4), both matrices, no failure
+    grep -hE -- '^\{"pool_cached":\{"set":"[^"]*","mode":1,"positives":[1-9][0-9]*,"forced":[1-9][0-9]*,"cheats":[0-9]+,"matrices":\["mds","p2"\],"fails":0\}\}$' "$R-wasm-cached.txt" 2>/dev/null || {
+        echo "MISSING in $R-wasm-cached.txt: {\"pool_cached\": mode 1, positives, forced and cheat rows, both matrices, fails 0}"
+        fail=1
+    }
     # the wasm32 replay's pool line with at least one row (cx V-7: rows 0 ran nothing)
     grep -hE -- '^\{"pool":\{"rows":[1-9]' "$R-wasm.txt" 2>/dev/null || {
         echo "MISSING in $R-wasm.txt: {\"pool\":{\"rows\":<at least 1>"

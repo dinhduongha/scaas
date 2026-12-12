@@ -5,7 +5,7 @@
 
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::ligero::{prove_circuit, prove_circuit_cheat, verify_circuit, Cheat};
-use pqzh_ligero::pool::cs::{Layout, B, RANGE_OVERFLOW, V};
+use pqzh_ligero::pool::cs::{Layout, NoVal, Val, B, RANGE_OVERFLOW, V};
 use pqzh_ligero::pool::{permute, PoolMatrix};
 use pqzh_ligero::transcript::Seed;
 use pqzh_ligero::Params;
@@ -103,15 +103,63 @@ fn range_refuses_2_pow_32() {
     let control = range_circuit((1 << 32) - 1, true);
     control.check().expect("2^32 - 1 in range");
     assert!(ok(&control), "2^32 - 1 accepted");
-    let honest = std::panic::catch_unwind(|| range_circuit(1 << 32, true));
-    let msg = honest
-        .err()
-        .and_then(|e| e.downcast_ref::<String>().cloned())
-        .unwrap_or_default();
-    assert!(msg.contains(RANGE_OVERFLOW), "the honest builder: {msg:?}");
+    // the honest builder's diagnostic at the concrete boundary (code review round 3 D-5), a big group's value too
+    let long = || {
+        let mut b = B::new(Params::proven().ell, Layout::L3);
+        b.long(&vec![2; b.ell], 1);
+        b
+    };
+    type Boundary = fn(&B);
+    let boundaries: [(&str, Boundary); 2] = [
+        ("check", |b| drop(b.check())),
+        ("circuit", |b| drop(b.circuit())),
+    ];
+    for (name, f) in boundaries {
+        f(&control);
+        for b in [range_circuit(1 << 32, true), long()] {
+            let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&b)))
+                .err()
+                .and_then(|e| e.downcast_ref::<String>().cloned())
+                .unwrap_or_default();
+            assert!(
+                msg.contains(RANGE_OVERFLOW),
+                "the honest builder's {name}: {msg:?}"
+            );
+        }
+    }
     let cheat = range_circuit(1 << 32, false);
     assert!(cheat.check().is_err());
     assert!(!cheat_ok(&cheat), "2^32 refused");
+}
+
+/// Code review round 3 D-5: an out-of-range value unwinds no generic builder code, so a gadget generic over the value
+/// type that catches an unwind reads the same outcome from a witness and from the values-free pass: a sparse range and
+/// a big group's, each beside the value in range (the control)
+#[test]
+fn an_out_of_range_value_unwinds_no_generic_code() {
+    fn unwinds<X: Val>(x: i64, long: bool) -> bool {
+        std::panic::catch_unwind(|| {
+            let ell = Params::proven().ell;
+            let mut b: B<X> = B::new(ell, Layout::L3);
+            if long {
+                // one full row; the bound 1's range is [-2, 2)
+                b.long(&vec![x; ell], 1);
+            } else {
+                let v = b.free(Fq(x as u64));
+                b.range(&v, 1);
+            }
+        })
+        .is_err()
+    }
+    for long in [false, true] {
+        for x in [0, 2] {
+            assert!(!unwinds::<NoVal>(x, long), "the pass: {x}, long {long}");
+            assert!(
+                !unwinds::<Fq>(x, long),
+                "generic builder code reads the witness value {x} by a panic, long {long}"
+            );
+        }
+    }
 }
 
 #[test]

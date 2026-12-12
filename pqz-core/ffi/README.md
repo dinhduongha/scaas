@@ -203,7 +203,10 @@ kat_digest = keccak256(A digest ‖ keccak256(pk) ‖ keccak256(u ‖ v) ‖ M �
 `smartcontracts/vectors/pqz/<set>/` (`n2048-kmax1024`: `smartcontracts/vectors/pqz/`; D9, R4). Every value comes from this crate (`pqzl` keygen / enc / dec / `encrypt`,
 `prove`), and every expected output from `pqz_precompile` and `selftest::selftest()`. `--check` regenerates them and
 compares byte for byte. `vectors/run.sh` runs it together with `pqz_kat.py --check`, `vectors/tamper.py` and the
-wasm32 replay `vectors/replay_wasm.mjs` (through `wasm/`).
+wasm32 replay `vectors/replay_wasm.mjs` (through `wasm/`, built with the pool circuit cache off: each pool verify
+builds its circuit) and, at a set with a pool, `vectors/replay_wasm_cached.mjs` (through `wasm/` built again with
+`cache-on-demand`: the pool verifier's values-free pass over a cached circuit; its pool positives valid, its forced
+and cheat rows refused).
 
 **C core build (feature `pqzl-c`).** `build.rs` compiles
 `../pqzl/src/{pqz_lazer,pqz_ntt,pqz_arena,pqz_rel,pqz_keys,pqz_sv}.c` with the flags of `pqzl/build.sh` (clang,

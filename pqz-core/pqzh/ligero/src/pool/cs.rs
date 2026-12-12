@@ -12,7 +12,7 @@
 //! vectors use layout L3 (big groups of full rows, the `N mod l` remaining values sparse, one norm over both); L0-L2
 //! are measurement options behind the feature `pool-layouts` (controller call 8).
 
-use super::hash::{consts, PoolMatrix};
+use super::hash::{consts, Dom, PoolMatrix, D8};
 use crate::cs::Comb;
 use crate::fq::{Acc4, Fq, F4};
 use crate::ligero::Circuit;
@@ -29,20 +29,68 @@ mod sealed {
 /// docs/research/2026-12-09-pqzh-p2-verify-profile.md): `Fq` in every build that carries a witness (the prover's, the
 /// reference build, the circuit cache's factored build), [`NoVal`] in the verifier's constants-only pass ([`Pass`]).
 /// The verifier reads no value of that pass, so the pass has none: its builder stores no witness row and its forms
-/// carry a [`NoVal`], which holds nothing and converts to nothing. No method here returns an `Fq` from a value (a
-/// closure given to [`Val::map`] or [`Val::derive`] never runs on a [`NoVal`]), so verifier code that tries to read a
-/// value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
-pub trait Val: sealed::Sealed + From<Fq> + Copy + std::fmt::Debug {
+/// carry a [`NoVal`], which holds nothing and converts to nothing. No method here returns an `Fq` from a value, so
+/// verifier code that tries to read a value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
+///
+/// No method takes a closure (owner ruling 2026-12-12, code review round 2 A-6): generic builder code passes no code
+/// to a value, so only `impl Val for Fq` computes on one (the pool's hashing included) and a value cannot leave
+/// through a capture or a `static` written by such code. No method panics on a value either (round 3 D-5): a word out
+/// of its range is recorded in a value ([`Val::range_word`]) that only the concrete `B<Fq>` reads. This is about
+/// values: the gadgets also receive the witness's raw words, which this trait does not guard. Each operation is a
+/// named method, computed by `Fq` and nothing on [`NoVal`]:
+/// ```compile_fail,E0599
+/// use pqzh_ligero::pool::cs::Val;
+/// fn any<X: Val>(x: X) -> X {
+///     x.map(|v| v)
+/// }
+/// ```
+/// while the named operations compile (the control):
+/// ```
+/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
+/// fn square<X: Val>(x: X, c: Fq) -> X {
+///     x.square().add_const(c)
+/// }
+/// ```
+/// Nor can generic code format a value (code review round 2 A-6): `Val` has no `Debug` (the concrete `Fq` and
+/// [`NoVal`] keep theirs),
+/// ```compile_fail,E0277
+/// use pqzh_ligero::pool::cs::Val;
+/// fn show<X: Val>(x: X) -> String {
+///     format!("{x:?}")
+/// }
+/// ```
+/// tests/pool_channels.rs lists the unwind catchers and statics its text scan finds under `src/pool/`.
+pub trait Val: sealed::Sealed + From<Fq> + Copy {
     /// the verifier's constants-only pass: no slot's form carries a term or a value
     const PASS: bool;
     /// the witness rows (`m x l` values), or only their count
     type Rows: Default;
-    /// the value `f` computes from this one (the prover's witness arithmetic)
-    fn map(self, f: impl FnOnce(Fq) -> Fq) -> Self;
-    /// the value `f` computes from this one and `o`
-    fn map2(self, o: Self, f: impl FnOnce(Fq, Fq) -> Fq) -> Self;
-    /// the `M` values `f` computes from `xs`
-    fn derive<const M: usize>(xs: &[Self], f: impl FnOnce(&[Fq]) -> [Fq; M]) -> [Self; M];
+    /// `self + c`
+    fn add_const(self, c: Fq) -> Self;
+    /// `a self + b o`
+    fn lin(self, a: Fq, o: Self, b: Fq) -> Self;
+    /// `self o`
+    fn mul(self, o: Self) -> Self;
+    /// `self^2`
+    fn square(self) -> Self;
+    /// `self^3`
+    fn cube(self) -> Self;
+    /// the word `w = self + off` that [`B::range`] decomposes into `bits` bits; `over` becomes 1 when `w >= 2^bits`
+    /// (`bits < 64`), and nothing panics
+    fn range_word(self, off: i64, bits: usize, over: &mut Self) -> Self;
+    /// bit `j` of this word
+    fn bit(self, j: usize) -> Self;
+    /// a conservation's carry: `floor(sum(lows) / 2^32)` of the low limbs `lows`
+    fn carry(lows: &[Self]) -> Self;
+    /// `d` when `c` is 1, else this value, by mask (`ct::mask`)
+    fn select(self, c: u64, d: Fq) -> Self;
+    /// a creator change's ρ′ word: `d` when `beta` is 0 and `passed` is 0 (`passed ^ 1` masks), else this value (the
+    /// hash's), by mask
+    fn select_kept(self, beta: Self, passed: u64, d: Fq) -> Self;
+    /// `C_tag(a, r; dom)` ([`super::hash::tcompress`])
+    fn tcompress(m: PoolMatrix, tag: u64, dom: &Dom, a: &[Self; 8], r: &[Self; 8]) -> [Self; 8];
+    /// `H_tag(r; dom)` ([`super::hash::sponge`]) of eight words
+    fn sponge(m: PoolMatrix, tag: u64, dom: &Dom, r: &[Self; 8]) -> [Self; 8];
     /// one more row of `ell` columns
     fn push_row(rows: &mut Self::Rows, ell: usize);
     /// the number of rows
@@ -58,14 +106,49 @@ pub trait Val: sealed::Sealed + From<Fq> + Copy + std::fmt::Debug {
 impl Val for Fq {
     const PASS: bool = false;
     type Rows = Vec<Vec<Fq>>;
-    fn map(self, f: impl FnOnce(Fq) -> Fq) -> Fq {
-        f(self)
+    fn add_const(self, c: Fq) -> Fq {
+        self + c
     }
-    fn map2(self, o: Fq, f: impl FnOnce(Fq, Fq) -> Fq) -> Fq {
-        f(self, o)
+    fn lin(self, a: Fq, o: Fq, b: Fq) -> Fq {
+        a * self + b * o
     }
-    fn derive<const M: usize>(xs: &[Fq], f: impl FnOnce(&[Fq]) -> [Fq; M]) -> [Fq; M] {
-        f(xs)
+    fn mul(self, o: Fq) -> Fq {
+        self * o
+    }
+    fn square(self) -> Fq {
+        self * self
+    }
+    fn cube(self) -> Fq {
+        self * self * self
+    }
+    fn range_word(self, off: i64, bits: usize, over: &mut Fq) -> Fq {
+        let w = (self + Fq::from_i64(off)).0;
+        if bits < 64 {
+            let z = w >> bits;
+            over.0 |= (z | z.wrapping_neg()) >> 63;
+        }
+        Fq(w)
+    }
+    fn bit(self, j: usize) -> Fq {
+        Fq((self.0 >> j) & 1)
+    }
+    fn carry(lows: &[Fq]) -> Fq {
+        let low: u128 = lows.iter().map(|x| u128::from(x.0)).sum();
+        Fq((low >> 32) as u64)
+    }
+    fn select(self, c: u64, d: Fq) -> Fq {
+        let k = crate::ct::mask(c);
+        Fq((d.0 & k) | (self.0 & !k))
+    }
+    fn select_kept(self, beta: Fq, passed: u64, d: Fq) -> Fq {
+        let z = 1 ^ ((beta.0 | beta.0.wrapping_neg()) >> 63);
+        self.select(z & (passed ^ 1), d)
+    }
+    fn tcompress(m: PoolMatrix, tag: u64, dom: &Dom, a: &D8, r: &D8) -> D8 {
+        super::hash::tcompress(m, tag, dom, a, r)
+    }
+    fn sponge(m: PoolMatrix, tag: u64, dom: &Dom, r: &D8) -> D8 {
+        super::hash::sponge(m, tag, dom, r)
     }
     fn push_row(rows: &mut Vec<Vec<Fq>>, ell: usize) {
         rows.push(vec![Fq::ZERO; ell]);
@@ -85,7 +168,7 @@ impl Val for Fq {
 }
 
 /// No value: what a slot of the verifier's constants-only pass holds ([`Val`]). It carries no data and yields no
-/// `Fq`; every value computed from it is again `NoVal` and the closure that would compute it never runs
+/// `Fq`; every value computed from it is again `NoVal`, and nothing is computed
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NoVal;
 
@@ -99,14 +182,41 @@ impl Val for NoVal {
     const PASS: bool = true;
     /// the row count only
     type Rows = usize;
-    fn map(self, _: impl FnOnce(Fq) -> Fq) -> NoVal {
+    fn add_const(self, _: Fq) -> NoVal {
         NoVal
     }
-    fn map2(self, _: NoVal, _: impl FnOnce(Fq, Fq) -> Fq) -> NoVal {
+    fn lin(self, _: Fq, _: NoVal, _: Fq) -> NoVal {
         NoVal
     }
-    fn derive<const M: usize>(_: &[NoVal], _: impl FnOnce(&[Fq]) -> [Fq; M]) -> [NoVal; M] {
-        [NoVal; M]
+    fn mul(self, _: NoVal) -> NoVal {
+        NoVal
+    }
+    fn square(self) -> NoVal {
+        NoVal
+    }
+    fn cube(self) -> NoVal {
+        NoVal
+    }
+    fn range_word(self, _: i64, _: usize, _: &mut NoVal) -> NoVal {
+        NoVal
+    }
+    fn bit(self, _: usize) -> NoVal {
+        NoVal
+    }
+    fn carry(_: &[NoVal]) -> NoVal {
+        NoVal
+    }
+    fn select(self, _: u64, _: Fq) -> NoVal {
+        NoVal
+    }
+    fn select_kept(self, _: NoVal, _: u64, _: Fq) -> NoVal {
+        NoVal
+    }
+    fn tcompress(_: PoolMatrix, _: u64, _: &Dom, _: &[NoVal; 8], _: &[NoVal; 8]) -> [NoVal; 8] {
+        [NoVal; 8]
+    }
+    fn sponge(_: PoolMatrix, _: u64, _: &Dom, _: &[NoVal; 8]) -> [NoVal; 8] {
+        [NoVal; 8]
     }
     fn push_row(rows: &mut usize, _: usize) {
         *rows += 1;
@@ -152,7 +262,7 @@ impl<X: Val> V<X> {
         V {
             t: self.t.clone(),
             k: self.k + c,
-            v: self.v.map(|v| v + c),
+            v: self.v.add_const(c),
         }
     }
     pub fn scale(&self, c: Fq) -> V<X> {
@@ -183,7 +293,7 @@ impl<X: Val> V<X> {
         V {
             t,
             k: a * self.k + b * o.k,
-            v: self.v.map2(o.v, |x, y| a * x + b * y),
+            v: self.v.lin(a, o.v, b),
         }
     }
 }
@@ -280,7 +390,8 @@ impl Big {
     }
 }
 
-/// the panic of the honest builder on a value outside its range (a cheat prover sets `B::honest` false)
+/// the panic of an honest builder's [`B::check`] and [`B::circuit`] when a value was outside its range (a cheat prover
+/// sets `B::honest` false)
 pub const RANGE_OVERFLOW: &str = "RangeOverflow";
 
 /// The constraint builder over values `X` ([`Val`]): `B` (`B<Fq>`) carries the witness (the prover, the reference
@@ -295,9 +406,12 @@ pub struct B<X: Val = Fq> {
     pub rings: Vec<Ring<X>>,
     pub bigs: Vec<Big>,
     pub layout: Layout,
-    /// false only for a test-hooks cheat witness: a range takes an out-of-range value (its bits wrap, the constraint
-    /// fails) instead of panicking
+    /// an out-of-range value's bits wrap and its constraint fails; with `honest` [`B::check`] and [`B::circuit`] also
+    /// panic [`RANGE_OVERFLOW`]. False for a cheat witness, the verifier's zeros and `rel::prove`
     pub honest: bool,
+    /// 1 once a range's word overflowed ([`Val::range_word`]): a value, so only `B<Fq>` reads it (code review round 3
+    /// D-5)
+    over: X,
     /// the pool circuit cache's factored build (`circuit_cache::build_shape`, owner 2026-12-07): [`B::name`] gives a
     /// form of two or more terms a virtual slot `VIRT + x` whose terms are `virt[x]`, so every constraint that uses it
     /// carries one term instead of the whole form; the verifier's combination weighs the virtual slot once and then
@@ -344,10 +458,25 @@ pub const VIRT: usize = 1 << 30;
 ///     b.rows().len()
 /// }
 /// ```
+/// and a pass has no circuit or combination of its own (its forms carry no term): only the cached circuit's
+/// ([`Pass::comb_with`], review A-1 / C-2),
+/// ```compile_fail,E0599
+/// fn circuit(b: &pqzh_ligero::pool::cs::Pass) {
+///     let _ = b.circuit();
+/// }
+/// ```
+/// ```compile_fail,E0599
+/// fn comb(b: &pqzh_ligero::pool::cs::Pass, rho: pqzh_ligero::fq::F4) {
+///     let _ = b.comb(rho);
+/// }
+/// ```
 /// while the same reads compile on a builder that carries the witness (the control):
 /// ```
 /// fn read(b: &pqzh_ligero::pool::cs::B) -> (pqzh_ligero::fq::Fq, usize) {
 ///     (b.rings[0].x[0].v, b.rows().len())
+/// }
+/// fn circuit(b: &pqzh_ligero::pool::cs::B, rho: pqzh_ligero::fq::F4) {
+///     let _ = (b.circuit(), b.comb(rho));
 /// }
 /// ```
 pub type Pass = B<NoVal>;
@@ -424,6 +553,7 @@ impl<X: Val> B<X> {
 impl<X: Val> Wipe for B<X> {
     fn wipe(&mut self) {
         X::wipe_rows(&mut self.vals);
+        self.over.wipe_val();
         for r in &mut self.rings {
             r.x.wipe();
             r.extra.wipe();
@@ -465,6 +595,7 @@ impl<X: Val> B<X> {
             bigs: vec![],
             layout,
             honest: true,
+            over: X::from(Fq::ZERO),
             factor: false,
             virt: vec![],
         }
@@ -561,7 +692,7 @@ impl<X: Val> B<X> {
         let sy = self.sv(s, y.v);
         self.eq(&sx, x);
         self.eq(&sy, y);
-        let z = x.v.map2(y.v, |x, y| x * y);
+        let z = x.v.mul(y.v);
         let s = self.put(r + 2, c, z);
         self.sv(s, z)
     }
@@ -571,8 +702,8 @@ impl<X: Val> B<X> {
         let s = self.put(r, c, x.v);
         let a = self.sv(s, x.v);
         self.eq(&a, x);
-        self.put(r + 1, c, x.v.map(|x| x * x));
-        let z = x.v.map(|x| x * x * x);
+        self.put(r + 1, c, x.v.square());
+        let z = x.v.cube();
         let s = self.put(r + 2, c, z);
         self.sv(s, z)
     }
@@ -586,25 +717,18 @@ impl<X: Val> B<X> {
         let (r, c) = self.col(G::Sq);
         let s = self.put(r, c, v);
         let x = self.sv(s, v);
-        let sz = self.put(r + 1, c, v.map(|v| v * v));
-        (x, self.sv(sz, v.map(|v| v * v)), sz)
+        let sz = self.put(r + 1, c, v.square());
+        (x, self.sv(sz, v.square()), sz)
     }
-    /// `x` in `[0, 2^bits)`: `bits` boolean slots summing to `x`. The honest builder panics `RangeOverflow` on a value
-    /// outside; with `honest` false the bits wrap and the sum constraint fails
+    /// `x` in `[0, 2^bits)`: `bits` boolean slots summing to `x`. On a value outside the bits wrap and the sum
+    /// constraint fails, and the overflow is recorded for the honest builder's panic ([`B::honest`])
     pub fn range(&mut self, x: &V<X>, bits: u32) {
         self.range_off(x, bits as usize, 0);
     }
     /// `x + off` in `bits` bits
     fn range_off(&mut self, x: &V<X>, bits: usize, off: i64) {
-        let honest = self.honest;
-        let w = x.v.map(|v| {
-            let w = (v + Fq::from_i64(off)).0;
-            assert!(!honest || bits >= 64 || w >> bits == 0, "{RANGE_OVERFLOW}");
-            Fq(w)
-        });
-        let bs: Vec<V<X>> = (0..bits)
-            .map(|j| self.bit(w.map(|w| Fq((w.0 >> j) & 1))))
-            .collect();
+        let w = x.v.range_word(off, bits, &mut self.over);
+        let bs: Vec<V<X>> = (0..bits).map(|j| self.bit(w.bit(j))).collect();
         let mut s = V::konst(Fq::from_i64(-off));
         for (j, b) in bs.iter().enumerate() {
             s = s.add(&b.scale(Fq(1 << j)));
@@ -690,10 +814,9 @@ impl<X: Val> B<X> {
                 let x = Fq::from_i64(xs.get(r * ell + c).copied().unwrap_or(0));
                 X::set(&mut self.vals, g.vrow(r), c, X::from(x));
                 X::set(&mut self.vals, g.srow(r), c, X::from(x * x));
-                let u = (x + Fq::from_i64(off)).0;
-                assert!(!self.honest || u >> bits == 0, "{RANGE_OVERFLOW}");
+                let u = X::from(x).range_word(off, bits, &mut self.over);
                 for j in 0..bits {
-                    X::set(&mut self.vals, g.brow(j, r), c, X::from(Fq((u >> j) & 1)));
+                    X::set(&mut self.vals, g.brow(j, r), c, u.bit(j));
                 }
             }
         }
@@ -811,20 +934,20 @@ impl<X: Val> B<X> {
                 .map(|g| (g.nr * self.ell + 1) as u64)
                 .sum::<u64>()
     }
-
-    /// the circuit (rows, triples, this builder's combination) for the crate's Ligero
-    pub fn circuit(&self) -> Circuit<'_> {
-        Circuit {
-            m: self.m(),
-            triples: &self.triples,
-            comb: Box::new(|rho| self.comb(rho)),
-        }
-    }
 }
 
 impl B {
     fn val(&self, s: usize) -> Fq {
         self.vals[s / self.ell][s % self.ell]
+    }
+
+    /// the honest builder's diagnostic, outside the shared construction (code review round 3 D-5): a panic
+    /// [`RANGE_OVERFLOW`] when a value was outside its range
+    fn refuse_overflow(&self) {
+        assert!(
+            !self.honest || !crate::ct::verdict(self.over.0 != 0),
+            "{RANGE_OVERFLOW}"
+        );
     }
 
     /// the honest prover's check: every triple, linear constraint, ring row, range and norm holds. Every comparison runs
@@ -833,6 +956,7 @@ impl B {
     /// the PQZH relations' review P-B form in `cs.rs`. The work done is the public shape's, a rejected witness included
     /// (L0+L1 review cx C-1 = L-1; pqz-pool L1 Task 26a's ctgrind check)
     pub fn check(&self) -> Result<(), String> {
+        self.refuse_overflow();
         let ne = |a: Fq, b: Fq| a.0 ^ b.0;
         let mut bad = 0u64;
         for &(x, y, z) in &self.triples {
@@ -884,23 +1008,24 @@ impl B {
     }
 }
 
-impl<X: Val> B<X> {
+/// a builder's own circuit and combination: only on one whose forms carry their terms (`B<Fq>`); a [`Pass`] has none
+/// of its own (review A-1 / C-2: its forms carry no term), only the cached circuit's ([`Pass::comb_with`])
+impl B {
+    /// the circuit (rows, triples, this builder's combination) for the crate's Ligero
+    pub fn circuit(&self) -> Circuit<'_> {
+        self.refuse_overflow();
+        Circuit {
+            m: self.m(),
+            triples: &self.triples,
+            comb: Box::new(|rho| self.comb(rho)),
+        }
+    }
+
     /// the combination for `rho`: constraint `e` gets weight `rho^e`, `e = 1, 2, ...` (sparse first, then the ring rows,
     /// then the big groups' range and norm forms; review PQH-4: no exponent 0). Its relation-sized buffers are reserved
     /// fallibly (L0 review group 3: `Err(Oom)`, pqz-ffi's `NodeFault`, never an abort)
     pub fn comb(&self, rho: F4) -> Result<Comb, Oom> {
-        self.comb_with(None, rho)
-    }
-
-    /// [`B::comb`] of a constants-only pass ([`Pass`]) over the variant's cached circuits and the statement's salt
-    /// words: the same combination as a full build of the statement (the pool circuit cache; `tests/pool_circuit_cache.rs`). `None`: this
-    /// builder's own terms
-    pub fn comb_with(
-        &self,
-        cache: Option<(&CachedCircuit, [Fq; 2])>,
-        rho: F4,
-    ) -> Result<Comb, Oom> {
-        self.comb_in(cache, rho, true)
+        self.comb_in(None, rho, true)
     }
 
     /// test-hooks: [`B::comb`] as before spike C (each ring constraint's kk-term sum per `(o, j, m)`, every slot reduced):
@@ -909,7 +1034,18 @@ impl<X: Val> B<X> {
     pub fn comb_reference(&self, rho: F4) -> Result<Comb, Oom> {
         self.comb_in(None, rho, false)
     }
+}
 
+impl Pass {
+    /// [`B::comb`] of a constants-only pass over the variant's cached circuits and the statement's salt words: the
+    /// same combination as a full build of the statement (the pool circuit cache; `tests/pool_circuit_cache.rs`). The
+    /// cache is required: the pass's own forms carry no term
+    pub fn comb_with(&self, cache: (&CachedCircuit, [Fq; 2]), rho: F4) -> Result<Comb, Oom> {
+        self.comb_in(Some(cache), rho, true)
+    }
+}
+
+impl<X: Val> B<X> {
     /// `rec`: the ring rows by [`ring_rec`] and the zero-sum slots skipped (spike C, owner 2026-12-07); else the
     /// per-row sums (the reference). The same field values either way: F_q^4 is exact, only the order of the sums moves
     fn comb_in(
@@ -1315,5 +1451,33 @@ mod secret_tests {
                 .all(|v| v.v == Fq::ZERO),
             "a ring form's value survived"
         );
+    }
+}
+
+/// owner 2026-12-12 (A-6 redesign): `Fq`'s named hashes are the pool's (the sponge is reached by a cheat only, so the
+/// honest builds do not pin it)
+#[cfg(test)]
+mod val_tests {
+    use super::*;
+
+    #[test]
+    fn fq_hashes_are_the_pool_hashes() {
+        let dom: Dom = std::array::from_fn(|i| Fq(11 + i as u64));
+        let a: D8 = std::array::from_fn(|i| Fq(1_000 + i as u64));
+        let r: D8 = std::array::from_fn(|i| Fq(2_000 + 3 * i as u64));
+        for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+            assert_eq!(
+                <Fq as Val>::tcompress(m, 5, &dom, &a, &r),
+                super::super::hash::tcompress(m, 5, &dom, &a, &r)
+            );
+            assert_eq!(
+                <Fq as Val>::sponge(m, 8, &dom, &r),
+                super::super::hash::sponge(m, 8, &dom, &r)
+            );
+            assert_ne!(
+                <Fq as Val>::tcompress(m, 5, &dom, &a, &r),
+                <Fq as Val>::tcompress(m, 5, &dom, &r, &a)
+            );
+        }
     }
 }
