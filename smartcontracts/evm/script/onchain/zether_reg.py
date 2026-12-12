@@ -20,11 +20,12 @@ sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
 
 SUBS = [  # (old, new, count)
-    ("contract ZetherE2E is DeployBook", "contract ZetherRegE2E is DeployBook", 1),
-    ('"./DeployBook.sol"', '"../../DeployBook.sol"', 1),
+    ("contract ZetherE2E is ZetherPoolProofs", "contract ZetherRegE2E is ZetherPoolProofs", 1),
+    ('"./ZetherPoolProofs.sol"', '"../../ZetherPoolProofs.sol"', 1),
     ('"../src/', '"../../../src/', None),
     ('"../test/', '"../../../test/', None),
-    ("IOpenFactory.TokenKind.NORMAL_ZETHER,", "IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED,", 1),
+    # the classical e2e's token and the pool token (zether-pool L2 Task 31): kind 10 in the twin
+    ("IOpenFactory.TokenKind.NORMAL_ZETHER,", "IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED,", 2),
     ("IOpenFactory.TokenKind.WRAPPED_ZETHER,", "IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED,", 1),
     (
         "(c.initialSupply, c.initialHolder, c.conf) = (1_000_000, me, _conf());",
@@ -32,7 +33,7 @@ SUBS = [  # (old, new, count)
         '        c.reg.complianceRegistry = dep.readAddress(".compliance_registry"); // T66b Step 5b: kind 10, KYC\n'
         "        (c.features, c.reg.deniedFlags) = (c.features | 1 << GovernanceBits.KYC, 1); // no account is denied\n"
         '        c.reg.termsHash = keccak256("scaas.onchain.terms"); // KYC is a terms bit (RegulatedLib.TERMS_BITS)',
-        1,
+        2,
     ),
     ('"-zether-e2e.json"', '"-zether-reg-e2e.json"', 2),
 ]
@@ -81,8 +82,9 @@ def gen():
         got = s.count(old)
         assert got and (n is None or got == n), f"ZetherE2E.s.sol changed: {old!r} found {got} times"
         s = s.replace(old, new)
-    # the wrapped config: its features line, then the compliance registry (kind 11)
-    w = 'w.conf) = ("Zether wrapped E2E USD"'
+    # the wrapped config: the line that ends its statement, then the compliance registry (kind 11); `forge fmt` puts the
+    # tuple's values on their own line
+    w = '("Zether wrapped E2E USD", "zweUSD"'
     i = s.index(w)
     j = s.index("\n", i)
     s = (
