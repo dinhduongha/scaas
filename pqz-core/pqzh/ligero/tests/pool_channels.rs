@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Code review round 2 A-6: a `Val` closure has no capture to carry a value out (`pool::cs::Val`'s compile_fail doc
-//! tests), but a panic payload or a `static` can, and a shared gadget could read either back and make the full build's
-//! circuit differ from the values-free pass's. No pool gadget does today. This test pins, in the source under
-//! `src/pool/`, every construct that catches an unwind or sees a panic (`catch_unwind`, `resume_unwind`, panic hooks,
-//! `panic_any`, a thread's join) and every `static` declared (thread-locals included), so a new one fails here and is a
-//! reviewed change. Today's are the circuit cache's two catches around a whole build (the payload dropped, the result a
-//! refusal), the hooks' unit test, and statics no `Val` closure writes. UNAUDITED.
+//! Code review round 2 A-6: generic pool code passes no closure to a value (owner ruling 2026-12-12: `pool::cs::Val`
+//! has named operations only, computed by `Fq`), so witness code is the `Fq` impls' own. A panic payload or a `static`
+//! could still carry a value to a gadget that reads it back; this test pins, in the source under `src/pool/`, every
+//! construct that catches an unwind or sees a panic (`catch_unwind`, `resume_unwind`, panic hooks, `panic_any`, a
+//! thread's join) and every `static` declared (thread-locals included), so a new one fails here and is a reviewed
+//! change. Today's are the circuit cache's two catches around a whole build (the payload dropped, the result a
+//! refusal), the hooks' unit test, and statics no `Val` operation writes. UNAUDITED.
 use std::collections::BTreeMap;
 use std::path::Path;
 

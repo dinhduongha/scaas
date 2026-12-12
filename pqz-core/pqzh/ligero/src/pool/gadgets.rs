@@ -215,7 +215,7 @@ pub fn path32<X: Val>(
     for (i, (bit, sib)) in bits.iter().zip(sibs).enumerate() {
         let sib = frees8(b, sib);
         let s = if i == 0 && cheat!(PathSel) {
-            bit.v.map(|x| Fq::ONE - x)
+            bit.v.lin(-Fq::ONE, bit.v, Fq::ZERO).add_const(Fq::ONE)
         } else {
             bit.v
         };
@@ -256,15 +256,12 @@ pub fn conserve<X: Val>(b: &mut B<X>, lhs: &[[V<X>; 2]], rhs: &[V<X>; 2]) {
     let lo = sum(&lhs.iter().map(|x| x[0].clone()).collect::<Vec<_>>());
     let hi = sum(&lhs.iter().map(|x| x[1].clone()).collect::<Vec<_>>());
     let lows: Vec<X> = lhs.iter().map(|x| x[0].v).collect();
-    let [mut kv] = X::derive(&lows, |lo| {
-        let low: u128 = lo.iter().map(|x| u128::from(x.0)).sum();
-        [Fq((low >> 32) as u64)]
-    });
+    let mut kv = X::carry(&lows);
     if cheat!(CarryM) {
         kv = X::from(Fq(lhs.len() as u64));
     }
     if cheat!(CarryField) {
-        kv = rhs[1].v.map2(hi.v, |r, h| r - h);
+        kv = rhs[1].v.lin(Fq::ONE, hi.v, -Fq::ONE);
     }
     if cheat!(ChangeLimb) || cheat!(WLimb) {
         kv = X::from(Fq::ZERO);

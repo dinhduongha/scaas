@@ -12,7 +12,7 @@
 //! vectors use layout L3 (big groups of full rows, the `N mod l` remaining values sparse, one norm over both); L0-L2
 //! are measurement options behind the feature `pool-layouts` (controller call 8).
 
-use super::hash::{consts, PoolMatrix};
+use super::hash::{consts, Dom, PoolMatrix, D8};
 use crate::cs::Comb;
 use crate::fq::{Acc4, Fq, F4};
 use crate::ligero::Circuit;
@@ -29,95 +29,66 @@ mod sealed {
 /// docs/research/2026-12-09-pqzh-p2-verify-profile.md): `Fq` in every build that carries a witness (the prover's, the
 /// reference build, the circuit cache's factored build), [`NoVal`] in the verifier's constants-only pass ([`Pass`]).
 /// The verifier reads no value of that pass, so the pass has none: its builder stores no witness row and its forms
-/// carry a [`NoVal`], which holds nothing and converts to nothing. No method here returns an `Fq` from a value (a
-/// closure given to [`Val::map`] or [`Val::derive`] never runs on a [`NoVal`]), so verifier code that tries to read a
-/// value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
+/// carry a [`NoVal`], which holds nothing and converts to nothing. No method here returns an `Fq` from a value, so
+/// verifier code that tries to read a value from the pass does not compile. Sealed: `Fq` and [`NoVal`] only.
 ///
-/// Nor can a closure carry a value out through a capture (review A-2): the closures of [`Val::map`], [`Val::map2`] and
-/// [`Val::derive`] are `Fn + Copy + Sync + 'static`, and each bound refuses a channel on its own (code review round 2
-/// G-4: each example below fails on one bound alone; stable rustdoc does not check the error code). `Fn`, a closure
-/// that mutates its state,
-/// ```compile_fail,E0525
-/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
-/// fn count<X: Val>(x: X) -> X {
-///     let mut c = Fq::ZERO;
-///     x.map(move |v| {
-///         c = c + v;
-///         c
-///     })
+/// No method takes a closure (owner ruling 2026-12-12, code review round 2 A-6): generic builder code passes no code
+/// to a value, so only `impl Val for Fq` computes from a witness (the pool's hashing included) and a value cannot
+/// leave through a capture, a panic payload or a `static` written by such code. Each operation is a named method,
+/// computed by `Fq` and nothing on [`NoVal`]:
+/// ```compile_fail,E0599
+/// use pqzh_ligero::pool::cs::Val;
+/// fn any<X: Val>(x: X) -> X {
+///     x.map(|v| v)
 /// }
 /// ```
-/// `Copy`, a shared atomic moved in,
-/// ```compile_fail,E0277
-/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
-/// use std::sync::{atomic::{AtomicU64, Ordering}, Arc};
-/// fn leak<X: Val>(x: X) -> u64 {
-///     let c = Arc::new(AtomicU64::new(0));
-///     let d = c.clone();
-///     X::derive(&[x], move |v| {
-///         d.store(v[0].0, Ordering::Relaxed);
-///         [v[0]]
-///     });
-///     c.load(Ordering::Relaxed)
-/// }
-/// ```
-/// `Sync`, a leaked cell,
-/// ```compile_fail,E0277
-/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
-/// fn leak<X: Val>(x: X) -> Fq {
-///     let c: &'static std::cell::Cell<Fq> = Box::leak(Box::new(std::cell::Cell::new(Fq::ZERO)));
-///     x.map(move |v| {
-///         c.set(v);
-///         v
-///     });
-///     c.get()
-/// }
-/// ```
-/// `'static`, a store through a borrowed local,
-/// ```compile_fail,E0597
-/// use pqzh_ligero::{fq::Fq, pool::cs::Val};
-/// fn leak<X: Val>(x: X) -> u64 {
-///     let c = std::sync::atomic::AtomicU64::new(0);
-///     x.map2(x, |v, _| {
-///         c.store(v.0, std::sync::atomic::Ordering::Relaxed);
-///         v
-///     });
-///     c.into_inner()
-/// }
-/// ```
-/// do not compile, while a closure that only computes does (the control):
+/// while the named operations compile (the control):
 /// ```
 /// use pqzh_ligero::{fq::Fq, pool::cs::Val};
 /// fn square<X: Val>(x: X, c: Fq) -> X {
-///     x.map(move |v| v * v + c)
+///     x.square().add_const(c)
 /// }
 /// ```
-/// Nor can generic code format a value (code review round 2 A-6): `Val` has no `Debug` (the concrete `Fq` and [`NoVal`]
-/// keep theirs),
+/// Nor can generic code format a value (code review round 2 A-6): `Val` has no `Debug` (the concrete `Fq` and
+/// [`NoVal`] keep theirs),
 /// ```compile_fail,E0277
 /// use pqzh_ligero::pool::cs::Val;
 /// fn show<X: Val>(x: X) -> String {
 ///     format!("{x:?}")
 /// }
 /// ```
-/// Left open (code review round 2 A-6, the owner's call): a closure's side effects, a panic whose payload carries the
-/// value or a write to a `static` or thread-local, which a gadget could read back. No pool gadget does: pool code catches
-/// no unwind inside a build and declares no `static` but the listed ones (tests/pool_channels.rs pins both lists, so a
-/// new one is a reviewed change); closing them by construction needs named witness operations in place of the closures.
+/// tests/pool_channels.rs pins the unwind catchers and statics under `src/pool/`.
 pub trait Val: sealed::Sealed + From<Fq> + Copy {
     /// the verifier's constants-only pass: no slot's form carries a term or a value
     const PASS: bool;
     /// the witness rows (`m x l` values), or only their count
     type Rows: Default;
-    /// the value `f` computes from this one (the prover's witness arithmetic)
-    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Self;
-    /// the value `f` computes from this one and `o`
-    fn map2(self, o: Self, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Self;
-    /// the `M` values `f` computes from `xs`
-    fn derive<const M: usize>(
-        xs: &[Self],
-        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,
-    ) -> [Self; M];
+    /// `self + c`
+    fn add_const(self, c: Fq) -> Self;
+    /// `a self + b o`
+    fn lin(self, a: Fq, o: Self, b: Fq) -> Self;
+    /// `self o`
+    fn mul(self, o: Self) -> Self;
+    /// `self^2`
+    fn square(self) -> Self;
+    /// `self^3`
+    fn cube(self) -> Self;
+    /// the word `self + off` that [`B::range`] decomposes into `bits` bits; with `honest` a word of `bits` bits or more
+    /// panics `RangeOverflow`
+    fn range_word(self, off: i64, bits: usize, honest: bool) -> Self;
+    /// bit `j` of this word
+    fn bit(self, j: usize) -> Self;
+    /// a conservation's carry: the sum of the low limbs `lows` over 32
+    fn carry(lows: &[Self]) -> Self;
+    /// `d` when `c` is 1, else this value, by mask (`ct::mask`)
+    fn select(self, c: u64, d: Fq) -> Self;
+    /// a creator change's ρ′ word: `d` when `beta` is 0 and `passed` is 0 (`passed ^ 1` masks), else this value (the
+    /// hash's), by mask
+    fn select_kept(self, beta: Self, passed: u64, d: Fq) -> Self;
+    /// `C_tag(a, r; dom)` ([`super::hash::tcompress`])
+    fn tcompress(m: PoolMatrix, tag: u64, dom: &Dom, a: &[Self; 8], r: &[Self; 8]) -> [Self; 8];
+    /// `H_tag(r; dom)` ([`super::hash::sponge`]) of eight words
+    fn sponge(m: PoolMatrix, tag: u64, dom: &Dom, r: &[Self; 8]) -> [Self; 8];
     /// one more row of `ell` columns
     fn push_row(rows: &mut Self::Rows, ell: usize);
     /// the number of rows
@@ -133,17 +104,46 @@ pub trait Val: sealed::Sealed + From<Fq> + Copy {
 impl Val for Fq {
     const PASS: bool = false;
     type Rows = Vec<Vec<Fq>>;
-    fn map(self, f: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> Fq {
-        f(self)
+    fn add_const(self, c: Fq) -> Fq {
+        self + c
     }
-    fn map2(self, o: Fq, f: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> Fq {
-        f(self, o)
+    fn lin(self, a: Fq, o: Fq, b: Fq) -> Fq {
+        a * self + b * o
     }
-    fn derive<const M: usize>(
-        xs: &[Fq],
-        f: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,
-    ) -> [Fq; M] {
-        f(xs)
+    fn mul(self, o: Fq) -> Fq {
+        self * o
+    }
+    fn square(self) -> Fq {
+        self * self
+    }
+    fn cube(self) -> Fq {
+        self * self * self
+    }
+    fn range_word(self, off: i64, bits: usize, honest: bool) -> Fq {
+        let w = (self + Fq::from_i64(off)).0;
+        assert!(!honest || bits >= 64 || w >> bits == 0, "{RANGE_OVERFLOW}");
+        Fq(w)
+    }
+    fn bit(self, j: usize) -> Fq {
+        Fq((self.0 >> j) & 1)
+    }
+    fn carry(lows: &[Fq]) -> Fq {
+        let low: u128 = lows.iter().map(|x| u128::from(x.0)).sum();
+        Fq((low >> 32) as u64)
+    }
+    fn select(self, c: u64, d: Fq) -> Fq {
+        let k = crate::ct::mask(c);
+        Fq((d.0 & k) | (self.0 & !k))
+    }
+    fn select_kept(self, beta: Fq, passed: u64, d: Fq) -> Fq {
+        let z = 1 ^ ((beta.0 | beta.0.wrapping_neg()) >> 63);
+        self.select(z & (passed ^ 1), d)
+    }
+    fn tcompress(m: PoolMatrix, tag: u64, dom: &Dom, a: &D8, r: &D8) -> D8 {
+        super::hash::tcompress(m, tag, dom, a, r)
+    }
+    fn sponge(m: PoolMatrix, tag: u64, dom: &Dom, r: &D8) -> D8 {
+        super::hash::sponge(m, tag, dom, r)
     }
     fn push_row(rows: &mut Vec<Vec<Fq>>, ell: usize) {
         rows.push(vec![Fq::ZERO; ell]);
@@ -163,7 +163,7 @@ impl Val for Fq {
 }
 
 /// No value: what a slot of the verifier's constants-only pass holds ([`Val`]). It carries no data and yields no
-/// `Fq`; every value computed from it is again `NoVal` and the closure that would compute it never runs
+/// `Fq`; every value computed from it is again `NoVal`, and nothing is computed
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NoVal;
 
@@ -177,17 +177,41 @@ impl Val for NoVal {
     const PASS: bool = true;
     /// the row count only
     type Rows = usize;
-    fn map(self, _: impl Fn(Fq) -> Fq + Copy + Sync + 'static) -> NoVal {
+    fn add_const(self, _: Fq) -> NoVal {
         NoVal
     }
-    fn map2(self, _: NoVal, _: impl Fn(Fq, Fq) -> Fq + Copy + Sync + 'static) -> NoVal {
+    fn lin(self, _: Fq, _: NoVal, _: Fq) -> NoVal {
         NoVal
     }
-    fn derive<const M: usize>(
-        _: &[NoVal],
-        _: impl Fn(&[Fq]) -> [Fq; M] + Copy + Sync + 'static,
-    ) -> [NoVal; M] {
-        [NoVal; M]
+    fn mul(self, _: NoVal) -> NoVal {
+        NoVal
+    }
+    fn square(self) -> NoVal {
+        NoVal
+    }
+    fn cube(self) -> NoVal {
+        NoVal
+    }
+    fn range_word(self, _: i64, _: usize, _: bool) -> NoVal {
+        NoVal
+    }
+    fn bit(self, _: usize) -> NoVal {
+        NoVal
+    }
+    fn carry(_: &[NoVal]) -> NoVal {
+        NoVal
+    }
+    fn select(self, _: u64, _: Fq) -> NoVal {
+        NoVal
+    }
+    fn select_kept(self, _: NoVal, _: u64, _: Fq) -> NoVal {
+        NoVal
+    }
+    fn tcompress(_: PoolMatrix, _: u64, _: &Dom, _: &[NoVal; 8], _: &[NoVal; 8]) -> [NoVal; 8] {
+        [NoVal; 8]
+    }
+    fn sponge(_: PoolMatrix, _: u64, _: &Dom, _: &[NoVal; 8]) -> [NoVal; 8] {
+        [NoVal; 8]
     }
     fn push_row(rows: &mut usize, _: usize) {
         *rows += 1;
@@ -233,7 +257,7 @@ impl<X: Val> V<X> {
         V {
             t: self.t.clone(),
             k: self.k + c,
-            v: self.v.map(move |v| v + c),
+            v: self.v.add_const(c),
         }
     }
     pub fn scale(&self, c: Fq) -> V<X> {
@@ -264,7 +288,7 @@ impl<X: Val> V<X> {
         V {
             t,
             k: a * self.k + b * o.k,
-            v: self.v.map2(o.v, move |x, y| a * x + b * y),
+            v: self.v.lin(a, o.v, b),
         }
     }
 }
@@ -657,7 +681,7 @@ impl<X: Val> B<X> {
         let sy = self.sv(s, y.v);
         self.eq(&sx, x);
         self.eq(&sy, y);
-        let z = x.v.map2(y.v, |x, y| x * y);
+        let z = x.v.mul(y.v);
         let s = self.put(r + 2, c, z);
         self.sv(s, z)
     }
@@ -667,8 +691,8 @@ impl<X: Val> B<X> {
         let s = self.put(r, c, x.v);
         let a = self.sv(s, x.v);
         self.eq(&a, x);
-        self.put(r + 1, c, x.v.map(|x| x * x));
-        let z = x.v.map(|x| x * x * x);
+        self.put(r + 1, c, x.v.square());
+        let z = x.v.cube();
         let s = self.put(r + 2, c, z);
         self.sv(s, z)
     }
@@ -682,8 +706,8 @@ impl<X: Val> B<X> {
         let (r, c) = self.col(G::Sq);
         let s = self.put(r, c, v);
         let x = self.sv(s, v);
-        let sz = self.put(r + 1, c, v.map(|v| v * v));
-        (x, self.sv(sz, v.map(|v| v * v)), sz)
+        let sz = self.put(r + 1, c, v.square());
+        (x, self.sv(sz, v.square()), sz)
     }
     /// `x` in `[0, 2^bits)`: `bits` boolean slots summing to `x`. The honest builder panics `RangeOverflow` on a value
     /// outside; with `honest` false the bits wrap and the sum constraint fails
@@ -693,14 +717,8 @@ impl<X: Val> B<X> {
     /// `x + off` in `bits` bits
     fn range_off(&mut self, x: &V<X>, bits: usize, off: i64) {
         let honest = self.honest;
-        let w = x.v.map(move |v| {
-            let w = (v + Fq::from_i64(off)).0;
-            assert!(!honest || bits >= 64 || w >> bits == 0, "{RANGE_OVERFLOW}");
-            Fq(w)
-        });
-        let bs: Vec<V<X>> = (0..bits)
-            .map(|j| self.bit(w.map(move |w| Fq((w.0 >> j) & 1))))
-            .collect();
+        let w = x.v.range_word(off, bits, honest);
+        let bs: Vec<V<X>> = (0..bits).map(|j| self.bit(w.bit(j))).collect();
         let mut s = V::konst(Fq::from_i64(-off));
         for (j, b) in bs.iter().enumerate() {
             s = s.add(&b.scale(Fq(1 << j)));
@@ -1413,5 +1431,33 @@ mod secret_tests {
                 .all(|v| v.v == Fq::ZERO),
             "a ring form's value survived"
         );
+    }
+}
+
+/// owner 2026-12-12 (A-6 redesign): `Fq`'s named hashes are the pool's (the sponge is reached by a cheat only, so the
+/// honest builds do not pin it)
+#[cfg(test)]
+mod val_tests {
+    use super::*;
+
+    #[test]
+    fn fq_hashes_are_the_pool_hashes() {
+        let dom: Dom = std::array::from_fn(|i| Fq(11 + i as u64));
+        let a: D8 = std::array::from_fn(|i| Fq(1_000 + i as u64));
+        let r: D8 = std::array::from_fn(|i| Fq(2_000 + 3 * i as u64));
+        for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+            assert_eq!(
+                <Fq as Val>::tcompress(m, 5, &dom, &a, &r),
+                super::super::hash::tcompress(m, 5, &dom, &a, &r)
+            );
+            assert_eq!(
+                <Fq as Val>::sponge(m, 8, &dom, &r),
+                super::super::hash::sponge(m, 8, &dom, &r)
+            );
+            assert_ne!(
+                <Fq as Val>::tcompress(m, 5, &dom, &a, &r),
+                <Fq as Val>::tcompress(m, 5, &dom, &r, &a)
+            );
+        }
     }
 }

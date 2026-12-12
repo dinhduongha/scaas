@@ -76,7 +76,7 @@ fn limbs<X: Val>(b: &mut B<X>, x: u64) -> [V<X>; 2] {
 #[allow(dead_code)]
 fn bump<X: Val>(x: &[X; 8]) -> [X; 8] {
     let mut y = *x;
-    y[0] = y[0].map(|w| w + Fq::ONE);
+    y[0] = y[0].add_const(Fq::ONE);
     y
 }
 
@@ -761,20 +761,14 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         let rho2v = frees8(b, &rho2);
         (a2, beta2, rho2v)
     };
-    // the 16 hash inputs a′‖ρ′ assembled in a stack array, as before the port (review A-3 / B-1 / C-1: a separate heap
+    // the 16 hash inputs a′‖ρ′ assembled in stack arrays, as before the port (review A-3 / B-1 / C-1: a separate heap
     // copy was freed unwiped; the builder's rows still hold the words, wiped on drop; code review round 2 G-6)
     #[cfg(feature = "test-hooks")]
     super::hooks::a2r_window(true);
-    let a2r: [X; 16] = std::array::from_fn(|i| if i < 8 { a2[i].v } else { rho2v[i - 8].v });
+    let (a2x, r2x) = (vals(&a2), vals(&rho2v));
     #[cfg(feature = "test-hooks")]
     super::hooks::a2r_window(false);
-    let mut p2 = X::derive(&a2r, move |v| {
-        let (a2w, r2w) = (
-            std::array::from_fn(|i| v[i]),
-            std::array::from_fn(|i| v[8 + i]),
-        );
-        h::tcompress(m, TAG_PRE, &pid, &a2w, &r2w)
-    });
+    let mut p2 = X::tcompress(m, TAG_PRE, &pid, &a2x, &r2x);
     if cheat!(ChangeP) {
         p2 = bump(&p2);
     }
@@ -932,14 +926,7 @@ fn creator_change<X: Val>(
         ChangeWit::Kept { rho2 } => (0u64, rho2),
         ChangeWit::Passed { a2 } => (1u64, a2),
     };
-    let pick = |c: u64, a: Fq, b: Fq| {
-        let k = crate::ct::mask(c);
-        Fq((a.0 & k) | (b.0 & !k))
-    };
-    let a2w: [X; 8] = std::array::from_fn(|j| {
-        let dj = d[j];
-        sp.a[j].v.map(move |a| pick(xw, dj, a))
-    });
+    let a2w: [X; 8] = std::array::from_fn(|j| sp.a[j].v.select(xw, d[j]));
     let xw = if cheat!(X2) { 2 } else { xw };
     let x = b.bit(Fq(xw));
     let xb = b.mul(&x, sp.beta);
@@ -947,7 +934,8 @@ fn creator_change<X: Val>(
     let beta2 = b.free(
         sp.beta
             .v
-            .map2(x.v, |p, q| p + q + Fq(u64::from(cheat!(BetaPrimeFlag)))),
+            .lin(Fq::ONE, x.v, Fq::ONE)
+            .add_const(Fq(u64::from(cheat!(BetaPrimeFlag)))),
     );
     b.eq(&beta2, &sp.beta.add(&x));
     // the owner: a′ = a when x = 0
@@ -963,19 +951,12 @@ fn creator_change<X: Val>(
     hd[1] = hd[1].add(&x.scale(salt[1]));
     let h8 = sponge(b, m, TAG_RHO_NEXT, &hd, sp.rho);
     // the kept ρ′ when x = 0 and β′ = 0, else H_8's wires
-    let mut rho2w: [X; 8] = std::array::from_fn(|j| {
-        let dj = d[j];
-        beta2.v.map2(h8[j].v, move |bv, hv| {
-            let z = 1 ^ ((bv.0 | bv.0.wrapping_neg()) >> 63);
-            pick(z & (xw ^ 1), dj, hv)
-        })
-    });
+    let mut rho2w: [X; 8] = std::array::from_fn(|j| h8[j].v.select_kept(beta2.v, xw, d[j]));
     if cheat!(RhoNext) {
         rho2w = bump(&rho2w);
     }
     if cheat!(H8BarePi) {
-        let pid = *pid;
-        rho2w = X::derive(&vals(sp.rho), move |r| h::sponge(m, TAG_RHO_NEXT, &pid, r));
+        rho2w = X::sponge(m, TAG_RHO_NEXT, pid, &vals(sp.rho));
     }
     let rho2 = frees8(b, &rho2w);
     for j in 0..8 {
