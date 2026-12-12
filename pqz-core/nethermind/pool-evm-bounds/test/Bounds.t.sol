@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test, Vm, console2} from "forge-std/Test.sol";
 import {BoundsTree, BoundsTreeHarness} from "../src/BoundsTree.sol";
+import {HashCost, HashMds2048, HashP22048, HashMds2304, HashP22304} from "../src/HashCost.sol";
 
 /// The Merkle hash plan's Task 12 (PQP-0053, "The codec before L2 exists"; UNAUDITED): the storage the op path leaves
 /// against merkle-op.json's recorded scenarios, then the EVM-side figures (target/bounds-<set>.json). The op's answers
@@ -410,6 +411,62 @@ contract BoundsTest is Test {
         }
     }
 
+    /// the set's hash over matrix `m` (final review C-2)
+    function _hash(uint256 m) internal returns (HashCost) {
+        if (n == 2048) return m == 0 ? HashCost(new HashMds2048()) : HashCost(new HashP22048());
+        require(n == 2304, "a set with figures");
+        return m == 0 ? HashCost(new HashMds2304()) : HashCost(new HashP22304());
+    }
+
+    function _words8(uint256 m, string memory path) internal view returns (uint256[8] memory a) {
+        uint256[] memory v = vm.parseJsonUintArray(js, _k(m, path));
+        require(v.length == 8, "8 words");
+        for (uint256 i; i < 8; ++i) {
+            a[i] = v[i];
+        }
+    }
+
+    string[2] internal HASHES = ["h5", "h6"];
+
+    /// the measured hash is the token's: the generator's H_5 and H_6 rows; a capacity word q is refused (the control)
+    function test_hash_equals_vectors() public {
+        for (uint256 m; m < 2; ++m) {
+            HashCost h = _hash(m);
+            for (uint256 k; k < 2; ++k) {
+                uint256[8] memory cap = _words8(m, string.concat(HASHES[k], ".capacity"));
+                uint256[8] memory inp = _words8(m, string.concat(HASHES[k], ".input"));
+                (, uint256 w0, uint256 w1) = h.hash(cap, inp);
+                BoundsTree.D memory want = _d(_b(m, string.concat(HASHES[k], ".output")), 0);
+                _eq(BoundsTree.D(w0, w1), want, string.concat(M[m], " ", HASHES[k]));
+                cap[7] = q;
+                vm.expectRevert(abi.encodeWithSignature("NonCanonical()"));
+                h.hash(cap, inp);
+            }
+        }
+    }
+
+    function _hashFig(uint256 m) internal returns (Fig memory f) {
+        HashCost h = _hash(m);
+        for (uint256 k; k < 2; ++k) {
+            (uint256 g,,) = h.hash(
+                _words8(m, string.concat(HASHES[k], ".capacity")), _words8(m, string.concat(HASHES[k], ".input"))
+            );
+            if (g > f.measured) f = Fig(g, 0, 0, string.concat(M[m], " ", HASHES[k], "'s generator row"));
+        }
+    }
+
+    /// the codec's bound is its whole cost: nothing deducted for the be8 handling it replaces (final review C-3)
+    function test_codec_bound_is_gross() public {
+        BoundsTreeHarness t = _new(0);
+        (Fig memory c1, Fig memory c2) = _codecFigs();
+        bytes memory pu = _pack(_coeffs(n, 0, true));
+        bytes memory pv = _pack(_coeffs(16, 0, true));
+        (uint256 g1,) = t.codec(pu, pv, "", 1);
+        assertEq(c1.measured, _regular(g1, t, vm.lastFrameGas()), "one v leg: the whole codec");
+        (uint256 g2,) = t.codec(pu, pv, pv, 2);
+        assertEq(c2.measured, _regular(g2, t, vm.lastFrameGas()), "two v legs: the whole codec");
+    }
+
     // ---- the figures ----
 
     uint256 internal meterCost;
@@ -532,6 +589,8 @@ contract BoundsTest is Test {
         o = _fig(o, "exclusion2", fe2);
         o = _fig(o, "codec1", c1);
         o = _fig(o, "codec2", c2);
+        o = _fig(o, "hashMds", _hashFig(0));
+        o = _fig(o, "hashP2", _hashFig(1));
         vm.serializeUint("b", "meterCost", meterCost);
         o = vm.serializeBool("b", "stateInInterval", stateInInterval);
         vm.writeJson(o, string.concat("target/bounds-", set, ".json"));
@@ -589,16 +648,15 @@ contract BoundsTest is Test {
             uint256 gp = _regular(g, t, vm.lastFrameGas());
             uint256 g8 = t.be8Handling(bu, bv, legs == 2 ? bv : bytes(""), legs);
             uint256 gb = _regular(g8, t, vm.lastFrameGas());
+            // gross (final review C-3): no item of E holds the be8 handling the codec replaces, so nothing is deducted
             Fig memory f = Fig(
-                gp - gb,
+                gp,
                 0,
                 0,
                 string.concat(
                     "every coefficient q - 1, ",
                     vm.toString(legs),
-                    " v leg(s): packed ",
-                    vm.toString(gp),
-                    " less be8 ",
+                    " v leg(s); the be8 handling of the same coefficients, not deducted: ",
                     vm.toString(gb)
                 )
             );

@@ -12,9 +12,9 @@ Stdlib only, python3 -I. UNAUDITED.
     bounds.py --check        bounds.json holds every bound pool_ceilings.py reads, at both sets, each an integer
 
 The bounds: the EVM side of one APPEND, of each PATH use of the contract spec's table of tree writes (the stored-node
-write, the exclusion with one call and with two), and the wire codec per packed shape (a u with one and with two v legs,
-net of the be8 handling it replaces): regular gas, op prices excluded, the largest over the named worst cases, plus the
-allowance named where the harness cannot meet a worse case."""
+write, the exclusion with one call and with two), the wire codec per packed shape (a u with one and with two v legs,
+gross) and one pool hash of the token's own Solidity per matrix (H_5 or H_6): regular gas, op prices excluded, the largest
+over the named worst cases, plus the allowance named where the harness cannot meet a worse case."""
 
 import json
 import os
@@ -30,7 +30,7 @@ MATRICES = ("mds", "p2")
 OUT = os.path.join(HERE, "bounds.json")
 TARGET = os.path.join(HERE, "target")
 # the bounds pool_ceilings.py reads: item -> the forge figure's key
-BOUNDS = ("append", "pathStored", "exclusion1", "exclusion2", "codec1", "codec2")
+BOUNDS = ("append", "pathStored", "exclusion1", "exclusion2", "codec1", "codec2", "hashMds", "hashP2")
 SEQ = 40  # the sequential inserts the storage test replays from index 0 (levels 0 to 5 written and read)
 CARRY = [f"append-carry-{i}" for i in range(1048571, 1048577)]
 TERMINAL = [f"append-terminal-{i}" for i in (4294967293, 4294967294, 4294967295)]
@@ -60,9 +60,13 @@ JUSTIFY = {
     " 0, 16, 31, 32 and 3), both matrices, the largest: 32 sibling checks, both calls, the root comparison, the frontier"
     " repair, the root, epoch and record writes",
     "codec1": "the packed u and one v leg: length and canonical checks and the expansion to be8 words at every coefficient"
-    " q - 1 (a full-width ciphertext), less the be8 handling of the same coefficients (each 64-bit lane checked < q and"
-    " copied)",
+    " q - 1 (a full-width ciphertext); gross: the be8 handling it replaces is in no item of E (the entry-work allowance"
+    " covers the nullifier and the payout), so it is not deducted",
     "codec2": "as codec1 with two v legs (the auditor copy)",
+    "hashMds": "one sponge of one permutation in Solidity over the Cauchy matrix, the set's generated PqzPoolPermMds: the"
+    " label H_6(pi; n) or the association leaf H_5(label), the dearer generator row; the state filled, the permutation"
+    " (its gas does not move with the words), the digest packed; pi's read is the entry's work",
+    "hashP2": "as hashMds over the Poseidon2 matrix (PqzPoolPermP2)",
 }
 
 
@@ -127,6 +131,15 @@ def rows(s):
             "inputs": [by[f"append-seq-{i}"]["input"] for i in range(SEQ)],
             "outputs": [by[f"append-seq-{i}"]["output"] for i in range(SEQ)],
         }
+        # the generator's H_5 and H_6 rows (the token's own Solidity hashes)
+        for r in jload(os.path.join(VEC, s, f"hash-{m}.json"))["sponge"]:
+            if r["tag"] in (5, 6):
+                inp = [int(x) for x in r["input"]]
+                mm[f"h{r['tag']}"] = {
+                    "capacity": [int(x) for x in r["capacity"]],
+                    "input": inp + [0] * (8 - len(inp)),
+                    "output": hx(dig([int(x) for x in r["output"]])),
+                }
         for name in ["append-seq-0", "append-31", *CARRY, *TERMINAL]:
             mm[key(name)] = row(name)
         sc = {x["name"]: x for x in mo["scenarios"] if x["matrix"] == m}
