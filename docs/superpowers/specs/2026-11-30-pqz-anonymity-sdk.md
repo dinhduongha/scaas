@@ -494,7 +494,8 @@ dropped. **Per record** from the last position: decapsulate with each own `pqz-p
 record's `depositNo` for a deposit, the sealed one for a pass), rebuild the leaf with `a_k` of the sealed `k` under the version of the key that opened the record (PQP-0090: `d_k` from
 `ivkSeed_v`; review R2-X-1) and accept only
 if it equals `leaves[leafIndex]` (all inside `ua-rs`'s `poolScan`, PQP-0112: the SDK receives the position, `v`, `β`,
-`k`, the deposit number and, on a handle that returns it, the nullifier (none on an incoming handle, PQP-0126); `ρ` and
+`k`, the deposit number, the opening key's payment KEM version and, on a handle that returns it, the nullifier (none on
+an incoming handle, PQP-0126); `ρ` and
 `seedLeg` stay in the facade); on a handle that returns the nullifier a note whose nullifier is in the spend pages is
 followed to its change (PQP-0091), never shown at its old value; on an incoming handle the note stays receipt-only
 (PQP-0117; Codex U-4, controller call 147). On an opening token a hidden deposit's record also passes **the payee's sink check** (Codex

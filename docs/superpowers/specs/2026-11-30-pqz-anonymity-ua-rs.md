@@ -330,7 +330,8 @@ digits (PQP-0091) re-encrypts and compares, and decrypts nothing (the sink has n
 **The reading calls** (review U-3), each over a named location and raw words (CLI-UAL-0021), each returning public
 outputs only: **`poolScan`** (PQP-0092's per-record scan: the decapsulation with each own family-2 version, the open, the
 leaf rebuild with `a_k`, on a hidden deposit still in the sink the step-1 commitment check, on an opening token the
-payee's sink check with `seedLeg`) returns per accepted note its position, `v`, `β`, `k`, the deposit number and its
+payee's sink check with `seedLeg`) returns per accepted note its position, `v`, `β`, `k`, the payment KEM version of the
+key that opened it, the deposit number and its
 nullifier, the one secret-derived value it returns, for matching in the spend pages (none on an incoming handle,
 PQP-0126); **`poolRecover`** (PQP-0091: own
 deposits by the step-1 digit recovery (the spend handle; a full handle finds them by `c` and the leaf, without the
@@ -340,16 +341,28 @@ F11-7) returns positions, values, `β` and
 `passed`, `k`, deposit numbers, the nullifiers the traversal matches and a recovered `w`, never `ρ`, `ρ′`, `a′`, an owner `a` or a
 pad; **`poolImport`** takes a replacement opening (PQP-0115's wire form), checks it as PQP-0092 says, keeps it in the vault
 and returns its position and `v`; **`poolLinkRead`** (the auditor's handle; review U-2) takes the link record's
-location (`chainUid`, `token`, the nullifier, the reader's `ua`), its raw words and SSTORE2 ciphertext, and the op-14
+location (`chainUid`, `token`, the link record's nullifier key `keccak256(abi.encode(nf))` as its `poolSpends` entry
+gives it, the reader's `ua`; never the raw `nf`, which no state page holds), its raw words and SSTORE2 ciphertext, and
+the op-14
 `proof` with its `PqzPoolLinkOpen` (PQP-0029, PQP-0036): the rebuilt statement's `pk_a` must be the handle's own auditor key, else one refusal before anything else (a valid
 proof under another auditor key is a negative, review R2-2); on an `OFFCHAIN` token the facade verifies the proof itself over
 the statement it rebuilds from those words (`pqz-ffi`'s verifier, used inside and not exposed: the proof path (B)'s
 mechanism, [CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) before the key is used, and a proof that does not
-verify, or none, is one refusal (`Argument`) with the key unused
+verify, or none, is one refusal (`Argument`) with the key unused; a verifier that could not run (`pqz-ffi`'s
+`NodeFault`: the pool circuit cache not ready, a failed self-test, a resource limit) is another refusal, the facade's
+internal-fault error, never `Argument` and never a verdict, the key unused too, so the caller reports PQP-0036's local
+verifier fault; the facade runs the pool self-test of its set (PQP-0051) before a process's first verification
 ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)); on a `PRECOMPILE` token the precompile admitted the ciphertext, so
 `proof` and `ctx` are empty and the words are read as `auditRead`'s (CTR-PQZ-0024's flow); it returns the deposit number
-`n`. **A pool payout's location** (review X-3): its nullifier, `entryRef` recomputed as PQP-0027 derives it
-(`keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, no sender UA or `sendCounter`), beside
+`n`. **The auditor's sink read** (PQP-0020): the auditor's op-1 read takes the branch the contract layer states for a
+credit whose `toUA` is `POOL_SINK`: the recipient-opening slot must be the `OPEN` zero bytes and is not opened; the read
+opens `O_a`, re-derives the leg, re-encrypts `v_t` under `pk_pool` and `v_a` under its own key at the recorded version
+and returns the digits only when both agree byte for byte and `O_a` is the deterministic opening, else `Unreadable` with
+the key unused; every other credit keeps CLI-SGN-0051's recipient-opening check. **A pool payout's location** (review
+X-3): for the spender, who holds `nf`, `entryRef` recomputed as PQP-0027
+derives it (`keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, no sender UA or `sendCounter`); for
+a reader without `nf`, the nullifier key of the payout's `poolSpends` entry, whose nullifier record's `outBlob` is the
+blob (PQP-0009), or the `entryRef` word of the recipient's own queue; beside
 CLI-UAL-0021's sender form; `facade_pqz_state.rs` gains a state row that reproduces a pool payout's ciphertext from it.
 
 **Change (owner 2026-12-09): where a kept `ρ`, `seedLeg` and a replacement opening rest.** `ua-rs` stays I/O-free
@@ -482,7 +495,7 @@ refused without agreement, verified with it (review R5-F-1), a genuine version-0
 refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1), a `bls12381-multi` payee verified
 (review R6-U-1); the dedication count
 (review R4-U-1): 1,024 entries accepted and 1,025 refused, at export and at import; a list with two versions for one
-`(chainUid, token)` and one with one version for two tokens of one chain refused at import (review R4-S-1). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
+`(chainUid, token)` and one with one version for two tokens of one chain refused at import (review R4-S-1); the pool reads (Codex A-4, A-6, A-7, A-9): a fresh auditor reading a link and a hidden payout from the pages alone, a node serving no logs; the sink read: a genuine sink credit read; an altered `O_a`, a non-zero recipient slot on a sink credit, and an ordinary credit with a zeroed recipient opening each unreadable; `poolLinkRead` before the verifier is ready and after a failed self-test, on a build without `test-hooks`: the fault refusal, the key unused; then the landed pair read; a requested and an unsolicited delivery at one `k` under two versions told apart by the returned version. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
 FN-DSA gate ([CLI-UAL-0066](../../clients/ua-libraries.md#CLI-UAL-0066)). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,
 `ua-dart-frb`) adds the builders, digests and signing calls beside its PQZ calls (a facade adds custody and the ABI, no
 cryptography, [CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006)) and reads PQP-0119's typed, derivation and
