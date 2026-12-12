@@ -30,7 +30,7 @@ contract PoolVerifierTwin is ZetherPoolVerifier {
     }
 
     /// No transcript: the test SRS is seeded, not a ceremony's.
-    function POOL_TRANSCRIPT_SHA256() external pure override returns (bytes32) {
+    function POOL_TRANSCRIPT_SHA256() external pure virtual override returns (bytes32) {
         return 0;
     }
 

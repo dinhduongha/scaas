@@ -163,6 +163,7 @@ def pool_test(sel):
 
 REL31_INT = pool_test("--test release release_entry_refuses_another_string")
 REL31_KEY = pool_test("--bin zether-pool-vectors release_rows_per_key")
+DEP31 = "smartcontracts/evm/script/DeployBase.sol"
 ZERO35 = "        if (ZetherTypes.UA.unwrap(beneficiary) == bytes32(0)) return 0;\n"
 FEE35 = "    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) private pure returns (uint256) {\n" + ZERO35
 
@@ -701,6 +702,18 @@ TASKS = {
             ],
             REL31_KEY,
             "withdraws key 4:",
+        ),
+        (
+            "dep-skip-digest-pin",
+            [(DEP31, "        _checkPoolRelease(IZetherPoolVerifier(pool));\n", "")],
+            forge("test/zether/ZetherDeploy.t.sol", "test_deployRefusesTestKeyPoolSet"),
+            "next call did not revert",
+        ),
+        (
+            "dep-skip-fit-check",
+            [(DEP31, "            if (regular > txGasCap || regular + state > block_) {", "            if (false) {")],
+            forge("test/zether/ZetherDeploy.t.sol", "test_gasRowsFit"),
+            "next call did not revert",
         ),
     ],
     "35": [

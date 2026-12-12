@@ -30,6 +30,10 @@ import {zetherEnv, closureLibs} from "../helpers/Catalogue.sol";
 import {kindArgs} from "../../script/KindModules.sol";
 import {MetaTokenBase} from "../../src/metatx/MetaTokenBase.sol";
 import {envClosure} from "../helpers/ProbeModules.sol";
+import {IZetherPool} from "../../src/zether/pool/IZetherPool.sol";
+import {IZetherPoolVerifier} from "../../src/zether/pool/IZetherPoolVerifier.sol";
+import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
+import {PoolVerifierTwin} from "./pool/harness/PoolVerifierTwin.sol";
 
 /// @notice `DeployBase` with `DEPLOY_ZETHER` deploys and registers the Zether stack (kinds 2 and 3, the gate on) on any
 ///         chain but Hedera (owner ruling 2026-10-31: no dev-chain allowlist); without it (the default) none of it.
@@ -39,6 +43,15 @@ contract Create2Probe {
     function deploy(bytes calldata code, bytes32 salt) external returns (address a) {
         bytes memory c = code;
         assembly ("memory-safe") { a := create2(0, add(c, 32), mload(c), salt) }
+    }
+}
+
+/// A test-key pool verifier set that names the release's transcript: only the deploy's key pins tell it apart.
+contract PoolTwinReleaseTranscript is PoolVerifierTwin {
+    constructor() PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f)) {}
+
+    function POOL_TRANSCRIPT_SHA256() external pure override returns (bytes32) {
+        return 0xfcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706;
     }
 }
 
@@ -318,5 +331,97 @@ contract ZetherDeployTest is Test {
                 "regular + state gas fits the deploy gate's budget"
             );
         }
+    }
+
+    // ------------------------------------------------------------------ zether-pool L2 Task 31 (ZAP-0009, ZAP-0080)
+
+    /// The deploy publishes the release pool verifier set as `deps[4]` (`ENV_ZETHER_POOL`) of kinds 2, 3, 10 and 11, its
+    /// keys the committed release rows and the deploy's pins equal to them; a kind-2 token of the deployed catalogue with the pool's `DEFAULT` has it on, and
+    /// its `mtxSelectors()` names no pool entry (the pre-pool list; `PoolViews.t.sol` checks `_uaAllowed`).
+    function test_poolSetIsTheFifthDep() public {
+        DeployHarness h = new DeployHarness();
+        (OpenFactory f, string memory json) = h.deploy(ZUID, true, ska);
+        address pool = vm.parseJsonAddress(json, ".zether_pool_verifier_set");
+        string memory rows = vm.readFile(string.concat(vm.projectRoot(), "/../vectors/zether-pool/keys-release.json"));
+        bytes memory pins = h.poolReleaseKeyDigests();
+        assertEq(pins.length, 19 * 32);
+        for (uint8 c; c < 19; ++c) {
+            bytes32 d = vm.parseJsonBytes32(rows, string.concat("[", vm.toString(c), "].digest"));
+            assertEq(sha256(IZetherPoolVerifier(pool).keyBytes(c)), d, "a release key");
+            bytes32 pin;
+            assembly ("memory-safe") {
+                pin := mload(add(add(pins, 32), mul(c, 32)))
+            }
+            assertEq(pin, d, "the deploy's pin is the release row");
+        }
+        uint8[4] memory kinds = [2, 3, 10, 11];
+        for (uint256 i; i < 4; ++i) {
+            address[] memory d = f.tokenEnvOf(IOpenFactory.TokenKind(kinds[i]), 1).deps;
+            assertEq(d.length, 5, "five deps");
+            assertEq(d[4], pool, "deps[ENV_ZETHER_POOL]");
+        }
+        IFactoryToken.TokenConfig memory c;
+        (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);
+        c.conf.shieldScale = 1;
+        c.conf.maxShielded = 1 << 40;
+        c.conf.zetherPool = IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0);
+        address t = f.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "zp");
+        assertTrue(IZetherPool(t).poolOn(), "DEFAULT is on over the release set");
+        (bytes4[] memory s,,) = IMetaTx(t).mtxSelectors();
+        bytes4[6] memory pool_ = [
+            IZetherPool.mtxPoolDepositPublic.selector,
+            IZetherPool.mtxPoolDepositHidden.selector,
+            IZetherPool.mtxPoolWithdraw.selector,
+            IZetherPool.mtxPoolWithdrawHidden.selector,
+            IZetherPool.mtxPoolRagequit.selector,
+            IZetherPool.mtxPoolSetAspRoot.selector
+        ];
+        for (uint256 i; i < s.length; ++i) {
+            for (uint256 k; k < pool_.length; ++k) {
+                assertTrue(s[i] != pool_[k], "a pool entry on mtxSelectors");
+            }
+        }
+    }
+
+    /// The deploy refuses a pool verifier set that is not the release's before any env names it: a test-key set with no
+    /// transcript, and a test-key set naming the release's transcript (its keys agree with its own pins, so only the
+    /// deploy's key pins catch it: `PoolKeyDigest(0)`).
+    function test_deployRefusesTestKeyPoolSet() public {
+        DeployHarness h = new DeployHarness();
+        h.setPoolSet(address(new PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f))));
+        vm.expectRevert("pool verifier set: POOL_TRANSCRIPT_SHA256 is not the release's (ZAP-0009)");
+        h.deploy(ZUID, true, ska);
+        h = new DeployHarness();
+        h.setPoolSet(address(new PoolTwinReleaseTranscript()));
+        vm.expectRevert(abi.encodeWithSelector(IZetherPool.PoolKeyDigest.selector, uint8(0)));
+        h.deploy(ZUID, true, ska);
+    }
+
+    /// ZAP-0080's fit check (Codex B-21) over a fixture table: a row within 2^24 regular and the block limit passes, one
+    /// over 2^24 regular, one over the block with regular + state, and a missing row are refused by name.
+    function test_gasRowsFit() public {
+        DeployHarness h = new DeployHarness();
+        h.limitBlockGas(60_000_000);
+        string memory table = string.concat(
+            '{"fits_regular": 16000000, "fits_state": 44000000,',
+            ' "overcap_regular": 16777217, "overcap_state": 0,',
+            ' "overblock_regular": 16000000, "overblock_state": 44000001}'
+        );
+        string[] memory r = new string[](1);
+        r[0] = "fits";
+        h.checkGasRowsFit(table, r);
+        r[0] = "overcap";
+        vm.expectRevert(
+            "gas row overcap: regular 16777217 + state 0 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+        );
+        h.checkGasRowsFit(table, r);
+        r[0] = "overblock";
+        vm.expectRevert(
+            "gas row overblock: regular 16000000 + state 44000001 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+        );
+        h.checkGasRowsFit(table, r);
+        r[0] = "absent";
+        vm.expectRevert("gas row absent: missing (sdk_gas)");
+        h.checkGasRowsFit(table, r);
     }
 }
