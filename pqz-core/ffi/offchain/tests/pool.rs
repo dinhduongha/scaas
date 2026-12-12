@@ -168,6 +168,26 @@ fn same_answers_as_precompile() {
     assert_eq!(ops.into_iter().collect::<Vec<_>>(), [8, 9, 10, 11, 12, 14]);
 }
 
+/// PQP-0119's stored cheat proofs (the design set's 79) framed: both entries answer an ordinary refusal (final review
+/// B-6; pqz-ffi's tests/pool_vectors.rs gives them to the pool verify below the frame)
+#[test]
+fn cheats_refused_by_both_entries() {
+    if st::SET != "n2304-kmax4096" {
+        assert!(!std::path::Path::new(&format!("{}/cheat.json", dir())).exists());
+        return;
+    }
+    pool_selftest_digest().expect("the start-up");
+    let j = json("cheat.json");
+    let rows = j["rows"].as_array().unwrap();
+    for r in rows {
+        let pf = unhex(&json(r["proofFile"].as_str().unwrap())["proof"]);
+        let x = st::input(r["op"].as_u64().unwrap() as u8, &unhex(&r["stmt"]), &pf);
+        assert_eq!(precompile(&x), Ok([0; 32]), "{}", r["name"]);
+        assert_eq!(verify_offchain(&x), Ok(false), "{}", r["name"]);
+    }
+    assert_eq!(rows.len(), 79, "the cheat rows");
+}
+
 /// op 15 (owner 2026-12-08: the self-test moved from op 13): `pool_selftest_digest()` is the native word for
 /// `0f00000000`, the fixture digest at a pool set and the zero word without a pool; `0d00000000` answers the zero word;
 /// the off-chain entry answers `Ok(false)` for both probes

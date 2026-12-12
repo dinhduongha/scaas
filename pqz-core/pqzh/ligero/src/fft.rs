@@ -33,6 +33,9 @@ pub fn root(n: usize) -> Fq {
 }
 
 pub fn smooth(n: usize) -> bool {
+    if n == 0 {
+        return false; // every radix divides 0 for ever (final review A-5)
+    }
     let mut m = n;
     for &r in RADICES {
         while m % r == 0 {
@@ -254,6 +257,7 @@ mod tests {
                 assert_eq!(c[k], eval(&a, g * d.w[k]));
             }
         }
+        assert!(!smooth(0) && smooth(1));
         assert!(smooth(32756) && smooth(18533) && !smooth(431 * 431) && !smooth(16));
         // the domains exist in F_q^* (q - 1 = 2^3 * 19 * 43 * 431 * ... in every set) and GEN H_n misses H_k for THE
         // preset (the Lagrange denominators eta - omega_k^c of the verifier are nonzero): GEN^lcm(n, k) != 1

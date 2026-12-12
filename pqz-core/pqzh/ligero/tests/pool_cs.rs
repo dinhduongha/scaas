@@ -98,8 +98,27 @@ fn range_circuit(x: u64, honest: bool) -> B {
     b
 }
 
+/// `a² + b² + c² + d² = n`, the largest `a` with a three-square rest first
+fn four_squares(n: u64) -> [i64; 4] {
+    let mut a = n.isqrt();
+    loop {
+        let r = n - a * a;
+        for b in 0..=r.isqrt() {
+            for c in b..=(r - b * b).isqrt() {
+                let d2 = r - b * b - c * c;
+                if d2.isqrt().pow(2) == d2 {
+                    return [a, b, c, d2.isqrt()].map(|x| x as i64);
+                }
+            }
+        }
+        a -= 1;
+    }
+}
+
 #[test]
 fn range_refuses_2_pow_32() {
+    let x = four_squares(Q);
+    assert_eq!(x.iter().map(|&x| (x * x) as u64).sum::<u64>(), Q);
     let control = range_circuit((1 << 32) - 1, true);
     control.check().expect("2^32 - 1 in range");
     assert!(ok(&control), "2^32 - 1 accepted");
@@ -109,6 +128,14 @@ fn range_refuses_2_pow_32() {
         b.long(&vec![2; b.ell], 1);
         b
     };
+    // a full row out of range whose norm slack is in range (final review A-6): four squares summing to q
+    let long_in_norm = || {
+        let mut b = B::new(Params::proven().ell, Layout::L3);
+        let mut x = four_squares(Q).to_vec();
+        x.resize(b.ell, 0);
+        b.long(&x, 1);
+        b
+    };
     type Boundary = fn(&B);
     let boundaries: [(&str, Boundary); 2] = [
         ("check", |b| drop(b.check())),
@@ -116,7 +143,7 @@ fn range_refuses_2_pow_32() {
     ];
     for (name, f) in boundaries {
         f(&control);
-        for b in [range_circuit(1 << 32, true), long()] {
+        for b in [range_circuit(1 << 32, true), long(), long_in_norm()] {
             let msg = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&b)))
                 .err()
                 .and_then(|e| e.downcast_ref::<String>().cloned())

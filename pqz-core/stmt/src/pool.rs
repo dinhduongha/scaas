@@ -916,6 +916,16 @@ mod tests {
                 "op {op}, 2,144 bytes"
             );
         }
+        // a length past the input's end: op 13 leaves before it is read, the unknown op does not (final review B-5)
+        for (op, want) in [(OP_POOL_MERKLE_HASH, Reject::Op), (16, Reject::Input)] {
+            let mut b = [0xffu8; 96];
+            b[0] = op;
+            assert_eq!(
+                crate::decode_input(&b).err(),
+                Some(want),
+                "op {op}, no frame"
+            );
+        }
     }
 
     /// core section 7.7 at this build's N
