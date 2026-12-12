@@ -205,8 +205,8 @@ proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidat
   - Waiting costs nothing: a kind arrives with a new registry generation
     ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), so it need not be decided before the freeze. First come Aerie on
     round-3 Falcon, production parameters, an audit round and a precompile.
-- **`fndsa1024-multi`** (owner's question 2026-12-12). *Recommendation: cover both degrees in one design, build
-  `fndsa512-multi` first, and add the second kind only when real groups hold Falcon-1024 keys.*
+- **`fndsa1024-multi`. Ruled (owner 2026-12-12): one design covers both degrees, `fndsa512-multi` is built first, and the
+  second kind is added only when real groups hold Falcon-1024 keys.** Nothing is built now.
   - It must be a kind of its own: one Aerie proof covers one degree, and the two cannot be mixed ([README](https://github.com/a16z/aerie)).
   - It pays earlier. Aerie's verify grows about 1.3× (7.2 ms against 5.5 ms at 1,024 signatures, published, Apple M4 Max),
     while a single check grows about 2.1× (59,160 gas against 28,336). At most 283 single Falcon-1024 checks fit in 2^24.

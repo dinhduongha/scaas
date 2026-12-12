@@ -200,8 +200,8 @@ thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates
     giao dịch (ở trên) là cách thay thế.
   - Chờ không mất gì: kind được thêm bằng một thế hệ registry mới ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), nên không
     cần quyết trước khi đóng băng. Trước hết cần Aerie chạy với Falcon round-3, tham số cho sản xuất, một vòng audit và precompile.
-- **`fndsa1024-multi`** (câu hỏi của chủ dự án 2026-12-12). *Khuyến nghị: thiết kế chung cho cả hai bậc, làm `fndsa512-multi`
-  trước, chỉ thêm kind thứ hai khi có nhóm thật sự giữ khóa Falcon-1024.*
+- **`fndsa1024-multi`. Đã chốt (chủ dự án 2026-12-12): một thiết kế chung cho cả hai bậc, làm `fndsa512-multi` trước, chỉ thêm
+  kind thứ hai khi có nhóm thật sự giữ khóa Falcon-1024.** Chưa xây gì lúc này.
   - Phải là một kind riêng: một chứng minh Aerie chỉ gồm một bậc, không trộn được ([README](https://github.com/a16z/aerie)).
   - Có lợi sớm hơn. Thời gian kiểm của Aerie tăng khoảng 1,3 lần (7,2 ms so với 5,5 ms ở 1.024 chữ ký, số công bố, Apple M4
     Max), còn kiểm lẻ tăng khoảng 2,1 lần (59.160 gas so với 28.336). Trong 2^24 chỉ vừa tối đa 283 lần kiểm lẻ Falcon-1024.
