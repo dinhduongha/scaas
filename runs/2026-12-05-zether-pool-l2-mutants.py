@@ -718,7 +718,7 @@ TASKS = {
         ),
     ],
     # Task 32: the pool's SDK gas rows; the relayed exclusion's row (its measurement's target left at Part S's stub: the
-    # pin of the real token's row refuses the stub's figure)
+    # stub's call sits on EIP-7976's calldata floor, which the row's measurement refuses before its pin)
     "32": [
         (
             "gas-row-calldata-unsubtracted",
@@ -741,7 +741,7 @@ TASKS = {
                 (GRZ, "(bytes32 label, bytes32 u) = (_labelOf(t, 0), EnvKit.codeUidOf(t));", "(bytes32 label, bytes32 u) = (_labelOf(xtok, 0), EnvKit.codeUidOf(t));"),
             ],
             forge("test/gas/SdkGasRouterZetherPool.t.sol", "test_gas_relayedZetherPoolExclude_realToken"),
-            "gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular: ",
+            "the calldata floor bound the total",
         ),
     ],
     "35": [
