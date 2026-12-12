@@ -982,7 +982,9 @@ with its own values (a withdraw, merged withdraw or step A: its nullifier in the
 3 for step A) and `leaves[changeIndex]` equal to the change leaf it proved, the nullifier record's `salt` equal to the salt of one of the operation's own attempts (PQP-0093) and its `w` as the record holds it (the attempt's `w` for a public payout, 0 for a hidden one, step A included, PQP-0009; round-2 review P-7), `fee` and, where the record holds it, recipient equal to that attempt's; step B and the link: their spend log entries (events 5 and 4); step 2: the
 deposit's completion entry and its leaf; a ragequit: its nullifier with event 2 and its own salt; a public deposit: the depositor's UA nonce used with its
 record; an ASP root: `aspUA`'s UA nonce used and its root in `poolAspRoots()` at a ring sequence (from the slot and
-`aspSeq`) above the `aspSeq` read when the post was built; round-2 review P-8); an ASP root whose nonce is used while
+`aspSeq`) above the `aspSeq` read when the post was built; round-2 review P-8; an equal root pushed there by another
+post of `aspUA` is shown as landed too, an equivalent outcome: the same signer, root and token, no fee and no other
+party depending on which signature pushed it; review of 2026-12-13, S-8); an ASP root whose nonce is used while
 its root is not in `poolAspRoots()` at such a sequence (pushed out by 30 later posts while the wallet was away, or the
 nonce used by another operation of `aspUA`) ends **consumed**, shown "not in the current window", or "root in the
 window by an earlier post" where the same root sits only at a sequence at or below that `aspSeq`, never landed: a

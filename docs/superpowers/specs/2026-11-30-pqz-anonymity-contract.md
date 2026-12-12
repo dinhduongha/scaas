@@ -89,9 +89,15 @@ whose precompile passes op 6 and answers op 15 with another word, e.g. `…00` b
 rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among them: it reverts `SelfTestFailed`
 whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 15 call is made. **The last
 case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
-activation has no pool for ever, with no error; the pool release is therefore published on a chain only after that
-chain's pool schedule is in force, and its approval is created only then
-([public-wraps spec](2026-12-04-public-wraps.md#PWR-0016); PQP-0120 states the order).
+activation has no pool for ever, with no error; the pool release is therefore published on a chain whose precompile
+answers op 6 only after that chain's pool schedule is in force, and its approval is created only then
+([public-wraps spec](2026-12-04-public-wraps.md#PWR-0016); PQP-0120 states the order). A chain without the precompile
+(op 6 does not pass) has no silent case, since no `DEFAULT` token is eligible there and a `PRECOMPILE` creation reverts
+`SelfTestFailed`: it publishes after the sink pointer alone, so `CUSTOM` on an `OFFCHAIN` token (PQP-0060) has a
+release (ARCH-POS-0018; review of 2026-12-13, S-7). The residue: a chain that later gains the precompile activates it
+with the pool rows in the same schedule, else the silent case returns. Tests (plan Task 27): the publish refused before
+the schedule on a chain whose precompile answers op 6, and on a chain without the precompile the publish after the
+pointer alone (the control: the same chain without the pointer, refused).
 **The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
 [PWR-0002](2026-12-04-public-wraps.md#PWR-0002)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
 it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a
@@ -408,7 +414,7 @@ statement as two field words `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`.
 |---|---|---|---|
 | deposit | `depositNo` (`depositCount`, from 0; `depositCount < 2^32`, else `PoolDepositsFull()`, so `n < q` at every set: hash review CF-8, review F-7) | `depositor bytes32`, `entryRef bytes32` (hidden), `salt bytes16`, `sendCounter uint64` and `keyVersion uint64` (hidden: the depositor's at step 1, for recovery, review A-18), `commitment PqzPoolDigest` (hidden: `c`, PQP-0020; public: the precommitment `p`, PQP-0024: a delivery's anchor, PQP-0081), `leafIndex uint32`, `source uint8` (1 hidden, 2 public), `status uint8` (1 in the sink, 2 in the tree), `denomination uint64` (public), `excluded bool` | step 1 / public deposit; step 2 sets `leafIndex`, `status` |
 | deposits of a UA | `(depositor, i)` | `depositNo` | the same: `poolDepositCount(ua)`, `poolDepositAt(ua, i)`, for recovery from state |
-| nullifier | `keccak256(nf)` | `kind uint8` (1 withdraw, 2 ragequit, 3 step A), `changeIndex uint32`, `w uint64` (public, else 0), `fee uint64`, `salt bytes16`, `outBlob address` (a hidden payout's op blob, else 0), `vMemo` (two field words, `CREATOR` only, PQP-0033); with the link, `recipient` and `feeRecipient` (paid by the link, PQP-0029) | withdraw, ragequit; two to four slots |
+| nullifier | `keccak256(nf)` | `kind uint8` (1 withdraw, 2 ragequit, 3 step A), `changeIndex uint32`, `w uint64` (public, else 0), `fee uint64`, `salt bytes16`, `outBlob address` (a hidden payout's op blob, else 0), `auditorEpoch uint32` beside it in the same slot (the epoch of the auditor the blob's auditor copy is encrypted to, the one `entryAuditorEpoch[entryRef]` holds; 0 while `outBlob` is 0; no new slot, no state gas: a fresh auditor's state-only read of a merged hidden payout or a hidden ragequit finds the epoch in `poolSpends`, where two auditors may share a key version; review of 2026-12-13, S-5), `vMemo` (two field words, `CREATOR` only, PQP-0033); with the link, `recipient` and `feeRecipient` (paid by the link, PQP-0029) | withdraw, ragequit; two to four slots |
 | step A | `keccak256(nf)` (two-step form only) | `cw`, `recipient`, `wMemo bytes8`, `feeB uint64`, `auditorEpoch uint32` (the auditor of the obligation, Codex ALL-14), `consumed` (the salt is the nullifier record's) | step A; step B consumes |
 | completion log | position `completionCount` (from 0) | `completedDeposit[i]`, the `depositNo` of the `i`-th step 2 to land (`uint32`, packed 8 to a slot), so every reader learns in one append-only order which deposits completed, the association insert behind its cursor included (Codex R2-9; PQP-0092) | step 2 |
 | spend log | position `spendCount` (from 0) | `spendKey[i]`, the full nullifier key `keccak256(abi.encode(nf))` (one slot), and `spendEvent[i]`, one byte per entry packed 32 to a slot (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed), so a wallet follows its own spends in ordered pages and `poolSpends` reads each entry's records by its key (Codex ALL-7; RR-6: a 31-byte prefix does not name the mapping slot; PQP-0092) | every withdraw, ragequit, step A, link and step B |
@@ -495,7 +501,14 @@ lanes 0, 1 carry the memo; `PoolNotCanonical()`, Fable re-review R-7). **Public 
 every public payout and every fee recipient, at the entry that spends the nullifier (before the spend, so a payout
 the link pays later cannot be committed to a destination it can never pay): a positive amount to zero reverts
 `ZeroRecipient()` (as `prepareBurn`), `SHIELD_POOL` / `UA_POOL` / `POOL_SINK` revert as PQP-0005, and an address-form
-recipient equal to the token reverts `TransferToSelf()` (as `_poolMove`, CTR-MTX-0018).
+recipient equal to the token reverts `TransferToSelf()` (as `_poolMove`, CTR-MTX-0018). **On a public withdraw with
+the link, `recipient ≠ 0` whatever `amount`** (`ZeroRecipient()`, before the spend; review of 2026-12-13, S-1): the
+link may redirect a refused fee recipient's `fee` or `feeL` to the payout's recipient (above), and a payment to zero
+is `ERC20._update`'s burn (with lists and `KYC` off `_regReceiver(0)` passes), or, under `ALLOWLIST`, a link that
+never lands (`setAllowed` refuses account zero). Tests, one per fee field (`fee`, `feeL`): a linked public withdraw
+with `recipient = 0`, `amount = 0` and that fee positive reverts `ZeroRecipient()` with the nullifier unspent; the
+same call with a non-zero recipient lands (the control); after that recipient's link redirects the fee,
+`totalSupply()` is unchanged.
 
 ### 6.1 Hidden deposit, step 1: op 1 to the sink
 
@@ -746,8 +759,11 @@ B** (ruling 16, §18 Q8 = (a): no exception to CTR-AS-0007; a recipient denied i
 allowed again or frozen, a frozen one receiving with `FREEZE` holding the credit; an issuer that never acts holds the
 payout, accepted); **the
 auditor of the obligation is fixed here** (Codex ALL-14): the step-A record keeps `auditorEpoch`, and `AuditorAsParty`
-is decided against that epoch's auditor UA (`auditorUAs[epoch]`, CTR-PQZ-0043), so a replacement between the steps
-neither strands step B nor turns the recipient into its own auditor; the key version is read at step B; effects: the
+is decided against that epoch's auditor UA, CTR-PQZ-0043, by `PqzCore.auditorUAOf`'s rule: the current `auditorUA`
+when the epoch is the current one, else `auditorUAs[epoch]` (the history holds only replaced auditors; review of
+2026-12-13, S-2), so a replacement between the steps
+neither strands step B nor turns the recipient into its own auditor (tests: epoch 0, a non-zero current epoch and a
+replaced epoch, each on step A's `AuditorAsParty`, step B's `pk_a` and the link's); the key version is read at step B; effects: the
 nullifier spent, the spend log entry, the change inserted, `fee` paid (with the link:
 nothing, the link pays it, as PQP-0026), the step-A record (`cw`, `recipient`, `wMemo`, `feeB`, `auditorEpoch`; the salt
 in the nullifier record).
@@ -770,12 +786,16 @@ this struct's `feeRecipient` (§6); on kinds 12 / 13 the recipient's receiver ch
 denied, unfrozen recipient reverts `PoolRecipientRefused(ua)` with nothing consumed; a frozen one receives, CTR-AS-0005);
 `recipientKeyVersion` the recipient's **current** version at the token's scope
 (`StaleKeyVersion`; the key is read at step B, so a rotation between the steps is met by re-proving step B at the new
-version, review F-8); `pk_a` the current key of the record's epoch auditor (`auditorUAs[auditorEpoch]` at the token's
-scope; the blob's `kv` tail records its version and `entryAuditorEpoch[entryRef]` the epoch, as op 1 writes them); of
+version, review F-8); `pk_a` the current key of the record's epoch auditor (the auditor UA of `auditorEpoch` by `auditorUAOf`'s rule, as
+step A, at the token's scope; the blob's `kv` tail records its version and `entryAuditorEpoch[entryRef]` the epoch, as op 1 writes them); of
 op 1's credit checks only those over the ciphertext and the keys actually used (`ZeroU`; `KeyReused` when `pk_R` and
 `pk_a` are the same bytes, op 1's guard, which the recipient clears by rotating its own key; registration and
 `AuditorAsParty` were decided at step A, so a step B waits only on what can change back: a key rotation, met by
-re-proving, and the receiver check, met by the issuer's allow or freeze: R-5, ruling 16; and on `OFFCHAIN` a verifier
+re-proving, and the receiver check, met by the issuer's allow or freeze: R-5, ruling 16; on `OFFCHAIN` a recipient
+key the verifier refuses (CTR-PQZ-0030: a scoped key stored `CHECKED_NONE` whose proof fails, or a key another UA
+holds), met by the recipient's rotation and re-proving (the verifier checks the recipient's key already for step A,
+[VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 7, so this case arises only by a rotation after step A;
+review of 2026-12-13, S-4); and on `OFFCHAIN` a verifier
 quorum raised after step A whose assembled verdict no longer fits 2^24, met by the issuer's setting a fitting quorum
 again, §18 Q9 = (a), a stated limit: the step-A record stays, no deadline, and re-proving does not help); `out`'s lengths,
 `openingsHash`; the statement from
@@ -803,8 +823,8 @@ a step A's link too; no decision reverts the link); for a public withdraw on kin
 recipient's receiver check (`_regReceiver`, §6) at payout (ruling 16: a denied recipient reverts
 `PoolRecipientRefused(ua)` with nothing consumed, until it is allowed again; a frozen recipient receives, CTR-AS-0005); the link's lengths and `linkHash`
 (`BadPayload()`); the statement
-(§7.8: `π`, `linkCommit` from the record, the current key of the record's epoch auditor (`auditorUAs[auditorEpoch]`,
-Codex ALL-14; a rotation before the link lands is met by re-proving the link at the new version, as step B; on
+(§7.8: `π`, `linkCommit` from the record, the current key of the record's epoch auditor (the auditor UA of
+`auditorEpoch` by `auditorUAOf`'s rule, as PQP-0028's step A, Codex ALL-14; a rotation before the link lands is met by re-proving the link at the new version, as step B; on
 `OFFCHAIN` a quorum raised over the cap is waited out as step B's, §18 Q9 = (a)), `link`)
 and the proof. Effects: the ciphertext by SSTORE2, its two fields as received (the stored form, PQP-0027), and the key version it is encrypted to in the link record, `linked =
 true`, the spend log entry (event 4), `feeL` to `feeRecipient` and the withdraw's `fee` to its recorded fee recipient

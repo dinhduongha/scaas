@@ -1091,13 +1091,17 @@ node).
   deploys the factory, the community creates the wraps ([CTR-TOK-0015](../../contracts/token-wrappers.md#CTR-TOK-0015)). A
   deploy script's self-check may call `publicWraps` and expect six zeros. Kinds 3 and 5 start disabled on a fresh
   factory (`_enabled` holds kinds 0 and 1): the deploy enables them (`setTokenKindEnabled`), else the entry reverts
-  `KindDisabled`. **Publish order for the pool release of kinds 4 / 5:** on a chain only after that chain's pool
-  schedule is in force, meaning active at the head block and not merely present in the chainspec (every pool row and
-  `poolSelftestGas`, PQP-0051), and its sink pointer is stored (PQP-0005); before that every `DEFAULT` token would be created
-  without a pool, silently and for ever (PWR-0002). **The order is bound to the approval, not to a script:** anyone with a
-  live approval publishes (PWR-0017), so the approval of a kind 4 / 5 pool release is created on a chain only after op 15
-  has answered `POOL_SELFTEST` there in a mined block and the sink pointer's data equals PQP-0005's expansion. The deploy
-  script makes the same two checks, op 15's answer and the sink pointer, as the second guard, and refuses to publish
+  `KindDisabled`. **Publish order for the pool release of kinds 4 / 5:** on a chain whose precompile answers op 6 only
+  after that chain's pool schedule is in force, meaning active at the head block and not merely present in the
+  chainspec (every pool row and `poolSelftestGas`, PQP-0051), and its sink pointer is stored (PQP-0005); before that every
+  `DEFAULT` token would be created without a pool, silently and for ever (PWR-0002). On a chain without the precompile
+  (op 6 does not pass) after the sink pointer alone: no `DEFAULT` token is eligible there, so nothing is silent, and
+  `CUSTOM` on an `OFFCHAIN` token needs the release (ARCH-POS-0018; a chain that later gains the precompile activates
+  the pool rows in the same schedule; pool review of 2026-12-13, S-7). **The order is bound to the approval, not to a
+  script:** anyone with a live approval publishes (PWR-0017), so the approval of a kind 4 / 5 pool release is created on
+  a chain whose precompile answers op 6 only after op 15 has answered `POOL_SELFTEST` there in a mined block, and on
+  every chain only after the sink pointer's data equals PQP-0005's expansion. The deploy script makes the same checks,
+  op 6's answer, then op 15's where op 6 passes, and the sink pointer, as the second guard, and refuses to publish
   otherwise.
 - **Catalogue:** nothing new is published. Which release makes the next public wrap is the catalogue's own state
   (`latestVersion` of kinds 3 and 5); a release's hook and reserve are its code, pinned by the release's approval hash

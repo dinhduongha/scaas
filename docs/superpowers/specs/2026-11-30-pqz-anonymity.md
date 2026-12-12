@@ -2139,7 +2139,8 @@ review X-6): serve a pool token only if its release is configured and its pool i
 the token's view at the pinned block and require it equal, the header, the context word and the fee word inside that
 rebuild ([VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 6; for ops 8–12 and 14 the header is PQP-0040's, the chain word
 `chainUid` at 128 and no registry word; the subject by class, PQP-0063); check every key the statement names on its scoped
-record by CTR-PQZ-0030 (VS-0018 step 7) and recompute `pk_pool` from the chain's sink seed (PQP-0005) for op 1's sink leg and
+record by CTR-PQZ-0030 (VS-0018 step 7), and for step A also the keys its step B will name, the recipient's and the
+epoch auditor's (op 9 names neither; review of 2026-12-13, S-4) and recompute `pk_pool` from the chain's sink seed (PQP-0005) for op 1's sink leg and
 op 8, refusing a statement whose `pk_t` differs (the sink is no UA and has no record); verify with `pqz-offchain` over
 L0's one pool dispatch (VS-0018 step 8, PQP-0052). Freshness, consumed state and the fee amount are the contract's and the
 service does not read them (D-V2, D-V3). For `poolNoteOut` it takes `relayer` and `recipient` from the rebuilt `ctx`, or
@@ -2477,9 +2478,12 @@ Codex review unless marked) it came from.
   passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-0002). An `OFFCHAIN` token makes no op 15 call:
   `DEFAULT` resolves to off, and `CUSTOM` may turn the pool on with the Solidity tree hash and the verifier's verdicts
   (PQP-0002, PQP-0060). **Publish order** (public-wraps spec, PWR-0016): the pool release
-  of kinds 4 / 5 is approved and published on a chain only after that chain's pool schedule is active at the head
-  block (op 15 answers `POOL_SELFTEST` in a mined block) and the sink pointer of PQP-0005 is stored; anyone with a live
-  approval publishes, so the order is bound to the approval, and the deploy script repeats both checks.
+  of kinds 4 / 5 is approved and published on a chain whose precompile answers op 6 only after that chain's pool
+  schedule is active at the head block (op 15 answers `POOL_SELFTEST` in a mined block) and the sink pointer of
+  PQP-0005 is stored; on a chain without the precompile after the sink pointer alone (no `DEFAULT` token is eligible
+  there, so nothing is silent; a chain that later gains the precompile activates the pool rows in the same schedule;
+  review of 2026-12-13, S-7); anyone with a live approval publishes, so the order is bound to the approval, and the
+  deploy script repeats the checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.
 - **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–12, 14 and 15 (PQP-0062).

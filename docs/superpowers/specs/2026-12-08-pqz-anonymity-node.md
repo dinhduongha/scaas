@@ -235,7 +235,10 @@ registered pool token door A takes these three entries as `call` jobs in `~gatew
 
 Pins: a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
 one without a sponsor policy; each with a wrong signature from a cheap-kind UA refused `BAD_SIGNATURE` with no work
-unit spent and no simulated call, the same entry correctly signed queued (the positive control); one with a wrong
+unit spent and no simulated call, the same entry correctly signed by that UA passing the node's signature check and
+refused by the intake simulation, `SIMULATION_REVERT` with the token's holder refusal (the contract spec's §6, `UAPqzHolder`; the positive control of the
+cheap check: a cheap kind holds no PQZ key, CTR-PQZ-0012, so no cheap-kind entry is ever queued; the queued control is
+the `mldsa65` row below; review of 2026-12-13, S-9); one with a wrong
 signature from an `mldsa65` UA refused `BAD_SIGNATURE` with one unit spent, and the same entry refused `QUOTA` with
 nothing simulated when no unit is left; the same entry correctly signed by that `mldsa65` UA queued at exactly one
 unit, the simulated registry check and the intake simulation both on it; an entry the announce does not list refused;
