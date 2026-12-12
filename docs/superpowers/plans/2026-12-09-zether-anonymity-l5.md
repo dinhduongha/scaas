@@ -253,6 +253,8 @@ Each is a point this plan does not decide; until answered the task named follows
    tests only and says no app core makes a read for the pool. Reading A (planned): the fetch is the caller's above
    the bindings (the CLI's input, a client), and L5 builds nothing for it. Reading B: an app core or a shared
    helper fetches it, which needs a rule the L5 spec does not have.
+   Reading A is now the L6 and L7 specs' rule (§23.9 and ZAP-0083: the client takes each posted root's whole leaf list from a
+   file the user names; controller call 2026-12-13, review Z-6).
 2. **§23.3's "an app core depends on `ua-rs`'s pool module".** Reading A (planned, controller call 2): direct normal
    dependencies only, by package name. Reading B: also a transitive path that does not pass through `scaas-sdk`,
    and also the app cores' `scaas-sdk` feature list (a test that `zether-anon` is not asked for), which §23.3 does
