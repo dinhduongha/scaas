@@ -366,7 +366,23 @@ per-element checks, then the reference verifier); ZAP-0077's `…_sign` calls it
 seals the kept entries, keyed `(pool, leafIndex)`, into a box under a key of the handle, in the way of
 `seal_balance_cache`, and returns the box; the caller (the SDK, ZAP-0078) stores it and passes it back as a named input
 of the calls that need an entry. "`ua-rs`'s vault" above, in ZAP-0054's import and in ZAP-0078 reads as this box. No
-entry of it is returned in clear.
+entry of it is returned in clear. **The box's key and scope** (Codex L3L4 D-9): `seal_balance_cache`'s own key comes
+from the Zether account secret `x`, which a view handle and the pool handle of a non-Zether depositor lack, so the pool
+box takes that call's form (AES-256-GCM, a fresh 12-byte IV from the OS generator per seal, the box `{iv, ct}`) and a
+key of its own: `boxKey = HKDF-SHA256(ikm = branchSeed, salt = ∅, info = "SCAAS-ZAP-BOX-V1" ‖ u8(tier) ‖ u8(scope) ‖
+chainUid ‖ token(20) ‖ u64be(version), L = 32)`, `branchSeed` the handle's own top secret for that token (the spend
+handle `poolSeed`, `tier` 0; the full handle `fvkSeed`; the shared incoming handle `ivkSeed`; a per-version one
+`ivkSeed_v`), `tier` and `scope` ZAP-0087's wire values, `version` 0 unless `scope` is 1; the AAD is
+`"SCAAS-ZAP-BOX-V1" ‖ ua (32) ‖ chainUid ‖ token(20) ‖ u8(tier) ‖ u8(scope) ‖ u64be(version)`. So one box serves one
+UA, pool and handle, the same handle derived again (a restore from the seed, a second import of the same export)
+opens it, and a box of another UA, pool, tier or scope, or a damaged one, is `Aead` with nothing used. **An entry is
+used only against the canonical leaf** (Codex L3L4 E-10): before a kept `ρ` or a replacement opening is used, shown or
+taken as a duplicate, the facade rebuilds its leaf and requires `leaves[leafIndex]` of the pages the caller passes
+(the current canonical scan's, ZAP-0056); an entry whose index now holds another leaf (its checkpoint was discarded
+after a reorganisation) is dropped from the box, and the SDK drops the note and spend state it had derived from it
+(ZAP-0056's checkpoints). Tests: a box sealed by the spend handle refused by a full and an incoming handle of the same
+UA and token, and by the spend handle of another token; the box opened after a restore from the seed; an entry whose
+index holds another leaf dropped, the entry of the canonical leaf kept.
 
 <a id="ZAP-0075"></a>**ZAP-0075 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-0027](../../clients/signers-clientkeys.md#CLI-SGN-0027); every named field decoded, the nested transfer included,

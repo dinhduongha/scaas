@@ -104,14 +104,17 @@ unchanged. So a wallet's or auditor's checkpoint (its last position per list) is
 (number and hash) and to `assocEpoch`; every incremental read runs at one final block, under ARCH-POS-0015; when `assocEpoch`
 moved, the reader rereads the `poolDeposits` pages from position 0 at one block and accepts them only when the
 association tree they give equals that block's association root (ZAP-0012); a checkpoint whose block is no longer
-canonical is discarded and the reader resumes from its last canonical one. **Test:** a fresh wallet (ZAP-0053's recovery
+canonical is discarded and the reader resumes from its last canonical one, and with the checkpoint go the notes, lines
+and spend states read past it; a kept `ρ` or replacement opening of the box (ZAP-0078) is used again only after
+`ua-rs` matched it to the canonical leaf at its index (ZAP-0074; Codex L3L4 E-10). **Test:** a fresh wallet (ZAP-0053's recovery
 test) and a fresh auditor recover against a node that serves no logs and records every request; the test fails if a
 request carries a nullifier, label, leaf or change index of the recovered notes outside a whole page; the trace
 continues through preparing and cancelling a ragequit, of a deposit's note and of a change note (RR-3), and a
 change-note ragequit built from the live note's index and opening lands, verifies and pays its remaining value
 (R2-2). Checkpoint
 vectors (RR-4): an exclusion behind the cursor with no deposit after it, the note shown excluded on the next scan; a
-checkpoint on a block reorganised away discarded.
+checkpoint on a block reorganised away discarded, and a replacement opening imported on such a block whose index then
+holds another leaf dropped with its note (Codex L3L4 E-10).
 **Per delivery record** from the last position: decapsulate with each own `zether-pool` payment KEM version and open;
 take the sealed `k` and accept only if the leaf rebuilt with `a_k` of that `k` **and the UA and version of the key that
 opened the record** (ZAP-0053) equals `leaves[leafIndex]`. The pairing is cryptographic, not remembered (spec review R-6,
@@ -408,7 +411,8 @@ landed, consumed, expired or re-proved after `POOL_ROOT_STALE` (ZAP-0060, ZAP-00
 (a note's opening and `ρ`, a replacement opening, the sealed records above) is sealed by `ua-rs` into a box under a
 key of the handle (ZAP-0074's Change of the same day); the SDK stores that box as an item of the `SecureStore` it was
 opened over, whichever it is, and hands it back to `ua-rs`. Feature `zether-anon` does not take `user-profile`.
-"`ua-rs`'s vault" and "the vault" above read as that box. (b) **The reference string's source.** The chain profile
+"`ua-rs`'s vault" and "the vault" above read as that box; its key and scope are ZAP-0074's (one box per UA, pool and
+handle; Codex L3L4 D-9). (b) **The reference string's source.** The chain profile
 names where the release's transcript file is; the SDK fetches it through `scaas-rpc`'s node list
 ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), then checks its sha256 against the release's row
 (`POOL_TRANSCRIPT_SHA256`) before it hands the bytes to the facade, which checks them again (ZAP-0074). A file whose
