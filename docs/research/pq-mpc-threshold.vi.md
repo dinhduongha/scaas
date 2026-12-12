@@ -191,6 +191,13 @@ thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates
     512 × 897 B = 459 KB, khoảng 0,74 G gas state theo mức 1.603 gas mỗi byte đo được khi ghi khóa PQZ [estimate], nên kind này
     nên gọi thành viên bằng UA đã đăng ký và đọc khóa họ đã lưu. Mọi họ chuỗi đều cần verifier Aerie, hoặc chủ dự án cho phép bỏ
     ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+  - **Cần có precompile.** Một lần kiểm Falcon-512 bằng Solidity tốn 2,27–2,35 M gas [repo], nên trong 2^24 vừa khoảng 7 lần. Kiểm
+    Aerie bằng Solidity sẽ tốn khoảng 600 M gas với 64 người ký và 940 M với 512, gấp 37 và 56 lần trần [estimate: 60,0 M và
+    91,4 M lệnh CPU của bộ kiểm Aerie, nhân 10 gas mỗi lệnh của Falcon Solidity; chưa ai viết bản này, con số có thể lệch vài
+    lần]. Có precompile thì 512 người ký tốn khoảng 5,1 M, gồm cả calldata. Vì vậy kind này không có đường chạy bằng phần mềm
+    trên chain EVM thiếu precompile, và khi xây cần chủ dự án cho phép ngoại lệ rõ ràng với
+    [ARCH-POS-0018](../decisions/ARCH-POS-0018.md). Các họ chain khác chưa ước tính. Ở những nơi đó, thu phê duyệt qua nhiều
+    giao dịch (ở trên) là cách thay thế.
   - Chờ không mất gì: kind được thêm bằng một thế hệ registry mới ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), nên không
     cần quyết trước khi đóng băng. Trước hết cần Aerie chạy với Falcon round-3, tham số cho sản xuất, một vòng audit và precompile.
 - **`fndsa1024-multi`** (câu hỏi của chủ dự án 2026-12-12). *Khuyến nghị: thiết kế chung cho cả hai bậc, làm `fndsa512-multi`

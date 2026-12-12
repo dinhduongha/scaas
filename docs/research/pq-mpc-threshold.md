@@ -195,6 +195,13 @@ proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidat
     heavy: 512 × 897 B = 459 KB, about 0.74 G of state gas at the 1,603 gas a byte measured for a PQZ key write [estimate],
     so the kind should name members by their registered UA and read the keys they already stored. Every family needs an
     Aerie verifier or the owner's word to leave it out ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
+  - **It needs a precompile.** A single Falcon-512 check is 2.27–2.35 M gas in Solidity [repo], so about 7 fit under 2^24. An
+    Aerie check in Solidity would be about 600 M gas at 64 signers and 940 M at 512, 37 and 56 times the cap [estimate:
+    Aerie's 60.0 M and 91.4 M verify instructions at the 10 gas per instruction of the Solidity Falcon; nobody has written
+    one, and the figure may be off by a few times]. With the precompile, 512 signers cost about 5.1 M, calldata included.
+    So the kind has no software path on an EVM chain without the precompile, and building it needs the owner's explicit
+    exception to [ARCH-POS-0018](../decisions/ARCH-POS-0018.md). The other families are not estimated. There, approvals over
+    several transactions (above) are the substitute.
   - Waiting costs nothing: a kind arrives with a new registry generation
     ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), so it need not be decided before the freeze. First come Aerie on
     round-3 Falcon, production parameters, an audit round and a precompile.
