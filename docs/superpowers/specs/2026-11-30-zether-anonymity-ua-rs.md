@@ -225,7 +225,9 @@ separate receiving channel is a token-dedicated version the user publishes under
 (controller call 74, review R3-X-1). The KEM root takes no chain, so version `v` is one key on every chain: a
 dedication is keyed by `(ua, 1, version)` on every chain, the wallet takes a version number unused in every registry it
 uses (versions are write-once in any order, so any unused `u64` serves) and refuses that number on another chain
-except for the same dedication (review R2-Z-3). **Late dedication** (owner 2026-12-02; owner: yes; a stated limit): a
+except for the same dedication (review R2-Z-3; the same dedication: the user's explicit choice to put one token on
+each of several chains under one version, every pair shown; the list's form below stays per chain; Codex L3L4 E-6).
+**Late dedication** (owner 2026-12-02; owner: yes; a stated limit): a
 token dedicated after it already received under a shared version is seen by the per-version key only from the
 dedication point (a block of the token's chain) onward; its earlier deliveries stay under the shared version, and
 showing them takes that version's key too, which opens every other token on it; requests already issued for the token
@@ -296,10 +298,10 @@ hiding: the exported bytes hold the KEM seeds, so under `CREATOR` the key's hold
 limit). **Wire form:** `tier` (`u8`,
 1 or 2), `scope` (`u8`, 0 shared, 1 one version; 1 only with tier 1), `ua` (32 B), `chainUid` (32 B), `token` (20 B),
 `seed` (32 B, `ivkSeed`, `ivkSeed_v` or `fvkSeed`), `key` (32 B, `o` or `ak`, `Fr32be`), then for scope 0 `kemRoot`
-(32 B, ZAP-0054's root) and for scope 1 `version` (`u64`) and `paymentKemSeed` (96 B, ZAP-0054's per-version seed); then
-`dedications`: a count (`u16`; at most 1,024 entries, enforced by `ua-rs` at export and at import, `Argument`
+(32 B, ZAP-0054's root) and for scope 1 `version` (`u64be`) and `paymentKemSeed` (96 B, ZAP-0054's per-version seed); then
+`dedications`: a count (2 B, big-endian; at most 1,024 entries, enforced by `ua-rs` at export and at import, `Argument`
 above it, before any parse; the SDK's confirm call takes at most the same number; controller call 82, review R4-U-1)
-and per entry `chainUid` (32 B), `token` (20 B) and `version` (`u64`), 60 B; then `check` (32 B), `SHA-256("SCAAS-ZAP-VIEWKEY-V1" ‖ every
+and per entry `chainUid` (32 B), `token` (20 B) and `version` (`u64be`), 60 B; then `check` (32 B), `SHA-256("SCAAS-ZAP-VIEWKEY-V1" ‖ every
 byte before it)`; the length is fixed by `scope` and the count, checked before any parse; a
 scope-1 entry naming another version is refused (`Argument`). **Why `check`** (Codex L3L4 D-1, E-1): the registry
 check binds the KEM branch only, and nothing public binds `seed` or `key` to it, so bytes damaged in those fields
@@ -472,13 +474,17 @@ ZAP-0074 on a key handle; the payment request's issuance check (ZAP-0053's same-
 `poolViewKeyImport`); nothing else that touches a secret (review U-3). **The payment KEM entry at registration** (owner 2026-12-02; ZAP-0054): `registration_args` takes the families on (both by default) and builds `attrs.paymentKems`, each entry version 1 of that family with its own signature under `PURPOSE_PAYMENT_KEM` (the PoP's digest does not cover it), and the split's `setPaymentKemKey` arguments from the same entry, so both forms carry one signature; for an `msig` or a group-key kind (`0x0110`–`0x0113`, `0x0121`) it builds none by default (controller call 87); tests: a FROST registration by default carrying no entry (review R5-X-3), the PoP's `registrationDigest` equal with and without entries, an entry's signature verified against its record and one over another family or version refused (the `UAUnauthorized` vector), the split's arguments byte-equal to the entry. **The public
 tree calls** (controller call 68, review X-5; no secret, so CLI-SDK-0001's rule puts them here): the note tree's root
 from a run of leaf pages and a leaf's path (ZAP-0007), the association root from the `poolDeposits` pages and a label's
-path or an exclusion's `ref` (ZAP-0012, ZAP-0025), and an ASP list's root (ZAP-0026); ZAP-0079's tree and root rows are their
-vectors. **Wire forms** (review U-10): the
+path, which is also an exclusion's `siblings` (`ref` is the issuer's own non-zero case reference, an input; ZAP-0012, ZAP-0025;
+Codex L3L4 A-10, C-2), and an ASP list's root and, from that verified list, a label's position and 32
+siblings (the ASP chooses positions, so deposit order gives no path; ZAP-0026; Codex L3L4 A-5); ZAP-0079's tree and
+root rows are their vectors, among them a sparse ASP list in non-deposit order and a path under an older ring root
+(A-5). **Wire forms** (review U-10): the
 payment request and the off-chain resend come from another party, so the facade takes each as named fields of fixed
 length and refuses by length before any parse (`Argument`). A payment request (ZAP-0055): `chainUid` (32 B), `token`
-(20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64`), `kemPkHash` (32 B), `kemPk` (1,601 B,
-controller call 64), `k` (`u32`), `a_k` (32 B, `< r`). A resend (ZAP-0054's import): `chainUid`, `token`, `leafIndex` (`u64`), `kemVersion` (`u64`, the request's),
-`kemCt` (1,600 B), `sealedNote` (93 B). A published request (ZAP-0054) read from the registry as storage words at the pinned layout (review R3-C-2): the
+(20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64be`), `kemPkHash` (32 B), `kemPk` (1,601 B,
+controller call 64), `k` (`u32be`), `a_k` (32 B, `< r`). A resend (ZAP-0054's import): `chainUid`, `token`, `leafIndex` (`u64be`), `kemVersion` (`u64be`, the request's),
+`kemCt` (1,600 B: the ML-KEM-1024 ciphertext, 1,568 B, then the X25519 ephemeral public key, 32 B; the same split in a
+delivery record; Codex L3L4 D-7), `sealedNote` (93 B). A published request (ZAP-0054) read from the registry as storage words at the pinned layout (review R3-C-2): the
 payer builds the request form above with `chainUid` the word of the registry it read, `token` the one it asked, and
 the record's `kemVersion`, `k`, `aK` and that version's key, and runs the same checks (`a_k < r`, `kemPk` against the
 stored `kemPkHash`); the chain-word and token check is the built form's, when it is used to pay another pool. Before
@@ -493,7 +499,8 @@ pointer's `ua ‖` 48-byte-limb form; for a kind that stores no key (an `msig` a
 hashed whole against the id, the group key taken from inside it, the stored key alone refused; both
 signatures in `requirePortable`'s form; a quorum needing an ERC-1271 member (`NotVerifiable`) refused in every case
 (controller call 94, review R5-U-1). Any failure `AnonRequestUnverified`, nothing built. A view key: ZAP-0087's form. ZAP-0079's delivery and derivation rows carry each form and its malformed variants (every field one
-byte short and one long). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
+byte short and one long), the integers big-endian, pinned by a version `0x0102030405060708` and a dedication count
+of 258 (Codex L3L4 A-9, C-6), and `kemCt`'s two parts pinned, the reversed order failing decapsulation (D-7). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
 positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-0053's two-member
 vector), the custody attestation check (ZAP-0053's vector), the display check (a shown term that differs from the
 struct, ZAP-0075, the cooperative ragequit's row included; a withdraw paying one UA and sending its change to another
@@ -502,7 +509,8 @@ the wire forms' length checks, `zetherPoolLinkRead`'s copy check (a nonzero payo
 `absent`, a genuine zero payout with it returned as 0; Codex T-9) and its epoch check (in `no_oracle.rs`'s form: a link and a
 credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control), the tree
 calls against ZAP-0079's rows; the view keys (ZAP-0087): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, an export with one byte changed in `seed`, in `key` and in a dedication entry, its KEM branch intact, refused by `check` beside the genuine one imported (Codex L3L4 D-1, E-1), an import whose named `ua`, token or tier differs from the bytes' refused, and one given no `kemRecords` pair refused (A-8), `view_key_fields_by_tier` (ZAP-0028's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and ZAP-0053's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), one for another token refused for this token's pool; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, ZAP-0077; review R2-X-2);
-published requests (owner 2026-12-02): the issuance check before signing a `UAPaymentRequestRecord` (a request whose
+published requests (owner 2026-12-02; the payment records' rows are `smartcontracts/vectors/ua/payment_request.json`,
+Codex L3L4 C-15): the issuance check before signing a `UAPaymentRequestRecord` (a request whose
 `a_k` comes from another seed refused, the own one signed), a published request for token A refused when paying token
 B, a stored `kemPk` that does not match its `kemPkHash` refused (the matching record paid); the role-3 custody
 attestation (ZAP-0053's vector: another request digest, another member's version, refused; review R3-X-2; a member's
@@ -515,7 +523,10 @@ refused without agreement, verified with it (review R5-F-1), a genuine version-0
 refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1), a `bls12381-multi` payee verified
 (review R6-U-1); the dedication count (review R4-U-1): 1,024 entries accepted and 1,025
 refused, at export and at import; a list with two versions for one `(chainUid, token)` and one with one version for
-two tokens of one chain refused at import (review R4-S-1). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
+two tokens of one chain refused at import (review R4-S-1); a hidden deposit whose `t.beneficiaryUA` is a non-zero
+native id (T35), beside the derived and the zero case (Codex L3L4 A-12); a genuine seed-derived family-1 key and
+address row for the request → payment → delivery → recovery control (`ua/payment_request.json`'s key is a hashing
+fixture and fails the FIPS 203 modulus check; Codex L3L4 D-12). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
 the harness of the FN-DSA gate ([CLI-UAL-0066](../../clients/ua-libraries.md#CLI-UAL-0066)). Every signer wrapper (`ua-c`, `ua-cxx`,
 `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls beside its
 Zether calls (a facade adds custody and the ABI, no cryptography, [CLI-UAL-0006](../../clients/ua-libraries.md#CLI-UAL-0006))

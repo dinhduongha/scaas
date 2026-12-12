@@ -1180,7 +1180,8 @@ recipient UA, family 1, payment KEM version, kemPkHash, kemPk, k, a_k)` (ZAP-005
 token (ZAP-0053), so the payer's wallet shows both and refuses, before building, a request whose `chainUid` or token is not
 the one it pays (Codex ALL-8: a note paid on another token or chain fails the payee's leaf check and is lost to the
 payee); vector: one recipient and KEM version, a request for token A refused for token B and for another chain word.
-The payer checks the request's key against its hash, encapsulates (`kemCt`, 1,600 B), takes `deliveryKey(1, kemSecret, chainUid, token,
+The payer checks the request's key against its hash, encapsulates (`kemCt`, 1,600 B: the ML-KEM-1024 ciphertext, 1,568 B, then the X25519 ephemeral public key, 32 B; the
+contract checks the length only; Codex L3L4 D-7), takes `deliveryKey(1, kemSecret, chainUid, token,
 leaf)` (the Zether anchor is the leaf) and ZAP-0054's AAD, and seals `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)` (77 B): `sealedNote` 93
 B. Under `CREATOR`, a record for a leaf owned by another (a deposit with `passed = 1`, an in-pool transfer) also carries
 `creatorMemo`: `Fr32be(a) ‖ u8(passed)` (33 B) sealed with AES-256-GCM-SIV under the creator memo key of ZAP-0053 (zero
