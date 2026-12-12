@@ -181,7 +181,7 @@ proof shows that all signatures verify ([2026-12-12-lattice-aggregation-candidat
     16 × 16 = 256 signers over the two levels of [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038).
   - Gas with about 21,000 for each member's record read [estimate, from the registry's measured 21,224 for a derived member],
     other work left out: at 64 signers 3.2 M one by one against 4.8 M with Aerie; at 512 signers 25.4 M against 16.0 M. Under
-    a 2^24 (16.8 M) transaction cap, 512 single checks do not fit; the Aerie batch barely does.
+    a 2^24 (16.8 M) transaction cap (EIP-7825, regular gas only; all of this is regular gas), 512 single checks do not fit; the Aerie batch barely does.
   - Without aggregation the same need is met by approvals collected over several transactions: each signer, or each group,
     approves the transfer's hash, and the last approval that reaches the threshold executes it. That works with every kind
     and has no signer limit, at the price of more total gas and of a pending state on chain [inference]. Not specified.

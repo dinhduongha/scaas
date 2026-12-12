@@ -177,7 +177,7 @@ thấy mọi chữ ký đều đúng ([2026-12-12-lattice-aggregation-candidates
     16 × 16 = 256 người ký qua hai tầng của [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038).
   - Gas khi tính khoảng 21.000 cho mỗi lần đọc bản ghi thành viên [estimate, từ số đo 21.224 của registry cho một thành viên
     dẫn xuất], chưa kể việc khác: 64 người ký tốn 3,2 M khi kiểm lẻ, 4,8 M với Aerie; 512 người ký tốn 25,4 M so với 16,0 M.
-    Với trần 2^24 (16,8 M) mỗi giao dịch, 512 lần kiểm lẻ không vừa; lô Aerie chỉ vừa sát.
+    Với trần 2^24 (16,8 M) mỗi giao dịch (EIP-7825, chỉ tính regular gas; mọi số ở đây đều là regular gas), 512 lần kiểm lẻ không vừa; lô Aerie chỉ vừa sát.
   - Không cần gộp, nhu cầu này vẫn đáp ứng được bằng cách thu phê duyệt qua nhiều giao dịch: mỗi người hoặc mỗi nhóm duyệt mã
     băm của lệnh chuyển, phê duyệt cuối cùng đạt ngưỡng thì thực thi. Cách này chạy với mọi kind và không giới hạn số người ký,
     đổi lại tổng gas cao hơn và phải có trạng thái chờ trên chuỗi [inference]. Chưa có đặc tả.
