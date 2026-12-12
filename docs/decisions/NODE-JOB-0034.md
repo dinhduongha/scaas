@@ -1,7 +1,7 @@
 ### NODE-JOB-0034 — Pool verdicts: built with the entry's proof-system id, renewed by request class, held back while over the cap, fitted before every broadcast
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-0034 · superseded-by: —
 
-**Rule.** (Summary; normative [job-api.md](../node/job-api.md#NODE-JOB-0034).) `poolPsid()` for ops 8–14, the token's value `proofSystemId()` for step 1; `pqz_fee` for step 1 only; renewal of an expired or old-epoch verdict over the same proof by class (step 1 and ragequit by their own auth, `poolNoteOut` by the bound lane key, step 2 never on a node key: `POOL_REQUEST_AUTH`); `POOL_QUORUM_UNFIT` while over the cap; each part against its member's bound and the final bytes against 2^24 and the block before every broadcast.
+**Rule.** (Summary; normative [job-api.md](../node/job-api.md#NODE-JOB-0034).) `poolPsid()` for ops 8–12 and 14, the token's value `proofSystemId()` for step 1; `pqz_fee` for step 1 only; renewal of an expired or old-epoch verdict over the same proof by class (step 1 and ragequit by their own auth, `poolNoteOut` by the bound lane key, step 2 never on a node key: `POOL_REQUEST_AUTH`); `POOL_QUORUM_UNFIT` while over the cap; each part against its member's bound and the final bytes against 2^24 and the block before every broadcast.
 **Status.** SPECIFIED.
 **Why.** A verdict is not part of the proof: renewing it needs only the class's authorization, and the node holds no subject key.
 **Cost if wrong.** Pool verdicts mismatch field 2 and never land, or the node signs for a depositor.

@@ -478,7 +478,7 @@ delivered by the hybrid KEM (ML-KEM-1024 + X25519) ([2026-11-28-pqz-anonymity.md
 
 **Native tree hash (research, then specified).** The Solidity insert costs 5.48–5.55 M gas per depth-32 insert (above).
 A batched insert as one precompile op was measured as research code
-(`pqz-core/research/pool-insert-spike/RESULTS.md`, branch `pqz-pool-ring-spike` at `a049caed7`, not on `dev`; owner-approved
+(`pqz-core/research/pool-insert-spike/RESULTS.md`, from branch `pqz-pool-ring-spike` at `a049caed7`; owner-approved
 measurement of 2026-12-07, UNAUDITED).
 
 - The op does decode, 32 compressions and encode. Single thread, LTO build, 2,000 calls per batch, load below 6 at each
@@ -658,7 +658,7 @@ is not a calibration; no schedule price is set from it.
 were committed on branch `pqz-anonymity-build` (`pqz-core/nethermind/runs/2026-12-07-pool-verify-timing.txt`), and a
 precompile op for the tree hashes was specified there.
 
-Source: `pqz-core/research/pool-ring-spike/RESULTS.md` on branch `pqz-pool-ring-spike` (not on `dev`).
+Source: `pqz-core/research/pool-ring-spike/RESULTS.md` (from branch `pqz-pool-ring-spike`).
 
 **Scope and method**
 

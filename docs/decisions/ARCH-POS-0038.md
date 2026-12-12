@@ -20,7 +20,7 @@ chain a starved refusal call of a support probe fails exactly as a real refusal 
 `probeGas()` is therefore the least gas at which the probe answers `true` on a supporting chain, found by bisection,
 a presence check with all gas forwarded; the
 guards that stay cover a missing precompile and gas; inside the Zether probe a must-succeed call that fails reverts
-`ProbeGasLow`, as op 13 does, so a chain that prices those calls above the bisection's does not read as "not
+`ProbeGasLow`, as op 15 does, so a chain that prices those calls above the bisection's does not read as "not
 eligible". `OFF` is accepted wherever
 the kind's own field exists, also on a release that does not build that kind's pool. An eligible token
 builds its pool as `CUSTOM` would, so a broken environment still reverts (`PoolSinkKeyMismatch`). The set condition is
@@ -46,7 +46,7 @@ system, holders who never use the pool included, with no way to turn it off afte
 draws on the token's one shielded total (PQP-0060's bound). For PQZ that is the pool's new PQZH relations; for Zether it
 adds a structured reference string (ZAP-0041) to a token whose transfer proofs needed none. The first pool release of
 each kind is UNAUDITED until an audit round covers it. **Gas:** every `PRECOMPILE` kind 4 / 5 `createToken` that leaves
-the field alone pays one more precompile call, the pool self-test op 13 (`poolSelftestGas`, not priced yet; the
+the field alone pays one more precompile call, the pool self-test op 15 (`poolSelftestGas`, not priced yet; the
 smallest row's price, 2,012,000 on the SCaaS testnet schedule, where the schedule has no pool rows and the token then
 gets no pool); the creation gas pins move with the pool release. **The silent case:** a chain whose precompile passes
 op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; the
