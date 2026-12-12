@@ -577,6 +577,18 @@ until their write lands and resumed after a restart; after `register`, or on `UA
 missing from `paymentKemAt` is sent as `setPaymentKemKey` with its signature; a registration from a blob carries
 none (`v: 1` omits `paymentKems`).
 
+
+**Added (round-3 rereads P3-1, Z3-1):** `review_register` (ZAP-0077's row after the registration's; built once, by
+whichever L4 round comes first): read-only, the registration's inputs in, the registration's review rows out (per
+family carried: the family, version 1, `kemPkHash`; a family the registry does not list as left out; the
+transactions the auto-split takes), with zero signatures, zero sends and nothing kept, its reads only the public
+reads `prepare_register` makes before it signs; its refusals are `prepare_register`'s. Tests, on the fake chain
+with a counting signer: `review_register_signs_and_sends_nothing` (both counters zero, the request record equal to
+those reads); `review_register_equals_the_writes` (its hashes and transactions equal the writes `prepare_register`
+builds, one transaction and split); `review_register_names_an_unlisted_family_left_out` (a listed family as the
+control). Mutants: `review-register-signs` (the entry's signature made in the review), `review-register-split-fixed`
+(one transaction reported always), each killed by its test.
+
 - [ ] **Step 1: tests** (ZAP-0077's registration vectors, each on the fake chain): the default registration
   carrying both families' version 1, in one transaction where it fits and as `register`, `storePqzPop`, then the
   `setPaymentKemKey` steps where it does not, both forms leaving the same state; a restart between the steps

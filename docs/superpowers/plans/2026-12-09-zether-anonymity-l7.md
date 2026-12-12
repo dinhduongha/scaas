@@ -248,18 +248,23 @@ depositor), is drawn before the confirm key is live, and the key is dead until t
 withdraws and the cooperative ragequit's owner proof are approved, not signed, and pass the same screen and gate;
 the self-relay's confirmation that names the link, and a rebuild for another relayer at a new fee, are each a
 review of their own through the same gate, never a prompt beside it; while a proof runs the form says so and takes
-no key, as the Zether family's forms do. The registration with a family on draws ZAP-0075's registration row
-before `prepare_register` is called, since that call signs the payment KEM records: cancelled at the gate, zero
-payment-KEM signatures and an empty request record, a registration that splits included (review Z-3).
+no key, as the Zether family's forms do. The registration with a family on draws what the SDK's `review_register` returns (ZAP-0075's registration row with each
+family's `kemPkHash` or the family left out, and the transactions it takes) through the gate before
+`prepare_register` is called, since that call signs the payment KEM records: cancelled at the gate, zero signatures
+and zero sends, the request record holding only `review_register`'s reads, a registration that splits included;
+gone on, `prepare_register` is called with only the families the review listed and each write passes the gate as
+its own review, a later write cancelled leaving the earlier writes' operations drawn with their SDK states
+(review Z-3; round-3 rereads Z3-1, Z3-3).
 
-- [ ] **Step 1: tests:** the registration cancelled at the gate (signature and request counters at zero; confirmed
-  as the control); per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
+- [ ] **Step 1: tests:** the registration cancelled at the gate (signature and send counters at zero, the request
+  record `review_register`'s alone; confirmed as the control, the drawn hashes and transactions equal to the writes
+  that follow, one transaction and split); a split's second write cancelled (the first drawn with its SDK state); per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
   `confirm dead until the last line`, with a transfer's review as the control; the approval without a signature
   through the gate; the rebuilt fee asked again. Red: no pool form exists.
 - [ ] **Steps 2–4:** the forms; green; G-tui; the new golden frames.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=3`): `pool-review-line-dropped` (one ZAP-0075 line filtered out of the
   document), `pool-approval-skips-gate` (the withdraw submitted without the review), `pool-warning-below-gate`
-  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `register-signs-before-gate`, each
+  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), each
   killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T3: the pool's reviews`.
 
@@ -280,22 +285,23 @@ drawn on the note as the SDK gives it; an excluded or revoked note is drawn as t
 and "spendable using an older root" with the SDK's line (spend before newer posts push that root out) as those
 states. **The ASP lists** (ZAP-0083's row; controller call 2026-12-13, the owner may override; review Z-6): the
 scan form takes one file the user names per posted root's whole leaf list, on the user's action, whatever the
-wallet's notes match, read within the wallet's size limit and handed to the scan; the TUI parses nothing of it; a
-missing or oversized file is drawn by its refusal code with nothing handed to the scan, and a list the SDK refuses
-as `AspListRefused`; until question 2 is
+wallet's notes match, read within the wallet's size limit and handed to the scan; the TUI parses nothing of it; a missing or oversized file is refused alone, drawn by its refusal code with nothing of it handed to the scan, the
+other lists still handed to it, and a list the SDK refuses is drawn as `AspListRefused`; in each case a note a
+verified older list includes is drawn "spendable using an older root" with its line, and one no usable list
+includes "no verified witness" (round-3 reread P3-4's twin); until question 2 is
 answered the view draws no sum of notes at all, so nothing is added into the token's public balance or its Zether
 account balance; the notes are read from the SDK each time the view opens and kept as the Zether family's
 decrypted balances are (forgotten at the seed's lock, read by nothing the TUI does).
 
 - [ ] **Step 1: tests** (§23.15): `a_revocable_note_is_not_money` (searched in every figure the frame draws;
   the spendable control); the view handle's two displays and no balance; `unknown` never a digit; a frame with
-  mixed states holds no total; the ASP lists: a missing file, an oversized one, a malformed newer list beside a
-  valid older one (drawn "no verified witness" or "spendable using an older root" with its line, as the SDK
-  classifies), a valid list as the control. Red: no notes view exists.
+  mixed states holds no total; the ASP lists: a missing, an oversized and a malformed newer list, each beside a valid older one that
+  includes the note (drawn "spendable using an older root" with its line and the refusal's code, in all three), the
+  same three with no usable older list (drawn "no verified witness"), a valid newer list as the control. Red: no notes view exists.
 - [ ] **Steps 2–4:** the view; green; G-tui; golden frames.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=4`): `revocable-in-total` (a total drawn that includes it),
   `view-handle-as-balance`, `unknown-as-zero`, `state-renamed` (a state drawn under a word of the TUI's),
-  `older-root-line-dropped`, `asp-file-unbounded`, each killed by its test.
+  `older-root-line-dropped`, `asp-file-unbounded`, `asp-bad-file-stops-scan`, each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T4: the pool's notes and their states`.
 
 **Closes:** §23.15 rows 2 and 3 (the notes' half).
@@ -347,11 +353,12 @@ registered version with its status as the SDK gives it. A phone's target is scaa
 - [ ] **Step 1: tests:** a known key under the test's fixed seed searched in every frame the App drew, in every
   byte the terminal writer was given (OSC 52 among them, the clipboard turned on) and in the log; the export
   before the gate refused; the control: a public id copied with the clipboard on is found; an export to an existing
-  file and to a symlink refused with the target unchanged; the import cancelled at its notice with the request
+  file and to a symlink refused with the target unchanged; a new export
+  created under umask `000` readable and writable by its owner alone (round-3 reread Z3-4); the import cancelled at its notice with the request
   recorder empty, gone on as the control. Red: no dialog exists.
 - [ ] **Steps 2–4:** the dialogs; green; G-tui.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=6`): `viewkey-drawn` (the bytes shown as a code), `viewkey-osc52`,
-  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-import-before-notice`, each killed
+  `viewkey-logged`, `viewkey-export-before-gate`, `viewkey-overwrites`, `viewkey-file-0644` (the mode widened), `viewkey-import-before-notice`, each killed
   by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T6: the view key's export and import`.
 
