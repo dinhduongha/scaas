@@ -1,4 +1,4 @@
-# merkle-fndsa-rev10 mutants at commit 8c4fd5d48 (name | outcome | test)
+# merkle-fndsa-rev10 mutants at commit f8f486970 (name | outcome | test)
 fp-word-6 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 fp-per-word-dropped-1024 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~FnDsa_price_at_0_32_33' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
 pc-base-two-passes | killed | python3 -I -B pqz-core/nethermind/test_pq_price.py
