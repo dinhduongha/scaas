@@ -208,11 +208,16 @@ a cached run on an on-demand module (`ffi/vectors/replay_wasm_cached.mjs`). The 
 
 Round 2 (Codex, 2026-12-10) and the owner's A-6 ruling (2026-12-12): `Val` has named operations only (add_const,
 lin, mul, square, cube, range_word, bit, carry, select, select_kept, tcompress, sponge), each computed by `Fq` and
-nothing on `NoVal`, so generic pool code passes no closure to a value and only the `Fq` impls compute from a witness
-(compile_fail doc test); `Val` has no `Debug`; `tests/pool_channels.rs` pins every unwind catcher and every `static`
-under `src/pool/`. The wipe test counts heap allocations during the a′‖ρ′ assembly (it read freed memory before); the
-ordinary wasm32 module builds again at n2816-kmax65536 (pqzh-ligero only in the on-demand build). The record,
-`runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`: 38 of 38 killed.
+nothing on `NoVal`, so generic pool code passes no closure to a value and only the `Fq` impls compute on one
+(compile_fail doc test); `Val` has no `Debug`; `tests/pool_channels.rs` lists the unwind catchers and statics that a
+text scan of `src/pool/` finds (a declaration inside a line or a helper elsewhere escapes it). The wipe test counts
+heap allocations during the a′‖ρ′ assembly (it read freed memory before); the ordinary wasm32 module builds again at
+n2816-kmax65536 (pqzh-ligero only in the on-demand build).
+
+Round 3 (Codex, 2026-12-12): an out-of-range word no longer panics inside generic code, where a gadget that catches the
+unwind could read a witness bit. `range_word` records the overflow in a value of the builder, and only `B<Fq>`'s
+`check()` and `circuit()` read it and panic `RangeOverflow` on an honest builder. The type guards values only: the
+gadgets still receive the witness's raw words. The record, `runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`: 43 of 43 killed.
 
 Native A/B of the port (2026-12-10, host quiet by the controller's word, load average 2.94 at the start and 2.45 at the
 end): whole `pool::rel::try_verify` of the op 9 rows, a harness built once against b95488424 and once against
