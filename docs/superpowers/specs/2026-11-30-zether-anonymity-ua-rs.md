@@ -197,7 +197,11 @@ handle that holds no dedication list, issues no payment request until the user h
 for every version the registry lists (an empty list is a valid answer), by the SDK's confirm call
 (`KemDedicationsUnconfirmed`, ZAP-0077); a view-key export carries the dedication entries of its scope (every entry for
 the shared and the full key, those of its version for a per-version key), so a view handle refuses a request that
-breaks them. The carried list is complete for the versions the registry listed at the export: a version the import
+breaks them. **An export is made only from confirmed dedications** (Codex L3L4 D-3, E-4): a handle that would refuse a
+request with `KemDedicationsUnconfirmed` (a wallet restored from the seed before its confirmation, or any handle that
+saw a version outside those its sealed store knows) refuses an export the same way (the SDK's refusal, ZAP-0077),
+since the import reads every listed version its list does not name as shared; an empty list is exported only as the
+user's confirmed answer. The carried list is complete for the versions the registry listed at the export: a version the import
 lists that no entry names is taken as shared, and the import's display shows every listed version with its status
 (dedicated to a token by a carried entry, or shared) before the handle issues; a version published and dedicated
 between the export and the import is taken as shared, the stated limit of review R3-S-1 (a new export). Any handle,
@@ -212,12 +216,24 @@ confirm. `ua-rs` carries the entries and decides none of the dedication refusals
 the SDK keeps the list and refuses (ZAP-0077, ZAP-0078; review R2-X-2). **Calls** (beside ZAP-0074's):
 `poolViewKeyExport(ua, chainUid, token, tier, version, dedications)` (`version` names a per-version incoming key, none the shared
 one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on a shared incoming handle for
-a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after ZAP-0075's row was shown and confirmed;
-`poolViewKeyImport(bytes)` returns a view handle of that tier, with its dedication entries, after two checks, each a refusal (`Argument`) with
-nothing kept: the length, before any parse (ZAP-0076's rule), the key word `< r`; and the KEM key it carries
+a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after ZAP-0075's row was shown and confirmed.
+**An export needs a registered version of its seed** (Codex L3L4 D-6): the import binds the bytes to the UA only
+through a version their KEM material rebuilds, so while the registry lists no family-1 version of `(ua, 1)` that the
+exporting seed made (a per-version export: that version) the export is refused (`KemKeyNotOwn`, the SDK's, by
+ZAP-0053's same-seed check; ZAP-0077): a wallet that only deposits (family 1 switched off at registration), and an
+`msig` member whose seed made none of the group's versions, register a version first (ZAP-0077's first receive, for a
+group on its explicit choice).
+`poolViewKeyImport(bytes, ua, chainUid, token, tier, version, kemRecords)` returns a view handle of that tier, with its
+dedication entries, after these checks, each a refusal (`Argument`) with nothing kept: the length, before any parse
+(ZAP-0076's rule); `check`, the wire form's last field; the bytes' own `tier`, `scope`, `ua`, `chainUid`, `token` and
+`version` equal to the named ones (the caller states what it imports; the SDK's call takes them, ZAP-0077); the key
+word `< r`; and the KEM key it carries
 rebuilt against the registered `kemPkHash` of `(ua, 1, version)` in the registry of the key's `chainUid` (a per-version
 key: its version; the shared or full key: every version the registry lists for `(ua, 1)` whose `kemPkHash` the carried
-root rebuilds, at least one, the others shown as outside the key; controller call 70), a read keyed by the
+root rebuilds, at least one, the others shown as outside the key; controller call 70). The registered pairs reach the
+call as `kemRecords`, named `(version, kemPkHash)` fields: `ua-rs` is I/O-free
+([CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)), so the SDK reads them before the call, for the named
+`ua`, at one final block (Codex L3L4 A-8), a read keyed by the
 watched UA (the key's `ua`, on a third party's device not the reader's own, so the nodes read learn that this device
 watches that UA, which the import shows before it reads; review P-2) under ARCH-POS-0015's decryption-read rule, as
 ZAP-0053's issuance check. A shared or full handle reads the watched UA's `paymentKemVersions` again at each scan, so
@@ -232,8 +248,14 @@ limit). **Wire form:** `tier` (`u8`,
 (32 B, ZAP-0054's root) and for scope 1 `version` (`u64`) and `paymentKemSeed` (96 B, ZAP-0054's per-version seed); then
 `dedications`: a count (`u16`; at most 1,024 entries, enforced by `ua-rs` at export and at import, `Argument`
 above it, before any parse; the SDK's confirm call takes at most the same number; controller call 82, review R4-U-1)
-and per entry `chainUid` (32 B), `token` (20 B) and `version` (`u64`), 60 B; its length is fixed by `scope` and the count, checked before any parse; a
-scope-1 entry naming another version is refused (`Argument`). The dedication point and the earlier versions stay in
+and per entry `chainUid` (32 B), `token` (20 B) and `version` (`u64`), 60 B; then `check` (32 B), `SHA-256("SCAAS-ZAP-VIEWKEY-V1" ‖ every
+byte before it)`; the length is fixed by `scope` and the count, checked before any parse; a
+scope-1 entry naming another version is refused (`Argument`). **Why `check`** (Codex L3L4 D-1, E-1): the registry
+check binds the KEM branch only, and nothing public binds `seed` or `key` to it, so bytes damaged in those fields
+beside an intact KEM branch would import and issue addresses the spend wallet cannot rebuild, the notes paid to them
+lost. `check` refuses damaged bytes and a field changed by someone who cannot read them. It authenticates no sender:
+the bytes are a secret, whoever can recompute `check` holds the key, and what a key's holder can do with requests is
+ZAP-0075's stated limit (review F-4). The dedication point and the earlier versions stay in
 the exporting wallet's sealed store as display data (ZAP-0078), never in the bytes: no check reads them and an importer
 could not verify them (controller call 75, review R3-U-1); the importing device shows that the key may miss a
 dedicated token's earlier deliveries and that the earlier versions' keys come from the exporter. **Custody:** the bytes are a secret, carried to the device by the
@@ -396,7 +418,7 @@ UA's request, both payees and both amounts shown, Codex L3L4 A-7), the proving-k
 the wire forms' length checks, `zetherPoolLinkRead`'s copy check (a nonzero payout without the copy returned
 `absent`, a genuine zero payout with it returned as 0; Codex T-9) and its epoch check (in `no_oracle.rs`'s form: a link and a
 credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control), the tree
-calls against ZAP-0079's rows; the view keys (ZAP-0087): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, `view_key_fields_by_tier` (ZAP-0028's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and ZAP-0053's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), one for another token refused for this token's pool; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, ZAP-0077; review R2-X-2);
+calls against ZAP-0079's rows; the view keys (ZAP-0087): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, an export with one byte changed in `seed`, in `key` and in a dedication entry, its KEM branch intact, refused by `check` beside the genuine one imported (Codex L3L4 D-1, E-1), an import whose named `ua`, token or tier differs from the bytes' refused, and one given no `kemRecords` pair refused (A-8), `view_key_fields_by_tier` (ZAP-0028's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and ZAP-0053's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), one for another token refused for this token's pool; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, ZAP-0077; review R2-X-2);
 published requests (owner 2026-12-02): the issuance check before signing a `UAPaymentRequestRecord` (a request whose
 `a_k` comes from another seed refused, the own one signed), a published request for token A refused when paying token
 B, a stored `kemPk` that does not match its `kemPkHash` refused (the matching record paid); the role-3 custody
