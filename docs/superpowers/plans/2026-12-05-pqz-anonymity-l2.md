@@ -3,30 +3,25 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Superseded in part (owner 2026-12-07, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day).**
-> This plan predates the Merkle hash op (op 13), the lazy frontier writes and the packed wire form. The contract spec's
-> [PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007) (op 13's `APPEND` and `PATH`, one frontier entry
-> per insert, `PoolMerkleHashFailed()`, the replayed op answers in forge),
-> [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027) (the packed output fields),
-> [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037) (the exclusion by `PATH`, the frontier repair)
-> and the open items of its §10.1 supersede these parts, which stay stale until the plan's own fix round: the tree
-> and the forge stand-in (Task 5's Solidity-only `PqzPoolTree.insert`; controller call 4's stand-in, which has no
-> Merkle-hash answer); the association writes and the exclusion (Task 18's `assocInsertFrontier`, `assocWriteNode` /
-> `nodeAt`, `assocExclude`); the payout and link fixtures (Tasks 14 to 17: the `out` and link fields' widths and
-> length tests); the gas pins (Task 26: "the frontier's 64 slots" and the first-insert rows). Also moved (review of
-> 2026-12-08, D-3): Task 9's `entries` stage records each scripted entry's op 13 calls with full input, native status,
-> returned length and bytes, and the stand-in answers op 13 from both sources of the overview's
-> [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119) (`<set>/merkle-op.json`, `entries.json`), an input in
-> neither failing the test; Tasks 14 to 17 check, at the four views that take a packed field, its errors and the
-> successful view's bytes against the independent builder (the contract spec's
-> [PQP-0061](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061), with PQP-0027's decoder); Task 26's stand-in returns the op's answer and
-> charges the selected mode and matrix price once, with no length surcharge and no fixture-lookup overhead in a pin
-> (the verify spec's [PQP-0054](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)); Task 28 drives `APPEND` and
-> `PATH` through the real token and plugin, each root compared with one rebuilt from the leaves; the artefacts table
-> below gains op 13, its four prices and `merkle-op.json`. Revise a task's
-> acceptance criteria from those rules before executing it; where the plan and the spec differ, the spec wins.
-> The [Merkle hash plan](2026-12-08-pqz-merkle-hash.md) builds op 13, `merkle-op.json` and the link's packed L0 rows; it takes none
-> of these tasks, which stay here for this plan's fix round (its section "What this plan takes of the L2 plan").
+> **Revision 2026-12-12, the fix round for the owner's Change of 2026-12-07**
+> ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)). The parts written before the Merkle hash op (op 13), the lazy
+> frontier writes and the packed wire form now follow the specs as they stand
+> ([PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007), [PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027), [PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037),
+> [PQP-0061](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061) and §10.1 of the contract spec; [PQP-0054](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054);
+> [PQP-0119](../specs/2026-11-30-pqz-anonymity.md#PQP-0119)), and the "Superseded in part" banner is gone. Changed: Task 5 (the note tree on both
+> paths: the lazy insert, one frontier entry per insert, the token's checks in order, `PoolMerkleHashFailed()`, the
+> differential; it now creates the stand-in); controller call 4 (op 13 replayed from both sources, an input in
+> neither failing the test, the fixed charge); controller call 5 and Task 9 (the `entries` stage records each
+> scripted entry's op 13 calls); Part C's header and Task 11 (tree writes in forge, the path a token takes); Tasks 14
+> to 17 (the packed `out` and link fields, their length and canonical tests, the four views that take a packed
+> field); Task 18 (the association tree by `APPEND` and `PATH`, the exclusion by `PATH`, the frontier repair; the
+> names `assocInsertFrontier`, `assocWriteNode` and `assocExclude` are gone, and `nodeAt` stays only as PQP-0009's
+> read rule); Task 26 (the first-insert rows, the stand-in's charge, the bounds file by name); Task 28 (`APPEND` and
+> `PATH` through the real token and plugin); Review Focus 2 and 8, the File Structure, the artefacts table, Task 0's
+> checks, the appendix rows. No task number moved. Two questions the specs and the built artefacts leave open are
+> at the end ("Open questions of the fix round"); the tasks they stop name them. The
+> [Merkle hash plan](2026-12-08-pqz-merkle-hash.md) built op 13, `merkle-op.json`, the link's packed L0 rows and the
+> bounds harness (branch `pqz-anonymity-build`, UNAUDITED); it takes none of this plan's tasks.
 
 > **Op numbers (owner 2026-12-08, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day).** The
 > Merkle hash op is op 13 and the pool self-test op 15 (it was op 13; the Merkle hash was specified as op 15). The tasks below use these numbers.
@@ -66,7 +61,8 @@ here: a task cites a rule by its id and restates only the values a test asserts.
 **Status:** PLAN, not started (2026-12-05; revised 2026-12-06 after the Fable review of the two pool L2 plans, areas
 A and X, and the owner's ruling on the registry size; re-review 2026-12-09, adjudicated rows A-1 … A-11 and F-1 … F-5
 applied under ARCH-POS-0037: 11 confirmed, 3 wording, none rejected; controller call 16; Codex pass C, rows C-1 …
-C-14: 9 confirmed, 5 wording, none rejected). The spec is SPECIFIED.
+C-14: 9 confirmed, 5 wording, none rejected; fix round 2026-12-12 for the Change of 2026-12-07, the note above, not
+yet reviewed). The spec is SPECIFIED.
 Part S (Tasks 2, 3, 25, S-end) is built and merged into `dev` (PR #74, `12c1797a8`); nothing else of L2 is built. Every relation,
 hash,
 statement and contract this plan builds is **UNAUDITED**; the pool release is an audit unit
@@ -153,9 +149,12 @@ pattern); the service's own build is its own round.
 | the priced rows and `poolSelftestGas` in `chain/engine-pqz.json` (T30; PQP-0053) | the price per `(op, id, stmtLen)` | Tasks 6, 26, 28 |
 | `pqz-core/nethermind/pool_ceilings.py`, `pool-ceilings.json` (T29) | the per-shape ceilings per key (`n2560-kmax16384`: bytes and kind only; a shape with a missing input is unresolved) | Tasks 0, 26 |
 | `pqz-ffi`'s pool prove (T16, `pool::prove`, a typed witness) for ops 8–12 and 14, through Task 9's `entries` stage; `pqz_prove` for op 1 only (its `pqz_ffi::prove` refuses ops 8–15) | real proofs for the e2e | Task 28 |
-| op 13 `OP_POOL_MERKLE_HASH`, `APPEND` and `PATH` (the Merkle hash plan; PQP-0054; built by the Merkle hash plan's Tasks 1–11, UNAUDITED) | 128 / 64 / 2,048 bytes of nodes on success, the 32-byte zero word on a refusal | Tasks 5, 11–18 (stand-in), Task 28 (real) |
-| `vectors/pqz-pool/<set>/merkle-op.json` (the Merkle hash plan; PQP-0119's op 13 row, source 1) | op 13's fixture-independent rows per set and matrix: sequences, boundaries, synthetic tree scenarios, refusals, each with full input, status, returned length and bytes | Tasks 5, 11–18, 26 (the stand-in's replay, beside `entries.json`'s op 13 calls written by Task 9) |
-| the four op 13 prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas` in `chain/engine-pqz.json` (the Merkle hash plan's Task 13, which is the L0 / L1 plan's T30 Step 2; PQP-0051, PQP-0054) | one fixed price per mode and `hashMatrix`, part of the complete pool schedule | Tasks 26, 28 |
+| op 13 `OP_POOL_MERKLE_HASH`, `APPEND` and `PATH` (the Merkle hash plan's Tasks 1–3; PQP-0054; built, UNAUDITED) | hashes only, no state: `APPEND` returns the root and the node at the lowest zero bit of the index (128 bytes, 64 at `2^32 − 1`), `PATH` the 32 nodes of one leaf's path (2,048 bytes); a refusal is the 32-byte zero word, a success of the call | Tasks 5, 11–18 (stand-in), Task 28 (real) |
+| `vectors/pqz-pool/<set>/merkle-op.json` (the Merkle hash plan's Task 4, stage `merkle`; PQP-0119's op 13 row, source 1) | op 13's fixture-independent answers per set and matrix, each row with its full input, status, returned length and bytes: `rows` by class (`append-seq`, the first 1,000 inserts; `append-carry` across `2^20`; `append-terminal`, the last three indices; `append-31`; `path-sample` and `path-terminal`; `scenario`; `control`, `bound`, `refusal`) and `scenarios`, the synthetic trees of PQP-0007 and PQP-0037 (`stored-deposits-ascending`, `stored-deposits-descending`, `stored-exclusion`, `frontier-exclusion-h0`, `-h16`, `-h31`, `frontier-exclusions-consecutive`, `frontier-exclusion-capacity`), each with its leaves, its calls by row name and its final root, replayable from the file alone | Task 5 (the `APPEND` rows, the stand-in's loader), Task 18 (the scenarios), Task 26 (the charge's controls); read only |
+| `pqz-ffi`'s precompile entry for op 13 (the Merkle hash plan's Task 3: usable with no edit to a file compiled without `test-hooks`) | the native answer with its status and the count of bytes written | Task 9 (the `entries` stage records each scripted entry's op 13 calls through it: PQP-0119's source 2) |
+| the link's packed rows in L0's files (the Merkle hash plan's Task 6; PQP-0027, PQP-0029) | `linkHash = keccak256(abi.encode(PqzPoolLink))` over the stored-form `u` and `v`, op 14's `ctx`, statements, proofs and proof hashes made anew; `notes.json` keeps the link expanded (`be8`) | Tasks 8 (`ctx` rows), 16 |
+| the four op 13 prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas` in `chain/engine-pqz.json` (the Merkle hash plan's Task 13, which is the L0 / L1 plan's T30 Step 2; PQP-0051, PQP-0054) | one fixed price per mode and `hashMatrix`, with no length term, part of the complete pool schedule | Tasks 0 (present), 26 (the stand-in's charge), 28 |
+| `pqz-core/nethermind/pool-evm-bounds/` (the Merkle hash plan's Task 12, built: `bounds.py`, its forge harness, the generated `bounds.json`) | PQP-0053's conservative EVM-side bounds before L2, regular gas, at `n2048-kmax1024` and `n2304-kmax4096`: `append`, `pathStored`, `exclusion1`, `exclusion2`, `codec1`, `codec2`, `hashMds`, `hashP2`; `pool_ceilings.py` reads them; L2's measurement replaces them | Task 26 (Step 4b; fix-round question 2) |
 
 A row L2 needs and L0 does not hold is requested from its generator (PQP-0119: no generator recomputes a row another
 owns; a reproducer alone is a defect). No vector, `PqzSet.sol` or generated library is hand-edited.
@@ -269,8 +268,8 @@ checks over the whole.
 1. **A creation whose gas limit chooses "pool off".** A `DEFAULT` creation with the op 15 call starved must revert
    `ProbeGasLow`, never land with `poolOn() = false`: Task 6's sweep over every gas limit, direct and relayed.
 2. **Step 2s landing out of order under `poolAssocStep() = 2`, with an exclusion in between** (two adjacent deposits,
-   the second completed first; the first excluded before its step 2): Task 18's `nodeAt` tests against a full
-   recompute.
+   the second completed first; the first excluded before its step 2): Task 18's stored-node tests, on the op path and
+   on the Solidity path, each root against a rebuild from the leaves and the two paths' slots against each other.
 3. **A digest lane `≥ q` anywhere a digest enters** (every struct field, each member of `path`, `vMemo`'s lanes 2–7
    under `CREATOR`): Task 8's per-field table test, re-run per entry in Tasks 10 … 19.
 4. **A deferred fee whose recipient is refused, or whose registry is down or gas-starved, at the payment** (the link,
@@ -282,6 +281,12 @@ checks over the whole.
    address. Tests: Task U3 (`wrapper_missing_refused`, `lowered_cap_other_address`), Task U1 (the cap property).
 7. **A send before a refusal.** The sender simulates every creation, then sends, the `0x0142` creation included; a
    revert or a read failure sends nothing. Tests: Task U4 (`revert_refused_zero_sends`).
+8. **An op 13 answer, or a caller's digest, relied on beyond what the token checked** (PQP-0007, PQP-0037; the op
+   checks form only). A frontier entry at a zero bit of the next index read; a sibling taken from `path` where the
+   token stores the nodes; the two-call exclusion's first root not compared with the stored one, or its second call
+   given other siblings than the first; a returned length accepted that is not the call position's; a fallback from
+   the op to the Solidity hash inside a call; in forge, a stand-in miss that passes as `PoolMerkleHashFailed()`.
+   Tests: Tasks 5 and 18.
 
 ## File Structure
 
@@ -294,7 +299,7 @@ checks over the whole.
 | `script/modules/entries.json`, the generated `<Kind>.sol` and `<Kind>Modules.sol`, `script/modules/face_abi.json` | one row per pool entry and view per kind, with its group; regenerated, never edited | 1, 6 … 22 |
 | `P/PqzPoolHashMds.sol`, `P/PqzPoolHashP2.sol` | linked libraries, one ABI: `compress`, `sponge`, `tcompress` over the generated `permute` | 4 |
 | `P/PqzPoolStore.sol` | the namespace `scaas.pqz.pool`: the storage struct and its slot | 5 |
-| `P/PqzPoolTree.sol` | internal: the note tree, the association tree, the root rings | 5, 18 |
+| `P/PqzPoolTree.sol` | internal: the note tree and the association tree, each on both paths with one storage (op 13 on a `PRECOMPILE` token, the hash library otherwise), the exclusion's tree part and the frontier repair, the root rings | 5, 18 |
 | `P/PqzPoolInitLib.sol` | linked: PQP-0002's checks and resolution, PQP-0003's constants, the sink check | 6, 7 |
 | `P/PqzPoolStmtLib.sol` | linked: the statement builders and the statement views | 9 … 17 |
 | `P/PqzPoolDepositLib.sol` | linked: step 1's pool effects, step 2, the public deposit, the delivery record | 10, 11, 12 |
@@ -309,8 +314,10 @@ checks over the whole.
 | `src/ua/UARegistry*.sol`, `IUARegistry.sol` | the payment KEM record space, the published payment requests, `paymentKems` at registration | 25 |
 | `scaas-node/src/{typed,guard,abi,indexer}.rs` | the rows the node's equality tests read, in the commit that moves the JSON | 2, 3, 10 … 22, 25 |
 | `test/pqz/helpers/{PqzMock,PqzFixture}.sol`, `test/as/confidential/PqzRegFixture.sol`, `test/gas/SdkGasDeploy.sol` | the existing suites' op-15 answer: pool off unless a test asks | 6 |
-| `T/PqzPoolFixture.sol`, `T/PqzPoolPrecompile.sol`, `T/PqzPoolEntriesFixture.t.sol`, `T/*.t.sol` | the fixture, the priced stand-in, the writer of `entries-fixture.json`, one test file per task | 4 … 24 |
-| `smartcontracts/vectors/pqz-pool/<set>/{entries-fixture,entries}.json` | the entry-bound rows (controller call 5) | 9 |
+| `T/PqzPoolFixture.sol`, `T/PqzPoolPrecompile.sol`, `T/PqzPoolEntriesFixture.t.sol`, `T/*.t.sol` | the fixture, the priced stand-in (op 13's replay from Task 5, op 15 from Task 6, the proof ops from Task 9), the writer of `entries-fixture.json`, one test file per task (Tasks 5 and 18: a second one for the tree harness's long runs) | 4 … 24 |
+| `smartcontracts/vectors/pqz-pool/<set>/{entries-fixture,entries}.json` | the entry-bound rows (controller call 5), the op 13 calls of each scripted entry among them | 9 |
+| `smartcontracts/vectors/pqz-pool/<set>/merkle-op.json` | read only: the stand-in's source 1 and the tree harness's scenarios | 5, 18, 26 |
+| `pqz-core/nethermind/pool-evm-bounds/bounds.json`, `pqz-core/nethermind/pool-ceilings.json` | L2's measured EVM side in place of the bounds; the ceilings regenerated | 26 |
 | `test/v2/layout/namespaces.json`, `test/v2/LinkClosure.t.sol`, `test/vectors/selector_audit/<Contract>.json` | the pins | 5, 22, 27 |
 | `smartcontracts/vectors/factory/create_config.json`, `smartcontracts/vectors/typed/typed_ops.json` | regenerated rows | 2, 3, 22 |
 | `smartcontracts/evm/script/DeployBase.sol`, `script/pqz/e2e.py`, `pqz-core/nethermind/chain/copy.sh` | the sink key, the libraries, the e2e | 27, 28 |
@@ -336,12 +343,20 @@ checks over the whole.
    sets (for a pool row the charge is `RowBurner`'s formula, CTR-PQZ-0011: the row's price `+ 3 · ⌈len(input) / 32⌉`,
    less the call's own base as `PqzStateGas.t.sol`'s `RowBurner` subtracts it, as the precompile charges
    `RowGas(input) + 3 · ⌈len / 32⌉`); ops 8–12 and 14 answer `…01` only for an input whose `keccak256` is in its
-   accept set, which the fixture
-   fills from `entries.json`, and `…00` otherwise. Op 13 answers the replayed row's status and bytes and burns its
-   mode-and-matrix price once, with no length term (PQP-0054); a replayed row whose mode or matrix byte selects no
-   price takes the miss charge `MinGas + 3 · ⌈len / 32⌉`, and no pin reads it. So a token whose statement differs from the row by one byte is
-   refused in forge. Real verification is Task 28's e2e. The public-wraps plan's priced stand-in is this file:
-   whichever branch lands first writes it, the other reuses it.
+   accept set, which the fixture fills from `entries.json`, and `…00` otherwise. So a token whose statement differs
+   from the row by one byte is refused in forge. **Op 13 is replayed, never recomputed** (PQP-0007, PQP-0119: a
+   Solidity recomputation would compare the hash library with itself). The stand-in matches a call's whole input
+   against a row of either source, `<set>/merkle-op.json` (the fixture-independent rows; Task 5 writes the loader)
+   and the op 13 calls `entries.json` records for each scripted entry (Task 9), and returns that row's status and
+   bytes: 32 bytes for a refusal, 64, 128 or 2,048 for a result. **An input found in neither source fails the test**,
+   and no expected revert hides it: a miss is never what the token reports as `PoolMerkleHashFailed()` (Task 5's
+   `test_standIn_miss_failsTheTest`). A negative is what the test configures, for one call position at a time: a
+   failed call, the 32-byte zero word, or a result of another length in place of the replayed answer. The charge: the
+   price the input's first three bytes select (mode and matrix, Task 0's schedule), once, with no length term, a
+   refused input included (PQP-0054); an input whose mode or matrix byte selects no price takes the miss charge
+   `MinGas + 3 · ⌈len / 32⌉`, and no pin reads it; a pin is taken with no fixture-lookup overhead (Task 26). Real
+   verification, and the real op, are Task 28's e2e. The public-wraps plan's priced stand-in is this file: whichever
+   branch lands first writes it, the other reuses it.
 5. **Entry-bound rows are made in two steps** (review X-6; the method the Zether L2 plan uses, its controller call 6;
    answer 10 in this form). A statement reads more state than a tree: the registry keys and versions of the
    depositor, the recipient and the auditor, the auditor epoch, deposit records, the depositor's op-1 account. L0
@@ -352,7 +367,12 @@ checks over the whole.
    entries` (the stage is written in Task 9, under the `test-hooks` rule) reads it and writes `entries.json`: an ordered
    script of calls per token (deposits first), each row with
    its named arguments, the statement, the proof (fixed seed under `test-hooks`, `"zeroKnowledge": false`,
-   `"ctxSource": "call"`), and the leaf and root the call must leave. The forge entry tests replay the script through
+   `"ctxSource": "call"`), the leaf and root the call must leave, **and every op 13 call the entry makes on a
+   `PRECOMPILE` fixture token, in call order, each with its full input, the native status, the returned length and
+   the bytes** (PQP-0119's source 2: the note leaf is the row's `cm`, the association leaf `H_5(H_6(π; n))` takes the
+   fixture token's `π`; review of 2026-12-08, D-3). The script therefore also holds the entries that write a tree and
+   carry no proof (the public deposit, the exclusion, each with its named arguments and no statement), and an
+   `OFFCHAIN` fixture token's rows hold no op 13 call: it makes none. The forge entry tests replay the script through
    the token's entries and first assert their own token address and digests equal the row's. No L0 row is replaced;
    L0's `stmts.json` and `proofs/` stay L0's own KATs. Proof-carrying rows: every variant at `n2304-kmax4096` under
    `mds`; one variant per op at the two other pool sets and under `p2` (the selection of the L0 / L1 plan's
@@ -1146,14 +1166,17 @@ refused) and its deploy-set text (a label fixes both flags); the Falcon spec's s
 No code. **Files:** Create `runs/2026-12-05-pqz-pool-l2-entry.txt`.
 
 - [ ] **Step 1:** `git merge-base --is-ancestor core-l0-spec dev`; Part S's merge commit in `dev`; the L0 and L1
-  merge commits in `dev` and their review ledgers closed with no P0 – P2 open; write each SHA; this plan carries no
-  "Superseded in part" banner; else stop.
+  merge commits in `dev` (op 13, `merkle-op.json` and the bounds harness among them: the Merkle hash plan's Tasks 1
+  to 12) and their review ledgers closed with no P0 – P2 open; write each SHA; this plan carries no
+  "Superseded in part" banner, and each question of "Open questions of the fix round" has its answer or names, in
+  the run file, the task that stops on it; else stop.
 - [ ] **Step 2:** `python3 -I pqz-core/params/sets/gen_pool_hash.py --check && python3 -I
   pqz-core/params/sets/gen_set.py --all --check`; `PqzSet.POOL_SELFTEST` non-zero and `HAS_POOL` true at the three
   pool sets, zero and false at `n2816-kmax65536`; `PqzSet.POOL_MERGED_WITHDRAW` present, true at `n2304-kmax4096` and
   `n2048-kmax1024` and false at the other two (or as the calibration's record moved it), absent from
   `id-digests.json`'s preimages and from the Rust and C# outputs (the addition of Prerequisites).
-- [ ] **Step 3:** the calibration's record (L0 / L1 plan Task 30) present; `python3 -I
+- [ ] **Step 3:** the calibration's record (L0 / L1 plan Task 30) present, the four op 13 prices among the schedule's
+  fields (the complete pool row set, PQP-0051, PQP-0054); `python3 -I
   pqz-core/nethermind/pool_ceilings.py --check` green, or the owner's written decision for each price above its
   ceiling; no shape is `unresolved` at `n2304-kmax4096` and `n2048-kmax1024`, or the owner's written decision per
   row; each set's `POOL_MERGED_WITHDRAW` written into the run file beside the price that decided it.
@@ -1236,39 +1259,105 @@ Closes: PQP-0008 (the digest, its packing, the nullifier key); the Solidity side
 
 ### Task 5: The namespace, the pool constant and the note tree
 
-**Files:** Create `P/PqzPoolStore.sol`, `P/PqzPoolTree.sol`; Modify `test/v2/layout/namespaces.json`,
-`test/v2/Layout.t.sol`; Test `T/PqzPoolTree.t.sol` (a harness contract over the store).
+**Files:** Create `P/PqzPoolStore.sol`, `P/PqzPoolTree.sol`, `T/PqzPoolPrecompile.sol` (the stand-in of controller
+call 4 with op 13's replay only: Task 6 adds op 15 to it, Task 9 the proof ops); Modify
+`test/v2/layout/namespaces.json`, `test/v2/Layout.t.sol`; Test `T/PqzPoolTree.t.sol` (a harness contract over the
+store: it takes the leaf as an argument and is told the matrix and the path, op or Solidity; a token's own choice of
+path is Task 11's test), `T/PqzPoolTreeDiff.t.sol` (the differential).
 
 **Interfaces:**
-- Consumes: Task 4; `hash-*.json` (roots after 0–5 inserts, the empty root, the index bounds); `derive.json` (`π`).
+- Consumes: Task 4; `hash-*.json` (roots after 0–5 inserts, the empty root, the index bounds); `derive.json` (`π`);
+  `merkle-op.json`'s `APPEND` rows per matrix (`append-seq`, `append-carry`, `append-terminal`, `append-31`), each
+  with its full input, status, returned length and bytes; op 13's input and answer rule (PQP-0054).
 - Produces: `PqzPoolStore.layout() → Layout storage` at `keccak256(abi.encode(uint256(keccak256("scaas.pqz.pool"))
-  − 1)) & ~bytes32(uint256(0xff))`, holding PQP-0009's records with the field widths the table gives;
-  `PqzPoolTree.insert(Layout, PqzPoolDigest leaf) → uint32 index` (pushes the root), `reserve(Layout)`,
-  `requireFree(Layout)` (`TreeFull()`), `isKnownRoot(Layout, PqzPoolDigest) → bool`, `root(Layout)`;
-  `poolDom(bytes32 chainUid, address token) → uint256[6]` (PQP-0006).
+  − 1)) & ~bytes32(uint256(0xff))`, holding PQP-0009's records with the field widths the table gives; the tree
+  library's insert, reservation, capacity check (`TreeFull()`), known-root test and root over that layout, with the
+  properties below and no signature fixed here; `poolDom(bytes32 chainUid, address token) → uint256[6]` (PQP-0006);
+  error `PoolMerkleHashFailed()`; the stand-in's op 13 replay.
 
-- [ ] **Step 1: Write the failing tests:** `test_namespaceSlotIsPinned`; `test_layoutIsPinned` (the JSON row);
-  `test_emptyRoot_isZ32_andInRing`; `test_rootsAfterInserts_0to5` (the rows); `test_everyLeafStored`;
+**Required properties** ([PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007)), each with its test in
+Step 1:
+
+1. **Lazy: one frontier entry per insert.** An insert at `n = nextIndex` reads `frontier[i]` at every set bit `i` of
+   `n` and no other frontier entry, computes 32 compressions and writes one frontier entry, `frontier[t]` at the
+   lowest zero bit `t` of `n` (two slots; none at `n = 2^32 − 1`), then the root into the ring, the leaf and the
+   counters. An entry at a zero bit of `nextIndex` is unwritten or stale: nothing reads it, on either path.
+2. **Two paths, one storage.** The 32 hashes come from op 13's `APPEND` mode or from Task 4's library. Which one is
+   fixed for the tree's life (on a token by `pqzVerifyMode`: Task 11) and never changes inside a call: no fallback
+   from the op to the library, so a sender's gas chooses nothing. Both leave byte-identical storage: every frontier
+   slot, the root ring, the leaf, the counters.
+3. **The checks on the op path, in this order:** `TreeFull()` before the call; every lane of the leaf `< q`
+   (`PoolNotCanonical()`) before it is sent; the index and every node of the input read from the tree's own storage,
+   never from an argument; the call succeeds and returns exactly 128 bytes, 64 at `n = 2^32 − 1`, else
+   `PoolMerkleHashFailed()` (the op's 32-byte refusal and a call that ran out of gas alike); the returned root and
+   node stored as returned.
+4. **One insert for every frontier tree.** The insert takes the tree's frontier, ring and counters, so Task 18 uses
+   it unchanged for the association tree where `poolAssocStep() = 1`; no second insert is written.
+5. **Capacity, ring, empty root:** `nextIndex + reservedLeaves < 2^32` or `TreeFull()`; the last `min(rootCount, 30)`
+   roots known; `z_0 … z_32` code constants per set and matrix, `z_32` in the ring from creation.
+6. **The stand-in's op 13** (controller call 4): a whole-input match against a loaded row, that row's status and
+   bytes back; a miss fails the test and is not `PoolMerkleHashFailed()`; a configured negative replaces one call's
+   answer, by position, and leaves every other call replayed.
+
+- [ ] **Step 1: Write the failing tests.** As before the Change: `test_namespaceSlotIsPinned`; `test_layoutIsPinned`
+  (the JSON row); `test_emptyRoot_isZ32_andInRing`; `test_rootsAfterInserts_0to5` (the rows); `test_everyLeafStored`;
   `test_ring_keepsLast30` (the 31st insert makes the first root unknown; `min(rootCount, 30)`);
   `test_insertAtTwoPow32_reverts` and `test_lastIndexAccepted` (`nextIndex` set by `vm.store`: `2^32 − 1` inserts,
   `2^32` `TreeFull()`); `test_reserved_countsAgainstCapacity` (`nextIndex + reservedLeaves = 2^32` refuses);
-  `test_poolDom_rows` (two chains, two tokens).
+  `test_poolDom_rows` (two chains, two tokens). **The lazy rule, on both paths:** `test_lazy_writesOneFrontierEntry`
+  (the recorded storage writes of each insert over a run of indices, and at `2^31 − 1` and `2^32 − 1` by `vm.store`:
+  exactly the two slots of `frontier[t]`, none at the last index, beside the root, the leaf and the counters);
+  `test_lazy_readsOnlySetBits` (the recorded reads hold no frontier slot at a zero bit; and with a non-zero digest
+  stored by `vm.store` at every zero-bit entry the root is the control's). **The op path:**
+  `test_opInput_isHeaderLeafAndSetBitNodes` (`vm.expectCall` with the row's exact input: the nodes are the stored
+  ones); `test_treeFull_beforeCall` (at `2^32`: `TreeFull()`, `vm.expectCall` count 0 on the precompile);
+  `test_leafNotCanonical_noCall` (one lane equal to `q`, one row per lane: `PoolNotCanonical()`, count 0);
+  `test_returnedRootAndNode_storedAsReturned`; `test_opPath_neverFallsBack` (no call into the hash library on the op
+  path, with the op's call succeeding, refusing and failing) and `test_solidityPath_makesNoOp13Call`;
+  **`test_merkleHashFailed_append`** and **`test_merkleHashFailed_appendTerminal`** (PQP-0007's negatives at the
+  two `APPEND` positions, 128 bytes expected and 64: a failed call, a successful 32-byte zero word, a successful
+  result of another length, the other position's valid length among them, each substituted alone beside the
+  successful insert as its control; each reverts `PoolMerkleHashFailed()` with every slot of the tree unchanged).
+  **The differential** (`T/PqzPoolTreeDiff.t.sol`, both matrices): `test_diff_first1000`, `test_diff_carry2pow20`,
+  `test_diff_lastThree`: the Solidity path and the op path (the native answers replayed from `merkle-op.json`) run
+  the same inserts from the same start, the carry's and the last indices' start state written by `vm.store` from
+  the rows' own inputs, and after each insert every slot is compared: each frontier entry, the ring, the leaf, the
+  counters; the Solidity path's root also equals the row's returned root. Where one test function cannot hold the
+  1,000 inserts under `foundry.toml`'s `gas_limit`, the run is cut into consecutive index ranges, each starting from
+  the state the last one left, and no index is dropped; the cut is written into the task's run file. **The
+  stand-in:** `test_standIn_wholeInputMatch` (a row's input with its last byte changed is a miss);
+  `test_standIn_miss_failsTheTest` (a tree write whose input is in neither source, inside a test that expects
+  `PoolMerkleHashFailed()`: the test is reported failed, and the same test with the row loaded is its control);
+  `test_standIn_configuredNegative_onePosition`.
 - [ ] **Step 2: Run**; expected red: no such library.
 - [ ] **Step 3: Implement.** The empty subtrees `z_0 … z_32` are code constants per set and matrix, checked against
-  the hash rows by `test_emptyRoot_isZ32_andInRing`.
-- [ ] **Step 4: Run** its own tests (the layout test among them), G-size.
+  the hash rows by `test_emptyRoot_isZ32_andInRing`. If forge cannot make a miss fail a test that expects a revert
+  (property 6), stop: it goes to the open questions ("Execution notes"), and no weaker stand-in is written.
+- [ ] **Step 4: Run** its own tests at the default set (the layout test among them), G-size; the differential at the
+  other two pool sets is the group end's G-pool.
 - [ ] **Step 5: Mutants** (`POOL_TASK=5`): `tree-ring-29` killed by `test_ring_keepsLast30`;
   `tree-full-ignores-reserved` killed by `test_reserved_countsAgainstCapacity`; `tree-full-off-by-one` killed by
   `test_lastIndexAccepted`; `tree-leaf-not-stored` killed by `test_everyLeafStored`; `dom-token-omitted` killed by
-  `test_poolDom_rows`.
-- [ ] **Step 6: Commit** `pqz-pool L2 T5: namespace scaas.pqz.pool pinned, note tree, pool constant`.
+  `test_poolDom_rows`; PQP-0007's five: `tree-node-at-other-zero-bit` (the node written at the second-lowest zero
+  bit) and `tree-eager-zero-bit-writes` (every zero-bit entry written, the insert before the Change) killed by
+  `test_lazy_writesOneFrontierEntry`; `tree-reads-zero-bit-entry` killed by `test_lazy_readsOnlySetBits`;
+  `tree-append-length-unchecked` killed by `test_merkleHashFailed_append` and `tree-terminal-length-any-valid` (64
+  or 128 bytes accepted at either position) killed by `test_merkleHashFailed_appendTerminal`;
+  `tree-leaf-canonical-dropped` killed by `test_leafNotCanonical_noCall`; `tree-full-after-call` killed by
+  `test_treeFull_beforeCall`; and `tree-op-falls-back-to-library` killed by `test_opPath_neverFallsBack`;
+  `tree-node-from-argument` (a frontier node of the op's input taken from the caller) killed by
+  `test_opInput_isHeaderLeafAndSetBitNodes`; `standin-prefix-match` killed by `test_standIn_wholeInputMatch`;
+  `standin-miss-answers-refusal` (a miss answered with the zero word) killed by `test_standIn_miss_failsTheTest`.
+- [ ] **Step 6: Commit** `pqz-pool L2 T5: namespace scaas.pqz.pool pinned, note tree on both paths, pool constant`.
 
-Closes: PQP-0004 (namespace, layout pin), PQP-0006, PQP-0007, PQP-0009 (the records' layout).
+Closes: PQP-0004 (namespace, layout pin), PQP-0006, PQP-0007 (the note tree, `APPEND`; its `PATH` uses are Task
+18's), PQP-0009 (the records' layout), PQP-0119 (op 13's source 1 in forge).
 
 ### Task 6: Creation: the mode, the checks, eligibility, the probe
 
-**Files:** Create `P/PqzPoolInitLib.sol`, `P/PqzPoolLayer.sol`, `P/IPqzPool.sol`, `T/PqzPoolPrecompile.sol`,
-`T/PqzPoolFixture.sol`; Modify `src/pqz/PqzStateLib.sol` (`init` calls the pool's resolution after the token's own
+**Files:** Create `P/PqzPoolInitLib.sol`, `P/PqzPoolLayer.sol`, `P/IPqzPool.sol`,
+`T/PqzPoolFixture.sol`; Modify `T/PqzPoolPrecompile.sol` (Task 5's stand-in gains op 15),
+`src/pqz/PqzStateLib.sol` (`init` calls the pool's resolution after the token's own
 self-test), the four cores (inherit `PqzPoolLayer`), `script/modules/entries.json` (rows `poolOn`, `poolConfig` for
 the four kinds, group `O`: the first pool rows, so **this task adds module O**, controller call 9; faces and modules
 regenerated, the four new `NormalPqzTokenO`, `WrappedPqzTokenO`, `NormalPqzRegulatedTokenO`,
@@ -1506,6 +1595,30 @@ check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test
   `header`; a step-1 row is an op-1 statement and is checked against the token's own id, its PQZL or PQZH value id,
   PQP-0061, never `poolPsid()`);
   `entries-schema-unchecked` killed by `entries_refuses_schema_violation`.
+- [ ] **Step 3c: The op 13 calls of the scripted entries** (controller call 5; PQP-0119's source 2). Required
+  properties of the stage: for every scripted entry on a `PRECOMPILE` fixture token its row holds, in call order,
+  each op 13 call the token makes, by the table "The tree writes of each entry" of the contract spec's §10.1, with
+  the full input, the native status, the returned length and the bytes; the stage builds each input as the token
+  does, from the script's own tree state (the note leaf is the row's `cm`; the association leaf is `H_5(H_6(π; n))`
+  with the fixture token's `π`; an exclusion's `path` where `poolAssocStep() = 1` is the 32 siblings at its
+  `depositNo`), and takes the answer from `pqz-ffi`'s precompile entry (the entry `merkle-op.json`'s rows come
+  through; the Merkle hash plan's Task 3), never from a second implementation of the hash; the length is the count
+  the native boundary reports; `--check` regenerates every call from the fixture; an `OFFCHAIN` token's rows hold no
+  call. The script gains the entries that write a tree without a proof (the public deposit, the exclusion direct
+  and relayed) on the fixture tokens that take them. Red first, in the stage's tests: `entries_records_merkle_calls`
+  (per scripted entry the modes and the count of §10.1's table; step 2 of an excluded record holds the note
+  `APPEND` alone; an `OFFCHAIN` row none), `entries_merkle_calls_chain` (each call's returned root is the root its
+  row says the call leaves, and the next call's input holds the nodes this one returned),
+  `entries_assoc_leaf_takes_token_pi` (the same deposit number on two fixture tokens: two association leaves). In
+  forge: `test_fixtureRows_op13Loaded` (the fixture loads every recorded call into the stand-in beside
+  `merkle-op.json`'s rows, and a scripted step 2 lands only with its row loaded: without it the test fails by the
+  miss rule of Task 5). **What checks these rows:** the stage's `--check`, and the forge replay, where the token
+  builds the input itself and the stand-in matches it whole, so the stage and the token are the two builders of
+  every op 13 input and the stored root is compared with a rebuild from the leaves in the entry's own task. The
+  same `test-hooks` rule and the same stop hold as in Step 3b. Mutants, with their killers:
+  `entries-merkle-call-dropped` (an entry's second call not recorded) killed by `entries_records_merkle_calls`;
+  `entries-merkle-root-not-chained` (a call built from the tree before the previous call's write) killed by
+  `entries_merkle_calls_chain`; `entries-assoc-leaf-constant-pi` killed by `entries_assoc_leaf_takes_token_pi`.
 - [ ] **Step 4: Run** its own tests, G-size; op 1's verdict path and its pins (unchanged, or old → new) at the
   group end after this task.
 - [ ] **Step 5: Mutants** (`POOL_TASK=9`): `verify-answer-nonzero-accepted` killed by
@@ -1516,7 +1629,8 @@ check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test
   checked, or refused, on a `PRECOMPILE` token) killed by `test_precompileToken_nonEmptyVerdict_ignoredAsOp1Does`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T9: pool proofs by the precompile or the verdict (PQP-0060, PQP-0061)`.
 
-Closes: PQP-0060; PQP-0061 (the verdict's id and hashes; no verifier fee on pool entries but step 1).
+Closes: PQP-0060; PQP-0061 (the verdict's id and hashes; no verifier fee on pool entries but step 1); PQP-0119 (op
+13's source 2, the stage's side).
 
 ---
 
@@ -1541,6 +1655,16 @@ lists: the `selector_audit/<Contract>.json` row of each entry it adds, with the 
 library over its line stops the task**; for a face or an O module the numbers go to the owner and no other lever is
 tried (controller call 9). "Red" in a Step 2 below is always the named compile error: the task's entry
 is not a member of `IPqzPool`.
+
+**Tree writes in forge** (controller call 4; PQP-0007, PQP-0119). A `PRECOMPILE` token computes every tree write by
+op 13, and the stand-in answers only an input it finds in `merkle-op.json` or among the calls `entries.json`
+records. So a test that lands a tree write on a `PRECOMPILE` token follows the script of controller call 5, whose
+rows hold that write's calls; a test whose state the script does not hold (a fuzzed order, a tree driven to a far
+index, a full recompute after free inserts) runs on an `OFFCHAIN` token, whose tree is the Solidity path, or through
+the tree harness of Tasks 5 and 18 on `merkle-op.json`'s scenarios. A call the script lacks is added to the script
+and the stage is run again (Task 9's Steps 3b and 3c); no test loads an answer computed in Solidity. Where an
+entry's revert is expected on a `PRECOMPILE` token, the stand-in's miss rule (Task 5) keeps a missing row from
+passing as that revert.
 
 ### Task 10: Hidden deposit, step 1 (PQP-0020)
 
@@ -1619,7 +1743,10 @@ Closes: PQP-0020; PQP-0005 (sink records, reserved ids on op 1, op 7, `mtxShield
   `test_lands_insertsLeaf_setsStatus2_logsCompletion`; `test_reservedReleased`; `test_unknownCredit`,
   `test_publicDepositNo_refused` (`source = 2`), `test_consumedTwice`; `test_anyoneMaySend`;
   `test_openUnderPauseAndFreeze`; `test_expiredAttempt_freshProofLands`; `test_completionLog_packsEightPerSlot`;
-  `test_noComplianceRead` (kinds 12 / 13: `vm.expectCall` count 0 on the compliance registry).
+  `test_noComplianceRead` (kinds 12 / 13: `vm.expectCall` count 0 on the compliance registry);
+  **`test_treePath_followsVerifyMode`** (PQP-0007: a `PRECOMPILE` token's step 2 makes the one `APPEND` call its row
+  records and no call into the hash library's compression; an `OFFCHAIN` token's step 2 makes no op 13 call; the two
+  tokens' tree slots after the same leaves are equal).
 - [ ] **Steps 2–4:** red (`mtxPoolDepositComplete` is not a member); implement; its own tests, G-node-eq, G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `step2-leaf-unbound-to-proof` killed by
   `test_changedInput_proofRejected`; `step2-commitment-from-calldata` killed by
@@ -1628,7 +1755,8 @@ Closes: PQP-0020; PQP-0005 (sink records, reserved ids on op 1, op 7, `mtxShield
   `test_ctx_bindsDepositNo`; `step2-consumed-not-set` killed by `test_consumedTwice`;
   `step2-reserved-not-released` killed by `test_reservedReleased`; `step2-accepts-source-2` killed by
   `test_publicDepositNo_refused`; `step2-completion-not-logged` killed by
-  `test_lands_insertsLeaf_setsStatus2_logsCompletion`.
+  `test_lands_insertsLeaf_setsStatus2_logsCompletion`; `step2-tree-path-ignores-mode` (an `OFFCHAIN` token sent to
+  the op, or a `PRECOMPILE` one to the library) killed by `test_treePath_followsVerifyMode`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T11: hidden deposit step 2 (PQP-0021)`.
 
 Closes: PQP-0021; PQP-0009 (completion log).
@@ -1717,21 +1845,54 @@ public payout destination; PQP-0009 (nullifier record, spend log).
 `T/PqzPoolWithdrawHidden.t.sol`.
 
 **Interfaces:**
-- Consumes: op 10; `entries.json` rows `WITHDRAW-HIDDEN` (`C`, `U`); op 1's blob layout (CTR-PQZ-0023,
-  CTR-PQZ-0040) and credit checks.
+- Consumes: op 10; `entries.json` rows `WITHDRAW-HIDDEN` (`C`, `U`), their `out` in the packed wire form and their
+  statement `pqz-stmt`'s from the same ciphertext; op 1's blob layout (CTR-PQZ-0023, CTR-PQZ-0040) and credit checks;
+  the stored form and the expansion the token already applies when it reads a blob
+  ([pq-zero-knowledge.md §4.4](../../contracts/pq-zero-knowledge.md#stored-form)).
 - Produces: `mtxPoolWithdrawHidden(PqzPoolWithdrawHidden w, PqzPoolOutput out, bytes proof, PqzSignedVerdict
   pqzVerdict)`; `poolWithdrawHiddenStatement(w, out) → bytes`; internal `_creditPayout(bytes32 recipient, uint64
   keyVersion, bytes16 salt, PqzPoolOutput out, PqzPoolDigest nf) → bytes32 entryRef` (used by Tasks 15, 17);
   `entryRef = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`; event
-  `PoolWithdrawHidden(nf, changeIndex, recipient, fee)`; error `PoolWithdrawForm(uint8)`.
+  `PoolWithdrawHidden(nf, changeIndex, recipient, fee)`; error `PoolWithdrawForm(uint8)`; **the packed-field
+  decoder**, one internal function with the properties below and no signature fixed here, used by this entry, step B
+  (Task 15), the link (Task 16), the hidden ragequit (Task 17) and the four statement views that take a packed field;
+  the shared case table `T/PqzPoolPackedCases.sol`.
 
-- [ ] **Step 1: Write the failing tests:** `test_statement_rows`; `test_form2Token_refused` (`PoolWithdrawForm(2)`),
+**Required properties of the packed fields** ([PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027),
+"The output ciphertext's wire form"; [PQP-0061](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061)):
+
+1. **The wire form is the stored form.** `u`, `vRecipient` and `vAuditor` (and the link's `u` and `v`) each travel in
+   their own named `bytes` field, every coefficient in `PACK_BITS = LOG2Q` bits, big-endian, coefficient 0 first; a
+   `u` is `N·PACK_BITS/8` bytes and a `v` `2·PACK_BITS` bytes (13,248 and 92 at the design set). The widths are read
+   from `PqzSet`; no source file holds a literal of them. No field holds two components.
+2. **Checks:** each present field has exactly its stored length (`BadPayload()`); every coefficient is `< q`
+   (`PoolNotCanonical()`). The spec's third check, a bit that belongs to no coefficient, has no reachable case at
+   the three pool sets: fix-round question 1, answered before this task starts.
+3. **The statement is rebuilt, the blob is not repacked.** The token rebuilds the exact `be8` statement bytes from
+   the fields by that expansion and writes the fields into the blob as received: no entry packs a ciphertext on
+   chain, and the whole ciphertext stays in state (CTR-PQZ-0007).
+4. **Nothing else moves:** the relation, the statement layout, the typehashes and `poolPsid` are as before; in ops
+   10, 11 and the hidden ragequit `ctx` binds `openingsHash`, not the fields, so a row's statement is the `be8` one.
+5. **The view decodes as the entry does** (PQP-0061): `poolWithdrawHiddenStatement` runs the same decoder, with the
+   same two errors, and returns the exact statement bytes; it repeats no authorization, balance or state check of
+   the entry.
+
+- [ ] **Step 1: Write the failing tests:** `test_statement_rows` (each row's packed `out`: the view's bytes equal
+  the row's statement, the independent builder's); `test_form2Token_refused` (`PoolWithdrawForm(2)`),
   and from Task 15 `test_form1Token_stepARefused` (`PoolWithdrawForm(1)`); the recipient's credit checks, one test
   each, `test_credit_<Error>` (`AccountNotRegistered`, `StaleKeyVersion`, `PqzhHolderKind`, `AuditorAsParty` when
   `vAuditor` is present,
-  `ZeroU`); `test_outLengths` (`BadPayload()`, each field off by one); `test_openingsHash_mismatch`;
+  `ZeroU`); **`test_packed_cases`** (the table of `T/PqzPoolPackedCases.sol`, here for `mtxPoolWithdrawHidden` and
+  for `poolWithdrawHiddenStatement`: the positive control first, then one change at a time per present field `u`,
+  `vRecipient`, `vAuditor`: one byte short and one byte long, `BadPayload()`; a coefficient equal to `q` and one
+  above it, at the first and at the last coefficient, `PoolNotCanonical()`; nothing written on the entry;
+  Tasks 15, 16 and 17 add their entry's and view's rows to the same table); `test_view_repeatsNoEntryCheck` (the
+  view returns the statement where the entry refuses for a reason the statement does not hold: a spent nullifier, a
+  sender that is not `relayer`, a passed `validUntilBlock`); `test_openingsHash_mismatch`;
   `test_vAuditor_presentIffAuditorMode` (and always on `OPTIONAL`); `test_blob_isOp1Layout` (parsed by the existing
-  op-1 reader helper; `P(v_f)` and the sender-only fields zero); `test_pendingSlot_andCredited`;
+  op-1 reader helper; `P(v_f)` and the sender-only fields zero); **`test_blob_holdsFieldsAsReceived`** (the blob's
+  `P(u ‖ vRecipient)` and `P(vAuditor)` are the calldata fields' bytes, and the op-1 reader's expansion of them is
+  the statement's `be8` words); `test_pendingSlot_andCredited`;
   `test_entryPtr_andEntryRef`; `test_onlyFeeLeavesShieldPool`; `test_disclosure_leg0Only`;
   `test_ciphertextInState`; `test_malformedDelivery_noVerifierCall` (as Task 13's, on this entry).
 - [ ] **Steps 2–4:** red (`mtxPoolWithdrawHidden` is not a member); implement; its own tests, G-node-eq, G-size (op-1
@@ -1741,10 +1902,19 @@ public payout destination; PQP-0009 (nullifier record, spend log).
   `test_credit_AuditorAsParty`; `hid-openingshash-unchecked` killed by `test_openingsHash_mismatch`;
   `hid-auditor-copy-optional-dropped` killed by `test_vAuditor_presentIffAuditorMode`; `hid-entryref-omits-nf`
   killed by `test_entryPtr_andEntryRef`; `hid-pays-amount-publicly` killed by `test_onlyFeeLeavesShieldPool`;
-  `hid-delivery-after-proof` killed by `test_malformedDelivery_noVerifierCall`.
-- [ ] **Step 6: Commit** `pqz-pool L2 T14: hidden payout, merged hidden withdraw (PQP-0027, PQP-0035)`.
+  `hid-delivery-after-proof` killed by `test_malformedDelivery_noVerifierCall`; PQP-0027's two:
+  `packed-canonical-dropped-u`, `packed-canonical-dropped-vRecipient`, `packed-canonical-dropped-vAuditor` (the
+  check dropped for one field, one mutant each) killed by that field's `q` row of `test_packed_cases`, and
+  `packed-expand-wrong-width` (the expansion reading another width than `PACK_BITS`) killed by
+  `test_statement_rows`; and `packed-length-unchecked` killed by the length rows of `test_packed_cases`;
+  `packed-canonical-first-coefficient-only` killed by the last-coefficient row; `hid-blob-repacked` (the blob
+  written from the expanded words) killed by `test_blob_holdsFieldsAsReceived`; `view-hidden-skips-decoder` killed
+  by the view's rows of `test_packed_cases`.
+- [ ] **Step 6: Commit** `pqz-pool L2 T14: hidden payout, merged hidden withdraw, the packed wire form (PQP-0027,
+  PQP-0035)`.
 
-Closes: PQP-0027; PQP-0035.
+Closes: PQP-0027 (the wire form's decoder for every entry that takes it); PQP-0035; PQP-0061 (the packed view, this
+entry's).
 
 ### Task 15: The two-step hidden withdraw (PQP-0028)
 
@@ -1771,7 +1941,12 @@ Closes: PQP-0027; PQP-0035.
   new auditor still receives); `test_stepB_keyReused`, `test_stepB_zeroU`; `test_stepB_paysFeeB_fromShieldPool`;
   `test_stepB_openUnderPause`; `test_stepB_anyoneMaySend`, `test_stepB_relayerBound`; `test_stepB_logsEvent5`;
   `test_noDeadline_recordKept` (a failed step B leaves the record);
-  `test_stepA_malformedDelivery_noVerifierCall` (as Task 13's, on step A).
+  `test_stepA_malformedDelivery_noVerifierCall` (as Task 13's, on step A); **the packed `out` of step B**
+  (PQP-0027's wire form; Task 14's decoder and case table): `test_packed_cases` gains the rows of
+  `mtxPoolWithdrawStepB` and of `poolStepBStatement` (lengths, `BadPayload()`; a coefficient `≥ q`,
+  `PoolNotCanonical()`; on the entry the step-A record stays unconsumed), `test_stepB_statement_rows` reads the
+  rows' packed `out`, `test_stepB_blob_holdsFieldsAsReceived`, and `test_stepBView_repeatsNoEntryCheck` (the view
+  answers for a consumed record and before the link landed).
 - [ ] **Steps 2–4:** red (`mtxPoolWithdrawStepA` is not a member); implement; its own tests, G-node-eq, G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=15`): `stepB-ctx-omits-openingsHash` and `stepB-ctx-omits-nullifier` killed
   by `test_stepB_ctxIsItsStruct`; `stepB-keyversion-from-stepA` killed by `test_rotationBetweenSteps_reprovedLands`;
@@ -1779,7 +1954,9 @@ Closes: PQP-0027; PQP-0035.
   `test_auditorReplacedBetweenSteps`; `stepB-consumed-not-set` killed by `test_stepB_consumedTwice`;
   `stepA-feeB-unbounded` killed by `test_stepA_feeRules_fee_feeB_feeL`; `stepB-feeB-from-sender` killed by
   `test_stepB_paysFeeB_fromShieldPool`; `stepA-delivery-after-proof` killed by
-  `test_stepA_malformedDelivery_noVerifierCall`.
+  `test_stepA_malformedDelivery_noVerifierCall`; `stepB-out-decoder-skipped` (step B expanding `out` without the
+  length and canonical checks) killed by step B's rows of `test_packed_cases`; `view-stepB-skips-decoder` killed by
+  the view's rows.
 - [ ] **Step 6: Commit** `pqz-pool L2 T15: two-step hidden withdraw (PQP-0028)`.
 
 Closes: PQP-0028 (without the link and the regulated recheck: Tasks 16, 20); PQP-0009 (step-A record).
@@ -1798,8 +1975,17 @@ Closes: PQP-0028 (without the link and the regulated recheck: Tasks 16, 20); PQP
 - [ ] **Step 1: Write the failing tests:** `test_statement_rows`; `test_linkToken_zeroLinkCommit_refused`
   (`PoolFieldForMode()`); **`test_linkedWithdraw_paysNothingBeforeLink`** (`amount` and `fee` stay in `SHIELD_POOL`,
   `totalShielded` unchanged, the change spendable); **`test_stepB_beforeLink_refused`** (`PoolLinkPending()`);
-  `test_link_unknown`, `test_link_twice`; `test_link_lengths_andLinkHash` (`BadPayload()`);
-  `test_link_storesCiphertext_andKeyVersion` (SSTORE2 bytes equal calldata); `test_link_pays_public` (`amount` to the
+  `test_link_unknown`, `test_link_twice`; `test_link_lengths_andLinkHash` (`BadPayload()`: `u` and `v` each one
+  byte short and one byte long, and a `linkHash` that is not the hash of the fields); **the packed link**
+  (PQP-0027's wire form: `PqzPoolLink`'s `u` and `v` in the stored form; Task 14's decoder and case table):
+  `test_packed_cases` gains the rows of `mtxPoolLink` and of `poolLinkStatement` (a coefficient equal to `q` and one
+  above it in `u` and in `v`, `PoolNotCanonical()`; the lengths at the view, `BadPayload()`);
+  **`test_linkHash_overPackedFields`** (`linkHash = keccak256(abi.encode(link))` over the packed fields: the `ctx`
+  word, bytes `[160, 192)` of `poolLinkStatement`, is the `hashStruct` with that hash and not with the hash of the
+  `be8` form, and every other byte of the statement is the `be8` expansion; against the `LINK` rows of
+  `entries.json`, and against L0's packed link row for the hash, the Merkle hash plan's Task 6);
+  `test_link_storesCiphertext_andKeyVersion` (SSTORE2 bytes equal the two calldata fields as received, `u ‖ v`:
+  13,340 bytes at the design set); `test_link_pays_public` (`amount` to the
   recorded recipient, `fee` to its recorded recipient, `feeL` to the link's; `totalShielded − amount − fee − feeL`);
   `test_link_pays_stepA` (`fee + feeL`; step B then pays `w` and `feeB`); `test_link_feeL_aboveMax_atWithdraw`
   (`maxFee`, `maxFee + 1`, for a linked public withdraw's `fee`, `feeL` and a linked step A's `fee`, `feeB`,
@@ -1812,7 +1998,10 @@ Closes: PQP-0028 (without the link and the regulated recheck: Tasks 16, 20); PQP
   `link-linked-not-set` killed by `test_link_twice`; `link-hash-unchecked` killed by
   `test_link_lengths_andLinkHash`; `link-ciphertext-event-only` killed by
   `test_link_storesCiphertext_andKeyVersion`; `link-auditor-current-epoch` killed by
-  `test_link_auditorEpochFixedAtWithdraw`; `link-totalShielded-omits-feeL` killed by `test_link_pays_public`.
+  `test_link_auditorEpochFixedAtWithdraw`; `link-totalShielded-omits-feeL` killed by `test_link_pays_public`;
+  `link-canonical-dropped-u` and `link-canonical-dropped-v` killed by that field's `q` rows of `test_packed_cases`;
+  `link-hash-over-expanded-form` killed by `test_linkHash_overPackedFields`; `link-blob-repacked` killed by
+  `test_link_storesCiphertext_andKeyVersion`; `view-link-skips-decoder` killed by the view's rows.
 - [ ] **Step 6: Commit** `pqz-pool L2 T16: auditor link, payouts released by the link (PQP-0036, PQP-0029)`.
 
 Closes: PQP-0029; PQP-0036 (the contract's part; the auditor tool's read rule is L3's); PQP-0026 and PQP-0028 with the
@@ -1834,6 +2023,11 @@ link; PQP-0009 (link record).
   `test_payout0_and3_refused`; `test_payout1_zeroAmount`, `test_payout1_withOut`; `test_payout2_withAmount`,
   `test_payout2_outLengths`, `test_payout2_openingsHash`; `test_status1Record_refused`; `test_otherDepositor`;
   `test_leafIndexPastNext`; `test_nullifierSpent`; `test_payout2_staleKeyVersion`; `test_statement_usesStoredLeaf`;
+  **the packed `out` of the hidden payout** (PQP-0027's wire form; Task 14's decoder and case table):
+  `test_packed_cases` gains the rows of `mtxPoolRagequit` with `payout = 2` and of `poolRagequitStatement` (lengths,
+  `BadPayload()`; a coefficient `≥ q`, `PoolNotCanonical()`; the nullifier unspent after each), the four variants'
+  `test_statement_rows` read the rows' packed `out`, and `test_ragequitView_repeatsNoEntryCheck` (the view answers
+  without `poolAuth` and for a spent nullifier);
   **`test_authOverProofHash_required`** (`AuthRejected()` without the depositor's `poolAuth`, with another proof's
   hash, by another UA); `test_public_paysDepositorsLedgerBalance` (`totalShielded − v`); `test_hidden_creditsDepositor`
   (`totalShielded` unchanged); **`test_openUnderPause_bothPayouts`**; `test_frozenDepositor_publicLands_valueFrozen`;
@@ -1847,7 +2041,9 @@ link; PQP-0009 (link record).
   `test_authOverProofHash_required`; `rq-depositor-from-calldata-unchecked` killed by `test_otherDepositor`;
   `rq-leaf-from-calldata` killed by `test_statement_usesStoredLeaf`; `rq-refuses-under-pause` killed by
   `test_openUnderPause_bothPayouts`; `rq-public-pays-recipient-field` killed by
-  `test_public_paysDepositorsLedgerBalance`; `rq-nullifier-not-recorded` killed by `test_nullifierSpent`.
+  `test_public_paysDepositorsLedgerBalance`; `rq-nullifier-not-recorded` killed by `test_nullifierSpent`;
+  `rq-out-decoder-skipped` killed by the ragequit's rows of `test_packed_cases`; `view-ragequit-skips-decoder`
+  killed by the view's rows.
 - [ ] **Step 6: Commit** `pqz-pool L2 T17: ragequit, both payouts, the cooperative exit (PQP-0030)`.
 
 Closes: PQP-0030; PQP-0032 and PQP-0033 (the ragequit's part).
@@ -1855,30 +2051,93 @@ Closes: PQP-0030; PQP-0032 and PQP-0033 (the ragequit's part).
 ### Task 18: `CHAIN_DERIVED`: the association tree and the exclusion (PQP-0037, PQP-0110)
 
 **Files:** Modify `P/PqzPoolTree.sol`, `P/PqzPoolExitLib.sol`, `P/PqzPoolDepositLib.sol`,
-`P/PqzPoolWithdrawLib.sol`, `P/PqzPoolLayer.sol`; Test `T/PqzPoolAssoc.t.sol`, `T/PqzPoolExclude.t.sol`,
+`P/PqzPoolWithdrawLib.sol`, `P/PqzPoolLayer.sol`; Test `T/PqzPoolAssocTree.t.sol` (the tree harness of Task 5, on
+the association tree: the synthetic scenarios), `T/PqzPoolAssoc.t.sol`, `T/PqzPoolExclude.t.sol`,
 `T/PqzPoolExcludeRouter.t.sol`.
 
 **Interfaces:**
-- Consumes: op 9's `A1` rows; `hash-*.json`; Task 2's router and its constants; `GovernanceUse.use`,
-  `_holderOnChain` (as `freeze`); CTR-GOV-0034's relayed vectors in `typed_ops.json`.
-- Produces: `PqzPoolTree.assocInsertFrontier`, `assocWriteNode` / `nodeAt(uint8 h, uint32 i)`, `assocExclude`;
-  `poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`, **declared on kinds 12 and
-  13 only** (its `entries.json` rows for `NormalPqzRegulatedToken` and `WrappedPqzRegulatedToken`; none for kinds 4
-  / 5, where `CHAIN_DERIVED` cannot be created and bit 5 does not exist); `assocEpoch`, the
-  association ring; event `PoolExcluded(depositNo, ref)`; errors `PoolAlreadyExcluded()`, `PoolPathMismatch()`.
+- Consumes: op 9's `A1` rows; `hash-*.json`; Task 5's insert and stand-in; `merkle-op.json`'s `scenarios` per matrix
+  (`stored-deposits-ascending`, `stored-deposits-descending`, `stored-exclusion`, `frontier-exclusion-h0`, `-h16`,
+  `-h31`, `frontier-exclusions-consecutive`, `frontier-exclusion-capacity`: each with its leaves, its calls by row
+  name and its final root); the op 13 calls `entries.json` records for the scripted association writes and
+  exclusions (Task 9's Step 3c); Task 2's router and its constants; `GovernanceUse.use`, `_holderOnChain` (as
+  `freeze`); CTR-GOV-0034's relayed vectors in `typed_ops.json`.
+- Produces: `poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`, **declared on
+  kinds 12 and 13 only** (its `entries.json` rows for `NormalPqzRegulatedToken` and `WrappedPqzRegulatedToken`; none
+  for kinds 4 / 5, where `CHAIN_DERIVED` cannot be created and bit 5 does not exist); `assocEpoch`, the association
+  ring; event `PoolExcluded(depositNo, ref)`; errors `PoolAlreadyExcluded()`, `PoolPathMismatch()`; in the tree
+  library the association tree's updates with the properties below. No signature of them is fixed here: the names
+  `assocInsertFrontier`, `assocWriteNode` and `assocExclude` of this plan's earlier text are not the spec's, and
+  `nodeAt(h, i)` is PQP-0009's read rule, not an interface.
 
-- [ ] **Step 1: Write the failing tests.** Tree: `test_step1Inserts_whereAssocStep1` (the frontier, in `depositNo`
-  order); `test_step2Inserts_whereAssocStep2`; **`test_adjacentDeposits_completedOutOfOrder`** (the second first;
-  the first's leaf is the second's level-0 sibling; the root equals a full recompute);
-  `test_publicDeposit_insertsAssocLeaf`; `test_withdraw_aspRootWindow_ofCurrentEpoch` (`UnknownAspRoot()` for a root
-  of an earlier epoch). Exclusion, PQP-0037's order: `test_freezePairFirst` (the chain word for a role holder
+**Required properties** ([PQP-0007](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0007)'s `PATH` table, PQP-0009,
+[PQP-0037](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0037)), each with its test in Step 1:
+
+1. **The frontier tree** (`poolAssocStep() = 1`): the association insert is Task 5's insert on the association
+   tree's own frontier, ring and counter, by `APPEND` or by the library, with `H_5(label)` at index `depositNo`, at
+   step 1 and at the public deposit, in `depositNo` order.
+2. **The stored-node write** (`poolAssocStep() = 2`; step 2 and the public deposit): the leaf `H_5(label)` at
+   `depositNo`, both from the deposit record; the 32 siblings read from the token's storage by the one rule
+   `nodeAt(h, i)`, the stored node or the constant `z_h` where unwritten; no argument carries a sibling; one `PATH`
+   call, or the library's same 32 nodes; the leaf (level 0) and the 32 returned nodes written at their levels, the
+   root pushed. Step 2 of an excluded record writes nothing of the association tree and makes no call.
+3. **The exclusion where 2:** `path` is empty, else `PoolPathMismatch()`; `0^8` at the record's `depositNo`, the
+   siblings by `nodeAt`; one call; the level-0 node and the 32 returned nodes written, the new root.
+4. **The exclusion where 1:** `path` holds 32 siblings; the first call hashes from `H_5(label)`, which the token
+   computes from the record; its last node must equal the current association root in storage, else
+   `PoolPathMismatch()` before anything is written; the second call hashes from `0^8` with the same 32 digests
+   from the same memory.
+5. **The frontier repair** (where 1), after the old root was checked: with `j = depositNo`, `N` the tree's next index
+   (`j < N ≤ 2^32`, 33 bits, never narrowed) and `h = ⌊log2(N XOR j)⌋`: `h = 0` writes `frontier[0] = 0^8`; `h` from
+   1 to 31 writes `frontier[h] = PATH[h − 1]` (`PATH[i]` the second call's node at level `i + 1`); `h = 32` writes
+   none. The new root is `PATH[31]`. No other frontier entry is written.
+6. **Every `PATH` use:** each digest canonical before the call (`PoolNotCanonical()`); the call succeeds and returns
+   exactly 2,048 bytes (`PoolMerkleHashFailed()`); the op path and the Solidity path leave byte-identical storage
+   with the same order of checks; the path follows the token as in Task 5.
+7. **One code for the entry and the harness.** The tree part of each update (its calls, the root comparison, the
+   node writes, the repair) is the tree library's and takes the leaf index and the tree's state, so the harness
+   runs on a synthetic scenario the code `poolExclude` and the deposits run (PQP-0054: the scenarios run through
+   the tree library's harness; an exclusion through the token is a scripted `entries.json` row).
+8. **The effects of PQP-0037:** a record whose leaf is in the tree: `assocEpoch + 1`, the window restarted from the
+   new root, `excluded = true`; a record still `status = 1` with no leaf (where 2): `excluded = true` only.
+
+- [ ] **Step 1: Write the failing tests.** **The tree harness** (`T/PqzPoolAssocTree.t.sol`; each scenario on the op
+  path, its calls replayed from `merkle-op.json`, and on the Solidity path; after each call every slot of the two
+  paths compared, and the root compared with the scenario's recorded root and with a tree rebuilt from the
+  scenario's leaves): `test_stored_writeIntoEmptySubtree_thenWritten` (`stored-deposits-ascending`);
+  **`test_stored_adjacentCompletedOutOfOrder`** (`stored-deposits-descending`: the second first; the first's leaf
+  is the second's level-0 sibling); `test_stored_nodesAtTheirLevels` (each of the 33 written nodes, by level and
+  index, equals the rebuild's); `test_stored_exclusion` (`stored-exclusion`);
+  `test_frontier_exclusionThenAppend_h0` (`N = 1`, `j = 0`: a wrong `frontier[0]` shows only at the append),
+  `test_frontier_exclusionThenAppend_h16`, `test_frontier_exclusionThenAppend_h31` (a sparse tree, its other leaves
+  `0^8`); `test_frontier_consecutiveExclusions_thenAppend`; **`test_frontier_exclusionAtCapacity`** (`N = 2^32`:
+  the root and the epoch moved, no frontier slot written); `test_frontier_repair_writesOneEntry` (the recorded
+  writes of each scenario's exclusion hold the two slots of `frontier[h]` and no other frontier slot);
+  **`test_frontier_siblingChanged_pathMismatch`** (one sibling changed, one test row per level 0, 16 and 31:
+  `PoolPathMismatch()`, nothing written, and a single `PATH` call made);
+  `test_frontier_secondCall_sameSiblings` (`vm.expectCall`: the second input is the first with the leaf replaced by
+  `0^8`); `test_path_digestNotCanonical_noCall` (the leaf's record digest and one `path` member, a lane equal to
+  `q`); **`test_merkleHashFailed_path`** (PQP-0007's negatives at the `PATH` positions: the single call of the
+  stored-node write, the single call of the exclusion where 2, and each call of the two-call exclusion while the
+  other succeeds; at each a failed call, a successful 32-byte zero word and a successful result of another length,
+  substituted alone beside the successful operation as its control: `PoolMerkleHashFailed()`, the tree and the
+  epoch unchanged). **The token, the association tree:** `test_step1Inserts_whereAssocStep1` (the frontier, in
+  `depositNo` order, one `APPEND` on the association tree per step 1); `test_step2Inserts_whereAssocStep2` (one
+  `PATH`); `test_publicDeposit_insertsAssocLeaf` (one `APPEND` where 1, one `PATH` where 2);
+  `test_withdraw_aspRootWindow_ofCurrentEpoch` (`UnknownAspRoot()` for a root of an earlier epoch). **The
+  exclusion, PQP-0037's order:** `test_freezePairFirst` (the chain word for a role holder
   `ChainUidMismatch`; `FeatureNotSet`; `MissingRole`; `GrantExpired`; `GrantExhausted`; a later refusal reverts the
   debit); `test_poolDisabled`, `test_notChainDerived` (`PoolFieldForMode()`), `test_refZero` (`RefRequired()`),
   **`test_depositNoPastCount_nothingWritten`**, `test_alreadyExcluded`, `test_pathLaneNotCanonical`;
-  `test_step1Form_pathReproducesRoot`, **`test_wrongPathForm_refused`** (32 siblings where 2, empty where 1);
-  `test_effects_leafInTree` (leaf `0^8`, root recomputed, `assocEpoch + 1`, the window restarted, every earlier
-  root void); **`test_status1Record_flagOnly`** (root and epoch unchanged; its step 2 inserts no association leaf);
-  **`test_exclusionThenInserts_againstFullRecompute`**; `test_noReadmissionEntry`;
+  `test_step1Form_pathReproducesRoot`, **`test_wrongPathForm_refused`** (32 siblings where 2, empty where 1:
+  `PoolPathMismatch()`, no op 13 call);
+  `test_effects_leafInTree` (leaf `0^8`, the root that of a rebuild from the leaves, `assocEpoch + 1`, the window
+  restarted, every earlier root void); **`test_status1Record_flagOnly`** (root and epoch unchanged, no op 13 call;
+  its step 2 inserts no association leaf and makes the note `APPEND` alone);
+  **`test_exclusionThenInserts_againstFullRecompute`** (in each `poolAssocStep()`: on the scripted rows of a
+  `PRECOMPILE` token, and over a longer free order on an `OFFCHAIN` one); `test_exclude_merkleHashFailed_nothingDebited`
+  (the token's exclusion with one call of the stand-in configured to fail, in each `poolAssocStep()`:
+  `PoolMerkleHashFailed()`, the record, the epoch and the role use unchanged); `test_noReadmissionEntry`;
   `test_checksNeitherPauseNorFreezeState`; `test_tokenWithoutFreeze_hasNoExclusion`;
   `test_plainFaces_haveNoPoolExclude` (the selector is absent from the ABI artifacts of kinds 4 and 5 and present
   on kinds 12 and 13). Router:
@@ -1889,17 +2148,28 @@ Closes: PQP-0030; PQP-0032 and PQP-0033 (the ragequit's part).
   `ref`, 32 `path` digests and chain word; the row is never sent to land, since its target, deposit and path are
   not this token's); **`test_relayedFreshOpLandsOnRealToken`** (an op signed in the test by the bit-5 holder for the
   real token's state: its address as `target`, an existing `depositNo`, where `poolAssocStep() = 1` the association
-  tree's current 32 siblings and where 2 the empty path; relayed through the router it excludes the deposit: the
+  tree's current 32 siblings and where 2 the empty path, as the scripted row holds them with its op 13 calls;
+  relayed through the router it excludes the deposit: the
   record says `excluded`, the leaf is `0^8`, `assocEpoch + 1`, `PoolExcluded` emitted; at fee 0 too) (review R2-7);
   `test_relayedAuthoritySet` (CTR-GOV-0034's authority set, direct and relayed, each negative beside its control,
   nothing written and no grant debited on a refusal).
 - [ ] **Steps 2–4:** red (`poolExclude` is not a member); implement; its own tests, G-node-eq
   (`poolExclude`'s `BIT(5)` row), G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=18`): `assoc-level0-sibling-empty` killed by
-  `test_adjacentDeposits_completedOutOfOrder`; `assoc-step2-inserts-excluded` and `excl-status1-touches-root` killed
+  `test_stored_adjacentCompletedOutOfOrder`; `assoc-step2-inserts-excluded` and `excl-status1-touches-root` killed
   by `test_status1Record_flagOnly`; `excl-epoch-not-bumped` and `excl-window-not-restarted` killed by
-  `test_effects_leafInTree`; `excl-path-unchecked` killed by `test_step1Form_pathReproducesRoot`;
-  `excl-path-form-unchecked` killed by `test_wrongPathForm_refused`; `excl-count-unchecked` killed by
+  `test_effects_leafInTree`; `excl-path-unchecked` (PQP-0007's "the first call's root not compared") killed by
+  `test_frontier_siblingChanged_pathMismatch` and `test_step1Form_pathReproducesRoot`;
+  `excl-second-call-other-siblings` killed by `test_frontier_secondCall_sameSiblings`;
+  `excl-path-form-unchecked` and `assoc-stored-sibling-from-path` (a sibling taken from `path` where
+  `poolAssocStep() = 2`) killed by `test_wrongPathForm_refused`; `assoc-node-wrong-level` (a returned node written
+  one level off) killed by `test_stored_nodesAtTheirLevels`; PQP-0007's length mutants, one per call position:
+  `path-length-unchecked-stored-write`, `path-length-unchecked-exclusion-single`,
+  `path-length-unchecked-exclusion-first`, `path-length-unchecked-exclusion-second`, each killed by its position's
+  row of `test_merkleHashFailed_path`; PQP-0037's three: `repair-path-h` (`PATH[h]` in place of `PATH[h − 1]`)
+  killed by `test_frontier_exclusionThenAppend_h16`, `repair-h0-stores-path0` killed by
+  `test_frontier_exclusionThenAppend_h0`, `repair-n-narrowed-32` killed by `test_frontier_exclusionAtCapacity`;
+  `repair-writes-other-entry` killed by `test_frontier_repair_writesOneEntry`; `excl-count-unchecked` killed by
   `test_depositNoPastCount_nothingWritten`; `excl-ref-zero-accepted` killed by `test_refZero`;
   `excl-use-not-debited` killed by `test_freezePairFirst`; `excl-recompute-skips-node` killed by
   `test_exclusionThenInserts_againstFullRecompute`; `wd-asproot-any-epoch` killed by
@@ -1908,10 +2178,11 @@ Closes: PQP-0030; PQP-0032 and PQP-0033 (the ragequit's part).
   token's entry) killed by `test_relayedVectorDigestAndDecode` (the decoded `ref` is not the row's) and
   `test_relayedFreshOpLandsOnRealToken` (the op does not exclude its deposit); `excl-relayed-holder-unchecked` (the
   router's caller accepted without the bit-5 holder's signature) killed by `test_relayedAuthoritySet`.
-- [ ] **Step 6: Commit** `pqz-pool L2 T18: CHAIN_DERIVED association tree, poolExclude, router pins (PQP-0037,
-  PQP-0110)`.
+- [ ] **Step 6: Commit** `pqz-pool L2 T18: CHAIN_DERIVED association tree by APPEND and PATH, poolExclude, the
+  frontier repair, router pins (PQP-0037, PQP-0110)`.
 
-Closes: PQP-0037; PQP-0110 (the token's half and the pins); PQP-0009 (association record); PQP-0026 / PQP-0028 with `A1`;
+Closes: PQP-0037; PQP-0007 (the `PATH` mode's three uses, `PoolMerkleHashFailed()` at `PATH`); PQP-0110 (the token's
+half and the pins); PQP-0009 (association record); PQP-0026 / PQP-0028 with `A1`;
 PQP-0070's association insert.
 
 ### Task 19: `NAMED_ASP` (PQP-0038)
@@ -2114,49 +2385,82 @@ delivery's lengths only (PQP-0081) and reads no registry record.
 
 ### Task 26: Gas pins and gas rows (§10, PQP-0120)
 
-No timing. Forge gas under `isolate = true` is deterministic and is what a pin holds; the stand-in charges each
-`(op, id, stmtLen)` row by `RowBurner`'s formula (controller call 4: the calibrated row of Task 0's schedule `+ 3 ·
-⌈len(input) / 32⌉`), so a pin includes the precompile as the chain charges it. The stand-in's own lookup (hashing
-the input, reading the accept set) is not the chain's cost: it is measured once (`test_standIn_lookupOverhead`, the
-same call against a bare `RowBurner`) and stated beside the pins in the run file, and each pin is taken with a
-stand-in that answers each call from its row with no lookup: a proof row at `RowBurner`'s formula, each op 13 call at
-its fixed price with no length term. The `− 2,900` is taken once per measured transaction, on its first call of
-the precompile's address (the stand-in is a cold account once; its later calls in the transaction are warm, as every
-call of the precompile is); Task 28 Step 2's receipts check it.
+No timing. Forge gas under `isolate = true` is deterministic and is what a pin holds. The stand-in charges as the
+chain does (controller call 4): a proof call its `(op, id, stmtLen)` row by `RowBurner`'s formula (the calibrated row
+of Task 0's schedule `+ 3 · ⌈len(input) / 32⌉`); an op 13 call the one price its mode and matrix select, once, with
+no length term (PQP-0054); the miss charge is in no pin. So a pin includes the precompile as the chain charges it.
+The stand-in's own lookup (hashing the input, reading the accept set or finding the replayed op 13 row) is not the
+chain's cost: it is measured once per kind of call (`test_standIn_lookupOverhead`: the same proof call against a
+bare `RowBurner`, the same op 13 call against a burner of its fixed price) and stated beside the pins in the run
+file, and each pin is taken with a stand-in that answers each call from its row with no lookup. The `− 2,900` is
+taken once per measured transaction, on its first call of the precompile's address, whichever op it carries (the
+stand-in is a cold account once; its later calls in the transaction are warm, as every call of the precompile is);
+Task 28 Step 2's receipts check it, and whether the node keeps the precompile's address warm (§10.1).
 
 **Files:** Create `T/PqzPoolGas.t.sol`; Modify `smartcontracts/evm/test/gas/SdkGasConfPqz.t.sol`,
 `test/vectors/sdk_gas/<Contract>.json`, `clients/scaas-sdk/gas/reference/<Contract>.json` (by `generate.py`),
 `clients/scaas-sdk/gas/inputs.json` (the real-token test in `tests`; `gov_router:mtxPqzPoolExclude` out of
-`base_stand_in`, or its text the real token's stand-ins), `script/pqz/gas-inputs.py` inputs, the bounds file the Merkle hash plan's Task 12 writes (its path is an open item, "Execution notes") and
+`base_stand_in`, or its text the real token's stand-ins), `script/pqz/gas-inputs.py` inputs,
+`pqz-core/nethermind/pool-evm-bounds/bounds.json` (the bounds file of the Merkle hash plan's Task 12; how L2's
+figures enter it is fix-round question 2) and
 `pqz-core/nethermind/pool-ceilings.json` (regenerated); Create `runs/2026-12-05-pqz-pool-l2-gas.txt`.
 
 - [ ] **Step 1: Write the pins** (`test_gas_<entry>_<variant>`; `test_rows_regularAndStateApart` over the
   generated table), one per row of PQP-0120's variant table, at each of the three pool sets, for a
   `PRECOMPILE` and an `OFFCHAIN` token where both exist: regular and state gas apart (ARCH-POS-0033), the worst row
-  per set named; the first-insert rows (the frontier's 64 slots; the stored-node path's 66 slots at any insert).
+  per set named. **The first-insert rows, as the lazy rule leaves them** (PQP-0007; §10's "Fresh slots at
+  landing"): an insert writes one frontier entry, two slots, and they are new only at an index that first uses its
+  level (`n = 2^t − 1`); so each entry that inserts is pinned at index 0 (level 0's first use, the ring and the
+  counters fresh), at an index that writes a level already written, and, the tree's state set by `vm.store`, at an
+  index that first uses a high level and at `2^32 − 1` (no frontier write); the association frontier the same way
+  where `poolAssocStep() = 1`; where 2 the stored-node write into an untouched subtree (its 66 slots, 33 nodes, at
+  any insert) and over written nodes. No row holds a frontier of 64 new slots: no insert writes them.
+  **`test_gas_state_withinBudget`:** each measured state figure is at most §10's budget for the places its entry
+  writes (the table of "Fresh slots at landing" and the deferred entries' profile maxima); a figure above is a
+  finding and stops as Step 3 does. **`test_treeWrites_callsPerEntry`:** per entry and `poolAssocStep()`, the op 13
+  calls a `PRECOMPILE` token makes are those of §10.1's table "The tree writes of each entry", by mode and count,
+  and an `OFFCHAIN` token makes none (`vm.expectCall`): the table is what a gas row counts (PQP-0053).
+  **`test_standIn_op13_fixedPrice`:** two op 13 calls of one mode and matrix and of different input lengths burn the
+  same, a refused input the same as a valid one, and the other mode or matrix another price.
   **The relayed PQZ exclusion on the real token** (review R2-2): `test_gas_mtxPqzPoolExclude_realToken`, the
   router's `mtxPqzPoolExclude` landing on a `CHAIN_DERIVED` kind 13 token, per `poolAssocStep()` (1 with the
-  32-member path, 2 with the empty one) and holder key class (§10's row: ≈ 9.6 M and ≈ 10.4 M [estimate]), and the
+  32-member path, 2 with the empty one) and holder key class (§10.1's rows with `PATH`: relayed ≈ 0.93 M where 1
+  and ≈ 7.5 M where 2, direct ≈ 0.55 M and ≈ 1.5 M [estimate]; §10's ≈ 9.6 M and ≈ 10.4 M are the Solidity
+  hashing before the Change), and the
   direct `poolExclude` beside it; the row of `reference/<Contract>.json` / `sdk_gas/<Contract>.json` Task 2 wrote as `router and stub
   target` is replaced by this figure, old (stub) → new, its `source` now the real token (new keys in
   `sdk_gas/GovernanceRouter.json`; `SdkGasRouter.t.sol`'s stub test and its `_stub` keys stay as the router's floor,
   no longer the row's source).
-- [ ] **Step 2: Run** its own tests at the three pool sets; record each figure beside §10's estimate.
+- [ ] **Step 2: Run** its own tests at the three pool sets; record each figure beside §10's and §10.1's estimate.
+  The run file also names, each with its figure, what §10.1's open items 3, 6 and 7 leave to this build: `APPEND`'s
+  EVM side at the three sets in this layer's layout (PQP-0008's digests, the leaf stored); the cold or the warm
+  call; the wire codec; ops 8, 11, 12 and 14 with the three changes; `PATH`'s EVM side in each of its three uses
+  and the exclusion's two-call cost; the stored-node write's EVM side and step 1 with the association `APPEND`.
 - [ ] **Step 3: Check every row:** regular gas `≤ 2^24` with the headroom §10 states for it, and regular + state
   against the block of each chain profile. **A row over 2^24, a merged-form row under ≈ 1 M of headroom at a set
   Task 0 kept in the list, or an entry no profile's block takes: stop**; the row, its estimate and the difference go
-  to the owner (PQP-0003: the merged form moves to two-step only by that decision).
+  to the owner (PQP-0003: the merged form moves to two-step only by that decision). The figures §10.1's open items
+  5 and 6 wait for (the Poseidon2 merged form at `n2304-kmax4096` and `n2048-kmax1024`; `poolAssocStep()` and its
+  `hashMatrix = 1` requirement) go to the owner with these rows; no form and no rule moves in this task.
 - [ ] **Step 4:** regenerate `reference/<Contract>.json` and `sdk_gas/<Contract>.json`; `python3 -I
   smartcontracts/evm/script/pqz/gas-inputs.py --check`; the SDK's gas tests through `scripts/capped`.
-- [ ] **Step 4b:** write the measured EVM side of each tree write and of the codec into the bounds file the Merkle
-  hash plan's Task 12 writes, regenerate `pool-ceilings.json`, run `test_pool_ceilings.py` (PQP-0053: L2's
-  measurement replaces the bound); then each scheduled price of `chain/engine-pqz.json` is compared with every
+- [ ] **Step 4b:** L2's measured EVM side of each tree write and of the codec replaces the bounds of
+  `pqz-core/nethermind/pool-evm-bounds/bounds.json` (its items `append`, `pathStored`, `exclusion1`, `exclusion2`,
+  `codec1`, `codec2`, `hashMds`, `hashP2`, at `n2048-kmax1024` and `n2304-kmax4096`); then regenerate
+  `pool-ceilings.json` and run `test_pool_ceilings.py` (PQP-0053: L2's measurement replaces the bound); then each
+  scheduled price of `chain/engine-pqz.json`, the four op 13 prices among them, is compared with every
   shape's regenerated figure of its key, by the disposition rule of the L0 / L1 plan's Task 30 Step 2 (no timing
-  run), and the lines go into the run file; a price above a figure stops as Step 3 does.
+  run), and the lines go into the run file; a price above a figure stops as Step 3 does. **This step does not start
+  before fix-round question 2 has its answer:** the built file is generated by `bounds.py result` from that
+  harness's own figures over its own intervals, and nothing built says how an L2 figure enters it or over which
+  interval L2 measures. No gate step reads the file.
 - [ ] **Step 5: Mutants** (`POOL_TASK=26`): `gas-pin-reads-other-variant` (a pin pointed at the `A0` row for `A1`)
   killed by `test_gas_withdraw_A1`; `gas-row-state-folded-into-regular` killed by
   `test_rows_regularAndStateApart`; `gas-exclude-row-keeps-stub` (the relayed row left at Task 2's figure) killed
-  by `test_gas_mtxPqzPoolExclude_realToken`'s compare with the table.
+  by `test_gas_mtxPqzPoolExclude_realToken`'s compare with the table; `standin-op13-length-term` (the stand-in
+  charging an op 13 call `3 · ⌈len / 32⌉` more) killed by `test_standIn_op13_fixedPrice`;
+  `step2-assoc-path-called-when-excluded` (step 2 of an excluded record still making its `PATH` call) killed by
+  `test_treeWrites_callsPerEntry`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T26: pool gas pins and rows`, every pin new or old → new in the body.
 
 Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measured.
@@ -2220,12 +2524,22 @@ the report names.
     `PoolDenomination(d)` (the defaults have no denominations, PQP-0002, PQP-0024).
   - **A `PRECOMPILE` kind 4 token created with `CUSTOM` and one denomination** (every other field the default): a
     public deposit, then a public withdraw of its note (review A-28).
-  - **A `PRECOMPILE` `CUSTOM` kind 13 token, `CHAIN_DERIVED` with the link:** step 1 and step 2, step A, the link, step B, an
-    exclusion direct and through the router, the excluded depositor's ragequit, each note and association root compared with a rebuild from the leaves
-    (PQP-0007: the real op in both modes); and one `PRECOMPILE` `CHAIN_DERIVED` token (`hashMatrix = 1`, PQP-0002)
-    with `poolAssocStep() = 2` (a registry with no `mldsa65` verifier, answer 9): step 2 and an empty-path exclusion,
-    each root compared with a rebuild from the leaves; if the deploy scripts cannot make that registry, the row is
-    written into the report as open ("Execution notes").
+  - **A `PRECOMPILE` `CUSTOM` kind 13 token, `CHAIN_DERIVED` with the link** (`poolAssocStep() = 1`): step 1 (the
+    association `APPEND`) and step 2 (the note `APPEND`), step A (the change's `APPEND`), the link, step B, an
+    exclusion direct and one through the router (two `PATH` calls each, the 32 siblings built by the script from the
+    deposit records), a deposit after each exclusion (the next `APPEND` reads the repaired frontier), the excluded
+    depositor's ragequit; and one `PRECOMPILE` `CHAIN_DERIVED` token (`hashMatrix = 1`, PQP-0002)
+    with `poolAssocStep() = 2` (a registry with no `mldsa65` verifier, answer 9): two deposits whose step 2s land
+    out of order (one `PATH` each, the stored-node write) and an empty-path exclusion (one `PATH`); if the deploy
+    scripts cannot make that registry, the row is written into the report as open ("Execution notes").
+  - **`APPEND` and `PATH` through the real token and the real plugin, every root rebuilt** (PQP-0007, PQP-0054). On
+    every token above, after each transaction that writes a tree, the note root and, under `CHAIN_DERIVED`, the
+    association root read from the token equal a root the e2e script rebuilds from the leaves (`poolLeaves`; the
+    deposit records with their `excluded` flags) by the hash generator's reference permutation
+    (`gen_pool_hash.py`), which is not the plugin's code; the same rows on a token of each `hashMatrix`. The chain
+    spec of the copy holds the four op 13 prices (the complete schedule: a token that passed op 15 has both modes).
+    No negative of op 13 goes through the token: its checks leave it no refused input to send, and the op's
+    refusals through the real plugin are L1's tests.
   - **An `OFFCHAIN` token with a test verifier UA:** one deposit, withdraw and ragequit.
   - **Negatives on the real verifier; a negative counts only after its positive answered.** Through the token, per
     op: one named byte mutation of the entry's own proof and one of a statement input, each `ProofRejected()`. On a
@@ -2239,7 +2553,8 @@ the report names.
   - **A chain without the pool rows:** `DEFAULT` accepted with `poolOn()` false, `CUSTOM` refused.
   Progress lines per step (`ok N/M`, `FAIL`), addresses and transaction hashes only, full output in a git-ignored
   log.
-- [ ] **Step 2: The gas rows from the receipts:** regular and state gas per entry of Step 1 beside Task 26's pin
+- [ ] **Step 2: The gas rows from the receipts:** regular and state gas per entry of Step 1 beside Task 26's pin,
+  each entry's op 13 price once per call of §10.1's table "The tree writes of each entry" in it
   (the Nethermind figure is the chain's; forge skips EIP-7825, Nethermind enforces it); a receipt over its pin's
   quote is a finding. Commit `runs/2026-12-05-pqz-pool-l2-e2e-summary.txt` (`step | commit | rc | counts`); the
   measured rows go into the release data, the chain's book `smartcontracts/evm/deployments/<chain-key>.json`
@@ -2407,9 +2722,11 @@ reason.
   state; its edit (the task numbers above, B2's remainder as the Prerequisites state it) is made on its own branch
   `public-wraps-plan`. The L0 / L1 plan's addition (Prerequisites: Task 4's flag) is made on its branch likewise.
   Both are open items of this plan until those branches carry them; Task 0 checks the flag in code.
-- **Open items from the re-review of 2026-12-09** (adjudicated, not settled there): (1) the path of the bounds file
-  the Merkle hash plan's Task 12 writes, which Task 26's Step 4b fills: that task is not built, so the file has no
-  name yet; Task 26 names it from that task's commit. (2) F-5: whether Task 27's deploy scripts can stand up a
+- **Open items from the re-review of 2026-12-09** (adjudicated, not settled there): (1) the bounds file, settled as
+  to its name: the Merkle hash plan's Task 12 is built (branch `pqz-anonymity-build`) and the file is
+  `pqz-core/nethermind/pool-evm-bounds/bounds.json`, generated by `bounds.py` beside it from its forge harness and
+  read by `pqz-core/nethermind/pool_ceilings.py`; Task 26's Files and Step 4b name it. What stays open is how L2's
+  figures enter it: fix-round question 2. (2) F-5: whether Task 27's deploy scripts can stand up a
   registry with no `mldsa65` verifier on the local Nethermind copy (`copy.sh` has no ML-DSA switch); Task 28 Step 1
   runs the `poolAssocStep() = 2` token if they can, else that row is written into the report as open.
 - **Open item from the Codex re-review of 2026-12-09** (C-1): whether Task 9's `entries` stage, written for the forge
@@ -2449,14 +2766,14 @@ reason.
 | PQP-0004 | namespace and code | 5 (namespace, layout pin); `closureLibs` with each library's first link (6, 9, 10, 13, 17, 21), the release pin 27; the library cut and the rows' groups measured in 1 |
 | PQP-0005 | the sink, its key, reserved ids, sink records | 7 (key, check), 10 (records, reserved ids on op 1, op 7, `mtxShield`), 13 (payouts and fee recipients), 27 (the deploy's store) |
 | PQP-0006 | the pool constant | 5 |
-| PQP-0007 | the note tree, capacity | 5; `TreeFull` per entry 10, 12, 13 |
+| PQP-0007 | the note tree, capacity, the lazy insert on both paths, `PoolMerkleHashFailed()` | 5 (`APPEND`, the differential, the stand-in); the path a token takes 11; the `PATH` uses 18; `TreeFull` per entry 10, 12, 13; the real op 28 |
 | PQP-0008 | digests, salt words | 4; per entry 8 |
 | PQP-0009 | records and accounting | 5 (layout); 10 … 19 (each record); 23 (the ledger) |
 | PQP-0020 | hidden deposit, step 1 | 10; `OFFCHAIN` and opening rows 24 |
 | PQP-0021 | hidden deposit, step 2 | 11 |
 | PQP-0024 | public deposit | 12 |
 | PQP-0026 | public withdraw | 13; with the link 16; with `A1` 18 |
-| PQP-0027 | merged hidden withdraw | 14 |
+| PQP-0027 | merged hidden withdraw; the packed wire form | 14 (the entry, the decoder); the form's other users 15, 16, 17 |
 | PQP-0028 | two-step hidden withdraw | 15; the link 16; the regulated recheck 20 |
 | PQP-0029 | the link transaction | 16 |
 | PQP-0030 | ragequit, the cooperative exit | 17 |
@@ -2470,7 +2787,7 @@ reason.
 | PQP-0042 | views and events | 21; the creation views 6, 7 |
 | PQP-0124 | relay paths and allow-lists | each entry's row with its entry (10 … 19); the table both ways, the batch refusal and the node's equality 22 |
 | PQP-0060 | who verifies | 9; per entry 24 |
-| PQP-0061 | the verdict, statement views | 9 (verdict); each view in 10 … 17 |
+| PQP-0061 | the verdict, statement views | 9 (verdict); each view in 10 … 17; the four views that take a packed field 14 … 17 |
 | PQP-0070 | admission | 20; the association insert 18 |
 | PQP-0071 | what the issuer keeps and loses | 20 (tests); its limits are stated text |
 | PQP-0080 | payment KEM record, family 2 | 25 (Part S; both families) |
@@ -2479,7 +2796,7 @@ reason.
 | PQP-0109 | type strings and typehashes | 8; `UAPqzPoolDepositHidden`'s typed-op row 10 |
 | PQP-0110 | the exclusion through the router | 2 (router, both node rows; Part S), 18 (token, pins) |
 | §10 | gas | 26, 28 |
-| PQP-0119, PQP-0120 (overview) | vectors' forge reader; release, deploy, gas rows | 4 … 24 (readers); 26, 27, 28 |
+| PQP-0119, PQP-0120 (overview) | vectors' forge reader; release, deploy, gas rows | 4 … 24 (readers); op 13's source 1 in 5, source 2 in 9; 26, 27, 28 |
 
 ## Open questions, each with its answer (2026-12-06)
 
@@ -2566,3 +2883,37 @@ task follows the spec as it now reads.
 1 (a face, an O module or a library over its line in the sketch) and Task 25-0 (the room is not found). One more rule moved with these answers, from the Zether
 plan's question on paging: a paged view with `count > 100` reverts `PageTooLarge(uint256 n)`
 ([PQP-0042](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0042); Task 21).
+
+## Open questions of the fix round (2026-12-12), not answered
+
+Two places where the spec is silent or differs from a built artefact. Neither is chosen here; each names the task
+it stops. No ruling is reopened by either.
+
+1. **The unused-bit check has no reachable case** ([PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027),
+   [PQP-0061](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061)). The spec has three checks on a packed field: its length, every coefficient `< q`,
+   and "a bit of a field that belongs to no coefficient is zero (`PoolNotCanonical()`)", and it says the stream has
+   no such bit at the three pool sets (`PACK_BITS` even, the counts multiples of 4). PQP-0061 still asks for the test
+   of "a non-zero unused bit" at each of the four views. A field of exactly its stored length has no bit to set, so
+   the test cannot be written and a mutant that drops the check survives. Options: **(a)** no run-time check; a
+   compile-time assertion over `PqzSet` that `N·PACK_BITS` and `16·PACK_BITS` are multiples of 8, so a set with such
+   a bit does not build, and the spec's test is that assertion's; **(b)** the check is written for any width and
+   tested through a harness that calls the decoder with a synthetic width, the token's own calls never reaching it;
+   **(c)** the spec's text drops the check and its test at these sets (a wording fix by the spec's writer), and a
+   set that needs it brings it. Stops: Task 14 (the decoder), and with it the packed rows of Tasks 15 to 17.
+2. **How L2's measurement replaces the bounds** ([PQP-0053](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053), "The codec before L2 exists": "L2's
+   build replaces the bound by its own measurement"). The built file
+   `pqz-core/nethermind/pool-evm-bounds/bounds.json` is generated: `bounds.py result` writes it from its own forge
+   harness's figures, with the harness's commit, a `measured` part, an `allowance`, a `worst` case and a
+   `justification` per item, at `n2048-kmax1024` and `n2304-kmax4096`; `bounds.py --check` requires every item
+   `pool_ceilings.py` reads. Each item is an interval inside a transaction (from the entry's first check to its last
+   storage write, without the intrinsic gas, the calldata and the op's price), which a pin of a whole transaction
+   does not give. Nothing built or specified says how an L2 figure enters the file or how L2 measures the same
+   intervals. Options for the entry: **(a)** `bounds.py` gains a mode that reads a figures file Task 26 writes and
+   emits `bounds.json` with L2 as each item's source, the harness kept as the record before L2; **(b)**
+   `pool_ceilings.py` reads an L2 file in place of `bounds.json` where one is present, and `bounds.json` stays the
+   harness's; **(c)** Task 26 points the harness's subject at the built libraries, so `bounds.py run` measures L2's
+   code and the file stays generated as it is. Options for the intervals: **(i)** Task 26's tests meter the same
+   intervals around the tree library's and the decoder's calls, as the harness does; **(ii)** the figures are
+   derived from the transaction pins by subtracting the intrinsic gas, the calldata and the prices. Under (a) and
+   (c) Task 26 edits a second file under `pqz-core/`, which Task 9's "the only file under `pqz-core/` this plan
+   edits" then names; no gate step reads either. Stops: Task 26's Step 4b only; its pins do not wait.
