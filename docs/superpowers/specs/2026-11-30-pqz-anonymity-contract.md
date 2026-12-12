@@ -892,7 +892,9 @@ the depositor lacks; Codex U-15, controller call 151).
   remainder after any partial withdraw whose complete opening it holds (always on the `β = 1` path the wallet sets), at any time, and can front-run the payee's withdraw with its ragequit (the
   payee's relayer then loses the gas of a reverted transaction). The wallet shows such a note as revocable (PQP-0093). Two `β = 0` notes of one creator with one
 `ρ`, passed to two payees under one first-pass salt, give both payees one `H_8` chain (each computes the other's nullifiers and
-pads; distinct salts give distinct first-pass `H_8` inputs; Codex R7 lead, controller call 192): an honest
+pads; distinct salts give distinct first-pass `H_8` inputs unless both 64-bit halves agree modulo `q` (the halves are
+reduced, so the map is many-to-one; negligible for the OS-drawn salts of an honest wallet; the raw salt stays bound in
+`ctx` and the HKDFs); Codex R7 lead, controller call 192): an honest
 wallet never repeats a `ρ` (PQP-0090 derives it from a fresh salt), so this needs a fault of the creator's wallet
 (stated, review P-10).
 

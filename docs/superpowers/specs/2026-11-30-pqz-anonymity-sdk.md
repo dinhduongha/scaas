@@ -256,7 +256,10 @@ over the admissible lists (the two maxima may come from different lists) and che
   slots 1 and 2, weight 1 each: the list of the member and one `mldsa65` is over (16,581,528 + 225,280 = 16,806,808
   [computed]), so the member is left out and the deposit admitted on the two `mldsa65` alone, and the same verifier
   without the second `mldsa65` refused before step 1 with zero sends (Codex C-9); transport, each
-  signer asked first in JSON, then in ABI (VS-0007): an `msig` member's part at a 32,416 B assertion counted with its
+  signer asked first in JSON, then in ABI (VS-0007) (these are serialization fixtures at fixed assertion lengths: live
+  selection sizes the signer's longest result before anything is signed, PQP-0098 (b), and a test of both encodings uses
+  two request ids, since a record keeps its first encoding, VS-0011): an `msig` member's part at a 32,416 B assertion
+  counted with its
   requests in JSON (65,475 B), at 32,448 B (32 B longer) not counted in JSON (65,539 B) and counted in ABI (33,472 B,
   its requests sent in ABI); a **single-key** `webauthn-p256` verifier sized as its `verdict` with its full `UASig` (the
   96-byte `keyData`; each fixture verdict accepted by `requireAuthorized`), at 32,352 B not counted in JSON (65,562 B,
@@ -748,8 +751,10 @@ P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at
 most 6, VS-0005's rule), a collection reply element by element within VS-0036's bound; a longer or deeper body is dropped
 unparsed, as an answer that did not arrive. **The expected verdict** (was VS-0010; one rule for the SDK, the node and any
-relayer): the client rebuilds `PqzVerdict` from its own request (token, chain id, the `proofSystemId` by entry, the two
-hashes, the verifier and epoch it read, `verdictValidUntil`) and accepts a result only if equal and if the signature
+relayer): the client rebuilds `PqzVerdict` from its own request (the type's seven fields: token, chain id, the
+`proofSystemId` by entry, the two hashes, the epoch it read, `verdictValidUntil`; the verifier it read is no field of
+`PqzVerdict`: it is the subject of the signature check and a field of `PqzVerifyRequest`) and accepts a result only if
+equal and if the signature
 verifies (`requireAuthorized(verifier, PURPOSE_PQZ_VERDICT, digest, sig)` by `eth_call`, a part as VS-0051). The
 `proofSystemId` by entry (D-V13, pool PQP-0061): the token's value `proofSystemId()` for every op outside the pool (step 1
 included), its `poolPsid()` for ops 8–12 and 14 (VS-0003's map); a verdict built with the other id is refused by the token
@@ -888,7 +893,7 @@ handed `verdictValidUntil`: the replacement over the same digest sent to B only 
 65 KiB, a JSON result nested seven deep dropped before materialising, and a 64 KiB result accepted as the positive
 control; a handed-over step-2 proof one byte over `max_proof_len` refused before `pqz-offchain` runs, and the same junk
 proof handed twice verified once; the valid proof handed after the same proof failed under an altered `validUntilBlock`:
-verified and signed.
+verified and signed; the seven-field digest, and a result that verifies under another verifier refused.
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 
@@ -945,10 +950,13 @@ cancelled. Step 1 keeps CLI-SDK-0018's facts (its envelope's event and UA nonce)
 `UAEnvelope` twin only, and its landing is also read from state: the deposit record whose `commitment` and salt are its
 own (PQP-0091), so a lost submission answer is settled from the pages.
 
-**Change (owner 2026-12-09).** (a) **A withdraw's relayer and fee.** The quote of `pqz_anon_withdraw` reads them from
-the announce of each gateway of the SDK's list ([PQP-0128](2026-12-08-pqz-anonymity-node.md#PQP-0128): `relayers`,
+**Change (owner 2026-12-09).** (a) **A withdraw's relayer and fee.** The preparation of `pqz_anon_withdraw` collects
+them, before any facade work, from the announce of each gateway of the SDK's list
+([PQP-0128](2026-12-08-pqz-anonymity-node.md#PQP-0128): `relayers`,
 `fee_min`, the chain's `fee_recipient`, `release_margin_blocks`) and shows them; the caller confirms them or overrides
-them with its own inputs. A dependent child (the link, step B) is built with a `validUntilBlock` at least
+them with its own inputs. The review quote reads the collected announces and issues no request (BCF-0001, OPL-0007); the
+gateway requests are part of the paired traces. A dependent child (the link, step B) is built with a `validUntilBlock`
+at least
 `release_margin_blocks` past its parent's (NODE-JOB-0032's check), and again from the next relayer's announce when the
 operation is built for it (PQP-0093); pin: a pair with equal bounds is never built. (b) **Registration with a family
 whose signer the build lacks** follows ZAP-0077's Change
