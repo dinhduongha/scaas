@@ -21,14 +21,21 @@ GENESIS=$(cast block 0 --field hash --rpc-url "$RPC")
 python3 -I script/deploybook.py path "$CHAIN" "$GENESIS" >/dev/null
 SENDER=$(cast wallet address --private-key "$PRIVATE_KEY")
 ZP=../../clients/zether-prover
+# the sources cargo compiled into binary $1 (the first line of its dep-info `$1.d`), else the directories given: a file of
+# another binary of the crate (a mutant run rewrites it) never marks this one stale
+srcs() {
+    b=$1
+    shift
+    if [ -f "$b.d" ]; then sed -n '1s/^[^:]*: //p' "$b.d"; else echo "$@"; fi
+}
 ZCLI=${ZETHER_CLI:-$ZP/target/release/zether-cli}
 ZB="cargo build --release --features hazmat --bin zether-cli (clients/zether-prover)"
 [ -x "$ZCLI" ] || {
     echo "ZETHER_CLI_MISSING: $ZCLI; $ZB"
     exit 2
 }
-[ -z "$(find $ZP/src $ZP/Cargo.toml $ZP/Cargo.lock ../../clients/scaas-ct/src ../../clients/scaas-ct/Cargo.toml \
-    -newer "$ZCLI" | head -1)" ] || {
+[ -z "$(find $(srcs "$ZCLI" $ZP/src ../../clients/scaas-ct/src) $ZP/Cargo.toml $ZP/Cargo.lock \
+    ../../clients/scaas-ct/Cargo.toml -newer "$ZCLI" | head -1)" ] || {
     echo "ZETHER_CLI_STALE: $ZCLI is older than its sources; $ZB"
     exit 2
 }
@@ -43,7 +50,7 @@ PB="cargo build --release --locked --features test-hooks --bin zether-pool-vecto
     echo "ZETHER_POOL_VECTORS_MISSING: $ZPV; $PB"
     exit 2
 }
-[ -z "$(find $ZP/pool/src $ZP/pool/Cargo.toml $ZP/pool/Cargo.lock -newer "$ZPV" | head -1)" ] || {
+[ -z "$(find $(srcs "$ZPV" $ZP/pool/src) $ZP/pool/Cargo.toml $ZP/pool/Cargo.lock -newer "$ZPV" | head -1)" ] || {
     echo "ZETHER_POOL_VECTORS_STALE: $ZPV is older than its sources; $PB"
     exit 2
 }
