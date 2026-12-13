@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Control of runs/mutants_lib.py's name selection (review CX56 X-3) and its refusal of a run of no test: `run` with a name outside the task's list, alone or
 beside a valid one, is refused (rc 2) before the log or the record is opened, and the previous record stays. A copy of
-the runner and scripts/mutant_guard.py in a temp tree, so nothing in the repository is written.
+the runner and scripts/mutant_guard.py in a temp tree, so nothing in the repository is written. `--list-tasks` (the CI
+sweep's task list, ARCH-POS-0032): a runner's `TASKS` keys in its order without the aggregate `all`, `one` for a runner
+with no `TASKS`, the runner imported from its root and its `__main__` block not run.
 Run: python3 -I runs/test_mutants_lib.py"""
 
 import importlib.util
@@ -133,6 +135,56 @@ class NoTestRan(unittest.TestCase):
         rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], cmd)], None, "p")
         self.assertEqual(rc, 1)
         self.assertIn("m | survived", self.record.read_text())
+
+
+class ListTasks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "runs").mkdir()
+        (self.tmp / "scripts").mkdir()
+        shutil.copy(ROOT / "runs" / "mutants_lib.py", self.tmp / "runs")
+        shutil.copy(ROOT / "scripts" / "mutant_guard.py", self.tmp / "scripts")
+        (self.tmp / "t.txt").write_text("x\n")
+        head = "import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).parent))\nfrom mutants_lib import main\n"
+        tail = '\nif __name__ == "__main__":\n    raise SystemExit(5)\n'
+        # read from the root, as runners do (zether-pool-l2's _follow): the listing runs from the runner's root
+        (self.tmp / "runs" / "multi-mutants.py").write_text(
+            head + 'assert Path("t.txt").read_text() == "x\\n"\n'
+            'TASKS = {"2": [], "10": [], "9rel": []}\nTASKS["all"] = TASKS["2"] + TASKS["10"]\n' + tail
+        )
+        (self.tmp / "runs" / "single-mutants.py").write_text(head + "MUTANTS = []\n" + tail)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def listed(self, runner):
+        p = subprocess.run(
+            [sys.executable, "-I", "runs/mutants_lib.py", "--list-tasks", f"runs/{runner}"],
+            cwd=self.tmp,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return p.stdout.split()
+
+    def test_tasks_in_order_without_all(self):
+        self.assertEqual(self.listed("multi-mutants.py"), ["2", "10", "9rel"])
+
+    def test_a_runner_without_tasks_has_one(self):
+        self.assertEqual(self.listed("single-mutants.py"), ["one"])
+
+    def test_listed_from_another_directory(self):
+        p = subprocess.run(
+            [sys.executable, "-I", str(self.tmp / "runs" / "mutants_lib.py"), "--list-tasks", "multi-mutants.py"],
+            cwd=self.tmp / "runs",
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(p.stdout.split(), ["2", "10", "9rel"], p.stderr)
+
+    def test_usage_refused(self):
+        p = subprocess.run([sys.executable, "-I", "runs/mutants_lib.py"], cwd=self.tmp, capture_output=True, text=True)
+        self.assertNotEqual(p.returncode, 0)
 
 
 if __name__ == "__main__":
