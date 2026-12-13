@@ -66,7 +66,7 @@ library PqzPoolInitLib {
             revert IFactoryToken.PoolConfigInvalid(5);
         }
         if (p.associationMode == CHAIN_DERIVED && p.ragequitMode == 0) revert IFactoryToken.PoolConfigInvalid(4);
-        if (p.associationMode == NAMED_ASP ? (p.aspUA == 0 || !_holder(registry, p.aspUA)) : p.aspUA != 0) {
+        if (p.associationMode == NAMED_ASP ? !_holder(registry, p.aspUA) : p.aspUA != 0) {
             revert IFactoryToken.PoolConfigInvalid(6);
         }
         if (p.auditorLink && c.auditorMode == uint8(ZetherTypes.AuditorMode.NONE)) {
@@ -82,7 +82,8 @@ library PqzPoolInitLib {
         if (reg && p.maxFee == 0) revert IFactoryToken.PoolConfigInvalid(9);
     }
 
-    /// @dev A registered CTR-PQZ-0012 holder: a usable PQZ key on this chain.
+    /// @dev A registered CTR-PQZ-0012 holder: a usable PQZ key on this chain (the zero id is never registered, so `NAMED_ASP`
+    ///      with `aspUA` zero fails here; Task 6's mutant of a separate zero check survived as equivalent).
     function _holder(address registry, bytes32 ua) private view returns (bool) {
         (, address ptr, bool proven) = PqzCore._keyOf(registry, ua);
         return PqzCore._usable(proven, ptr);
