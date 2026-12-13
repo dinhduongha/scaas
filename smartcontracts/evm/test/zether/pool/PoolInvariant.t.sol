@@ -383,7 +383,7 @@ contract PoolHiddenDepositInvariantTest is PoolEntryBase {
             invariant_poolConserves();
             invariant_shieldPoolBacksTotal();
         }
-        assertEq(hit, 5, "every row but the forged one (row 5)");
+        assertEq(hit, 5, "every row but the forged one (row 5) and row 6 (row 4's state, stale after it)");
         uint256 paid = NormalZetherToken(ptok[0]).balanceOfUA(NAT);
         this.handleFeeToNativeId(0);
         invariant_poolConserves();

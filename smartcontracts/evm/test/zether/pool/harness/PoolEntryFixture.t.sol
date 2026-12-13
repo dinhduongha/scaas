@@ -34,7 +34,7 @@ abstract contract PoolEntryBase is PoolFixture {
     uint64 constant VUB = 1_000_000;
     /// the note's right pair `p` (the deposit witness's), a test word below r
     bytes32 constant P = bytes32(uint256(0x9a1));
-    uint256 constant ROWS = 6;
+    uint256 constant ROWS = 7;
     uint256 constant REG = (1 << GovernanceBits.FREEZE) | (1 << GovernanceBits.FORCE) | (1 << GovernanceBits.PAUSE)
         | (1 << GovernanceBits.RECORD);
 
@@ -51,6 +51,7 @@ abstract contract PoolEntryBase is PoolFixture {
         bytes32 beneficiary;
         uint64 wv; // the deposit witness's value (`V` but on the forged row)
         bool delivery;
+        bool tailByte; // the delivery's `creatorMemo` ends with the token's separator's first byte (review R1-2)
     }
 
     function _scenario() internal {
@@ -100,7 +101,9 @@ abstract contract PoolEntryBase is PoolFixture {
 
     /// The rows: 0 alice self on A; 1 bob on A (a second depositor, both prepared on the same state); 2 alice on B with
     /// carol as the beneficiary; 3 alice on C (commit-reveal); 4 alice on D with a delivery (`CREATOR`); 5 carol on A, its
-    /// deposit proof forged to another value (`cp_value_mismatch_deposit` made entry-bound).
+    /// deposit proof forged to another value (`cp_value_mismatch_deposit` made entry-bound); 6 row 4 again (its state,
+    /// stale once row 4 lands) with a `creatorMemo` ending in D's separator's first byte, the byte a forwarded call's
+    /// tail starts with on the digests' call (review R1-2).
     function _case(uint256 i) internal view returns (Case memory c) {
         c.wv = V;
         if (i == 0) (c.name, c.tokenIx, c.from) = ("bundle_self", 0, alice);
@@ -112,6 +115,9 @@ abstract contract PoolEntryBase is PoolFixture {
         if (i == 3) (c.name, c.tokenIx, c.from) = ("compact_self", 2, alice);
         if (i == 4) (c.name, c.tokenIx, c.from, c.delivery) = ("creator_delivery", 3, alice, true);
         if (i == 5) (c.name, c.tokenIx, c.from, c.wv) = ("cp_value_mismatch_deposit", 0, carol, V + 7);
+        if (i == 6) {
+            (c.name, c.tokenIx, c.from, c.delivery, c.tailByte) = ("creator_delivery_tail_byte", 3, alice, true, true);
+        }
     }
 
     function _delivery(bool on) internal pure returns (ZetherPoolTypes.ZetherPoolDelivery memory d) {
@@ -120,6 +126,15 @@ abstract contract PoolEntryBase is PoolFixture {
         d.kemCt = _fill(1600, 0x6b);
         d.sealedNote = _fill(93, 0x5e);
         d.creatorMemo = _fill(49, 0xc4);
+    }
+
+    /// Case `c`'s delivery on token `t`: `_delivery`, the memo's last byte `t`'s separator's first on a `tailByte` row.
+    function _deliveryOf(Case memory c, address t) internal view returns (ZetherPoolTypes.ZetherPoolDelivery memory d) {
+        d = _delivery(c.delivery);
+        if (c.tailByte) {
+            (bytes32 sep,) = _separator(t);
+            d.creatorMemo[d.creatorMemo.length - 1] = sep[0];
+        }
     }
 
     function _fill(uint256 n, uint8 b) internal pure returns (bytes memory x) {
@@ -305,7 +320,7 @@ abstract contract PoolEntryBase is PoolFixture {
                 vm.parseJsonBytes(xfer, string.concat(k, ".memo")),
                 _compact(i)
             );
-            (bytes32 digest,) = _digests(t, dep, m, _leafOf(c.wv, label), label, _delivery(c.delivery));
+            (bytes32 digest,) = _digests(t, dep, m, _leafOf(c.wv, label), label, _deliveryOf(c, t));
             r = string.concat(r, ", ", _kv("D", _q(vm.toString(digest))));
         }
         r = string.concat(r, "}");
@@ -376,7 +391,7 @@ abstract contract PoolEntryBase is PoolFixture {
             _p(i, "sigma.pok.a"), _u(i, "sigma.pok.zV"), _u(i, "sigma.pok.zR0"), _u(i, "sigma.pok.zR1")
         );
         r.depositProof = vm.parseJsonBytes(entries, _k(i, "depositProof"));
-        r.delivery = _delivery(r.c.delivery);
+        r.delivery = _deliveryOf(r.c, r.t);
         r.vub = VUB;
         bytes32 dep = ZetherTypes.UA.unwrap(r.c.from.ua);
         r.label = _labelOf(r.t, dep, r.m.sendCounter);

@@ -153,6 +153,39 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         assertEq(ret.length, 0, "the calldata bound, before any digest or signature check");
     }
 
+    /// Review R1-2 (the relay E-2 names): row 6, row 4's deposit whose signed `creatorMemo` ends with D's separator's
+    /// first byte, re-laid one byte short. Before the fix the digests' call read that byte from its tail (the
+    /// separator), so the signature held and the deposit landed, the finish storing the byte its own tail starts with
+    /// (the label's) as the memo's last; now the no-tail admission refuses it with no reason. The whole layout lands
+    /// with the memo stored as signed (the control).
+    function test_reLaidMemoEndingInTheSeparatorByteRefused() public {
+        Row memory r = _row(6);
+        (bytes32 sep,) = _separator(r.t);
+        assertEq(r.delivery.creatorMemo[48], sep[0], "the memo ends with the separator's first byte");
+        assertTrue(r.label[0] != sep[0], "the finish's tail starts with another byte");
+        bytes memory cd = abi.encodeCall(
+            IZetherPool.mtxPoolDepositHidden,
+            (r.m, r.transferProof, r.leaf, r.sigma, r.depositProof, r.delivery, r.vub, r.auth)
+        );
+        uint256 snap = vm.snapshotState();
+        (bool ok, bytes memory ret) = r.t.call(_reLaid(cd, 49));
+        assertTrue(ok, "the control: the re-laid layout, all 49 bytes, lands");
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory dr = IZetherPool(r.t).poolDeliveries(0, 1);
+        assertEq(keccak256(dr[0].delivery.creatorMemo), keccak256(r.delivery.creatorMemo), "stored as signed");
+        vm.revertToState(snap);
+        (ok, ret) = r.t.call(_reLaid(cd, 48));
+        if (ok) {
+            dr = IZetherPool(r.t).poolDeliveries(0, 1);
+            assertEq(
+                uint8(dr[0].delivery.creatorMemo[48]),
+                uint8(r.delivery.creatorMemo[48]),
+                "accepted one byte short, the stored memo's last byte from the finish's tail"
+            );
+        }
+        assertFalse(ok, "one byte short: refused");
+        assertEq(ret.length, 0, "the calldata bound, before any digest or signature check");
+    }
+
     /// `cd` with its delivery's `creatorMemo` copied to the end (length word 49, then its first `n` bytes) and the
     /// delivery's offset to it moved there; the calldata ends with those bytes.
     function _reLaid(bytes memory cd, uint256 n) internal pure returns (bytes memory out) {
