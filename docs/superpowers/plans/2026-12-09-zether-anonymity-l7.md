@@ -248,31 +248,31 @@ depositor), is drawn before the confirm key is live, and the key is dead until t
 withdraws and the cooperative ragequit's owner proof are approved, not signed, and pass the same screen and gate;
 the self-relay's confirmation that names the link, and a rebuild for another relayer at a new fee, are each a
 review of their own through the same gate, never a prompt beside it; while a proof runs the form says so and takes
-no key, as the Zether family's forms do. The registration with a family on draws what the SDK's `review_register` returns (ZAP-0075's registration row with each
-family's `kemPkHash` or the family left out, and the transactions it takes, each with its quote) through the gate before
-`prepare_register` is called, since that call signs the payment KEM records: cancelled at the gate, zero signatures
-and zero sends, the request record holding only `review_register`'s reads, a registration that splits included;
-gone on, `prepare_register` is called with the plan that was drawn, unchanged, as its `plan`; on
-`RegisterPlanMismatch` (zero signatures) the form calls `review_register` again and draws the new plan through the
-gate, what was seen before void; each write returned passes the gate as its own review and quote, drawn from the
-write and never from the plan; a write cancelled, the first included, leaves the earlier writes' operations drawn
-with their SDK states and the form saying that the payment KEM records were signed and what was sent
-(round-4 rereads Z4-1, P4-1, P4-2, P4-4's twin)
-(review Z-3; round-3 rereads Z3-1, Z3-3).
+no key, as the Zether family's forms do. The registration draws what the SDK's `review_register` returns (owner 2026-12-13: the user sees the
+review and the quote first, then decides to sign): every write in order, a `cacheExpandedKey` part and a
+`setKemKey` fill included, with its rows (ZAP-0075's registration row with each family's `kemPkHash` or the
+family left out) and its quote from the gas table, through the gate before `prepare_register` is called:
+cancelled at the gate, zero signatures and zero sends, "nothing was signed"; gone on, `prepare_register` is
+called with the value that was drawn, unchanged; each signed write then passes the gate with its own quote when
+the one before it has landed; a write cancelled or refused there, the first included, leaves the earlier writes'
+operations drawn with their SDK states and the form saying which signatures were made ("no payment KEM record was
+signed" where the registration carried none) and that the unsent writes were dropped (CLI-TUI-0009's Change of
+2026-12-13; round-5 rereads Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; twins of P5-1, P5-2, P5-4, P5-5; review Z-3; round-3 rereads Z3-1, Z3-3).
 
-- [ ] **Step 1: tests:** the registration cancelled at the gate (signature and send counters at zero, the request
-  record `review_register`'s alone; confirmed as the control, the drawn hashes, transactions and quotes the plan's and, the chain unchanged, equal
-  to the writes that follow, one transaction and split; the plan passed equal to the one drawn); the registry's
-  family list changed behind the gate, each way: zero signatures, the new plan drawn, the confirm dead until its
-  last line, and signatures only after that confirm; a simulation refusal after the signatures: the changed write
-  drawn as its own review before it is sent; the first write cancelled (zero sends, the form not saying nothing
-  was signed); a split's second write cancelled (the first drawn with its SDK state); per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
+- [ ] **Step 1: tests:** the registration cancelled at the gate (signature and send counters at zero;
+  confirmed as the control: the signed writes equal to the drawn payloads outside the signature bytes under a
+  prover whose two runs differ, one transaction and split, the value passed the one drawn); a registration with a
+  missing cache part and one with a hash-committed KEM key: every write and quote drawn before the confirm is live
+  (one `register` as the control); the first write cancelled after the signatures (zero sends, the form naming the
+  signatures and not saying nothing was signed); a split's second write cancelled (the first drawn with its SDK
+  state); a registry listing no family: the cancel's text says no payment KEM record was signed (one carried
+  family as the control); per pool operation, `every field and every ZAP-0075 line drawn before confirm` and
   `confirm dead until the last line`, with a transfer's review as the control; the approval without a signature
   through the gate; the rebuilt fee asked again. Red: no pool form exists.
 - [ ] **Steps 2–4:** the forms; green; G-tui; the new golden frames.
 - [ ] **Step 5: Mutants** (`ZPL7_TASK=3`): `pool-review-line-dropped` (one ZAP-0075 line filtered out of the
   document), `pool-approval-skips-gate` (the withdraw submitted without the review), `pool-warning-below-gate`
-  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), `register-plan-not-the-drawn`, `register-mismatch-signs-undrawn` (the new plan passed without the gate), `register-first-cancel-says-nothing-signed`, each
+  (the warning appended after the gate opened), `rebuild-fee-not-reviewed`, `register-signs-before-gate`, `register-review-not-the-sdks` (the row built in the TUI), `register-signs-another-review` (a second `review_register`'s value signed, not the one drawn), `register-review-omits-a-write`, `register-cancel-says-nothing-signed`, `register-cancel-counts-kem-unsigned`, each
   killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L7 T3: the pool's reviews`.
 
