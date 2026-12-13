@@ -439,23 +439,37 @@ contract ZetherDeployTest is Test {
     }
 
     /// Task 32 Step 4: the deploy's fit rows over the measured table: the largest-entry row is the largest pool entry row
-    /// (regular + state) of `ZetherToken.json`, and every pool row fits 2^24 regular here (the deploy refuses otherwise).
+    /// of `ZetherToken.json` on the deploy's own sums (review R1-3): its transaction gas (regular + the intrinsic 15,000 +
+    /// 64 a calldata byte, `_checkGasRowsFit`'s) and that + state are each at least every pool row's; and every pool row
+    /// passes the deploy's check on its own (2^24 and the block, each), so the deploy's two rows cover them all.
     function test_poolGasFitRowsAreTheLargest() public {
         DeployHarness h = new DeployHarness();
         string[] memory r = h.poolGasFitRows();
         string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json"));
-        uint256 top = vm.parseJsonUint(j, string.concat(".", r[1]));
+        (uint256 topTx, uint256 topAll) = _txAndBlock(j, r[1]);
         string[] memory keys = vm.parseJsonKeys(j, "$");
+        string[] memory one = new string[](1);
         uint256 n;
         for (uint256 i; i < keys.length; ++i) {
             bytes memory k = bytes(keys[i]);
             if (k.length < 14 || keccak256(_slice(k, 14)) != keccak256("zether_mtxPool")) continue;
             if (_endsWith(k, "_regular") || _endsWith(k, "_state") || _endsWith(k, "_calldata")) continue;
             ++n;
-            assertLe(vm.parseJsonUint(j, string.concat(".", keys[i])), top, keys[i]);
+            (uint256 tx_, uint256 all) = _txAndBlock(j, keys[i]);
+            assertLe(tx_, topTx, string.concat(keys[i], ": transaction gas"));
+            assertLe(all, topAll, string.concat(keys[i], ": transaction + state"));
+            one[0] = keys[i];
+            h.checkGasRowsFit(j, one);
         }
         assertGt(n, 10, "the pool rows");
         h.checkGasRowsFit(j, r);
+    }
+
+    /// `_checkGasRowsFit`'s two sums of row `k`: the transaction gas and that + state.
+    function _txAndBlock(string memory j, string memory k) internal pure returns (uint256 tx_, uint256 all) {
+        tx_ = vm.parseJsonUint(j, string.concat(".", k, "_regular")) + 15_000 + 64
+            * vm.parseJsonUint(j, string.concat(".", k, "_calldata"));
+        all = tx_ + vm.parseJsonUint(j, string.concat(".", k, "_state"));
     }
 
     function _slice(bytes memory b, uint256 n) internal pure returns (bytes memory o) {
