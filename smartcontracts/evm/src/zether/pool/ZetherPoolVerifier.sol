@@ -58,7 +58,7 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
 
     /// The least gas limit with which `isSupportedOnThisChain()` answers `true` where the precompiles are, bisected on a
     /// twin whose floor is 0 (`test_probeGasIsBisectedFloor`); `probeGas()` is it plus 10 %.
-    uint256 internal constant PROBE_FLOOR = 728_183;
+    uint256 internal constant PROBE_FLOOR = 728_153;
     /// The cap of each G1MSM refusal call, as `ZetherVerifier.isSupportedOnThisChain` has it.
     uint256 internal constant G1MSM_REFUSAL_GAS = 100_000;
     /// The cap of each pairing refusal call, of the same form: about four times EIP-2537's price of one pair (70,300).
@@ -75,9 +75,10 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
     /// On the twist, off the subgroup: the simplified SWU map of `u = 5 + 7i` before the cofactor is cleared.
     bytes private constant G2_OFF_SUBGROUP =
         hex"0000000000000000000000000000000000c85d5ad55709df9f7add6bbc1dab8537bca1f7a08dda2803047fb0ec79bc4fb114440efcc4459cb41400ed6d01d98c0000000000000000000000000000000000b383ec2171a4820ffb284d92c5c046080227eb5b60ed71db04d7d0e78fb20889f265ae5e061669811569a6a6c4918a00000000000000000000000000000000148b911d5344771d62d920b03cd0b46e1a1e58c02eea292d068c59b6a20e73726f24bb5323dbcf1322299d5bb8cca53900000000000000000000000000000000015973f0ea10e3a66091f305bf042d84688a13c9baefc6cef4d83bf1e34b66b205d53d208d0748fc3e6e09eb2e1ea694";
-    /// `(0, 2)`: on the curve, of order 3, off the subgroup (`ZetherVerifier`'s refusal input).
+    /// `(0, 2)`: on the curve, of order 3, off the subgroup (`ZetherVerifier`'s refusal input); 128 bytes, so the two
+    /// G1MSM refusal inputs (160 and 320 bytes) fail on the subgroup check, never on their length (review S-8).
     bytes private constant G1_ORDER3 =
-        hex"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002";
+        hex"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002";
 
     struct Ch {
         uint256 beta;

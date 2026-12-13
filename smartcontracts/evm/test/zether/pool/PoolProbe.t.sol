@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
-import {CostlyPrecompile, LaxPairing, PoolProbeTwin, PoolVerifierTwin} from "./harness/PoolVerifierTwin.sol";
+import {CostlyPrecompile, LaxMsm, LaxPairing, PoolProbeTwin, PoolVerifierTwin} from "./harness/PoolVerifierTwin.sol";
 
 /// @notice zether-pool L2 Task 11 (ZAP-0037, ZAP-0002, PWR-0002): the pool verifier set's support probe, its floor
 ///         `probeGas()` and `ProbeGasLow`. The floor is a forge bisection over gas limits on a twin whose floor is 0
@@ -43,6 +43,27 @@ contract PoolProbeTest is Test {
         }
         PoolProbeTwin c = new PoolProbeTwin(address(0x0b), address(0x0c), address(new LaxPairing(0)), 0);
         assertTrue(c.isSupportedOnThisChain(), "the control: a strict proxy");
+    }
+
+    /// Review S-8 (ZAP-0037, ARCH-POS-0038's probe): the two G1MSM refusal inputs are well formed (160 and 320 bytes, the
+    /// order-3 point `(0, 2)` in 128), so a G1MSM that checks the length and not the subgroup takes them: `false`. On the
+    /// chain's precompile both fail on the subgroup check alone: the same shapes with the generator in the point's place
+    /// are answered (the control).
+    function test_probeRefusesAMsmWithoutTheSubgroupCheck() public {
+        PoolProbeTwin t = new PoolProbeTwin(address(0x0b), address(new LaxMsm()), address(0x0f), 0);
+        assertFalse(t.isSupportedOnThisChain(), "a G1MSM refusal call taken");
+        bytes memory o3 = abi.encodePacked(uint256(0), uint256(0), uint256(0), uint256(2));
+        bytes memory g = abi.encodePacked(
+            hex"0000000000000000000000000000000017f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb0000000000000000000000000000000008b3f481e3aaa0f1a09e30ed741d8ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1"
+        );
+        (bool ok,) = address(0x0c).staticcall(abi.encodePacked(o3, uint256(1)));
+        assertFalse(ok, "(0, 2) off the subgroup: refused");
+        (ok,) = address(0x0c).staticcall(abi.encodePacked(g, uint256(1), o3, uint256(0)));
+        assertFalse(ok, "(0, 2) as the second point: refused");
+        (ok,) = address(0x0c).staticcall(abi.encodePacked(g, uint256(1)));
+        assertTrue(ok, "the control: the generator in the first shape");
+        (ok,) = address(0x0c).staticcall(abi.encodePacked(g, uint256(1), g, uint256(0)));
+        assertTrue(ok, "the control: the generator in the second shape");
     }
 
     /// The least gas limit with which the floor-0 twin answers `true`, plus 10 %, is `probeGas()`.

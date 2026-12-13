@@ -115,6 +115,16 @@ contract LaxPairing {
     }
 }
 
+/// FORGE-ONLY (review S-8): a G1MSM that checks an input's length only (a multiple of 160 bytes) and no subgroup: the
+/// chain's precompile answers what it takes, and an input it refuses is answered with the point at infinity.
+contract LaxMsm {
+    fallback(bytes calldata input) external returns (bytes memory) {
+        if (input.length == 0 || input.length % 160 != 0) revert();
+        (bool ok, bytes memory out) = address(0x0c).staticcall(input);
+        return ok ? out : new bytes(128);
+    }
+}
+
 /// FORGE-ONLY: the test-key verifier set with a key library's place taken (L2 plan Task 9): `pin` sets another pinned
 /// digest, `serve` another key's bytes, `report` another library report.
 contract PoolKeySetTwin is PoolVerifierTwin {
