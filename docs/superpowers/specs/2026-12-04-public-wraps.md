@@ -1168,7 +1168,7 @@ node).
   **The node's plain job is not a send of the SDK.** PWR-0014's direct row is a namespace job with the grant and no
   door takes it, so it is posted by a client that holds a namespace key, through the job API, and the lane runs the
   loop itself; a wallet then sees the wraps by `public_wraps`. An SDK send of it would need a door that takes the
-  job, which this spec does not add: PLANNED, with no task, until the owner rules on such a door. The gas rules
+  job, which this spec does not add: not specified; the plan's open point 3 puts it to the owner. The gas rules
   are PWR-0013's and are not repeated here. **With a relay
   fee** (SPECIFIED, as the second send above) the SDK follows its generic relay-fee flow (§1 item 11): it names a `gas_limit`, takes the fee from the node
   and computes none, signs, and simulates the signed `relay` at exactly that limit. If the simulation reverts, runs

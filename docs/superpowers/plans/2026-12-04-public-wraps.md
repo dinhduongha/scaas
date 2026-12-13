@@ -577,7 +577,7 @@ the list below were not built, and the spec now places each:
 
 | Part | Status | Built where |
 |---|---|---|
-| the node's plain job as an SDK send | PLANNED, no task | not an SDK send: the direct row is posted by a namespace's client through the job API (BUILT at the node, A7); an SDK send needs a door that takes the job, the owner's ruling (open point 3) |
+| the node's plain job as an SDK send | not specified; open point 3 for the owner | not an SDK send: the direct row is posted by a namespace's client through the job API (BUILT at the node, A7); an SDK send needs a door that takes the job, the owner's ruling (open point 3) |
 | the relay-fee send | SPECIFIED | the SDK relay plan (not written; open point 2), with the node's exact-`gas_limit` rule and fee quote |
 | `not_now(relay_limit)` | SPECIFIED; the result type names it (BUILT, A8), no path returns it | the SDK relay plan, with the send it belongs to; M36's two relay forms (a relay job handed over although its simulation failed; the step-down applied to a relay) run there |
 
@@ -587,11 +587,10 @@ as built.
 
 **Required properties:** PWR-0015 as written for: `public_wraps(chain, underlying) -> PublicWraps` (named places; node list
 per ARCH-POS-0015; every non-zero answer checked against `public_wrap_address`, a mismatch refused);
-`create_public_wraps(chain, underlying, wrap_kind)` (PWR-0005's loop, three sends at most; the sends: the node's plain job,
-or the transaction itself with a native account; the senders' rules 1 and 2 of PWR-0013: the direct-send limit, the
-balance lowering it, the step-down for a client's own direct transaction only, an empty revert counted as out of gas;
-a relay-fee send only as far as "simulate the signed `relay` at its `gas_limit`; on failure hand nothing over and
-return `not_now(relay_limit)`"); the per-`d` results table with each mapping, `no_precompile` and `no_key_kind`
+`create_public_wraps(chain, underlying, wrap_kind)` (PWR-0005's loop, three sends at most; the send: the
+transaction itself with a native account (the other sends are placed by the as-built table above); the senders' rules 1 and 2 of PWR-0013: the direct-send limit, the
+balance lowering it, the step-down for a client's own direct transaction only, an empty revert counted as out of gas);
+the per-`d` results table with each mapping, `no_precompile` and `no_key_kind`
 confirmed at ample gas (`no_key_kind` for either kind: `0x0141`, `0x0142`); after a simulated
 `PublicWrapsComplete` the places of a second read; the default `d`; the default `wrap_kind`, decided with `d` as a
 pair, with its reason; under the majority option the two deciding reads as agreed reads at one block (CLI-RPC-0005),
@@ -1012,7 +1011,7 @@ the split merge and the kind 5 hook rows (owner rulings 2026-12-06, at the top).
    also holds what A8 left of PWR-0015: the relay-fee send of `create_public_wraps`, its result
    `not_now(relay_limit)`, and M36's two relay forms.
 3. **An SDK send of the node's plain `createPublicWraps` job** (spec PWR-0015, "The SDK's sends are two"). The direct
-   row needs a namespace's grant and door A takes no factory job (PWR-0014), so a wallet cannot post it; it is
-   PLANNED with no task. If a wallet is to use the lane-paid row, the owner rules on a door that takes the job
+   row needs a namespace's grant and door A takes no factory job (PWR-0014), so a wallet cannot post it; an SDK
+   send of it is not specified. If a wallet is to use the lane-paid row, the owner rules on a door that takes the job
    (which namespace it is booked to, its bucket and switch, as door A's fee-0 records have); until then a wallet
    without a native account waits for the relay-fee send, and a sponsor's service posts the plain job.

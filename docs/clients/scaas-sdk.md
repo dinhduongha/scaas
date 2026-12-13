@@ -440,7 +440,8 @@ left, or a receipt that did not come. Both calls are in the binding list (UniFFI
 (`wallet public-wraps`, `wallet create-public-wraps`). Not built
 ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-sends)): the relay-fee send with its result
 `not_now(relay_limit)` (SPECIFIED; the type carries the result and no path returns it; the SDK relay plan's); an SDK
-send of the node's plain job (PLANNED: the direct row is a namespace's job and no door takes it);
+send of the node's plain job (not specified: the direct row is a namespace's job and no door takes it; the plan's
+open point 3 for the owner);
 `AUDITOR_BLIND_TO_POOL` and the `pool` request field (plan B2), the `mode` bytes (plan Part S).
 
 ## 7. App cores above the SDK
