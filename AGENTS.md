@@ -162,8 +162,8 @@ BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or 
 notes start with the research banner. Prefer Mermaid for flows; SVG overviews where a picture helps.
 
 **Who writes what** ([ARCH-POS-0036](docs/decisions/ARCH-POS-0036.md)): Fable writes every spec and every fix or rewrite of
-one; Opus does inventories, fact-gathering research, plans from a settled spec, well-defined code fixes and code from a
-plan. The reviewer is never the
+one and the plans for L3 to L7, the node and the verifier service; Opus does inventories, fact-gathering research, the
+other plans from a settled spec, well-defined code fixes and code from a plan. The reviewer is never the
 writer (a fresh Fable agent; then Codex for cryptography). Plans state an interface's required properties and their tests,
 never hand-written signatures. **A finding is verified before it is fixed** ([ARCH-POS-0037](docs/decisions/ARCH-POS-0037.md)):
 one fresh agent, neither writer nor reporter, rules each P0–P2 in a one-line row (P3 unverified), then fixes.
@@ -183,13 +183,15 @@ test, the touched gates. Multi-step gates log per step and resume. Full output s
 `step | commit | rc | counts` summary and short evidence a doc quotes, with no absolute paths.
 A review (spec or code, any reviewer, the audit rounds) follows the skill `scaas-review` or `scaas-audit` and covers every dimension of [docs/review.md](docs/review.md), with one area
 per layer touched, a cross-layer area, a cryptography area and an adversarial area ([ARCH-POS-0022](docs/review.md#ARCH-POS-0022)).
-A round of several tasks on one branch (owner 2026-11-18): each task runs its own suites at the default set, its mutants and
-every pin it moves (old → new); the full matrix (every forge directory, the set-sensitive tests at the four sets, node and e2e,
-clients, vectors) runs once at the round's end, before the merge, on the final tree. The rules above still decide what that
-matrix holds. It runs on CI, dispatched by hand on the branch (`gh workflow run ci.yml --ref <branch> -f full=ci-full`);
-the machine runs only what CI does not: Docker + Synapse e2e, family localnet e2e, opt-in anvil tests. The round's whole-list
-mutant sweep runs on CI too, by its own manual dispatch, sharded by task; a task's own mutants stay local
-([ARCH-POS-0032](docs/decisions/ARCH-POS-0032.md)).
+A round of several tasks on one branch ([ARCH-POS-0043](docs/decisions/ARCH-POS-0043.md), owner 2026-12-09): each task runs
+red first, its own tests, its mutants, the build and the size gate. Each group of tasks, up to the last task that edits
+source (the plan names its group ends), runs once at its end: every suite the change reaches at the default set, every
+pin moved (old → new), and the other sets. The full matrix
+(every forge directory, the set-sensitive tests at the four sets, node and e2e, clients, vectors) runs once at the
+round's end, before the merge, on the final tree. The rules above still decide what that matrix holds. It runs on
+CI, dispatched by hand on the branch (`gh workflow run ci.yml --ref <branch> -f full=ci-full`); the machine runs only
+what CI does not: Docker + Synapse e2e, family localnet e2e, opt-in anvil tests. The round's whole-list mutant sweep runs
+on CI too, by its own manual dispatch, sharded by task; a task's own mutants stay local ([ARCH-POS-0032](docs/decisions/ARCH-POS-0032.md)).
 
 ## Git
 

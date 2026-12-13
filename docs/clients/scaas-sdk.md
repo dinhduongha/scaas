@@ -54,7 +54,11 @@ seed's words (`SeedBackup`: shown once, three-word check, [CLI-SGN-0011](signers
 drop, neither `Clone` nor `Debug`, which a binding reaches by an id and two copy calls under a lock with an explicit dispose, never
 through its generator's codec and never by a pointer handed to a garbage-collected language ([CLI-UAL-0005](ua-libraries.md#CLI-UAL-0005)'s
 rule). Sealed exits only otherwise: the sealed backup and the device link ([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
-a raw key. No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
+a raw key, with one exception (**SPECIFIED**; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
+incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
+export call only after the user confirmed its disclosure row (the Zether pool's
+[ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087), the PQZ pool's
+[PQP-0126](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)). No error, event, log line or `Debug` output carries a secret, an input, a URL, a request body, a ciphertext, a formatted
 `ua-rs` vault, or an address of a hidden set ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
 ## 3. The vault
@@ -238,7 +242,7 @@ entry, each step held to the same share. `ProfileSdkConfig::limits` sets an
 EIP-7702 designator is `PayerDelegated`; the payer's address is linked on chain to the subject, and a holder without a native key has no
 self-relay path. The job API is server-side only, never in an end-user build ([NODE-ADM-0006](../node/admin-auth.md#NODE-ADM-0006)). With no
 gateway for the entry and no payer: `SubmitPathNone`. **Write ahead:** sign, write the operation with its signed body (public data) to
-the SDK's state, then simulate and send (a refused simulation is tracked as `SimRefused`, never an error); from the signature on the send completes whatever happens to the caller; a row written but not sent is sent
+the SDK's state, then simulate and send (a refused simulation is tracked as `SimRefused`, never an error; that simulation carries the signed calldata, and it runs after the user's confirmation, before which no signed calldata leaves the device: SPECIFIED for a registration's writes, [CLI-SDK-0030](../decisions/CLI-SDK-0030.md)'s Changes of 2026-12-13); from the signature on the send completes whatever happens to the caller; a row written but not sent is sent
 at restart, a row sent is never sent again automatically, only by the user's `resend` of the same bytes. **`submit` returns the operation's id once its row is written; every send result after that is an event, never an error of `submit`** (owner 2026-11-17), so no caller reads a send error as "not paid".
 
 <a id="sdk-bls-multi"></a>**`bls12381-multi` groups (`0x0121`; BUILT `6e16ea8d3`, `ed0b3ab37`; UNAUDITED).** A group is a signer

@@ -1,0 +1,949 @@
+# The lean PQZ verifier service (`scaas-pqz-verifier`) Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** build the lean verifier service of the [verifier-service spec](../specs/2026-11-30-pqz-verifier-service.md)
+(`VS-n`) in the crate `scaas-pqz-verifier`: the authenticated request in JSON and ABI, the nine checks, one durable
+record per request, the direct routes, the mailbox behind one store interface, an `msig` member's part, the pool
+entries; and the service's part of the [verdict wire fixture](../specs/2026-12-08-verdict-wire-fixture.md) (S5,
+`VWF-n`): the one file the SDK and the node read.
+
+**Architecture:** the service stays its own crate and binary, a side service
+([ARCH-POS-0039](../../decisions/ARCH-POS-0039.md)), never linked into `scaas-node`. It verifies a proof and signs the
+verdict; nothing else. The contract is the authority: the service checks only what, unchecked, would let it sign a
+verdict the token accepts although it is wrong. Requests and results are plain named fields. A store is an adapter
+behind one interface; the quota is a hook, none by default. The built pieces stay and are reused: the node list and
+its two policies (`src/chain.rs`, `Service::on_nodes`, `Service::agreed`), the token check (`Service::token`), the
+key checks (`Service::check_key`, `rreg_message`), the disclosure's leg owner (`leg_owner`), the digests
+(`verdict_digest`, `registry_domain`, `verdict_auth_digest`), the verdict key (`src/key.rs`), the HTTP bounds
+(`src/http.rs`), the probe.
+
+**Tech Stack:** Rust 1.100.1 (root `rust-toolchain.toml`), alloy 2.6, axum 0.8, tokio, `scaas-rpc` (features `evm`,
+`node-internal`), `pqz-ffi` and `pqz-offchain` (one `set-<set>` per build); Python 3 stdlib (the mutant runner);
+anvil and forge for the opt-in local chain tests.
+
+**Spec:** the [verifier-service spec](../specs/2026-11-30-pqz-verifier-service.md) (the authority; its lean rewrite
+of 2026-12-01, the first form in [history](../../history/2026-11-30-pqz-verifier-service-v1.md));
+[CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md) with its Changes; S5, the
+[verdict wire fixture](../specs/2026-12-08-verdict-wire-fixture.md) (VWF-0001 … VWF-0005, VWF-0011, VWF-0012);
+[attested-verify](../specs/2026-11-06-attested-verify.md) (today's `OFFCHAIN` mode and the built route);
+[refusal parity](../specs/2026-12-08-refusal-parity.md) (S6, for the form of a refusal list). Read only to name what
+they consume: the [PQZ L4 plan](2026-12-09-pqz-anonymity-l4.md) (Task 1, Part F), the
+[PQZ L3 plan](2026-12-09-pqz-anonymity-l3.md) (Task 21) and the
+[PQZ node spec](../specs/2026-12-08-pqz-anonymity-node.md) (§4, §7). The specs are not reopened here: a task cites a
+rule by its id and restates only the values a test asserts.
+
+**Status:** PLAN, not started (2026-12-09), not reviewed (owner: every pool plan is written first, the review round
+comes after). Nothing of the lean service is built; today's `scaas-pqz-verifier` (one unauthenticated route and the
+probe) is BUILT. Everything this plan builds is **UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)).
+PQZ only: Zether has no verifier service.
+
+**Branch:** `pqz-verifier-service-build`, its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core
+kat research`, then `check`). Commits local, staged by explicit path, `git commit --only -- <paths>` (`rtk proxy git
+…` where the hook rewrites), `git diff --cached --name-only` read before each commit, the session's attribution
+lines, no `Signed-off-by`. No push and no merge: the owner says so.
+
+**What it builds, and what it does not.**
+
+| Builds | Does not build (who does) |
+|---|---|
+| S5's file for today's route, its generator with `--check`, the service's reader test (VWF-0001 … VWF-0005) | the SDK's and the node's readers (VWF-0006 … VWF-0010: L4 Task 1, the node's round) |
+| the request and the result in JSON and ABI, the request row and the result row, strict and bounded (VS-0001, VS-0005, VS-0007, VS-0010) | a client's request builder, its bound on an answer (the SDK, the node) |
+| `requestId`, the three request digests, `smartcontracts/vectors/pqz/verify_request.json` (VS-0002, VS-0003, VS-0080) | the pool-class `PqzVerifyRequest` rows and `requestId` in `clientkeys` and `ua-rs` (L3 Task 21, owner ruling Q4) |
+| the nine checks and the record (VS-0011, VS-0018, VS-0023), the quota hook (VS-0024) | any check of what the token refuses by itself (VS-0018's last paragraph) |
+| the direct routes (VS-0020 … VS-0022) | what a client asks, retries or keeps (PQP-0096 … PQP-0105: L4 Part F) |
+| the store interface, two adapters and its conformance suite; the signer's mailbox (VS-0030 … VS-0036) | a backend of a third party (Cloudflare, Supabase, Arweave): later adapters, specified nowhere (VS-0036) |
+| an `msig` member's part (VS-0050, VS-0051, VS-0055) | the assembly of k parts (L3 Task 21's function; its `eth_call` check, L4 Task 22) |
+| the pool entries of VS-0003's map (ops 8 … 12, 14, and step 1) | `pqz-offchain`'s pool verify (L1 Task 23), the views and the tokens (L2), the proofs (L0, L3) |
+| the lean rows of S5's file in both encodings (VWF-0012) | the node's job API fixture (S5 §9: the node's to specify) |
+| the old route's authenticated form (VS-0020, R11-2) | the two built callers' new body (`scaas-rpc` with `scaas-sdk`, `scaas-node`): open point 1 |
+
+## Prerequisites
+
+**What it consumes, by source.** Task 0 checks each line in the merged code; none is assumed.
+
+| Artefact | From | Used by |
+|---|---|---|
+| `PqzAuth` with `proofHash`; `PqzVerdict`; the statement views of the debits and `disclosureStatement` | round `gas-8037`'s release, in `dev` (`smartcontracts/evm/src/pqz/PqzCore.sol`) | Tasks 3, 6, 7 |
+| `smartcontracts/vectors/pqz/n2304-kmax4096/verdict.json` (forge's known answers) | built (`PqzVerdictVectors.t.sol`) | Tasks 1, 16 |
+| the set's vector rows the service's tests verify (`smartcontracts/vectors/pqz/<set>/`) | built | Tasks 6 … 9 |
+| the registry's `requireAuthorized`, `msigOf`, `memberDigest`, `keyOwner`, the scoped key reads | built (`IUARegistry`) | Tasks 6, 7, 12 |
+| `scaas-rpc`'s EVM node list, `strict_majority`, the bounded transport, the error classifier | built (CLI-RPC-0012) | Tasks 6, 7, 10 |
+| `verify_offchain` over ops 8 … 12, 14 with the pool ids; the pool statement lengths per op; `max_proof_len` | **L0** Tasks 15 … 20, **L1** Task 23 of the [L0 and L1 plan](2026-12-02-pqz-anonymity-l0-l1.md) | Tasks 13 … 15 |
+| the pool statement views, `poolPsid()`, `poolDeposit`, `poolStepA`, the nullifier record's reads; the sink seed and key (`derive.json`, `PoolSinkKey.sol`); the `OFFCHAIN` pool token; `vectors/pqz-pool/<set>/entries-fixture.json` | **L2** Tasks 7, 9, 10 … 17, 24 of the [L2 plan](2026-12-05-pqz-anonymity-l2.md) | Tasks 13 … 15 |
+| the pool-class `PqzVerifyRequest` rows and the `PqzPoolRagequitAuth` rows of `vectors/pqz-pool/<set>/typed-signer.json` | **L3** Tasks 11, 21 | Tasks 13, 14 |
+| pool proofs and statements (`vectors/pqz-pool/<set>/proofs/`, `stmts.json`) | L0 Tasks 18, 20 | Tasks 14, 15 |
+
+**What waits, and what does not** (controller call 7; open point 2). Parts A … E and G consume only code that is
+merged and built today: they wait for nothing. Part F (the pool entries, Tasks 13 … 15, and Task 16's pool rows)
+starts only when L0, L1, L2 and L3 are merged into `dev` and reviewed clean (owner ruling Q1, as it reads for a
+side service: nothing starts above a layer that is not merged).
+
+**What waits for this plan, and what it gets** (owner ruling Q14). Each line is the whole of what the round hands
+that consumer; the consumer's plan names it the same way.
+
+| Handed | By | To |
+|---|---|---|
+| `smartcontracts/vectors/pqz/verdict_wire.json` with today's two routes, its four sections and counts | Task 1 | L4 Task 1 (VWF-0006 … VWF-0008); the node's readers and its test endpoint (VWF-0009, VWF-0010) |
+| the same file with the lean routes' rows: `POST /v1/pqz-verify` requests in JSON and ABI, each outcome's result in both, the error bodies, the request row and the result row | Task 16 (debits and the disclosure after Task 8; the pool entries after Task 13) | L4 Task 21 (`lean_request_equals_a_request_row`, `lean_answer_rows_read_to_their_values`), Tasks 22 … 25; the node (PQP-0132) |
+| the store interface of VS-0036 as code both sides link, the adapters `memory` and `dir`, the conformance suite | Task 10 | L4 Tasks 21, 23, 25; the node (PQP-0132, PQP-0133) |
+| `smartcontracts/vectors/pqz/verify_request.json`: `requestId` and the digests for the debits and the disclosure | Task 3 | any second implementation of `requestId` (L3 Task 21's reads it beside its own rows; the node's, PQP-0132) |
+| a service that runs locally: the binary, `pqz-verifier.example.toml`, a signer with a mailbox on a `dir` store, an `msig` of members | Tasks 8, 11, 12 | the node's verdict tests "against a local verifier service" (node spec §7 item 7); L4 Task 36 on an `OFFCHAIN` token |
+| the pool entries served, each through its verdict | Tasks 13 … 15 | every `OFFCHAIN` step of L4 Part G (Tasks 27 … 32); the node's end-to-end on an `OFFCHAIN` token (node spec §7 item 11) |
+
+L4 Part F and every `OFFCHAIN` step start when the lines they name are in `dev`; the `PRECOMPILE` steps of every
+plan wait for nothing here.
+
+## Global Constraints
+
+- **Service only** ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)). No task states or builds what a client, a
+  carrier or the node does. No edit under `scaas-node/`, `clients/scaas-sdk/`, `clients/ua-rs/`,
+  `clients/clientkeys/`, `smartcontracts/evm/src/` or `pqz-core/`. The one edit outside the crate is the store
+  interface in `clients/scaas-rpc` (controller call 2). No contract change (the spec's header).
+- **Lean** (owner 2026-12-01). Compute only what is needed. **No pre-check of what the contract enforces:** the
+  statement's `validUntilBlock` and `sendCounter`, a pool entry's consumed or missing record, the fee word against
+  the configuration, `OFFCHAIN`, the pool switch, whether the token names this verifier, the epoch, the verifier's
+  shape (VS-0018). A task that finds itself adding one of these stops. Stores are adapters; the quota is a hook
+  whose default admits everything. A task adds no check, no state, no setting and no route the spec does not name.
+- **Never a decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md); VS-0062). The service holds no
+  PQZ or Zether key and decrypts nothing: it verifies public bytes. Task 9 carries the tests: the only secret the
+  process loads is its verdict key; the only functions of `pqz-ffi` and `pqz-offchain` it calls verify; for a
+  ciphertext someone else chose, no answer, code, `detail`, record, log line, chain read or count of proof checks
+  differs by what the ciphertext encrypts.
+- **Every RPC consumer takes a list** ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)). `rpc_urls` is a named
+  list; `failover` by default, one node and one pinned block per run, never mixing nodes; `strict_majority` as the
+  option. The service discovers no node and has no setting that would: the decryption-read rule (a discovered node
+  only under the majority option with at least three) has nothing to bind here, because no read feeds a decryption;
+  Task 9 pins both halves (no discovery in the configuration, no decryption in the crate).
+- **The verdict margin is not the service's** (owner ruling Q17: its default is 180 s; OPL-0003's Change of
+  2026-12-09). It is a client value; no code here reads it. What follows here: `valid_max_secs` in the example
+  configuration and every fixture row's times leave a verdict that outlives a 180 s margin (controller call 9).
+- **Explicit parameters.** Named, typed fields in every request, result, row and configuration key; one typed ABI
+  struct per object; only a statement, a proof, a key and a signature stay bytes. Every signed digest is over raw
+  bytes and hashes, never an encoding (VS-0007).
+- **Interfaces are stated as properties and their tests.** No task fixes a function signature or a type's layout
+  beyond the spec's own type strings.
+- **Fail closed.** A refusal is a named code and never a signature. Nothing is signed before step 8 answered
+  `…01`. A discarded signature (`RESULT_TOO_LARGE`) is never kept, returned, published or logged.
+- **Bounds before work.** Every body, row and collection reply is read within its byte bound and its JSON depth
+  checked on the raw bytes before anything is materialised; every decode is bounded by length **and depth**.
+- **Backup, not delete.** What the lean rewrite replaces moves to `scaas-pqz-verifier/legacy/` in the commit that
+  replaces it (Task 17), not built, not formatted. No built route is dropped: `/v1/pqz-verdict` and its `/probe`
+  stay.
+- **One clock.** Every comparison with "now" (VS-0004, VS-0023, the marks of VS-0036) reads one clock the tests set;
+  no test sleeps. No timing run and no calibration (AGENTS.md): Task 9's timing argument is by construction.
+- Sets by name: `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384`, `n2816-kmax65536`; the
+  pool sets are the first three. One set per build (controller call 4).
+- **Vectors.** `verdict_wire.json` and `verify_request.json` are written by the service's generator and read in
+  place, never edited by hand; each carries its counts and a reader asserts them. No pool-class row is written here
+  (L3's file holds them; controller call 3).
+- Heavy commands (`cargo`, `forge`, `anvil`) through `scripts/capped`, foreground, never inside `timeout`; no `sleep`
+  or `until` loop; no background `anvil` left. `cargo deny`, `cargo audit`, `cargo tree` in `systemd-run --user
+  --scope -p MemoryMax=1G`.
+- Mutants: one runner, `runs/2026-12-09-pqz-verifier-service-mutants.py`, on `runs/mutants_lib.py` (so
+  `scripts/mutant_guard.py`: a deadline per mutant, the restore on every exit, a dirty target refused;
+  [ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)), one list per task in
+  `runs/mutants/pqz-verifier-service/<task>.py` selected by `VS_TASK=<n>`, record
+  `runs/2026-12-09-pqz-verifier-service-<n>-mutants.txt`. Each mutant names the test that must kill it; "killed
+  elsewhere" counts as a survivor. One mutant per guard: every refusal code a task adds has one.
+- **Order of Steps 5 and 6 in every task:** Step 6's commit (code, passing tests, the task's mutant list) is made
+  first; the mutants run against that SHA; a survivor's fix is committed and the mutants run again; the last commit
+  of the task holds the mutant record only.
+- Negative tests can fail: the positive control first, one change per negative.
+- New source files: `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`. No machine or temp path in a
+  committed file; the configuration names files and variables, never a secret; full output in git-ignored `.log`,
+  committed summaries `step | commit | rc | counts`.
+- A new dependency follows [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) (newest release at least 14 days old)
+  and the crate's `deny.toml`; CI's two graph checks of the service job stay green (no `aws-lc-rs`, no
+  `alloy-signer-local` in the normal graph).
+- Every report and comment on this code: **UNAUDITED**. Never "audited", "independent", "external".
+
+### Gate recipes
+
+Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
+
+- **G-svc** (every task): from `scaas-pqz-verifier`, `../scripts/capped cargo test --offline --locked -j2 --test
+  <the task's test files>` and `--lib`, then `../scripts/capped cargo clippy --offline --locked --all-targets -- -D
+  warnings`.
+- **G-old** (every task that edits `src/lib.rs`, `src/http.rs` or `src/chain.rs`): the built suites,
+  `--test service --test bounds --test keystore --test verdict_key`.
+- **G-sets** (Tasks 2, 6, 7, 13, 14, whose lengths or bytes differ per set): the task's tests at the other sets,
+  `--no-default-features --features set-<set>`, one after another in the work tree.
+- **G-fix** (Tasks 1, 3, 16, 17): the generator with `--check`, run twice, byte-identical.
+- **G-rpc** (Task 10): from `clients/scaas-rpc`, `../../scripts/capped cargo test --locked --all-features`, the
+  clippy line of the CI header, and the wasm32 check the SDK's job runs (the interface must not move that build).
+- **G-anvil** (Tasks 15, 18; local only): `../scripts/capped cargo test --offline --locked -j2 --test anvil --
+  --ignored --nocapture`.
+- **G-deny** (every task that edits `Cargo.toml` or `Cargo.lock`): `cargo deny --locked check -D index-failure`,
+  `cargo audit`, the two `cargo tree` checks of the CI job.
+- **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
+- **G-round:** Task 20.
+
+**The pqz gate is not run by this plan.** No file of its paths (`pqzl`, `pqzh/ligero/src`, `stmt`, `ffi/src`,
+`ffi/offchain`, set parameters, the gate scripts and what they read) is edited. A task that finds it needs
+something there (a statement length by op, a proof bound, the sink key's expansion, a second set in one build)
+stops and reports it: that edit belongs to the core's plan and is pulled forward before its gate (AGENTS.md: gate
+once, on the final core tree). The service's own job in CI and `ci_changes.py`'s row for `pqz-core/ffi/offchain`
+already rerun the service when the core moves.
+
+## Review Focus
+
+1. **A verdict the token accepts although it is wrong.** A statement not rebuilt from the chain by entry, a key
+   not checked or not claimed before the signature, a proof-check answer reused across op bytes or proof-system
+   ids, the value id used for a pool entry: Tasks 7, 13, 14.
+2. **Work before admission.** A record, a hook call, a proof check or a `202` before the subject's authentication
+   passed; a repeat answered from the record without its own steps 1 to 4: Tasks 6, 7, 8.
+3. **Two answers for one request.** Two endpoints of one signer finalising one record twice, a final record
+   changed, a restart finalising work a live endpoint still does, two UAs claiming one key: Tasks 5, 7.
+4. **A pre-check of the contract's rules** grown back (freshness, the fee, the epoch, the assignment): every task.
+5. **A body that costs before it is bounded:** a JSON depth checked after parsing, a collection reply
+   materialised whole, a `UASig` allocated before its counts are read: Tasks 2, 10.
+6. **A disclosure on a store;** a refusal trusted as if signed; a result row published before the record's commit:
+   Task 11.
+7. **Anything that differs by a plaintext** (ARCH-POS-0013): Task 9.
+8. **A signature that leaves when it must not:** kept after `RESULT_TOO_LARGE`, a member's part under another
+   purpose, a probe verdict a token would take: Tasks 7, 12, 17.
+
+## File Structure
+
+`S` = `scaas-pqz-verifier/`, `SS` = `S/src/`, `ST` = `S/tests/`, `V` = `smartcontracts/vectors/pqz/`, `R` =
+`clients/scaas-rpc/src/`. Module names under `SS/` are the implementer's; the table fixes responsibilities.
+
+| Path | Responsibility | Task |
+|---|---|---|
+| `SS/lib.rs`, `SS/abi.rs`, `SS/chain.rs`, `SS/http.rs`, `SS/key.rs`, `SS/main.rs` | today's service; the probe unchanged; the built helpers reused by the new modules | 4, 6 … 8, 17 |
+| new modules under `SS/` | the wire (both encodings, bounds, the fixed JSON form); `requestId` and the digests; the entry map; the record store and the key claims; the checks; the mailbox; the member's part | 2 … 14 |
+| the generator (a binary or a test of the crate, VWF-0004) | writes and `--check`s `V/verdict_wire.json` and `V/verify_request.json` from the service's own types | 1, 3, 16, 17 |
+| `V/verdict_wire.json`, `V/verify_request.json` | generated; read in place | 1, 3, 16, 17 |
+| `ST/verdict_wire.rs`, `ST/verify_request.rs` | the service's readers of its two files (VWF-0005) | 1, 3, 16 |
+| `ST/lean_*.rs` (one file per task), `ST/no_oracle.rs` | the build tests of VS-0080, by its bullets | 2 … 14 |
+| `ST/service.rs`, `ST/bounds.rs`, `ST/anvil.rs` | the built suites; they stay green until Task 17 moves the old route's rows; `anvil.rs` gains the lean route and the pool token | 15, 17, 18 |
+| `R/` (one module) and `clients/scaas-rpc/tests/` | the store interface of VS-0036, the adapters `memory` and `dir`, the conformance suite | 10 |
+| `S/Cargo.toml`, `S/Cargo.lock`, `S/deny.toml` | the record store's dependency | 5 |
+| `S/pqz-verifier.example.toml`, `S/README.md` | the configuration keys of VS-0019, names only; the routes; the operator rules | 4, 19 |
+| `S/legacy/` | the unauthenticated verdict path and its tests as they were, not built | 17 |
+| `.github/workflows/ci.yml`, `.github/ci_changes.py` | the generator's `--check` in the service's job; the job reruns when the two files or L3's rows change | 1, 3, 13 |
+| `smartcontracts/vectors/README.md`, the verifier-service spec's status tags and §11, S5's status, `docs/decisions/` | the two files' rows; BUILT tags, **UNAUDITED**; the moved `VWF-n` rules | 19 |
+| `runs/2026-12-09-pqz-verifier-service-*`, `runs/mutants/pqz-verifier-service/` | the entry record, the runner, the lists, the records | 0 … 20 |
+
+## Controller calls (the owner may override each)
+
+Each is the reading this plan builds; the ones a spec leaves open are also open points, with the other reading.
+
+1. **The record store's first adapter is SQLite**, one file, through `sqlx` at the version and features
+   `scaas-node` already pins (bundled, no extension loading), behind the record-store interface. Create-if-absent,
+   finalise-once and claim-or-compare are one statement each. The endpoints of one signer share the file. Open
+   point 5.
+2. **The store interface (VS-0036) is written once, in `clients/scaas-rpc`,** the crate the service, the SDK and
+   the node already link, under a feature its wasm32 build does not take for the `dir` adapter. L4 Task 21's "the
+   store interface of VS-0036 as a client" then consumes it instead of writing a second one. Open point 4.
+3. **`verify_request.json` holds what L3's list does not, and the service's generator writes it.** Owner ruling Q4
+   put the pool-class `PqzVerifyRequest` rows (and with Task 11 of L3, `PqzPoolRagequitAuth`) in
+   `vectors/pqz-pool/<set>/typed-signer.json`; the service reads those rows (Tasks 13, 14) and writes none of them
+   again. VS-0080's file holds the debits' and the disclosure's `requestId` and digests. Open point 3.
+4. **One parameter set per build stays** (core-l0 CPZ-7, built): "the served sets" of VS-0005 is that one set, and
+   a release of another set is refused at start as today. Open point 6.
+5. **The production signer is today's native keystore key** (`VerdictKey`). Signing is reached through one seam so
+   a test can supply a signer whose `UASig` is long (VS-0080's size pins); no other signer kind is built. Open
+   point 7.
+6. **`GET /v1/keys` is not built:** VS-0020 calls it optional and gives it no body. Open point 8.
+7. **Parts A … E and G start now; Part F after L3.** Open point 2.
+8. **The old route's authenticated form is the last code task (17) and does not land alone** (VWF-0011): until the
+   two built callers send the new body, `dev` keeps today's route as built, with the lean routes beside it. Open
+   point 1.
+9. **`valid_max_secs` has no default:** VS-0004 gives a range (60 to 3,600 s) and none. A configuration without it
+   does not start. The example sets 1,200 s, which holds a request of the longest life (`request_max_secs` 600)
+   with the widest verdict window a client draws (600 s past `expiresAt`, PQP-0105) and outlives the 180 s margin.
+   Open point 9.
+10. **Today's `valid_minutes` stays for the probe only** (`/probe` is "BUILT, unchanged" and chooses its own
+    `validUntil`); no verdict of a request reads it (C2).
+
+## Part A — entry
+
+### Task 0: The entry gate
+
+**Files:** Create `runs/2026-12-09-pqz-verifier-service-entry.txt`.
+
+- [ ] **Step 1:** the base commit of `dev`; every artefact of "What it consumes" present or absent, one line per
+  row with the file or symbol and the commit that added it. An absent row of Part F stops only Part F.
+- [ ] **Step 2: Inventory, no decision.** (a) every refusal code today's `src/` answers, its HTTP status, and
+  whether VS-0018 or VS-0020 names it (the codes the lean rewrite drops from the verdict path are listed for Task
+  17's backup); (b) where spec and code differ on a status today (S5's header names one: an unknown entry is
+  `UNKNOWN_ENTRY` 400 in code); (c) whether L3 Task 21's rows and `scripts/vector_refusals.py` exist; (d) where a
+  Rust expansion of the pool's sink key from the chain's seed lives that this crate can link (open point 10); (e)
+  how `pqz-ffi` exposes the pool statement lengths and `max_proof_len` per proof system; (f) the open points, each
+  recorded as ruled or open.
+- [ ] **Step 3:** the baseline: G-svc over the whole crate, G-old, G-deny, G-fmt green on the base, their counts
+  recorded.
+- [ ] **Step 4: Commit** `pqz-verifier T0: entry record`.
+
+## Part B — the fixture of the built route
+
+### Task 1: `verdict_wire.json` for today's two routes (VWF-0001 … VWF-0005)
+
+**Waits for:** nothing. **Hands:** L4 Task 1; the node's readers.
+
+**Files:** Create the generator, `V/verdict_wire.json` (generated), `ST/verdict_wire.rs`; Modify
+`.github/workflows/ci.yml` (`--check` in the job `scaas-pqz-verifier`), `.github/ci_changes.py`,
+`smartcontracts/vectors/README.md`.
+
+**Interfaces:**
+- Consumes: the service's own request types, entry table, serializer and HTTP door as built;
+  `V/n2304-kmax4096/verdict.json`.
+- Produces: one file for every set and configuration, four sections (requests, request refusals, answers, error
+  bodies), each with its count. A request row's named typed values are read back from the decoded request; a
+  refusal row's code and status are what the decode path answered; an answer row's text is the serializer's output
+  for a verdict and signature of forge's row; an error-body row holds the code, the status and the keys, never
+  `detail`'s text. The cases are VWF-0003's closed list. The generator holds no second description of the wire and
+  **aborts** when a named case does not come out as named. The file's header names the one status where spec and
+  code differ today.
+
+- [ ] **Step 1: Write the failing tests:** `every_request_row_decodes_to_its_values`,
+  `every_refusal_row_is_refused_with_its_code_and_status`, `every_answer_row_is_the_serializers_text`,
+  `every_error_body_row_has_its_status_and_keys`, `section_counts_asserted`, `cases_are_vwf_0003s` (each entry in
+  direct and signed form, `verifyTransferAmount`, the optional members of `op` once each, `binding` absent, the
+  probe with and without `proposal`, the six refusal cases), `file_is_the_same_at_every_set` (G-sets),
+  `check_refuses_a_stale_file`.
+- [ ] **Steps 2–4:** red (no file); the generator; G-svc, G-old, G-fix, G-sets, G-fmt.
+- [ ] **Step 5: Mutants** (`VS_TASK=1`; S5's §8): `request-field-renamed-file-not-regenerated` killed by
+  `--check`; `op-drops-deny-unknown-fields` killed by the generator's abort; `row-removed-from-a-scratch-copy`
+  killed by `section_counts_asserted`; `generator-skips-a-failed-case` (the abort turned into a skip) killed by
+  `cases_are_vwf_0003s`.
+- [ ] **Step 6: Commit** `pqz-verifier T1: verdict_wire.json for the built routes (VWF-0001 … VWF-0005)`. The
+  file's refusal lists get their lines in RFP-0008's table in this commit if S6's script exists (Task 0 (c)); else
+  the lines go to the entry record for S6's round.
+
+## Part C — the lean service for the debits and the disclosure
+
+### Task 2: The wire: both encodings, strict and bounded (VS-0001, VS-0005, VS-0007, VS-0010's forms; step 1)
+
+**Files:** Create a wire module under `SS/`, `ST/lean_wire.rs`, `ST/lean_bounds.rs`.
+
+**Interfaces:**
+- Produces: VS-0007's typed structs for the request, the result, the request row and the result row, one type
+  string per entry (the debits' argument tuples and `verifyTransferAmount`'s; the pool entries' join at Task 13);
+  the ABI reader that decodes `op.entry` at `Op`'s fixed head, then the whole object by that entry's type, and
+  refuses bytes that do not re-encode to themselves; the JSON reader with unknown fields refused, a duplicate key
+  refused, every integer of 64 bits or more a decimal string matching `0|[1-9][0-9]*`, `chainId`,
+  `pqzVerifierEpoch`, `v` and `index` plain non-negative JSON numbers; a field the entry or the outcome does not
+  name absent in JSON and zero in ABI, anything else `BAD_REQUEST`; `body_limit` from the build's `S`, `P` and `G`
+  as VS-0005 computes them, the row bounds, the depth bounds (5 and 6) on the raw bytes; the `UASig` decode bounded
+  before allocation (two levels, 16 slots each, `keyData` 256 B, a version tag 8 B, a leaf `sig_max`); the result
+  writer in VS-0010's fixed JSON form and one canonical ABI form per outcome. A served chain id above 2^53 − 1
+  refuses the start.
+
+- [ ] **Step 1: Write the failing tests** (VS-0080's bullets "Bounds", "Results", "Results, ABI", "Errors and
+  strict JSON", "Wire"): `json_depth_5_accepted_6_refused_before_materialising` (a row: 6 and 7);
+  `body_one_byte_over_limit_refused_before_parsing`; `row_with_small_request_and_oversized_outer_body_refused`;
+  `largest_uasig_accepted_one_byte_over_refused`; `g_pinned_at_sig_max_7857`;
+  `nested_msig_auth_with_empty_key_data_decodes`; `bls_recipient_key_data_256_accepted`;
+  `nonzero_slot_the_entry_does_not_name_is_bad_request`; `abi_that_does_not_reencode_is_bad_request`;
+  `unknown_entry_is_bad_request`; one `strict_json_<case>` per case of R30-4 beside its valid twin;
+  `amounts_above_2_pow_53_as_decimal_strings`, `json_number_there_is_bad_request`;
+  `fixed_json_form_of_each_outcome_and_its_size`; `one_canonical_abi_result_per_outcome`;
+  `member_result_with_nonzero_inactive_verdict_sig_refused`; `row_of_another_outer_version_skipped`;
+  `chain_id_above_2_pow_53_refuses_the_start`.
+- [ ] **Steps 2–4:** red; implement; G-svc, G-sets.
+- [ ] **Step 5: Mutants** (`VS_TASK=2`): `depth-checked-after-parse`, `limit-checked-after-read`,
+  `reencode-check-dropped`, `duplicate-key-last-wins`, `leading-zero-accepted`, `inactive-field-ignored`,
+  `uasig-slots-unbounded` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T2: the request and result wire, JSON and ABI, bounded (VS-0001, 0005,
+  0007)`.
+
+### Task 3: `requestId`, the request digests, `verify_request.json` (VS-0002, VS-0003, VS-0006, VS-0080)
+
+**Files:** Create a module under `SS/`, `V/verify_request.json` (generated), `ST/verify_request.rs`; Modify the
+generator, `.github/ci_changes.py`, `smartcontracts/vectors/README.md`.
+
+**Interfaces:**
+- Produces: `requestId` as VS-0002 states it, always recomputed, never read from a request; `authDigest` as the
+  token's `PqzCore.authDigest` (the op byte from the map, the 20 header words, `bodyHash`, `proofHash`) in the
+  token's domain; `requestDigest` of `PqzVerifyRequest` with `PURPOSE_PQZ_VERIFY_REQUEST`, its typehash pinned by a
+  literal; rows for the debit entries and the disclosure: the request's named fields, its JSON body, its ABI
+  bytes, `requestId`, and for each the digest its authentication field signs; a refusal list in S6's form (an ABI
+  form that does not re-encode, an unknown entry), each boundary row with its twin.
+
+- [ ] **Step 1: Write the failing tests:** `request_id_equal_in_json_and_abi`;
+  `request_id_ignores_the_authentication_field`; `request_id_moves_with_<field>` for `expiresAt`,
+  `verdictValidUntil`, `pqzVerifierEpoch`, `verifier` and a field of `op`; `pqz_auth_digest_equals_forges_row` per
+  debit entry with its op byte (gas-8037's row); `single_transfer_auth_over_op_byte_7_is_another_digest`;
+  `verify_request_typehash_is_pinned`; `disclosure_request_digest_row`; `rows_and_counts_read_back`;
+  `check_refuses_a_stale_file`.
+- [ ] **Steps 2–4:** red; implement; G-svc, G-fix.
+- [ ] **Step 5: Mutants** (`VS_TASK=3`): `request-id-covers-auth-field`, `request-id-drops-expires-at`,
+  `auth-digest-drops-proof-hash`, `auth-digest-fixed-op-byte`, `request-digest-drops-verifier` each killed by its
+  test.
+- [ ] **Step 6: Commit** `pqz-verifier T3: requestId, request digests, verify_request.json (VS-0002, 0003, 0080)`.
+
+### Task 4: The configuration is a filter; step 2 (VS-0004, VS-0019; VS-0018 step 2)
+
+**Files:** Modify `SS/lib.rs` (`Config`), `S/pqz-verifier.example.toml`; Create `ST/lean_admission.rs`.
+
+**Interfaces:**
+- Produces: VS-0019's keys, unknown keys refused, nothing in it a secret (the key and every credential by
+  reference); the defaults the spec gives (`request_max_secs` 600, `sync_wait_ms` 2,000, `result_keep_secs` 86,400)
+  and none it does not; step 2's refusals in the spec's order with zero RPC calls: `v`, `CHAIN_MISMATCH`,
+  `NOT_THIS_VERIFIER`, `OP_NOT_SERVED`, exactly the field VS-0003 names, `STATEMENT_LENGTH`, `PROOF_TOO_LARGE`,
+  `REQUEST_EXPIRED` (a multiple of 60, within `request_max_secs`), `VALID_UNTIL_RANGE`.
+
+- [ ] **Step 1: Write the failing tests** (R30-8 and "Negatives"): `expires_at_not_a_multiple_of_60`,
+  `expires_at_one_second_past_the_cap`, `valid_until_at_now`, `valid_until_one_past_the_cap`, `chain_mismatch`,
+  `not_this_verifier_single`, `known_entry_not_served`, `debit_carrying_pool_auth_is_bad_request`, each beside the
+  admitted control and each with a counting chain at zero; `config_without_valid_max_secs_does_not_start`,
+  `config_unknown_key_refused`, `example_config_parses_and_holds_no_secret`.
+- [ ] **Steps 2–4:** red; implement; G-svc, G-old.
+- [ ] **Step 5: Mutants** (`VS_TASK=4`): one per refusal code of step 2 (the comparison turned off), each killed by
+  its test; `expiry-check-after-the-first-read` killed by the counting chain.
+- [ ] **Step 6: Commit** `pqz-verifier T4: configuration as a filter, step 2 (VS-0004, VS-0019)`.
+
+### Task 5: The record store and the key claims (VS-0011, VS-0023)
+
+**Files:** Create a record-store module under `SS/` with its first adapter, `ST/lean_records.rs`; Modify
+`S/Cargo.toml`, `S/Cargo.lock`, `S/deny.toml`.
+
+**Interfaces:**
+- Produces: one interface with exactly what VS-0011, VS-0023, VS-0031 and VS-0036 need of it: a record created
+  `pending` only if absent (one winner across handles on one store); made final once, never changed after; its
+  encoding fixed by the copy that created it; its destinations added durably; a destination marked done; a
+  processed mark per `(store, rowId)` with its end; retention to `max(verdictValidUntil, expiresAt) +
+  result_keep_secs`, then deletion; a `pending` record past `max(verdictValidUntil, expiresAt)` finalised
+  `VERIFIER_FAULT` by any handle; the key claims `(pqzKeyHash, UA, version)` claim-or-compare, kept apart from
+  retention, bounded by `key_claims_max` (`KEY_RECORD_FULL` for a new key at capacity, a claimed key still passing,
+  nothing evicted). Durable: everything above holds across a close and a reopen. The in-memory ownership record of
+  today's `Keys` is replaced by the claims at Task 7.
+
+- [ ] **Step 1: Write the failing tests,** each run on two handles of one store: `create_if_absent_one_winner`;
+  `final_once_second_finalise_refused`; `final_record_never_changes`; `record_keeps_its_creators_encoding`;
+  `survives_a_reopen`; `retention_ends_then_unknown` (with `expiresAt` after `verdictValidUntil`);
+  `pending_past_its_bound_finalised_verifier_fault_by_another_handle`, then kept for `result_keep_secs` (R30-5);
+  `claim_or_compare_second_ua_refused`, `…_across_a_reopen`, `…_second_version_refused`;
+  `full_claim_store_refuses_a_new_key_and_passes_a_claimed_one` (after a reopen too, R30-2);
+  `processed_mark_gone_after_request_max_secs` (R27-2).
+- [ ] **Steps 2–4:** red; implement; G-svc, G-deny.
+- [ ] **Step 5: Mutants** (`VS_TASK=5`): `create-overwrites`, `finalise-twice-allowed`, `claim-last-writer-wins`,
+  `claims-evicted-at-capacity`, `claims-dropped-with-retention`, `pending-bound-never-fires` each killed by its
+  test.
+- [ ] **Step 6: Commit** `pqz-verifier T5: the durable record store and the key claims (VS-0011, VS-0023)`.
+
+### Task 6: Steps 3 and 4: the pinned block, the token, the subject, its authentication (VS-0003, VS-0006; ARCH-POS-0015)
+
+**Files:** Create a checks module under `SS/`, `ST/lean_subject.rs`; Modify `SS/lib.rs`, `SS/abi.rs`.
+
+**Interfaces:**
+- Consumes: `Service::on_nodes`, `Service::agreed`, `Service::token`, `leg_owner`, the scoped reads; Task 3's
+  digests.
+- Produces: one pinned block per run and every later read at it; the token an EIP-1167 proxy of a configured
+  release whose `ChainEnv` names the pinned registry and `chainUid` (today's four codes), then the statement length
+  and proof size against the release's set; the subject by entry: statement word 160 for a `pqzAuth` entry; a
+  disclosure's subject by `subjectRole` and the role fitting the kind, established without trusting the request
+  (`entryRefOf` for role 1, the leg's receiver from the entry's blob for role 2, `auditorUAOf(entryRef)` only where
+  the entry carries the auditor copies for role 3, an entry with no sender UA as VS-0003 states); a party absent at
+  the pinned block `SUBJECT_MISMATCH`; then one `eth_call` of `requireAuthorized` under the purpose the field
+  names, a revert `SUBJECT_SIG_INVALID`, a `UAVerifyGas` answer `RPC_UNAVAILABLE`. No record, no hook call and no
+  proof check happen in this task's path.
+
+- [ ] **Step 1: Write the failing tests** (VS-0080's "Authentication", "Step 3", "Disclosure", "Negatives", the
+  RPC row R28-6): `admitted_then_only_the_proof_changed_is_subject_sig_invalid` (no proof check, no record);
+  `foreign_registry`, `unknown_release`; `burn_of_each_sets_length_passes_step_2_other_set_refused_at_step_3`
+  (as far as one set per build allows: open point 6); per disclosure pin of VS-0080 one test (`kind` 0 and 1
+  through op bytes 4 and 5; the opening token's rows; the audited and the opt-out entry with one `auditorUAOf`
+  answer; the pre-rotation entry after an auditor rotation; role 1 with a wrong `senderCounter`);
+  `strict_majority_one_accepts_two_reject_is_subject_sig_invalid` with zero hook calls, zero signatures and `GET`
+  `404`, beside the agreeing acceptance; `uaverifygas_answer_is_rpc_unavailable`;
+  `every_read_of_a_run_is_at_one_block_of_one_node` (a recording chain).
+- [ ] **Steps 2–4:** red; implement; G-svc, G-old, G-sets.
+- [ ] **Step 5: Mutants** (`VS_TASK=6`): `subject-taken-from-the-request`, `role-kind-fit-dropped`,
+  `auditor-subject-on-an-opt-out-entry`, `sender-counter-ignored`, `revert-read-as-rpc-unavailable`,
+  `second-read-at-the-head` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T6: the pinned block, the token, the subject and its authentication (VS-0003)`.
+
+### Task 7: Steps 5 to 9: the record, the hook, the statement, the keys, the proof, the signature (VS-0010, VS-0018, VS-0024, VS-0025)
+
+**Files:** Modify the checks module, `SS/lib.rs`; Create `ST/lean_checks.rs`, `ST/lean_failover.rs`.
+
+**Interfaces:**
+- Consumes: Tasks 5, 6; `Service::check_key`, `rreg_message`, `Service::run` (the proof check and its cache);
+  `VerdictKey`.
+- Produces: step 5 (a known `requestId` answered from its record after the copy's own steps 1 to 4; else created
+  `pending`, and only the creator calls the hook, once, with the `requestId` it computed; a refusing hook's code
+  finalises the record; a code outside `[A-Z0-9_]{1,64}` or any other output finalises `VERIFIER_FAULT`; the default
+  hook admits everything); step 6 (the entry's statement view on `op` at the pinned block equal to `statement`
+  byte for byte, else `STATEMENT_VIEW_REVERTED` or `STATEMENT_MISMATCH`); step 7 (every named key through
+  CTR-PQZ-0030 on its record at the token's scope; a nonzero `keyOwner` at the pinned block naming this UA; the
+  claim made before step 9 signs); step 8 (`pqz-offchain` over `u8(op) ‖ be32(len) ‖ statement ‖ proof`, its answer
+  reused only under the key `(proofSystemId, op byte, statementHash, proofHash)`); step 9 (the verdict with exactly
+  VS-0010's sources, signed, then measured in the record's encoding: over 64 KiB the record is `RESULT_TOO_LARGE`
+  and the signature discarded). Steps 5 to 9 end in the record's final state; a chain or service failure there
+  finalises it with its code. Failover after step 5 re-runs the reads on the next node inside the creator's own
+  run and never re-enters step 5. Nothing of VS-0018's "not checked" list is read.
+
+- [ ] **Step 1: Write the failing tests** (VS-0080's "Records", "RPC", "Key ownership", "The quota hook", D-V11,
+  R30-9): `valid_auth_over_an_invalid_proof_is_verdict_zero_nothing_signed`;
+  `changed_statement_with_a_valid_auth_is_statement_mismatch`; `repeat_answered_from_the_record_after_its_own_step_4`;
+  `repeat_with_an_invalid_auth_is_refused_not_answered_from_the_record`;
+  `two_endpoints_race_a_refusal_and_a_verdict_one_final_record`;
+  `two_copies_at_two_endpoints_one_record_one_hook_call`;
+  `creator_stopped_before_the_hook_verifier_fault_zero_hook_calls` (R25-12);
+  `restart_of_b_does_not_finalise_as_pending_work` with its lost-creator control (R29-4);
+  `undecodable_view_return_then_a_valid_node_one_verdict_one_hook_call` (R28-5);
+  `transport_failure_after_admission_finished_on_the_second_node` (R27-5);
+  `majority_split_between_admission_and_later_reads_is_rpc_no_majority` with its control (R29-6);
+  `key_owner_names_another_ua_refused`; `checked_none_key_under_two_uas_second_refused` (both orders, two endpoints,
+  across a restart); `overlapping_requests_at_adjacent_blocks_at_most_one_verdict` (both completion orders, R27-1);
+  `refusing_hook_finalises_with_its_code`; `hook_code_of_33_kib_or_lower_case_is_verifier_fault` (R26-10);
+  `result_fits_abi_not_json_signed_for_abi_result_too_large_for_json` with the discarded signature absent from the
+  record, the answer and the log; `json_then_abi_copy_one_record_in_the_first_encoding` and the reverse;
+  `epoch_7_work_finishing_late_never_answers_the_epoch_9_request` (D-V11);
+  `two_entries_with_two_op_bytes_never_share_a_proof_answer` (R30-9);
+  `stale_valid_until_block_is_signed` and `fee_word_differing_from_the_configuration_is_signed` (the lean rule: the
+  service does not pre-check them; each a verdict, beside `fee_word_differing_from_the_view_is_statement_mismatch`).
+- [ ] **Steps 2–4:** red; implement; G-svc, G-old, G-sets.
+- [ ] **Step 5: Mutants** (`VS_TASK=7`): `hook-called-on-a-repeat`, `record-created-before-authentication`,
+  `statement-compared-by-length`, `key-claim-after-the-signature`, `key-owner-check-skipped-when-claimed`,
+  `proof-cache-key-drops-the-op-byte`, `proof-cache-key-drops-the-psid`, `verdict-valid-until-from-the-clock`,
+  `oversized-result-kept`, `failover-reenters-step-5`, `signature-before-the-proof-answer` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T7: record, hook, statement, keys, proof, signature (VS-0018 steps 5 to 9)`.
+
+### Task 8: The direct routes (VS-0020 … VS-0024)
+
+**Files:** Modify `SS/http.rs`, `SS/main.rs`; Create `ST/lean_routes.rs`.
+
+**Interfaces:**
+- Produces: `POST /v1/pqz-verify` in `application/json` and `application/x-scaas-pqzv-abi` (`200` with the final
+  record's result, its outcome inside, once final within `sync_wait_ms`; `202 {"status": "pending"}` in JSON
+  whatever the request's encoding; a refusal at steps 1 to 4 as the JSON error body with VS-0020's status, kept
+  nowhere); `GET /v1/pqz-verify/{requestId}` without authentication, also after `expiresAt`, `404 UNKNOWN_REQUEST`
+  for an id never seen or past retention; a final result answered in its record's encoding; today's bounds in
+  front (the body within `BODY_TIMEOUT` before a queue place, the per-address rate, `BUSY`, bounded concurrency);
+  acknowledged work completes whatever the request's expiry. `/v1/pqz-verdict` and `/probe` are untouched here.
+
+- [ ] **Step 1: Write the failing tests:** `post_200_within_sync_wait`, `post_202_then_get_pending_then_ok`;
+  `abi_request_pending_answers_json_final_answers_abi` (R29-3); `abi_request_refused_at_step_2_and_at_step_4_
+  answers_the_json_error_body` (R30-3); `refusal_at_step_4_kept_nowhere` (`GET` `404`); `get_after_expires_at`;
+  `get_past_retention_is_404`; one `status_of_<code>` per row of VS-0020's status list; `slow_body_holds_no_queue_
+  place` on the new route (the paused clock of today's test); `old_route_and_probe_unchanged` (G-old).
+- [ ] **Steps 2–4:** red; implement; G-svc, G-old.
+- [ ] **Step 5: Mutants** (`VS_TASK=8`): `pending-answered-in-abi`, `step-4-refusal-recorded`,
+  `get-requires-the-subject`, `final-refusal-as-an-http-error-on-the-new-route`, `sync-wait-unbounded` each killed
+  by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T8: POST /v1/pqz-verify and the fetch by requestId (VS-0020 … VS-0023)`.
+
+### Task 9: Never an oracle; custody (ARCH-POS-0013, ARCH-POS-0015; VS-0060, VS-0062)
+
+**Files:** Create `ST/no_oracle.rs`.
+
+**Interfaces:**
+- Produces, as tests only (no mechanism): the properties of Global Constraints "Never a decryption oracle" and
+  "Every RPC consumer takes a list".
+
+- [ ] **Step 1: Write the tests, each with a control that fails when the property is broken:**
+  `only_verify_functions_are_called` (a source scan of `SS/`: every path into `pqz_ffi` and `pqz_offchain` is on an
+  allow-list of verifying functions and public constants; the control is a scratch copy that calls a decapsulation
+  or an opening);
+  `the_only_secret_loaded_is_the_verdict_key` (the configuration type has one key reference and no field that
+  names a PQZ, Zether or KEM secret; the control is a scratch field);
+  `same_public_validity_same_everything`: for two requests over valid proofs whose ciphertexts encrypt different
+  amounts (two rows of the set's vectors), the outcome class, the status, the recorded sequence of chain reads
+  (selector and target, on a recording chain) and the count of proof checks are equal;
+  `refusal_carries_nothing_of_the_statement`: for a junk proof over a third party's ciphertext with a right and
+  with a wrong amount guess (a disclosure and a transfer), the code, the status, `detail`, the reads and the count
+  of proof checks are equal, and `detail` holds no byte of the statement, the proof or `op.args`;
+  `log_line_of_a_refusal_is_the_same` (the tracing output captured: equal but for `requestId` and the hashes);
+  `timing_by_construction`: step 8 runs the same verifier call for both members of each pair and no branch before
+  it reads a ciphertext byte (asserted on the recorded call sequence; no wall clock, AGENTS.md);
+  `config_has_no_node_discovery` (unknown keys refused; no key that would add a node not named in `rpc_urls`).
+- [ ] **Steps 2–4:** each control red once; G-svc.
+- [ ] **Step 5: Mutants** (`VS_TASK=9`): `detail-echoes-op-args`, `early-exit-on-a-statement-byte`,
+  `log-prints-the-amount` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T9: no-oracle and custody tests (ARCH-POS-0013, VS-0060, VS-0062)`.
+
+## Part D — the mailbox
+
+### Task 10: The store interface, two adapters, the conformance suite (VS-0036)
+
+**Hands:** L4 Tasks 21, 23, 25; the node.
+
+**Files:** Create one module under `R/` and `clients/scaas-rpc/tests/` files for it.
+
+**Interfaces:**
+- Produces: the seven calls of VS-0036 as one interface, no backend named in it; the adapters `memory` (tests, every
+  target) and `dir` (rows as files in one directory two local processes share; native targets only; it can delete,
+  and says so); a conformance suite generic over an adapter, which every later adapter must pass, pinning what an
+  adapter guarantees: the bytes kept with their content type; a row read within its byte bound before parsing (a
+  request row within VS-0005's row bound, a result row 64 KiB + 1 KiB, depth 6); a row past its `expiresAt`
+  refused, never listed, never returned; a request row whose `expiresAt` is further ahead than the store's window
+  refused; `putResult` create-if-absent; a collection reply read one element at a time within its own bound, at
+  most `list_max` elements, its bytes with framing and whitespace counted against `list_max` times the element
+  bound plus 1 KiB.
+
+- [ ] **Step 1: Write the failing tests** (the suite, run on both adapters; VS-0080's "Collections", "Mailbox"
+  R30-1, R26-9, R29-7): `bytes_and_content_type_kept`; `put_result_is_create_if_absent`;
+  `expired_row_refused_never_listed_never_returned`; `request_row_a_year_ahead_refused_at_put`;
+  `list_max_plus_one_rows_read_one_at_a_time_list_max_returned`;
+  `list_reply_at_exactly_its_bound_read_one_byte_over_refused`;
+  `element_of_160_b_accepted_one_more_byte_of_interior_whitespace_refused`;
+  `leading_whitespace_past_the_reply_bound_refused_before_any_element` (both collection calls);
+  `row_over_its_bound_refused_before_parsing`; `get_result_returns_every_row_of_a_backend_without_writer_auth`.
+- [ ] **Steps 2–4:** red; implement; G-rpc, G-fmt.
+- [ ] **Step 5: Mutants** (`VS_TASK=10`): `collection-materialised-whole`, `expired-row-listed`,
+  `put-result-overwrites`, `whitespace-not-counted`, `content-type-dropped` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T10: the store interface, memory and dir adapters, conformance (VS-0036)`.
+
+### Task 11: The signer's mailbox: rows in, results out (VS-0030 … VS-0034, VS-0055)
+
+**Files:** Create a mailbox module under `SS/`, `ST/lean_mailbox.rs`; Modify `SS/lib.rs` (`Config`: the stores, by
+adapter name and the names of their credentials), `SS/main.rs`.
+
+**Interfaces:**
+- Consumes: Tasks 5, 7, 10.
+- Produces: a signer lists the request rows naming it (or the `msig` it is a member of) in each configured store,
+  processes a row once per store while its mark is live, and runs the same steps 1 to 9 as for a direct copy, the
+  row's `verifier` and `expiresAt` equal to the request's; a row it cannot decode, of another outer `v`, or whose
+  entry is `verifyTransferAmount` is skipped: no record, no work, no result row; a byte-identical row in a second
+  store is a repeat that adds that store as a destination; `signedForm` decoded within the row's bounds and used
+  for nothing; the outbox: the final outcome committed to the record store first, then one result row per store
+  destination, create-if-absent, each destination marked done, the outstanding ones resumed after a restart in the
+  background; an unavailable store delays only its own rows; a processed row deleted only when the request's
+  `verifier` is the signer itself, a listed row naming it that it skipped or refused deletable, a row of an `msig`
+  verifier never deleted; the result row's `expiresAt` the retention end rounded up to the hour; a refusal before
+  the record exists never published; a disclosure's record published nowhere but the direct answer.
+
+- [ ] **Step 1: Write the failing tests** (VS-0080's "Mailbox", "Records" outbox rows, R29-5):
+  `single_verifiers_row_processed_published_deleted`; `msig_row_read_by_two_members_both_parts_row_not_deleted`;
+  `identical_rows_in_two_stores_one_proof_check_a_result_row_in_each`; `json_and_abi_row_two_row_ids_one_record`;
+  `disclosure_row_skipped_no_record_no_result_row`; `row_of_another_outer_version_skipped`;
+  `list_max_junk_rows_then_a_valid_one_junk_deleted_valid_processed`;
+  `stopped_between_commit_and_publication_publishes_after_the_restart`;
+  `stopped_after_the_store_accepted_before_the_mark_one_copy_destination_cleared` (R29-5);
+  `repeat_through_a_second_store_published_after_the_restart`;
+  `unavailable_store_does_not_delay_a_direct_request`; `mailbox_row_served_to_the_retention_end_then_gone`;
+  `signed_form_changes_nothing` (the same result with and without it; another `rowId`, the same `requestId`);
+  `step_4_refusal_of_a_row_publishes_nothing`.
+- [ ] **Steps 2–4:** red; implement; G-svc.
+- [ ] **Step 5: Mutants** (`VS_TASK=11`): `publish-before-commit`, `disclosure-row-processed`,
+  `msig-row-deleted`, `second-store-not-a-destination`, `signed-form-checked`, `refusal-row-published-without-a-
+  record` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T11: the mailbox, rows in and results out (VS-0030 … VS-0034)`.
+
+## Part E — `msig`
+
+### Task 12: A member's part (VS-0050, VS-0051, VS-0055)
+
+**Files:** Create a member module under `SS/`, `ST/lean_msig.rs`; Modify `SS/lib.rs` (`Config`: the `msig` this
+signer is a member of), `SS/abi.rs`.
+
+**Interfaces:**
+- Produces: a request naming an `msig` verifier this signer is a configured member of is served by the member on
+  its own (its own node list, record store and records, one record per `(requestId, member)`); the outcome `part`:
+  the `PqzVerdict` and `{index, members: [], sig}` over `md = memberDigest(verifier, uaMessage(MSIG,
+  PURPOSE_PQZ_VERDICT, verdictDigest))` under `PURPOSE_MEMBER`, a native member's `UAAuth` in the domain of the
+  registry that holds the `msig`; nothing else is signed; each member publishes its own result rows under
+  `(member, requestId)`; `NOT_THIS_VERIFIER` for an `msig` the signer is no member of. The threshold rule of
+  VS-0050 is an operator rule (Task 19's README); the service enforces none of it.
+
+- [ ] **Step 1: Write the failing tests** (VS-0080's "`msig`", "Key ownership" last row):
+  `member_part_digest_equals_the_registrys_member_digest` (against `IUARegistry`'s view on the fake chain; on
+  anvil at Task 18); `part_signed_under_another_purpose_is_another_digest`;
+  `generation_1_msig_through_generation_2_signs_in_generation_1s_domain`; `not_a_member_is_not_this_verifier`;
+  `record_is_per_request_and_member`; `three_of_five_two_quorums_share_a_member_second_ua_below_three_parts`.
+- [ ] **Steps 2–4:** red; implement; G-svc.
+- [ ] **Step 5: Mutants** (`VS_TASK=12`): `member-signs-the-verdict-digest-directly`, `member-purpose-is-pqz-
+  verdict`, `member-domain-of-the-checking-generation`, `part-index-fixed-0` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T12: an msig member's part (VS-0050, VS-0051, VS-0055)`.
+
+## Part F — the pool entries
+
+**Waits for** L0, L1, L2 and L3 merged into `dev` and reviewed clean (Prerequisites). Every type, length, id and
+row is read from what those layers built; this part writes no relation, no statement layout and no pool row.
+
+### Task 13: The pool entries in the map; L3's rows (VS-0003, VS-0005; D-V1, D-V13)
+
+**Files:** Modify the wire, entry-map and digest modules, `SS/abi.rs`, `.github/ci_changes.py`; Create
+`ST/lean_pool_map.rs`.
+
+**Interfaces:**
+- Consumes: L2's ABI of the eight pool entries and their statement views; `poolPsid()`; the pool statement lengths
+  per op and `max_proof_len`; `vectors/pqz-pool/<set>/typed-signer.json`.
+- Produces: VS-0003's eight pool rows (entry, op byte, class, authentication field, statement view,
+  `proofSystemId` by entry: `proofSystemId()` for step 1, `poolPsid()` for ops 8 … 14), each entry's `<Args>` its
+  statement view's arguments without `binding` (C23); step 2's and step 3's lengths and proof bounds for them; the
+  verdict's `proofSystemId` by entry; for every pool-class row of L3's list, the service's own decode of the row's
+  request giving the row's `requestId` and its `requestDigest` the row's digest; the list's refusal rows refused.
+
+- [ ] **Step 1: Write the failing tests:** `pool_map_row_<entry>` (op byte, class, field, id) per entry;
+  `l3_verify_request_rows` (`requestId`, `hashStruct`, digest, per pool class and subject; the count asserted);
+  `l3_refusal_rows_refused`; `typehash_equals_l3s_row`; `pool_statement_of_another_ops_length_refused`;
+  `pool_proof_one_byte_over_max_proof_len_refused`; `step_1_verdict_carries_the_value_id_op_8_the_pool_id`.
+- [ ] **Steps 2–4:** red; implement; G-svc, G-sets (the three pool sets).
+- [ ] **Step 5: Mutants** (`VS_TASK=13`): `pool-entry-uses-the-value-psid`, `step-1-uses-the-pool-psid`,
+  `withdraw-op-byte-8`, `ragequit-field-is-request-sig` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T13: the pool entries of the map, L3's request rows (VS-0003, D-V1, D-V13)`.
+
+### Task 14: Pool subjects from state, `poolAuth`, the sink key (VS-0003, VS-0018 steps 4 and 7; D-V2, D-V4)
+
+**Files:** Modify the checks module; Create `ST/lean_pool_checks.rs`.
+
+**Interfaces:**
+- Produces: the subject per pool entry as VS-0003's table: the depositor of `poolDeposit(n.depositNo)` at the
+  pinned block (step 2); the struct's `relayer` as a native id or `recipient`, never the note's owner (the
+  withdraws); `relayer` or the recipient of `poolStepA(nf)` (step B) or of the nullifier record (the link);
+  `r.depositor` (the ragequit); an absent record `SUBJECT_MISMATCH`; `poolAuth` checked as the token checks
+  `PqzPoolRagequitAuth(r, proofHash)` under `PURPOSE_PQZ_POOL`; the pool's keys `pk_R`, `pk_D`, `pk_a` through step
+  7 like every key; the sink key (op 1's sink leg at step 1, op 8) recomputed from the chain's sink seed, never
+  read from a record (`KEY_SINK_MISMATCH`). A consumed or missing pool record, the pool switch and the fee word
+  against the configuration are not checked.
+
+- [ ] **Step 1: Write the failing tests** (VS-0080's "Pool"): `step_2_by_the_recorded_depositor_accepted`,
+  `step_2_carrying_pool_auth_refused`; `step_b_and_link_by_the_recorded_recipient_accepted`, `…_by_another_ua`,
+  `…_with_no_record` (both `SUBJECT_MISMATCH`); `public_withdraw_by_neither_relayer_nor_recipient`;
+  `ragequit_auth_digest_equals_l3s_row`; `statement_differing_in_the_fee_word` and `…_in_the_context_word`
+  (`STATEMENT_MISMATCH`); `sink_key_not_the_seeds_expansion_is_key_sink_mismatch`;
+  `per_pool_entry_valid_auth_over_an_invalid_proof_is_verdict_zero`; `consumed_deposit_is_signed` (the lean rule,
+  beside its control).
+- [ ] **Steps 2–4:** red; implement; G-svc, G-sets.
+- [ ] **Step 5: Mutants** (`VS_TASK=14`): `sink-key-read-from-a-record` (the expansion skipped; VS-0080 names this
+  mutant), `note-owner-accepted-as-subject`, `step-b-subject-from-the-request`, `pool-auth-drops-proof-hash` each
+  killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T14: pool subjects, poolAuth, the sink key (VS-0018 steps 4, 7; D-V2, D-V4)`.
+
+### Task 15: Every pool entry through its verdict on a local chain (VS-0080 "Pool")
+
+**Files:** Modify `ST/anvil.rs`.
+
+- [ ] **Step 1: Write the failing tests** (opt-in, local; L2's deploy script and `OFFCHAIN` pool token, L0's
+  proofs): `pool_entry_<entry>_verdict_accepted_by_the_token` per entry; `step_1_pqz_auth_with_op_byte_1`;
+  `swapped_id_pair_refused_by_the_token` (`PqzVerdictMismatch(2)`).
+- [ ] **Steps 2–4:** red; the fixtures; G-anvil. Gas is read from landed transactions only; no duration is
+  recorded.
+- [ ] **Step 5:** no mutant of its own (Tasks 13, 14 hold the guards); the run's summary in
+  `runs/2026-12-09-pqz-verifier-service-15.txt`.
+- [ ] **Step 6: Commit** `pqz-verifier T15: every pool entry through its verdict on a local chain`.
+
+## Part G — the wire handed on
+
+### Task 16: The lean rows of `verdict_wire.json` (VWF-0012)
+
+**Hands:** L4 Task 21 and Tasks 22 … 25; the node.
+
+**Files:** Modify the generator, `V/verdict_wire.json` (regenerated), `ST/verdict_wire.rs`.
+
+**Interfaces:**
+- Produces: under VWF-0002 to VWF-0005, the rows of `POST /v1/pqz-verify` and `GET /v1/pqz-verify/{requestId}` in
+  both encodings (the JSON body as text, the ABI body as `0x` hex, the content type named): one canonical request
+  row per served entry and authentication field; the request refusals of step 1 (an unknown field, a duplicate
+  key, an inactive field present, each integer form the service does not take, an unknown entry, a body over the
+  depth bound, an ABI form that does not re-encode); an answer row per outcome (`verdict`, `part`, `refusal`) and
+  the pending answer; the error bodies with their statuses; one request row and one result row of a store (with
+  and without `signedForm`). The answer rows' signature is forge's known answer; no signing key is needed. The
+  generator aborts when a named case does not come out as named.
+
+- [ ] **Step 1:** after Task 8: the debits' and the disclosure's rows. Failing tests first:
+  `lean_request_rows_decode_to_their_values` (both encodings), `lean_refusal_rows`, `lean_answer_rows_are_the_
+  writers_bytes`, `lean_error_bodies`, `store_rows_decode`, `section_counts_asserted`.
+- [ ] **Step 2:** after Task 13: the pool entries' rows, the same tests extended; the counts move, old → new in
+  the commit.
+- [ ] **Steps 3–4:** G-fix, G-svc, G-sets (the file is the same at every set).
+- [ ] **Step 5: Mutants** (`VS_TASK=16`): `result-writer-emits-valid-until-as-a-number` killed by `--check`;
+  `abi-row-reencoded-by-the-generator` (the row's bytes not the reader's input) killed by
+  `lean_request_rows_decode_to_their_values`; `refusal-case-skipped` killed by the generator's abort.
+- [ ] **Step 6: Commit** `pqz-verifier T16: the lean routes' rows in verdict_wire.json (VWF-0012)`, once per step.
+
+### Task 17: The old route's authenticated form; the backup (VS-0020, R11-2; VWF-0011)
+
+**Does not land alone** (controller call 8; open point 1): its commit enters `dev` together with the commits that
+make the two built callers send the new body.
+
+**Files:** Modify `SS/lib.rs`, `SS/http.rs`, `ST/service.rs`, `ST/bounds.rs`, the generator, `V/verdict_wire.json`
+(regenerated); Create `S/legacy/` (today's `Service::verdict` path with `verdict_at`, `offchain`, `served` as the
+verdict path used them, the in-memory `Keys` record, and the tests that pin them, as they were; `served` stays in
+`SS/` for the probe).
+
+**Interfaces:**
+- Produces: `POST /v1/pqz-verdict` takes today's body plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject`,
+  the entry's authentication field and, for `verifyTransferAmount`, `op.args.subjectRole` and
+  `op.args.senderCounter`, all required (else `BAD_REQUEST` before any RPC; nothing filled from chain); `v` absent
+  taken as 1 and today's spellings of integers taken as their typed values, so its `requestId` equals the same
+  request's on `/v1/pqz-verify`; steps 1 to 9 and the record as on the new route; it waits for the final record and
+  answers `{pqzVerdict, pqzVerdictSig}` in today's serialization or the error body, always JSON; an `msig` member
+  answers `OP_NOT_SERVED`; `/probe` unchanged. The codes the lean rule drops from this route (Task 0 (a)) leave it;
+  the probe keeps its own.
+
+- [ ] **Step 1: Write the failing tests** (VS-0080's "The old route"): `body_without_the_required_fields_is_bad_
+  request_before_any_rpc`; `body_without_v_has_the_canonical_request_id`; `unshield_fixture_with_json_numbers_for_
+  p_and_key_version_has_the_canonical_request_id`, `anvil_transfer_with_valid_until_block_as_a_quantity_…` (R28-1);
+  `json_created_and_abi_created_record_through_todays_success_assertions` (R28-2);
+  `abi_created_record_answered_in_json_verdict_and_final_refusal`;
+  `abi_created_ok_record_with_a_34_kib_assertion_answered_whole_in_json` (R27-4);
+  `disclosure_fixture_with_role_and_counter_has_the_canonical_request_id`, `…_without_subject_role_is_bad_request`,
+  `…_role_1_without_sender_counter_is_bad_request` (R27-3); `final_verifier_fault_is_503`;
+  `msig_member_is_op_not_served`; `probe_unchanged`; `probe_verdict_refused_by_a_real_debit` stays green.
+- [ ] **Steps 2–4:** red; move the old path to `S/legacy/`, implement; G-svc, G-old (the built tests that pinned
+  the dropped pre-checks move with the code; every other built test stays and stays green), G-fix (the old route's
+  rows regenerated; the counts old → new in the commit), G-sets, G-fmt.
+- [ ] **Step 5: Mutants** (`VS_TASK=17`): `old-route-fills-the-sender-counter-from-chain`,
+  `old-route-skips-authentication`, `old-route-answers-abi`, `old-route-takes-validuntil-from-valid-minutes`,
+  `probe-signs-a-request-statement` each killed by its test.
+- [ ] **Step 6: Commit** `pqz-verifier T17: POST /v1/pqz-verdict authenticated; the old path to legacy/ (VS-0020)`.
+
+## Part H — the landing, the docs, the round end
+
+### Task 18: The lean service on a local chain (VS-0080's rows that need a registry and a token)
+
+**Files:** Modify `ST/anvil.rs`.
+
+- [ ] **Step 1: Write the failing tests** (opt-in, local): `transfer_through_pqz_verify_accepted_by_the_token`
+  (JSON and ABI); `disclosure_verdict_answers_verify_transfer_amount`; `member_parts_assembled_accepted_by_require_
+  authorized` and `part_under_another_purpose_refused` (VS-0051; the assembly made in the test by the registry's
+  own rule); `native_member_of_a_generation_1_msig_through_generation_2`; `mailbox_on_a_dir_store_two_members`;
+  `strict_majority_three_nodes` (today's `--load-state` recipe).
+- [ ] **Steps 2–4:** red; the fixtures; G-anvil; the summary in `runs/2026-12-09-pqz-verifier-service-18.txt`.
+- [ ] **Step 5: Commit** `pqz-verifier T18: the lean routes, parts and the mailbox on a local chain`.
+
+### Task 19: Docs
+
+**Files:** Modify `S/README.md`, `S/pqz-verifier.example.toml`, `smartcontracts/vectors/README.md`, the status
+tags of the verifier-service spec and of S5; Create the `docs/decisions/<ID>.md` entries the built rules need.
+
+- [ ] **Step 1:** the README: the routes, the request and the result by reference to the spec, every configuration
+  key, the record store and the stores as adapters, the quota hook, the operator rules (trusted nodes or a
+  majority; one durable record store per signer; VS-0050's threshold rule and its limit; VS-0054's member
+  changes), what moved to `legacy/`, **UNAUDITED**.
+- [ ] **Step 2:** each built section of the spec tagged BUILT (only where code and tests exist); VS-0080's list
+  marked by test file; S5's §4 rules moved to the spec's §11 under a new `VS-n` as S5's header states (a spec edit:
+  Fable writes it, [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)); the note for operators on the job-shape
+  change of the old route.
+- [ ] **Step 3:** G-docs, `python3 scripts/test_docs_check.py`, G-fmt.
+- [ ] **Step 4: Commit** `pqz-verifier T19: docs`.
+
+### Task 20: The round end: the review, then the matrix on CI
+
+- [ ] **Step 1: The mutant ledger:** every task's record present, no survivor, no "killed elsewhere"; one summary
+  `runs/2026-12-09-pqz-verifier-service-mutants-summary.txt` (`task | commit | mutants | killed`).
+- [ ] **Step 2: The review** (the skill `scaas-review`; [ARCH-POS-0022](../../review.md#ARCH-POS-0022)): a fresh
+  Fable agent, then Codex for cryptography; the verifier service as its own row of layer coverage
+  (ARCH-POS-0039), an area for `scaas-rpc`'s store interface, a cross-layer area (the statement views and digests
+  against L2; the rows against L3's; the two files against what L4 and the node read), a cryptography area (the
+  digests, the key checks and claims, the member's part, the proof framing by entry) and an adversarial area
+  (Review Focus 1 … 8). Each P0 – P2 is verified by a fresh Fable agent before it is fixed
+  ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)); the loop runs until no P0 – P2 is open.
+- [ ] **Step 3: Local, what CI does not run:** G-anvil on the final tree (Tasks 15, 18).
+- [ ] **Step 4: The full matrix on CI** ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md)), on the final tree:
+  `gh workflow run ci.yml --ref pqz-verifier-service-build -f full=ci-full`, dispatched when the owner says the
+  branch may be pushed. Its table and URL go to `runs/2026-12-09-pqz-verifier-service-round.txt`. A red job is a
+  finding, fixed, then the matrix again.
+- [ ] **Step 5:** before any push: the outgoing diff scanned for secrets (`runs/` and the JSON included), the hits
+  read, then the push as a separate step by explicit SHA, on the owner's word.
+- [ ] **Step 6:** report to the owner: the SHAs, the matrix, what was handed (the table of Prerequisites, each line
+  with its commit), the open points still open. No merge.
+
+## Execution notes
+
+- **Order.** Task 0 first. Task 1 alone and early: L4 Task 1 and the node's readers wait for nothing else. Part C:
+  2 → 3 → 4 → 5 → 6 → 7 → 8; 9 after 8. Part D: 10 beside Part C (another crate); 11 after 7 and 10. Part E: 12
+  after 7. Task 16 step 1 after 8. Part F after its wait: 13 → 14 → 15; then Task 16 step 2. Task 17 after 12 and
+  16 step 1. Part H last.
+- **Two landings.** The round can enter `dev` in two parts, each after its own review and matrix: (1) Tasks 0 … 12,
+  16 step 1, 18, with the old route as built; (2) Part F, Task 16 step 2 and Task 17. L4 Part F needs both; the
+  node's debit path needs nothing of (2) but Task 17, which it must follow.
+- **In parallel** (separate agents, `git commit --only` in one worktree): {1}, {10} and {2 → … → 8}; {11} and {12}
+  once 7 is in. Two tasks that edit `SS/lib.rs` or the generator do not run in parallel.
+- **One capped slot per work tree**; the set cells of G-sets run one after another.
+- A task that finds a spec rule it cannot follow as stated stops and adds it to the open points; it does not
+  choose. A task that needs a change in a contract, `pqz-core`, `ua-rs`, the SDK or the node stops likewise.
+- **Reports must not overstate:** a row of VS-0080 that could not be built as written (open point 6) is reported
+  as not built, with its reason, never as covered.
+
+## Out of scope, with the reason
+
+| Item | Why |
+|---|---|
+| what a client chooses, sends, assembles, retries or keeps (VS-0026, VS-0052, VS-0053, VS-0070 … VS-0074) | client side: PQP-0096 … PQP-0105, L4 Part F |
+| the node's verdict rules (PQP-0132 … PQP-0134), its readers of the file | the node's round; ARCH-POS-0035 |
+| a store backend of a third party | VS-0036 specifies none; a later adapter passes Task 10's suite |
+| a quota of any kind | VS-0024: a hook, none by default, no figures |
+| a lease or heartbeat in the record store | VS-0011 defines none; the test R29-4 pins the one property |
+| any pre-check of freshness, the fee, the epoch, the assignment, the pool switch | the contract enforces (VS-0018) |
+| the Zether pool | no verifier service |
+| other chain families | the spec's scope is EVM |
+| a timing or gas calibration | AGENTS.md: not without asking |
+
+## The spec's own open items (listed, not decided)
+
+- **VS-0030 against VS-0036: who may list rows on a public store** (left open by the core L0 audit; S5's "Depends
+  on"). Task 10's suite pins only what both rules agree on (credentials restrict writes and deletes).
+- **S5 §10, item 1:** whether ARCH-POS-0035 allows a node test that depends on a file the service writes. This plan
+  writes the file either way.
+- **S5 §10, item 2:** where the built `VWF-n` rules live. Task 19 follows the header's proposal.
+- **S5's header:** an unknown entry is `UNKNOWN_ENTRY` 400 in code, `BAD_REQUEST` in VS-0007 and VS-0020. See open
+  point 11.
+- **CTR-PQZ-0081's Q11** (verifier kinds without a KEM record) is moot since requests are plain; recorded only.
+
+## Open points for the owner
+
+Each names the rule and two readings. The plan builds reading (a) as a controller call; nothing here is decided.
+
+1. **VS-0020, "its callers move … in the build round"; VWF-0011; node spec PQP-0132, "the twelve debits keep
+   today's `POST /v1/pqz-verdict`".** The old route's new body has required fields no built caller sends, and no
+   plan holds the callers' edit. (a) Task 17 waits in its branch until the SDK's and the node's rounds each add the
+   fields, and the three commits enter `dev` together. (b) This round also edits `scaas-rpc`, `scaas-sdk` and
+   `scaas-node` for the debits, as "in the build round" reads literally.
+2. **Owner ruling Q1 for a side service.** (a) Parts A … E and G start now, because they consume only merged code;
+   Part F waits for L3. (b) The whole round waits for L3, as a layer above L3 would.
+3. **VS-0080 against owner ruling Q4.** VS-0080 places "`PqzVerifyRequest` for a withdraw" and
+   `PqzPoolRagequitAuth` in `verify_request.json`; Q4 places the pool-class rows at L3, in
+   `pqz-pool/<set>/typed-signer.json`. (a) No row twice: the service reads L3's rows, and `verify_request.json`
+   holds the debits and the disclosure, written by the service's generator (VS-0080 then needs a Change line). (b)
+   `verify_request.json` holds every row VS-0080 lists, written by `clientkeys` beside L3's stage, and the service
+   only reads.
+4. **VS-0036, "one interface".** (a) Written once in `clients/scaas-rpc`; L4 Task 21 consumes it (its "Produces"
+   line changes). (b) The service keeps its own in its crate and each client writes its own.
+5. **VS-0011, "one durable record store per signer": no backend is named.** (a) SQLite, one file, the endpoints of
+   a signer on one host or one shared volume. (b) A network database as the first adapter, so endpoints on several
+   hosts share it from the start.
+6. **VS-0005 and VS-0080, "with two releases of two sets served".** The build verifies one set (core-l0 CPZ-7).
+   (a) One set per build stays; that pin is not built and VS-0005's "served sets" is one set. (b) One process
+   serves several sets, which needs a `pqz-ffi` build of several sets: a core change, with its gate.
+7. **VS-0010 and VS-0019, the signer's kinds** (`webauthn-p256`, `mldsa44`, `mldsa65`, an HSM handle). (a) This
+   round ships the native keystore key only; the size pins run on a test signer. (b) The round also builds the
+   named key kinds as production signers.
+8. **VS-0020, `GET /v1/keys`, "optional", no body given.** (a) Not built. (b) Built, once the spec gives its body.
+9. **VS-0004, `valid_max_secs`: a range, no default; owner ruling Q17 (the clients' margin is 180 s).** (a) No
+   default, the configuration must set it; the example sets 1,200 s. (b) A default the owner names.
+10. **VS-0018 step 7, the sink key "recomputed from the chain's sink seed".** No Rust expansion is in the tree
+    today. (a) The service links the one the core or L3 builds (Task 0 (d) names it). (b) The service carries its
+    own, pinned to `derive.json`.
+11. **VS-0007 and VS-0020 against the code, an unknown entry.** (a) The lean routes answer `BAD_REQUEST` 400 from
+    the start and the old route follows at Task 17 (a wire change, with the file). (b) The spec gains
+    `UNKNOWN_ENTRY` and the code stays.
+12. **VS-0020's statuses for the codes the spec does not list** (`UNKNOWN_REQUEST` is 404 by its row; today's
+    `KEY_*`, `POP_*` are "every other 422"). (a) As the sentence reads. (b) A full table in the spec before Task 8.
+
+## Appendix: every rule of the spec, and its task
+
+| Rule | Subject | Task |
+|---|---|---|
+| VS-0001, VS-0007 | the request, the encodings, the rows' types | 2 (debits, disclosure), 13 (pool) |
+| VS-0002 | the request id | 3; L3's rows 13 |
+| VS-0003 | entry → op byte, class, field, subject, view, id; the three checks | 3 (digests), 6 (debits, disclosure), 13, 14 (pool) |
+| VS-0004 | the two expiries | 4 |
+| VS-0005 | bounds | 2; per release 6; pool lengths 13 |
+| VS-0006 | the authentication binds the proof | 3, 6 |
+| VS-0010 | the result; the verdict's sources; the fixed JSON form | 2 (forms), 7 (sources, the 64 KiB rule) |
+| VS-0011 | one record per request; the claims | 5, 7 |
+| VS-0018 | the nine checks; what is not checked | 2 (1), 4 (2), 6 (3, 4), 7 (5 … 9), 14 (pool 4, 7) |
+| VS-0019 | the configuration | 4, 11, 12 |
+| VS-0020 … VS-0022 | routes, fetch, idempotency | 8; the old route 17 |
+| VS-0023 | retention; the pending bound | 5, 8 |
+| VS-0024, VS-0025 | bounds, the quota hook; the fee | 7, 8 |
+| VS-0030 … VS-0034 | the mailbox, destinations, the rows, the outbox | 11 |
+| VS-0036 | the store interface | 10 |
+| VS-0050, VS-0051, VS-0055 | members, the part, parts in a mailbox | 12, 18 |
+| VS-0054 | member keys | 19 (operator rule; no code) |
+| VS-0060 … VS-0065 | custody, denial of service, privacy, replay, re-signing, availability | 9 (custody, privacy); 7, 8 (bounds); the rest are properties of the tasks above |
+| VS-0080 | the vectors and the build tests | 3 and every task, by bullet |
+| VWF-0001 … VWF-0005 | the file, the generator, the service's reader | 1 |
+| VWF-0011 | the service changes first | 17 |
+| VWF-0012 | the lean routes' rows | 16 |
+| VS-0012 … VS-0017, VS-0033, VS-0035, VS-0037 … VS-0044 | dropped | — |
+| VS-0026, VS-0052, VS-0053, VS-0070 … VS-0074 | client side | — |

@@ -85,6 +85,8 @@ with the same `payNo` or on the same lane while one is in flight, offering wait,
 (30 s) and said on screen, for every signed row to reach `sent`, then lock and exit; on start the rows the SDK sent at open are listed
 first.
 
+**Change (controller call 2026-12-13, the owner may override; follows the owner's ruling of 2026-12-13 that a registration is reviewed with its quote, then signed, then sent write by write; SPECIFIED).** A UA registration has a third outcome. `prepare_register` signs on the device after the review's confirm and before any operation row exists, and each write is then quoted and confirmed on its own. A cancel or an error after those signatures and before a write's row returns to the review with the signatures made (the registration's PoP and the number of payment KEM records, "no payment KEM record was signed" when none was carried), the writes already sent as their activity rows, and the words "signed on this device, not sent" for the writes dropped, which holds because no signed calldata leaves the device before a write's own confirm ([CLI-SDK-0030](../decisions/CLI-SDK-0030.md)'s Change of 2026-12-13); "nothing was signed" only where the registration's writes carried no signature (a UA that misses only a cache part, its stored proof or its KEM fill). Before `prepare_register` the first outcome holds unchanged.
+
 <a id="CLI-TUI-0010"></a>**CLI-TUI-0010** — **A panic, or `Internal` from the SDK, ends the process after the terminal is restored**
 (controller call; SPECIFIED). The panic hook restores the terminal, clears it, prints only the panic's location and aborts the process
 (no unwind, no further drawing); the SDK's rows survive by its write ahead. An `Internal` error from any SDK call or task makes the TUI
