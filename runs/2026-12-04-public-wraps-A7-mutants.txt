@@ -1,0 +1,26 @@
+# A7 mutants at commit 7954c8213 (name | outcome | test)
+PW-A7-M17-another-target | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- guard::tests::a_public_wraps_job_runs_only_on_the_configured_token_factory
+PW-A7-M17-relay-inner-target-skipped | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- guard::tests::a_public_wraps_job_runs_only_on_the_configured_token_factory
+PW-A7-M17-another-contract-kind | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- typed::tests::create_public_wraps_row_builds_the_vector_calldata
+PW-A7-flag-default-on | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- guard::tests::a_public_wraps_job_runs_only_on_the_configured_token_factory
+PW-A7-wrap-kind-token-kind-accepted | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- typed::tests::create_public_wraps_row_builds_the_vector_calldata
+PW-A7-M17-pre-read-skipped | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_reads_checks_and_simulates_before_any_send
+PW-A7-M17-address-check-dropped | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_reads_checks_and_simulates_before_any_send
+PW-A7-M17-simulation-skipped | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_reads_checks_and_simulates_before_any_send
+PW-A7-M35-first-read-answered | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_reads_checks_and_simulates_before_any_send
+PW-A7-M35-second-read-not-pinned | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_reads_checks_and_simulates_before_any_send
+PW-A7-M35-complete-by-revert-ignored | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_reads_checks_and_simulates_before_any_send
+PW-A7-M35-send-count-in-memory | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_makes_three_sends_across_restarts
+PW-A7-M35-a-fourth-send | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_makes_three_sends_across_restarts
+PW-A7-M35-job-mined-at-first-receipt | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_makes_three_sends_across_restarts
+PW-A7-M35-dead-while-a-send-unsettled | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_past_its_deadline_waits_for_its_send
+PW-A7-M35-expiry-not-checked | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_past_its_deadline_waits_for_its_send
+PW-A7-M35-failed-send-resent | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_ends_by_the_simulation_after_its_send
+PW-A7-M35-race-lost-ends-with-error | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_ends_by_the_simulation_after_its_send
+PW-A7-M35-two-in-flight-per-underlying-and-kind | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::one_public_wraps_send_in_flight_per_underlying_and_kind
+PW-A7-M35-cancel-accepted-while-a-send-unsettled | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- store::tests::public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt
+PW-A7-M35-send-journaled-for-a-job-not-leased | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- store::tests::public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt
+PW-A7-M35-put-back-counted-store | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- store::tests::public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt
+PW-A7-M35-put-back-counted-own-queue | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- external_pull::tests::a_public_wraps_put_back_counts_no_attempt
+PW-A7-M40-estimate-limit | killed | CAPPED_MEM=6G "$CAPPED" cargo test --lib -- submit::tests::a_public_wraps_job_makes_the_three_in_one_send_at_the_direct_send_limit
+24 mutants, 24 killed, 0 survived (0 killed elsewhere), 0 not loaded
