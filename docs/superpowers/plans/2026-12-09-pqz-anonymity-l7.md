@@ -284,8 +284,7 @@ family left out) and its quote from the gas table, through the gate before `prep
 cancelled at the gate, zero signatures and zero sends, "nothing was signed"; gone on, `prepare_register` is
 called with the value that was drawn, unchanged; each signed write then passes the gate with its own quote when
 the one before it has landed; a write cancelled or refused there, the first included, leaves the earlier writes'
-operations drawn with their SDK states and the form saying which signatures were made ("no payment KEM record was
-signed" where the registration carried none) and that the unsent writes were dropped (CLI-TUI-0009's Change of
+operations drawn with their SDK states and the form saying which signatures were made ("no payment KEM record was signed" where the registration carried none; "nothing was signed" where its writes carried no signature, round-6 rereads Z6-3, P6-2) and that the unsent writes were dropped (CLI-TUI-0009's Change of
 2026-12-13; round-5 rereads P5-1, P5-2, P5-4, P5-5; twins of Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; review Z-3's twin; round-3 rereads P3-1, Z3-3's twin).
 
 - [ ] **Step 1: tests:** the registration cancelled at the gate (signature and send counters at zero;
