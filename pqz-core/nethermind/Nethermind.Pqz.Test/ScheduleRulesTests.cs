@@ -158,17 +158,17 @@ public class ScheduleRulesTests
     }
 
     /// <summary>FP-4 "Where the calibrated prices enter": the genesis schedule (0x0) of <c>chain/engine-pqz.json</c> and of
-    /// the four provisional files carries the calibrated ML-DSA prices (2026-11-15) and no Falcon key.</summary>
+    /// the four provisional files carries the calibrated ML-DSA prices (2026-11-15, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise) and no Falcon key.</summary>
     [Test]
     public void Engine_pqz_genesis_carries_calibrated_mldsa()
     {
-        Assert.That((MlDsa.Calibrated44Gas, MlDsa.Calibrated65Gas, MlDsa.Calibrated87Gas), Is.EqualTo((59_000L, 100_000L, 135_000L)), "the plugin's constants");
+        Assert.That((MlDsa.Calibrated44Gas, MlDsa.Calibrated65Gas, MlDsa.Calibrated87Gas), Is.EqualTo((111_712L, 151_712L, 203_712L)), "the plugin's constants");
         string[] files = ["engine-pqz.json", .. new[] { "n2048", "n2304", "n2560", "n2816" }.Select(n => $"engine-pqz-provisional-{n}.json")];
         foreach (string f in files)
         {
             JsonObject s0 = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", f)))!["schedules"]![0]!.AsObject();
             Assert.That((string)s0["timestamp"]!, Is.EqualTo("0x0"), f);
-            Assert.That(((long?)s0["mldsa44Gas"], (long?)s0["mldsa65Gas"], (long?)s0["mldsa87Gas"]), Is.EqualTo(((long?)59_000L, (long?)100_000L, (long?)135_000L)), f);
+            Assert.That(((long?)s0["mldsa44Gas"], (long?)s0["mldsa65Gas"], (long?)s0["mldsa87Gas"]), Is.EqualTo(((long?)111_712L, (long?)151_712L, (long?)203_712L)), f);
             Assert.That(s0.ContainsKey("fndsa512Gas") || s0.ContainsKey("fndsa1024Gas"), Is.False, f + ": no Falcon key before the owner's calibration");
         }
     }

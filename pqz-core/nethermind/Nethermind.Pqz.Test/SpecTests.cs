@@ -312,9 +312,9 @@ public class SpecTests
     }
 
     /// <summary>fndsa-precompile FP-4 "Where the calibrated prices enter": the three ML-DSA changes of the genesis schedule
-    /// (the calibrated figures of 2026-11-15) against the archived reset-5 schedule 0.</summary>
+    /// (the calibrated figures, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise) against the archived reset-5 schedule 0.</summary>
     private static readonly (string Key, long? Old, long New)[] GenesisMlDsa =
-        [("mldsa44Gas", 49_000, 59_000), ("mldsa65Gas", 68_000, 100_000), ("mldsa87Gas", null, 135_000)];
+        [("mldsa44Gas", 49_000, 111_712), ("mldsa65Gas", 68_000, 151_712), ("mldsa87Gas", null, 203_712)];
 
     /// <summary>The fields other than <c>pqz</c> in which <paramref name="now"/> differs from <paramref name="archive"/>
     /// with exactly the three <see cref="GenesisMlDsa"/> changes applied (an archive that does not hold their old values
@@ -339,7 +339,7 @@ public class SpecTests
     /// <c>chain/engine-pqz.json</c> is the reset-5 schedule 0 (<c>runs/2026-11-16-testnet-reset5-engine-pqz.json</c>,
     /// untouched) with its 14 PQZL rows relabelled to <see cref="PqzSetIds"/>' <c>/v7</c> id, every row the same, and every
     /// other field the same but exactly the three ML-DSA changes of <see cref="GenesisMlDsa"/> (<c>mldsa44Gas</c> 49,000 →
-    /// 59,000, <c>mldsa65Gas</c> 68,000 → 100,000, <c>mldsa87Gas</c> absent → 135,000): the no-rise rule leaves the genesis
+    /// 111,712, <c>mldsa65Gas</c> 68,000 → 151,712, <c>mldsa87Gas</c> absent → 203,712): the no-rise rule leaves the genesis
     /// schedule as the only place the calibrated prices can enter. "At the same prices" stands for every other field.</summary>
     [Test]
     public void Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices()
