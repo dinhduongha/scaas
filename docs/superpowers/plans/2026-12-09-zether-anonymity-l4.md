@@ -592,48 +592,73 @@ their comparison are not built. A chain that moved after the review is caught by
 at its quote before its send, and a new review gives what the UA still misses.
 
 **Added (owner 2026-12-13, CLI-SDK-0030's Change of that date; round-6 rereads Z6-1, Z6-3, Z6-4, Z6-5, Z6-7, P6-2,
-P6-3, P6-4), ZAP-0077's row as it reads now; where it differs from the paragraph above, this one holds.**
-Required properties: (1) **the split:** with a cache part pending the proof goes in `storePqzPop` (CLI-SDK-0030
-T1), otherwise the split is from the table figures and the chain's limits. (2) **Only what the writes carry is
-signed:** the PoP only when `register` is among the value's writes, one record signature per `setPaymentKemKey` or
-entry, none for `cacheExpandedKey`, `storePqzPop` and the version-0 `setKemKey`; the stop detail lists the
-signatures made, "nothing was signed" when there were none. (3) **Stored meanwhile is landed, not refused:** a
-cache part or a proof stored after the review is found by the write's own landed read, made again at its send
-quote: no transaction, shown as landed, the next write quoted. (4) **Nothing signed leaves before a write's
-confirmation:** every request for a write before the user confirms it carries the unsigned payload (`pop` and
-every `sig` empty); for `cacheExpandedKey`, `storePqzPop` and the `setKemKey` fill that is the real call (refusals
-and estimate, the quote max(estimate, table) as built); for `register` and `setPaymentKemKey` it is a refusal check
-(the expected signature revert passes, `setPaymentKemKey`'s only with the UA's record read as registered; any
-other error is the refusal shown) and the quote is the gas table's figure; after the confirmation the signed call
-is estimated before the send, a revert the write's refusal and an estimate above the confirmed quote sending
-nothing, the write quoted again from that estimate. (5) **The expected revert is pinned on the contract:** a forge
-test under `smartcontracts/evm/test/ua/` (a test file only, nothing under `src/`; run by `forge test
---match-path` on it under `scripts/capped`): per registrable kind `register` with an empty `pop` reverts with the
-error the SDK expects for that kind (the same arguments with the PoP register, the control), and
-`setPaymentKemKey` with an empty `sig` reverts `UAUnauthorized(ua)` (signed: stored, the control). A kind whose
-verifier reverts with its own error has that error pinned as its expected one. (6) **The callers that break
-(round-6 reread Z6-7):** `clients/pqvault-core/tests/e2e.rs` and `clients/pqchat-core/tests/common/chain.rs` call
-`prepare_register(Register { .. })`; this task's commit, part of its one exception, moves both to
-`review_register` then `prepare_register`, with `cargo test --no-run` of both crates under `scripts/capped` in
-this task's gate.
+P6-3, P6-4; round-7 rereads Z7-1 to Z7-4, P7-1 to P7-5), ZAP-0077's row as it reads now; where it differs from the
+paragraph above, this one holds.**
+Required properties: (1) **the split:** with a cache part pending the proof goes in `storePqzPop` (CLI-SDK-0030 T1),
+otherwise the split is from the table figures and the chain's limits. (2) **Only what the writes carry is signed:**
+the PoP only when `register` is among the value's writes, one record signature per `setPaymentKemKey` or entry (a
+value without `register`, a registered UA missing a payment KEM record, signs each record by the record's own
+signature, L3 Task 4's, with no `registration_sign` call and no PoP), none for `cacheExpandedKey`, `storePqzPop` and
+the version-0 `setKemKey`; the stop detail lists the signatures made, "nothing was signed" when there were none. (3)
+**Stored meanwhile is landed, not refused:** a cache part or a proof stored after the review is found by the write's
+own landed read, made again at its send quote: no transaction, shown as landed, the next write quoted. (4) **Nothing
+signed leaves before the send itself** (CLI-SDK-0030's further Change of 2026-12-13): no request but a write's send
+carries a signature. Every other request for a write carries the unsigned payload, `pop` and every `sig` holding a
+placeholder of the signature's length (a variable-length kind's at its longest, as the gas table's `sig_bytes`;
+fixed bytes, the same on every device, that no fee function prices below a signature's), so the fee figures, an OP
+Stack L1 data fee among them, are quoted on the real byte count. For `cacheExpandedKey`, `storePqzPop` and the
+`setKemKey` fill, which carry no signature, that is the real call (refusals and estimate, the quote max(estimate,
+table) as built). For `register`, a passkey's `registerWebAuthn` (its PoP the one assertion, made through the
+`Authenticator` only after the approval) and `setPaymentKemKey` it is a refusal check (the expected signature revert
+passes; any other error is the refusal shown) and the quote is the gas table's figure. There is no estimate of the
+signed call and no second quote: the confirmed write is sent with the gas limit and fee fields of its confirmed
+quote; a table figure below the real cost runs out of gas, a gas table defect; a check the contract makes after the
+signature's (in `register`: the PQZ key's proof and owner, a payment KEM entry) is not seen before the send and
+lands reverted within the confirmed cost. Round 5's estimate after the confirmation, its second quote, its test and
+its mutant are not built. (5) **The expected revert is pinned on the contract:** a forge test under
+`smartcontracts/evm/test/ua/` (a test file only, nothing under `src/`; run by `forge test --match-path` on it under
+`scripts/capped`): for every kind `register` and `registerWebAuthn` take, the entry with the placeholder as `pop`
+reverts with the error the SDK expects for that kind (the same arguments with the PoP register, the control), and
+`setPaymentKemKey` with the placeholder as `sig` reverts `UAUnauthorized(ua)` (signed: stored, the control). A kind
+whose verifier reverts with its own error has that error pinned as its expected one. `registerMsig` is not a write
+of this value and not in this test (a classical-dominant `msig` registers with no signature). (6) **The callers that
+break (round-6 reread Z6-7):** `clients/pqvault-core/tests/e2e.rs` and `clients/pqchat-core/tests/common/chain.rs`
+call `prepare_register(Register { .. })`; this task's commit, part of its one exception, moves both to
+`review_register` then `prepare_register`, with `cargo test --no-run` of both crates under `scripts/capped` in this
+task's gate. (7) **`setPaymentKemKey` goes to the holder:** it is a key write, its target the holder `holderOf(ua)`
+answers on the line (CTR-UA-0065; added to the key-write arm of `line::write_target`, which sends it to the bound
+registry today), for a UA this value registers the registration's target; its `UAUnauthorized(ua)` passes the
+refusal check only when the write's target is that holder (`isRegistered` also answers for a predecessor's record,
+and a generation that does not hold the record refuses with the same error).
 
-Tests, added to the list below: `prepare_register_signs_only_what_the_writes_carry` (a value of the KEM fill
-alone and one of `storePqzPop` alone: signature count zero, the detail "nothing was signed"; one `register` as
-the control); `a_part_stored_meanwhile_is_landed`, for a cache part and for a proof, on the fake chain with the
+Tests, added to the list below: `prepare_register_signs_only_what_the_writes_carry` (a value of the KEM fill alone
+and one of `storePqzPop` alone: signature count zero, the detail "nothing was signed"; one `register` as the
+control); `a_part_stored_meanwhile_is_landed`, for a cache part and for a proof, on the fake chain with the
 contract's own no-op (zero sends of that write, the next write quoted);
 `a_pending_cache_part_puts_the_proof_in_store_pqz_pop` (a registration that fits by the table with one cache part
 missing: `cacheExpandedKey`, `register` without the proof, `storePqzPop`; fully cached, one `register`, the
-control); `no_signature_leaves_before_a_writes_confirmation` (the fake chain records every request: none before a
-write's confirmation carries a signature byte, for a write that lands, one answered `n` and one refused; the
-request after the confirmation carries them, the control); `register_unsigned_call_is_a_refusal_check` (the
-expected revert quoted at the table's figure; any other revert the refusal, zero sends; `setPaymentKemKey`'s
-`UAUnauthorized(ua)` passed with the record registered, refused with it not);
-`signed_estimate_above_the_quote_sends_nothing` (zero sends and a new quote; at or below the quote sent, the
-control; a revert the refusal); the forge test of (5), red case and control per kind. Mutants:
+control); `no_signature_leaves_before_the_send` (the fake chain records every request: none but a write's send
+carries a signature byte, for a write that lands, one answered `n` and one refused, each signature field of those
+requests holding the placeholder at the signature's length; the send carries the signatures and the confirmed gas
+limit and no estimate request follows the confirmation, the control); `the_quote_prices_the_placeholder_envelope`
+(an OP Stack chain profile: the L1 fee read is made on the envelope with the placeholders; the fields empty, the red
+case); `register_unsigned_call_is_a_refusal_check` (the expected revert quoted at the table's figure; any other
+revert the refusal, zero sends; a passkey reviewed as `registerWebAuthn`, zero `Authenticator` calls at the review
+and at the quote, one after the approval); `set_payment_kem_key_goes_to_the_holder` (a line of two generations, a
+generation-1 UA through the bound generation 2: the write built for generation 1 and its `UAUnauthorized(ua)`
+passed, the control; a target other than the holder: the refusal, zero sends);
+`a_payment_only_value_signs_one_record_and_no_pop` (a registered UA missing only a payment KEM record; an
+unregistered UA, the PoP and the entry, the control); `a_refusal_past_the_signature_lands_reverted` (a family
+unlisted after the review and carried in `register`: one send at the confirmed gas limit, shown as reverted, no
+later write quoted; the same family as a split's `setPaymentKemKey`: refused at its quote, zero sends, the control);
+the forge test of (5), red case and control per kind, and a signed `setPaymentKemKey` for a UA a predecessor holds
+sent to the later generation, `UAUnauthorized(ua)` (to the holder: stored, the control). Mutants:
 `register-signs-unneeded-pop` (a PoP made for a value without `register`), `register-stored-part-resent`,
-`register-split-ignores-pending-cache`, `register-quote-sends-signature` (the signed calldata simulated before
-the confirmation), `register-any-revert-passes` (the refusal check passing every error),
-`register-estimate-above-quote-sent`, each killed by its test.
+`register-split-ignores-pending-cache`, `register-quote-sends-signature` (the signed calldata in a request before
+the send), `register-any-revert-passes` (the refusal check passing every error), `register-empty-signature-quoted`
+(a signature field left empty in the unsigned call), `register-estimates-the-signed-call` (an estimate request after
+the confirmation), `payment-kem-write-to-the-bound-registry`, `payment-kem-unauthorized-passes-off-holder`,
+`passkey-asserts-at-review`, each killed by its test.
 
 **The one exception to this plan's rule on binding files and commands (round-5 reread P5-3).** `Account` is in both
 source scans and `prepare_register` is bound today, so this task's commit, and no other of this plan, edits
@@ -654,7 +679,8 @@ split, a registered UA missing its KEM fill, with one `register` as the control;
 `review_register_names_an_unlisted_family_left_out` (a listed family as the control; no family listed: no entry,
 one signature); `prepare_register_signs_once` (a second call, and a value of another SDK instance,
 `PreparedUnknown`, the signature count unchanged); `a_moved_chain_is_refused_at_the_write`, one case each (a
-family no longer listed, the UA registered by another sender): the affected write refused before its send,
+family no longer listed, its entry a split's `setPaymentKemKey`; the UA registered by another sender): the
+affected write refused before its send,
 zero sends of it, the unchanged chain as the control; the binding test and the CLI's
 both-ways test red without the row, the twin or a command. Mutants: `review-register-signs` (a signature made in
 the review), `register-reproves-at-sign` (the proof made again in `prepare_register`), `register-rebuilds-at-sign`
