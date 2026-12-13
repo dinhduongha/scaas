@@ -5,10 +5,12 @@
 #                  python3 -I ../../pqz-core/params/sets/gen_set.py --all --check (PqzSet.sol and every generated file equal set.toml's);
 #                  forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol' (cold gas); FOUNDRY_PROFILE=scaas-testnet forge build;
 #                  python3 script/test_*.py; python3 -I script/pqz/test_set_ctx.py; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
-#                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
+#                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; python3 -I script/zether/gen_poseidon_sol.py --check;
+#                  python3 -I test/zether/pool/harness/gen_test_keys.py --check; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
 #                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline
 #                  python3 -I script/sdk_gas.py self-test; SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}';
+#                  SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_';
 #                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned)
 #                  in clients/clientkeys npm ci --ignore-scripts (Node 26.13.1), forge build src test/helpers, then python3 script/pqz/e2e.py --self-test (offline)
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
@@ -75,7 +77,7 @@
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
-#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
+#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check and integrated --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
 #   clients/ua-rs:         one matrix cell per feature set (ua-rs-sign MD-5, T18), each: cargo clippy --locked --all-targets <features> -- -D warnings; cargo test --locked <features> [<tests>]:
 #                          default (wallet + zether + pqz at n2304-kmax4096, the release cell; no_oracle, pqz_wallet_rows; then pqz_read --bin pqz-read -- --include-ignored against anvil),
@@ -440,6 +442,8 @@ jobs:
           python3 -I script/sdk_gas.py self-test
           rm -f cache/test-fixtures/sdk-gas-seen.log
           SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}'
+          # zether-pool L2 Task 32: the pool's rows, pinned by the pool tests' own scenarios (their test_sdkGas_ functions)
+          SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_'
           python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log
       - name: forge build (scaas-testnet profile)
         if: matrix.set == 'n2304-kmax4096'
@@ -455,6 +459,8 @@ jobs:
           python3 -I script/pqz/test_set_ctx.py
           python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check
           python3 -I ../vectors/chainuid/gen_chain_uid.py --check
+          python3 -I script/zether/gen_poseidon_sol.py --check  # PoseidonBls.sol equals its generator (ZAP-0027)
+          python3 -I test/zether/pool/harness/gen_test_keys.py --check  # PoolTestKeys.sol equals keys.json's test rows
           T="$RUNNER_TEMP"/forkcheck
           forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out --cache-path "$T"/cache
           python3 -I script/forkcheck.py exec cancun test/forkcheck/cases.json --out "$T"/out
@@ -1253,7 +1259,25 @@ jobs:
           cargo test --locked --release --features test-hooks
       - name: pool vectors (ZAP-0079, smartcontracts/vectors/zether-pool/, regenerated byte for byte)
         working-directory: clients/zether-prover/pool
-        run: cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- --check
+        run: |
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- --check
+          # L2 Task 18: the hidden deposit rows (entries.json) from the fixture's and zether-cli's files
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- entries --check
+          # L2 Task 19: the public-amount withdraw rows (withdraw-entries.json) from the fixture's file
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- withdraws --check
+          # L2 Task 20: the ragequit rows (ragequit-entries.json) from the fixture's file
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- ragequits --check
+          # L2 Task 21: the withdraw rows with the auditor link (link-entries.json) from the fixture's file
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- links --check
+          # L2 Task 22: the hidden-amount withdraw rows (hidden-entries.json) from the fixture's file
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- hiddens --check
+          # L2 Task 23: the NAMED_ASP withdraw row (asp-entries.json) from the fixture's file
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- asps --check
+          # L2 Task 24: the CHAIN_DERIVED withdraw and ragequit rows (exclude-entries.json, exclude-ragequit-entries.json)
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- excludes --check
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- exclude-ragequits --check
+          # L2 Task 32: the integrated maximum's key-15 rows (integrated-entries.json) from the fixture's file
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- integrated --check
       - name: pool wasm build and node smoke
         working-directory: clients/zether-prover/pool
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
@@ -1261,6 +1285,16 @@ jobs:
       # committed final transcript (srs/eip4844-2p15.json, no network) by pool/tests/release.rs in the test-hooks run above
       # (zether-pool-setup keys --check, zether-pool-vectors release --check, each also refusing an edited row); the
       # extraction from the published EIP-4844 transcript.json is the manual workflow pool-transcript.yml
+      # L2 Task 9: the key libraries (smartcontracts/evm/src/zether/pool/keys) regenerated from the committed final
+      # transcript (the file POOL_TRANSCRIPT_SHA256 pins; no network) and compared, beside the key rows
+      - name: pool key libraries (from the committed final transcript)
+        working-directory: clients/zether-prover/pool
+        run: |
+          cargo run --locked --release --bin zether-pool-setup -- keys --check \
+            ../../../smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json \
+            fcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706 \
+            ../../../smartcontracts/vectors/zether-pool/keys-release.json \
+            ../../../smartcontracts/evm/src/zether/pool/keys
       - uses: ./.github/actions/foundry
         with:
           version: v1.9.0

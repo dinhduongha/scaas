@@ -101,6 +101,51 @@ fn native_key_signs_the_rows_digest() {
     );
 }
 
+/// Review S-6 (zether-pool L2): the token checks the four pool structs through the registry under `zether-pool`
+/// (`requireAuthorized`), so a native key's bare-digest signature is refused on chain; `sign_scaas` refuses them for a native
+/// key (`Argument`, nothing signed) as it refuses `AuditorConsent`. A UA key signs each under `zether-pool` (the control).
+#[test]
+fn native_key_refuses_the_pool_structs() {
+    let (_w, n) = native();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let key = w.ua_key(0x0101, 0, 0).unwrap();
+    for name in [
+        "ZetherPoolDepositPublic",
+        "ZetherPoolDepositHidden",
+        "ZetherPoolRagequit",
+        "ZetherPoolAspRoot",
+    ] {
+        let r = row(name, "zether");
+        let td = scaas_typed_data(
+            name,
+            Some("SCaaS ZetherToken"),
+            &r.contract,
+            r.chain_id,
+            &r.uid,
+            &r.message,
+        )
+        .unwrap();
+        assert_eq!(td.digest().unwrap().to_vec(), r.digest, "{name}");
+        assert_eq!(
+            sign_scaas(&n, &td, op(&r, name, &r.message)).unwrap_err(),
+            Error::Argument,
+            "{name}: a native key"
+        );
+        let want = ua_sig(
+            &key,
+            None,
+            &purpose_tag("zether-pool").unwrap(),
+            &td.digest().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            sign_scaas(&key, &td, op(&r, name, &r.message)).unwrap(),
+            want,
+            "{name}: a UA key under zether-pool"
+        );
+    }
+}
+
 #[test]
 fn ua_key_signs_under_the_entrys_purpose() {
     let w = Wallet::from_mnemonic(WORDS, "").unwrap();

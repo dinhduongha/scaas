@@ -176,6 +176,36 @@
    "error": ""
   },
   {
+   "sig": "mtxPoolDepositHidden((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),bytes,bytes32,((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256,uint256,((bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256)),bytes,(uint8,bytes,bytes,bytes),uint64,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxPoolDepositPublic(bytes32,uint64,bytes32,bytes16,uint64,(uint8,bytes,bytes,bytes),uint64,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxPoolRagequit(bytes32,uint32,uint64,bytes32,uint64,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxPoolSetAspRoot(bytes32,uint64,uint64,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxPoolWithdraw((bytes32,bytes32,bytes32,bytes32,bytes32,uint8,bytes32,uint64,bytes32,uint64,uint64),(uint8,bytes,bytes,bytes),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256,uint256,((bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256)),bytes)",
+   "class": "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority, ruling 5)",
+   "error": ""
+  },
+  {
+   "sig": "mtxPoolWithdrawHidden((bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,uint64,uint64),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256,uint256,uint256,((bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256)),(uint8,bytes,bytes,bytes),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256,uint256,((bytes32,bytes32,bytes32,bytes32),uint256,uint256,uint256)),bytes)",
+   "class": "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority, ruling 5)",
+   "error": ""
+  },
+  {
    "sig": "mtxRelayFee(bytes32,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
    "class": "SIGNED",
    "error": ""
@@ -334,6 +364,11 @@
    "sig": "payWithTax(bytes32,uint256,uint8,uint256,bytes32,(bytes32,bytes32,bool,uint16,bytes))",
    "class": "OWN_BALANCE",
    "error": ""
+  },
+  {
+   "sig": "poolExclude(bytes32,bytes32,bytes32[32],bytes32)",
+   "class": "BIT(5)",
+   "error": "MissingRole(uint8,bytes32)"
   },
   {
    "sig": "proposeRate(address,uint96,uint96,bytes32)",

@@ -133,6 +133,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         proof;
         _regZetherSender(b.yFrom);
         _regName(b.beneficiaryUA);
+        _requireBeneficiary(b.beneficiaryUA);
         uint256 i = WrappedLib.indexOf(x.underlying);
         // a derived recipient: the leg's `transferToUA` checks it
         if (UAKinds.inNativeSpace(x.recipient)) _requirePayee(address(uint160(uint256(x.recipient))));

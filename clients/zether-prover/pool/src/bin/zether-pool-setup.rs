@@ -11,7 +11,10 @@
 //! - `keys <transcript> <sha256>`: the file's sha256 must be the one given; a string of our form (the release's is
 //!   `extract`'s output); writes the key rows (`keys::rows_json`) to stdout, `"srs": "release"` only for the pinned
 //!   `setup::POOL_TRANSCRIPT_SHA256`, any other file `"srs": "sha256:<hex>"` (review Z-13).
-//! - `keys --check <transcript> <sha256> <keys.json>`: regenerates them and compares with the committed rows.
+//! - `keys --check <transcript> <sha256> <keys.json> [<dir>]`: regenerates them and compares with the committed rows,
+//!   and with the key libraries' files in `<dir>` when a directory is given.
+//! - `keys --solidity <transcript> <sha256> <dir>`: writes the key libraries (`keys::solidity`, one file each) to
+//!   `<dir>` (L2 plan Task 9).
 //!
 //! UNAUDITED.
 
@@ -19,7 +22,7 @@ use ark_bls12_381::Fr;
 use ark_ff::PrimeField;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroize;
-use zether_pool::keys::{keys, rows_json};
+use zether_pool::keys::{keys, rows_json, solidity};
 use zether_pool::setup::{
     contribute, extract, label_of, powers_from_json, powers_json, same_extraction, verify_update,
     Powers,
@@ -119,7 +122,7 @@ fn main() {
             std::fs::write(out, &t).unwrap_or_else(|e| fail(e));
             println!("{}", hex::encode(Sha256::digest(t.as_bytes())));
         }
-        ["keys", "--check", path, sha, committed] => {
+        ["keys", "--check", path, sha, committed, ref dir @ ..] if dir.len() <= 1 => {
             let t = string_of(path, sha);
             let rows = keys(&t).unwrap_or_else(|e| fail(format!("{e:?}")));
             if rows_json(&rows, &t) + "\n" != String::from_utf8_lossy(&read(committed)) {
@@ -127,7 +130,26 @@ fn main() {
                     "{committed}: the key rows differ from the generator's"
                 ));
             }
+            if let [dir] = dir {
+                for (name, text) in solidity(&rows, &t.label) {
+                    let lib = format!("{dir}/{name}");
+                    if text != String::from_utf8_lossy(&read(&lib)) {
+                        fail(format!(
+                            "{lib}: the key library differs from the generator's"
+                        ));
+                    }
+                }
+            }
             println!("keys current ({} circuits)", rows.len());
+        }
+        ["keys", "--solidity", path, sha, dir] => {
+            let t = string_of(path, sha);
+            let rows = keys(&t).unwrap_or_else(|e| fail(format!("{e:?}")));
+            for (name, text) in solidity(&rows, &t.label) {
+                let lib = format!("{dir}/{name}");
+                std::fs::write(&lib, text).unwrap_or_else(|e| fail(e));
+                println!("wrote {lib}");
+            }
         }
         ["keys", path, sha] => {
             let t = string_of(path, sha);
@@ -135,7 +157,7 @@ fn main() {
             println!("{}", rows_json(&rows, &t));
         }
         _ => {
-            eprintln!("usage: zether-pool-setup contribute <in> <out> | verify-update <prev> <next> | extract [--check] <transcript.json> <out|committed> | extract --compare <extraction> <committed> | keys [--check] <transcript> <sha256> [keys.json]");
+            eprintln!("usage: zether-pool-setup contribute <in> <out> | verify-update <prev> <next> | extract [--check] <transcript.json> <out|committed> | extract --compare <extraction> <committed> | keys [--check] <transcript> <sha256> [keys.json [dir]] | keys --solidity <transcript> <sha256> <dir>");
             std::process::exit(2);
         }
     }

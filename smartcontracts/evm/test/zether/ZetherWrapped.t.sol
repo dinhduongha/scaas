@@ -334,6 +334,35 @@ contract ZetherWrappedTest is ZetherFixture {
         assertGe(WrappedToken(payable(address(w))).collateralValue(), w.totalSupply());
     }
 
+    /// CTR-ZTH-0005's Change of 2026-12-08 (Task 35): the unshield-unwrap's beneficiary is under an unshield's recipient
+    /// rule. `SHIELD_POOL` is refused with the error an unshield to it gives, no state moved; a native id is paid
+    /// `fee · shieldScale` on its public balance beside it.
+    function test_unshieldUnwrap_beneficiary_nativeIdPaid_shieldPoolRefused() public {
+        _shielded(60, 40 * SCALE); // 60 + 80 shielded
+        bytes32 sp = MetaTxLib.pad(MetaTxLib.SHIELD_POOL);
+        (bool ok, bytes memory unshieldErr) =
+            address(w).call(abi.encodeCall(IZetherToken.mtxUnshield, (_zBurn("", _none()), 10, sp, "")));
+        assertFalse(ok);
+        assertEq(unshieldErr, abi.encodeWithSignature("ShieldPoolNotPayable()"), "the unshield's error");
+        IConfidentialWrappedToken.Unwrap memory x =
+            IConfidentialWrappedToken.Unwrap(address(usd), bytes32(uint256(uint160(address(0xD00D)))), 10, 0);
+        (bytes memory pl, bytes memory pr) =
+            _unwrapProofB(10, 140, address(0xD00D), address(usd), 0, 0, ZetherTypes.UA.wrap(sp));
+        uint256 ts = w.totalShielded();
+        bytes memory feeErr;
+        (ok, feeErr) = address(w)
+            .call(abi.encodeCall(IZetherWrappedToken.mtxUnshieldUnwrap, (_zBurn(pl, ZetherTypes.UA.wrap(sp)), x, pr)));
+        assertFalse(ok, "a fee to SHIELD_POOL is refused");
+        assertEq(feeErr, unshieldErr, "with the unshield's error");
+        assertEq(w.totalShielded(), ts, "no state moved");
+        ZetherTypes.UA nat = ZetherTypes.UA.wrap(bytes32(uint256(uint160(address(0xFEE0)))));
+        (pl, pr) = _unwrapProofB(10, 140, address(0xD00D), address(usd), 0, 0, nat);
+        w.mtxUnshieldUnwrap(_zBurn(pl, nat), x, pr);
+        assertEq(w.balanceOf(address(0xFEE0)), FEE * SCALE, "fee: public units to the native id");
+        assertEq(w.totalShielded(), ts - 10 - FEE);
+        assertEq(w.balanceOf(SHIELD_POOL_), w.totalShielded() * SCALE, "pool == totalShielded x scale");
+    }
+
     function test_unshieldUnwrap_paysTheLeg_burnsFromThePool() public {
         _shielded(60, 40 * SCALE); // 60 + 80 shielded
         (bytes memory pl, bytes memory pr) = _unwrapProof(40, 140, address(0xD00D), address(eur), 20 * SCALE, 0);

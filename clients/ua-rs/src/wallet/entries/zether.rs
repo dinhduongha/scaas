@@ -101,6 +101,42 @@ pub(super) const ROWS: &[Def] = &[
         "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock",
         "ua mode validUntilBlock @ua",
     ),
+    // ZAP-0017, ZAP-0084 (anonymity contract spec §5.2): the public deposit, signed by the depositor; the call takes the delivery,
+    // the token reads `chainUid` and hashes the delivery into `deliveryHash` itself
+    (
+        "ZetherPoolDepositPublic",
+        "mtxPoolDepositPublic",
+        Z,
+        "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock",
+        "depositor denomination rightPair salt nonce delivery:ZetherPoolDelivery validUntilBlock @ua",
+    ),
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit, signed by the depositor; the call takes three members
+    // of the signed statement and, unsigned, the two proofs, the Σ link and the delivery; the token reads `chainUid`, derives
+    // `depositor` and `label`, and hashes the delivery, the proofs and the link itself
+    (
+        "ZetherPoolDepositHidden",
+        "mtxPoolDepositHidden",
+        Z,
+        "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash",
+        "statement.transfer transferProof:bytes statement.leaf sigma:ZetherPoolSigma depositProof:bytes delivery:ZetherPoolDelivery statement.validUntilBlock @ua",
+    ),
+    // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit, signed by the label's depositor; the call takes five
+    // members of the signed statement and, unsigned, the proof; the token reads `chainUid` and hashes the proof itself
+    (
+        "ZetherPoolRagequit",
+        "mtxPoolRagequit",
+        Z,
+        "ZetherPoolRagequitStatement statement,bytes32 proofHash",
+        "statement.label statement.leafIndex statement.amount statement.nullifier statement.validUntilBlock proof:bytes @ua",
+    ),
+    // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA`; the token reads `chainUid`
+    (
+        "ZetherPoolAspRoot",
+        "mtxPoolSetAspRoot",
+        Z,
+        "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock",
+        "root seq validUntilBlock @ua",
+    ),
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain, no entry (relayed beside the
     // holder's op, never built here)
     (

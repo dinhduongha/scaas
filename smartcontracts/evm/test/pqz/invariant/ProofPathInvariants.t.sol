@@ -214,7 +214,11 @@ contract ProofPathInvariantsTest is PqzFixture {
     /// 0x0019, in `UAKinds.name()`'s if chain before the derived kinds, run by every derived `tag()`: +29 a registry call;
     /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902; ZAP-0054 Task 25b (the
     /// registry face's four payment-request selectors, -22 a registry call; CI run 47633975563) 139,867 / 139,902 -> 139,845 /
-    /// 139,880; ZAP-0054 Task 25c (the six registration selectors, +22 a registry call) 139,845 / 139,880 -> 139,867 / 139,902.
+    /// 139,880; ZAP-0054 Task 25c (the six registration selectors, +22 a registry call) 139,845 / 139,880 -> 139,867 / 139,902;
+    /// zether-pool L2 Task 17 (the public deposit and its six views in each Zether face's dispatch) mtxTransfer 83,759 /
+    /// 83,824 -> 83,737 / 83,802, transfer 46,417 / 46,528 -> 46,484 / 46,506; Task 18 (`mtxPoolDepositHidden` in each
+    /// Zether face's dispatch) mtxTransfer 83,737 / 83,802 -> 83,759 / 83,824, uaExecuteTransfer 139,867 / 139,902 -> 139,889 /
+    /// 139,924.
     /// The test keeps P7's claim as: these rows are the pins.
     function test_P7_zetherPinsUnchanged() public view {
         string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/plus_zero_gas.json"));
@@ -228,7 +232,7 @@ contract ProofPathInvariantsTest is PqzFixture {
             "uaExecuteTransfer_normalZether",
             "uaExecuteTransfer_wrappedZether"
         ];
-        uint256[8] memory at7558 = [uint256(83759), 83846, 69321, 69321, 46484, 46506, 139867, 139902]; // + B P3-1, CTR-GOV-0026, -0027, -0028, CTR-MTX-0086, K3-0003, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-0054 25b, 25c
+        uint256[8] memory at7558 = [uint256(83759), 83846, 69410, 69432, 46462, 46484, 139889, 139924]; // + B P3-1, CTR-GOV-0026, -0027, -0028, CTR-MTX-0086, K3-0003, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-0054 25b, 25c, zether-pool L2 T14 + T15 (module O), T17, T18, T19-T26 + the split (7755e65ba, as plus_zero_gas.json: mtxTransfer_wrapped 83,824 -> 83,846, transferToUA_normal 69,343 -> 69,410, transferToUA_wrapped 69,321 -> 69,432, transfer_normal 46,484 -> 46,462, transfer_wrapped 46,506 -> 46,484)
         for (uint256 i; i < 8; ++i) {
             assertEq(vm.parseJsonUint(j, string.concat(".", k[i])), at7558[i], k[i]);
         }

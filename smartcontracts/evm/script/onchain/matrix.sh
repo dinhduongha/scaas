@@ -69,11 +69,11 @@ tgt=${2:?target}
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 export MATRIX_OUT=$OUTD
 mkdir -p "$OUTD"
-# the entry list (coverage.py gen at burner-wrap-caps, round 3zb + 3zc: the BURNER bit, the supply caps' setters, views and
-# router ops, the holder entries with the chain word; was pqz-three-keys step 7c's), never an earlier list
-[ -f "$OUTD/coverage.json" ] || cp runs/2026-11-15-burner-wrap-caps-entries/coverage.json "$OUTD/coverage.json"
+# the entry list (coverage.py gen at zether-pool L2 Task 36: the pool's entries and views of the four Zether kinds (group
+# O of entries.json), the pool verifier set and its libraries; was burner-wrap-caps' (round 3zb + 3zc)), never an earlier list
+[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-09-zether-pool-l2-onchain-entries/coverage.json "$OUTD/coverage.json"
 LOG=$OUTD/matrix-$tgt.log
-GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether pq pqoff verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
+GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool pq pqoff verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
 T=$(mktemp -d)
 A= CP= P= STAGE=setup
 CS=$(cd ../../pqz-core/nethermind/chain && pwd)
@@ -131,7 +131,10 @@ import glob, json, os, re, sys
 out, tgt, g, log = sys.argv[1:]
 pat = f"records-{tgt}-{g}{'*' if g == 'zether' else ''}.jsonl"  # zether: its four scripts' records
 # wraplimits writes under its own subdirectory
-r = [json.loads(x) for p in glob.glob(os.path.join(out, pat)) + glob.glob(os.path.join(out, g, pat)) for x in open(p)]
+ps = glob.glob(os.path.join(out, pat)) + glob.glob(os.path.join(out, g, pat))
+# zether: never the zetherpool group's records (zether-pool L2 Task 36: its own line)
+ps = [p for p in ps if g != "zether" or not os.path.basename(p).startswith(f"records-{tgt}-zetherpool")]
+r = [json.loads(x) for p in ps for x in open(p)]
 t = [x for x in r if x.get("tx")]
 n = [x for x in r if str(x.get("what", "")).startswith("negative")]
 bad = [x for x in r if x.get("status") == 0]
@@ -187,6 +190,9 @@ case $tgt in
         say "" "anvil up (chain 31337, port $PORT)"
         RPC=http://127.0.0.1:$PORT
         export ONCHAIN_K1=$D1 ONCHAIN_K2=$D2 ONCHAIN_K3=$D3 PRIVATE_KEY=$D0 DEPLOY_NAME=local-31337-testnet
+        # owner X1: anvil takes any gas up to the block limit (deploy.sh's probe: GEN_TX_CAP_UNKNOWN); the book's owner-set
+        # cap, EIP-7825's 2^24, as scripts/e2e-zether.sh and scaas-node's e2e
+        export TX_GAS_CAP="${TX_GAS_CAP:-16777216}"
         PQZ=${ONCHAIN_PQZ:-precompile}
         PQ_RPC=${LOCAL_PQ_RPC:-}
         if [ -z "$PQ_RPC" ] && [ -n "${COPY:-}" ] && [ "$PQZ" != off ]; then
@@ -315,13 +321,19 @@ if [ "$tgt" = scaas-testnet ] && [ ! -f "broadcast/Deploy.s.sol/$CHAIN/dry-run/r
     NOTE=runs/2026-11-10-ua-mtx-merge-t66b-step5-7622.txt
     export NOTE
 fi
+ZPV_BUILD="cd ../../clients/zether-prover/pool && cargo build --release --offline --locked -j 2 --features test-hooks --bin zether-pool-vectors"
 # the zether group's prover (zether.sh, e2e-zether.sh, the forge scripts' ffi): zether-cli of this checkout with `hazmat`
 # (`decrypt`); a local target runs wholly under scripts/capped and builds it here, a remote one in the compile stage below
 # (cargo does nothing when it is current); zether.sh refuses a missing, stale or non-hazmat binary by name
 if [ -z "$SCOPE" ]; then
-    case " $GROUPS " in *" zether "*)
+    case " $GROUPS " in *" zether "* | *" zetherpool "*)
         step "/zether" "" "" sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
             fail "cargo build zether-cli"
+        ;;
+    esac
+    # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name)
+    case " $GROUPS " in *" zetherpool "*)
+        step "/zetherpool" "" "" sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
         ;;
     esac
 fi
@@ -388,6 +400,14 @@ if [ -n "$SCOPE" ]; then
                     script/onchain/build/ZetherRegMore.s.sol || fail "forge build of the Zether scripts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
+            zetherpool) # zetherpool.sh's provers (zether-cli, zether-pool-vectors) and ZetherPool.s.sol (on ZetherE2E)
+                step "/$g" "" "" ../../scripts/capped sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
+                    fail "cargo build zether-cli"
+                step "/$g" "" "" ../../scripts/capped sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
+                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol || fail "forge build ZetherPool.s.sol"
+                say "/$g" "compiled (${SECS}s)"
+                ;;
         esac
     done
     SCOPE=$sc
@@ -424,6 +444,9 @@ group() {
             ;;
         zether)
             step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" PRIVATE_KEY="$ONCHAIN_K1" sh script/onchain/zether.sh || r=1
+            ;;
+        zetherpool) # zether-pool L2 Task 36: the pool entries on the four Zether kinds, release-key proofs
+            step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" PRIVATE_KEY="$ONCHAIN_K1" sh script/onchain/zetherpool.sh || r=1
             ;;
         pq | pqoff)
             o=
