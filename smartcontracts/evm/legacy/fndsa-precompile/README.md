@@ -24,6 +24,21 @@ Task U2 (the Draft candidates and the verify-only carry):
   `test_deploy_voUnbound_named`, `test_deploy_voDifferentialMissing_named`, `test_deploy_voCapBelowCallGas_named` and their
   helpers; `test/helpers/DeployHarness.sol`, `setDraft` and `voInit`.
 
+Task U3 (one decider for the five PQ verify kinds, FP-9 and FP-13: the chain profile in `chain-uids.json` decides each
+kind's backend, nothing handed in), from the same `291d72d6c` copies unless named:
+- `script/DeployBase.sol`: the ML-DSA part of `_pqPrecompiles` (the `PqPrecompileProbe` KAT probe and MD-15's refusal of a
+  failed probe with `MLDSA_PRECOMPILE=on`), `_pqProbeInit`, `_mldsaPrecompile` (a candidate answering in this run's EVM),
+  `_mldsaVerifier` with its handed-in branch (`MLDSA44_VERIFIER` / `MLDSA65_VERIFIER` / `MLDSA87_VERIFIER`, `_mldsaCreate2`'s
+  F-6 check), the `mldsa87` part of `_checkGen1Kinds`.
+- `script/PqPrecompileProbe.sol` (copied at `146144d83`): its ML-DSA part; `script/onchain/MldsaAlt.s.sol` (copied at
+  `146144d83`): its reads of the three `MLDSA<x>_VERIFIER`.
+- `scripts/deploy.sh`: the export of the three `MLDSA<x>_VERIFIER` from the chain step.
+- `test/ua/UADeploy.t.sol`: `test_mldsa87_precompileOrCache`, `test_mldsaPrecompileFlag`, `test_mldsaProbeFailureRefuses`,
+  the `mldsa87` rows of `test_gen1KindGate_pqKinds`; `test/helpers/DeployHarness.sol`: `forceMl`, `setMldsa`, `realPq`,
+  `mldsaCandidates`, `mldsaPrecompileOf`, the `ml87` argument of `forcePq`, `setPqz` and `checkGen1Kinds`;
+  `test/governance/GovDeploy.t.sol` (copied at `146144d83`): the `mldsa87` verifier handed in to
+  `test_deployPqzPublishesEveryKind` and the `0x0134` cases of `test_deployPqzRefusals` with `Mldsa87VerifierStandIn`.
+
 `src/ua/MldsaVerifyOnly.sol` stays in `src/` with its own contract tests (an API is not dropped); the registry's
 verify-only path (spec 2026-11-19-registry-verify-only-kinds) is unchanged. The redesign the spec's FP-16 lists is owed in a
 later round. The authoritative copy is git history: `git show 291d72d6c:smartcontracts/evm/<path>`.

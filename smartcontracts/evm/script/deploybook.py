@@ -90,6 +90,42 @@ def chain_uid_family(label, identity):
     return chain_uid("0x" + g, 0)
 
 
+# fndsa-precompile FP-9, NET-EVM-0015: a kind's own precompile address (DeployBase._pqOwn)
+OWN_PRECOMPILES = {
+    "mldsa44": 0x5CAA0012,
+    "mldsa65": 0x5CAA0013,
+    "mldsa87": 0x5CAA0014,
+    "fndsa512": 0x5CAA0015,
+    "fndsa1024": 0x5CAA0016,
+}
+
+
+def _own_precompiles(r):
+    """FP-9's profile fields of a row, when present: keepsOwnPrecompiles a bool; ownPrecompiles.<kind> exactly an address
+    (the kind's own) and an activation (a timestamp, an integer >= 0)."""
+    k = r.get("keepsOwnPrecompiles")
+    if k is not None and not isinstance(k, bool):
+        raise BookError(f"CHAIN_ROW_PRECOMPILES: {r.get('key')}'s keepsOwnPrecompiles is not true | false")
+    own = r.get("ownPrecompiles", {})
+    if not isinstance(own, dict):
+        raise BookError(f"CHAIN_ROW_PRECOMPILES: {r.get('key')}'s ownPrecompiles is not an object")
+    for name, e in own.items():
+        a = e.get("activation") if isinstance(e, dict) else None
+        if (
+            name not in OWN_PRECOMPILES
+            or set(e) != {"address", "activation"}
+            or not isinstance(e["address"], str)
+            or int(e["address"], 16) != OWN_PRECOMPILES[name]
+            or not isinstance(a, int)
+            or isinstance(a, bool)
+            or a < 0
+        ):
+            raise BookError(
+                f"CHAIN_ROW_PRECOMPILES: {r.get('key')}'s ownPrecompiles.{name}: the kind's own address and an activation "
+                "timestamp (fndsa-precompile FP-9)"
+            )
+
+
 def table():
     """chain-uids.json, checked (NET-ALL-0022, NET-ALL-0025): every row says `private` (true: a chain SCaaS runs), its chainUid
     is the derived word of its genesisHash (not zero) and chainId, no two rows share a chainUid, and a private chain's
@@ -105,6 +141,7 @@ def table():
                 f"CHAIN_UID_DERIVATION: {r['key']}'s chainUid is not chain_uid(genesisHash, chainId) of a non-zero "
                 "genesisHash (NET-ALL-22; write it with deploybook.py chain-uid)"
             )
+        _own_precompiles(r)
         uid = r["chainUid"].lower()
         if uid in seen:
             raise BookError(f"CHAIN_PAIR_TAKEN: {r['key']} repeats the chainUid of {seen[uid]} (NET-ALL-25)")

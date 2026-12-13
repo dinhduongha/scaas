@@ -17,8 +17,8 @@ import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
 ///         (`pq_signatures.json` rows 0, 1, 4): on the cache (`PRECOMPILE()` 0) each `cacheExpandedKey` part, `register`, a
 ///         `requireAuthorized` as a transaction of its own, and the `UAKeyNotCached` refusals (a key with no part, a key with part 0
 ///         only: `mldsa_cache.json` keys 1 and 2); on a precompile `register`, `requireAuthorized`, and `cacheExpandedKey`'s
-///         `UAKeyCache` refusal. `mldsaalt.sh` chooses the mode and, for `on`, has `script/pq_verifiers.py` build the precompile
-///         verifiers first (none where no ML-DSA precompile answers: there the `on` side is not run, by name). Test chains only.
+///         `UAKeyCache` refusal. `mldsaalt.sh` chooses the mode and, for `on`, has `script/pq_verifiers.py` send the precompile
+///         wrappers first; `DeployBase._pqVerifier` takes them from the chain profile (fndsa-precompile FP-9). Test chains only.
 ///         UNAUDITED.
 contract MldsaAlt is OnchainBase, DeployBase {
     UARegistry internal alt;
@@ -30,12 +30,8 @@ contract MldsaAlt is OnchainBase, DeployBase {
         salt = vm.envBytes32("MLDSAALT_SALT");
         uid = _chainUid();
         txGasCap = _txGasCapEnv(); // owner X1: the book's TX_GAS_CAP
-        bytes32 m = keccak256(bytes(vm.envString("MLDSA_PRECOMPILE")));
-        require(m == keccak256("on") || m == keccak256("off"), "MLDSA_PRECOMPILE: on or off");
-        mldsaPrecompile = m == keccak256("on");
-        mldsa44Verifier = vm.envOr("MLDSA44_VERIFIER", address(0));
-        mldsa65Verifier = vm.envOr("MLDSA65_VERIFIER", address(0));
-        mldsa87Verifier = vm.envOr("MLDSA87_VERIFIER", address(0));
+        vm.envString("MLDSA_PRECOMPILE"); // required here: mldsaalt.sh names the mode
+        _pqFlags(); // both flags, read as every deploy reads them (fndsa-precompile FP-9)
         // reset 5: a chain whose PQZ precompile answers needs 0x0142 in every gen-1 registry (DeployBase's gate); the
         // throwaway one takes the main deploy's PqzKeyVerifier (mldsaalt.sh, the book's pqz_key_verifier)
         pqzKeyVerifier = vm.envOr("PQZ_KEY_VERIFIER", address(0));

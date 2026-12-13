@@ -1,5 +1,5 @@
 {
-  "description": "Live EVM chains (and Hedera) queried from public RPCs; each value matched on two sources unless noted. Per row: genesisHash is block 0's hash as the chain's EVM RPC reports it (eth_getBlockByNumber 0x0), and chainUid is the chain's chain_uid, keccak256(\"scaas.chain-uid.v1\" || genesisHash || uint256(chainId)) (NET-ALL-22), written by `python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>`, never by hand (CHAIN_UID_DERIVATION). One chainUid identifies one chain: ETH/ETC and Avalanche/Fuji share a genesisHash and get two words.",
+  "description": "Live EVM chains (and Hedera) queried from public RPCs; each value matched on two sources unless noted. Per row: genesisHash is block 0's hash as the chain's EVM RPC reports it (eth_getBlockByNumber 0x0), and chainUid is the chain's chain_uid, keccak256(\"scaas.chain-uid.v1\" || genesisHash || uint256(chainId)) (NET-ALL-22), written by `python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>`, never by hand (CHAIN_UID_DERIVATION). One chainUid identifies one chain: ETH/ETC and Avalanche/Fuji share a genesisHash and get two words. A chain that keeps its own PQ precompiles (fndsa-precompile FP-9, NET-EVM-0015) says so in keepsOwnPrecompiles and lists each one under ownPrecompiles.<kind> (mldsa44, mldsa65, mldsa87, fndsa512, fndsa1024): its own address and activation, the timestamp of the chain-spec schedule that first carries its gas key; DeployBase takes a listed, active one as the kind's candidate (test/ua/UADeploy.t.sol checks the SCaaS testnet row against pqz-core/nethermind/chain/scaas-testnet/genesis.json).",
   "verified": "2026-10-08",
   "method": "eth_chainId + eth_getBlockByNumber(\"0x0\").hash = genesisHash (a row's note names another source); chainUid derived from both (deploybook.py chain-uid)",
   "privateNote": "NET-ALL-25: every row's `private` is true for a chain SCaaS runs (its genesis carries a unique extraData nonce, and its genesisHash is in no other row, whatever that row's chain id: CHAIN_UID_PRIVATE), false for a public chain (public chains may share a genesisHash; their chain ids give them two chainUid words). No two rows share a chainUid (CHAIN_PAIR_TAKEN).",
@@ -14,6 +14,21 @@
       "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
       "chainUid": "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19",
       "genesisTimestamp": null,
+      "keepsOwnPrecompiles": true,
+      "ownPrecompiles": {
+        "mldsa44": {
+          "address": "0x000000000000000000000000000000005caa0012",
+          "activation": 0
+        },
+        "mldsa65": {
+          "address": "0x000000000000000000000000000000005caa0013",
+          "activation": 0
+        },
+        "mldsa87": {
+          "address": "0x000000000000000000000000000000005caa0014",
+          "activation": 1794801450
+        }
+      },
       "sources": [
         "pqz-core/nethermind/chain/genesis-hash.py of pqz-core/nethermind/chain/scaas-testnet/genesis.json (2026-11-26, before the reset; confirm with eth_getBlockByNumber 0x0 after it)"
       ],
