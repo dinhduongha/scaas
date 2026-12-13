@@ -96,10 +96,10 @@ flowchart BT
 | L2 contract: other families | [ZAP-0072](2026-11-30-zether-anonymity-contract.md#ZAP-0072) | ZAP-0072 | PLANNED: Soroban with `zether-soroban`; the other families not surveyed yet, each aims at classical Zether and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-0053, ZAP-0074 … ZAP-0076, ZAP-0087 | SPECIFIED | L2 (structs), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md) | §12 part, §13 part, §22: ZAP-0052, ZAP-0056, ZAP-0059, ZAP-0060, ZAP-0077, ZAP-0078 | SPECIFIED | L3, L2 (views), node | L3 merged | not reviewed |
-| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081 | FRAME | L4 | L4 merged | not reviewed |
-| L6 CLI and bindings | [cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | §23 part: ZAP-0082, ZAP-0086 | FRAME | L4 | L4 merged | not reviewed |
-| L7 clients (scaas-app, TUI) | [clients](2026-11-30-zether-anonymity-clients.md) | §23 part: ZAP-0083 | FRAME | L6, L3 (display) | L6 merged | not reviewed |
-| node (side service) | §13 here | ZAP-0057, ZAP-0058 | SPECIFIED as a requirement; PLANNED in the node spec (its own round) | L2 | its own round | not reviewed |
+| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-0081, ZAP-0096, ZAP-0097, ZAP-0099 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
+| L6 CLI and bindings | [cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | §23 part: ZAP-0082, ZAP-0086 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
+| L7 clients (scaas-app, TUI) | [clients](2026-11-30-zether-anonymity-clients.md) | §23 part: ZAP-0083 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
+| node (side service) | [node](2026-12-08-zether-anonymity-node.md) (ZAP-0088 … ZAP-0095, 2026-12-08; ZAP-0120, owner 2026-12-13); §13 here | ZAP-0057, ZAP-0058 | SPECIFIED as a requirement and in the node's rules ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)); ZAP-0058 PLANNED | L2 | its own round | not reviewed |
 | cross-layer: vectors + `clientkeys` | §14 here | ZAP-0079 | SPECIFIED | every layer | with each layer | not reviewed |
 | cross-layer: operations (deploy, catalogue, gas rows) | §18 here | ZAP-0080 | SPECIFIED | every layer | with each layer | not reviewed |
 
@@ -207,7 +207,11 @@ From ARCH-POS-0031 (2026-11-29) and its Change (2026-11-30), as they bind Zether
     `setPaymentRequest`, the PQZ design's PQP-0080); off-chain requests (QR, website, message) stay as they are: one request serves many
     payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
     published request falls under its version; a separate receiving channel uses its own dedicated version. No
-    circuit or delivery-record change.
+    circuit or delivery-record change. **The published request may name its key** (owner 2026-12-13; owner: yes;
+    both designs; Codex L3L4 review): `UAPaymentRequestRecord` gains an optional `kemPkHash`; non-zero, the payer by
+    UA accepts only the key record whose key hashes to it; zero keeps the earlier behaviour with a stated limit for
+    group UAs only; nothing obliges a UA to fill it. One definition:
+    [ZAP-0054](2026-11-30-zether-anonymity-contract.md#request-kem-hash).
     **Payment KEM at UA registration** (owner 2026-12-02; owner: yes; both designs; with the owner's correction of
     the same day): the shared payment KEM version (version 1 of family 1, the Zether pool, and of family 2, the PQZ
     pool) is registered with the UA, as the confidential-balance key is: an optional attribute of `register`'s `attrs`
@@ -546,7 +550,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 |---|---|---|
 | Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `gen_poseidon.py` (the Grain regeneration, `--reference`) and `zether-pool-vectors` (the KAT and every other row; `clients/zether-prover/pool`) | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
 | derivations: ZAP-0053's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, `ivkSeed_v`, the view-key wire form of ZAP-0087 by tier and scope (with its dedication entries) and its malformed forms, ZAP-0054's payment KEM root, per-version seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
-| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-0054; owner 2026-12-02) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
+| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-0054; owner 2026-12-02; with its optional `kemPkHash`, owner 2026-12-13: a row with the word zero and one with it set, per family) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
 | ABI calldata, no typehash (ZAP-0054, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that carries `args.attrs`, regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest` and `popMessage` unchanged; the SDK's registration blob `v: 1` omits `paymentKems`, so `registration_blobs.json` is unchanged; review R6-X-2) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for both files) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table, `PLAIN` (`REG`) rows and `guard.rs`'s registry rule; review R6-N-1), forge |
 | the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-cli pool-vectors` (`zether-prover`'s `src/vectors.rs`: `derive.json`, with `(Y, UA)` rows of Zether keys the pool crate's UA must equal (CTR-UA-0022; review R2-4), `transfer_pool.json`) | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
 | transcripts (ZAP-0070: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-pool-vectors` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
@@ -1093,12 +1097,14 @@ tested so (R2-X-7).
   | Entry | Variants with a row of their own |
   |---|---|
   | `mtxPoolDepositHidden` | `depositProofSystem`, association, delivery (`CREATOR` memo), disclosure mode (BUNDLE or commit-reveal), the first insert of each tree |
-  | `mtxPoolDepositPublic` | association, delivery, depositor key class |
+  | `mtxPoolDepositPublic` | association, delivery, depositor key class, the first insert of each tree (round-2 review Z-9) |
   | `mtxPoolWithdraw` | leg (`PUBLIC`, `ZETHER` with a first credit), association, `CREATOR` in-pool transfer with delivery, auditor link |
   | `mtxPoolWithdrawHidden` | association, `CREATOR`, auditor link, delivery, disclosure mode, a first credit and a `pendC`-only `pending` |
   | `mtxPoolRagequit` | source (hidden: a first credit), depositor key class |
   | `poolExclude` and the router's `mtxZetherPoolExclude`, `mtxPoolSetAspRoot` | signer key class |
   | the token's creation with the property; the family-1 payment KEM record | — |
+  | `setPaymentRequest` (Codex L3L4 C-16) | family, signer key class |
+  | registration with payment KEM entries (Codex L3L4 C-16) | entry count, signer key class |
 
   Until a row is measured the SDK quotes by its estimate rule (ZAP-0078); a pin moves only with old → new figures in the
   commit.

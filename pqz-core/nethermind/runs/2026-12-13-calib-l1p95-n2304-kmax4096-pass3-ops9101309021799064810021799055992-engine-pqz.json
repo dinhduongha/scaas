@@ -1,0 +1,28 @@
+{
+  "schedules": [
+    {
+      "timestamp": "0x0",
+      "pqz": [
+        {
+          "op": 9,
+          "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
+          "stmtLen": 648,
+          "gas": 10654000
+        },
+        {
+          "op": 10,
+          "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
+          "stmtLen": 55992,
+          "gas": 10203000
+        }
+      ],
+      "mldsa44Gas": 113000,
+      "mldsa65Gas": 145000,
+      "mldsa87Gas": 165000,
+      "poolAppendMdsGas": 64000,
+      "poolAppendP2Gas": 70000,
+      "poolPathMdsGas": 52000,
+      "poolPathP2Gas": 79000
+    }
+  ]
+}

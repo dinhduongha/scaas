@@ -1,0 +1,4 @@
+# rv16 mutants at commit 8f0ea5fc1 (name | outcome | test)
+rv16-with-no-guard | killed | CARGO_INCREMENTAL=0 ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline --features set-n2304-kmax4096,test-hooks --lib hooks::tests
+rv16-transcript-literal | killed | python3 -I pqz-core/params/sets/test_gen_set.py X-2
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

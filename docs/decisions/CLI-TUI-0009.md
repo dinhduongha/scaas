@@ -6,3 +6,5 @@
 **Why.** Fable U2: a send error read as "failed" leads the user to pay again while the first, written ahead, still lands. U10: a quit between sign and send would leave a row sent days later from another process.
 **Cost if wrong.** A double payment.
 **Source.** CLI-SDK-0009, SDK spec §13.4; [spec](../superpowers/specs/2026-11-17-scaas-tui.md) §5.5, §18.
+
+**Change (controller call 2026-12-13, the owner may override; SPECIFIED).** A UA registration has a third outcome, signed on the device and not sent; the text is [scaas-tui.md](../clients/scaas-tui.md#CLI-TUI-0009)'s Change of that date.

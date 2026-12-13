@@ -19,6 +19,7 @@ pub extern "C" fn run(sel: u32) -> u32 {
         }
     }
     s += &fixture::selftest_line();
+    s += &fixture::pool_rows_line();
     OUT.with(|o| {
         *o.borrow_mut() = s;
         o.borrow().len() as u32
@@ -127,4 +128,17 @@ pub extern "C" fn m8_refused() -> u32 {
     }
     (pqz_ffi::prove(7, &st, &[], &[0; 32]) == Err(pqz_ffi::ProveError::Statement(Reject::Legs)))
         as u32
+}
+
+/// The pool circuit cache's provider of this build: 0 off, 1 on-demand, 2 another. `vectors/replay_wasm_cached.mjs`
+/// requires on-demand (its positive control: a module built without it replays the reference path only). Exported by
+/// the cache-on-demand build only (the one with pqzh-ligero as a direct dependency)
+#[cfg(feature = "cache-on-demand")]
+#[no_mangle]
+pub extern "C" fn pool_cache_mode() -> u32 {
+    match pqzh_ligero::pool::circuit_cache::MODE {
+        "off" => 0,
+        "on-demand" => 1,
+        _ => 2,
+    }
 }

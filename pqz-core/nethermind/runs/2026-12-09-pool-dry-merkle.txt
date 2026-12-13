@@ -1,0 +1,480 @@
+# The Merkle hash plan's Task 11 Step 6 (revision 1 with Task 11a): images and --dry at the three pool sets. UNAUDITED.
+# Images built from 2fd71c250 (Task 11a's code at d9f330154 plus Task 12's pool-ceilings.json; a source of the calib
+# image moved after Task 11a, so every set was built from this one tree), library of FFI_REV 3149b56d2 (= each set's
+# ExpectedLibrarySha256, Task 10's pins), never pushed: PQZ_SET=<set> FFI_REV=3149b56d2 CALIB=1 scripts/capped
+# pqz-core/nethermind/build-image.sh merkle-<set> (runs/2026-12-09-image-merkle-<set>.txt; the work tree's path written
+# <repo>). Task 7d's image check in each build: the four notices (falcon-rs's LICENSE beside the others) and the
+# library at the pin in the node and the -calib image; the node image's PQZ-START line carries FnDsaKat's digest
+# a03849fe....
+# Per set, through calibrate.sh (docker run --memory 4g --cpus 4; PASS=0 for the checks, PASS=9 for the negative):
+#   --ops 8,9,10,11,12,13,14,15 --dry           the pool group: every pool input, op 13's four cases, op 15's digest
+#   --pq --dry                                   Task 11a: every Falcon and ML-DSA timed row, each word checked
+#   --ops 8,9,10,11,12,14,15 --dry, --ops 13 --dry   the missing-group diagnostic, rc 2, nothing written
+#   negative: the image's corpus-pool.jsonl copied into runs/ (mounted /out), the valid op 13 row
+#     append-terminal-4294967295 (mds) with its expected bytes' last hex digit changed (length, input, class kept),
+#     --pool /out/merkle-negative.jsonl: one WRONG line naming it (tallied by the op 13 table and the corpus loop:
+#     "wrong answers 2"), rc 1; the copy removed after
+#   digests: merkle-op.json, verify.json, mldsa-rows.json in the -calib image against the sources
+# No clock read, no price, no timing.
+#
+# set | calib image | node image | dry rc | rows | inputs | wrong | op 15 | op 13 cases | PQ verify rows (wrong) | incomplete selections | negative control | rc | digests
+# n2304-kmax4096 | 47516bddea3b | 8ca5202ac2b4 | 0 | 46 | 976 | 0 | digest | 4 (APPEND 31 and 32 set bits, PATH; mds, p2) | 90 (0) | both rc 2 | append-terminal-4294967295 mds: 1 WRONG | 1 | 3/3 equal
+# n2048-kmax1024 | 8bc5b4153e1e | ec5d8d946902 | 0 | 46 | 445 | 0 | digest | 4 (APPEND 31 and 32 set bits, PATH; mds, p2) | 90 (0) | both rc 2 | append-terminal-4294967295 mds: 1 WRONG | 1 | 3/3 equal
+# n2560-kmax16384 | 0294f0baf659 | e40a4e951d22 | 0 | 46 | 445 | 0 | digest | 4 (APPEND 31 and 32 set bits, PATH; mds, p2) | 90 (0) | both rc 2 | append-terminal-4294967295 mds: 1 WRONG | 1 | 3/3 equal
+#
+## n2304-kmax4096
+## n2304-kmax4096 2026-12-09T03:39:14Z calib image sha256:47516bddea3b660a60a07f43e36909585d2c6d134c329d9685b5d5ab326a985b
+# dry run (2026-12-09-calib-merkle-n2304-kmax4096-pass0-ops89101112131415) set n2304-kmax4096; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 90f56728e5c36c1ba1a2d6f0c8db9a06d9dd1da68f186a52ba0a7c62e9d41f43; no clock read, no price
+
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 0217a990 | 37424 | NOTE-IN A0C1L0U0 p2 | 1 | 13 | 0 | 1053.137 | NOTE-IN A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C0L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2; NOTE-IN A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C1L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2 |
+| 8 | 1ac4d8e7 | 37424 | NOTE-IN A0C0L0U0 mds + NOTE-IN A0C1L0U0 mds | 2 | 32 | 0 | 1053.191 | NOTE-IN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C0L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds; NOTE-IN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C1L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds |
+| 9 | 0217a990 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1051.320 | WITHDRAW A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1047.617 | WITHDRAW A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 4 | 0 | 1046.781 | WITHDRAW A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1046.805 | WITHDRAW A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1047.098 | WITHDRAW A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1047.203 | WITHDRAW A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1047.379 | WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1047.547 | WITHDRAW A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1047.637 | WITHDRAW-COMMIT A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1047.727 | WITHDRAW A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1047.855 | WITHDRAW-COMMIT A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | 1047.875 | WITHDRAW-COMMIT A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 1ac4d8e7 | 448 | WITHDRAW A0C0L0U0 mds | 1 | 12 | 0 | 1048.016 | WITHDRAW A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 480 | WITHDRAW A0C1L0U0 mds | 1 | 26 | 0 | 1048.039 | WITHDRAW A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 512 | WITHDRAW A1C0L0U0 mds + WITHDRAW-COMMIT A0C0L0U0 mds | 2 | 23 | 0 | 1048.262 | WITHDRAW A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 520 | WITHDRAW A0C0L1U0 mds | 1 | 10 | 0 | 1048.277 | WITHDRAW A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 544 | WITHDRAW A1C1L0U0 mds + WITHDRAW-COMMIT A0C1L0U0 mds | 2 | 24 | 0 | 1048.289 | WITHDRAW A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 552 | WITHDRAW A0C1L1U0 mds | 1 | 12 | 0 | 1048.289 | WITHDRAW A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 576 | WITHDRAW-COMMIT A1C0L0U0 mds | 1 | 12 | 0 | 1048.309 | WITHDRAW-COMMIT A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 584 | WITHDRAW A1C0L1U0 mds + WITHDRAW-COMMIT A0C0L1U0 mds | 2 | 37 | 0 | 1048.309 | WITHDRAW A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 608 | WITHDRAW-COMMIT A1C1L0U0 mds | 1 | 12 | 0 | 1048.312 | WITHDRAW-COMMIT A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 616 | WITHDRAW A1C1L1U0 mds + WITHDRAW-COMMIT A0C1L1U0 mds | 2 | 24 | 0 | 1048.332 | WITHDRAW A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 648 | WITHDRAW-COMMIT A1C0L1U0 mds | 1 | 19 | 0 | 1048.348 | WITHDRAW-COMMIT A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 13 | 0 | 1048.352 | WITHDRAW-COMMIT A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0217a990 | 37432 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 1049.613 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 0217a990 | 37464 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 1049.648 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic floor-bound unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U0 p2 pass floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 0217a990 | 55992 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 1049.648 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 0217a990 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 1049.645 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic floor-bound unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U1 p2 pass floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 1ac4d8e7 | 37432 | WITHDRAW-HIDDEN A0C0L0U0 mds | 1 | 19 | 0 | 1049.645 | WITHDRAW-HIDDEN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 1ac4d8e7 | 37464 | WITHDRAW-HIDDEN A0C1L0U0 mds | 1 | 13 | 0 | 1049.645 | WITHDRAW-HIDDEN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U0 mds pass floor-bound unresolved: op 13 APPEND mds |
+| 10 | 1ac4d8e7 | 55992 | WITHDRAW-HIDDEN A0C0L0U1 mds | 1 | 14 | 0 | 1049.668 | WITHDRAW-HIDDEN A0C0L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 1ac4d8e7 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 14 | 0 | 1049.398 | WITHDRAW-HIDDEN A0C1L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U1 mds pass floor-bound unresolved: op 13 APPEND mds |
+| 11 | 0217a990 | 37296 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 1 | 0 | 1049.402 | NOTE-OUT A0C0L0U0 p2 basic 7825-margin 11,837,196 |
+| 11 | 0217a990 | 55856 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 1049.406 | NOTE-OUT A0C0L0U1 p2 basic 7825-margin 11,832,866 |
+| 11 | 1ac4d8e7 | 37296 | NOTE-OUT A0C0L0U0 mds | 1 | 14 | 0 | 1049.406 | NOTE-OUT A0C0L0U0 mds basic 7825-margin 11,837,196 |
+| 11 | 1ac4d8e7 | 55856 | NOTE-OUT A0C0L0U1 mds | 1 | 14 | 0 | 1049.406 | NOTE-OUT A0C0L0U1 mds basic 7825-margin 11,832,866 |
+| 12 | 0217a990 | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 13 | 0 | 1049.406 | RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 0217a990 | 37464 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 2 | 0 | 1049.406 | RAGEQUIT-HID A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 0217a990 | 56024 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 14 | 0 | 1049.406 | RAGEQUIT-HID A0C0L0U1 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 1ac4d8e7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds + RAGEQUIT-PUB A0C1L0U0 mds | 2 | 30 | 0 | 1049.406 | RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 1ac4d8e7 | 37464 | RAGEQUIT-HID A0C0L0U0 mds + RAGEQUIT-HID A0C1L0U0 mds | 2 | 26 | 0 | 1049.414 | RAGEQUIT-HID A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 1ac4d8e7 | 56024 | RAGEQUIT-HID A0C0L0U1 mds + RAGEQUIT-HID A0C1L0U1 mds | 2 | 27 | 0 | 1049.512 | RAGEQUIT-HID A0C0L0U1 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin unresolved: depositor authorization |
+| 14 | 0217a990 | 37296 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 1049.516 | LINK A0C0L0U0 p2 basic 7825-margin 11,844,876 |
+| 14 | 1ac4d8e7 | 37296 | LINK A0C0L0U0 mds | 1 | 16 | 0 | 1049.512 | LINK A0C0L0U0 mds basic 7825-margin 11,844,876 |
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+corpus inputs checked once: cheat 79 (0 wrong), forced 4 (0 wrong), honest 38 (0 wrong), merkle 112 (0 wrong), merkle-control 58 (0 wrong), negative 684 (0 wrong)
+op 15: the set's digest (8e3a5f4c4ba23a0f…, PqzSetIds.PoolSelftest 8e3a5f4c4ba23a0f…)
+pool dry: 46 rows, 976 corpus inputs, wrong answers 0, rc 0
+# image scaas/nethermind-pqz:2.2.0-merkle-n2304-kmax4096-calib sha256:47516bddea3b660a60a07f43e36909585d2c6d134c329d9685b5d5ab326a985b; host load before: 9.93 5.64 7.11, after: 14.71 6.94 7.52
+dry ops 8..15 rc=0
+PQ verify fndsa512: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify fndsa1024: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify mldsa44: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa65: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa87: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify rows checked once: 90, wrong 0
+# dry run (2026-12-09-calib-merkle-n2304-kmax4096-pass0-ops) set n2304-kmax4096; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 90f56728e5c36c1ba1a2d6f0c8db9a06d9dd1da68f186a52ba0a7c62e9d41f43; no clock read, no price
+# image scaas/nethermind-pqz:2.2.0-merkle-n2304-kmax4096-calib sha256:47516bddea3b660a60a07f43e36909585d2c6d134c329d9685b5d5ab326a985b; host load before: 14.71 6.94 7.52, after: 14.78 7.22 7.60
+dry --pq rc=0
+# --ops 8,9,10,11,12,14,15: pool ops without op 13 (the Merkle hash prices belong to the complete pool set, PQP-0054); add 13; no schedule written
+dry ops 8..12,14,15 (no 13) rc=2
+# --ops 13: op 13 without a pool op (8 .. 12, 14, 15; PQP-0054); add the pool ops; no schedule written
+dry ops 13 alone rc=2
+# dry run (2026-12-09-calib-merkle-n2304-kmax4096-pass9-ops89101112131415) set n2304-kmax4096; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 90f56728e5c36c1ba1a2d6f0c8db9a06d9dd1da68f186a52ba0a7c62e9d41f43; no clock read, no price
+
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 0217a990 | 37424 | NOTE-IN A0C1L0U0 p2 | 1 | 13 | 0 | 1199.375 | NOTE-IN A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C0L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2; NOTE-IN A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C1L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2 |
+| 8 | 1ac4d8e7 | 37424 | NOTE-IN A0C0L0U0 mds + NOTE-IN A0C1L0U0 mds | 2 | 32 | 0 | 1197.391 | NOTE-IN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C0L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds; NOTE-IN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C1L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds |
+| 9 | 0217a990 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1198.543 | WITHDRAW A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1198.691 | WITHDRAW A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 4 | 0 | 1198.824 | WITHDRAW A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1198.914 | WITHDRAW A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1199.109 | WITHDRAW A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1199.234 | WITHDRAW A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1199.469 | WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1199.566 | WITHDRAW A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1199.723 | WITHDRAW-COMMIT A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1199.723 | WITHDRAW A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1199.723 | WITHDRAW-COMMIT A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 0217a990 | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | 1199.746 | WITHDRAW-COMMIT A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 1ac4d8e7 | 448 | WITHDRAW A0C0L0U0 mds | 1 | 12 | 0 | 1199.895 | WITHDRAW A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 480 | WITHDRAW A0C1L0U0 mds | 1 | 26 | 0 | 1199.988 | WITHDRAW A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 512 | WITHDRAW A1C0L0U0 mds + WITHDRAW-COMMIT A0C0L0U0 mds | 2 | 23 | 0 | 1200.148 | WITHDRAW A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 520 | WITHDRAW A0C0L1U0 mds | 1 | 10 | 0 | 1200.160 | WITHDRAW A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 544 | WITHDRAW A1C1L0U0 mds + WITHDRAW-COMMIT A0C1L0U0 mds | 2 | 24 | 0 | 1200.172 | WITHDRAW A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 552 | WITHDRAW A0C1L1U0 mds | 1 | 12 | 0 | 1200.180 | WITHDRAW A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 576 | WITHDRAW-COMMIT A1C0L0U0 mds | 1 | 12 | 0 | 1200.199 | WITHDRAW-COMMIT A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 584 | WITHDRAW A1C0L1U0 mds + WITHDRAW-COMMIT A0C0L1U0 mds | 2 | 37 | 0 | 1200.203 | WITHDRAW A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 608 | WITHDRAW-COMMIT A1C1L0U0 mds | 1 | 12 | 0 | 1200.203 | WITHDRAW-COMMIT A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 616 | WITHDRAW A1C1L1U0 mds + WITHDRAW-COMMIT A0C1L1U0 mds | 2 | 24 | 0 | 1200.211 | WITHDRAW A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 648 | WITHDRAW-COMMIT A1C0L1U0 mds | 1 | 19 | 0 | 1200.234 | WITHDRAW-COMMIT A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 1ac4d8e7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 13 | 0 | 1200.227 | WITHDRAW-COMMIT A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0217a990 | 37432 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 1201.484 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 0217a990 | 37464 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 1201.527 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic floor-bound unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U0 p2 pass floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 0217a990 | 55992 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 1201.539 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 0217a990 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 1201.539 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic floor-bound unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U1 p2 pass floor-bound unresolved: op 13 APPEND p2 |
+| 10 | 1ac4d8e7 | 37432 | WITHDRAW-HIDDEN A0C0L0U0 mds | 1 | 19 | 0 | 1201.539 | WITHDRAW-HIDDEN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 1ac4d8e7 | 37464 | WITHDRAW-HIDDEN A0C1L0U0 mds | 1 | 13 | 0 | 1201.551 | WITHDRAW-HIDDEN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U0 mds pass floor-bound unresolved: op 13 APPEND mds |
+| 10 | 1ac4d8e7 | 55992 | WITHDRAW-HIDDEN A0C0L0U1 mds | 1 | 14 | 0 | 1201.574 | WITHDRAW-HIDDEN A0C0L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 1ac4d8e7 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 14 | 0 | 1201.707 | WITHDRAW-HIDDEN A0C1L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U1 mds pass floor-bound unresolved: op 13 APPEND mds |
+| 11 | 0217a990 | 37296 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 1 | 0 | 1201.723 | NOTE-OUT A0C0L0U0 p2 basic 7825-margin 11,837,196 |
+| 11 | 0217a990 | 55856 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 1201.723 | NOTE-OUT A0C0L0U1 p2 basic 7825-margin 11,832,866 |
+| 11 | 1ac4d8e7 | 37296 | NOTE-OUT A0C0L0U0 mds | 1 | 14 | 0 | 1201.723 | NOTE-OUT A0C0L0U0 mds basic 7825-margin 11,837,196 |
+| 11 | 1ac4d8e7 | 55856 | NOTE-OUT A0C0L0U1 mds | 1 | 14 | 0 | 1201.723 | NOTE-OUT A0C0L0U1 mds basic 7825-margin 11,832,866 |
+| 12 | 0217a990 | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 13 | 0 | 1201.723 | RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 0217a990 | 37464 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 2 | 0 | 1201.723 | RAGEQUIT-HID A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 0217a990 | 56024 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 14 | 0 | 1201.723 | RAGEQUIT-HID A0C0L0U1 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 1ac4d8e7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds + RAGEQUIT-PUB A0C1L0U0 mds | 2 | 30 | 0 | 1201.723 | RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 1ac4d8e7 | 37464 | RAGEQUIT-HID A0C0L0U0 mds + RAGEQUIT-HID A0C1L0U0 mds | 2 | 26 | 0 | 1201.805 | RAGEQUIT-HID A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 1ac4d8e7 | 56024 | RAGEQUIT-HID A0C0L0U1 mds + RAGEQUIT-HID A0C1L0U1 mds | 2 | 27 | 0 | 1201.805 | RAGEQUIT-HID A0C0L0U1 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin unresolved: depositor authorization |
+| 14 | 0217a990 | 37296 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 1201.805 | LINK A0C0L0U0 p2 basic 7825-margin 11,844,876 |
+| 14 | 1ac4d8e7 | 37296 | LINK A0C0L0U0 mds | 1 | 16 | 0 | 1201.805 | LINK A0C0L0U0 mds basic 7825-margin 11,844,876 |
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 1 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+WRONG merkle append-terminal-4294967295: 0000032858342cac0000083f1ccbca850000029f068331fb000017014093c0740000241336f4e70600001471dab060530000185be63d91c200000baa75271397 (want 0000032858342cac0000083f1ccbca850000029f068331fb000017014093c0740000241336f4e70600001471dab060530000185be63d91c200000baa75271390)
+corpus inputs checked once: cheat 79 (0 wrong), forced 4 (0 wrong), honest 38 (0 wrong), merkle 112 (1 wrong), merkle-control 58 (0 wrong), negative 684 (0 wrong)
+op 15: the set's digest (8e3a5f4c4ba23a0f…, PqzSetIds.PoolSelftest 8e3a5f4c4ba23a0f…)
+pool dry: 46 rows, 976 corpus inputs, wrong answers 2, rc 1
+negative control rc=1
+digest merkle-op.json image f9a1bb22a8aa9ceea84058e7cb3f45fffcb30d02bed40446fe172b1607150192 source f9a1bb22a8aa9ceea84058e7cb3f45fffcb30d02bed40446fe172b1607150192 equal
+digest verify.json image 98340dfbfc190d35bda7260a1d5bf4aeb70d91d175718dc84d3e860b078d78f5 source 98340dfbfc190d35bda7260a1d5bf4aeb70d91d175718dc84d3e860b078d78f5 equal
+digest mldsa-rows.json image 286ca93c8b22fbc56e357e9f5d4039071e0f20599fb3401baaf5825ce95daa2f source 286ca93c8b22fbc56e357e9f5d4039071e0f20599fb3401baaf5825ce95daa2f equal
+## n2048-kmax1024
+## n2048-kmax1024 2026-12-09T03:40:09Z calib image sha256:8bc5b4153e1e3faed8c41bfae1f3e6b905e2efd440c454768f8b236e616b40c8
+# dry run (2026-12-09-calib-merkle-n2048-kmax1024-pass0-ops89101112131415) set n2048-kmax1024; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff; no clock read, no price
+
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 0c9f5cf3 | 33328 | NOTE-IN A0C1L0U0 mds | 1 | 12 | 0 | 866.797 | NOTE-IN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C0L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds; NOTE-IN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C1L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds |
+| 8 | 3d3bed26 | 33328 | NOTE-IN A0C1L0U0 p2 | 1 | 12 | 0 | 866.797 | NOTE-IN A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C0L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2; NOTE-IN A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C1L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2 |
+| 9 | 0c9f5cf3 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 863.539 | WITHDRAW A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.750 | WITHDRAW A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 2 | 0 | 860.590 | WITHDRAW A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 860.590 | WITHDRAW A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 860.652 | WITHDRAW A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.023 | WITHDRAW A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.203 | WITHDRAW-COMMIT A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.246 | WITHDRAW A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.348 | WITHDRAW-COMMIT A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.406 | WITHDRAW A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.477 | WITHDRAW-COMMIT A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 12 | 0 | 861.660 | WITHDRAW-COMMIT A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 3d3bed26 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.824 | WITHDRAW A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.816 | WITHDRAW A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 862.816 | WITHDRAW A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.816 | WITHDRAW A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.855 | WITHDRAW A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.855 | WITHDRAW A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.855 | WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.887 | WITHDRAW A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.906 | WITHDRAW-COMMIT A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.918 | WITHDRAW A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 862.918 | WITHDRAW-COMMIT A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | 862.938 | WITHDRAW-COMMIT A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 0c9f5cf3 | 33336 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 863.133 | WITHDRAW-HIDDEN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0c9f5cf3 | 33368 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 863.148 | WITHDRAW-HIDDEN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0c9f5cf3 | 49848 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 863.449 | WITHDRAW-HIDDEN A0C0L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0c9f5cf3 | 49880 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 13 | 0 | 863.449 | WITHDRAW-HIDDEN A0C1L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U1 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 3d3bed26 | 33336 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 863.957 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 3d3bed26 | 33368 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 863.977 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 3d3bed26 | 49848 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 863.977 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 3d3bed26 | 49880 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 864.000 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U1 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 11 | 0c9f5cf3 | 33200 | via dearest NOTE-OUT A0C0L0U1 mds | 1 | 0 | 0 | 864.051 | NOTE-OUT A0C0L0U0 mds basic 7825-margin 12,138,318 |
+| 11 | 0c9f5cf3 | 49712 | NOTE-OUT A0C0L0U1 mds | 1 | 12 | 0 | 864.051 | NOTE-OUT A0C0L0U1 mds basic 7825-margin 12,134,180 |
+| 11 | 3d3bed26 | 33200 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 0 | 0 | 864.051 | NOTE-OUT A0C0L0U0 p2 basic 7825-margin 12,138,318 |
+| 11 | 3d3bed26 | 49712 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 864.051 | NOTE-OUT A0C0L0U1 p2 basic 7825-margin 12,134,180 |
+| 12 | 0c9f5cf3 | 480 | RAGEQUIT-PUB A0C0L0U0 mds | 1 | 12 | 0 | 864.051 | RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 0c9f5cf3 | 33368 | via dearest RAGEQUIT-HID A0C0L0U1 mds | 1 | 0 | 0 | 864.051 | RAGEQUIT-HID A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 0c9f5cf3 | 49880 | RAGEQUIT-HID A0C0L0U1 mds | 1 | 13 | 0 | 864.051 | RAGEQUIT-HID A0C0L0U1 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 3d3bed26 | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 12 | 0 | 864.051 | RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 3d3bed26 | 33368 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 0 | 0 | 864.051 | RAGEQUIT-HID A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 3d3bed26 | 49880 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13 | 0 | 864.051 | RAGEQUIT-HID A0C0L0U1 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 p2 basic 7825-margin unresolved: depositor authorization |
+| 14 | 0c9f5cf3 | 33200 | LINK A0C0L0U0 mds | 1 | 12 | 0 | 864.051 | LINK A0C0L0U0 mds basic 7825-margin 12,145,998 |
+| 14 | 3d3bed26 | 33200 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 864.074 | LINK A0C0L0U0 p2 basic 7825-margin 12,145,998 |
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+corpus inputs checked once: forced 4 (0 wrong), honest 14 (0 wrong), merkle 112 (0 wrong), merkle-control 58 (0 wrong), negative 256 (0 wrong)
+op 15: the set's digest (30d5bbd49efb1fc1…, PqzSetIds.PoolSelftest 30d5bbd49efb1fc1…)
+pool dry: 46 rows, 445 corpus inputs, wrong answers 0, rc 0
+# image scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024-calib sha256:8bc5b4153e1e3faed8c41bfae1f3e6b905e2efd440c454768f8b236e616b40c8; host load before: 12.41 7.38 7.65, after: 11.74 7.33 7.63
+dry ops 8..15 rc=0
+PQ verify fndsa512: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify fndsa1024: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify mldsa44: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa65: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa87: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify rows checked once: 90, wrong 0
+# dry run (2026-12-09-calib-merkle-n2048-kmax1024-pass0-ops) set n2048-kmax1024; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff; no clock read, no price
+# image scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024-calib sha256:8bc5b4153e1e3faed8c41bfae1f3e6b905e2efd440c454768f8b236e616b40c8; host load before: 11.74 7.33 7.63, after: 11.12 7.27 7.61
+dry --pq rc=0
+# --ops 8,9,10,11,12,14,15: pool ops without op 13 (the Merkle hash prices belong to the complete pool set, PQP-0054); add 13; no schedule written
+dry ops 8..12,14,15 (no 13) rc=2
+# --ops 13: op 13 without a pool op (8 .. 12, 14, 15; PQP-0054); add the pool ops; no schedule written
+dry ops 13 alone rc=2
+# dry run (2026-12-09-calib-merkle-n2048-kmax1024-pass9-ops89101112131415) set n2048-kmax1024; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff; no clock read, no price
+
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 0c9f5cf3 | 33328 | NOTE-IN A0C1L0U0 mds | 1 | 12 | 0 | 868.430 | NOTE-IN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C0L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds; NOTE-IN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; NOTE-IN A0C1L0U0 mds assoc-step-2 7825-margin unresolved: op 13 APPEND mds, op 13 PATH mds |
+| 8 | 3d3bed26 | 33328 | NOTE-IN A0C1L0U0 p2 | 1 | 12 | 0 | 868.430 | NOTE-IN A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C0L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2; NOTE-IN A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; NOTE-IN A0C1L0U0 p2 assoc-step-2 7825-margin unresolved: op 13 APPEND p2, op 13 PATH p2 |
+| 9 | 0c9f5cf3 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 865.270 | WITHDRAW A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 863.523 | WITHDRAW A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 2 | 0 | 861.949 | WITHDRAW A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.949 | WITHDRAW A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 861.996 | WITHDRAW A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 862.363 | WITHDRAW A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 862.492 | WITHDRAW-COMMIT A1C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 862.574 | WITHDRAW A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 862.648 | WITHDRAW-COMMIT A1C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 862.719 | WITHDRAW A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A0C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 862.902 | WITHDRAW-COMMIT A1C0L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 0c9f5cf3 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 12 | 0 | 863.035 | WITHDRAW-COMMIT A1C1L1U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-COMMIT A1C1L1U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 9 | 3d3bed26 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.102 | WITHDRAW A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.102 | WITHDRAW A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 864.102 | WITHDRAW A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.148 | WITHDRAW A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.148 | WITHDRAW A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.148 | WITHDRAW A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.148 | WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.180 | WITHDRAW A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.188 | WITHDRAW-COMMIT A1C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.207 | WITHDRAW A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A0C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 864.207 | WITHDRAW-COMMIT A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 9 | 3d3bed26 | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | 864.227 | WITHDRAW-COMMIT A1C1L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-COMMIT A1C1L1U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 0c9f5cf3 | 33336 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 864.430 | WITHDRAW-HIDDEN A0C0L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0c9f5cf3 | 33368 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 864.445 | WITHDRAW-HIDDEN A0C1L0U0 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U0 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0c9f5cf3 | 49848 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 864.445 | WITHDRAW-HIDDEN A0C0L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 0c9f5cf3 | 49880 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 13 | 0 | 864.445 | WITHDRAW-HIDDEN A0C1L0U1 mds basic 7825-margin unresolved: op 13 APPEND mds; WITHDRAW-HIDDEN A0C1L0U1 mds pass 7825-margin unresolved: op 13 APPEND mds |
+| 10 | 3d3bed26 | 33336 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 864.953 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 3d3bed26 | 33368 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 864.973 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U0 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 3d3bed26 | 49848 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 864.973 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 3d3bed26 | 49880 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 864.996 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic 7825-margin unresolved: op 13 APPEND p2; WITHDRAW-HIDDEN A0C1L0U1 p2 pass 7825-margin unresolved: op 13 APPEND p2 |
+| 11 | 0c9f5cf3 | 33200 | via dearest NOTE-OUT A0C0L0U1 mds | 1 | 0 | 0 | 865.047 | NOTE-OUT A0C0L0U0 mds basic 7825-margin 12,138,318 |
+| 11 | 0c9f5cf3 | 49712 | NOTE-OUT A0C0L0U1 mds | 1 | 12 | 0 | 865.047 | NOTE-OUT A0C0L0U1 mds basic 7825-margin 12,134,180 |
+| 11 | 3d3bed26 | 33200 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 0 | 0 | 865.047 | NOTE-OUT A0C0L0U0 p2 basic 7825-margin 12,138,318 |
+| 11 | 3d3bed26 | 49712 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 865.047 | NOTE-OUT A0C0L0U1 p2 basic 7825-margin 12,134,180 |
+| 12 | 0c9f5cf3 | 480 | RAGEQUIT-PUB A0C0L0U0 mds | 1 | 12 | 0 | 865.047 | RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 0c9f5cf3 | 33368 | via dearest RAGEQUIT-HID A0C0L0U1 mds | 1 | 0 | 0 | 865.047 | RAGEQUIT-HID A0C0L0U0 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 0c9f5cf3 | 49880 | RAGEQUIT-HID A0C0L0U1 mds | 1 | 13 | 0 | 865.047 | RAGEQUIT-HID A0C0L0U1 mds basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin unresolved: depositor authorization |
+| 12 | 3d3bed26 | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 12 | 0 | 865.047 | RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 3d3bed26 | 33368 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 0 | 0 | 865.047 | RAGEQUIT-HID A0C0L0U0 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U0 p2 basic 7825-margin unresolved: depositor authorization |
+| 12 | 3d3bed26 | 49880 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13 | 0 | 865.121 | RAGEQUIT-HID A0C0L0U1 p2 basic 7825-margin unresolved: depositor authorization; RAGEQUIT-HID A0C1L0U1 p2 basic 7825-margin unresolved: depositor authorization |
+| 14 | 0c9f5cf3 | 33200 | LINK A0C0L0U0 mds | 1 | 12 | 0 | 865.156 | LINK A0C0L0U0 mds basic 7825-margin 12,145,998 |
+| 14 | 3d3bed26 | 33200 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 865.191 | LINK A0C0L0U0 p2 basic 7825-margin 12,145,998 |
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 1 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+WRONG merkle append-terminal-4294967295: 000003a84c30efc90000004cf781ccb9000001e3b3db76c9000002571c09ce450000023a98006b800000001052e63df2000003ef06fe075d00000154e63711dc (want 000003a84c30efc90000004cf781ccb9000001e3b3db76c9000002571c09ce450000023a98006b800000001052e63df2000003ef06fe075d00000154e63711d0)
+corpus inputs checked once: forced 4 (0 wrong), honest 14 (0 wrong), merkle 112 (1 wrong), merkle-control 58 (0 wrong), negative 256 (0 wrong)
+op 15: the set's digest (30d5bbd49efb1fc1…, PqzSetIds.PoolSelftest 30d5bbd49efb1fc1…)
+pool dry: 46 rows, 445 corpus inputs, wrong answers 2, rc 1
+negative control rc=1
+digest merkle-op.json image 7042061fe9756fc9bbd672ac886b87ead4177b8d16911e822123c3465496d550 source 7042061fe9756fc9bbd672ac886b87ead4177b8d16911e822123c3465496d550 equal
+digest verify.json image 98340dfbfc190d35bda7260a1d5bf4aeb70d91d175718dc84d3e860b078d78f5 source 98340dfbfc190d35bda7260a1d5bf4aeb70d91d175718dc84d3e860b078d78f5 equal
+digest mldsa-rows.json image 286ca93c8b22fbc56e357e9f5d4039071e0f20599fb3401baaf5825ce95daa2f source 286ca93c8b22fbc56e357e9f5d4039071e0f20599fb3401baaf5825ce95daa2f equal
+## n2560-kmax16384
+## n2560-kmax16384 2026-12-09T03:40:35Z calib image sha256:0294f0baf659652ed77a509467bb0630ff23911a4abf4fbf0f9c5eaad8291362
+# dry run (2026-12-09-calib-merkle-n2560-kmax16384-pass0-ops89101112131415) set n2560-kmax16384; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99; no clock read, no price
+
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 9c9a267e | 41520 | NOTE-IN A0C1L0U0 p2 | 1 | 12 | 0 | 1163.617 | NOTE-IN A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C0L0U0 p2 assoc-step-2 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 p2 assoc-step-2 7825-margin informational (a customer set: bytes and kind only) |
+| 8 | cbd4c9a7 | 41520 | NOTE-IN A0C1L0U0 mds | 1 | 12 | 0 | 1163.625 | NOTE-IN A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C0L0U0 mds assoc-step-2 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 mds assoc-step-2 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1162.312 | WITHDRAW A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1158.871 | WITHDRAW A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L0U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1157.531 | WITHDRAW A1C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1157.746 | WITHDRAW A0C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1155.938 | WITHDRAW A1C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L0U0 p2 pass floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1156.066 | WITHDRAW A0C1L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L1U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1156.172 | WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1156.328 | WITHDRAW A1C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1156.355 | WITHDRAW-COMMIT A1C1L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L0U0 p2 pass floor-bound informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1156.352 | WITHDRAW A1C1L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW A1C1L1U0 p2 pass floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1156.359 | WITHDRAW-COMMIT A1C0L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | 1156.395 | WITHDRAW-COMMIT A1C1L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L1U0 p2 pass floor-bound informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.535 | WITHDRAW A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.527 | WITHDRAW A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 2 | 0 | 1156.547 | WITHDRAW A1C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.559 | WITHDRAW A0C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.570 | WITHDRAW A1C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.574 | WITHDRAW A0C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.590 | WITHDRAW-COMMIT A1C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.590 | WITHDRAW A1C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.594 | WITHDRAW-COMMIT A1C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.598 | WITHDRAW A1C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1156.602 | WITHDRAW-COMMIT A1C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 12 | 0 | 1156.641 | WITHDRAW-COMMIT A1C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1157.023 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1157.047 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U0 p2 pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1157.047 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 62168 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 1157.070 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U1 p2 pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1157.117 | WITHDRAW-HIDDEN A0C0L0U0 mds basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1157.117 | WITHDRAW-HIDDEN A0C1L0U0 mds basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U0 mds pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1157.117 | WITHDRAW-HIDDEN A0C0L0U1 mds basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 62168 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 13 | 0 | 1157.117 | WITHDRAW-HIDDEN A0C1L0U1 mds basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U1 mds pass over-cap informational (a customer set: bytes and kind only) |
+| 11 | 9c9a267e | 41392 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 0 | 0 | 1157.117 | NOTE-OUT A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | 9c9a267e | 62000 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 1157.195 | NOTE-OUT A0C0L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | cbd4c9a7 | 41392 | via dearest NOTE-OUT A0C0L0U1 mds | 1 | 0 | 0 | 1157.227 | NOTE-OUT A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | cbd4c9a7 | 62000 | NOTE-OUT A0C0L0U1 mds | 1 | 12 | 0 | 1157.285 | NOTE-OUT A0C0L0U1 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 12 | 0 | 1157.281 | RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 0 | 0 | 1157.277 | RAGEQUIT-HID A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 62168 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13 | 0 | 1157.277 | RAGEQUIT-HID A0C0L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds | 1 | 12 | 0 | 1157.277 | RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 mds | 1 | 0 | 0 | 1157.277 | RAGEQUIT-HID A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 62168 | RAGEQUIT-HID A0C0L0U1 mds | 1 | 13 | 0 | 1157.277 | RAGEQUIT-HID A0C0L0U1 mds basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U1 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 14 | 9c9a267e | 41392 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 1157.305 | LINK A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 14 | cbd4c9a7 | 41392 | LINK A0C0L0U0 mds | 1 | 12 | 0 | 1157.379 | LINK A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41528 (WITHDRAW-HIDDEN A0C0L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62136 (WITHDRAW-HIDDEN A0C0L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41528 (WITHDRAW-HIDDEN A0C0L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62136 (WITHDRAW-HIDDEN A0C0L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds pass)
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+corpus inputs checked once: forced 4 (0 wrong), honest 14 (0 wrong), merkle 112 (0 wrong), merkle-control 58 (0 wrong), negative 256 (0 wrong)
+op 15: the set's digest (f89ec1ab75fae6f7…, PqzSetIds.PoolSelftest f89ec1ab75fae6f7…)
+pool dry: 46 rows, 445 corpus inputs, wrong answers 0, rc 0
+# image scaas/nethermind-pqz:2.2.0-merkle-n2560-kmax16384-calib sha256:0294f0baf659652ed77a509467bb0630ff23911a4abf4fbf0f9c5eaad8291362; host load before: 10.43 7.31 7.61, after: 10.99 7.53 7.68
+dry ops 8..15 rc=0
+PQ verify fndsa512: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify fndsa1024: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify mldsa44: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa65: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa87: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify rows checked once: 90, wrong 0
+# dry run (2026-12-09-calib-merkle-n2560-kmax16384-pass0-ops) set n2560-kmax16384; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99; no clock read, no price
+# image scaas/nethermind-pqz:2.2.0-merkle-n2560-kmax16384-calib sha256:0294f0baf659652ed77a509467bb0630ff23911a4abf4fbf0f9c5eaad8291362; host load before: 10.99 7.53 7.68, after: 11.93 7.84 7.78
+dry --pq rc=0
+# --ops 8,9,10,11,12,14,15: pool ops without op 13 (the Merkle hash prices belong to the complete pool set, PQP-0054); add 13; no schedule written
+dry ops 8..12,14,15 (no 13) rc=2
+# --ops 13: op 13 without a pool op (8 .. 12, 14, 15; PQP-0054); add the pool ops; no schedule written
+dry ops 13 alone rc=2
+# dry run (2026-12-09-calib-merkle-n2560-kmax16384-pass9-ops89101112131415) set n2560-kmax16384; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99; no clock read, no price
+
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 9c9a267e | 41520 | NOTE-IN A0C1L0U0 p2 | 1 | 12 | 0 | 1202.512 | NOTE-IN A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C0L0U0 p2 assoc-step-2 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 p2 assoc-step-2 7825-margin informational (a customer set: bytes and kind only) |
+| 8 | cbd4c9a7 | 41520 | NOTE-IN A0C1L0U0 mds | 1 | 12 | 0 | 1202.516 | NOTE-IN A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C0L0U0 mds assoc-step-2 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 mds assoc-step-2 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1201.117 | WITHDRAW A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.934 | WITHDRAW A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L0U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1196.930 | WITHDRAW A1C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.246 | WITHDRAW A0C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.422 | WITHDRAW A1C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L0U0 p2 pass floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.547 | WITHDRAW A0C1L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L1U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.617 | WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.742 | WITHDRAW A1C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.832 | WITHDRAW-COMMIT A1C1L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L0U0 p2 pass floor-bound informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.941 | WITHDRAW A1C1L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW A1C1L1U0 p2 pass floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.945 | WITHDRAW-COMMIT A1C0L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | 1197.973 | WITHDRAW-COMMIT A1C1L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L1U0 p2 pass floor-bound informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.070 | WITHDRAW A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.117 | WITHDRAW A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 2 | 0 | 1198.129 | WITHDRAW A1C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.137 | WITHDRAW A0C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.137 | WITHDRAW A1C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.164 | WITHDRAW A0C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.168 | WITHDRAW-COMMIT A1C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.168 | WITHDRAW A1C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.176 | WITHDRAW-COMMIT A1C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.176 | WITHDRAW A1C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.180 | WITHDRAW-COMMIT A1C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 12 | 0 | 1198.215 | WITHDRAW-COMMIT A1C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1198.605 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1198.633 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U0 p2 pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1198.641 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 62168 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 1198.660 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U1 p2 pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C0L0U0 mds basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C1L0U0 mds basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U0 mds pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C0L0U1 mds basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 62168 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 13 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C1L0U1 mds basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U1 mds pass over-cap informational (a customer set: bytes and kind only) |
+| 11 | 9c9a267e | 41392 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 0 | 0 | 1198.766 | NOTE-OUT A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | 9c9a267e | 62000 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 1198.789 | NOTE-OUT A0C0L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | cbd4c9a7 | 41392 | via dearest NOTE-OUT A0C0L0U1 mds | 1 | 0 | 0 | 1198.809 | NOTE-OUT A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | cbd4c9a7 | 62000 | NOTE-OUT A0C0L0U1 mds | 1 | 12 | 0 | 1198.855 | NOTE-OUT A0C0L0U1 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 12 | 0 | 1198.852 | RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 0 | 0 | 1198.852 | RAGEQUIT-HID A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 62168 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13 | 0 | 1198.852 | RAGEQUIT-HID A0C0L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds | 1 | 12 | 0 | 1198.852 | RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 mds | 1 | 0 | 0 | 1198.852 | RAGEQUIT-HID A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 62168 | RAGEQUIT-HID A0C0L0U1 mds | 1 | 13 | 0 | 1198.879 | RAGEQUIT-HID A0C0L0U1 mds basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U1 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 14 | 9c9a267e | 41392 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 1198.930 | LINK A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 14 | cbd4c9a7 | 41392 | LINK A0C0L0U0 mds | 1 | 12 | 0 | 1198.957 | LINK A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41528 (WITHDRAW-HIDDEN A0C0L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62136 (WITHDRAW-HIDDEN A0C0L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41528 (WITHDRAW-HIDDEN A0C0L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62136 (WITHDRAW-HIDDEN A0C0L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds pass)
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 1 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+WRONG merkle append-terminal-4294967295: 00032ea2c6fad6710002d7c7e1a588480001e83fb6cfec67000365f1165ea60c000302ce9e364d180001ab0fbc1ef71b0001cf057a13656d0001aa0b876a076f (want 00032ea2c6fad6710002d7c7e1a588480001e83fb6cfec67000365f1165ea60c000302ce9e364d180001ab0fbc1ef71b0001cf057a13656d0001aa0b876a0760)
+corpus inputs checked once: forced 4 (0 wrong), honest 14 (0 wrong), merkle 112 (1 wrong), merkle-control 58 (0 wrong), negative 256 (0 wrong)
+op 15: the set's digest (f89ec1ab75fae6f7…, PqzSetIds.PoolSelftest f89ec1ab75fae6f7…)
+pool dry: 46 rows, 445 corpus inputs, wrong answers 2, rc 1
+negative control rc=1
+digest merkle-op.json image 363d424f127fd49a4ceed8d8027ba4e780fc1b50d038f2c550596c602ccc72d2 source 363d424f127fd49a4ceed8d8027ba4e780fc1b50d038f2c550596c602ccc72d2 equal
+digest verify.json image 98340dfbfc190d35bda7260a1d5bf4aeb70d91d175718dc84d3e860b078d78f5 source 98340dfbfc190d35bda7260a1d5bf4aeb70d91d175718dc84d3e860b078d78f5 equal
+digest mldsa-rows.json image 286ca93c8b22fbc56e357e9f5d4039071e0f20599fb3401baaf5825ce95daa2f source 286ca93c8b22fbc56e357e9f5d4039071e0f20599fb3401baaf5825ce95daa2f equal

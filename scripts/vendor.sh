@@ -218,6 +218,8 @@ ROW
         die "TREE_MISMATCH: $dir as installed: $got, pin $tree"
     }
     rm -rf "${V:?}/$dir"
+    # an empty tree has no vendor/ (the reproduction image's context excludes it; re-review Y-1)
+    mkdir -p "$V"
     mv "$t/out" "$V/$dir"
     rm -rf "$t"
     say "$dir installed (tree $got)"

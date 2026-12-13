@@ -9,7 +9,13 @@ byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (t
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
 differs from HEAD refuses the run (rc 2: a leftover mutation); every mutated file is restored and checked in a `finally`, on
-SIGINT / SIGTERM too (scripts/mutant_guard.py, owner 2026-11-24). Full output in a git-ignored `.log` beside it."""
+SIGINT / SIGTERM too (scripts/mutant_guard.py, owner 2026-11-24). Full output in a git-ignored `.log` beside it.
+`python3 -I runs/mutants_lib.py --list-tasks <runner>` prints a runner's task names, one per line, for the CI sweep
+(.github/workflows/mutants.yml, ARCH-POS-0032): its module-level `TASKS` (name -> mutants, the runner selecting one by an
+environment variable), an aggregate `all` left out when it has others; a runner with no `TASKS` has one task, `one`. The
+runner is imported, not run (its `__main__` block stays out)."""
+import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -108,3 +114,19 @@ def main(task, mutants, prefix="2026-11-21-avax-dot-arweave"):
         sys.exit(run(task, mutants, set(sys.argv[2:]) or None, prefix))
     print("modes: check | run [name…]")
     sys.exit(2)
+
+
+def tasks_of(runner):
+    spec = importlib.util.spec_from_file_location("mutants_runner", runner)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    names = list(getattr(mod, "TASKS", None) or ["one"])
+    return [n for n in names if n != "all"] or names
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] != "--list-tasks":
+        sys.exit("usage: python3 -I runs/mutants_lib.py --list-tasks <runner>")
+    runner = Path(sys.argv[2]).resolve()
+    os.chdir(runner.parents[1])  # a runner reads its targets by paths from its root
+    print("\n".join(tasks_of(runner)))

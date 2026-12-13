@@ -1251,10 +1251,10 @@ proof-system id, renewed by request class, held back while over the gas fit, fit
   followed (VS-0071 (c)). Pin: a loopback `[pqz_verifier]` endpoint dialed; a descriptor URL resolving to loopback
   refused, also after a restart.
 - **Construction.** The node rebuilds the `PqzVerdict` as [NODE-JOB-0022](#NODE-JOB-0022) states, with its `proofSystemId` by
-  entry: the token's `poolPsid()` for ops 8–14 (step 2, the withdraws, step A, step B, the ragequit, the link) and the
+  entry: the token's `poolPsid()` for ops 8–12 and 14 (step 2, the withdraws, step A, step B, the ragequit, the link) and the
   token's value `proofSystemId()` for step 1 (op 1) (PQP-0061); `statementHash` over the token's pool statement view for the
   job's named fields (PQP-0061's views), `proofHash` over the job's proof. [NODE-JOB-0022](#NODE-JOB-0022)'s `pqz_fee` applies to
-  step 1 only; the requests of ops 8–14 send `verifierFee = 0`. Request classes (VS-0003, VS-0072): `transfer` step 1,
+  step 1 only; the requests of ops 8–12 and 14 send `verifierFee = 0`. Request classes (VS-0003, VS-0072): `transfer` step 1,
   `poolNoteIn` step 2, `poolNoteOut` the withdraws, step A, step B and the link, `poolRagequit` the ragequit. Pin: the
   pool spec's §15 swapped-id pair, each built with the right id and each swapped one refused by the token
   (`PqzVerdictMismatch(2)`) in simulation, zero sends.

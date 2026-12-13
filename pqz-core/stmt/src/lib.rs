@@ -181,11 +181,12 @@ pub fn forms(id: &Word) -> &'static [Form] {
     }
 }
 
-/// `MAX_PROOF(id)`; `None` for an id this codec does not know
+/// `MAX_PROOF(id)`; `None` for an id this codec does not know. A pool id (ops 8-12, 14) has PQZH's outer tier,
+/// `MAX_PROOF_PQZH` (PQP-0050; the inner tier is the variant's `max_proof_len`, checked by the pool verify)
 pub fn max_proof(id: &Word) -> Option<usize> {
     if *id == PQZL_ID || *id == PQZL_SPLIT_ID {
         Some(MAX_PROOF_PQZL)
-    } else if is_pqzh(id) {
+    } else if is_pqzh(id) || pool::is_pool_id(id) {
         Some(MAX_PROOF_PQZH)
     } else {
         None
@@ -356,6 +357,14 @@ pub enum Reject {
     AuditorOn,
     /// a coefficient ≥ q
     Coefficient,
+    /// a pool statement's field word ≥ q (PQP-0040: one value, one encoding)
+    NonCanonical,
+    /// a pool statement's `idx` ≥ 2^32 (PQP-0052)
+    Index,
+    /// a pool statement's `token` word without its 12 leading zero bytes (PQP-0040)
+    Token,
+    /// a pool statement whose `proofSystemId` is not one of this set's pool ids (PQP-0051)
+    Id,
     /// precompile input framing (short, length field, over MAX_INPUT)
     Input,
     /// proof empty or over MAX_PROOF(id)
@@ -521,6 +530,8 @@ pub enum Stmt<'a> {
     Multi(Multi<'a>),
     /// op 6, empty statement
     SelfTest,
+    /// ops 8-12 and 14, the anonymity pool's statements (`pool::decode_pool`; pqz-pool L1 Task 22, PQP-0050)
+    Pool(pool::PoolStmt),
 }
 
 impl<'a> Debit<'a> {
@@ -563,7 +574,7 @@ impl<'a> Stmt<'a> {
             Stmt::Register(_) => Some(Form::Register),
             Stmt::Debit(d) => Some(d.form),
             Stmt::Disclose(d) => Some(d.form),
-            Stmt::Multi(_) | Stmt::SelfTest => None,
+            Stmt::Multi(_) | Stmt::SelfTest | Stmt::Pool(_) => None,
         }
     }
     pub fn proof_system_id(&self) -> Option<&Word> {
@@ -572,6 +583,7 @@ impl<'a> Stmt<'a> {
             Stmt::Debit(d) => Some(&d.header[H_ID]),
             Stmt::Disclose(d) => Some(&d.words[1]),
             Stmt::Multi(m) => Some(&m.header[H_ID]),
+            Stmt::Pool(p) => Some(&p.header.psid),
             Stmt::SelfTest => None,
         }
     }
@@ -591,6 +603,7 @@ impl<'a> Stmt<'a> {
         match self {
             Stmt::SelfTest => {}
             Stmt::Multi(m) => return m.encode(),
+            Stmt::Pool(p) => return p.encode(),
             Stmt::Register(r) => {
                 out.reserve(Form::Register.stmt_len());
                 r.words.iter().for_each(|w| out.extend_from_slice(w));
@@ -1159,20 +1172,30 @@ pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse`, `1 ≤ len(proof) ≤
-/// MAX_PROOF(id)`; SELFTEST is exactly `06 00000000`.
+/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12 and 14 as
+/// `pool::decode_pool`, PQP-0050: the opTag of the op, a pool id of this set, the variant's length, every word canonical),
+/// `1 ≤ len(proof) ≤ MAX_PROOF(id)`; SELFTEST is exactly `06 00000000` (op 15, the pool's, is pqz-ffi's: exactly
+/// `0f 00000000`, refused here as an unknown op). Op 13, the Merkle hash (PQP-0054), has no frame: byte 0 = 13 is
+/// refused as an unknown op before any other byte is read (pqz-ffi dispatches it before this decoder).
 pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
     if b.len() < 5 || b.len() > MAX_INPUT {
         return Err(Reject::Input);
     }
     let op = b[0];
+    if op == pool::OP_POOL_MERKLE_HASH {
+        return Err(Reject::Op);
+    }
     let n = u32::from_be_bytes([b[1], b[2], b[3], b[4]]) as usize;
     let rest = &b[5..];
     if n > rest.len() {
         return Err(Reject::Input);
     }
     let (stmt_bytes, proof) = rest.split_at(n);
-    let stmt = parse(op, stmt_bytes)?;
+    let stmt = if pool::is_pool_op(op) {
+        Stmt::Pool(pool::decode_pool(op, stmt_bytes)?)
+    } else {
+        parse(op, stmt_bytes)?
+    };
     match stmt.proof_system_id() {
         None => {
             if !proof.is_empty() {
@@ -1193,6 +1216,9 @@ pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
         proof,
     })
 }
+
+/// the anonymity pool's statements (core section 7)
+pub mod pool;
 
 #[cfg(test)]
 mod tests;

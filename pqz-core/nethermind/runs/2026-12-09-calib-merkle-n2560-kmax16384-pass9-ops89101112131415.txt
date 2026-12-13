@@ -1,0 +1,74 @@
+# dry run (2026-12-09-calib-merkle-n2560-kmax16384-pass9-ops89101112131415) set n2560-kmax16384; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99; no clock read, no price
+
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 9c9a267e | 41520 | NOTE-IN A0C1L0U0 p2 | 1 | 12 | 0 | 1202.512 | NOTE-IN A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C0L0U0 p2 assoc-step-2 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 p2 assoc-step-2 7825-margin informational (a customer set: bytes and kind only) |
+| 8 | cbd4c9a7 | 41520 | NOTE-IN A0C1L0U0 mds | 1 | 12 | 0 | 1202.516 | NOTE-IN A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C0L0U0 mds assoc-step-2 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); NOTE-IN A0C1L0U0 mds assoc-step-2 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1201.117 | WITHDRAW A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.934 | WITHDRAW A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L0U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 1196.930 | WITHDRAW A1C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.246 | WITHDRAW A0C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.422 | WITHDRAW A1C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L0U0 p2 pass floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.547 | WITHDRAW A0C1L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L1U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.617 | WITHDRAW-COMMIT A1C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.742 | WITHDRAW A1C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.832 | WITHDRAW-COMMIT A1C1L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L0U0 p2 pass floor-bound informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.941 | WITHDRAW A1C1L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW A1C1L1U0 p2 pass floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 p2 pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 0 | 0 | 1197.945 | WITHDRAW-COMMIT A1C0L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 9 | 9c9a267e | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | 1197.973 | WITHDRAW-COMMIT A1C1L1U0 p2 basic floor-bound informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L1U0 p2 pass floor-bound informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.070 | WITHDRAW A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.117 | WITHDRAW A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 2 | 0 | 1198.129 | WITHDRAW A1C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.137 | WITHDRAW A0C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.137 | WITHDRAW A1C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.164 | WITHDRAW A0C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A0C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.168 | WITHDRAW-COMMIT A1C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.168 | WITHDRAW A1C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.176 | WITHDRAW-COMMIT A1C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L0U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.176 | WITHDRAW A1C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW A1C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A0C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 0 | 0 | 1198.180 | WITHDRAW-COMMIT A1C0L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 9 | cbd4c9a7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 12 | 0 | 1198.215 | WITHDRAW-COMMIT A1C1L1U0 mds basic 7825-margin informational (a customer set: bytes and kind only); WITHDRAW-COMMIT A1C1L1U0 mds pass 7825-margin informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1198.605 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1198.633 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U0 p2 pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 0 | 0 | 1198.641 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | 9c9a267e | 62168 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 1198.660 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U1 p2 pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C0L0U0 mds basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C1L0U0 mds basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U0 mds pass over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 0 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C0L0U1 mds basic over-cap informational (a customer set: bytes and kind only) |
+| 10 | cbd4c9a7 | 62168 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 13 | 0 | 1198.703 | WITHDRAW-HIDDEN A0C1L0U1 mds basic over-cap informational (a customer set: bytes and kind only); WITHDRAW-HIDDEN A0C1L0U1 mds pass over-cap informational (a customer set: bytes and kind only) |
+| 11 | 9c9a267e | 41392 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 0 | 0 | 1198.766 | NOTE-OUT A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | 9c9a267e | 62000 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 1198.789 | NOTE-OUT A0C0L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | cbd4c9a7 | 41392 | via dearest NOTE-OUT A0C0L0U1 mds | 1 | 0 | 0 | 1198.809 | NOTE-OUT A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 11 | cbd4c9a7 | 62000 | NOTE-OUT A0C0L0U1 mds | 1 | 12 | 0 | 1198.855 | NOTE-OUT A0C0L0U1 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 12 | 0 | 1198.852 | RAGEQUIT-PUB A0C0L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only); RAGEQUIT-PUB A0C1L0U0 p2 basic 7825-margin informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 0 | 0 | 1198.852 | RAGEQUIT-HID A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | 9c9a267e | 62168 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13 | 0 | 1198.852 | RAGEQUIT-HID A0C0L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U1 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds | 1 | 12 | 0 | 1198.852 | RAGEQUIT-PUB A0C0L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only); RAGEQUIT-PUB A0C1L0U0 mds basic 7825-margin informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 mds | 1 | 0 | 0 | 1198.852 | RAGEQUIT-HID A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 12 | cbd4c9a7 | 62168 | RAGEQUIT-HID A0C0L0U1 mds | 1 | 13 | 0 | 1198.879 | RAGEQUIT-HID A0C0L0U1 mds basic floor-bound informational (a customer set: bytes and kind only); RAGEQUIT-HID A0C1L0U1 mds basic floor-bound informational (a customer set: bytes and kind only) |
+| 14 | 9c9a267e | 41392 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 1198.930 | LINK A0C0L0U0 p2 basic floor-bound informational (a customer set: bytes and kind only) |
+| 14 | cbd4c9a7 | 41392 | LINK A0C0L0U0 mds | 1 | 12 | 0 | 1198.957 | LINK A0C0L0U0 mds basic floor-bound informational (a customer set: bytes and kind only) |
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41528 (WITHDRAW-HIDDEN A0C0L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62136 (WITHDRAW-HIDDEN A0C0L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41528 (WITHDRAW-HIDDEN A0C0L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62136 (WITHDRAW-HIDDEN A0C0L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds pass)
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 1 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 13 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 12 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+WRONG merkle append-terminal-4294967295: 00032ea2c6fad6710002d7c7e1a588480001e83fb6cfec67000365f1165ea60c000302ce9e364d180001ab0fbc1ef71b0001cf057a13656d0001aa0b876a076f (want 00032ea2c6fad6710002d7c7e1a588480001e83fb6cfec67000365f1165ea60c000302ce9e364d180001ab0fbc1ef71b0001cf057a13656d0001aa0b876a0760)
+corpus inputs checked once: forced 4 (0 wrong), honest 14 (0 wrong), merkle 112 (1 wrong), merkle-control 58 (0 wrong), negative 256 (0 wrong)
+op 15: the set's digest (f89ec1ab75fae6f7…, PqzSetIds.PoolSelftest f89ec1ab75fae6f7…)
+pool dry: 46 rows, 445 corpus inputs, wrong answers 2, rc 1

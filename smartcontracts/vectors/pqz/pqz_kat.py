@@ -8,6 +8,15 @@ canonical-encoding rules of the plan's D15 / R6), ctHash, authDigest, the bundle
 
   pqz_kat.py --check [vector.json ...]   self-test, then recompute every non-proof field of every vector file
                                          (default: every *.json next to this script); exit 1 on any drift
+  pqz_kat.py --check --pool <set> [--dir DIR]
+                                         the pool rows (pqz-pool L0 Task 20e; DIR: ../pqz-pool/<set>): stmts.json
+                                         decoded by gen_set.py's pool layout (header, ctx = typed.json's, words < q,
+                                         re-encoded byte for byte); pi, the label H_6(depositNo; pi) and notes.json's
+                                         fixture words (gen_pool_hash.py's permutation); step1.json rebuilt from the
+                                         op-1 rows with PQP-0020's fold; merkle-op.json, every op 13 row recomputed
+                                         (the Merkle hash plan, Task 4). Stated limit: roots, nf, cm, c, cw, linkCommit
+                                         and changeLeaf are compared with notes.json only, not recomputed (witness
+                                         preimages); pqz-pool-vectors --check and the proofs verifying cover them
   pqz_kat.py --c-keys run.jsonl          compare the C core's keys KAT (pqz-core test/pqz_keys_kat.c output:
                                          SHAKE256, KeyGen, Enc, Dec) with this implementation; exit 1 on any drift
 
@@ -20,6 +29,7 @@ since plan 5h Task 8d; n2048-kmax1024's files are next to this script, every oth
 MAX_PROOF_PQZH and MAX_INPUT from set.json too); a set without PQZH has PQZL files only.
 """
 
+import bisect
 import glob
 import hashlib
 import hmac
@@ -2729,10 +2739,592 @@ def check_files(paths, log):
     return bad
 
 
+# ---------------------------------------------------------------- the pool's rows (pqz-pool L0 Task 20e, PQP-0119)
+# Scope (controller call 20e-1): (a) the statements of stmts.json against gen_set.py's pool layout, the header and
+# typed.json's ctx; (b) the hash words a public check recomputes (gen_pool_hash.py's permutation): pi, the label, and
+# every named word of notes.json's fixture row equal to the statement's; (c) step1.json rebuilt from the op-1 rows.
+# Stated limit: the witness-derived words (roots, nf, cm, c, cw, linkCommit, changeLeaf) are compared with notes.json's
+# fixture rows only, not recomputed: pqz-pool-vectors --check (Rust) and the proofs verifying cover them.
+POOL_FIX = {"chainId": bytes([1]) * 32, "chainUid": bytes([7]) * 32, "token": bytes(12) + bytes([0x11]) * 20}
+POOL_SINK = keccak256(b"scaas.pqz.pool.sink.v1")
+POOL_DEPOSIT_TAG = keccak256(b"SCAAS-PQZ-POOL-DEPOSIT-V1")
+# the statement fields holding field elements (8-byte big-endian words, each < q)
+POOL_FIELD_WORDS = {
+    "pi",
+    "label",
+    "c",
+    "cm",
+    "root",
+    "aspRoot",
+    "nf",
+    "changeLeaf",
+    "cw",
+    "linkCommit",
+    "vMemo",
+    "salt",
+}
+POOL_KEYS = ("pk_", "u", "v_")
+# the Merkle hash plan's Task 6: sha256 of the LINK fixture's u_l and v_l in the stored form (pack_stored; the same
+# fields pqz-core's opening::pack and clientkeys' poolPack give), per pool set
+POOL_LINK_PACKED = {
+    "n2048-kmax1024": (
+        "5e5da1529777f67a9353c09f1b6da83fc55ec72afd3104cda60a3de84c990fe4",
+        "3ed84deff9e8c0cdb5423258408b58b6502fe0e631d91922692fa78edca186d7",
+    ),
+    "n2304-kmax4096": (
+        "27e213b7194b05871f2fdfc90e745960ba2d8c6ef0e9a577fc2b21bab5bd9fd1",
+        "04a0cdf9f3fa225448d87e0d06af452c56f9f8f96894cf0fa790ad4ea55b4fa9",
+    ),
+    "n2560-kmax16384": (
+        "d769505993575b25a7947a71cd713e25da876db10b7cda854137244d490f3a8d",
+        "3dc175d1dfd41e03b8ce1a13a7c2620a6c74372d2ce0febe46f35c5d22a7c5f1",
+    ),
+}
+# notes.json fixture name -> statement field
+POOL_FIX_FIELD = {
+    "leaf": "cm",
+    "commitment": "c",
+    "nullifier": "nf",
+    "leafIndex": "idx",
+    "linkU": "u_l",
+    "linkV": "v_l",
+}
+
+
+def pool_mods():
+    """gen_set.py (the pool layout and ids) and gen_pool_hash.py (the permutation) of pqz-core/params/sets"""
+    d = os.path.join(_HERE, "..", "..", "..", "pqz-core", "params", "sets")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import gen_pool_hash
+    import gen_set
+
+    return gen_set, gen_pool_hash
+
+
+def pool_hash(m):
+    gs, _ = pool_mods()
+    return memo(("pool_hash", m), lambda: gs.pool_hash_outputs(SET, m))
+
+
+def pool_pqz_dir(pool_dir):
+    """the set's pqz vectors beside the pool directory (n2048-kmax1024's at pqz/ itself)"""
+    d = os.path.join(pool_dir, "..", "..", "pqz")
+    return d if SET == V3 else os.path.join(d, SET)
+
+
+def be64s(b):
+    return [int.from_bytes(b[i : i + 8], "big") for i in range(0, len(b), 8)]
+
+
+def pool_digest(x):
+    """notes.json's PqzPoolDigest {w0, w1}: the statement's 64 bytes"""
+    return bytes.fromhex(x["w0"][2:]) + bytes.fromhex(x["w1"][2:])
+
+
+def pool_fix_bytes(k, v, w):
+    """a notes.json fixture value as the statement field's bytes (width w)"""
+    if isinstance(v, dict):
+        return pool_digest(v)[:w]  # vMemo: lanes 0 and 1 of its digest
+    if k == "salt":  # the struct's bytes16: each be64 half mod q (PQP-0008; L0 review Fable X-1)
+        return b"".join((x % Q).to_bytes(8, "big") for x in be64s(bytes.fromhex(v[2:])))
+    if isinstance(v, str) and v.startswith("0x"):
+        return bytes.fromhex(v[2:])
+    return int(v).to_bytes(w, "big")
+
+
+def pool_coverage(gs, rows):
+    """L0 review V-12 (PQP-0111, PQP-0119): the rows' (relation, flags, matrix) keys are PQP-0041's 31 variants under both
+    matrices, each exactly once"""
+    want = {(name, fl, m) for name, _, fl in gs.pool_tags() for m in gs.POOL_MATRICES}
+    got = [(r["relation"], r["flags"], r["matrix"]) for r in rows]
+    return (
+        [f"no row of {' '.join(k)}" for k in sorted(want - set(got))]
+        + [f"{' '.join(k)}: not a pool variant" for k in sorted(set(got) - want)]
+        + [f"{' '.join(k)}: a duplicate row" for k in sorted({k for k in got if got.count(k) > 1})]
+    )
+
+
+def check_pool_stmts(j, d):
+    """(a) and (b) over stmts.json"""
+    gs, gph = pool_mods()
+    bad = pool_coverage(gs, j["rows"])
+    lay = {pre: fs for pre, fs in gs.pool_layouts(N)}
+    ids = {m: x for m, (_, x) in gs.pool_ids(SET).items()}
+    op_of = {name: op for name, op, _ in gs.POOL_OPS}
+    typed = load(d, "typed.json")
+    ctx = {(r["relation"], r["flags"], r["matrix"]): r for r in typed["ctx"]}
+    fixtures = {(r["relation"], r["flags"], r["matrix"]): r for r in load(d, "notes.json")["fixtures"]}
+    derive_pi = [
+        [int(x) for x in r["pi"]]
+        for r in load(d, "derive.json")["pi"]
+        if r["chainUid"] == "0x" + POOL_FIX["chainUid"].hex() and r["token"] == "0x" + POOL_FIX["token"][12:].hex()
+    ]
+    for r in j["rows"]:
+        rel, fl, m = r["relation"], r["flags"], r["matrix"]
+        tag = f"{rel} {fl} {m}"
+        pre = f"SCAAS-PQZ-OP-POOL-{rel}-{fl}-V1"
+        st = bytes.fromhex(r["stmt"][2:])
+        fs = lay.get(pre)
+        if fs is None:
+            bad.append(f"{tag}: no layout {pre}")
+            continue
+        # (a) the layout, the header, ctx, canonical words, the re-encoding
+        cmp(bad, f"{tag} length", (len(st), r["stmtLen"]), (fs[-1][2] + fs[-1][1],) * 2)
+        fv = {nm: st[off : off + w] for nm, w, off in fs}
+        cmp(bad, f"{tag} op", r["op"], op_of[rel])
+        cmp(bad, f"{tag} opTag", (fv["opTag"].hex(), r["opTag"][2:]), (keccak256(pre.encode()).hex(),) * 2)
+        cmp(bad, f"{tag} proofSystemId", (fv["proofSystemId"].hex(), r["psid"][2:]), (ids[m].hex(),) * 2)
+        for k, v in POOL_FIX.items():
+            cmp(bad, f"{tag} {k}", fv[k].hex(), v.hex())
+        c = ctx.get((rel, fl, m))
+        if c is None:
+            bad.append(f"{tag}: no ctx row in typed.json")
+        else:
+            cmp(bad, f"{tag} ctx = typed.json's", (fv["ctx"].hex(), r["ctx"][2:]), (c["ctx"][2:],) * 2)
+            cmp(bad, f"{tag} chainUid = typed.json's", fv["chainUid"].hex(), c["value"]["chainUid"][2:])
+            cmp(bad, f"{tag} token = typed.json's", fv["token"][12:].hex(), c["value"]["token"][2:])
+            if "salt" in fv:  # PQP-0008 (L0 review Fable X-1): the struct's bytes16 salt, each be64 half mod q
+                cmp(
+                    bad,
+                    f"{tag} salt = typed.json's mod q",
+                    be64s(fv["salt"]),
+                    [x % Q for x in be64s(bytes.fromhex(c["value"]["salt"][2:]))],
+                )
+            # PQP-0029: linkHash = keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; })) (L0+L1 review cx V-1), each
+            # field in its stored form (PQP-0027; the Merkle hash plan's Task 6), packed here by pack_stored from op 14's
+            # statement fields, its lengths and sha256 compared with the per-set pins before the hash
+            if rel == "LINK":
+                pu, pv = pack_stored(fv["u_l"]), pack_stored(fv["v_l"])
+                pin = POOL_LINK_PACKED.get(SET)
+                if pin is None:
+                    bad.append(f"{tag}: no pinned packed link fields for {SET}")
+                else:
+                    cmp(
+                        bad,
+                        f"{tag} packed u_l (length, sha256)",
+                        (len(pu), hashlib.sha256(pu).hexdigest()),
+                        (PKP, pin[0]),
+                    )
+                    cmp(
+                        bad,
+                        f"{tag} packed v_l (length, sha256)",
+                        (len(pv), hashlib.sha256(pv).hexdigest()),
+                        (VP, pin[1]),
+                    )
+                lh = keccak256(word(32) + word(64) + word(64 + len(abi_bytes(pu))) + abi_bytes(pu) + abi_bytes(pv))
+                cmp(bad, f"{tag} linkHash = typed.json's", lh.hex(), c["value"]["linkHash"][2:])
+        words = {nm: be64s(fv[nm]) for nm, _, _ in fs if nm in POOL_FIELD_WORDS or nm.startswith(POOL_KEYS)}
+        for nm, ws in words.items():
+            if any(x >= Q for x in ws):
+                bad.append(f"{tag} {nm}: a word >= q")
+        enc = b"".join(b"".join(x.to_bytes(8, "big") for x in words[nm]) if nm in words else fv[nm] for nm, _, _ in fs)
+        cmp(bad, f"{tag} re-encoded", enc == st, True)
+        # (b) pi, the label, the fixture row's words
+        h = pool_hash(m)
+        pi = gph.expand(b"SCAAS-POOL-DOM-V0" + POOL_FIX["chainUid"] + POOL_FIX["token"][12:], 6, h)
+        cmp(bad, f"{tag} pi", (words["pi"], derive_pi), (pi, [pi]))
+        fx = fixtures.get((rel, fl, m))
+        if fx is None:
+            bad.append(f"{tag}: no fixture row in notes.json")
+            continue
+        if "label" in fv:
+            lab = gph.sponge(6, pi, [int(fx["depositNo"])], h)
+            cmp(bad, f"{tag} label = H_6(depositNo; pi)", (words["label"], be64s(pool_digest(fx["label"]))), (lab, lab))
+        for k, v in fx.items():
+            if k in ("relation", "flags", "matrix", "op", "depositNo", "payout"):
+                continue
+            f = POOL_FIX_FIELD.get(k, k)
+            if f not in fv:
+                if not (k == "amount" and fx.get("payout") == 2 and v == "0"):
+                    bad.append(f"{tag}: notes.json's {k} has no statement field")
+                continue
+            cmp(bad, f"{tag} {f} = notes.json's {k}", fv[f].hex(), pool_fix_bytes(k, v, len(fv[f])).hex())
+    return bad
+
+
+def abi_bytes(b):
+    return word(len(b)) + b + bytes(-len(b) % 32)
+
+
+def fold_memo(row):
+    """PQP-0020's fold: keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))"""
+    dl = row["delivery"]
+    parts = [abi_bytes(bytes.fromhex(dl[k][2:])) for k in ("kemCt", "sealedNote", "creatorMemo")]
+    offs = [128, 128 + len(parts[0]), 128 + len(parts[0]) + len(parts[1])]
+    dd = keccak256(word(32) + word(dl["kemScheme"]) + b"".join(word(o) for o in offs) + b"".join(parts))
+    cm = row["commitment"]
+    return keccak256(
+        bytes.fromhex(row["m1"][2:]) + POOL_DEPOSIT_TAG + bytes.fromhex(cm["w0"][2:]) + bytes.fromhex(cm["w1"][2:]) + dd
+    )
+
+
+def check_pool_step1(j, d):
+    """(c): step1.json rebuilt from the set's op-1 rows (statement_transfer.json, proof_pqzl_split.json)"""
+    _, gph = pool_mods()
+    bad = []
+    typed = load(d, "typed.json")
+    for i, f in enumerate(typed["fold"]):
+        cmp(bad, f"fold row {i} memoHash", f["memoHash"][2:], fold_memo(f).hex())
+    folded = fold_memo(typed["fold"][0])
+    # pk_pool (PQP-0005): expand(sinkSeed(chainUid, set)), sinkSeed = keccak256(abi.encode(<label>, chainUid, keccak(set)))
+    lab = b"SCAAS-PQZ-POOL-SINK-V1"
+    seed = keccak256(word(96) + POOL_FIX["chainUid"] + keccak256(SET.encode()) + abi_bytes(lab))
+    pk_pool = b"".join(x.to_bytes(8, "big") for x in gph.expand(seed, N, pool_hash("mds")))
+    sink = [r for r in load(d, "derive.json")["sink"] if r["chainUid"] == "0x" + POOL_FIX["chainUid"].hex()]
+    cmp(bad, "pk_pool = derive.json's sink row", ("0x" + kec(pk_pool).hex(),), tuple(r["keyKeccak"] for r in sink))
+    pd = pool_pqz_dir(d)
+    srows = statement_rows(pd)
+    hw = {k: HEADER.index(k) for k in ("toUA", "chainUid", "memoHash")}
+    put = {"toUA": POOL_SINK, "chainUid": POOL_FIX["chainUid"], "memoHash": folded}
+    built = {}
+    for form in ("TRANSFER", "TRANSFER0"):
+        r, aud = srows[form], form == "TRANSFER"
+        base, ob = build_stmt(r), r["objects"]
+        # PQP-0020 (L0 review V-5): the fold's m1 is the base row's own memoHash word
+        mw = 32 * hw["memoHash"]
+        cmp(bad, f"{form} fold m1 = its memoHash", typed["fold"][0]["m1"], "0x" + base[mw : mw + 32].hex())
+        st = bytearray(base)
+        for k, i in hw.items():
+            st[32 * i : 32 * i + 32] = put[k]
+        st[HEADER_BYTES + PK_BYTES : HEADER_BYTES + 2 * PK_BYTES] = pk_pool
+        pks = [pk_pool, key(ob["pk_f"]["keygen"])[0]] + ([key(ob["pk_a"]["keygen"])[0]] if aud else [])
+        u, vs, _ = enc_seed(pks, [digits(v) for v in ob["out"]["values"]], bytes.fromhex(ob["out"]["seed_enc"]))
+        pre = HEADER_BYTES + (4 if aud else 3) * PK_BYTES + V_BYTES
+        built[form] = bytes(st[:pre]) + u + b"".join(vs)
+        cmp(bad, f"{form} length", len(built[form]), len(base))
+    tx = built["TRANSFER"]
+    sp = next(x for x in load(pd, "proof_pqzl_split.json")["rows"] if x["form"] == "TRANSFER-SPLIT")["objects"]
+    own = bytes.fromhex(sp["own"]["seed_enc"])
+    sl = shake256(b"SCAAS-PQZ-ENC-LEG-V1" + own + bytes(4) + POOL_SINK + kec(pk_pool), 32)
+    pk_f, pk_a = key(sp["pk_f"]["keygen"])[0], key(sp["pk_a"]["keygen"])[0]
+    u, vs, _ = enc_seed([pk_pool, pk_a], [digits(v) for v in sp["leg"]["values"]], sl)
+    uf, vf, _ = enc_seed([pk_f], [digits(v) for v in sp["own"]["values"]], own)
+    pre = HEADER_BYTES + 4 * PK_BYTES + V_BYTES
+    txs = with_id(tx[:pre], PQZL_SPLIT_ID) + u + vs[0] + vf[0] + vs[1] + uf
+    want = [
+        ("R_TX", "TRANSFER", tx),
+        ("R_TX0", "TRANSFER0", built["TRANSFER0"]),
+        ("R_TXS", "TRANSFER-SPLIT", txs),
+        ("PQZH op 1", "TRANSFER", with_id(tx, PQZH_ID)),
+    ]
+    cmp(bad, "classes", [(r["class"], r["form"]) for r in j["rows"]], [(c, f) for c, f, _ in want])
+    for r, (c, _, st) in zip(j["rows"], want):
+        parse(1, st)
+        cmp(
+            bad,
+            f"{c} stmt",
+            (r["stmt"], r["stmtKeccak"], r["stmtBytes"]),
+            ("0x" + st.hex(), "0x" + kec(st).hex(), len(st)),
+        )
+        cmp(bad, f"{c} words", (r["toUA"], r["chainUid"], r["memoHash"]), tuple("0x" + put[k].hex() for k in hw))
+        cmp(bad, f"{c} fold", (r["fold"]["m1"], r["fold"]["memoHash"]), (typed["fold"][0]["m1"], "0x" + folded.hex()))
+    return bad
+
+
+def check_pool(pool_set, pool_dir, log):
+    """pqz_kat.py --check --pool <set> [--dir DIR]: stmts.json, step1.json and merkle-op.json"""
+    if not gs_has_pool(pool_set):
+        return [f"{pool_set}: the set has no pool"]
+    # the coverage rule's controls (V-12): stmts.json's checker refuses an empty corpus and its first row twice
+    try:
+        r0 = load(pool_dir, "stmts.json")["rows"][:1]
+        ok = len(check_pool_stmts({"rows": []}, pool_dir)) == 62 and any(
+            x.endswith(": a duplicate row") for x in check_pool_stmts({"rows": 2 * r0}, pool_dir)
+        )
+    except Exception:  # noqa: BLE001 (a missing or malformed file fails below with its name)
+        ok = True
+    bad = [] if ok else ["stmts.json: an empty or a duplicated corpus not refused (V-12)"]
+    for name, fn in (("stmts.json", check_pool_stmts), ("step1.json", check_pool_step1)):
+        try:
+            b = [f"{name}: {x}" for x in fn(load(pool_dir, name), pool_dir)]
+        except Exception as x:  # a malformed or tampered file must fail, not crash the run
+            b = [f"{name}: checker raised {type(x).__name__}: {x}"]
+        bad += b
+        log(("ok   " if not b else "FAIL ") + f"pool {pool_set} {name}")
+    # op 13's rows (the Merkle hash plan, Task 4): the count recomputed per class and mode in the result line
+    try:
+        b, done = check_pool_merkle(load(pool_dir, "merkle-op.json"), pool_dir)
+    except Exception as x:  # a missing, malformed or tampered file must fail, not crash the run
+        b, done = [f"merkle-op.json: checker raised {type(x).__name__}: {x}"], {}
+    bad += b
+    n = ", ".join(f"{c}/{('append', 'path')[md] if md < 2 else md} {k}" for (c, md), k in sorted(done.items()))
+    log(("ok   " if not b else "FAIL ") + f"pool {pool_set} merkle-op.json: recomputed {n or 'nothing'}")
+    return bad
+
+
+# ---------------------------------------------------------------- op 13's rows (the Merkle hash plan, Task 4)
+# merkle-op.json (PQP-0054 "Homes and gate", PQP-0119 source 1): every row recomputed here from gen_pool_hash.py's
+# reference permutation and the tree rules of PQP-0007 and PQP-0054, sharing no code with the Rust op: the op's answer
+# from the input alone (the refusals, then APPEND or PATH), each APPEND sequence's nodes against the frontier its own
+# answers left, the PATH sample's siblings against the 1,000-leaf tree, the terminal rows against the sparse tree, and
+# each scenario's calls re-derived from its kind over a tree rebuilt from its chosen leaves. The count of rows recomputed
+# per class and mode must equal the file's.
+MERKLE_MATRICES = ("mds", "p2")
+
+
+def merkle_hashes():
+    gs, gph = pool_mods()
+    hs = [pool_hash(m) for m in MERKLE_MATRICES]
+    return gph, hs, [memo(("pool_zeros", m), lambda h=h: gph.zeros(h)) for m, h in zip(MERKLE_MATRICES, hs)]
+
+
+def merkle_words(d):
+    return b"".join(w.to_bytes(8, "big") for w in d)
+
+
+def merkle_op(inp):
+    """op 13's answer to `inp` (PQP-0054): the result bytes, or None for a refusal"""
+    gph, hs, zs = merkle_hashes()
+    if len(inp) < 32 or inp[0] != 13 or any(inp[3:28]) or inp[1] > 1 or inp[2] > 1:
+        return None
+    h, z, mode = hs[inp[1]], zs[inp[1]], inp[2]
+    idx = int.from_bytes(inp[28:32], "big")
+    n = bin(idx).count("1") if mode == 0 else 32
+    if len(inp) != 96 + 64 * n:
+        return None
+    ws = be64s(inp[32:])
+    if any(w >= h["Q"] for w in ws):
+        return None
+    ds = [ws[i : i + 8] for i in range(0, len(ws), 8)]
+    cur, out = ds[0], []
+    if mode == 0:
+        nxt, node = 1, None
+        for i in range(32):
+            if idx >> i & 1:
+                cur = gph.compress(ds[nxt], cur, h)
+                nxt += 1
+            else:
+                node = cur if node is None else node
+                cur = gph.compress(cur, z[i], h)
+        return merkle_words(cur) + (merkle_words(node) if node is not None else b"")
+    for i in range(32):
+        s = ds[1 + i]
+        cur = gph.compress(s, cur, h) if idx >> i & 1 else gph.compress(cur, s, h)
+        out.append(merkle_words(cur))
+    return b"".join(out)
+
+
+class MerkleSparse:
+    """a depth-32 tree by its chosen leaves, every other leaf 0^8"""
+
+    def __init__(self, m, leaves):
+        gph, hs, zs = merkle_hashes()
+        k = MERKLE_MATRICES.index(m)
+        self.c, self.h, self.z, self.leaves = gph.compress, hs[k], zs[k], dict(leaves)
+        self.keys, self.cache = sorted(self.leaves), {}
+
+    def set(self, j, leaf):
+        self.leaves[j] = leaf
+        self.keys, self.cache = sorted(self.leaves), {}
+
+    def node(self, lv, i):
+        if (lv, i) not in self.cache:
+            lo = i << lv
+            at = bisect.bisect_left(self.keys, lo)
+            if at == len(self.keys) or self.keys[at] >= (i + 1) << lv:
+                v = self.z[lv]
+            elif lv == 0:
+                v = self.leaves[i]
+            else:
+                v = self.c(self.node(lv - 1, 2 * i), self.node(lv - 1, 2 * i + 1), self.h)
+            self.cache[(lv, i)] = v
+        return self.cache[(lv, i)]
+
+    def sib(self, j):
+        return [self.node(i, (j >> i) ^ 1) for i in range(32)]
+
+
+def merkle_in(mx, mode, idx, leaf, nodes):
+    return (
+        bytes([13, mx, mode])
+        + bytes(25)
+        + idx.to_bytes(4, "big")
+        + merkle_words(leaf)
+        + b"".join(map(merkle_words, nodes))
+    )
+
+
+def merkle_sample(seed):
+    s = [0, 999] + [x for k in range(1, 10) for x in ((1 << k) - 1, 1 << k)]
+    ctr = 0
+    while len(s) < 32:
+        i = int.from_bytes(keccak256(seed + ctr.to_bytes(4, "big"))[:4], "big") % 1000
+        if i not in s:
+            s.append(i)
+        ctr += 1
+    return sorted(s)
+
+
+def check_pool_merkle(j, d):
+    """merkle-op.json: (bad, counts recomputed per (class, mode), the file's counts)"""
+    bad, done = [], {}
+    gph, hs, zs = merkle_hashes()
+    rows = j["rows"]
+    have = {}
+    for r in rows:
+        k = (r["class"], bytes.fromhex(r["input"][2:])[2])
+        have[k] = have.get(k, 0) + 1
+    by = {(r["matrix"], r["name"]): r for r in rows}
+    dig = lambda b: be64s(b)  # noqa: E731
+    idx_of = lambda b: int.from_bytes(b[28:32], "big")  # noqa: E731
+
+    def recompute(r):
+        """one row: the op's answer from its input alone; returns the input and the answer"""
+        inp, out = bytes.fromhex(r["input"][2:]), bytes.fromhex(r["output"][2:])
+        want = merkle_op(inp)
+        want = bytes(32) if want is None else want
+        if (r["status"], r["len"], out) != (0, len(want), want):
+            bad.append(f"merkle-op.json: {r['matrix']} {r['name']}: not op 13's answer")
+        k = (r["class"], inp[2])
+        done[k] = done.get(k, 0) + 1
+        return inp, out
+
+    for mx, m in enumerate(MERKLE_MATRICES):
+        h, z = hs[mx], zs[mx]
+        of = [r for r in rows if r["matrix"] == m]
+        # each APPEND sequence: consecutive indices, every node read the frontier its own answers left (the lazy
+        # rule, PQP-0007); the first row of a carried sequence supplies its start
+        for cls in ("append-seq", "append-carry", "append-terminal"):
+            seq, front, prev, leaves = [r for r in of if r["class"] == cls], {}, None, []
+            for n, r in enumerate(seq):
+                inp, out = recompute(r)
+                idx, nodes = idx_of(inp), dig(inp[96:])
+                leaves.append(dig(inp[32:96]))
+                bits = [i for i in range(32) if idx >> i & 1]
+                if prev is not None and idx != prev + 1:
+                    bad.append(f"merkle-op.json: {m} {r['name']}: not the next index")
+                if cls == "append-seq" and idx != n:
+                    bad.append(f"merkle-op.json: {m} {r['name']}: index {idx}, not {n}")
+                for k, i in enumerate(bits):
+                    got = nodes[8 * k : 8 * k + 8]
+                    if i in front:
+                        cmp(bad, f"merkle-op.json: {m} {r['name']} node {i}", got, front[i])
+                    elif cls == "append-seq" or n > 0:
+                        bad.append(f"merkle-op.json: {m} {r['name']}: node {i} was never written")
+                    elif cls == "append-terminal":
+                        cmp(bad, f"merkle-op.json: {m} {r['name']} node {i} (sparse tree)", got, z[i])
+                    front[i] = got
+                t = next((i for i in range(32) if not idx >> i & 1), None)
+                if t is not None:
+                    front[t] = dig(out[64:128])
+                prev = idx
+            if cls == "append-seq":
+                final = dig(out[:64])
+                cmp(bad, f"merkle-op.json: {m} the 1,000-leaf root", final, gph.tree_root(leaves, h, z))
+                tree = MerkleSparse(m, enumerate(leaves))
+            if cls == "append-terminal":
+                tl, troot = leaves, dig(out[:64])
+        # the PATH sample of the 1,000-leaf tree (PQP-0054): the ruled indices, the tree's siblings, its root
+        ps = [r for r in of if r["class"] == "path-sample"]
+        got = []
+        for r in ps:
+            inp, out = recompute(r)
+            i = idx_of(inp)
+            got.append(i)
+            cmp(bad, f"merkle-op.json: {m} {r['name']} siblings", dig(inp[96:]), sum(tree.sib(i), []))
+            cmp(bad, f"merkle-op.json: {m} {r['name']} leaf", dig(inp[32:96]), tree.leaves[i])
+            cmp(bad, f"merkle-op.json: {m} {r['name']} root", dig(out[-64:]), final)
+        cmp(bad, f"merkle-op.json: {m} the PATH sample", got, merkle_sample(bytes.fromhex(j["sample"]["seed"][2:])))
+        # PATH at 2^32 - 1 on the sparse tree of the last three indices
+        (pt,) = [r for r in of if r["class"] == "path-terminal"]
+        inp, out = recompute(pt)
+        sp = MerkleSparse(m, zip(range((1 << 32) - 3, 1 << 32), tl))
+        cmp(
+            bad,
+            f"merkle-op.json: {m} path-terminal",
+            (idx_of(inp), dig(inp[96:])),
+            ((1 << 32) - 1, sum(sp.sib((1 << 32) - 1), [])),
+        )
+        cmp(bad, f"merkle-op.json: {m} path-terminal root", dig(out[-64:]), troot)
+        # the other rows: the answer from the input alone; the bound rows' lanes (PQP-0054)
+        top = [h["Q"] - 1] * 8
+        for r in of:
+            if r["class"] in ("append-31", "bound", "control", "refusal"):
+                inp, _ = recompute(r)
+        bnd = {r["name"]: bytes.fromhex(r["input"][2:]) for r in of if r["class"] == "bound"}
+        cmp(bad, f"merkle-op.json: {m} bound-append", bnd.get("bound-append"), merkle_in(mx, 0, 1, top, [top]))
+        cmp(
+            bad,
+            f"merkle-op.json: {m} bound-path",
+            bnd.get("bound-path"),
+            merkle_in(mx, 1, 1, top, [top] + [[0] * 8] * 31),
+        )
+        # the scenarios (PQP-0007, PQP-0037): each call re-derived from the kind over the tree of its chosen leaves
+        for s in (x for x in j["scenarios"] if x["matrix"] == m):
+            name, nxt = s["name"], s["next"]
+            t = MerkleSparse(m, zip(s["leafIndex"], (dig(bytes.fromhex(x[2:])) for x in s["leafValue"])))
+            calls, k = [by[(m, c)] for c in s["calls"]], 0
+            leaf = lambda j_: t.leaves.get(j_, [0] * 8)  # noqa: E731
+
+            def step(inp):
+                nonlocal k
+                if k >= len(calls) or bytes.fromhex(calls[k]["input"][2:]) != inp:
+                    bad.append(f"merkle-op.json: {m} {name}: call {k} is not the one its kind derives")
+                    return bytes(2048)
+                _, out = recompute(calls[k])
+                k += 1
+                return out
+
+            if s["kind"] in ("stored-deposits", "stored-exclusion"):
+                if "repairH" in s or "append" in s:
+                    bad.append(f"merkle-op.json: {m} {name}: a stored-node scenario with a frontier repair or APPEND")
+                js = s.get("deposits") or s["exclude"]
+                lv = [dig(bytes.fromhex(x[2:])) for x in s["depositLeaves"]] if "deposits" in s else [[0] * 8] * len(js)
+                for j_, lf in zip(js, lv):
+                    step(merkle_in(mx, 1, j_, lf, t.sib(j_)))
+                    t.set(j_, lf)
+            elif s["kind"] == "frontier-exclusion":
+                for e, j_ in enumerate(s["exclude"]):
+                    sib = t.sib(j_)
+                    o1 = step(merkle_in(mx, 1, j_, leaf(j_), sib))
+                    cmp(bad, f"merkle-op.json: {m} {name}: the old root", dig(o1[-64:]), t.node(32, 0))
+                    o2 = step(merkle_in(mx, 1, j_, [0] * 8, sib))
+                    t.set(j_, [0] * 8)
+                    hh = (nxt ^ j_).bit_length() - 1
+                    node = [0] * 8 if hh == 0 else dig(o2[64 * (hh - 1) : 64 * hh]) if hh < 32 else None
+                    cmp(
+                        bad,
+                        f"merkle-op.json: {m} {name}: repair {e}",
+                        (s["repairH"][e], s["repairNode"][e]),
+                        (hh, "none" if node is None else "0x" + merkle_words(node).hex()),
+                    )
+                    if node is not None:
+                        cmp(bad, f"merkle-op.json: {m} {name}: the repaired entry", node, t.node(hh, j_ >> hh))
+                if nxt < 1 << 32:
+                    lf = dig(bytes.fromhex(s["append"][2:]))
+                    o = step(merkle_in(mx, 0, nxt, lf, [t.node(i, (nxt >> i) - 1) for i in range(32) if nxt >> i & 1]))
+                    t.set(nxt, lf)
+                    cmp(bad, f"merkle-op.json: {m} {name}: the APPEND's root", dig(o[:64]), t.node(32, 0))
+                elif s["append"] != "none":
+                    bad.append(f"merkle-op.json: {m} {name}: an APPEND at capacity")
+            else:
+                bad.append(f"merkle-op.json: {m} {name}: unknown kind {s['kind']}")
+            if k != len(calls):
+                bad.append(f"merkle-op.json: {m} {name}: {len(calls)} calls, {k} derived")
+            cmp(bad, f"merkle-op.json: {m} {name}: the root", s["root"], "0x" + merkle_words(t.node(32, 0)).hex())
+    for k in sorted(set(have) | set(done)):
+        if done.get(k, 0) != have.get(k, 0):
+            bad.append(f"merkle-op.json: recomputed {done.get(k, 0)} of {have.get(k, 0)} {k[0]} rows of mode {k[1]}")
+    return bad, done
+
+
+def gs_has_pool(name):
+    gs, _ = pool_mods()
+    return gs.has_pool(name)
+
+
 def main(argv):
     log = print
     if len(argv) >= 2 and argv[0] == "--c-keys":
         bad = check_c_keys(argv[1], log)
+    elif argv[:2] == ["--check", "--pool"] and len(argv) >= 3:
+        if argv[2] != SET:  # the module's constants are the set's (PQZ_SET): run again under it
+            env = dict(os.environ, PQZ_SET=argv[2])
+            os.execve(sys.executable, [sys.executable, "-I", os.path.abspath(__file__)] + argv, env)
+        d = argv[argv.index("--dir") + 1] if "--dir" in argv else os.path.join(_HERE, "..", "pqz-pool", SET)
+        log(f"     pool rows of {SET} in {os.path.basename(os.path.abspath(d))}")
+        bad = check_pool(SET, d, log)
     elif argv and argv[0] == "--check":
         bad = selftest(log)
         files = argv[1:] or sorted(glob.glob(os.path.join(VEC_DIR, "*.json")))

@@ -17,7 +17,7 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   Skipping a `d` inside a call that creates at least one stays. Zether and PQZ follow the same rule; for Zether one call normally creates the
   three. **The reserve is the release's:** the constant `PUBLIC_WRAP_GAS` of each kind 3 / 5 release, served by its
   view `publicWrapGas()` and read by the factory in the call, so the pool release and every later one change it with
-  no factory change. It is the measured gas of one public creation of that release (the op 6 and op 13 self-tests and the sink check
+  no factory change. It is the measured gas of one public creation of that release (the op 6 and op 15 self-tests and the sink check
   of PQP-0005 for PQZ, the verifier set's probes for Zether, the pool's first writes), on a stand-in that burns the
   schedule's prices, times 1.25 (a controller call; the owner's figure was 10 %); **regular plus state gas, measured with no EIP-8037 reservoir** (the state gas comes
   out of `gasleft()` for every gas limit at or under 2^24 and on a chain without EIP-8037, and the check cannot see a
@@ -101,9 +101,9 @@ its address, and only a new factory generation makes another. A surplus on a pub
 locked on, so anyone sweeps it to the `RescueVault`, and a rebasing underlying loses its yield there. The first caller
 picks when the underlying's `decimals()` and `symbol()` are read. **Gas:** measured before the pool, one creation is
 about 0.5–0.75 M regular and 3.3 M state gas; on a chain each PQZ creation also pays the op 6 self-test (2,012,000,
-2,567,000 or 3,337,000 by schedule) and, with the pool, op 13 (not priced yet: the pool release pins it), so three PQZ
+2,567,000 or 3,337,000 by schedule) and, with the pool, op 15 (not priced yet: the pool release pins it), so three PQZ
 creations are not shown to fit EIP-7825's 2^24 in one transaction (7.4–11.3 M with op 6 alone; 13.4 / 16.7 / 21.4 M if
-op 13 costs the same). A reserve set too low for a chain makes a call revert and create nothing; it never leaves a
+op 15 costs the same). A reserve set too low for a chain makes a call revert and create nothing; it never leaves a
 wrap half-made.
 **Source.** Owner rulings. 2026-12-02 (on `research/2026-12-02-public-default-wrap.md`): placement (A), an `OpenFactory`
 entry, its size lever the owner's call with measured sizes; the remainder pulls only the multiple; no public PQZ wrap on
@@ -117,7 +117,7 @@ the size lever approved, as a move into `OpenFactoryLib`, and after the two cand
 (a) the creation engine with a struct storage pointer and (b) the three view-only checks, with the build's obligations
 above; the case of a chain that gains the PQZ precompile later, as in the rule; the latest release only, with the notice rule above (first release at once, a newer one 7 days after publication, for
 `createPublicWraps` only); the refusal of a public wrap without a pool approved. 2026-12-04, on the one question of
-that day's spec review (three PQZ creations may not fit 2^24 once op 13 is priced): `createPublicWraps` creates as many of
+that day's spec review (three PQZ creations may not fit 2^24 once op 15 is priced): `createPublicWraps` creates as many of
 the missing wraps as the remaining gas allows, in the order `d` = 0, 2, 6; before each creation it checks `gasleft()`
 against a fixed per-kind reserve, a named constant, and if short it stops and returns the three addresses with zero for
 the uncreated ones; it never reverts for lack of gas between creations; Zether and PQZ follow the same rule, and for

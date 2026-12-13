@@ -488,12 +488,18 @@ form (`R_TX0` 42,431, `R_BURN` 41,904 / 41,915, `R_REG` 28,093, `R_DS` / `R_DR` 
 packing; accepted **on the wire** (calldata, the
 statement, the precompile input, the proofs): the Solidity `Add` works on aligned 64-bit lanes, and bytes 0–1 of each
 word are zero (cheap calldata tokens: ≈ 25.2 tokens per coefficient against 32 for random bytes). Boring wins.
+**The pool's exception** (SPECIFIED, not built; owner 2026-12-07, [ARCH-POS-0031](../decisions/ARCH-POS-0031.md)): the
+output ciphertext fields `u`, `vRecipient` and `vAuditor` of the PQZ pool's ops 10 and 11, the hidden ragequit of op
+12 and op 14's link travel in calldata in the stored form below, are stored as received after validation, and the
+token expands their coefficients into the `be8` statement ([PQP-0027](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027)); op 14's `ctx` hashes the packed link.
+Every other calldata field, ops 1 to 7 included, keeps `be8`.
 
 <a id="stored-form"></a>**Stored form P46 (owner 2026-10-21; built in plan 5h Task 8d part 2).** What a token **stores** — the
 op blobs (SSTORE2) and a materialised `acc` — holds every coefficient in `PACK_BITS = ⌈log2 q⌉` bits: one 64-bit-lane word
 of four coefficients `c0 ‖ c1 ‖ c2 ‖ c3` becomes `PACK_BITS / 2` bytes, so the stored stream is the coefficients'
 `PACK_BITS`-bit fields concatenated big-endian, coefficient 0 first, byte-aligned, with `u` and each `v` packed apart
-(their coefficient counts are multiples of 4). The token packs `out` into the blob and expands what it reads (`T`, the
+(their coefficient counts are multiples of 4). The token packs `out` into the blob (the pool's specified output fields
+arrive packed and are stored as received: the exception above) and expands what it reads (`T`, the
 statement, the views `pqzAcc` / `pqzPendingCt`, disclosure), so the statement, `pqz-stmt`, the precompile and the
 proofs are unchanged. State gas is paid per stored byte (EIP-8037), hence the format (research note `docs/research/pqz-pack.md`, decisions [CTR-PQZ-0007](#CTR-PQZ-0007)).
 Sizes per parameter set (the contracts' set is the generated `PqzSet.sol`, [§8.1](#serialization)):
@@ -2007,6 +2013,15 @@ at the v3 roll-out. Retired, never deployed: PQZL `…/v1` (2026-10-13) and the 
 input = u8(op) ‖ be4(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)     (be4: 4 bytes, a 5-byte frame head)
 ```
 
+Op 13, the pool's Merkle hash (BUILT: `pqz-core/ffi/src/merkle.rs`, test `pqz-core/ffi/tests/pool_merkle.rs`;
+UNAUDITED), is not framed so: after item 1, an input whose byte 0 is 13 goes
+to its own price selection and decoder ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)), which
+also gives its result lengths and how the library reports them. The pool's other ops are framed but leave this list
+after item 2: the pool self-test, op 15, answers exactly `0f 00000000` with its own word
+([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)), and the pool proof ops 8–12 and 14
+go to the pool decoder and verifier ([PQP-0050](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0050)).
+Items 2–7 and the output below are the ordinary framed ops' (1–7).
+
 1. `len(input) > MAX_INPUT` ⇒ revert (the only revert; `pqz-ffi` status 1, nothing parsed). `MAX_INPUT` is the
    parameter set's (`set.toml` `max_input`, exported by the library as `pqz_max_input()`, which the node reads; plan 5h
    Task 8d): 524,288 B at every set (owner 2026-10-25 with the R0 review fix: `n2048-kmax1024` was 393,216 B).
@@ -2017,7 +2032,7 @@ input = u8(op) ‖ be4(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)    
    `pqz-core/params/sets/README.md`).
 2. `len(input) < 5`, or `L > len(input) − 5` ⇒ `0`.
 3. `op = 6`: the input must be exactly `06 00000000` (self-test, below); `op = 6` with any statement or proof byte ⇒ `0`.
-4. `op ∉ {1, …, 5, 7}` ⇒ `0`; op 7 (`R_TXM`) only for a built `(id, M, auditorOn)` ([CTR-PQZ-0026](#CTR-PQZ-0026)).
+4. `op ∉ {1, …, 5, 7}` and not a pool op (above) ⇒ `0`; op 7 (`R_TXM`) only for a built `(id, M, auditorOn)` ([CTR-PQZ-0026](#CTR-PQZ-0026)).
 5. The statement must decode under the rules below: its `opTag` one of the op's, its `proofSystemId` one of the set's
    three that serves the form (above), its length the form's, then the canonical rules of the form; else `0`.
 6. `1 ≤ len(proof) ≤ MAX_PROOF(id)`, else `0`.
@@ -2106,7 +2121,8 @@ specialised verifiers only hash that byte ([CTR-PQZ-0038](#CTR-PQZ-0038) "The ex
 - `pk`, `u`: 16,384 B = 32 polynomials × 64 coefficients × `be8`, polynomial 0 and coefficient 0 first, each `< q`;
   `v`: 128 B = coefficients 0..15 as `be8`, each `< q`.
 - Ciphertext `ct = u ‖ v`, 16,512 B (also `acc`, the inline credits and `T = u_T ‖ v_T`); `ctHash = keccak256(ct)`.
-- **Stored form** (contract state only, [P46](#stored-form)): every coefficient in `PACK_BITS = ⌈log2 q⌉` bits,
+- **Stored form** (contract state, and the calldata of the pool's specified output fields of ops 10, 11, the hidden
+  ragequit of 12 and 14, [PQP-0027](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027); [P46](#stored-form)): every coefficient in `PACK_BITS = ⌈log2 q⌉` bits,
   concatenated big-endian, coefficient 0 first; a 64-bit-lane word (4 coefficients) → `PACK_BITS / 2` bytes. The op
   blob is `R ‖ v_f` with `u` / `v` so packed (`toUA` and the salt as they are); the hint is the materialised `acc`'s
   packed stream and `accHash` its keccak; `transferCiphertextHash` = `keccak256` of the packed `R`; `PqzSet.ZERO_HASH`
@@ -2312,7 +2328,12 @@ Address `0x000000000000000000000000000000005caa0f01` ([CTR-PQZ-0010](#CTR-PQZ-00
 Input `u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ proof`; output 32 bytes, `…01` valid, `…00` otherwise; never reverts on
 cryptographic failure; reverts (consumes all gas) only on input `> MAX_INPUT` bytes, the set's limit `pqz_max_input()`:
 524,288 at every set since the R0 review fix (`n2048-kmax1024` was 393,216; [serialization v1](#serialization) item 1;
-plan 5h Task 8d: the node reads the library's limit).
+plan 5h Task 8d: the node reads the library's limit). The cap applies to every op. Op 13, the pool's Merkle hash
+(BUILT in the library and the plugin: `pqz-core/ffi/src/merkle.rs`, `Nethermind.Pqz/PqzPrecompile.cs`; tests
+`pqz-core/ffi/tests/pool_merkle.rs` and the `MerkleHash_*` tests of `Nethermind.Pqz.Test/PqzPrecompileTests.cs`;
+UNAUDITED), is not framed so and takes no statement and no proof: after the cap its decoder and lengths
+are [PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)'s (a `PATH` input of 2,144 B; a 32-byte
+result for a refusal within the cap, 64 or 128 B for a successful `APPEND`, 2,048 B for a successful `PATH`).
 
 | op | Name | `stmt` |
 |---|---|---|
@@ -2323,7 +2344,8 @@ plan 5h Task 8d: the node reads the library's limit).
 | 5 | `OP_DISCLOSE_RECEIVER` | [disclosure](#disclosure) (also auditor: `opTag` differs) |
 | 6 | `OP_SELFTEST` | empty: the whole input is exactly `u8(6) ‖ be4(0)`, anything else ⇒ `0` at the same price; computed at the first call in a process and cached for the process's life (same binary ⇒ same output, so caching keeps determinism and turns repeated calls into a lookup); the first call recomputes the fixed KATs (matrix digest, keygen, enc/dec, one PQZH FFT round trip) **and** verifies two pairs of compiled-in `R_REG` vectors, one valid and one invalid per `proofSystemId` (PQZL, PQZH); returns `keccak256(kat_digest ‖ u8(pqzl_valid) ‖ u8(pqzl_invalid) ‖ u8(pqzh_valid) ‖ u8(pqzh_invalid))` (P6e D13, `pqz-core/ffi/src/selftest.rs`) |
 
-For **every** op except 6 the precompile checks, before any cryptography, that `stmt` starts with an `opTag` that
+For **every proof-verification op** (every op except the self-tests, 6 here and the pool's 15, whose input and result
+rules are their own, and op 13 above) the precompile checks, before any cryptography, that `stmt` starts with an `opTag` that
 belongs to `op` and a `proofSystemId` it implements, that the total length is one of the op's fixed lengths, every
 canonical rule of [serialization v1](#serialization), and `1 ≤ len(proof) ≤ MAX_PROOF(id)` (98,304 B PQZL; the set's
 `MAX_PROOF_PQZH`, 327,680 B at the three PQZH sets, none at `n2816-kmax65536`); anything else returns `0`. It then dispatches on the `proofSystemId`. `pqz-core` does not repeat these checks: it reads only the
@@ -2357,6 +2379,26 @@ verifier for the SCaaS testnet (`MldsaVerifier`, an `IUAKindVerifier`) calls it;
 argument checked by self-test, so a later standard precompile means a new verifier in a new registry generation.
 Elsewhere the UA PQ kinds use a pure-Solidity verifier ([CTR-UA-0023](accounts.md#CTR-UA-0023)). Gas:
 [CTR-PQZ-0011](#CTR-PQZ-0011).
+
+<a id="fndsa-precompiles"></a>
+**Falcon: `FNDSA512` and `FNDSA1024`** (plugin BUILT, UNAUDITED; [Falcon precompile spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) FP-2 to FP-5, owner rulings
+[ARCH-POS-0044](../decisions/ARCH-POS-0044.md)). `FNDSA512` at `0x000000000000000000000000000000005caa0015` and
+`FNDSA1024` at `0x000000000000000000000000000000005caa0016`, each active only under a schedule that carries its key
+(`fndsa512Gas`, `fndsa1024Gas`). Input `pk ‖ sig ‖ msg`, split at 897 and 666 B (`fndsa512`) or 1,793 and 1,280 B
+(`fndsa1024`): the headered key and the round-3 padded signature of [CTR-UA-0040](accounts.md#CTR-UA-0040), with a
+message of any length. Output always 32 bytes: the word 1 iff the signature verifies, else 0 (a short input is 0); it
+never reverts. This is round-3 Falcon as `FnDsa.sol` verifies it, not FIPS 206 and not EIP-8052's two-call form. The
+verdict is computed in the pinned native library (`pqz_fndsa_verify` in `pqz-core/ffi/src/fndsa.rs`, over the vendored
+falcon-rs); the precompile is a thin C# shell (`Nethermind.Pqz/FnDsaPrecompile.cs`). The export's fault status, an
+illegal status or an exception in the shell is `PQZ-NODE-FAULT`, never a word ([CTR-PQZ-0010](#CTR-PQZ-0010),
+"Termination is bounded"). At start-up, after the library pin check, the plugin runs compiled-in known answers
+through the export (`FnDsaKat.cs`; `PQZ-REFUSE` on a mismatch) and logs `fndsa_kat` in `PQZ-START`. The rows are
+`smartcontracts/vectors/fndsa/verify.json`. Tests: `pqz-core/ffi/tests/fndsa.rs`, `fndsa_vectors.rs`;
+`Nethermind.Pqz.Test/FnDsaTests.cs`, `ScheduleRulesTests.cs`. Gas: [CTR-PQZ-0011](#CTR-PQZ-0011).
+**SPECIFIED, not built:** the contract and deploy side (FP-6, FP-9, FP-11, FP-16; `FndsaVerifier` on a precompile,
+`DeployBase`'s one decider, the flag `FNDSA_PRECOMPILE`), so no deployed verifier calls these addresses yet and both
+Falcon kinds stay on the Solidity path ([CTR-UA-0023](accounts.md#CTR-UA-0023)); the caps on the precompile path (kept
+at the Solidity caps until measured) and the published gas rows.
 
 ### 9.3 Gas model
 
@@ -2475,7 +2517,14 @@ median of valid KATs; `t_ecMul` = median of `0x07` (priced 6,000) on the same ho
 to work the chain already meters. With `t_ecMul ≈ 50 µs` (to be measured) that is ≈ 0.12 M gas per ms. Inputs rejected
 by the decoder or the prefix check cost the same formula (gas never depends on validity). **The rows are the
 allowlist:** `G_op` is per `(op, proofSystemId, stmtLen)` row of the active schedule; an input with no row (short,
-unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6). `OP_SELFTEST`
+unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 13's four
+fixed prices (BUILT; calibrated 2026-12-13 at `n2304-kmax4096`: `poolAppendMdsGas` 78,000, `poolAppendP2Gas` 90,000,
+`poolPathMdsGas` 71,000, `poolPathP2Gas` 87,000, in schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`) are no such rows
+([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The pool self-test, op 15, is not a row either
+([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)): under a complete pool schedule an
+input within the cap whose byte 0 is 15 costs the fixed `poolSelftestGas`, exactly `0f 00000000` answering the cached
+digest and any other op 15 input the zero word at that price; under a schedule without the pool it is a miss, the
+zero word at `MinGas + 3` for its five bytes. `OP_SELFTEST`
 has a **fixed** price `G_6` = `selftestGas` (no length term) = the smallest row's gas, not the cold price: the plugin
 computes the self-test at node start-up, so every call in a block is a cache hit; the cold time is measured and recorded
 (P6f D6, amended from "cold p99": priced cold it would be 39.0 M gas, above EIP-7825's per-transaction cap).
@@ -2484,7 +2533,15 @@ so CPU spam through the RPC is bounded by the follower's rate limits, for every 
 `MLDSA65`: `max(EIP-8355 BASE, calibrated) + 6·⌈max(0, L − PK − SIG) / 32⌉`. `MLDSA87` (CTR-UA-0039): the same form, base 13,500,
 `pk` 2,592 B, `sig` 4,627 B; `mldsa87Gas` optional per schedule (a schedule without it leaves the address inactive), its value
 **135,000**, calibrated 2026-11-15 (`MlDsa.Calibrated87Gas`, `add-schedule.py --mldsa87`; was the provisional ≈ 102,000); the start-up known-answer set
-covers the three levels.
+covers the three levels. Since the run of 2026-12-13 the three bases are 111,712 / 151,712 / 203,712
+([calibration-raise](../decisions/CTR-PQZ-0011.md#calibration-raise)), in the genesis schedule of
+`pqz-core/nethermind/chain/engine-pqz.json`. `FNDSA512` / `FNDSA1024` ([§9.2](#fndsa-precompiles)): `fndsa<n>Gas +
+64·⌈max(0, L − PK − SIG) / 32⌉`, the 64 a constant of the precompile and not a schedule key; each key optional per
+schedule and positive; calibrated 2026-12-13 at **18,000** and **21,904** (`pq_price.py` over the run's passes,
+`pqz-core/nethermind/runs/2026-12-13-t30-pq-prices.json`), first active in schedule 1 of that file. **Keep and no
+rise** for the five PQ verify keys (BUILT: `PqzChainSpecEngineParameters.cs`, `chain/add-schedule.py`; tests
+`ScheduleRulesTests.cs`): a later schedule of a chain never drops an optional key an earlier one carries
+(`PQ_KEY_DROPPED`) and never raises a price (`PQ_PRICE_RAISED`); a higher calibrated figure enters at a genesis.
 
 **Measured (P6f Task 6, 2026-10-15, one run, owner):** inside the built image on the chain host (AMD Ryzen 5 7235HS,
 `--cpus 4`, `pqz1` library `12495e8b…7d87`), through `PqzPrecompile.Run` (the P/Invoke hop included); 1,000 calls per

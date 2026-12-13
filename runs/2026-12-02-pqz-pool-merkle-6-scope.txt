@@ -1,0 +1,6 @@
+# pqz-pool Merkle hash plan Task 6: scope check of the regenerated pool rows against 72bd09a00 (git show), per set:
+# stmts / forced / cheat / negatives rows keyed by name; ops 8-12 rows must be equal, op 14 statements may move in bytes [160, 192) (ctx) only
+n2048-kmax1024 stmts: ops 8-12 rows equal 60, op 14 rows 2 (statement moved in [160, 192) only: 2, equal 0); forced: ops 8-12 rows equal 4, op 14 rows 0 (statement moved in [160, 192) only: 0, equal 0); negatives: ops 8-12 rows equal 220, op 14 rows 36 (statement moved in [160, 192) only: n/a, equal 0)
+n2304-kmax4096 stmts: ops 8-12 rows equal 60, op 14 rows 2 (statement moved in [160, 192) only: 2, equal 0); forced: ops 8-12 rows equal 4, op 14 rows 0 (statement moved in [160, 192) only: 0, equal 0); cheat: ops 8-12 rows equal 75, op 14 rows 4 (statement moved in [160, 192) only: 0, equal 4); negatives: ops 8-12 rows equal 648, op 14 rows 36 (statement moved in [160, 192) only: n/a, equal 0)
+n2560-kmax16384 stmts: ops 8-12 rows equal 60, op 14 rows 2 (statement moved in [160, 192) only: 2, equal 0); forced: ops 8-12 rows equal 4, op 14 rows 0 (statement moved in [160, 192) only: 0, equal 0); negatives: ops 8-12 rows equal 220, op 14 rows 36 (statement moved in [160, 192) only: n/a, equal 0)
+scope check: ok

@@ -8,6 +8,9 @@ fn main() {
         .and_then(|a| a.parse().ok())
         .unwrap_or(20);
     for (name, id) in [("pqzl", PQZL_ID), ("pqzh", PQZH_ID)] {
+        if id == PQZH_ID && !PQZH {
+            continue; // a set without PQZH (n2816-kmax65536): no PQZH prover in the build
+        }
         for c in fixture::cases(&id).unwrap() {
             for i in 0..n {
                 let mut rnd = [0x7fu8; 32];

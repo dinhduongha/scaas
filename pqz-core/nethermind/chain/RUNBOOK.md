@@ -20,6 +20,7 @@ owner, or the controller session the owner has allowed to back up, reset and dep
 | [Zether on the SCaaS testnet](#zether-on-the-scaas-testnet-executed-2026-10-31) — the whole contract stack again with a new CREATE2 salt and `DEPLOY_ZETHER=1` beside the phase C set (no reset), the Zether e2e, Blockscout verification | 2026-10-31 | `smartcontracts/evm/runs/2026-10-31-zether-testnet-*-7622.txt` |
 | [Code size 128 KiB: reset 1](#code-size-128-kib-on-the-scaas-testnet-reset-1-executed-2026-11-04) — reset onto image `2.2.0-pqz7`: `maxCodeSize` `0x20000`, EIP-7954 left out (CTR-GOV-0019), `MLDSA87` with PROVISIONAL `mldsa87Gas` (CTR-UA-0039); genesis unchanged; every kind deployed, PQZ / Zether e2e, governance smoke, Blockscout reset and verified | 2026-11-04 | `../runs/2026-11-04-testnet-reset1.txt`, `smartcontracts/evm/runs/2026-11-04-testnet-reset1-7622.txt` |
 | [Chain id 22779](#chain-id-22779-at-the-reset-before-the-pre-freeze-tag-prepared-2026-11-26) — the next reset moves the SCaaS testnet to chain id 22779 with a new genesis (`scaas-testnet/genesis.json`, hash computed); **prepared, not executed** | 2026-11-26 | `runs/2026-11-26-chain-id-22779-summary.txt` |
+| [The schedule rules and the calibrated ML-DSA prices at genesis](#the-schedule-rules-and-the-calibrated-ml-dsa-prices-at-genesis-fndsa-precompile-fp-4-merkle-hash-plan-task-9b) — the plugin refuses a dropped key, a raised price or a reserved allocation; the next reset carries 59,000 / 100,000 / 135,000 from genesis; the live testnet keeps its image | prepared 2026-12-09 | — |
 
 The commands below are the ones that were executed. Steps marked *live only* ran on the SCaaS testnet itself; everything else
 ran on the copy. Plan: [P6f](../../../docs/superpowers/plans/2026-10-14-p6f-precompiles.md) Tasks 7, 8, 10; spec:
@@ -896,6 +897,35 @@ After it: `eth_chainId` = `0x58fb`, block 0's hash = `0x4fae5254…1ab2` on ever
 deploy sets (`CHAIN_UID=0xe3faa0cd…2e19`, the derived word), `chain-uids.json`'s `sources` from the RPC and the node's
 `chain_uid` (the derived word). A genesis whose hash differs (the RescueVault code or an alloc changed before the reset) is
 recomputed with `genesis-hash.py`, which prints both values, and the pins move with it.
+
+## The schedule rules and the calibrated ML-DSA prices at genesis (fndsa-precompile FP-4; Merkle hash plan Task 9b)
+
+**What the plugin refuses at start-up** (from Task 9b on; `PQZ-REFUSE`, exit 120), over the whole schedule list whatever
+the head: a later schedule without an optional key an earlier one carries (`PQ_KEY_DROPPED <key> <timestamp>`, for
+`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`), a later price above the earlier one (`PQ_PRICE_RAISED <key> <timestamp> <old>
+<new>`, for those three and `mldsa44Gas`, `mldsa65Gas`), and a genesis allocation at a PQ precompile address
+(`PQ_ALLOC_RESERVED <address>`, `0x…5caa0f01` and `0x…5caa0012` to `0x…5caa0016`). `patch-chainspec.py` and
+`add-schedule.py` refuse to write any of them.
+
+**The live testnet keeps its image.** Its chainspec ([`scaas-testnet/genesis.json`](scaas-testnet/genesis.json), reset 5's
+schedules) raises `mldsa44Gas` 49,000 → 59,000 and `mldsa65Gas` 68,000 → 100,000 at schedule 1 (`0x6afa7f2a`): this plugin
+refuses it (`PQ_PRICE_RAISED mldsa44Gas 0x6afa7f2a 49000 59000`). Its image is deployed only with a testnet reset the owner
+approves, whose genesis schedule carries the calibrated ML-DSA prices from the start.
+
+**At that reset** (the reset-5 procedure and the chain-id differences above, with these): the genesis schedule is
+`chain/engine-pqz.json`, whose `0x0` schedule (and each `engine-pqz-provisional-<set>.json`'s) carries `mldsa44Gas`
+59,000, `mldsa65Gas` 100,000 and `mldsa87Gas` 135,000 (the calibrated figures of 2026-11-15); reset 5's second line,
+`add-schedule.py … --mldsa`, is gone (it would raise nothing now, and a schedule that raises a price is refused).
+
+```sh
+python3 -I chain/check-provisional-ids.py                                  # ids and optional keys of every provisional file
+python3 -I chain/patch-chainspec.py <genesis> chain/engine-pqz.json 0 <out> --testnet-reset
+#    a throwaway node (the image, <out>, mining off, no ports): PQZ-START with fndsa_kat=<FnDsaKat.ExpectedHash>, then remove it
+```
+
+The Falcon keys enter only after the owner's calibration (FP-10), as a first activation after genesis (the Merkle plan's
+Task 13): `add-schedule.py <chainspec> <calib-engine-pqz.json> <T> <out> --fndsa512 <prices.json> --fndsa1024 <prices.json>`,
+the figures from the price table (`fndsa512`, `fndsa1024`: one positive integer each), never a literal.
 
 ## SCaaS testnet node layout and access (owner 2026-10-31)
 

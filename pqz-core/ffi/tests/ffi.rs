@@ -3,6 +3,7 @@
 //! ABI's argument handling, the 1 MiB caller stack. Abort-freedom and the arena checks run in a fresh verify-only
 //! process: `tests/verify_only.rs`.
 mod common;
+mod pool_common;
 
 use std::sync::OnceLock;
 
@@ -216,19 +217,91 @@ fn c_abi_arguments() {
         assert_eq!(out, [0xEE; 32], "nothing written");
         assert_eq!(pqz_precompile(std::ptr::null(), 0, p, 32), PQZ_FFI_OK);
         assert_eq!(out, INVALID);
+        // over the cap: a 64-byte sentinel buffer given with its real length; the zero word, the rest untouched
         let big = vec![1u8; MAX_INPUT + 1];
-        out = [0xEE; 32];
+        let mut o64 = [0xEEu8; 64];
         assert_eq!(
-            pqz_precompile(big.as_ptr(), big.len(), out.as_mut_ptr(), 64),
+            pqz_precompile(big.as_ptr(), big.len(), o64.as_mut_ptr(), o64.len()),
             PQZ_FFI_REVERT
         );
-        assert_eq!(out, INVALID);
+        assert_eq!(o64[..32], INVALID);
+        assert_eq!(o64[32..], [0xEE; 32]);
         assert_eq!(
             pqz_precompile([6u8, 0, 0, 0, 0].as_ptr(), 5, out.as_mut_ptr(), 32),
             PQZ_FFI_OK
         );
         assert_eq!(out, selftest::report().unwrap().hash);
     }
+}
+
+/// The Merkle hash plan, Task 3 (PQP-0054 "The native boundary"): the counted entry `pqz_precompile_bytes` answers
+/// every word op as the 32-byte `pqz_precompile` does and as after Task 0: every honest input `…01`; every decoder
+/// negative and framing row `…00`; op 6 the self-test hash; op 15 the pool digest (the zero word at a set without a
+/// pool); at a pool set every stored positive `…01` and every negatives.json row `…00`; each status 0 with count 32
+/// and nothing past the word.
+#[test]
+fn word_ops_unchanged() {
+    let both = |inp: &[u8], want: Word, what: &str| {
+        let mut out = [0xEEu8; 64];
+        let mut n = usize::MAX;
+        let rc = unsafe {
+            pqz_precompile_bytes(inp.as_ptr(), inp.len(), out.as_mut_ptr(), out.len(), &mut n)
+        };
+        assert_eq!((rc, n), (PQZ_FFI_OK, 32), "{what}");
+        assert_eq!(out[..32], want, "{what}");
+        assert_eq!(out[32..], [0xEE; 32], "{what}: past the word");
+        assert_eq!(call(inp), (PQZ_FFI_OK, want), "{what}: the 32-byte entry");
+    };
+    let mut k = 0;
+    for h in honest() {
+        both(&h.input(), VALID, &h.name());
+        for (name, input, _) in negatives(h) {
+            both(&input, INVALID, &format!("{} {name}", h.name()));
+            k += 1;
+        }
+        k += 1;
+    }
+    for (name, input) in framing(honest()) {
+        both(&input, INVALID, name);
+        k += 1;
+    }
+    both(&[6, 0, 0, 0, 0], selftest::report().unwrap().hash, "op 6");
+    both(&[15, 0, 0, 0, 0], selftest::pool_digest().unwrap(), "op 15");
+    k += 2;
+    if stmt::pool::HAS_POOL {
+        use pool_common::{
+            apply_edits, field, input, num, rows, stmt_rows_of, stored_proof_of, unhex,
+        };
+        let key = |r: &str| {
+            format!(
+                "{} {} {}",
+                field(r, "relation"),
+                field(r, "flags"),
+                field(r, "matrix")
+            )
+        };
+        let mut pos = Vec::new();
+        for r in stmt_rows_of(stmt::SET) {
+            let Some(pf) = stored_proof_of(stmt::SET, &r) else {
+                continue;
+            };
+            let (op, st) = (num(&r, "op") as u8, unhex(field(&r, "stmt")));
+            both(&input(op, &st, &pf), VALID, &key(&r));
+            pos.push((key(&r), op, st, pf));
+        }
+        let ns = rows(stmt::SET, "negatives.json", "\"edits\":");
+        for r in &ns {
+            let (_, op0, st0, pf0) = pos.iter().find(|p| p.0 == key(r)).expect("its positive");
+            let (mut op, mut st, mut pf) = (*op0, st0.clone(), pf0.clone());
+            apply_edits(r, &mut op, &mut st, &mut pf);
+            both(&input(op, &st, &pf), INVALID, field(r, "name"));
+        }
+        assert!(pos.len() >= 14 && ns.len() >= 16 * pos.len());
+        k += pos.len() + ns.len();
+    }
+    eprintln!(
+        "word ops through the counted entry: {k} inputs, each status 0, count 32, the same word"
+    );
 }
 
 /// pqz_kat.py --check prints "A digest keccak256(A bytes) = f176b313…" (Python, independent of the C core); the v3 set
@@ -288,7 +361,8 @@ fn one_mib_stack() {
 fn digest_lines() {
     let s = fixture::digest_lines(&PQZL_ID, true)
         + &fixture::digest_lines(&PQZH_ID, true)
-        + &fixture::selftest_line();
+        + &fixture::selftest_line()
+        + &fixture::pool_rows_line();
     // 8 forms + the op 7 shapes with M <= 4, each id; PQZL without the shapes above WASM_PQZL_MAX_LEGS (the C backend's
     // wasm32 refusal, printed natively as `Statement(Legs)`: fixture::digest_lines)
     let shapes = |id: &Word| {
@@ -309,6 +383,60 @@ fn digest_lines() {
     }
 }
 
+/// pqz-pool L1 Task 24 (PQP-0051): `pqz_pool_rows` writes this set's pool length table, one 37-byte row `u8(op) ‖ id ‖
+/// be32(stmtLen)` per `pool::rows()` entry in its order, and returns the bytes written; a `cap` too small (or a null
+/// `out`) writes nothing and returns `-needed`; a set without a pool has no row (0)
+#[test]
+fn pool_rows_c_abi() {
+    let rows = pqz_ffi::pool::rows();
+    let want: Vec<u8> = rows
+        .iter()
+        .flat_map(|r| {
+            let mut b = vec![r.op];
+            b.extend(r.id);
+            b.extend((r.stmt_len as u32).to_be_bytes());
+            b
+        })
+        .collect();
+    assert_eq!(want.len(), 37 * rows.len());
+    let n = want.len() as isize;
+    // SAFETY: a null `out` with cap 0, then buffers of the stated capacity
+    unsafe {
+        assert_eq!(pqz_ffi::pqz_pool_rows(std::ptr::null_mut(), 0), -n);
+        let mut buf = vec![0xeeu8; want.len() + 1];
+        assert_eq!(pqz_ffi::pqz_pool_rows(buf.as_mut_ptr(), buf.len()), n);
+        assert_eq!(&buf[..want.len()], &want[..]);
+        assert_eq!(buf[want.len()], 0xee, "nothing past the rows");
+        if n > 0 {
+            let mut short = vec![0xeeu8; want.len() - 1];
+            assert_eq!(pqz_ffi::pqz_pool_rows(short.as_mut_ptr(), short.len()), -n);
+            assert!(
+                short.iter().all(|&b| b == 0xee),
+                "a short buffer is not written"
+            );
+        }
+    }
+    if pqz_stmt::pool::HAS_POOL {
+        use pqz_stmt::pool::{stmt_len, OP_TAGS, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+        let mut keys: Vec<(u8, usize)> = OP_TAGS
+            .iter()
+            .map(|&(n, f)| (n.op(), stmt_len(n, f)))
+            .collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(
+            rows.len(),
+            2 * keys.len(),
+            "each (op, stmtLen) under each pool id"
+        );
+        assert!(rows
+            .iter()
+            .all(|r| r.id == PQZH_POOL_ID_MDS || r.id == PQZH_POOL_ID_P2));
+    } else {
+        assert_eq!(n, 0);
+    }
+}
+
 /// pqz_ffi.h's constants are the crate's; the input limit is the library's `pqz_max_input()` = the set's MAX_INPUT (plan
 /// 5h Task 8d: the node reads it, the header has no literal)
 #[test]
@@ -326,14 +454,41 @@ fn header_matches() {
     assert_eq!(def("PQZ_FFI_BAD_ARGS"), PQZ_FFI_BAD_ARGS as i64);
     assert_eq!(def("PQZ_FFI_INTERNAL"), PQZ_FFI_INTERNAL as i64);
     assert_eq!(def("PQZ_FFI_NODE_FAULT"), PQZ_FFI_NODE_FAULT as i64);
+    assert_eq!(def("PQZ_FFI_CAPACITY"), PQZ_FFI_CAPACITY as i64);
     assert!(!h.contains("#define PQZ_FFI_MAX_INPUT"));
     assert!(h.contains("size_t pqz_max_input (void);"));
+    assert!(h.contains("ptrdiff_t pqz_pool_rows (uint8_t *out, size_t cap);"));
     assert_eq!(pqz_ffi::pqz_max_input(), MAX_INPUT);
     assert_eq!(MAX_INPUT, 524_288); // every set since the R0 review fix (owner 2026-10-25; n2048-kmax1024 was 393,216)
     assert_eq!(def("PQZ_FFI_OUT_BYTES"), 32);
     assert!(h.contains(
         "int pqz_precompile (const uint8_t *input, size_t len, uint8_t *out, size_t out_len);"
     ));
+    assert!(h.contains(
+        "int pqz_precompile_bytes (const uint8_t *input, size_t len, uint8_t *out, size_t cap, size_t *written);"
+    ));
+    // the Falcon verify export (fndsa-precompile FP-3; controller call 8): its three statuses and its prototype
+    assert_eq!(
+        def("PQZ_FNDSA_VERDICT_0"),
+        pqz_ffi::fndsa::PQZ_FNDSA_VERDICT_0 as i64
+    );
+    assert_eq!(
+        def("PQZ_FNDSA_VERDICT_1"),
+        pqz_ffi::fndsa::PQZ_FNDSA_VERDICT_1 as i64
+    );
+    assert_eq!(
+        def("PQZ_FNDSA_FAULT"),
+        pqz_ffi::fndsa::PQZ_FNDSA_FAULT as i64
+    );
+    assert_eq!(
+        (
+            def("PQZ_FNDSA_VERDICT_0"),
+            def("PQZ_FNDSA_VERDICT_1"),
+            def("PQZ_FNDSA_FAULT")
+        ),
+        (0, 1, 2)
+    );
+    assert!(h.contains("int pqz_fndsa_verify (uint32_t logn, const uint8_t *input, size_t len);"));
     // review R4-C7: the decoder's MAX_PROOF_PQZL = the backends' buffers = the C core's PQZ_MAX_PROOF (the Rust core's
     // ::pqzl::MAX_PROOF is const-asserted in src/pqzl/rust.rs)
     let c = include_str!("../../pqzl/src/pqz.h");
@@ -380,5 +535,398 @@ fn enc_multi_refuses_equal_keys() {
         (legs(&cross), Some(a), "leg = leg in another group"),
     ] {
         assert!(pqzl::enc_multi(f, d, &ls, aud, &se).is_none(), "{what}");
+    }
+}
+
+// ---------------------------------------------------------------- op 15: the pool self-test (pqz-pool L0 Task 21)
+// PQP-0051: pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
+// u8(p2_valid) ‖ u8(p2_invalid)), pool_kat = keccak256(P_mds(0, …, 15) ‖ P_p2(0, …, 15)); the pairs are
+// smartcontracts/vectors/pqz-pool/<set>/selftest.json's source rows, compiled in by build.rs.
+
+#[path = "../pool_selftest_src.rs"]
+mod pool_src;
+
+fn pool_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../smartcontracts/vectors/pqz-pool")
+        .join(stmt::SET)
+}
+
+/// a `"key":"value"` (or `"key": "value"`) string field of a JSON text, its first occurrence
+fn pool_field(text: &str, key: &str) -> String {
+    let k = format!("\"{key}\":");
+    let at = text.find(&k).unwrap_or_else(|| panic!("no {key}")) + k.len();
+    let r = text[at..]
+        .trim_start()
+        .strip_prefix('"')
+        .expect("a string value");
+    r[..r.find('"').unwrap()].to_string()
+}
+
+fn pool_hex(b: &[u8]) -> String {
+    let mut s = String::from("0x");
+    b.iter().for_each(|x| s.push_str(&format!("{x:02x}")));
+    s
+}
+
+fn pool_unhex(h: &str) -> Vec<u8> {
+    let h = h.strip_prefix("0x").unwrap();
+    (0..h.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+/// `pool_digest()` equals selftest.json's digest, the four results are 1, 0, 1, 0; the preimage is 132 bytes with
+/// `merkle_kat` at bytes 32 to 63 (the Merkle hash plan's Task 5); the zero word without a pool
+#[test]
+fn pool_selftest_vector() {
+    if !stmt::pool::HAS_POOL {
+        assert_eq!(selftest::pool_digest(), Ok([0; 32]));
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let r = selftest::pool_report()
+        .expect("no node fault")
+        .expect("the pool self-test computes");
+    assert_eq!(r.results, [true, false, true, false]);
+    // the shape first (the Merkle hash plan's Task 5), then the recorded values
+    assert_eq!(r.preimage.len(), 132, "op 15's preimage: 132 bytes");
+    assert_eq!(
+        &r.preimage[..32],
+        &r.pool_kat[..],
+        "pool_kat at bytes 0 to 31"
+    );
+    assert_eq!(
+        &r.preimage[32..64],
+        &selftest::merkle_kat()[..],
+        "merkle_kat at bytes 32 to 63"
+    );
+    assert_eq!(
+        pool_hex(&selftest::pool_digest().expect("no node fault")),
+        pool_field(&j, "digest")
+    );
+    assert_eq!(pool_hex(&r.digest), pool_field(&j, "digest"));
+    assert_eq!(pool_hex(&r.merkle_kat), pool_field(&j, "merkleKat"));
+    assert_eq!(pool_hex(&r.preimage), pool_field(&j, "preimage"));
+}
+
+/// the four op 13 answers selftest.json records, in its order
+fn merkle_answers(j: &str) -> [Vec<u8>; 4] {
+    ["appendMds", "appendP2", "pathMds", "pathP2"].map(|k| pool_unhex(&pool_field(j, k)))
+}
+
+/// PQP-0054 "The self-test": the four recorded answers, hashed raw in the order `append_mds, append_p2, path_mds,
+/// path_p2`, are the production `merkle_kat` in op 15's preimage (built by hand); one byte of `merkle_kat` changed, or
+/// `append_p2` and `path_mds` exchanged in the hash, moves the digest
+#[test]
+fn pool_selftest_binds_merkle_kat() {
+    use stmt::pool::{PQZH_POOL_ID_MDS as MDS, PQZH_POOL_ID_P2 as P2};
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let r = selftest::pool_report()
+        .expect("no node fault")
+        .expect("the pool self-test computes");
+    let a = merkle_answers(&j);
+    assert_eq!(
+        a.iter().map(Vec::len).collect::<Vec<_>>(),
+        [128, 128, 2048, 2048]
+    );
+    let mk = selftest::keccak(&[&a[0], &a[1], &a[2], &a[3]]);
+    let hand = [&r.pool_kat[..], &mk, &MDS, &P2, &[1, 0, 1, 0]].concat();
+    assert_eq!(
+        hand, r.preimage,
+        "the recorded answers' hash is op 15's merkle_kat"
+    );
+    let pinned = pool_unhex(&pool_field(&j, "digest"));
+    assert_eq!(selftest::keccak(&[&hand]).to_vec(), pinned);
+    let mut m = mk;
+    m[7] ^= 1;
+    let d = selftest::keccak(&[&selftest::pool_preimage(
+        &r.pool_kat,
+        &m,
+        [&MDS, &P2],
+        r.results,
+    )]);
+    assert_ne!(d.to_vec(), pinned, "merkle_kat changed, digest unchanged");
+    let swapped = selftest::keccak(&[&a[0], &a[2], &a[1], &a[3]]);
+    let d = selftest::keccak(&[&selftest::pool_preimage(
+        &r.pool_kat,
+        &swapped,
+        [&MDS, &P2],
+        r.results,
+    )]);
+    assert_ne!(
+        d.to_vec(),
+        pinned,
+        "append_p2 and path_mds exchanged, digest unchanged"
+    );
+}
+
+/// PQP-0054 "The self-test": the four inputs, built here from the word numbers of the rule (`index = 5`; the leaf words
+/// `0 … 7`; `APPEND`'s level-0 node `8 … 15` and level-2 node `16 … 23`; `PATH`'s level-`i` sibling `8(i + 1) … 8(i + 1) +
+/// 7`), are the library's, and op 13 answers them with selftest.json's recorded answers
+#[test]
+fn merkle_kat_inputs_are_the_specified_ones() {
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let words = |r: std::ops::Range<u64>| -> Vec<u8> { r.flat_map(u64::to_be_bytes).collect() };
+    let header = |mx: u8, mode: u8| -> Vec<u8> {
+        let mut h = vec![13, mx, mode];
+        h.extend([0u8; 25]);
+        h.extend(5u32.to_be_bytes());
+        h
+    };
+    let append = |mx| [header(mx, 0), words(0..8), words(8..16), words(16..24)].concat();
+    let path = |mx| {
+        let mut b = [header(mx, 1), words(0..8)].concat();
+        (0..32u64).for_each(|i| b.extend(words(8 * (i + 1)..8 * (i + 1) + 8)));
+        b
+    };
+    let want = [append(0), append(1), path(0), path(1)];
+    assert_eq!(selftest::merkle_kat_inputs(), want);
+    let rec = merkle_answers(&j);
+    for (k, x) in want.iter().enumerate() {
+        let mut out = vec![0xa5u8; 2048];
+        let mut n = 0usize;
+        let rc = unsafe {
+            pqz_precompile_bytes(x.as_ptr(), x.len(), out.as_mut_ptr(), out.len(), &mut n)
+        };
+        assert_eq!((rc, &out[..n]), (PQZ_FFI_OK, &rec[k][..]), "input {k}");
+    }
+}
+
+/// L0 review group 6 (Codex R-10, E-1): each compiled self-test pair is RAGEQUIT-PUB C0 under its own slot's pool id;
+/// the MDS statement in the P2 slot (a duplicated pair) and a C1 tag are refused
+#[cfg(feature = "pqzh")]
+#[test]
+fn pool_pairs_checked_by_id() {
+    use stmt::pool::{decode_pool, op_tag, Flags, PoolName};
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let [(mds, _), (p2, _)] = selftest::pool_pairs();
+    assert!(
+        selftest::pool_pair_ok(0, mds) && selftest::pool_pair_ok(1, p2),
+        "the control: the compiled pairs"
+    );
+    assert!(
+        !selftest::pool_pair_ok(1, mds),
+        "the MDS statement in the P2 slot"
+    );
+    assert!(
+        !selftest::pool_pair_ok(0, p2),
+        "the P2 statement in the MDS slot"
+    );
+    let mut s = decode_pool(12, mds).expect("the compiled statement decodes");
+    s.header.op_tag = op_tag(
+        PoolName::RagequitPub,
+        Flags {
+            a: false,
+            c: true,
+            l: false,
+            u: false,
+        },
+    );
+    let c1 = s.encode().expect("C1 at the same shape");
+    assert!(
+        decode_pool(12, &c1).is_ok(),
+        "the control: the C1 statement decodes"
+    );
+    assert!(
+        !selftest::pool_pair_ok(0, &c1),
+        "a C1 statement in the MDS slot"
+    );
+    let [m, q] = selftest::pool_pairs();
+    assert!(
+        selftest::pool_report_of([m, q]).is_ok_and(|r| r.is_some()),
+        "the control: the compiled pairs report"
+    );
+    assert_eq!(
+        selftest::pool_report_of([m, m]),
+        Err(NodeFault),
+        "the MDS pair in both slots"
+    );
+}
+
+/// each invalid source statement is its valid one with only the last byte changed, and still decodes (canonical)
+#[test]
+fn pool_selftest_invalid_flips_amount() {
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let rows: Vec<&str> = j.lines().filter(|l| l.contains("\"matrix\":")).collect();
+    assert_eq!(rows.len(), 4);
+    for p in rows.chunks(2) {
+        assert!(p[0].contains("\"valid\":true") && p[1].contains("\"valid\":false"));
+        let (v, i) = (
+            pool_unhex(&pool_field(p[0], "stmt")),
+            pool_unhex(&pool_field(p[1], "stmt")),
+        );
+        assert_eq!(v.len(), i.len());
+        let diff: Vec<usize> = (0..v.len()).filter(|&k| v[k] != i[k]).collect();
+        assert_eq!(
+            diff,
+            [v.len() - 1],
+            "only the last byte (the amount's) differs"
+        );
+        assert!(
+            stmt::pool::decode_pool(12, &i).is_ok(),
+            "the invalid statement is canonical"
+        );
+    }
+}
+
+/// build.rs's loader reads both valid source rows' proof bytes (the compiled-in pairs equal them); a row with only a
+/// keccak256 is `SelftestRowWithoutBytes`, its control (the same copy with the stored row) loads
+#[test]
+fn pool_selftest_sources_load() {
+    if !stmt::pool::HAS_POOL {
+        assert!(selftest::pool_pairs()
+            .iter()
+            .all(|(s, p)| s.is_empty() && p.is_empty()));
+        return;
+    }
+    let rows = pool_src::pool_sources(&pool_dir()).expect("the stored rows load");
+    let got: Vec<(Vec<u8>, Vec<u8>)> = rows
+        .iter()
+        .map(|(_, s, p)| (s.clone(), p.clone()))
+        .collect();
+    let compiled: Vec<(Vec<u8>, Vec<u8>)> = selftest::pool_pairs()
+        .iter()
+        .map(|(s, p)| (s.to_vec(), p.to_vec()))
+        .collect();
+    assert_eq!(
+        got, compiled,
+        "the compiled-in pairs are selftest.json's: rebuild after the vectors move"
+    );
+    let t = std::env::temp_dir().join(format!("pqz-pool-selftest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&t);
+    std::fs::create_dir_all(t.join("proofs")).unwrap();
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    for l in j.lines().filter(|l| l.contains("\"proofFile\":\"")) {
+        let f = pool_field(l, "proofFile");
+        std::fs::copy(pool_dir().join(&f), t.join(&f)).unwrap();
+    }
+    std::fs::write(t.join("selftest.json"), &j).unwrap();
+    let control = pool_src::pool_sources(&t);
+    let first = j.lines().find(|l| l.contains("\"matrix\":")).unwrap();
+    let pf = format!("\"proofFile\":\"{}\"", pool_field(first, "proofFile"));
+    let cut = first.replace(
+        &pf,
+        &format!("\"proofKeccak\":\"{}\"", pool_hex(&[0x11; 32])),
+    );
+    std::fs::write(t.join("selftest.json"), j.replacen(first, &cut, 1)).unwrap();
+    let refused = pool_src::pool_sources(&t);
+    let _ = std::fs::remove_dir_all(&t);
+    assert!(control.is_ok(), "{control:?}");
+    let e = refused.expect_err("a row without proof bytes is refused");
+    assert!(e.contains("SelftestRowWithoutBytes"), "{e}");
+}
+
+/// L0 review group 14 (Codex E-9) and Fable V-6: build.rs's loader reads a row's proof only from the file name its
+/// matrix implies (`proofs/RAGEQUIT-PUB-A0C0L0U0-<matrix>.bin.json`), a regular file, never a symlink; its hex reader
+/// refuses an odd length and a non-hex digit (`+f`), each with an error, never a panic
+#[cfg(unix)]
+#[test]
+fn pool_selftest_paths_and_hex_refused() {
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let first = j.lines().find(|l| l.contains("\"matrix\":")).unwrap();
+    let (pf, st) = (pool_field(first, "proofFile"), pool_field(first, "stmt"));
+    let t = std::env::temp_dir().join(format!("pqz-pool-paths-{}", std::process::id()));
+    // L0+L1 review cx E-5: a linked parent (`proofs` a symlink to a directory outside `t`, the files regular there)
+    let out = std::env::temp_dir().join(format!("pqz-pool-paths-out-{}", std::process::id()));
+    // link: 0 none, 1 the proof file a symlink, 2 the `proofs` directory a symlink out of `t`
+    let load = |text: &str, link: u8| {
+        let _ = std::fs::remove_dir_all(&t);
+        let _ = std::fs::remove_dir_all(&out);
+        std::fs::create_dir_all(t.join("proofs")).unwrap();
+        for l in j.lines().filter(|l| l.contains("\"proofFile\":\"")) {
+            let f = pool_field(l, "proofFile");
+            std::fs::copy(pool_dir().join(&f), t.join(&f)).unwrap();
+        }
+        std::fs::copy(pool_dir().join(&pf), t.join("other.bin.json")).unwrap();
+        if link == 1 {
+            std::fs::remove_file(t.join(&pf)).unwrap();
+            std::os::unix::fs::symlink(t.join("other.bin.json"), t.join(&pf)).unwrap();
+        }
+        if link == 2 {
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::rename(t.join("proofs"), out.join("proofs")).unwrap();
+            std::os::unix::fs::symlink(out.join("proofs"), t.join("proofs")).unwrap();
+        }
+        std::fs::write(t.join("selftest.json"), j.replacen(first, text, 1)).unwrap();
+        std::panic::catch_unwind(|| pool_src::pool_sources(&t)).map_err(|_| "a panic")
+    };
+    let row = |from: &str, to: &str| first.replace(from, to);
+    let control = load(first, 0);
+    let escape = load(&row(&pf, "proofs/../other.bin.json"), 0);
+    let link = load(first, 1);
+    let parent = load(first, 2);
+    let odd = load(&row(&st, &st[..st.len() - 1]), 0);
+    let plus = load(&row(&st, &format!("0x+f{}", &st[4..])), 0);
+    let _ = std::fs::remove_dir_all(&t);
+    let _ = std::fs::remove_dir_all(&out);
+    assert!(
+        matches!(control, Ok(Ok(_))),
+        "the control: {:?}",
+        control.map(|x| x.map(|_| "loaded"))
+    );
+    for (what, r) in [
+        ("a path out of proofs/", escape),
+        ("a symlink", link),
+        ("a linked proofs directory", parent),
+        ("odd hex", odd),
+        ("+f", plus),
+    ] {
+        assert!(
+            matches!(r, Ok(Err(_))),
+            "{what}: {:?}",
+            r.map(|x| x.map(|_| "loaded"))
+        );
+    }
+}
+
+/// controller call 123: selftest.json's preimage is PQP-0051's concatenation, and changing one byte of either pool id
+/// moves the digest
+#[test]
+fn pool_selftest_binds_ids() {
+    use stmt::pool::{PQZH_POOL_ID_MDS as MDS, PQZH_POOL_ID_P2 as P2};
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let r = selftest::pool_report()
+        .expect("no node fault")
+        .expect("the pool self-test computes");
+    let hand = [&r.pool_kat[..], &r.merkle_kat, &MDS, &P2, &[1, 0, 1, 0]].concat();
+    assert_eq!(pool_hex(&hand), pool_field(&j, "preimage"));
+    assert_eq!(
+        selftest::pool_preimage(&r.pool_kat, &r.merkle_kat, [&MDS, &P2], r.results),
+        hand
+    );
+    let pinned = pool_unhex(&pool_field(&j, "digest"));
+    for k in 0..2 {
+        let (mut m, mut p) = (MDS, P2);
+        if k == 0 {
+            m[7] ^= 1;
+        } else {
+            p[7] ^= 1;
+        }
+        let d = selftest::keccak(&[&selftest::pool_preimage(
+            &r.pool_kat,
+            &r.merkle_kat,
+            [&m, &p],
+            r.results,
+        )]);
+        assert_ne!(d.to_vec(), pinned, "id {k} changed, digest unchanged");
     }
 }

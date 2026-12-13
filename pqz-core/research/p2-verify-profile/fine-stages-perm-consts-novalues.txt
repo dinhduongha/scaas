@@ -1,0 +1,10 @@
+[capped] slot acquired
+# P1b: consts pass without values
+# cache init 2915 ms
+| row | proof B | shape lookup p50 / p99 | constants pass p50 / p99 | comb p50 / p99 | comb ring part p50 / p99 | verify_circuit p50 / p99 | consts: perm p50 / p99 | vc: header+transcript+PoW+idx p50 / p99 | vc: columns read + leaf + Merkle p50 / p99 | vc: H_k + own filter p50 / p99 | vc: xp + eval4 x3 p50 / p99 | vc: proximity p50 / p99 | vc: lagrange p50 / p99 | vc: linear (own+beta+ones) p50 / p99 | vc: quadratic p50 / p99 | whole p50 / p99 |
+| WITHDRAW-COMMIT A1C1L1U0 mds | 206074 | 0.000 / 0.001 | 0.470 / 0.731 | 2.571 / 3.669 | 0.000 / 0.001 | 15.624 / 17.938 | 0.313 / 0.497 | 0.357 / 0.554 | 0.536 / 0.853 | 0.150 / 0.273 | 2.408 / 2.633 | 0.075 / 0.097 | 1.532 / 1.641 | 7.880 / 8.827 | 0.035 / 0.044 | 16.199 / 18.543 |
+[capped] slot acquired
+# P1b: consts pass without values
+# cache init 2905 ms
+| row | proof B | shape lookup p50 / p99 | constants pass p50 / p99 | comb p50 / p99 | comb ring part p50 / p99 | verify_circuit p50 / p99 | consts: perm p50 / p99 | vc: header+transcript+PoW+idx p50 / p99 | vc: columns read + leaf + Merkle p50 / p99 | vc: H_k + own filter p50 / p99 | vc: xp + eval4 x3 p50 / p99 | vc: proximity p50 / p99 | vc: lagrange p50 / p99 | vc: linear (own+beta+ones) p50 / p99 | vc: quadratic p50 / p99 | whole p50 / p99 |
+| WITHDRAW-COMMIT A1C1L1U0 p2 | 219176 | 0.000 / 0.001 | 0.508 / 0.788 | 3.181 / 4.669 | 0.000 / 0.001 | 18.676 / 22.078 | 0.343 / 0.557 | 0.376 / 0.585 | 0.569 / 0.881 | 0.138 / 0.328 | 2.420 / 2.762 | 0.100 / 0.118 | 1.534 / 1.755 | 10.193 / 11.898 | 0.042 / 0.059 | 19.331 / 22.920 |
