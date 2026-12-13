@@ -133,8 +133,8 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
     }
 
     /// The PQ kinds on the paths the registry executes (owner 2026-11-19, item 6): ML-DSA-44 / -65 / -87 on their
-    /// precompiles at the SCaaS testnet's addresses, each a `GasBurner` at the calibrated price (59,000 / 100,000 / 135,000
-    /// + 6 for the one message word, less 2,900: the stand-in is a cold account, a precompile a warm one), the verifier's
+    /// precompiles at the SCaaS testnet's addresses, each a `GasBurner` at the calibrated price (111,712 / 151,712 / 203,712,
+    /// CTR-PQZ-0011 calibration-raise 2026-12-13; + 6 for the one message word, less 2,900: the stand-in is a cold account, a precompile a warm one), the verifier's
     /// probe answered by mocks first; SLH-DSA-128s and FN-DSA-512 / -1024 on their pure-Solidity verifiers (no precompile
     /// for them exists). Caps: `DeployBase`'s (the precompile path 250,000).
     function _withPq(UARegistry.KindConfig[] memory b) internal returns (UARegistry.KindConfig[] memory c) {
@@ -144,7 +144,7 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
         }
         uint16[3] memory ml = [uint16(0x0130), 0x0131, 0x0134];
         uint256[3] memory len = [uint256(1312 + 2420), 1952 + 3309, 2592 + 4627];
-        uint256[3] memory price = [uint256(59_000), 100_000, 135_000];
+        uint256[3] memory price = [uint256(111_712), 151_712, 203_712];
         for (uint256 i; i < 3; ++i) {
             address at = address(uint160(0x5caa0012 + i));
             (bytes memory valid, bytes memory invalid) = (new bytes(len[i] + 32), new bytes(len[i] + 32));
