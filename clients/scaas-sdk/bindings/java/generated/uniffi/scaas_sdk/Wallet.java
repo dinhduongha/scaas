@@ -132,6 +132,30 @@ public class Wallet implements AutoCloseable, WalletInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<PublicWrapsCreated> createPublicWraps(CreatePublicWraps req){
+        return createPublicWraps(req, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PublicWrapsCreated> createPublicWraps(CreatePublicWraps req, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(
+                uniffiHandle,
+                FfiConverterTypeCreatePublicWraps.INSTANCE.lower(req)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePublicWrapsCreated.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<HistoryPage> history(java.lang.String account, java.lang.String chain, Cursor before, int limit){
         return history(account, chain, before, limit, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<HistoryPage> history(java.lang.String account, java.lang.String chain, Cursor before, int limit, java.util.concurrent.Executor uniffiExecutor
@@ -677,6 +701,30 @@ public class Wallet implements AutoCloseable, WalletInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future),
         // lift function
         (it) -> FfiConverterTypePrepared.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PublicWraps> publicWraps(java.lang.String chain, java.lang.String underlying){
+        return publicWraps(chain, underlying, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PublicWraps> publicWraps(java.lang.String chain, java.lang.String underlying, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_wallet_public_wraps(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(underlying)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePublicWraps.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

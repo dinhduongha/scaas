@@ -2637,6 +2637,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps()
+		})
+		if checksum != 20774 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_wallet_history()
 		})
 		if checksum != 49308 {
@@ -2840,6 +2849,15 @@ func uniffiCheckChecksums() {
 		if checksum != 61311 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_wallet_public_wraps()
+		})
+		if checksum != 64812 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_wallet_public_wraps: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -14225,6 +14243,7 @@ func (_ FfiDestroyerVault) Destroy(value *Vault) {
 // Tokens, balances, payments (spec §8).
 type WalletInterface interface {
 	Balances(id string, chain string) (Balances, error)
+	CreatePublicWraps(req CreatePublicWraps) (PublicWrapsCreated, error)
 	History(account string, chain string, before *Cursor, limit uint32) (HistoryPage, error)
 	NativeAddress(key NativeKeyRef, ss58Prefix *uint16) (NativeAddress, error)
 	PrepareAddReserve(req AddReserve) (*Prepared, error)
@@ -14248,6 +14267,7 @@ type WalletInterface interface {
 	PrepareWrap(req Wrap) (*Prepared, error)
 	PrepareWrapLeg(req WrapLeg) (*Prepared, error)
 	PrepareWrapToUa(req WrapToUa) (*Prepared, error)
+	PublicWraps(chain string, underlying string) (PublicWraps, error)
 	SubmitNativeSend(q NativeQuote) (string, error)
 	Tokens(chain string, withIndex bool) ([]TokenInfo, error)
 }
@@ -14275,6 +14295,41 @@ func (_self *Wallet) Balances(id string, chain string) (Balances, error) {
 		},
 		C.uniffi_scaas_sdk_fn_method_wallet_balances(
 			_pointer, FfiConverterStringINSTANCE.Lower(id), FfiConverterStringINSTANCE.Lower(chain)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Wallet) CreatePublicWraps(req CreatePublicWraps) (PublicWrapsCreated, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Wallet")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PublicWrapsCreated {
+			return FfiConverterPublicWrapsCreatedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(
+			_pointer, FfiConverterCreatePublicWrapsINSTANCE.Lower(req)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -15047,6 +15102,41 @@ func (_self *Wallet) PrepareWrapToUa(req WrapToUa) (*Prepared, error) {
 		// freeFn
 		func(handle C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Wallet) PublicWraps(chain string, underlying string) (PublicWraps, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Wallet")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PublicWraps {
+			return FfiConverterPublicWrapsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_wallet_public_wraps(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(underlying)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
 		},
 	)
 
@@ -16814,6 +16904,67 @@ func (c FfiConverterCreatePasskeyKey) Write(writer io.Writer, value CreatePasske
 type FfiDestroyerCreatePasskeyKey struct{}
 
 func (_ FfiDestroyerCreatePasskeyKey) Destroy(value CreatePasskeyKey) {
+	value.Destroy()
+}
+
+// [`Wallet::create_public_wraps`]'s request.
+type CreatePublicWraps struct {
+	Chain string
+	// `0x` + 40 hex
+	Underlying string
+	WrapKind   WrapKind
+	// the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+	Payer KeyRef
+	// the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+	// `UnderlyingFeeOnTop`, nothing built
+	UnderlyingFeeOnTop bool
+}
+
+func (r *CreatePublicWraps) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Underlying)
+	FfiDestroyerWrapKind{}.Destroy(r.WrapKind)
+	FfiDestroyerKeyRef{}.Destroy(r.Payer)
+	FfiDestroyerBool{}.Destroy(r.UnderlyingFeeOnTop)
+}
+
+type FfiConverterCreatePublicWraps struct{}
+
+var FfiConverterCreatePublicWrapsINSTANCE = FfiConverterCreatePublicWraps{}
+
+func (c FfiConverterCreatePublicWraps) Lift(rb RustBufferI) CreatePublicWraps {
+	return LiftFromRustBuffer[CreatePublicWraps](c, rb)
+}
+
+func (c FfiConverterCreatePublicWraps) Read(reader io.Reader) CreatePublicWraps {
+	return CreatePublicWraps{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterWrapKindINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterCreatePublicWraps) Lower(value CreatePublicWraps) C.RustBuffer {
+	return LowerIntoRustBuffer[CreatePublicWraps](c, value)
+}
+
+func (c FfiConverterCreatePublicWraps) LowerExternal(value CreatePublicWraps) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[CreatePublicWraps](c, value))
+}
+
+func (c FfiConverterCreatePublicWraps) Write(writer io.Writer, value CreatePublicWraps) {
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
+	FfiConverterWrapKindINSTANCE.Write(writer, value.WrapKind)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Payer)
+	FfiConverterBoolINSTANCE.Write(writer, value.UnderlyingFeeOnTop)
+}
+
+type FfiDestroyerCreatePublicWraps struct{}
+
+func (_ FfiDestroyerCreatePublicWraps) Destroy(value CreatePublicWraps) {
 	value.Destroy()
 }
 
@@ -21493,6 +21644,288 @@ func (c FfiConverterProfilesConfig) Write(writer io.Writer, value ProfilesConfig
 type FfiDestroyerProfilesConfig struct{}
 
 func (_ FfiDestroyerProfilesConfig) Destroy(value ProfilesConfig) {
+	value.Destroy()
+}
+
+// What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
+type PublicWrapFacts struct {
+	Wrap     string
+	WrapKind WrapKind
+	D        uint8
+	// always shown, never only its symbol
+	Underlying string
+	// "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+	Label *string
+	// `infoOf(wrap).creatorId`, `0x` + 64 hex
+	CreatorId string
+	AdminZero bool
+	// `features()`, `0x` hex
+	Features string
+	// the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+	RateNum string
+	RateDen string
+	// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+	RescueTo string
+	Version  uint64
+	// `isTokenDeprecated(kind, version)`
+	Deprecated bool
+	// the confidential side is classical (the Zether wrap)
+	Classical bool
+	Warnings  []PublicWrapWarning
+}
+
+func (r *PublicWrapFacts) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Wrap)
+	FfiDestroyerWrapKind{}.Destroy(r.WrapKind)
+	FfiDestroyerUint8{}.Destroy(r.D)
+	FfiDestroyerString{}.Destroy(r.Underlying)
+	FfiDestroyerOptionalString{}.Destroy(r.Label)
+	FfiDestroyerString{}.Destroy(r.CreatorId)
+	FfiDestroyerBool{}.Destroy(r.AdminZero)
+	FfiDestroyerString{}.Destroy(r.Features)
+	FfiDestroyerString{}.Destroy(r.RateNum)
+	FfiDestroyerString{}.Destroy(r.RateDen)
+	FfiDestroyerString{}.Destroy(r.RescueTo)
+	FfiDestroyerUint64{}.Destroy(r.Version)
+	FfiDestroyerBool{}.Destroy(r.Deprecated)
+	FfiDestroyerBool{}.Destroy(r.Classical)
+	FfiDestroyerSequencePublicWrapWarning{}.Destroy(r.Warnings)
+}
+
+type FfiConverterPublicWrapFacts struct{}
+
+var FfiConverterPublicWrapFactsINSTANCE = FfiConverterPublicWrapFacts{}
+
+func (c FfiConverterPublicWrapFacts) Lift(rb RustBufferI) PublicWrapFacts {
+	return LiftFromRustBuffer[PublicWrapFacts](c, rb)
+}
+
+func (c FfiConverterPublicWrapFacts) Read(reader io.Reader) PublicWrapFacts {
+	return PublicWrapFacts{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterWrapKindINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSequencePublicWrapWarningINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPublicWrapFacts) Lower(value PublicWrapFacts) C.RustBuffer {
+	return LowerIntoRustBuffer[PublicWrapFacts](c, value)
+}
+
+func (c FfiConverterPublicWrapFacts) LowerExternal(value PublicWrapFacts) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PublicWrapFacts](c, value))
+}
+
+func (c FfiConverterPublicWrapFacts) Write(writer io.Writer, value PublicWrapFacts) {
+	FfiConverterStringINSTANCE.Write(writer, value.Wrap)
+	FfiConverterWrapKindINSTANCE.Write(writer, value.WrapKind)
+	FfiConverterUint8INSTANCE.Write(writer, value.D)
+	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Label)
+	FfiConverterStringINSTANCE.Write(writer, value.CreatorId)
+	FfiConverterBoolINSTANCE.Write(writer, value.AdminZero)
+	FfiConverterStringINSTANCE.Write(writer, value.Features)
+	FfiConverterStringINSTANCE.Write(writer, value.RateNum)
+	FfiConverterStringINSTANCE.Write(writer, value.RateDen)
+	FfiConverterStringINSTANCE.Write(writer, value.RescueTo)
+	FfiConverterUint64INSTANCE.Write(writer, value.Version)
+	FfiConverterBoolINSTANCE.Write(writer, value.Deprecated)
+	FfiConverterBoolINSTANCE.Write(writer, value.Classical)
+	FfiConverterSequencePublicWrapWarningINSTANCE.Write(writer, value.Warnings)
+}
+
+type FfiDestroyerPublicWrapFacts struct{}
+
+func (_ FfiDestroyerPublicWrapFacts) Destroy(value PublicWrapFacts) {
+	value.Destroy()
+}
+
+// One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
+type PublicWrapPlaces struct {
+	D0 *string
+	D2 *string
+	D6 *string
+}
+
+func (r *PublicWrapPlaces) Destroy() {
+	FfiDestroyerOptionalString{}.Destroy(r.D0)
+	FfiDestroyerOptionalString{}.Destroy(r.D2)
+	FfiDestroyerOptionalString{}.Destroy(r.D6)
+}
+
+type FfiConverterPublicWrapPlaces struct{}
+
+var FfiConverterPublicWrapPlacesINSTANCE = FfiConverterPublicWrapPlaces{}
+
+func (c FfiConverterPublicWrapPlaces) Lift(rb RustBufferI) PublicWrapPlaces {
+	return LiftFromRustBuffer[PublicWrapPlaces](c, rb)
+}
+
+func (c FfiConverterPublicWrapPlaces) Read(reader io.Reader) PublicWrapPlaces {
+	return PublicWrapPlaces{
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPublicWrapPlaces) Lower(value PublicWrapPlaces) C.RustBuffer {
+	return LowerIntoRustBuffer[PublicWrapPlaces](c, value)
+}
+
+func (c FfiConverterPublicWrapPlaces) LowerExternal(value PublicWrapPlaces) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PublicWrapPlaces](c, value))
+}
+
+func (c FfiConverterPublicWrapPlaces) Write(writer io.Writer, value PublicWrapPlaces) {
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.D0)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.D2)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.D6)
+}
+
+type FfiDestroyerPublicWrapPlaces struct{}
+
+func (_ FfiDestroyerPublicWrapPlaces) Destroy(value PublicWrapPlaces) {
+	value.Destroy()
+}
+
+// [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
+// reason, and the facts of each wrap there.
+type PublicWraps struct {
+	Underlying string
+	Zether     PublicWrapPlaces
+	Pqz        PublicWrapPlaces
+	// `decimals()` of the underlying at the read's block; none: unreadable
+	Decimals      *uint8
+	DefaultKind   WrapKind
+	DefaultD      uint8
+	DefaultReason string
+	Facts         []PublicWrapFacts
+}
+
+func (r *PublicWraps) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Underlying)
+	FfiDestroyerPublicWrapPlaces{}.Destroy(r.Zether)
+	FfiDestroyerPublicWrapPlaces{}.Destroy(r.Pqz)
+	FfiDestroyerOptionalUint8{}.Destroy(r.Decimals)
+	FfiDestroyerWrapKind{}.Destroy(r.DefaultKind)
+	FfiDestroyerUint8{}.Destroy(r.DefaultD)
+	FfiDestroyerString{}.Destroy(r.DefaultReason)
+	FfiDestroyerSequencePublicWrapFacts{}.Destroy(r.Facts)
+}
+
+type FfiConverterPublicWraps struct{}
+
+var FfiConverterPublicWrapsINSTANCE = FfiConverterPublicWraps{}
+
+func (c FfiConverterPublicWraps) Lift(rb RustBufferI) PublicWraps {
+	return LiftFromRustBuffer[PublicWraps](c, rb)
+}
+
+func (c FfiConverterPublicWraps) Read(reader io.Reader) PublicWraps {
+	return PublicWraps{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPublicWrapPlacesINSTANCE.Read(reader),
+		FfiConverterPublicWrapPlacesINSTANCE.Read(reader),
+		FfiConverterOptionalUint8INSTANCE.Read(reader),
+		FfiConverterWrapKindINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterSequencePublicWrapFactsINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPublicWraps) Lower(value PublicWraps) C.RustBuffer {
+	return LowerIntoRustBuffer[PublicWraps](c, value)
+}
+
+func (c FfiConverterPublicWraps) LowerExternal(value PublicWraps) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PublicWraps](c, value))
+}
+
+func (c FfiConverterPublicWraps) Write(writer io.Writer, value PublicWraps) {
+	FfiConverterStringINSTANCE.Write(writer, value.Underlying)
+	FfiConverterPublicWrapPlacesINSTANCE.Write(writer, value.Zether)
+	FfiConverterPublicWrapPlacesINSTANCE.Write(writer, value.Pqz)
+	FfiConverterOptionalUint8INSTANCE.Write(writer, value.Decimals)
+	FfiConverterWrapKindINSTANCE.Write(writer, value.DefaultKind)
+	FfiConverterUint8INSTANCE.Write(writer, value.DefaultD)
+	FfiConverterStringINSTANCE.Write(writer, value.DefaultReason)
+	FfiConverterSequencePublicWrapFactsINSTANCE.Write(writer, value.Facts)
+}
+
+type FfiDestroyerPublicWraps struct{}
+
+func (_ FfiDestroyerPublicWraps) Destroy(value PublicWraps) {
+	value.Destroy()
+}
+
+// [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+type PublicWrapsCreated struct {
+	WrapKind WrapKind
+	D0       PublicWrapResult
+	D2       PublicWrapResult
+	D6       PublicWrapResult
+	Sends    []string
+}
+
+func (r *PublicWrapsCreated) Destroy() {
+	FfiDestroyerWrapKind{}.Destroy(r.WrapKind)
+	FfiDestroyerPublicWrapResult{}.Destroy(r.D0)
+	FfiDestroyerPublicWrapResult{}.Destroy(r.D2)
+	FfiDestroyerPublicWrapResult{}.Destroy(r.D6)
+	FfiDestroyerSequenceString{}.Destroy(r.Sends)
+}
+
+type FfiConverterPublicWrapsCreated struct{}
+
+var FfiConverterPublicWrapsCreatedINSTANCE = FfiConverterPublicWrapsCreated{}
+
+func (c FfiConverterPublicWrapsCreated) Lift(rb RustBufferI) PublicWrapsCreated {
+	return LiftFromRustBuffer[PublicWrapsCreated](c, rb)
+}
+
+func (c FfiConverterPublicWrapsCreated) Read(reader io.Reader) PublicWrapsCreated {
+	return PublicWrapsCreated{
+		FfiConverterWrapKindINSTANCE.Read(reader),
+		FfiConverterPublicWrapResultINSTANCE.Read(reader),
+		FfiConverterPublicWrapResultINSTANCE.Read(reader),
+		FfiConverterPublicWrapResultINSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPublicWrapsCreated) Lower(value PublicWrapsCreated) C.RustBuffer {
+	return LowerIntoRustBuffer[PublicWrapsCreated](c, value)
+}
+
+func (c FfiConverterPublicWrapsCreated) LowerExternal(value PublicWrapsCreated) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PublicWrapsCreated](c, value))
+}
+
+func (c FfiConverterPublicWrapsCreated) Write(writer io.Writer, value PublicWrapsCreated) {
+	FfiConverterWrapKindINSTANCE.Write(writer, value.WrapKind)
+	FfiConverterPublicWrapResultINSTANCE.Write(writer, value.D0)
+	FfiConverterPublicWrapResultINSTANCE.Write(writer, value.D2)
+	FfiConverterPublicWrapResultINSTANCE.Write(writer, value.D6)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Sends)
+}
+
+type FfiDestroyerPublicWrapsCreated struct{}
+
+func (_ FfiDestroyerPublicWrapsCreated) Destroy(value PublicWrapsCreated) {
 	value.Destroy()
 }
 
@@ -31971,6 +32404,222 @@ func (_ FfiDestroyerMsigSlotValue) Destroy(value MsigSlotValue) {
 	value.Destroy()
 }
 
+// Why a place has no public wrap yet (PWR-0015's `not_now`).
+type NotNow interface {
+	Destroy()
+}
+
+// a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
+type NotNowRelayLimit struct {
+}
+
+func (e NotNowRelayLimit) Destroy() {
+}
+
+type NotNowNotYet struct {
+	PublicFrom uint64
+}
+
+func (e NotNowNotYet) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.PublicFrom)
+}
+
+type NotNowDeprecated struct {
+}
+
+func (e NotNowDeprecated) Destroy() {
+}
+
+type NotNowKindDisabled struct {
+}
+
+func (e NotNowKindDisabled) Destroy() {
+}
+
+type FfiConverterNotNow struct{}
+
+var FfiConverterNotNowINSTANCE = FfiConverterNotNow{}
+
+func (c FfiConverterNotNow) Lift(rb RustBufferI) NotNow {
+	return LiftFromRustBuffer[NotNow](c, rb)
+}
+
+func (c FfiConverterNotNow) Lower(value NotNow) C.RustBuffer {
+	return LowerIntoRustBuffer[NotNow](c, value)
+}
+
+func (c FfiConverterNotNow) LowerExternal(value NotNow) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[NotNow](c, value))
+}
+func (FfiConverterNotNow) Read(reader io.Reader) NotNow {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return NotNowRelayLimit{}
+	case 2:
+		return NotNowNotYet{
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 3:
+		return NotNowDeprecated{}
+	case 4:
+		return NotNowKindDisabled{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterNotNow.Read()", id))
+	}
+}
+
+func (FfiConverterNotNow) Write(writer io.Writer, value NotNow) {
+	switch variant_value := value.(type) {
+	case NotNowRelayLimit:
+		writeInt32(writer, 1)
+	case NotNowNotYet:
+		writeInt32(writer, 2)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.PublicFrom)
+	case NotNowDeprecated:
+		writeInt32(writer, 3)
+	case NotNowKindDisabled:
+		writeInt32(writer, 4)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterNotNow.Write", value))
+	}
+}
+
+type FfiDestroyerNotNow struct{}
+
+func (_ FfiDestroyerNotNow) Destroy(value NotNow) {
+	value.Destroy()
+}
+
+// Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
+// underlying's later `decimals()` may cure it.
+type NotPossible interface {
+	Destroy()
+}
+type NotPossibleDecimals struct {
+}
+
+func (e NotPossibleDecimals) Destroy() {
+}
+
+type NotPossibleNoRelease struct {
+}
+
+func (e NotPossibleNoRelease) Destroy() {
+}
+
+type NotPossibleNoHook struct {
+}
+
+func (e NotPossibleNoHook) Destroy() {
+}
+
+type NotPossibleNoPrecompile struct {
+}
+
+func (e NotPossibleNoPrecompile) Destroy() {
+}
+
+type NotPossibleNoPool struct {
+}
+
+func (e NotPossibleNoPool) Destroy() {
+}
+
+type NotPossibleNoKeyKind struct {
+}
+
+func (e NotPossibleNoKeyKind) Destroy() {
+}
+
+type NotPossibleNotPqzl struct {
+}
+
+func (e NotPossibleNotPqzl) Destroy() {
+}
+
+// a refusal of the underlying by the release, by its error's name
+type NotPossibleUnderlyingRefused struct {
+	Error string
+}
+
+func (e NotPossibleUnderlyingRefused) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Error)
+}
+
+type FfiConverterNotPossible struct{}
+
+var FfiConverterNotPossibleINSTANCE = FfiConverterNotPossible{}
+
+func (c FfiConverterNotPossible) Lift(rb RustBufferI) NotPossible {
+	return LiftFromRustBuffer[NotPossible](c, rb)
+}
+
+func (c FfiConverterNotPossible) Lower(value NotPossible) C.RustBuffer {
+	return LowerIntoRustBuffer[NotPossible](c, value)
+}
+
+func (c FfiConverterNotPossible) LowerExternal(value NotPossible) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[NotPossible](c, value))
+}
+func (FfiConverterNotPossible) Read(reader io.Reader) NotPossible {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return NotPossibleDecimals{}
+	case 2:
+		return NotPossibleNoRelease{}
+	case 3:
+		return NotPossibleNoHook{}
+	case 4:
+		return NotPossibleNoPrecompile{}
+	case 5:
+		return NotPossibleNoPool{}
+	case 6:
+		return NotPossibleNoKeyKind{}
+	case 7:
+		return NotPossibleNotPqzl{}
+	case 8:
+		return NotPossibleUnderlyingRefused{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterNotPossible.Read()", id))
+	}
+}
+
+func (FfiConverterNotPossible) Write(writer io.Writer, value NotPossible) {
+	switch variant_value := value.(type) {
+	case NotPossibleDecimals:
+		writeInt32(writer, 1)
+	case NotPossibleNoRelease:
+		writeInt32(writer, 2)
+	case NotPossibleNoHook:
+		writeInt32(writer, 3)
+	case NotPossibleNoPrecompile:
+		writeInt32(writer, 4)
+	case NotPossibleNoPool:
+		writeInt32(writer, 5)
+	case NotPossibleNoKeyKind:
+		writeInt32(writer, 6)
+	case NotPossibleNotPqzl:
+		writeInt32(writer, 7)
+	case NotPossibleUnderlyingRefused:
+		writeInt32(writer, 8)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Error)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterNotPossible.Write", value))
+	}
+}
+
+type FfiDestroyerNotPossible struct{}
+
+func (_ FfiDestroyerNotPossible) Destroy(value NotPossible) {
+	value.Destroy()
+}
+
 // An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
 // block.
 type OpState interface {
@@ -32402,6 +33051,149 @@ func (_ FfiDestroyerProfileUnlock) Destroy(value ProfileUnlock) {
 	value.Destroy()
 }
 
+// One place's result (PWR-0015).
+type PublicWrapResult interface {
+	Destroy()
+}
+
+// there before this call, or made meanwhile by another sender
+type PublicWrapResultExists struct {
+	Address string
+}
+
+func (e PublicWrapResultExists) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Address)
+}
+
+// made by this call: its receipt's `TokenCreated` and the read after it agree
+type PublicWrapResultCreated struct {
+	Address string
+}
+
+func (e PublicWrapResultCreated) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Address)
+}
+
+type PublicWrapResultNotPossible struct {
+	Reason NotPossible
+}
+
+func (e PublicWrapResultNotPossible) Destroy() {
+	FfiDestroyerNotPossible{}.Destroy(e.Reason)
+}
+
+type PublicWrapResultNotNow struct {
+	Reason NotNow
+}
+
+func (e PublicWrapResultNotNow) Destroy() {
+	FfiDestroyerNotNow{}.Destroy(e.Reason)
+}
+
+type FfiConverterPublicWrapResult struct{}
+
+var FfiConverterPublicWrapResultINSTANCE = FfiConverterPublicWrapResult{}
+
+func (c FfiConverterPublicWrapResult) Lift(rb RustBufferI) PublicWrapResult {
+	return LiftFromRustBuffer[PublicWrapResult](c, rb)
+}
+
+func (c FfiConverterPublicWrapResult) Lower(value PublicWrapResult) C.RustBuffer {
+	return LowerIntoRustBuffer[PublicWrapResult](c, value)
+}
+
+func (c FfiConverterPublicWrapResult) LowerExternal(value PublicWrapResult) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PublicWrapResult](c, value))
+}
+func (FfiConverterPublicWrapResult) Read(reader io.Reader) PublicWrapResult {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PublicWrapResultExists{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return PublicWrapResultCreated{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 3:
+		return PublicWrapResultNotPossible{
+			FfiConverterNotPossibleINSTANCE.Read(reader),
+		}
+	case 4:
+		return PublicWrapResultNotNow{
+			FfiConverterNotNowINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPublicWrapResult.Read()", id))
+	}
+}
+
+func (FfiConverterPublicWrapResult) Write(writer io.Writer, value PublicWrapResult) {
+	switch variant_value := value.(type) {
+	case PublicWrapResultExists:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Address)
+	case PublicWrapResultCreated:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Address)
+	case PublicWrapResultNotPossible:
+		writeInt32(writer, 3)
+		FfiConverterNotPossibleINSTANCE.Write(writer, variant_value.Reason)
+	case PublicWrapResultNotNow:
+		writeInt32(writer, 4)
+		FfiConverterNotNowINSTANCE.Write(writer, variant_value.Reason)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPublicWrapResult.Write", value))
+	}
+}
+
+type FfiDestroyerPublicWrapResult struct{}
+
+func (_ FfiDestroyerPublicWrapResult) Destroy(value PublicWrapResult) {
+	value.Destroy()
+}
+
+// A warning shown before value moves into a wrap; none refuses.
+type PublicWrapWarning uint
+
+const (
+	// the wrap's release is deprecated: it keeps its address, and only a new factory generation makes another
+	PublicWrapWarningReleaseDeprecated PublicWrapWarning = 1
+	// the wrap's leg is not `10^(D − d)` for the underlying's `decimals()` now: never shown as "the `d` wrap" of it
+	PublicWrapWarningRateMismatch PublicWrapWarning = 2
+)
+
+type FfiConverterPublicWrapWarning struct{}
+
+var FfiConverterPublicWrapWarningINSTANCE = FfiConverterPublicWrapWarning{}
+
+func (c FfiConverterPublicWrapWarning) Lift(rb RustBufferI) PublicWrapWarning {
+	return LiftFromRustBuffer[PublicWrapWarning](c, rb)
+}
+
+func (c FfiConverterPublicWrapWarning) Lower(value PublicWrapWarning) C.RustBuffer {
+	return LowerIntoRustBuffer[PublicWrapWarning](c, value)
+}
+
+func (c FfiConverterPublicWrapWarning) LowerExternal(value PublicWrapWarning) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PublicWrapWarning](c, value))
+}
+func (FfiConverterPublicWrapWarning) Read(reader io.Reader) PublicWrapWarning {
+	id := readInt32(reader)
+	return PublicWrapWarning(id)
+}
+
+func (FfiConverterPublicWrapWarning) Write(writer io.Writer, value PublicWrapWarning) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPublicWrapWarning struct{}
+
+func (_ FfiDestroyerPublicWrapWarning) Destroy(value PublicWrapWarning) {
+}
+
 // A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
 type RescueOp interface {
 	Destroy()
@@ -32616,6 +33408,8 @@ var ErrSdkErrorProfileDamaged = fmt.Errorf("SdkErrorProfileDamaged")
 var ErrSdkErrorProfileHiddenAmbiguous = fmt.Errorf("SdkErrorProfileHiddenAmbiguous")
 var ErrSdkErrorCredentialMissing = fmt.Errorf("SdkErrorCredentialMissing")
 var ErrSdkErrorCredentialFileReadable = fmt.Errorf("SdkErrorCredentialFileReadable")
+var ErrSdkErrorUnderlyingFeeOnTop = fmt.Errorf("SdkErrorUnderlyingFeeOnTop")
+var ErrSdkErrorPublicWrapsUnfinished = fmt.Errorf("SdkErrorPublicWrapsUnfinished")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 
@@ -34800,6 +35594,52 @@ func (self SdkErrorCredentialFileReadable) Is(target error) bool {
 	return target == ErrSdkErrorCredentialFileReadable
 }
 
+// public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+// is built
+type SdkErrorUnderlyingFeeOnTop struct {
+	message string
+}
+
+// public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+// is built
+func NewSdkErrorUnderlyingFeeOnTop() *SdkError {
+	return &SdkError{err: &SdkErrorUnderlyingFeeOnTop{}}
+}
+
+func (e SdkErrorUnderlyingFeeOnTop) destroy() {
+}
+
+func (err SdkErrorUnderlyingFeeOnTop) Error() string {
+	return fmt.Sprintf("UnderlyingFeeOnTop: %s", err.message)
+}
+
+func (self SdkErrorUnderlyingFeeOnTop) Is(target error) bool {
+	return target == ErrSdkErrorUnderlyingFeeOnTop
+}
+
+// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+// receipt did not come; the next call reads what landed
+type SdkErrorPublicWrapsUnfinished struct {
+	message string
+}
+
+// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+// receipt did not come; the next call reads what landed
+func NewSdkErrorPublicWrapsUnfinished() *SdkError {
+	return &SdkError{err: &SdkErrorPublicWrapsUnfinished{}}
+}
+
+func (e SdkErrorPublicWrapsUnfinished) destroy() {
+}
+
+func (err SdkErrorPublicWrapsUnfinished) Error() string {
+	return fmt.Sprintf("PublicWrapsUnfinished: %s", err.message)
+}
+
+func (self SdkErrorPublicWrapsUnfinished) Is(target error) bool {
+	return target == ErrSdkErrorPublicWrapsUnfinished
+}
+
 // A `scaas-ua` wallet error, by its own code.
 type SdkErrorUa struct {
 	message string
@@ -35080,8 +35920,12 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 108:
 		return &SdkError{&SdkErrorCredentialFileReadable{message}}
 	case 109:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorUnderlyingFeeOnTop{message}}
 	case 110:
+		return &SdkError{&SdkErrorPublicWrapsUnfinished{message}}
+	case 111:
+		return &SdkError{&SdkErrorUa{message}}
+	case 112:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -35307,10 +36151,14 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 107)
 	case *SdkErrorCredentialFileReadable:
 		writeInt32(writer, 108)
-	case *SdkErrorUa:
+	case *SdkErrorUnderlyingFeeOnTop:
 		writeInt32(writer, 109)
-	case *SdkErrorRpc:
+	case *SdkErrorPublicWrapsUnfinished:
 		writeInt32(writer, 110)
+	case *SdkErrorUa:
+		writeInt32(writer, 111)
+	case *SdkErrorRpc:
+		writeInt32(writer, 112)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -35536,6 +36384,10 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorCredentialMissing:
 		variantValue.destroy()
 	case SdkErrorCredentialFileReadable:
+		variantValue.destroy()
+	case SdkErrorUnderlyingFeeOnTop:
+		variantValue.destroy()
+	case SdkErrorPublicWrapsUnfinished:
 		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()
@@ -36571,6 +37423,43 @@ type FfiDestroyerUnlock struct{}
 
 func (_ FfiDestroyerUnlock) Destroy(value Unlock) {
 	value.Destroy()
+}
+
+// The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
+type WrapKind uint
+
+const (
+	WrapKindZether WrapKind = 1
+	WrapKindPqz    WrapKind = 2
+)
+
+type FfiConverterWrapKind struct{}
+
+var FfiConverterWrapKindINSTANCE = FfiConverterWrapKind{}
+
+func (c FfiConverterWrapKind) Lift(rb RustBufferI) WrapKind {
+	return LiftFromRustBuffer[WrapKind](c, rb)
+}
+
+func (c FfiConverterWrapKind) Lower(value WrapKind) C.RustBuffer {
+	return LowerIntoRustBuffer[WrapKind](c, value)
+}
+
+func (c FfiConverterWrapKind) LowerExternal(value WrapKind) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[WrapKind](c, value))
+}
+func (FfiConverterWrapKind) Read(reader io.Reader) WrapKind {
+	id := readInt32(reader)
+	return WrapKind(id)
+}
+
+func (FfiConverterWrapKind) Write(writer io.Writer, value WrapKind) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerWrapKind struct{}
+
+func (_ FfiDestroyerWrapKind) Destroy(value WrapKind) {
 }
 
 // The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
@@ -39276,6 +40165,53 @@ func (FfiDestroyerSequencePqzLeg) Destroy(sequence []PqzLeg) {
 	}
 }
 
+type FfiConverterSequencePublicWrapFacts struct{}
+
+var FfiConverterSequencePublicWrapFactsINSTANCE = FfiConverterSequencePublicWrapFacts{}
+
+func (c FfiConverterSequencePublicWrapFacts) Lift(rb RustBufferI) []PublicWrapFacts {
+	return LiftFromRustBuffer[[]PublicWrapFacts](c, rb)
+}
+
+func (c FfiConverterSequencePublicWrapFacts) Read(reader io.Reader) []PublicWrapFacts {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PublicWrapFacts, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPublicWrapFactsINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePublicWrapFacts) Lower(value []PublicWrapFacts) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PublicWrapFacts](c, value)
+}
+
+func (c FfiConverterSequencePublicWrapFacts) LowerExternal(value []PublicWrapFacts) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PublicWrapFacts](c, value))
+}
+
+func (c FfiConverterSequencePublicWrapFacts) Write(writer io.Writer, value []PublicWrapFacts) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PublicWrapFacts is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPublicWrapFactsINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePublicWrapFacts struct{}
+
+func (FfiDestroyerSequencePublicWrapFacts) Destroy(sequence []PublicWrapFacts) {
+	for _, value := range sequence {
+		FfiDestroyerPublicWrapFacts{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceReviewField struct{}
 
 var FfiConverterSequenceReviewFieldINSTANCE = FfiConverterSequenceReviewField{}
@@ -39790,6 +40726,53 @@ type FfiDestroyerSequenceEvent struct{}
 func (FfiDestroyerSequenceEvent) Destroy(sequence []Event) {
 	for _, value := range sequence {
 		FfiDestroyerEvent{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequencePublicWrapWarning struct{}
+
+var FfiConverterSequencePublicWrapWarningINSTANCE = FfiConverterSequencePublicWrapWarning{}
+
+func (c FfiConverterSequencePublicWrapWarning) Lift(rb RustBufferI) []PublicWrapWarning {
+	return LiftFromRustBuffer[[]PublicWrapWarning](c, rb)
+}
+
+func (c FfiConverterSequencePublicWrapWarning) Read(reader io.Reader) []PublicWrapWarning {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PublicWrapWarning, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPublicWrapWarningINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePublicWrapWarning) Lower(value []PublicWrapWarning) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PublicWrapWarning](c, value)
+}
+
+func (c FfiConverterSequencePublicWrapWarning) LowerExternal(value []PublicWrapWarning) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PublicWrapWarning](c, value))
+}
+
+func (c FfiConverterSequencePublicWrapWarning) Write(writer io.Writer, value []PublicWrapWarning) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PublicWrapWarning is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPublicWrapWarningINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePublicWrapWarning struct{}
+
+func (FfiDestroyerSequencePublicWrapWarning) Destroy(sequence []PublicWrapWarning) {
+	for _, value := range sequence {
+		FfiDestroyerPublicWrapWarning{}.Destroy(value)
 	}
 }
 

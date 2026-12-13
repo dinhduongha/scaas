@@ -1844,6 +1844,11 @@ void uniffi_scaas_sdk_fn_free_wallet(uint64_t handle, RustCallStatus *out_status
 uint64_t uniffi_scaas_sdk_fn_method_wallet_balances(uint64_t ptr, RustBuffer id, RustBuffer chain
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_CREATE_PUBLIC_WRAPS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_CREATE_PUBLIC_WRAPS
+uint64_t uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(uint64_t ptr, RustBuffer req
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_HISTORY
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_HISTORY
 uint64_t uniffi_scaas_sdk_fn_method_wallet_history(uint64_t ptr, RustBuffer account, RustBuffer chain, RustBuffer before, uint32_t limit
@@ -1957,6 +1962,11 @@ uint64_t uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_leg(uint64_t ptr, RustBu
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_PREPARE_WRAP_TO_UA
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_PREPARE_WRAP_TO_UA
 uint64_t uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_to_ua(uint64_t ptr, RustBuffer req
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_PUBLIC_WRAPS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_PUBLIC_WRAPS
+uint64_t uniffi_scaas_sdk_fn_method_wallet_public_wraps(uint64_t ptr, RustBuffer chain, RustBuffer underlying
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_WALLET_SUBMIT_NATIVE_SEND
@@ -4211,6 +4221,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_wallet_balances(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_CREATE_PUBLIC_WRAPS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_CREATE_PUBLIC_WRAPS
+uint16_t uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_HISTORY
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_HISTORY
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_history(void
@@ -4346,6 +4362,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_PREPARE_WRAP_TO_UA
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_PREPARE_WRAP_TO_UA
 uint16_t uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_PUBLIC_WRAPS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_WALLET_PUBLIC_WRAPS
+uint16_t uniffi_scaas_sdk_checksum_method_wallet_public_wraps(void
     
 );
 #endif

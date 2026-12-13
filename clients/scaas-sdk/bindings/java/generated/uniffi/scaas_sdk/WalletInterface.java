@@ -5,6 +5,7 @@ package uniffi.scaas_sdk;
  */
 public interface WalletInterface {
     public java.util.concurrent.CompletableFuture<Balances> balances(java.lang.String id, java.lang.String chain) ;
+    public java.util.concurrent.CompletableFuture<PublicWrapsCreated> createPublicWraps(CreatePublicWraps req) ;
     public java.util.concurrent.CompletableFuture<HistoryPage> history(java.lang.String account, java.lang.String chain, Cursor before, int limit) ;
     public java.util.concurrent.CompletableFuture<NativeAddress> nativeAddress(NativeKeyRef key, java.lang.Short ss58Prefix) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareAddReserve(AddReserve req) ;
@@ -28,6 +29,7 @@ public interface WalletInterface {
     public java.util.concurrent.CompletableFuture<Prepared> prepareWrap(Wrap req) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareWrapLeg(WrapLeg req) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareWrapToUa(WrapToUa req) ;
+    public java.util.concurrent.CompletableFuture<PublicWraps> publicWraps(java.lang.String chain, java.lang.String underlying) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> submitNativeSend(NativeQuote q) ;
     public java.util.concurrent.CompletableFuture<java.util.List<TokenInfo>> tokens(java.lang.String chain, boolean withIndex) ;
     

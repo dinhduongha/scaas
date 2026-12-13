@@ -734,6 +734,9 @@ calls! { cx;
 
     // ---- wallet
     "wallet tokens" "Wallet::tokens" {chain: String, with_index: bool} => js(sdk(cx)?.wallet().tokens(chain, with_index).await?);
+    // public wraps plan A8 (PWR-0015): the read, and the action that sends the payer's own transactions
+    "wallet public-wraps" "Wallet::public_wraps" {chain: String, underlying: String} => js(sdk(cx)?.wallet().public_wraps(chain, underlying).await?);
+    "wallet create-public-wraps" "Wallet::create_public_wraps" (r: CreatePublicWraps) @sign => { cx.confirm(json!({"create_public_wraps": r}))?; js(sdk(cx)?.wallet().create_public_wraps(r).await?) };
     "wallet balances" "Wallet::balances" {id: String, chain: String} => js(sdk(cx)?.wallet().balances(id, chain).await?);
     "wallet history" "Wallet::history" {account: String, chain: String, before: Option<Cursor>, limit: u32} => js(sdk(cx)?.wallet().history(account, chain, before, limit).await?);
     "wallet native-address" "Wallet::native_address" {key: NativeKeyRef, ss58_prefix: Option<u16>} => js(sdk(cx)?.wallet().native_address(key, ss58_prefix).await?);

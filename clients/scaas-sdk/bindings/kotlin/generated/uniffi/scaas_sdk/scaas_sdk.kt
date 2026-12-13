@@ -1271,6 +1271,8 @@ external fun uniffi_scaas_sdk_checksum_method_vault_word_in_list(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_balances(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_history(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_native_address(
@@ -1316,6 +1318,8 @@ external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap(
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_wallet_public_wraps(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_submit_native_send(
 ): Int
@@ -1946,6 +1950,8 @@ external fun uniffi_scaas_sdk_fn_free_wallet(`handle`: Long,uniffi_out_err: Unif
 ): Unit
 external fun uniffi_scaas_sdk_fn_method_wallet_balances(`ptr`: Long,`id`: RustBuffer.ByValue,`chain`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_wallet_history(`ptr`: Long,`account`: RustBuffer.ByValue,`chain`: RustBuffer.ByValue,`before`: RustBuffer.ByValue,`limit`: Int,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_wallet_native_address(`ptr`: Long,`key`: RustBuffer.ByValue,`ss58Prefix`: RustBuffer.ByValue,
@@ -1991,6 +1997,8 @@ external fun uniffi_scaas_sdk_fn_method_wallet_prepare_wrap(`ptr`: Long,`req`: R
 external fun uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_leg(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_to_ua(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_wallet_public_wraps(`ptr`: Long,`chain`: RustBuffer.ByValue,`underlying`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_wallet_submit_native_send(`ptr`: Long,`q`: RustBuffer.ByValue,
 ): Long
@@ -3056,6 +3064,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_wallet_balances() != 21473) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps() != 20774) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_wallet_history() != 49308) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3123,6 +3134,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua() != 61311) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_public_wraps() != 64812) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send() != 10412) {
@@ -15256,6 +15270,8 @@ public interface WalletInterface {
     
     suspend fun `balances`(`id`: kotlin.String, `chain`: kotlin.String): Balances
     
+    suspend fun `createPublicWraps`(`req`: CreatePublicWraps): PublicWrapsCreated
+    
     suspend fun `history`(`account`: kotlin.String, `chain`: kotlin.String, `before`: Cursor?, `limit`: kotlin.UInt): HistoryPage
     
     suspend fun `nativeAddress`(`key`: NativeKeyRef, `ss58Prefix`: kotlin.UShort?): NativeAddress
@@ -15301,6 +15317,8 @@ public interface WalletInterface {
     suspend fun `prepareWrapLeg`(`req`: WrapLeg): Prepared
     
     suspend fun `prepareWrapToUa`(`req`: WrapToUa): Prepared
+    
+    suspend fun `publicWraps`(`chain`: kotlin.String, `underlying`: kotlin.String): PublicWraps
     
     suspend fun `submitNativeSend`(`q`: NativeQuote): kotlin.String
     
@@ -15424,6 +15442,27 @@ open class Wallet: Disposable, AutoCloseable, WalletInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeBalances.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `createPublicWraps`(`req`: CreatePublicWraps) : PublicWrapsCreated {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(
+                uniffiHandle,
+                FfiConverterTypeCreatePublicWraps.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePublicWrapsCreated.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -15907,6 +15946,27 @@ open class Wallet: Disposable, AutoCloseable, WalletInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
         // lift function
         { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `publicWraps`(`chain`: kotlin.String, `underlying`: kotlin.String) : PublicWraps {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_wallet_public_wraps(
+                uniffiHandle,
+                FfiConverterString.lower(`chain`),FfiConverterString.lower(`underlying`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePublicWraps.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -17649,6 +17709,72 @@ public object FfiConverterTypeCreatePasskeyKey: FfiConverterRustBuffer<CreatePas
     override fun write(value: CreatePasskeyKey, buf: ByteBuffer) {
             FfiConverterString.write(value.`seed`, buf)
             FfiConverterString.write(value.`name`, buf)
+    }
+}
+
+
+
+/**
+ * [`Wallet::create_public_wraps`]'s request.
+ */
+data class CreatePublicWraps (
+    var `chain`: kotlin.String
+    , 
+    /**
+     * `0x` + 40 hex
+     */
+    var `underlying`: kotlin.String
+    , 
+    var `wrapKind`: WrapKind
+    , 
+    /**
+     * the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+     */
+    var `payer`: KeyRef
+    , 
+    /**
+     * the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+     * `UnderlyingFeeOnTop`, nothing built
+     */
+    var `underlyingFeeOnTop`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCreatePublicWraps: FfiConverterRustBuffer<CreatePublicWraps> {
+    override fun read(buf: ByteBuffer): CreatePublicWraps {
+        return CreatePublicWraps(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeWrapKind.read(buf),
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CreatePublicWraps) = (
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`underlying`) +
+            FfiConverterTypeWrapKind.allocationSize(value.`wrapKind`) +
+            FfiConverterTypeKeyRef.allocationSize(value.`payer`) +
+            FfiConverterBoolean.allocationSize(value.`underlyingFeeOnTop`)
+    )
+
+    override fun write(value: CreatePublicWraps, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`underlying`, buf)
+            FfiConverterTypeWrapKind.write(value.`wrapKind`, buf)
+            FfiConverterTypeKeyRef.write(value.`payer`, buf)
+            FfiConverterBoolean.write(value.`underlyingFeeOnTop`, buf)
     }
 }
 
@@ -22484,6 +22610,313 @@ public object FfiConverterTypeProfilesConfig: FfiConverterRustBuffer<ProfilesCon
             FfiConverterString.write(value.`root`, buf)
             FfiConverterTypeLimits.write(value.`limits`, buf)
             FfiConverterUInt.write(value.`kdfMaxKib`, buf)
+    }
+}
+
+
+
+/**
+ * What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
+ */
+data class PublicWrapFacts (
+    var `wrap`: kotlin.String
+    , 
+    var `wrapKind`: WrapKind
+    , 
+    var `d`: kotlin.UByte
+    , 
+    /**
+     * always shown, never only its symbol
+     */
+    var `underlying`: kotlin.String
+    , 
+    /**
+     * "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+     */
+    var `label`: kotlin.String?
+    , 
+    /**
+     * `infoOf(wrap).creatorId`, `0x` + 64 hex
+     */
+    var `creatorId`: kotlin.String
+    , 
+    var `adminZero`: kotlin.Boolean
+    , 
+    /**
+     * `features()`, `0x` hex
+     */
+    var `features`: kotlin.String
+    , 
+    /**
+     * the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+     */
+    var `rateNum`: kotlin.String
+    , 
+    var `rateDen`: kotlin.String
+    , 
+    /**
+     * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+     */
+    var `rescueTo`: kotlin.String
+    , 
+    var `version`: kotlin.ULong
+    , 
+    /**
+     * `isTokenDeprecated(kind, version)`
+     */
+    var `deprecated`: kotlin.Boolean
+    , 
+    /**
+     * the confidential side is classical (the Zether wrap)
+     */
+    var `classical`: kotlin.Boolean
+    , 
+    var `warnings`: List<PublicWrapWarning>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer<PublicWrapFacts> {
+    override fun read(buf: ByteBuffer): PublicWrapFacts {
+        return PublicWrapFacts(
+            FfiConverterString.read(buf),
+            FfiConverterTypeWrapKind.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypePublicWrapWarning.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PublicWrapFacts) = (
+            FfiConverterString.allocationSize(value.`wrap`) +
+            FfiConverterTypeWrapKind.allocationSize(value.`wrapKind`) +
+            FfiConverterUByte.allocationSize(value.`d`) +
+            FfiConverterString.allocationSize(value.`underlying`) +
+            FfiConverterOptionalString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`creatorId`) +
+            FfiConverterBoolean.allocationSize(value.`adminZero`) +
+            FfiConverterString.allocationSize(value.`features`) +
+            FfiConverterString.allocationSize(value.`rateNum`) +
+            FfiConverterString.allocationSize(value.`rateDen`) +
+            FfiConverterString.allocationSize(value.`rescueTo`) +
+            FfiConverterULong.allocationSize(value.`version`) +
+            FfiConverterBoolean.allocationSize(value.`deprecated`) +
+            FfiConverterBoolean.allocationSize(value.`classical`) +
+            FfiConverterSequenceTypePublicWrapWarning.allocationSize(value.`warnings`)
+    )
+
+    override fun write(value: PublicWrapFacts, buf: ByteBuffer) {
+            FfiConverterString.write(value.`wrap`, buf)
+            FfiConverterTypeWrapKind.write(value.`wrapKind`, buf)
+            FfiConverterUByte.write(value.`d`, buf)
+            FfiConverterString.write(value.`underlying`, buf)
+            FfiConverterOptionalString.write(value.`label`, buf)
+            FfiConverterString.write(value.`creatorId`, buf)
+            FfiConverterBoolean.write(value.`adminZero`, buf)
+            FfiConverterString.write(value.`features`, buf)
+            FfiConverterString.write(value.`rateNum`, buf)
+            FfiConverterString.write(value.`rateDen`, buf)
+            FfiConverterString.write(value.`rescueTo`, buf)
+            FfiConverterULong.write(value.`version`, buf)
+            FfiConverterBoolean.write(value.`deprecated`, buf)
+            FfiConverterBoolean.write(value.`classical`, buf)
+            FfiConverterSequenceTypePublicWrapWarning.write(value.`warnings`, buf)
+    }
+}
+
+
+
+/**
+ * One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
+ */
+data class PublicWrapPlaces (
+    var `d0`: kotlin.String?
+    , 
+    var `d2`: kotlin.String?
+    , 
+    var `d6`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePublicWrapPlaces: FfiConverterRustBuffer<PublicWrapPlaces> {
+    override fun read(buf: ByteBuffer): PublicWrapPlaces {
+        return PublicWrapPlaces(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PublicWrapPlaces) = (
+            FfiConverterOptionalString.allocationSize(value.`d0`) +
+            FfiConverterOptionalString.allocationSize(value.`d2`) +
+            FfiConverterOptionalString.allocationSize(value.`d6`)
+    )
+
+    override fun write(value: PublicWrapPlaces, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`d0`, buf)
+            FfiConverterOptionalString.write(value.`d2`, buf)
+            FfiConverterOptionalString.write(value.`d6`, buf)
+    }
+}
+
+
+
+/**
+ * [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
+ * reason, and the facts of each wrap there.
+ */
+data class PublicWraps (
+    var `underlying`: kotlin.String
+    , 
+    var `zether`: PublicWrapPlaces
+    , 
+    var `pqz`: PublicWrapPlaces
+    , 
+    /**
+     * `decimals()` of the underlying at the read's block; none: unreadable
+     */
+    var `decimals`: kotlin.UByte?
+    , 
+    var `defaultKind`: WrapKind
+    , 
+    var `defaultD`: kotlin.UByte
+    , 
+    var `defaultReason`: kotlin.String
+    , 
+    var `facts`: List<PublicWrapFacts>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePublicWraps: FfiConverterRustBuffer<PublicWraps> {
+    override fun read(buf: ByteBuffer): PublicWraps {
+        return PublicWraps(
+            FfiConverterString.read(buf),
+            FfiConverterTypePublicWrapPlaces.read(buf),
+            FfiConverterTypePublicWrapPlaces.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+            FfiConverterTypeWrapKind.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypePublicWrapFacts.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PublicWraps) = (
+            FfiConverterString.allocationSize(value.`underlying`) +
+            FfiConverterTypePublicWrapPlaces.allocationSize(value.`zether`) +
+            FfiConverterTypePublicWrapPlaces.allocationSize(value.`pqz`) +
+            FfiConverterOptionalUByte.allocationSize(value.`decimals`) +
+            FfiConverterTypeWrapKind.allocationSize(value.`defaultKind`) +
+            FfiConverterUByte.allocationSize(value.`defaultD`) +
+            FfiConverterString.allocationSize(value.`defaultReason`) +
+            FfiConverterSequenceTypePublicWrapFacts.allocationSize(value.`facts`)
+    )
+
+    override fun write(value: PublicWraps, buf: ByteBuffer) {
+            FfiConverterString.write(value.`underlying`, buf)
+            FfiConverterTypePublicWrapPlaces.write(value.`zether`, buf)
+            FfiConverterTypePublicWrapPlaces.write(value.`pqz`, buf)
+            FfiConverterOptionalUByte.write(value.`decimals`, buf)
+            FfiConverterTypeWrapKind.write(value.`defaultKind`, buf)
+            FfiConverterUByte.write(value.`defaultD`, buf)
+            FfiConverterString.write(value.`defaultReason`, buf)
+            FfiConverterSequenceTypePublicWrapFacts.write(value.`facts`, buf)
+    }
+}
+
+
+
+/**
+ * [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+ */
+data class PublicWrapsCreated (
+    var `wrapKind`: WrapKind
+    , 
+    var `d0`: PublicWrapResult
+    , 
+    var `d2`: PublicWrapResult
+    , 
+    var `d6`: PublicWrapResult
+    , 
+    var `sends`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicWrapsCreated> {
+    override fun read(buf: ByteBuffer): PublicWrapsCreated {
+        return PublicWrapsCreated(
+            FfiConverterTypeWrapKind.read(buf),
+            FfiConverterTypePublicWrapResult.read(buf),
+            FfiConverterTypePublicWrapResult.read(buf),
+            FfiConverterTypePublicWrapResult.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PublicWrapsCreated) = (
+            FfiConverterTypeWrapKind.allocationSize(value.`wrapKind`) +
+            FfiConverterTypePublicWrapResult.allocationSize(value.`d0`) +
+            FfiConverterTypePublicWrapResult.allocationSize(value.`d2`) +
+            FfiConverterTypePublicWrapResult.allocationSize(value.`d6`) +
+            FfiConverterSequenceString.allocationSize(value.`sends`)
+    )
+
+    override fun write(value: PublicWrapsCreated, buf: ByteBuffer) {
+            FfiConverterTypeWrapKind.write(value.`wrapKind`, buf)
+            FfiConverterTypePublicWrapResult.write(value.`d0`, buf)
+            FfiConverterTypePublicWrapResult.write(value.`d2`, buf)
+            FfiConverterTypePublicWrapResult.write(value.`d6`, buf)
+            FfiConverterSequenceString.write(value.`sends`, buf)
     }
 }
 
@@ -34001,6 +34434,277 @@ public object FfiConverterTypeMsigSlotValue : FfiConverterRustBuffer<MsigSlotVal
 
 
 /**
+ * Why a place has no public wrap yet (PWR-0015's `not_now`).
+ */
+sealed class NotNow {
+    
+    /**
+     * a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
+     */
+    object RelayLimit : NotNow()
+    
+    
+    data class NotYet(
+        val `publicFrom`: kotlin.ULong) : NotNow()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object Deprecated : NotNow()
+    
+    
+    object KindDisabled : NotNow()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeNotNow : FfiConverterRustBuffer<NotNow>{
+    override fun read(buf: ByteBuffer): NotNow {
+        return when(buf.getInt()) {
+            1 -> NotNow.RelayLimit
+            2 -> NotNow.NotYet(
+                FfiConverterULong.read(buf),
+                )
+            3 -> NotNow.Deprecated
+            4 -> NotNow.KindDisabled
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: NotNow) = when(value) {
+        is NotNow.RelayLimit -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotNow.NotYet -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`publicFrom`)
+            )
+        }
+        is NotNow.Deprecated -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotNow.KindDisabled -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: NotNow, buf: ByteBuffer) {
+        when(value) {
+            is NotNow.RelayLimit -> {
+                buf.putInt(1)
+                Unit
+            }
+            is NotNow.NotYet -> {
+                buf.putInt(2)
+                FfiConverterULong.write(value.`publicFrom`, buf)
+                Unit
+            }
+            is NotNow.Deprecated -> {
+                buf.putInt(3)
+                Unit
+            }
+            is NotNow.KindDisabled -> {
+                buf.putInt(4)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
+ * underlying's later `decimals()` may cure it.
+ */
+sealed class NotPossible {
+    
+    object Decimals : NotPossible()
+    
+    
+    object NoRelease : NotPossible()
+    
+    
+    object NoHook : NotPossible()
+    
+    
+    object NoPrecompile : NotPossible()
+    
+    
+    object NoPool : NotPossible()
+    
+    
+    object NoKeyKind : NotPossible()
+    
+    
+    object NotPqzl : NotPossible()
+    
+    
+    /**
+     * a refusal of the underlying by the release, by its error's name
+     */
+    data class UnderlyingRefused(
+        val `error`: kotlin.String) : NotPossible()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeNotPossible : FfiConverterRustBuffer<NotPossible>{
+    override fun read(buf: ByteBuffer): NotPossible {
+        return when(buf.getInt()) {
+            1 -> NotPossible.Decimals
+            2 -> NotPossible.NoRelease
+            3 -> NotPossible.NoHook
+            4 -> NotPossible.NoPrecompile
+            5 -> NotPossible.NoPool
+            6 -> NotPossible.NoKeyKind
+            7 -> NotPossible.NotPqzl
+            8 -> NotPossible.UnderlyingRefused(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: NotPossible) = when(value) {
+        is NotPossible.Decimals -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotPossible.NoRelease -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotPossible.NoHook -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotPossible.NoPrecompile -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotPossible.NoPool -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotPossible.NoKeyKind -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotPossible.NotPqzl -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is NotPossible.UnderlyingRefused -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`error`)
+            )
+        }
+    }
+
+    override fun write(value: NotPossible, buf: ByteBuffer) {
+        when(value) {
+            is NotPossible.Decimals -> {
+                buf.putInt(1)
+                Unit
+            }
+            is NotPossible.NoRelease -> {
+                buf.putInt(2)
+                Unit
+            }
+            is NotPossible.NoHook -> {
+                buf.putInt(3)
+                Unit
+            }
+            is NotPossible.NoPrecompile -> {
+                buf.putInt(4)
+                Unit
+            }
+            is NotPossible.NoPool -> {
+                buf.putInt(5)
+                Unit
+            }
+            is NotPossible.NoKeyKind -> {
+                buf.putInt(6)
+                Unit
+            }
+            is NotPossible.NotPqzl -> {
+                buf.putInt(7)
+                Unit
+            }
+            is NotPossible.UnderlyingRefused -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`error`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
@@ -34541,6 +35245,189 @@ public object FfiConverterTypeProfileUnlock : FfiConverterRustBuffer<ProfileUnlo
 
 
 /**
+ * One place's result (PWR-0015).
+ */
+sealed class PublicWrapResult {
+    
+    /**
+     * there before this call, or made meanwhile by another sender
+     */
+    data class Exists(
+        val `address`: kotlin.String) : PublicWrapResult()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * made by this call: its receipt's `TokenCreated` and the read after it agree
+     */
+    data class Created(
+        val `address`: kotlin.String) : PublicWrapResult()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class NotPossible(
+        val `reason`: uniffi.scaas_sdk.NotPossible) : PublicWrapResult()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class NotNow(
+        val `reason`: uniffi.scaas_sdk.NotNow) : PublicWrapResult()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePublicWrapResult : FfiConverterRustBuffer<PublicWrapResult>{
+    override fun read(buf: ByteBuffer): PublicWrapResult {
+        return when(buf.getInt()) {
+            1 -> PublicWrapResult.Exists(
+                FfiConverterString.read(buf),
+                )
+            2 -> PublicWrapResult.Created(
+                FfiConverterString.read(buf),
+                )
+            3 -> PublicWrapResult.NotPossible(
+                FfiConverterTypeNotPossible.read(buf),
+                )
+            4 -> PublicWrapResult.NotNow(
+                FfiConverterTypeNotNow.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PublicWrapResult) = when(value) {
+        is PublicWrapResult.Exists -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`address`)
+            )
+        }
+        is PublicWrapResult.Created -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`address`)
+            )
+        }
+        is PublicWrapResult.NotPossible -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeNotPossible.allocationSize(value.`reason`)
+            )
+        }
+        is PublicWrapResult.NotNow -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeNotNow.allocationSize(value.`reason`)
+            )
+        }
+    }
+
+    override fun write(value: PublicWrapResult, buf: ByteBuffer) {
+        when(value) {
+            is PublicWrapResult.Exists -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`address`, buf)
+                Unit
+            }
+            is PublicWrapResult.Created -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`address`, buf)
+                Unit
+            }
+            is PublicWrapResult.NotPossible -> {
+                buf.putInt(3)
+                FfiConverterTypeNotPossible.write(value.`reason`, buf)
+                Unit
+            }
+            is PublicWrapResult.NotNow -> {
+                buf.putInt(4)
+                FfiConverterTypeNotNow.write(value.`reason`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * A warning shown before value moves into a wrap; none refuses.
+ */
+
+enum class PublicWrapWarning {
+    
+    /**
+     * the wrap's release is deprecated: it keeps its address, and only a new factory generation makes another
+     */
+    RELEASE_DEPRECATED,
+    /**
+     * the wrap's leg is not `10^(D − d)` for the underlying's `decimals()` now: never shown as "the `d` wrap" of it
+     */
+    RATE_MISMATCH;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePublicWrapWarning: FfiConverterRustBuffer<PublicWrapWarning> {
+    override fun read(buf: ByteBuffer) = try {
+        PublicWrapWarning.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: PublicWrapWarning) = 4UL
+
+    override fun write(value: PublicWrapWarning, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
  */
 sealed class RescueOp {
@@ -35018,6 +35905,18 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class CredentialFileReadable(message: String) : SdkException(message)
         
     /**
+     * public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+     * is built
+     */
+        class UnderlyingFeeOnTop(message: String) : SdkException(message)
+        
+    /**
+     * public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+     * receipt did not come; the next call reads what landed
+     */
+        class PublicWrapsUnfinished(message: String) : SdkException(message)
+        
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
@@ -35148,8 +36047,10 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             106 -> SdkException.ProfileHiddenAmbiguous(FfiConverterString.read(buf))
             107 -> SdkException.CredentialMissing(FfiConverterString.read(buf))
             108 -> SdkException.CredentialFileReadable(FfiConverterString.read(buf))
-            109 -> SdkException.Ua(FfiConverterString.read(buf))
-            110 -> SdkException.Rpc(FfiConverterString.read(buf))
+            109 -> SdkException.UnderlyingFeeOnTop(FfiConverterString.read(buf))
+            110 -> SdkException.PublicWrapsUnfinished(FfiConverterString.read(buf))
+            111 -> SdkException.Ua(FfiConverterString.read(buf))
+            112 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -35593,12 +36494,20 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(108)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.UnderlyingFeeOnTop -> {
                 buf.putInt(109)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.PublicWrapsUnfinished -> {
                 buf.putInt(110)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(111)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(112)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -36703,6 +37612,43 @@ public object FfiConverterTypeUnlock : FfiConverterRustBuffer<Unlock>{
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
+ */
+
+enum class WrapKind {
+    
+    ZETHER,
+    PQZ;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWrapKind: FfiConverterRustBuffer<WrapKind> {
+    override fun read(buf: ByteBuffer) = try {
+        WrapKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WrapKind) = 4UL
+
+    override fun write(value: WrapKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 
@@ -38598,6 +39544,34 @@ public object FfiConverterSequenceTypePqzLeg: FfiConverterRustBuffer<List<PqzLeg
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypePublicWrapFacts: FfiConverterRustBuffer<List<PublicWrapFacts>> {
+    override fun read(buf: ByteBuffer): List<PublicWrapFacts> {
+        val len = buf.getInt()
+        return List<PublicWrapFacts>(len) {
+            FfiConverterTypePublicWrapFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PublicWrapFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePublicWrapFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PublicWrapFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePublicWrapFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer<List<ReviewField>> {
     override fun read(buf: ByteBuffer): List<ReviewField> {
         val len = buf.getInt()
@@ -38896,6 +39870,34 @@ public object FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<List<Event>>
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePublicWrapWarning: FfiConverterRustBuffer<List<PublicWrapWarning>> {
+    override fun read(buf: ByteBuffer): List<PublicWrapWarning> {
+        val len = buf.getInt()
+        return List<PublicWrapWarning>(len) {
+            FfiConverterTypePublicWrapWarning.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PublicWrapWarning>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePublicWrapWarning.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PublicWrapWarning>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePublicWrapWarning.write(it, buf)
         }
     }
 }

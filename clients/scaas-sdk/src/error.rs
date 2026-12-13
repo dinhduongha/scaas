@@ -213,6 +213,12 @@ own_codes! {
     /// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
     /// world-readable (review B-3, plan W7)
     CredentialFileReadable,
+    /// public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+    /// is built
+    UnderlyingFeeOnTop,
+    /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+    /// receipt did not come; the next call reads what landed
+    PublicWrapsUnfinished,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

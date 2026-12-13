@@ -1153,7 +1153,19 @@ impl EvmPool {
         to: Address,
         data: Bytes,
     ) -> Result<Bytes, ReadError> {
-        let tx = TransactionRequest::default().with_to(to).with_input(data);
+        self.call_tx_at(
+            at,
+            TransactionRequest::default().with_to(to).with_input(data),
+        )
+        .await
+    }
+    /// [`EvmPool::call_at`] of a whole request, its `from` and `gas` the caller's: the same request to every endpoint (public
+    /// wraps PWR-0015: a deciding call names its gas limit and its sender, so endpoints with other call caps agree).
+    pub async fn call_tx_at(
+        &self,
+        at: &ReadAt<B256>,
+        tx: TransactionRequest,
+    ) -> Result<Bytes, ReadError> {
         self.at(at.endpoint, at.deadline)
             .call(tx)
             .block(self.block_of(at))

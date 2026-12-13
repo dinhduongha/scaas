@@ -127,6 +127,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_PublicWrapResultPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_PublicWrapsCreatedPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_SdkErrorPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError;
 
@@ -269,6 +277,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PublicWrapResult
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    dynamic raw,
+  );
+
+  @protected
+  PublicWrapsCreated
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    dynamic raw,
+  );
+
+  @protected
   SdkError
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError(
     dynamic raw,
@@ -313,6 +333,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   PqzVerdictRequest
   dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPqzVerdictRequest(
+    dynamic raw,
+  );
+
+  @protected
+  PublicWrapsCreated
+  dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
     dynamic raw,
   );
 
@@ -433,6 +459,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ProfilesHandle
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    dynamic raw,
+  );
+
+  @protected
+  PublicWrapsCreated
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
     dynamic raw,
   );
 
@@ -664,6 +696,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PublicWrapResult
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    dynamic raw,
+  );
+
+  @protected
+  PublicWrapsCreated
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    dynamic raw,
+  );
+
+  @protected
   SdkError
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError(
     dynamic raw,
@@ -864,6 +908,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey dco_decode_box_autoadd_create_passkey_key(dynamic raw);
+
+  @protected
+  CreatePublicWraps dco_decode_box_autoadd_create_public_wraps(dynamic raw);
 
   @protected
   CreateSeKey dco_decode_box_autoadd_create_se_key(dynamic raw);
@@ -1422,6 +1469,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   CreatePasskeyKey dco_decode_create_passkey_key(dynamic raw);
 
   @protected
+  CreatePublicWraps dco_decode_create_public_wraps(dynamic raw);
+
+  @protected
   CreateSeKey dco_decode_create_se_key(dynamic raw);
 
   @protected
@@ -1663,6 +1713,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<PublicWrapFacts> dco_decode_list_public_wrap_facts(dynamic raw);
+
+  @protected
+  List<PublicWrapWarning> dco_decode_list_public_wrap_warning(dynamic raw);
 
   @protected
   List<ReviewField> dco_decode_list_review_field(dynamic raw);
@@ -1965,6 +2021,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ProfileUnlock dco_decode_profile_unlock(dynamic raw);
+
+  @protected
+  PublicWrapFacts dco_decode_public_wrap_facts(dynamic raw);
+
+  @protected
+  PublicWrapPlaces dco_decode_public_wrap_places(dynamic raw);
+
+  @protected
+  PublicWrapWarning dco_decode_public_wrap_warning(dynamic raw);
+
+  @protected
+  PublicWraps dco_decode_public_wraps(dynamic raw);
 
   @protected
   (int, int) dco_decode_record_u_32_u_32(dynamic raw);
@@ -2324,6 +2392,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Wrap dco_decode_wrap(dynamic raw);
 
   @protected
+  WrapKind dco_decode_wrap_kind(dynamic raw);
+
+  @protected
   WrapLeg dco_decode_wrap_leg(dynamic raw);
 
   @protected
@@ -2504,6 +2575,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PublicWrapResult
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWrapsCreated
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SdkError
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError(
     SseDeserializer deserializer,
@@ -2548,6 +2631,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   PqzVerdictRequest
   sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPqzVerdictRequest(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWrapsCreated
+  sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
     SseDeserializer deserializer,
   );
 
@@ -2668,6 +2757,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ProfilesHandle
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWrapsCreated
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
     SseDeserializer deserializer,
   );
 
@@ -2827,6 +2922,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ProfilesHandle
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWrapResult
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWrapsCreated
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
     SseDeserializer deserializer,
   );
 
@@ -3041,6 +3148,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   CreatePasskeyKey sse_decode_box_autoadd_create_passkey_key(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CreatePublicWraps sse_decode_box_autoadd_create_public_wraps(
     SseDeserializer deserializer,
   );
 
@@ -3783,6 +3895,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   CreatePasskeyKey sse_decode_create_passkey_key(SseDeserializer deserializer);
 
   @protected
+  CreatePublicWraps sse_decode_create_public_wraps(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   CreateSeKey sse_decode_create_se_key(SseDeserializer deserializer);
 
   @protected
@@ -4042,6 +4159,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<PublicWrapFacts> sse_decode_list_public_wrap_facts(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PublicWrapWarning> sse_decode_list_public_wrap_warning(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ReviewField> sse_decode_list_review_field(SseDeserializer deserializer);
@@ -4386,6 +4513,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ProfileUnlock sse_decode_profile_unlock(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapFacts sse_decode_public_wrap_facts(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapPlaces sse_decode_public_wrap_places(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapWarning sse_decode_public_wrap_warning(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PublicWraps sse_decode_public_wraps(SseDeserializer deserializer);
 
   @protected
   (int, int) sse_decode_record_u_32_u_32(SseDeserializer deserializer);
@@ -4775,6 +4916,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Wrap sse_decode_wrap(SseDeserializer deserializer);
 
   @protected
+  WrapKind sse_decode_wrap_kind(SseDeserializer deserializer);
+
+  @protected
   WrapLeg sse_decode_wrap_leg(SseDeserializer deserializer);
 
   @protected
@@ -4993,6 +5137,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    PublicWrapResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    PublicWrapsCreated self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError(
     SdkError self,
     SseSerializer serializer,
@@ -5044,6 +5202,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPqzVerdictRequest(
     PqzVerdictRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    PublicWrapsCreated self,
     SseSerializer serializer,
   );
 
@@ -5184,6 +5349,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
     ProfilesHandle self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    PublicWrapsCreated self,
     SseSerializer serializer,
   );
 
@@ -5450,6 +5622,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
     ProfilesHandle self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    PublicWrapResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    PublicWrapsCreated self,
     SseSerializer serializer,
   );
 
@@ -5723,6 +5909,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_create_passkey_key(
     CreatePasskeyKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_create_public_wraps(
+    CreatePublicWraps self,
     SseSerializer serializer,
   );
 
@@ -6696,6 +6888,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_create_public_wraps(
+    CreatePublicWraps self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_create_se_key(CreateSeKey self, SseSerializer serializer);
 
   @protected
@@ -7014,6 +7212,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_public_wrap_facts(
+    List<PublicWrapFacts> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_public_wrap_warning(
+    List<PublicWrapWarning> self,
     SseSerializer serializer,
   );
 
@@ -7443,6 +7653,27 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_profile_unlock(ProfileUnlock self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_public_wrap_facts(
+    PublicWrapFacts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_places(
+    PublicWrapPlaces self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wrap_warning(
+    PublicWrapWarning self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wraps(PublicWraps self, SseSerializer serializer);
 
   @protected
   void sse_encode_record_u_32_u_32((int, int) self, SseSerializer serializer);
@@ -7940,6 +8171,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_wrap(Wrap self, SseSerializer serializer);
 
   @protected
+  void sse_encode_wrap_kind(WrapKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_wrap_leg(WrapLeg self, SseSerializer serializer);
 
   @protected
@@ -8375,6 +8609,38 @@ class ScaasSdkWire implements BaseWire {
       );
 
   void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+        ptr,
+      );
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError(
     int ptr,
   ) => wasmModule
@@ -8668,6 +8934,26 @@ extension type ScaasSdkWasmModule._(JSObject _) implements JSObject {
 
   external void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapResult(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPublicWrapsCreated(
     int ptr,
   );
 

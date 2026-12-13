@@ -15,11 +15,38 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'wallet.freezed.dart';
 
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `NotNow`, `NotPossible`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `wallet`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>>
 abstract class AllowOpaqueCall implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PublicWrapResult>>
+abstract class PublicWrapResult implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PublicWrapsCreated>>
+abstract class PublicWrapsCreated implements RustOpaqueInterface {
+  PublicWrapResult get d0;
+
+  PublicWrapResult get d2;
+
+  PublicWrapResult get d6;
+
+  List<String> get sends;
+
+  WrapKind get wrapKind;
+
+  set d0(PublicWrapResult d0);
+
+  set d2(PublicWrapResult d2);
+
+  set d6(PublicWrapResult d6);
+
+  set sends(List<String> sends);
+
+  set wrapKind(WrapKind wrapKind);
+}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SignedOpBlob>>
 abstract class SignedOpBlob implements RustOpaqueInterface {
@@ -90,6 +117,16 @@ abstract class Wallet implements RustOpaqueInterface {
   /// height. `ChainUnknown`, `ChainProfileMismatch` (a listed token's `chainUid()`), `Argument` (an id of another form),
   /// `FeatureMissing` (a family this build does not read).
   Future<Balances> balances({required String id, required String chain});
+
+  /// Makes the public wraps of `underlying` of `wrap_kind` that can be made (PWR-0005's loop, PWR-0013's direct send): read;
+  /// simulate at the direct-send limit from the payer (its step-down on out of gas or an empty revert); on a simulated
+  /// `PublicWrapsComplete` the places of the read made with that simulation; else send, wait for the receipt, again, three sends
+  /// at most. `UnderlyingFeeOnTop` (the request's record, nothing built); a named revert as PWR-0015's result, or verbatim
+  /// (`Revert`); `PublicWrapsUnfinished` when a send reverted and the next simulation is not complete, three sends were made
+  /// and something is still to make, or a receipt did not come.
+  Future<PublicWrapsCreated> createPublicWraps({
+    required CreatePublicWraps req,
+  });
 
   /// The history of `account` (a `0x` 20-byte address or a `0x` 32-byte UA) on `chain`: one span window per call, at or
   /// below the chain profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
@@ -177,6 +214,16 @@ abstract class Wallet implements RustOpaqueInterface {
 
   ///Prepares `WrapToUA` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareWrapToUa({required WrapToUa req});
+
+  /// The public wraps of `underlying` on `chain` (PWR-0015): the six places by name, each checked against PWR-0004's address;
+  /// the pair `(wrap_kind, d)` the SDK names with its reason; the facts and warnings of each wrap there. Through the chain's
+  /// node list (the chain profile's policy; under `strict_majority` one agreed read at one block). `ChainUnknown`, `Argument`
+  /// (no factory, a bad address); a read with no answer of the chain is its error (`EndpointAllFailed`,
+  /// `EndpointNoMajority`), with no default kind.
+  Future<PublicWraps> publicWraps({
+    required String chain,
+    required String underlying,
+  });
 
   /// Signs exactly `q`, writes the operation's row, returns its id; the send runs on and reports as `Event::OpState`, the
   /// state follows `tx_state` (`Op::state`).
@@ -346,6 +393,49 @@ class CancelNonce {
           batch == other.batch &&
           lane == other.lane &&
           envelope == other.envelope;
+}
+
+/// [`Wallet::create_public_wraps`]'s request.
+class CreatePublicWraps {
+  final String chain;
+
+  /// `0x` + 40 hex
+  final String underlying;
+  final WrapKind wrapKind;
+
+  /// the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+  final KeyRef payer;
+
+  /// the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+  /// `UnderlyingFeeOnTop`, nothing built
+  final bool underlyingFeeOnTop;
+
+  const CreatePublicWraps({
+    required this.chain,
+    required this.underlying,
+    required this.wrapKind,
+    required this.payer,
+    required this.underlyingFeeOnTop,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^
+      underlying.hashCode ^
+      wrapKind.hashCode ^
+      payer.hashCode ^
+      underlyingFeeOnTop.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CreatePublicWraps &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          underlying == other.underlying &&
+          wrapKind == other.wrapKind &&
+          payer == other.payer &&
+          underlyingFeeOnTop == other.underlyingFeeOnTop;
 }
 
 /// A position in a chain's logs: a page holds items strictly older than it.
@@ -1129,6 +1219,179 @@ class Payment {
           relayer == other.relayer;
 }
 
+/// What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
+class PublicWrapFacts {
+  final String wrap;
+  final WrapKind wrapKind;
+  final int d;
+
+  /// always shown, never only its symbol
+  final String underlying;
+
+  /// "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+  final String? label;
+
+  /// `infoOf(wrap).creatorId`, `0x` + 64 hex
+  final String creatorId;
+  final bool adminZero;
+
+  /// `features()`, `0x` hex
+  final String features;
+
+  /// the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+  final String rateNum;
+  final String rateDen;
+
+  /// `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+  final String rescueTo;
+  final BigInt version;
+
+  /// `isTokenDeprecated(kind, version)`
+  final bool deprecated;
+
+  /// the confidential side is classical (the Zether wrap)
+  final bool classical;
+  final List<PublicWrapWarning> warnings;
+
+  const PublicWrapFacts({
+    required this.wrap,
+    required this.wrapKind,
+    required this.d,
+    required this.underlying,
+    this.label,
+    required this.creatorId,
+    required this.adminZero,
+    required this.features,
+    required this.rateNum,
+    required this.rateDen,
+    required this.rescueTo,
+    required this.version,
+    required this.deprecated,
+    required this.classical,
+    required this.warnings,
+  });
+
+  @override
+  int get hashCode =>
+      wrap.hashCode ^
+      wrapKind.hashCode ^
+      d.hashCode ^
+      underlying.hashCode ^
+      label.hashCode ^
+      creatorId.hashCode ^
+      adminZero.hashCode ^
+      features.hashCode ^
+      rateNum.hashCode ^
+      rateDen.hashCode ^
+      rescueTo.hashCode ^
+      version.hashCode ^
+      deprecated.hashCode ^
+      classical.hashCode ^
+      warnings.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PublicWrapFacts &&
+          runtimeType == other.runtimeType &&
+          wrap == other.wrap &&
+          wrapKind == other.wrapKind &&
+          d == other.d &&
+          underlying == other.underlying &&
+          label == other.label &&
+          creatorId == other.creatorId &&
+          adminZero == other.adminZero &&
+          features == other.features &&
+          rateNum == other.rateNum &&
+          rateDen == other.rateDen &&
+          rescueTo == other.rescueTo &&
+          version == other.version &&
+          deprecated == other.deprecated &&
+          classical == other.classical &&
+          warnings == other.warnings;
+}
+
+/// One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
+class PublicWrapPlaces {
+  final String? d0;
+  final String? d2;
+  final String? d6;
+
+  const PublicWrapPlaces({this.d0, this.d2, this.d6});
+
+  @override
+  int get hashCode => d0.hashCode ^ d2.hashCode ^ d6.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PublicWrapPlaces &&
+          runtimeType == other.runtimeType &&
+          d0 == other.d0 &&
+          d2 == other.d2 &&
+          d6 == other.d6;
+}
+
+/// A warning shown before value moves into a wrap; none refuses.
+enum PublicWrapWarning {
+  /// the wrap's release is deprecated: it keeps its address, and only a new factory generation makes another
+  releaseDeprecated,
+
+  /// the wrap's leg is not `10^(D − d)` for the underlying's `decimals()` now: never shown as "the `d` wrap" of it
+  rateMismatch,
+}
+
+/// [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
+/// reason, and the facts of each wrap there.
+class PublicWraps {
+  final String underlying;
+  final PublicWrapPlaces zether;
+  final PublicWrapPlaces pqz;
+
+  /// `decimals()` of the underlying at the read's block; none: unreadable
+  final int? decimals;
+  final WrapKind defaultKind;
+  final int defaultD;
+  final String defaultReason;
+  final List<PublicWrapFacts> facts;
+
+  const PublicWraps({
+    required this.underlying,
+    required this.zether,
+    required this.pqz,
+    this.decimals,
+    required this.defaultKind,
+    required this.defaultD,
+    required this.defaultReason,
+    required this.facts,
+  });
+
+  @override
+  int get hashCode =>
+      underlying.hashCode ^
+      zether.hashCode ^
+      pqz.hashCode ^
+      decimals.hashCode ^
+      defaultKind.hashCode ^
+      defaultD.hashCode ^
+      defaultReason.hashCode ^
+      facts.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PublicWraps &&
+          runtimeType == other.runtimeType &&
+          underlying == other.underlying &&
+          zether == other.zether &&
+          pqz == other.pqz &&
+          decimals == other.decimals &&
+          defaultKind == other.defaultKind &&
+          defaultD == other.defaultD &&
+          defaultReason == other.defaultReason &&
+          facts == other.facts;
+}
+
 /// `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
 /// gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
 class RelayFee {
@@ -1681,6 +1944,9 @@ class Wrap {
           amount == other.amount &&
           envelope == other.envelope;
 }
+
+/// The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
+enum WrapKind { zether, pqz }
 
 class WrapLeg {
   final KeyRef signer;

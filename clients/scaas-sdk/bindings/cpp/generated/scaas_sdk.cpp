@@ -738,6 +738,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_wallet_balances_blocking() != 56017) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps_blocking() != 23892) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_wallet_history_blocking() != 55423) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -805,6 +808,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua_blocking() != 48761) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_wallet_public_wraps_blocking() != 24335) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_wallet_submit_native_send_blocking() != 18747) {
@@ -4052,6 +4058,12 @@ Balances Wallet::balances_blocking(const std::string &id, const std::string &cha
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(id), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+PublicWrapsCreated Wallet::create_public_wraps_blocking(const CreatePublicWraps &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePublicWrapsCreated::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_wallet_create_public_wraps_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeCreatePublicWraps::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 HistoryPage Wallet::history_blocking(const std::string &account, const std::string &chain, std::optional<Cursor> before, uint32_t limit, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterTypeHistoryPage::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_wallet_history_blocking,
@@ -4190,6 +4202,12 @@ std::shared_ptr<Prepared> Wallet::prepare_wrap_to_ua_blocking(const WrapToUa &re
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeWrapToUa::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+PublicWraps Wallet::public_wraps_blocking(const std::string &chain, const std::string &underlying, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePublicWraps::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_wallet_public_wraps_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(underlying), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 std::string Wallet::submit_native_send_blocking(const NativeQuote &q, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterString::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_wallet_submit_native_send_blocking,
@@ -4218,6 +4236,38 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
         this->instance
     );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -7024,6 +7074,54 @@ uint64_t FfiConverterTypeCreatePasskeyKey::allocation_size(const CreatePasskeyKe
     return 
         FfiConverterString::allocation_size(val.seed) +
         FfiConverterString::allocation_size(val.name);
+    
+}
+
+
+CreatePublicWraps FfiConverterTypeCreatePublicWraps::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeCreatePublicWraps::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeCreatePublicWraps::lower(const CreatePublicWraps &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeCreatePublicWraps::write(stream, val);
+
+    return std::move(buf);
+}
+
+CreatePublicWraps FfiConverterTypeCreatePublicWraps::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterWrapKind::read(stream),
+        FfiConverterKeyRef::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypeCreatePublicWraps::write(RustStream &stream, const CreatePublicWraps &val) {
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.underlying);
+    FfiConverterWrapKind::write(stream, val.wrap_kind);
+    FfiConverterKeyRef::write(stream, val.payer);
+    FfiConverterBool::write(stream, val.underlying_fee_on_top);
+}
+
+uint64_t FfiConverterTypeCreatePublicWraps::allocation_size(const CreatePublicWraps &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.underlying) +
+        FfiConverterWrapKind::allocation_size(val.wrap_kind) +
+        FfiConverterKeyRef::allocation_size(val.payer) +
+        FfiConverterBool::allocation_size(val.underlying_fee_on_top);
     
 }
 
@@ -10840,6 +10938,231 @@ uint64_t FfiConverterTypeProfilesConfig::allocation_size(const ProfilesConfig &v
         FfiConverterString::allocation_size(val.root) +
         FfiConverterTypeLimits::allocation_size(val.limits) +
         FfiConverterUInt32::allocation_size(val.kdf_max_kib);
+    
+}
+
+
+PublicWrapFacts FfiConverterTypePublicWrapFacts::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePublicWrapFacts::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePublicWrapFacts::lower(const PublicWrapFacts &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePublicWrapFacts::write(stream, val);
+
+    return std::move(buf);
+}
+
+PublicWrapFacts FfiConverterTypePublicWrapFacts::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterWrapKind::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterSequencePublicWrapWarning::read(stream)
+    };
+}
+
+void FfiConverterTypePublicWrapFacts::write(RustStream &stream, const PublicWrapFacts &val) {
+    FfiConverterString::write(stream, val.wrap);
+    FfiConverterWrapKind::write(stream, val.wrap_kind);
+    FfiConverterUInt8::write(stream, val.d);
+    FfiConverterString::write(stream, val.underlying);
+    FfiConverterOptionalString::write(stream, val.label);
+    FfiConverterString::write(stream, val.creator_id);
+    FfiConverterBool::write(stream, val.admin_zero);
+    FfiConverterString::write(stream, val.features);
+    FfiConverterString::write(stream, val.rate_num);
+    FfiConverterString::write(stream, val.rate_den);
+    FfiConverterString::write(stream, val.rescue_to);
+    FfiConverterUInt64::write(stream, val.version);
+    FfiConverterBool::write(stream, val.deprecated);
+    FfiConverterBool::write(stream, val.classical);
+    FfiConverterSequencePublicWrapWarning::write(stream, val.warnings);
+}
+
+uint64_t FfiConverterTypePublicWrapFacts::allocation_size(const PublicWrapFacts &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.wrap) +
+        FfiConverterWrapKind::allocation_size(val.wrap_kind) +
+        FfiConverterUInt8::allocation_size(val.d) +
+        FfiConverterString::allocation_size(val.underlying) +
+        FfiConverterOptionalString::allocation_size(val.label) +
+        FfiConverterString::allocation_size(val.creator_id) +
+        FfiConverterBool::allocation_size(val.admin_zero) +
+        FfiConverterString::allocation_size(val.features) +
+        FfiConverterString::allocation_size(val.rate_num) +
+        FfiConverterString::allocation_size(val.rate_den) +
+        FfiConverterString::allocation_size(val.rescue_to) +
+        FfiConverterUInt64::allocation_size(val.version) +
+        FfiConverterBool::allocation_size(val.deprecated) +
+        FfiConverterBool::allocation_size(val.classical) +
+        FfiConverterSequencePublicWrapWarning::allocation_size(val.warnings);
+    
+}
+
+
+PublicWrapPlaces FfiConverterTypePublicWrapPlaces::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePublicWrapPlaces::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePublicWrapPlaces::lower(const PublicWrapPlaces &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePublicWrapPlaces::write(stream, val);
+
+    return std::move(buf);
+}
+
+PublicWrapPlaces FfiConverterTypePublicWrapPlaces::read(RustStream &stream) {
+    return {
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream)
+    };
+}
+
+void FfiConverterTypePublicWrapPlaces::write(RustStream &stream, const PublicWrapPlaces &val) {
+    FfiConverterOptionalString::write(stream, val.d0);
+    FfiConverterOptionalString::write(stream, val.d2);
+    FfiConverterOptionalString::write(stream, val.d6);
+}
+
+uint64_t FfiConverterTypePublicWrapPlaces::allocation_size(const PublicWrapPlaces &val) {
+    
+    return 
+        FfiConverterOptionalString::allocation_size(val.d0) +
+        FfiConverterOptionalString::allocation_size(val.d2) +
+        FfiConverterOptionalString::allocation_size(val.d6);
+    
+}
+
+
+PublicWraps FfiConverterTypePublicWraps::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePublicWraps::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePublicWraps::lower(const PublicWraps &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePublicWraps::write(stream, val);
+
+    return std::move(buf);
+}
+
+PublicWraps FfiConverterTypePublicWraps::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterTypePublicWrapPlaces::read(stream),
+        FfiConverterTypePublicWrapPlaces::read(stream),
+        FfiConverterOptionalUInt8::read(stream),
+        FfiConverterWrapKind::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceTypePublicWrapFacts::read(stream)
+    };
+}
+
+void FfiConverterTypePublicWraps::write(RustStream &stream, const PublicWraps &val) {
+    FfiConverterString::write(stream, val.underlying);
+    FfiConverterTypePublicWrapPlaces::write(stream, val.zether);
+    FfiConverterTypePublicWrapPlaces::write(stream, val.pqz);
+    FfiConverterOptionalUInt8::write(stream, val.decimals);
+    FfiConverterWrapKind::write(stream, val.default_kind);
+    FfiConverterUInt8::write(stream, val.default_d);
+    FfiConverterString::write(stream, val.default_reason);
+    FfiConverterSequenceTypePublicWrapFacts::write(stream, val.facts);
+}
+
+uint64_t FfiConverterTypePublicWraps::allocation_size(const PublicWraps &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.underlying) +
+        FfiConverterTypePublicWrapPlaces::allocation_size(val.zether) +
+        FfiConverterTypePublicWrapPlaces::allocation_size(val.pqz) +
+        FfiConverterOptionalUInt8::allocation_size(val.decimals) +
+        FfiConverterWrapKind::allocation_size(val.default_kind) +
+        FfiConverterUInt8::allocation_size(val.default_d) +
+        FfiConverterString::allocation_size(val.default_reason) +
+        FfiConverterSequenceTypePublicWrapFacts::allocation_size(val.facts);
+    
+}
+
+
+PublicWrapsCreated FfiConverterTypePublicWrapsCreated::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePublicWrapsCreated::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePublicWrapsCreated::lower(const PublicWrapsCreated &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePublicWrapsCreated::write(stream, val);
+
+    return std::move(buf);
+}
+
+PublicWrapsCreated FfiConverterTypePublicWrapsCreated::read(RustStream &stream) {
+    return {
+        FfiConverterWrapKind::read(stream),
+        FfiConverterPublicWrapResult::read(stream),
+        FfiConverterPublicWrapResult::read(stream),
+        FfiConverterPublicWrapResult::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypePublicWrapsCreated::write(RustStream &stream, const PublicWrapsCreated &val) {
+    FfiConverterWrapKind::write(stream, val.wrap_kind);
+    FfiConverterPublicWrapResult::write(stream, val.d0);
+    FfiConverterPublicWrapResult::write(stream, val.d2);
+    FfiConverterPublicWrapResult::write(stream, val.d6);
+    FfiConverterSequenceString::write(stream, val.sends);
+}
+
+uint64_t FfiConverterTypePublicWrapsCreated::allocation_size(const PublicWrapsCreated &val) {
+    
+    return 
+        FfiConverterWrapKind::allocation_size(val.wrap_kind) +
+        FfiConverterPublicWrapResult::allocation_size(val.d0) +
+        FfiConverterPublicWrapResult::allocation_size(val.d2) +
+        FfiConverterPublicWrapResult::allocation_size(val.d6) +
+        FfiConverterSequenceString::allocation_size(val.sends);
     
 }
 
@@ -19780,6 +20103,244 @@ uint64_t FfiConverterMsigSlotValue::allocation_size(const MsigSlotValue &val) {
 }
 
 
+NotNow FfiConverterNotNow::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterNotNow::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterNotNow::lower(const NotNow &val) {
+    auto buf = rustbuffer_alloc(FfiConverterNotNow::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterNotNow::write(stream, val);
+
+    return std::move(buf);
+}
+
+NotNow FfiConverterNotNow::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return NotNow::kRelayLimit {
+        };
+        
+    case 2:
+        return NotNow::kNotYet {
+            .public_from = FfiConverterUInt64::read(stream),
+        };
+        
+    case 3:
+        return NotNow::kDeprecated {
+        };
+        
+    case 4:
+        return NotNow::kKindDisabled {
+        };
+        
+    default:
+        throw std::runtime_error("No matching NotNow variant");
+    }
+}
+
+void FfiConverterNotNow::write(RustStream &stream, const NotNow &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, NotNow::kRelayLimit>) {
+        }
+        else if constexpr (std::is_same_v<T, NotNow::kNotYet>) {
+            FfiConverterUInt64::write(stream, arg.public_from);
+        }
+        else if constexpr (std::is_same_v<T, NotNow::kDeprecated>) {
+        }
+        else if constexpr (std::is_same_v<T, NotNow::kKindDisabled>) {
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive NotNow visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterNotNow::allocation_size(const NotNow &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, NotNow::kRelayLimit>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotNow::kNotYet>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt64::allocation_size(arg.public_from);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotNow::kDeprecated>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotNow::kKindDisabled>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive NotNow visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+NotPossible FfiConverterNotPossible::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterNotPossible::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterNotPossible::lower(const NotPossible &val) {
+    auto buf = rustbuffer_alloc(FfiConverterNotPossible::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterNotPossible::write(stream, val);
+
+    return std::move(buf);
+}
+
+NotPossible FfiConverterNotPossible::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return NotPossible::kDecimals {
+        };
+        
+    case 2:
+        return NotPossible::kNoRelease {
+        };
+        
+    case 3:
+        return NotPossible::kNoHook {
+        };
+        
+    case 4:
+        return NotPossible::kNoPrecompile {
+        };
+        
+    case 5:
+        return NotPossible::kNoPool {
+        };
+        
+    case 6:
+        return NotPossible::kNoKeyKind {
+        };
+        
+    case 7:
+        return NotPossible::kNotPqzl {
+        };
+        
+    case 8:
+        return NotPossible::kUnderlyingRefused {
+            .error = FfiConverterString::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching NotPossible variant");
+    }
+}
+
+void FfiConverterNotPossible::write(RustStream &stream, const NotPossible &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, NotPossible::kDecimals>) {
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoRelease>) {
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoHook>) {
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoPrecompile>) {
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoPool>) {
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoKeyKind>) {
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNotPqzl>) {
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kUnderlyingRefused>) {
+            FfiConverterString::write(stream, arg.error);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive NotPossible visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterNotPossible::allocation_size(const NotPossible &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, NotPossible::kDecimals>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoRelease>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoHook>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoPrecompile>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoPool>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNoKeyKind>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kNotPqzl>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, NotPossible::kUnderlyingRefused>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.error);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive NotPossible visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
 OpState FfiConverterOpState::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOpState::read(stream);
@@ -20288,6 +20849,170 @@ uint64_t FfiConverterProfileUnlock::allocation_size(const ProfileUnlock &val) {
 }
 
 
+PublicWrapResult FfiConverterPublicWrapResult::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPublicWrapResult::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPublicWrapResult::lower(const PublicWrapResult &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPublicWrapResult::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPublicWrapResult::write(stream, val);
+
+    return std::move(buf);
+}
+
+PublicWrapResult FfiConverterPublicWrapResult::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PublicWrapResult::kExists {
+            .address = FfiConverterString::read(stream),
+        };
+        
+    case 2:
+        return PublicWrapResult::kCreated {
+            .address = FfiConverterString::read(stream),
+        };
+        
+    case 3:
+        return PublicWrapResult::kNotPossible {
+            .reason = FfiConverterNotPossible::read(stream),
+        };
+        
+    case 4:
+        return PublicWrapResult::kNotNow {
+            .reason = FfiConverterNotNow::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PublicWrapResult variant");
+    }
+}
+
+void FfiConverterPublicWrapResult::write(RustStream &stream, const PublicWrapResult &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PublicWrapResult::kExists>) {
+            FfiConverterString::write(stream, arg.address);
+        }
+        else if constexpr (std::is_same_v<T, PublicWrapResult::kCreated>) {
+            FfiConverterString::write(stream, arg.address);
+        }
+        else if constexpr (std::is_same_v<T, PublicWrapResult::kNotPossible>) {
+            FfiConverterNotPossible::write(stream, arg.reason);
+        }
+        else if constexpr (std::is_same_v<T, PublicWrapResult::kNotNow>) {
+            FfiConverterNotNow::write(stream, arg.reason);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PublicWrapResult visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPublicWrapResult::allocation_size(const PublicWrapResult &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PublicWrapResult::kExists>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.address);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PublicWrapResult::kCreated>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.address);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PublicWrapResult::kNotPossible>) {
+            uint64_t size = 0;
+            size += FfiConverterNotPossible::allocation_size(arg.reason);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PublicWrapResult::kNotNow>) {
+            uint64_t size = 0;
+            size += FfiConverterNotNow::allocation_size(arg.reason);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PublicWrapResult visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PublicWrapWarning FfiConverterPublicWrapWarning::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPublicWrapWarning::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPublicWrapWarning::lower(const PublicWrapWarning &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPublicWrapWarning::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPublicWrapWarning::write(stream, val);
+
+    return std::move(buf);
+}
+
+PublicWrapWarning FfiConverterPublicWrapWarning::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PublicWrapWarning::kReleaseDeprecated;
+        
+    case 2:
+        return PublicWrapWarning::kRateMismatch;
+        
+    default:
+        throw std::runtime_error("No matching PublicWrapWarning variant");
+    }
+}
+
+void FfiConverterPublicWrapWarning::write(RustStream &stream, const PublicWrapWarning &val) {
+    switch (val) {
+        
+    case PublicWrapWarning::kReleaseDeprecated:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PublicWrapWarning::kRateMismatch:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PublicWrapWarning variant");
+    }
+}
+
+uint64_t FfiConverterPublicWrapWarning::allocation_size(const PublicWrapWarning &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
 RescueOp FfiConverterRescueOp::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterRescueOp::read(stream);
@@ -20724,9 +21449,15 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::CredentialFileReadable>(FfiConverterString::read(stream));
     
     case 109:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::UnderlyingFeeOnTop>(FfiConverterString::read(stream));
     
     case 110:
+        return std::make_shared<sdk_error::PublicWrapsUnfinished>(FfiConverterString::read(stream));
+    
+    case 111:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 112:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:
@@ -21647,6 +22378,62 @@ uint64_t FfiConverterUnlock::allocation_size(const Unlock &val) {
     }, val.variant);
 
     return size;
+}
+
+
+WrapKind FfiConverterWrapKind::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterWrapKind::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterWrapKind::lower(const WrapKind &val) {
+    auto buf = rustbuffer_alloc(FfiConverterWrapKind::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterWrapKind::write(stream, val);
+
+    return std::move(buf);
+}
+
+WrapKind FfiConverterWrapKind::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return WrapKind::kZether;
+        
+    case 2:
+        return WrapKind::kPqz;
+        
+    default:
+        throw std::runtime_error("No matching WrapKind variant");
+    }
+}
+
+void FfiConverterWrapKind::write(RustStream &stream, const WrapKind &val) {
+    switch (val) {
+        
+    case WrapKind::kZether:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case WrapKind::kPqz:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching WrapKind variant");
+    }
+}
+
+uint64_t FfiConverterWrapKind::allocation_size(const WrapKind &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
 }
 
 
@@ -24728,6 +25515,57 @@ uint64_t FfiConverterSequenceTypePqzLeg::allocation_size(const std::vector<PqzLe
 }
 
 
+std::vector<PublicWrapFacts> FfiConverterSequenceTypePublicWrapFacts::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePublicWrapFacts::lower(const std::vector<PublicWrapFacts> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PublicWrapFacts> FfiConverterSequenceTypePublicWrapFacts::read(RustStream &stream) {
+    std::vector<PublicWrapFacts> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePublicWrapFacts::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePublicWrapFacts::write(RustStream &stream, const std::vector<PublicWrapFacts> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePublicWrapFacts::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePublicWrapFacts::allocation_size(const std::vector<PublicWrapFacts> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePublicWrapFacts::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
 std::vector<ReviewField> FfiConverterSequenceTypeReviewField::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = read(stream);
@@ -25283,6 +26121,57 @@ uint64_t FfiConverterSequenceEvent::allocation_size(const std::vector<Event> &va
 
     for (const auto &elem : val) {
         size += FfiConverterEvent::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PublicWrapWarning> FfiConverterSequencePublicWrapWarning::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequencePublicWrapWarning::lower(const std::vector<PublicWrapWarning> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PublicWrapWarning> FfiConverterSequencePublicWrapWarning::read(RustStream &stream) {
+    std::vector<PublicWrapWarning> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterPublicWrapWarning::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequencePublicWrapWarning::write(RustStream &stream, const std::vector<PublicWrapWarning> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterPublicWrapWarning::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequencePublicWrapWarning::allocation_size(const std::vector<PublicWrapWarning> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterPublicWrapWarning::allocation_size(elem);
     }
 
     return size;

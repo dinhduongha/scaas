@@ -410,6 +410,35 @@ registration only; until then such a holder is `LegKeyMismatch`), and `PqzRollOv
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
+**Public wraps** ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015); BUILT on branch
+`public-wraps-build` by public wraps plan A8, `src/wallet/public_wraps.rs`, `tests/public_wraps.rs`, as this paragraph
+states, with its SPECIFIED parts; UNAUDITED). `Wallet::public_wraps(chain, underlying)` reads the six places of the
+chain profile's factory by name (Zether `d` = 0, 2, 6, then PQZ), each non-zero one checked against PWR-0004's
+address (`scaas-ua`'s `public_wrap_address`): another answer is that endpoint's refusal and the list fails over. In
+the same read, at one final block, it reads the underlying's `decimals()`, the deciding call
+`createPublicWraps(underlying, pqz)` with one gas limit (2^24, or `tx_gas_cap` or the block gas limit where lower) and
+the zero address as sender, and the facts of each wrap there: the underlying, `admin()` zero, `features()`, the leg's
+rate, `rescueTo()`, the version, whether its release is deprecated, and whether the confidential side is classical.
+Under `strict_majority` the whole read is one agreed read ([CLI-RPC-0005](scaas-rpc.md#CLI-RPC-0005)); a read with no
+answer of the chain is its error (`EndpointAllFailed`, `EndpointNoMajority`) and names no default. The default `d` is
+6, else 2 or 0 by the underlying's decimals; the default kind is `pqz` where the PQZ wrap of that `d` exists or the
+deciding call ends in a creation, `zether` on every other answer of the chain, with its reason. A wrap is labelled
+"public wrap" only when `infoOf(wrap).creatorId` is the public creator; the warnings are `RELEASE_DEPRECATED` and
+`RATE_MISMATCH` (a leg other than `1 / 10^(D − d)` for today's `decimals()`). `Wallet::create_public_wraps` runs
+PWR-0005's loop with the payer's own transactions (PWR-0013 rules 1 and 2): one logical read on one endpoint pinned to
+one block (the simulation from the payer at the direct-send limit, lowered to what the balance covers, never an
+`eth_estimateGas` figure; at most three step-downs of the release's `publicWrapGas()` on out of gas or an empty revert;
+the second `publicWraps` read), then the send, its receipt, and again, three sends at most. Each `d` comes back as
+`exists`, `created`, `not_possible` (`decimals`, `no_release`, `no_hook`, `no_precompile` after op 6 at the limit does
+not answer the build's set word, `no_pool`, `no_key_kind` after the registry's own read confirms it, `not_pqzl`,
+`underlying_refused`) or `not_now` (`not_yet`, `deprecated`, `kind_disabled`); any other revert is returned verbatim.
+The request's `underlying_fee_on_top`, the client's own record, is refused `UnderlyingFeeOnTop` before any request.
+`PublicWrapsUnfinished` names a send that reverted with the next simulation not complete, three sends with something
+left, or a receipt that did not come. Both calls are in the binding list (UniFFI, wasm, Dart) and the CLI
+(`wallet public-wraps`, `wallet create-public-wraps`). SPECIFIED: the node's plain job and the relay-fee send with
+`not_now(relay_limit)` (the type carries it; no SDK path sends either yet), `AUDITOR_BLIND_TO_POOL` and the `pool`
+request field (plan B2), the `mode` bytes (plan Part S).
+
 ## 7. App cores above the SDK
 
 <a id="CLI-SDK-0014"></a>**CLI-SDK-0014** — **The SDK has no `chat` module: `pqchat-core` is an app core above the SDK and takes

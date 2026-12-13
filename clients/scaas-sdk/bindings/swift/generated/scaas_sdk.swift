@@ -8465,6 +8465,8 @@ public protocol WalletProtocol: AnyObject, Sendable {
     
     func balances(id: String, chain: String) async throws  -> Balances
     
+    func createPublicWraps(req: CreatePublicWraps) async throws  -> PublicWrapsCreated
+    
     func history(account: String, chain: String, before: Cursor?, limit: UInt32) async throws  -> HistoryPage
     
     func nativeAddress(key: NativeKeyRef, ss58Prefix: UInt16?) async throws  -> NativeAddress
@@ -8510,6 +8512,8 @@ public protocol WalletProtocol: AnyObject, Sendable {
     func prepareWrapLeg(req: WrapLeg) async throws  -> Prepared
     
     func prepareWrapToUa(req: WrapToUa) async throws  -> Prepared
+    
+    func publicWraps(chain: String, underlying: String) async throws  -> PublicWraps
     
     func submitNativeSend(q: NativeQuote) async throws  -> String
     
@@ -8585,6 +8589,23 @@ open func balances(id: String, chain: String)async throws  -> Balances  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeBalances_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func createPublicWraps(req: CreatePublicWraps)async throws  -> PublicWrapsCreated  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeCreatePublicWraps_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePublicWrapsCreated_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -8976,6 +8997,23 @@ open func prepareWrapToUa(req: WrapToUa)async throws  -> Prepared  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
             freeFunc: ffi_scaas_sdk_rust_future_free_u64,
             liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func publicWraps(chain: String, underlying: String)async throws  -> PublicWraps  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_wallet_public_wraps(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(underlying)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePublicWraps_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -11212,6 +11250,95 @@ public func FfiConverterTypeCreatePasskeyKey_lift(_ buf: RustBuffer) throws -> C
 #endif
 public func FfiConverterTypeCreatePasskeyKey_lower(_ value: CreatePasskeyKey) -> RustBuffer {
     return FfiConverterTypeCreatePasskeyKey.lower(value)
+}
+
+
+/**
+ * [`Wallet::create_public_wraps`]'s request.
+ */
+public struct CreatePublicWraps: Equatable, Hashable {
+    public var chain: String
+    /**
+     * `0x` + 40 hex
+     */
+    public var underlying: String
+    public var wrapKind: WrapKind
+    /**
+     * the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+     */
+    public var payer: KeyRef
+    /**
+     * the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+     * `UnderlyingFeeOnTop`, nothing built
+     */
+    public var underlyingFeeOnTop: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chain: String, 
+        /**
+         * `0x` + 40 hex
+         */underlying: String, wrapKind: WrapKind, 
+        /**
+         * the native `evm` key that sends the transactions itself, the caller's word (PWR-0013 rule 1)
+         */payer: KeyRef, 
+        /**
+         * the client's own record that the underlying charges the sender a fee on top of the amount (CTR-TOK-0011): refused
+         * `UnderlyingFeeOnTop`, nothing built
+         */underlyingFeeOnTop: Bool) {
+        self.chain = chain
+        self.underlying = underlying
+        self.wrapKind = wrapKind
+        self.payer = payer
+        self.underlyingFeeOnTop = underlyingFeeOnTop
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CreatePublicWraps: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCreatePublicWraps: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CreatePublicWraps {
+        return
+            try CreatePublicWraps(
+                chain: FfiConverterString.read(from: &buf), 
+                underlying: FfiConverterString.read(from: &buf), 
+                wrapKind: FfiConverterTypeWrapKind.read(from: &buf), 
+                payer: FfiConverterTypeKeyRef.read(from: &buf), 
+                underlyingFeeOnTop: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CreatePublicWraps, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.underlying, into: &buf)
+        FfiConverterTypeWrapKind.write(value.wrapKind, into: &buf)
+        FfiConverterTypeKeyRef.write(value.payer, into: &buf)
+        FfiConverterBool.write(value.underlyingFeeOnTop, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCreatePublicWraps_lift(_ buf: RustBuffer) throws -> CreatePublicWraps {
+    return try FfiConverterTypeCreatePublicWraps.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCreatePublicWraps_lower(_ value: CreatePublicWraps) -> RustBuffer {
+    return FfiConverterTypeCreatePublicWraps.lower(value)
 }
 
 
@@ -17287,6 +17414,381 @@ public func FfiConverterTypeProfilesConfig_lift(_ buf: RustBuffer) throws -> Pro
 #endif
 public func FfiConverterTypeProfilesConfig_lower(_ value: ProfilesConfig) -> RustBuffer {
     return FfiConverterTypeProfilesConfig.lower(value)
+}
+
+
+/**
+ * What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
+ */
+public struct PublicWrapFacts: Equatable, Hashable {
+    public var wrap: String
+    public var wrapKind: WrapKind
+    public var d: UInt8
+    /**
+     * always shown, never only its symbol
+     */
+    public var underlying: String
+    /**
+     * "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+     */
+    public var label: String?
+    /**
+     * `infoOf(wrap).creatorId`, `0x` + 64 hex
+     */
+    public var creatorId: String
+    public var adminZero: Bool
+    /**
+     * `features()`, `0x` hex
+     */
+    public var features: String
+    /**
+     * the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+     */
+    public var rateNum: String
+    public var rateDen: String
+    /**
+     * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+     */
+    public var rescueTo: String
+    public var version: UInt64
+    /**
+     * `isTokenDeprecated(kind, version)`
+     */
+    public var deprecated: Bool
+    /**
+     * the confidential side is classical (the Zether wrap)
+     */
+    public var classical: Bool
+    public var warnings: [PublicWrapWarning]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(wrap: String, wrapKind: WrapKind, d: UInt8, 
+        /**
+         * always shown, never only its symbol
+         */underlying: String, 
+        /**
+         * "public wrap" only when `infoOf(wrap).creatorId` is the public creator on the chain profile's factory; never from a name
+         */label: String?, 
+        /**
+         * `infoOf(wrap).creatorId`, `0x` + 64 hex
+         */creatorId: String, adminZero: Bool, 
+        /**
+         * `features()`, `0x` hex
+         */features: String, 
+        /**
+         * the underlying's leg: `num` and `den` as read (a public wrap's is `1` and `10^(D − d)`), decimal
+         */rateNum: String, rateDen: String, 
+        /**
+         * `rescueTo()`: a surplus on this wrap is swept by anyone to this address
+         */rescueTo: String, version: UInt64, 
+        /**
+         * `isTokenDeprecated(kind, version)`
+         */deprecated: Bool, 
+        /**
+         * the confidential side is classical (the Zether wrap)
+         */classical: Bool, warnings: [PublicWrapWarning]) {
+        self.wrap = wrap
+        self.wrapKind = wrapKind
+        self.d = d
+        self.underlying = underlying
+        self.label = label
+        self.creatorId = creatorId
+        self.adminZero = adminZero
+        self.features = features
+        self.rateNum = rateNum
+        self.rateDen = rateDen
+        self.rescueTo = rescueTo
+        self.version = version
+        self.deprecated = deprecated
+        self.classical = classical
+        self.warnings = warnings
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PublicWrapFacts: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePublicWrapFacts: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PublicWrapFacts {
+        return
+            try PublicWrapFacts(
+                wrap: FfiConverterString.read(from: &buf), 
+                wrapKind: FfiConverterTypeWrapKind.read(from: &buf), 
+                d: FfiConverterUInt8.read(from: &buf), 
+                underlying: FfiConverterString.read(from: &buf), 
+                label: FfiConverterOptionString.read(from: &buf), 
+                creatorId: FfiConverterString.read(from: &buf), 
+                adminZero: FfiConverterBool.read(from: &buf), 
+                features: FfiConverterString.read(from: &buf), 
+                rateNum: FfiConverterString.read(from: &buf), 
+                rateDen: FfiConverterString.read(from: &buf), 
+                rescueTo: FfiConverterString.read(from: &buf), 
+                version: FfiConverterUInt64.read(from: &buf), 
+                deprecated: FfiConverterBool.read(from: &buf), 
+                classical: FfiConverterBool.read(from: &buf), 
+                warnings: FfiConverterSequenceTypePublicWrapWarning.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PublicWrapFacts, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.wrap, into: &buf)
+        FfiConverterTypeWrapKind.write(value.wrapKind, into: &buf)
+        FfiConverterUInt8.write(value.d, into: &buf)
+        FfiConverterString.write(value.underlying, into: &buf)
+        FfiConverterOptionString.write(value.label, into: &buf)
+        FfiConverterString.write(value.creatorId, into: &buf)
+        FfiConverterBool.write(value.adminZero, into: &buf)
+        FfiConverterString.write(value.features, into: &buf)
+        FfiConverterString.write(value.rateNum, into: &buf)
+        FfiConverterString.write(value.rateDen, into: &buf)
+        FfiConverterString.write(value.rescueTo, into: &buf)
+        FfiConverterUInt64.write(value.version, into: &buf)
+        FfiConverterBool.write(value.deprecated, into: &buf)
+        FfiConverterBool.write(value.classical, into: &buf)
+        FfiConverterSequenceTypePublicWrapWarning.write(value.warnings, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapFacts_lift(_ buf: RustBuffer) throws -> PublicWrapFacts {
+    return try FfiConverterTypePublicWrapFacts.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapFacts_lower(_ value: PublicWrapFacts) -> RustBuffer {
+    return FfiConverterTypePublicWrapFacts.lower(value)
+}
+
+
+/**
+ * One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
+ */
+public struct PublicWrapPlaces: Equatable, Hashable {
+    public var d0: String?
+    public var d2: String?
+    public var d6: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(d0: String?, d2: String?, d6: String?) {
+        self.d0 = d0
+        self.d2 = d2
+        self.d6 = d6
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PublicWrapPlaces: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePublicWrapPlaces: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PublicWrapPlaces {
+        return
+            try PublicWrapPlaces(
+                d0: FfiConverterOptionString.read(from: &buf), 
+                d2: FfiConverterOptionString.read(from: &buf), 
+                d6: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PublicWrapPlaces, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.d0, into: &buf)
+        FfiConverterOptionString.write(value.d2, into: &buf)
+        FfiConverterOptionString.write(value.d6, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapPlaces_lift(_ buf: RustBuffer) throws -> PublicWrapPlaces {
+    return try FfiConverterTypePublicWrapPlaces.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapPlaces_lower(_ value: PublicWrapPlaces) -> RustBuffer {
+    return FfiConverterTypePublicWrapPlaces.lower(value)
+}
+
+
+/**
+ * [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
+ * reason, and the facts of each wrap there.
+ */
+public struct PublicWraps: Equatable, Hashable {
+    public var underlying: String
+    public var zether: PublicWrapPlaces
+    public var pqz: PublicWrapPlaces
+    /**
+     * `decimals()` of the underlying at the read's block; none: unreadable
+     */
+    public var decimals: UInt8?
+    public var defaultKind: WrapKind
+    public var defaultD: UInt8
+    public var defaultReason: String
+    public var facts: [PublicWrapFacts]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(underlying: String, zether: PublicWrapPlaces, pqz: PublicWrapPlaces, 
+        /**
+         * `decimals()` of the underlying at the read's block; none: unreadable
+         */decimals: UInt8?, defaultKind: WrapKind, defaultD: UInt8, defaultReason: String, facts: [PublicWrapFacts]) {
+        self.underlying = underlying
+        self.zether = zether
+        self.pqz = pqz
+        self.decimals = decimals
+        self.defaultKind = defaultKind
+        self.defaultD = defaultD
+        self.defaultReason = defaultReason
+        self.facts = facts
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PublicWraps: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePublicWraps: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PublicWraps {
+        return
+            try PublicWraps(
+                underlying: FfiConverterString.read(from: &buf), 
+                zether: FfiConverterTypePublicWrapPlaces.read(from: &buf), 
+                pqz: FfiConverterTypePublicWrapPlaces.read(from: &buf), 
+                decimals: FfiConverterOptionUInt8.read(from: &buf), 
+                defaultKind: FfiConverterTypeWrapKind.read(from: &buf), 
+                defaultD: FfiConverterUInt8.read(from: &buf), 
+                defaultReason: FfiConverterString.read(from: &buf), 
+                facts: FfiConverterSequenceTypePublicWrapFacts.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PublicWraps, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.underlying, into: &buf)
+        FfiConverterTypePublicWrapPlaces.write(value.zether, into: &buf)
+        FfiConverterTypePublicWrapPlaces.write(value.pqz, into: &buf)
+        FfiConverterOptionUInt8.write(value.decimals, into: &buf)
+        FfiConverterTypeWrapKind.write(value.defaultKind, into: &buf)
+        FfiConverterUInt8.write(value.defaultD, into: &buf)
+        FfiConverterString.write(value.defaultReason, into: &buf)
+        FfiConverterSequenceTypePublicWrapFacts.write(value.facts, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWraps_lift(_ buf: RustBuffer) throws -> PublicWraps {
+    return try FfiConverterTypePublicWraps.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWraps_lower(_ value: PublicWraps) -> RustBuffer {
+    return FfiConverterTypePublicWraps.lower(value)
+}
+
+
+/**
+ * [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+ */
+public struct PublicWrapsCreated: Equatable, Hashable {
+    public var wrapKind: WrapKind
+    public var d0: PublicWrapResult
+    public var d2: PublicWrapResult
+    public var d6: PublicWrapResult
+    public var sends: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(wrapKind: WrapKind, d0: PublicWrapResult, d2: PublicWrapResult, d6: PublicWrapResult, sends: [String]) {
+        self.wrapKind = wrapKind
+        self.d0 = d0
+        self.d2 = d2
+        self.d6 = d6
+        self.sends = sends
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PublicWrapsCreated: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PublicWrapsCreated {
+        return
+            try PublicWrapsCreated(
+                wrapKind: FfiConverterTypeWrapKind.read(from: &buf), 
+                d0: FfiConverterTypePublicWrapResult.read(from: &buf), 
+                d2: FfiConverterTypePublicWrapResult.read(from: &buf), 
+                d6: FfiConverterTypePublicWrapResult.read(from: &buf), 
+                sends: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PublicWrapsCreated, into buf: inout [UInt8]) {
+        FfiConverterTypeWrapKind.write(value.wrapKind, into: &buf)
+        FfiConverterTypePublicWrapResult.write(value.d0, into: &buf)
+        FfiConverterTypePublicWrapResult.write(value.d2, into: &buf)
+        FfiConverterTypePublicWrapResult.write(value.d6, into: &buf)
+        FfiConverterSequenceString.write(value.sends, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapsCreated_lift(_ buf: RustBuffer) throws -> PublicWrapsCreated {
+    return try FfiConverterTypePublicWrapsCreated.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapsCreated_lower(_ value: PublicWrapsCreated) -> RustBuffer {
+    return FfiConverterTypePublicWrapsCreated.lower(value)
 }
 
 
@@ -30350,6 +30852,215 @@ public func FfiConverterTypeMsigSlotValue_lower(_ value: MsigSlotValue) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * Why a place has no public wrap yet (PWR-0015's `not_now`).
+ */
+
+public enum NotNow: Equatable, Hashable {
+    
+    /**
+     * a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
+     */
+    case relayLimit
+    case notYet(publicFrom: UInt64
+    )
+    case deprecated
+    case kindDisabled
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension NotNow: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeNotNow: FfiConverterRustBuffer {
+    typealias SwiftType = NotNow
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NotNow {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .relayLimit
+        
+        case 2: return .notYet(publicFrom: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 3: return .deprecated
+        
+        case 4: return .kindDisabled
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: NotNow, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .relayLimit:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .notYet(publicFrom):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt64.write(publicFrom, into: &buf)
+            
+        
+        case .deprecated:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .kindDisabled:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNotNow_lift(_ buf: RustBuffer) throws -> NotNow {
+    return try FfiConverterTypeNotNow.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNotNow_lower(_ value: NotNow) -> RustBuffer {
+    return FfiConverterTypeNotNow.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
+ * underlying's later `decimals()` may cure it.
+ */
+
+public enum NotPossible: Equatable, Hashable {
+    
+    case decimals
+    case noRelease
+    case noHook
+    case noPrecompile
+    case noPool
+    case noKeyKind
+    case notPqzl
+    /**
+     * a refusal of the underlying by the release, by its error's name
+     */
+    case underlyingRefused(error: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension NotPossible: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeNotPossible: FfiConverterRustBuffer {
+    typealias SwiftType = NotPossible
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NotPossible {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .decimals
+        
+        case 2: return .noRelease
+        
+        case 3: return .noHook
+        
+        case 4: return .noPrecompile
+        
+        case 5: return .noPool
+        
+        case 6: return .noKeyKind
+        
+        case 7: return .notPqzl
+        
+        case 8: return .underlyingRefused(error: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: NotPossible, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .decimals:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .noRelease:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .noHook:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .noPrecompile:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .noPool:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .noKeyKind:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .notPqzl:
+            writeInt(&buf, Int32(7))
+        
+        
+        case let .underlyingRefused(error):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(error, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNotPossible_lift(_ buf: RustBuffer) throws -> NotPossible {
+    return try FfiConverterTypeNotPossible.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNotPossible_lower(_ value: NotPossible) -> RustBuffer {
+    return FfiConverterTypeNotPossible.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
@@ -30865,6 +31576,184 @@ public func FfiConverterTypeProfileUnlock_lower(_ value: ProfileUnlock) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * One place's result (PWR-0015).
+ */
+
+public enum PublicWrapResult: Equatable, Hashable {
+    
+    /**
+     * there before this call, or made meanwhile by another sender
+     */
+    case exists(address: String
+    )
+    /**
+     * made by this call: its receipt's `TokenCreated` and the read after it agree
+     */
+    case created(address: String
+    )
+    case notPossible(reason: NotPossible
+    )
+    case notNow(reason: NotNow
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PublicWrapResult: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePublicWrapResult: FfiConverterRustBuffer {
+    typealias SwiftType = PublicWrapResult
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PublicWrapResult {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .exists(address: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .created(address: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .notPossible(reason: try FfiConverterTypeNotPossible.read(from: &buf)
+        )
+        
+        case 4: return .notNow(reason: try FfiConverterTypeNotNow.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PublicWrapResult, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .exists(address):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(address, into: &buf)
+            
+        
+        case let .created(address):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(address, into: &buf)
+            
+        
+        case let .notPossible(reason):
+            writeInt(&buf, Int32(3))
+            FfiConverterTypeNotPossible.write(reason, into: &buf)
+            
+        
+        case let .notNow(reason):
+            writeInt(&buf, Int32(4))
+            FfiConverterTypeNotNow.write(reason, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapResult_lift(_ buf: RustBuffer) throws -> PublicWrapResult {
+    return try FfiConverterTypePublicWrapResult.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapResult_lower(_ value: PublicWrapResult) -> RustBuffer {
+    return FfiConverterTypePublicWrapResult.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A warning shown before value moves into a wrap; none refuses.
+ */
+
+public enum PublicWrapWarning: Equatable, Hashable {
+    
+    /**
+     * the wrap's release is deprecated: it keeps its address, and only a new factory generation makes another
+     */
+    case releaseDeprecated
+    /**
+     * the wrap's leg is not `10^(D − d)` for the underlying's `decimals()` now: never shown as "the `d` wrap" of it
+     */
+    case rateMismatch
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PublicWrapWarning: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePublicWrapWarning: FfiConverterRustBuffer {
+    typealias SwiftType = PublicWrapWarning
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PublicWrapWarning {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .releaseDeprecated
+        
+        case 2: return .rateMismatch
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PublicWrapWarning, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .releaseDeprecated:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .rateMismatch:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapWarning_lift(_ buf: RustBuffer) throws -> PublicWrapWarning {
+    return try FfiConverterTypePublicWrapWarning.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePublicWrapWarning_lower(_ value: PublicWrapWarning) -> RustBuffer {
+    return FfiConverterTypePublicWrapWarning.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
  */
 
@@ -31323,6 +32212,18 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * world-readable (review B-3, plan W7)
      */
     case CredentialFileReadable(message: String)
+    
+    /**
+     * public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+     * is built
+     */
+    case UnderlyingFeeOnTop(message: String)
+    
+    /**
+     * public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+     * receipt did not come; the next call reads what landed
+     */
+    case PublicWrapsUnfinished(message: String)
     
     /**
      * A `scaas-ua` wallet error, by its own code.
@@ -31795,11 +32696,19 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 109: return .Ua(
+        case 109: return .UnderlyingFeeOnTop(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 110: return .Rpc(
+        case 110: return .PublicWrapsUnfinished(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 111: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 112: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -32030,10 +32939,14 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(107))
         case .CredentialFileReadable(_ /* message is ignored*/):
             writeInt(&buf, Int32(108))
-        case .Ua(_ /* message is ignored*/):
+        case .UnderlyingFeeOnTop(_ /* message is ignored*/):
             writeInt(&buf, Int32(109))
-        case .Rpc(_ /* message is ignored*/):
+        case .PublicWrapsUnfinished(_ /* message is ignored*/):
             writeInt(&buf, Int32(110))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(111))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(112))
 
         
         }
@@ -32827,6 +33740,76 @@ public func FfiConverterTypeUnlock_lift(_ buf: RustBuffer) throws -> Unlock {
 #endif
 public func FfiConverterTypeUnlock_lower(_ value: Unlock) -> RustBuffer {
     return FfiConverterTypeUnlock.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
+ */
+
+public enum WrapKind: Equatable, Hashable {
+    
+    case zether
+    case pqz
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension WrapKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWrapKind: FfiConverterRustBuffer {
+    typealias SwiftType = WrapKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WrapKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .zether
+        
+        case 2: return .pqz
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WrapKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .zether:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .pqz:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWrapKind_lift(_ buf: RustBuffer) throws -> WrapKind {
+    return try FfiConverterTypeWrapKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWrapKind_lower(_ value: WrapKind) -> RustBuffer {
+    return FfiConverterTypeWrapKind.lower(value)
 }
 
 
@@ -34397,6 +35380,31 @@ fileprivate struct FfiConverterSequenceTypePqzLeg: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypePublicWrapFacts: FfiConverterRustBuffer {
+    typealias SwiftType = [PublicWrapFacts]
+
+    public static func write(_ value: [PublicWrapFacts], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePublicWrapFacts.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PublicWrapFacts] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PublicWrapFacts]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePublicWrapFacts.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer {
     typealias SwiftType = [ReviewField]
 
@@ -34664,6 +35672,31 @@ fileprivate struct FfiConverterSequenceTypeEvent: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePublicWrapWarning: FfiConverterRustBuffer {
+    typealias SwiftType = [PublicWrapWarning]
+
+    public static func write(_ value: [PublicWrapWarning], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePublicWrapWarning.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PublicWrapWarning] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PublicWrapWarning]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePublicWrapWarning.read(from: &buf))
         }
         return seq
     }
@@ -36317,6 +37350,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_wallet_balances() != 21473) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps() != 20774) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_wallet_history() != 49308) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -36384,6 +37420,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua() != 61311) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_wallet_public_wraps() != 64812) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_wallet_submit_native_send() != 10412) {

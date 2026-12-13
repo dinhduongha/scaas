@@ -1083,6 +1083,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_balances() != 21473:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps() != 20774:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_history() != 49308:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834:
@@ -1128,6 +1130,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg() != 39046:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua() != 61311:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_wallet_public_wraps() != 64812:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send() != 10412:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -3330,6 +3334,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_balances.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_balances.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_wallet_create_public_wraps.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_wallet_create_public_wraps.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_history.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -3449,6 +3458,12 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_to_ua.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_prepare_wrap_to_ua.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_wallet_public_wraps.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_wallet_public_wraps.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_submit_native_send.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -4369,6 +4384,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_word_in_list.restype = ctypes.
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_balances.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_balances.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_create_public_wraps.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_history.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_history.restype = ctypes.c_uint16
@@ -4438,6 +4456,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg.restype = ct
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_public_wraps.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_public_wraps.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send.restype = ctypes.c_uint16
@@ -10284,6 +10305,106 @@ class _UniffiFfiConverterTypeCreatePasskeyKey(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.seed, buf)
         _UniffiFfiConverterString.write(value.name, buf)
 
+
+
+
+
+
+class WrapKind(enum.Enum):
+    """
+    The public wrap kinds (PWR-0003): `zether` makes the factory's kind 3, `pqz` its kind 5.
+"""
+    
+    ZETHER = 0
+    
+    PQZ = 1
+    
+
+
+class _UniffiFfiConverterTypeWrapKind(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return WrapKind.ZETHER
+        if variant == 2:
+            return WrapKind.PQZ
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == WrapKind.ZETHER:
+            return
+        if value == WrapKind.PQZ:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == WrapKind.ZETHER:
+            buf.write_i32(1)
+        if value == WrapKind.PQZ:
+            buf.write_i32(2)
+
+
+
+@dataclass
+class CreatePublicWraps:
+    """
+    [`Wallet::create_public_wraps`]'s request.
+"""
+    def __init__(self, *, chain:str, underlying:str, wrap_kind:WrapKind, payer:KeyRef, underlying_fee_on_top:bool):
+        self.chain = chain
+        self.underlying = underlying
+        self.wrap_kind = wrap_kind
+        self.payer = payer
+        self.underlying_fee_on_top = underlying_fee_on_top
+        
+        
+
+    
+    def __str__(self):
+        return "CreatePublicWraps(chain={}, underlying={}, wrap_kind={}, payer={}, underlying_fee_on_top={})".format(self.chain, self.underlying, self.wrap_kind, self.payer, self.underlying_fee_on_top)
+    def __eq__(self, other):
+        if self.chain != other.chain:
+            return False
+        if self.underlying != other.underlying:
+            return False
+        if self.wrap_kind != other.wrap_kind:
+            return False
+        if self.payer != other.payer:
+            return False
+        if self.underlying_fee_on_top != other.underlying_fee_on_top:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeCreatePublicWraps(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return CreatePublicWraps(
+            chain=_UniffiFfiConverterString.read(buf),
+            underlying=_UniffiFfiConverterString.read(buf),
+            wrap_kind=_UniffiFfiConverterTypeWrapKind.read(buf),
+            payer=_UniffiFfiConverterTypeKeyRef.read(buf),
+            underlying_fee_on_top=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.underlying)
+        _UniffiFfiConverterTypeWrapKind.check_lower(value.wrap_kind)
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.payer)
+        _UniffiFfiConverterBoolean.check_lower(value.underlying_fee_on_top)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.underlying, buf)
+        _UniffiFfiConverterTypeWrapKind.write(value.wrap_kind, buf)
+        _UniffiFfiConverterTypeKeyRef.write(value.payer, buf)
+        _UniffiFfiConverterBoolean.write(value.underlying_fee_on_top, buf)
+
 @dataclass
 class KeyPolicy:
     """
@@ -14542,6 +14663,22 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.CredentialFileReadable({})".format(repr(str(self)))
     _UniffiTempSdkError.CredentialFileReadable = CredentialFileReadable # type: ignore
+    class UnderlyingFeeOnTop(_UniffiTempSdkError):
+        """
+        public wraps (PWR-0015): the request records that the underlying charges the sender a fee on top of the amount; nothing
+        is built
+"""
+        def __repr__(self):
+            return "SdkError.UnderlyingFeeOnTop({})".format(repr(str(self)))
+    _UniffiTempSdkError.UnderlyingFeeOnTop = UnderlyingFeeOnTop # type: ignore
+    class PublicWrapsUnfinished(_UniffiTempSdkError):
+        """
+        public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
+        receipt did not come; the next call reads what landed
+"""
+        def __repr__(self):
+            return "SdkError.PublicWrapsUnfinished({})".format(repr(str(self)))
+    _UniffiTempSdkError.PublicWrapsUnfinished = PublicWrapsUnfinished # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -14998,10 +15135,18 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 109:
-            return SdkError.Ua(
+            return SdkError.UnderlyingFeeOnTop(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 110:
+            return SdkError.PublicWrapsUnfinished(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 111:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 112:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -15224,6 +15369,10 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.CredentialMissing):
             return
         if isinstance(value, SdkError.CredentialFileReadable):
+            return
+        if isinstance(value, SdkError.UnderlyingFeeOnTop):
+            return
+        if isinstance(value, SdkError.PublicWrapsUnfinished):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -15448,10 +15597,14 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(107)
         if isinstance(value, SdkError.CredentialFileReadable):
             buf.write_i32(108)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.UnderlyingFeeOnTop):
             buf.write_i32(109)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.PublicWrapsUnfinished):
             buf.write_i32(110)
+        if isinstance(value, SdkError.Ua):
+            buf.write_i32(111)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(112)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -17573,6 +17726,1076 @@ class _UniffiFfiConverterTypeProfilesConfig(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.root, buf)
         _UniffiFfiConverterTypeLimits.write(value.limits, buf)
         _UniffiFfiConverterUInt32.write(value.kdf_max_kib, buf)
+
+
+
+
+
+
+class PublicWrapWarning(enum.Enum):
+    """
+    A warning shown before value moves into a wrap; none refuses.
+"""
+    
+    RELEASE_DEPRECATED = 0
+    """
+    the wrap's release is deprecated: it keeps its address, and only a new factory generation makes another
+"""
+    
+    RATE_MISMATCH = 1
+    """
+    the wrap's leg is not `10^(D − d)` for the underlying's `decimals()` now: never shown as "the `d` wrap" of it
+"""
+    
+
+
+class _UniffiFfiConverterTypePublicWrapWarning(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PublicWrapWarning.RELEASE_DEPRECATED
+        if variant == 2:
+            return PublicWrapWarning.RATE_MISMATCH
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PublicWrapWarning.RELEASE_DEPRECATED:
+            return
+        if value == PublicWrapWarning.RATE_MISMATCH:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PublicWrapWarning.RELEASE_DEPRECATED:
+            buf.write_i32(1)
+        if value == PublicWrapWarning.RATE_MISMATCH:
+            buf.write_i32(2)
+
+
+
+class _UniffiFfiConverterSequenceTypePublicWrapWarning(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePublicWrapWarning.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePublicWrapWarning.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePublicWrapWarning.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PublicWrapFacts:
+    """
+    What a wallet shows of one wrap before it moves value into it (PWR-0015), read from the token and the factory.
+"""
+    def __init__(self, *, wrap:str, wrap_kind:WrapKind, d:int, underlying:str, label:typing.Optional[str], creator_id:str, admin_zero:bool, features:str, rate_num:str, rate_den:str, rescue_to:str, version:int, deprecated:bool, classical:bool, warnings:typing.List[PublicWrapWarning]):
+        self.wrap = wrap
+        self.wrap_kind = wrap_kind
+        self.d = d
+        self.underlying = underlying
+        self.label = label
+        self.creator_id = creator_id
+        self.admin_zero = admin_zero
+        self.features = features
+        self.rate_num = rate_num
+        self.rate_den = rate_den
+        self.rescue_to = rescue_to
+        self.version = version
+        self.deprecated = deprecated
+        self.classical = classical
+        self.warnings = warnings
+        
+        
+
+    
+    def __str__(self):
+        return "PublicWrapFacts(wrap={}, wrap_kind={}, d={}, underlying={}, label={}, creator_id={}, admin_zero={}, features={}, rate_num={}, rate_den={}, rescue_to={}, version={}, deprecated={}, classical={}, warnings={})".format(self.wrap, self.wrap_kind, self.d, self.underlying, self.label, self.creator_id, self.admin_zero, self.features, self.rate_num, self.rate_den, self.rescue_to, self.version, self.deprecated, self.classical, self.warnings)
+    def __eq__(self, other):
+        if self.wrap != other.wrap:
+            return False
+        if self.wrap_kind != other.wrap_kind:
+            return False
+        if self.d != other.d:
+            return False
+        if self.underlying != other.underlying:
+            return False
+        if self.label != other.label:
+            return False
+        if self.creator_id != other.creator_id:
+            return False
+        if self.admin_zero != other.admin_zero:
+            return False
+        if self.features != other.features:
+            return False
+        if self.rate_num != other.rate_num:
+            return False
+        if self.rate_den != other.rate_den:
+            return False
+        if self.rescue_to != other.rescue_to:
+            return False
+        if self.version != other.version:
+            return False
+        if self.deprecated != other.deprecated:
+            return False
+        if self.classical != other.classical:
+            return False
+        if self.warnings != other.warnings:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePublicWrapFacts(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PublicWrapFacts(
+            wrap=_UniffiFfiConverterString.read(buf),
+            wrap_kind=_UniffiFfiConverterTypeWrapKind.read(buf),
+            d=_UniffiFfiConverterUInt8.read(buf),
+            underlying=_UniffiFfiConverterString.read(buf),
+            label=_UniffiFfiConverterOptionalString.read(buf),
+            creator_id=_UniffiFfiConverterString.read(buf),
+            admin_zero=_UniffiFfiConverterBoolean.read(buf),
+            features=_UniffiFfiConverterString.read(buf),
+            rate_num=_UniffiFfiConverterString.read(buf),
+            rate_den=_UniffiFfiConverterString.read(buf),
+            rescue_to=_UniffiFfiConverterString.read(buf),
+            version=_UniffiFfiConverterUInt64.read(buf),
+            deprecated=_UniffiFfiConverterBoolean.read(buf),
+            classical=_UniffiFfiConverterBoolean.read(buf),
+            warnings=_UniffiFfiConverterSequenceTypePublicWrapWarning.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.wrap)
+        _UniffiFfiConverterTypeWrapKind.check_lower(value.wrap_kind)
+        _UniffiFfiConverterUInt8.check_lower(value.d)
+        _UniffiFfiConverterString.check_lower(value.underlying)
+        _UniffiFfiConverterOptionalString.check_lower(value.label)
+        _UniffiFfiConverterString.check_lower(value.creator_id)
+        _UniffiFfiConverterBoolean.check_lower(value.admin_zero)
+        _UniffiFfiConverterString.check_lower(value.features)
+        _UniffiFfiConverterString.check_lower(value.rate_num)
+        _UniffiFfiConverterString.check_lower(value.rate_den)
+        _UniffiFfiConverterString.check_lower(value.rescue_to)
+        _UniffiFfiConverterUInt64.check_lower(value.version)
+        _UniffiFfiConverterBoolean.check_lower(value.deprecated)
+        _UniffiFfiConverterBoolean.check_lower(value.classical)
+        _UniffiFfiConverterSequenceTypePublicWrapWarning.check_lower(value.warnings)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.wrap, buf)
+        _UniffiFfiConverterTypeWrapKind.write(value.wrap_kind, buf)
+        _UniffiFfiConverterUInt8.write(value.d, buf)
+        _UniffiFfiConverterString.write(value.underlying, buf)
+        _UniffiFfiConverterOptionalString.write(value.label, buf)
+        _UniffiFfiConverterString.write(value.creator_id, buf)
+        _UniffiFfiConverterBoolean.write(value.admin_zero, buf)
+        _UniffiFfiConverterString.write(value.features, buf)
+        _UniffiFfiConverterString.write(value.rate_num, buf)
+        _UniffiFfiConverterString.write(value.rate_den, buf)
+        _UniffiFfiConverterString.write(value.rescue_to, buf)
+        _UniffiFfiConverterUInt64.write(value.version, buf)
+        _UniffiFfiConverterBoolean.write(value.deprecated, buf)
+        _UniffiFfiConverterBoolean.write(value.classical, buf)
+        _UniffiFfiConverterSequenceTypePublicWrapWarning.write(value.warnings, buf)
+
+@dataclass
+class PublicWrapPlaces:
+    """
+    One kind's three places, `d` = 0, 2, 6: a wrap's address (`0x` + 40 hex), or none.
+"""
+    def __init__(self, *, d0:typing.Optional[str], d2:typing.Optional[str], d6:typing.Optional[str]):
+        self.d0 = d0
+        self.d2 = d2
+        self.d6 = d6
+        
+        
+
+    
+    def __str__(self):
+        return "PublicWrapPlaces(d0={}, d2={}, d6={})".format(self.d0, self.d2, self.d6)
+    def __eq__(self, other):
+        if self.d0 != other.d0:
+            return False
+        if self.d2 != other.d2:
+            return False
+        if self.d6 != other.d6:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePublicWrapPlaces(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PublicWrapPlaces(
+            d0=_UniffiFfiConverterOptionalString.read(buf),
+            d2=_UniffiFfiConverterOptionalString.read(buf),
+            d6=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterOptionalString.check_lower(value.d0)
+        _UniffiFfiConverterOptionalString.check_lower(value.d2)
+        _UniffiFfiConverterOptionalString.check_lower(value.d6)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterOptionalString.write(value.d0, buf)
+        _UniffiFfiConverterOptionalString.write(value.d2, buf)
+        _UniffiFfiConverterOptionalString.write(value.d6, buf)
+
+class _UniffiFfiConverterSequenceTypePublicWrapFacts(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePublicWrapFacts.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePublicWrapFacts.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePublicWrapFacts.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PublicWraps:
+    """
+    [`Wallet::public_wraps`]: the six places by name, the underlying's decimals, the pair `(wrap_kind, d)` the SDK names with its
+    reason, and the facts of each wrap there.
+"""
+    def __init__(self, *, underlying:str, zether:PublicWrapPlaces, pqz:PublicWrapPlaces, decimals:typing.Optional[int], default_kind:WrapKind, default_d:int, default_reason:str, facts:typing.List[PublicWrapFacts]):
+        self.underlying = underlying
+        self.zether = zether
+        self.pqz = pqz
+        self.decimals = decimals
+        self.default_kind = default_kind
+        self.default_d = default_d
+        self.default_reason = default_reason
+        self.facts = facts
+        
+        
+
+    
+    def __str__(self):
+        return "PublicWraps(underlying={}, zether={}, pqz={}, decimals={}, default_kind={}, default_d={}, default_reason={}, facts={})".format(self.underlying, self.zether, self.pqz, self.decimals, self.default_kind, self.default_d, self.default_reason, self.facts)
+    def __eq__(self, other):
+        if self.underlying != other.underlying:
+            return False
+        if self.zether != other.zether:
+            return False
+        if self.pqz != other.pqz:
+            return False
+        if self.decimals != other.decimals:
+            return False
+        if self.default_kind != other.default_kind:
+            return False
+        if self.default_d != other.default_d:
+            return False
+        if self.default_reason != other.default_reason:
+            return False
+        if self.facts != other.facts:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePublicWraps(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PublicWraps(
+            underlying=_UniffiFfiConverterString.read(buf),
+            zether=_UniffiFfiConverterTypePublicWrapPlaces.read(buf),
+            pqz=_UniffiFfiConverterTypePublicWrapPlaces.read(buf),
+            decimals=_UniffiFfiConverterOptionalUInt8.read(buf),
+            default_kind=_UniffiFfiConverterTypeWrapKind.read(buf),
+            default_d=_UniffiFfiConverterUInt8.read(buf),
+            default_reason=_UniffiFfiConverterString.read(buf),
+            facts=_UniffiFfiConverterSequenceTypePublicWrapFacts.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.underlying)
+        _UniffiFfiConverterTypePublicWrapPlaces.check_lower(value.zether)
+        _UniffiFfiConverterTypePublicWrapPlaces.check_lower(value.pqz)
+        _UniffiFfiConverterOptionalUInt8.check_lower(value.decimals)
+        _UniffiFfiConverterTypeWrapKind.check_lower(value.default_kind)
+        _UniffiFfiConverterUInt8.check_lower(value.default_d)
+        _UniffiFfiConverterString.check_lower(value.default_reason)
+        _UniffiFfiConverterSequenceTypePublicWrapFacts.check_lower(value.facts)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.underlying, buf)
+        _UniffiFfiConverterTypePublicWrapPlaces.write(value.zether, buf)
+        _UniffiFfiConverterTypePublicWrapPlaces.write(value.pqz, buf)
+        _UniffiFfiConverterOptionalUInt8.write(value.decimals, buf)
+        _UniffiFfiConverterTypeWrapKind.write(value.default_kind, buf)
+        _UniffiFfiConverterUInt8.write(value.default_d, buf)
+        _UniffiFfiConverterString.write(value.default_reason, buf)
+        _UniffiFfiConverterSequenceTypePublicWrapFacts.write(value.facts, buf)
+
+
+
+
+
+
+class NotPossible:
+    """
+    Why a place has no public wrap (PWR-0015's `not_possible`). No reason is cached: a release, a chain upgrade or the
+    underlying's later `decimals()` may cure it.
+"""
+    def __init__(self):
+        raise RuntimeError("NotPossible cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class DECIMALS:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.DECIMALS()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_DECIMALS():
+                return False
+            return True
+
+    @dataclass
+    class NO_RELEASE:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.NO_RELEASE()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_NO_RELEASE():
+                return False
+            return True
+
+    @dataclass
+    class NO_HOOK:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.NO_HOOK()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_NO_HOOK():
+                return False
+            return True
+
+    @dataclass
+    class NO_PRECOMPILE:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.NO_PRECOMPILE()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_NO_PRECOMPILE():
+                return False
+            return True
+
+    @dataclass
+    class NO_POOL:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.NO_POOL()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_NO_POOL():
+                return False
+            return True
+
+    @dataclass
+    class NO_KEY_KIND:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.NO_KEY_KIND()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_NO_KEY_KIND():
+                return False
+            return True
+
+    @dataclass
+    class NOT_PQZL:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.NOT_PQZL()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_NOT_PQZL():
+                return False
+            return True
+
+    @dataclass
+    class UNDERLYING_REFUSED:
+        """
+        a refusal of the underlying by the release, by its error's name
+"""
+        
+        def __init__(self, error:str):
+            self.error = error
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotPossible.UNDERLYING_REFUSED(error={})".format(self.error)
+        def __eq__(self, other):
+            if not isinstance(other, NotPossible):
+                return NotImplemented
+            if not other.is_UNDERLYING_REFUSED():
+                return False
+            if self.error != other.error:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_DECIMALS(self) -> bool:
+        return isinstance(self, NotPossible.DECIMALS)
+    def is_decimals(self) -> bool:
+        return isinstance(self, NotPossible.DECIMALS)
+    def is_NO_RELEASE(self) -> bool:
+        return isinstance(self, NotPossible.NO_RELEASE)
+    def is_no_release(self) -> bool:
+        return isinstance(self, NotPossible.NO_RELEASE)
+    def is_NO_HOOK(self) -> bool:
+        return isinstance(self, NotPossible.NO_HOOK)
+    def is_no_hook(self) -> bool:
+        return isinstance(self, NotPossible.NO_HOOK)
+    def is_NO_PRECOMPILE(self) -> bool:
+        return isinstance(self, NotPossible.NO_PRECOMPILE)
+    def is_no_precompile(self) -> bool:
+        return isinstance(self, NotPossible.NO_PRECOMPILE)
+    def is_NO_POOL(self) -> bool:
+        return isinstance(self, NotPossible.NO_POOL)
+    def is_no_pool(self) -> bool:
+        return isinstance(self, NotPossible.NO_POOL)
+    def is_NO_KEY_KIND(self) -> bool:
+        return isinstance(self, NotPossible.NO_KEY_KIND)
+    def is_no_key_kind(self) -> bool:
+        return isinstance(self, NotPossible.NO_KEY_KIND)
+    def is_NOT_PQZL(self) -> bool:
+        return isinstance(self, NotPossible.NOT_PQZL)
+    def is_not_pqzl(self) -> bool:
+        return isinstance(self, NotPossible.NOT_PQZL)
+    def is_UNDERLYING_REFUSED(self) -> bool:
+        return isinstance(self, NotPossible.UNDERLYING_REFUSED)
+    def is_underlying_refused(self) -> bool:
+        return isinstance(self, NotPossible.UNDERLYING_REFUSED)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+NotPossible.DECIMALS = type("NotPossible.DECIMALS", (NotPossible.DECIMALS, NotPossible,), {})  # type: ignore
+NotPossible.NO_RELEASE = type("NotPossible.NO_RELEASE", (NotPossible.NO_RELEASE, NotPossible,), {})  # type: ignore
+NotPossible.NO_HOOK = type("NotPossible.NO_HOOK", (NotPossible.NO_HOOK, NotPossible,), {})  # type: ignore
+NotPossible.NO_PRECOMPILE = type("NotPossible.NO_PRECOMPILE", (NotPossible.NO_PRECOMPILE, NotPossible,), {})  # type: ignore
+NotPossible.NO_POOL = type("NotPossible.NO_POOL", (NotPossible.NO_POOL, NotPossible,), {})  # type: ignore
+NotPossible.NO_KEY_KIND = type("NotPossible.NO_KEY_KIND", (NotPossible.NO_KEY_KIND, NotPossible,), {})  # type: ignore
+NotPossible.NOT_PQZL = type("NotPossible.NOT_PQZL", (NotPossible.NOT_PQZL, NotPossible,), {})  # type: ignore
+NotPossible.UNDERLYING_REFUSED = type("NotPossible.UNDERLYING_REFUSED", (NotPossible.UNDERLYING_REFUSED, NotPossible,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeNotPossible(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return NotPossible.DECIMALS(
+            )
+        if variant == 2:
+            return NotPossible.NO_RELEASE(
+            )
+        if variant == 3:
+            return NotPossible.NO_HOOK(
+            )
+        if variant == 4:
+            return NotPossible.NO_PRECOMPILE(
+            )
+        if variant == 5:
+            return NotPossible.NO_POOL(
+            )
+        if variant == 6:
+            return NotPossible.NO_KEY_KIND(
+            )
+        if variant == 7:
+            return NotPossible.NOT_PQZL(
+            )
+        if variant == 8:
+            return NotPossible.UNDERLYING_REFUSED(
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_DECIMALS():
+            return
+        if value.is_NO_RELEASE():
+            return
+        if value.is_NO_HOOK():
+            return
+        if value.is_NO_PRECOMPILE():
+            return
+        if value.is_NO_POOL():
+            return
+        if value.is_NO_KEY_KIND():
+            return
+        if value.is_NOT_PQZL():
+            return
+        if value.is_UNDERLYING_REFUSED():
+            _UniffiFfiConverterString.check_lower(value.error)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_DECIMALS():
+            buf.write_i32(1)
+        if value.is_NO_RELEASE():
+            buf.write_i32(2)
+        if value.is_NO_HOOK():
+            buf.write_i32(3)
+        if value.is_NO_PRECOMPILE():
+            buf.write_i32(4)
+        if value.is_NO_POOL():
+            buf.write_i32(5)
+        if value.is_NO_KEY_KIND():
+            buf.write_i32(6)
+        if value.is_NOT_PQZL():
+            buf.write_i32(7)
+        if value.is_UNDERLYING_REFUSED():
+            buf.write_i32(8)
+            _UniffiFfiConverterString.write(value.error, buf)
+
+
+
+
+
+
+
+
+class NotNow:
+    """
+    Why a place has no public wrap yet (PWR-0015's `not_now`).
+"""
+    def __init__(self):
+        raise RuntimeError("NotNow cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class RELAY_LIMIT:
+        """
+        a relay-fee send whose simulation at its gas limit did not succeed (the relay-fee send is not built yet)
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotNow.RELAY_LIMIT()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotNow):
+                return NotImplemented
+            if not other.is_RELAY_LIMIT():
+                return False
+            return True
+
+    @dataclass
+    class NOT_YET:
+        
+        def __init__(self, public_from:int):
+            self.public_from = public_from
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotNow.NOT_YET(public_from={})".format(self.public_from)
+        def __eq__(self, other):
+            if not isinstance(other, NotNow):
+                return NotImplemented
+            if not other.is_NOT_YET():
+                return False
+            if self.public_from != other.public_from:
+                return False
+            return True
+
+    @dataclass
+    class DEPRECATED:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotNow.DEPRECATED()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotNow):
+                return NotImplemented
+            if not other.is_DEPRECATED():
+                return False
+            return True
+
+    @dataclass
+    class KIND_DISABLED:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "NotNow.KIND_DISABLED()".format()
+        def __eq__(self, other):
+            if not isinstance(other, NotNow):
+                return NotImplemented
+            if not other.is_KIND_DISABLED():
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_RELAY_LIMIT(self) -> bool:
+        return isinstance(self, NotNow.RELAY_LIMIT)
+    def is_relay_limit(self) -> bool:
+        return isinstance(self, NotNow.RELAY_LIMIT)
+    def is_NOT_YET(self) -> bool:
+        return isinstance(self, NotNow.NOT_YET)
+    def is_not_yet(self) -> bool:
+        return isinstance(self, NotNow.NOT_YET)
+    def is_DEPRECATED(self) -> bool:
+        return isinstance(self, NotNow.DEPRECATED)
+    def is_deprecated(self) -> bool:
+        return isinstance(self, NotNow.DEPRECATED)
+    def is_KIND_DISABLED(self) -> bool:
+        return isinstance(self, NotNow.KIND_DISABLED)
+    def is_kind_disabled(self) -> bool:
+        return isinstance(self, NotNow.KIND_DISABLED)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+NotNow.RELAY_LIMIT = type("NotNow.RELAY_LIMIT", (NotNow.RELAY_LIMIT, NotNow,), {})  # type: ignore
+NotNow.NOT_YET = type("NotNow.NOT_YET", (NotNow.NOT_YET, NotNow,), {})  # type: ignore
+NotNow.DEPRECATED = type("NotNow.DEPRECATED", (NotNow.DEPRECATED, NotNow,), {})  # type: ignore
+NotNow.KIND_DISABLED = type("NotNow.KIND_DISABLED", (NotNow.KIND_DISABLED, NotNow,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeNotNow(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return NotNow.RELAY_LIMIT(
+            )
+        if variant == 2:
+            return NotNow.NOT_YET(
+                _UniffiFfiConverterUInt64.read(buf),
+            )
+        if variant == 3:
+            return NotNow.DEPRECATED(
+            )
+        if variant == 4:
+            return NotNow.KIND_DISABLED(
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_RELAY_LIMIT():
+            return
+        if value.is_NOT_YET():
+            _UniffiFfiConverterUInt64.check_lower(value.public_from)
+            return
+        if value.is_DEPRECATED():
+            return
+        if value.is_KIND_DISABLED():
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_RELAY_LIMIT():
+            buf.write_i32(1)
+        if value.is_NOT_YET():
+            buf.write_i32(2)
+            _UniffiFfiConverterUInt64.write(value.public_from, buf)
+        if value.is_DEPRECATED():
+            buf.write_i32(3)
+        if value.is_KIND_DISABLED():
+            buf.write_i32(4)
+
+
+
+
+
+
+
+
+class PublicWrapResult:
+    """
+    One place's result (PWR-0015).
+"""
+    def __init__(self):
+        raise RuntimeError("PublicWrapResult cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class EXISTS:
+        """
+        there before this call, or made meanwhile by another sender
+"""
+        
+        def __init__(self, address:str):
+            self.address = address
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PublicWrapResult.EXISTS(address={})".format(self.address)
+        def __eq__(self, other):
+            if not isinstance(other, PublicWrapResult):
+                return NotImplemented
+            if not other.is_EXISTS():
+                return False
+            if self.address != other.address:
+                return False
+            return True
+
+    @dataclass
+    class CREATED:
+        """
+        made by this call: its receipt's `TokenCreated` and the read after it agree
+"""
+        
+        def __init__(self, address:str):
+            self.address = address
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PublicWrapResult.CREATED(address={})".format(self.address)
+        def __eq__(self, other):
+            if not isinstance(other, PublicWrapResult):
+                return NotImplemented
+            if not other.is_CREATED():
+                return False
+            if self.address != other.address:
+                return False
+            return True
+
+    @dataclass
+    class NOT_POSSIBLE:
+        
+        def __init__(self, reason:NotPossible):
+            self.reason = reason
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PublicWrapResult.NOT_POSSIBLE(reason={})".format(self.reason)
+        def __eq__(self, other):
+            if not isinstance(other, PublicWrapResult):
+                return NotImplemented
+            if not other.is_NOT_POSSIBLE():
+                return False
+            if self.reason != other.reason:
+                return False
+            return True
+
+    @dataclass
+    class NOT_NOW:
+        
+        def __init__(self, reason:NotNow):
+            self.reason = reason
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PublicWrapResult.NOT_NOW(reason={})".format(self.reason)
+        def __eq__(self, other):
+            if not isinstance(other, PublicWrapResult):
+                return NotImplemented
+            if not other.is_NOT_NOW():
+                return False
+            if self.reason != other.reason:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_EXISTS(self) -> bool:
+        return isinstance(self, PublicWrapResult.EXISTS)
+    def is_exists(self) -> bool:
+        return isinstance(self, PublicWrapResult.EXISTS)
+    def is_CREATED(self) -> bool:
+        return isinstance(self, PublicWrapResult.CREATED)
+    def is_created(self) -> bool:
+        return isinstance(self, PublicWrapResult.CREATED)
+    def is_NOT_POSSIBLE(self) -> bool:
+        return isinstance(self, PublicWrapResult.NOT_POSSIBLE)
+    def is_not_possible(self) -> bool:
+        return isinstance(self, PublicWrapResult.NOT_POSSIBLE)
+    def is_NOT_NOW(self) -> bool:
+        return isinstance(self, PublicWrapResult.NOT_NOW)
+    def is_not_now(self) -> bool:
+        return isinstance(self, PublicWrapResult.NOT_NOW)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PublicWrapResult.EXISTS = type("PublicWrapResult.EXISTS", (PublicWrapResult.EXISTS, PublicWrapResult,), {})  # type: ignore
+PublicWrapResult.CREATED = type("PublicWrapResult.CREATED", (PublicWrapResult.CREATED, PublicWrapResult,), {})  # type: ignore
+PublicWrapResult.NOT_POSSIBLE = type("PublicWrapResult.NOT_POSSIBLE", (PublicWrapResult.NOT_POSSIBLE, PublicWrapResult,), {})  # type: ignore
+PublicWrapResult.NOT_NOW = type("PublicWrapResult.NOT_NOW", (PublicWrapResult.NOT_NOW, PublicWrapResult,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePublicWrapResult(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PublicWrapResult.EXISTS(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 2:
+            return PublicWrapResult.CREATED(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 3:
+            return PublicWrapResult.NOT_POSSIBLE(
+                _UniffiFfiConverterTypeNotPossible.read(buf),
+            )
+        if variant == 4:
+            return PublicWrapResult.NOT_NOW(
+                _UniffiFfiConverterTypeNotNow.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_EXISTS():
+            _UniffiFfiConverterString.check_lower(value.address)
+            return
+        if value.is_CREATED():
+            _UniffiFfiConverterString.check_lower(value.address)
+            return
+        if value.is_NOT_POSSIBLE():
+            _UniffiFfiConverterTypeNotPossible.check_lower(value.reason)
+            return
+        if value.is_NOT_NOW():
+            _UniffiFfiConverterTypeNotNow.check_lower(value.reason)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_EXISTS():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.address, buf)
+        if value.is_CREATED():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.address, buf)
+        if value.is_NOT_POSSIBLE():
+            buf.write_i32(3)
+            _UniffiFfiConverterTypeNotPossible.write(value.reason, buf)
+        if value.is_NOT_NOW():
+            buf.write_i32(4)
+            _UniffiFfiConverterTypeNotNow.write(value.reason, buf)
+
+
+
+@dataclass
+class PublicWrapsCreated:
+    """
+    [`Wallet::create_public_wraps`]'s result: one result per `d`, and the transactions this call sent (`0x` + 64 hex).
+"""
+    def __init__(self, *, wrap_kind:WrapKind, d0:PublicWrapResult, d2:PublicWrapResult, d6:PublicWrapResult, sends:typing.List[str]):
+        self.wrap_kind = wrap_kind
+        self.d0 = d0
+        self.d2 = d2
+        self.d6 = d6
+        self.sends = sends
+        
+        
+
+    
+    def __str__(self):
+        return "PublicWrapsCreated(wrap_kind={}, d0={}, d2={}, d6={}, sends={})".format(self.wrap_kind, self.d0, self.d2, self.d6, self.sends)
+    def __eq__(self, other):
+        if self.wrap_kind != other.wrap_kind:
+            return False
+        if self.d0 != other.d0:
+            return False
+        if self.d2 != other.d2:
+            return False
+        if self.d6 != other.d6:
+            return False
+        if self.sends != other.sends:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePublicWrapsCreated(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PublicWrapsCreated(
+            wrap_kind=_UniffiFfiConverterTypeWrapKind.read(buf),
+            d0=_UniffiFfiConverterTypePublicWrapResult.read(buf),
+            d2=_UniffiFfiConverterTypePublicWrapResult.read(buf),
+            d6=_UniffiFfiConverterTypePublicWrapResult.read(buf),
+            sends=_UniffiFfiConverterSequenceString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeWrapKind.check_lower(value.wrap_kind)
+        _UniffiFfiConverterTypePublicWrapResult.check_lower(value.d0)
+        _UniffiFfiConverterTypePublicWrapResult.check_lower(value.d2)
+        _UniffiFfiConverterTypePublicWrapResult.check_lower(value.d6)
+        _UniffiFfiConverterSequenceString.check_lower(value.sends)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeWrapKind.write(value.wrap_kind, buf)
+        _UniffiFfiConverterTypePublicWrapResult.write(value.d0, buf)
+        _UniffiFfiConverterTypePublicWrapResult.write(value.d2, buf)
+        _UniffiFfiConverterTypePublicWrapResult.write(value.d6, buf)
+        _UniffiFfiConverterSequenceString.write(value.sends, buf)
 
 @dataclass
 class RegisterAttrs:
@@ -35639,6 +36862,8 @@ class WalletProtocol(typing.Protocol):
     
     async def balances(self, id: str,chain: str) -> Balances:
         raise NotImplementedError
+    async def create_public_wraps(self, req: CreatePublicWraps) -> PublicWrapsCreated:
+        raise NotImplementedError
     async def history(self, account: str,chain: str,before: typing.Optional[Cursor],limit: int) -> HistoryPage:
         raise NotImplementedError
     async def native_address(self, key: NativeKeyRef,ss58_prefix: typing.Optional[int]) -> NativeAddress:
@@ -35684,6 +36909,8 @@ class WalletProtocol(typing.Protocol):
     async def prepare_wrap_leg(self, req: WrapLeg) -> Prepared:
         raise NotImplementedError
     async def prepare_wrap_to_ua(self, req: WrapToUa) -> Prepared:
+        raise NotImplementedError
+    async def public_wraps(self, chain: str,underlying: str) -> PublicWraps:
         raise NotImplementedError
     async def submit_native_send(self, q: NativeQuote) -> str:
         raise NotImplementedError
@@ -35731,6 +36958,23 @@ class Wallet(WalletProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_balances(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def create_public_wraps(self, req: CreatePublicWraps) -> PublicWrapsCreated:
+        
+        _UniffiFfiConverterTypeCreatePublicWraps.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeCreatePublicWraps.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePublicWrapsCreated.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_create_public_wraps(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
@@ -36137,6 +37381,26 @@ class Wallet(WalletProtocol):
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def public_wraps(self, chain: str,underlying: str) -> PublicWraps:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(underlying)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(underlying),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePublicWraps.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_wallet_public_wraps(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
@@ -37989,6 +39253,7 @@ __all__ = [
     "FamilyParams",
     "L1Fee",
     "EndpointList",
+    "WrapKind",
     "CredentialKind",
     "ExecuteCall",
     "GasFrom",
@@ -37996,6 +39261,10 @@ __all__ = [
     "SubmitPath",
     "SdkError",
     "PayBody",
+    "PublicWrapWarning",
+    "NotPossible",
+    "NotNow",
+    "PublicWrapResult",
     "RescueOp",
     "Setting",
     "Presence",
@@ -38064,6 +39333,7 @@ __all__ = [
     "ConfirmRemoveUnbacked",
     "Create3Preview",
     "CreatePasskeyKey",
+    "CreatePublicWraps",
     "KeyPolicy",
     "CreateSeKey",
     "CredentialRef",
@@ -38131,6 +39401,10 @@ __all__ = [
     "ProfileSdkConfig",
     "ProfileSettings",
     "ProfilesConfig",
+    "PublicWrapFacts",
+    "PublicWrapPlaces",
+    "PublicWraps",
+    "PublicWrapsCreated",
     "RegisterAttrs",
     "Register",
     "WebAuthnArgs",
