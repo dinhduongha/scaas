@@ -1,4 +1,4 @@
-# r1 mutants at commit f69d33090 (name | outcome | test)
+# r1 mutants at commit 067528c2f (name | outcome | test)
 s1-set-asp-root-raw-forward | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAsp.t.sol' --match-test '^test_setAspRootReentryRefused\('
 s4-fit-without-overhead | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherDeploy.t.sol' --match-test '^test_gasRowsFit\('
 s8-order3-143-bytes | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolProbe.t.sol' --match-test '^test_probeRefusesAMsmWithoutTheSubgroupCheck\('
@@ -6,4 +6,6 @@ e2-no-nested-bound | killed | ../../scripts/capped forge test --match-path 'test
 s6-native-signs-pool-structs | killed | ../../scripts/capped cargo test --locked --offline -j2 --test sign_scaas native_key_refuses_the_pool_structs
 s7-clientkeys-purpose-missing | killed | ../../scripts/capped node --test --test-name-pattern 'zether-pool' test/zether.test.js
 s7-prover-purpose-missing | killed | ../../scripts/capped cargo test --locked --offline -j2 --features hazmat --test vectors api_roundtrip_mnemonic_keygen_prove_decrypt
-7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
+r12-relay-no-nested-bound | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test '^test_reLaidMemoEndingInTheSeparatorByteRefused\('
+r13-long-calldata-row | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherDeploy.t.sol' --match-test '^test_poolGasFitRowsAreTheLargest\('
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -189,6 +189,7 @@ DBS = "smartcontracts/evm/script/DeployBase.sol"
 POL = "clients/ua-rs/src/wallet/policy.rs"
 ZJS = "clients/clientkeys/src/zether.js"
 API = "clients/zether-prover/src/api.rs"
+ZTJ = "smartcontracts/evm/test/vectors/sdk_gas/ZetherToken.json"
 
 TASKS = {
     "2": [
@@ -733,7 +734,7 @@ TASKS = {
         ),
         (
             "dep-skip-fit-check",
-            [(DEP31, "            if (regular > txGasCap || regular + state > block_) {", "            if (false) {")],
+            [(DEP31, "            if (txGas > txGasCap || txGas + state > block_) {", "            if (false) {")],
             forge("test/zether/ZetherDeploy.t.sol", "test_gasRowsFit"),
             "next call did not revert",
         ),
@@ -933,6 +934,22 @@ TASKS = {
             "cd clients/zether-prover && ../../scripts/capped cargo test --locked --offline -j2 --features hazmat --test vectors "
             "api_roundtrip_mnemonic_keygen_prove_decrypt",
             "`purpose` must be one of",
+        ),
+        (
+            # re-review R1-2: the relay E-2 names, on row 6 (the signed memo ends with the separator's first byte)
+            "r12-relay-no-nested-bound",
+            [(PLIB, "        if (\n            (t.sealedMemo.length | delivery.kemCt.length | delivery.sealedNote.length | delivery.creatorMemo.length)\n"
+                    "                    >> 64 != 0\n        ) {\n            revert IZetherPool.DeliveryMalformed();\n        }\n", "")],
+            forge(T18, "^test_reLaidMemoEndingInTheSeparatorByteRefused\\("),
+            "accepted one byte short",
+        ),
+        (
+            # re-review R1-3: a smaller row with long calldata outgrows the largest-entry row on the deploy's sums
+            "r13-long-calldata-row",
+            [(ZTJ, '  "zether_mtxPoolDepositPublic_fresh_all_first_calldata": 772,\n',
+              '  "zether_mtxPoolDepositPublic_fresh_all_first_calldata": 230000,\n')],
+            forge("test/zether/ZetherDeploy.t.sol", "^test_poolGasFitRowsAreTheLargest\\("),
+            "zether_mtxPoolDepositPublic_fresh_all_first: transaction gas",
         ),
     ],
 }
