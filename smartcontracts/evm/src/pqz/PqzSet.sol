@@ -27,7 +27,7 @@ library PqzSet {
     /// entries per rollover: the largest multiple of 16 whose relayed rollover stays under 0.75 * 2^24 on both relay paths, mtxExecute and uaExecute (set.toml roll_max)
     uint256 internal constant ROLL_MAX = 64;
     /// at least the cheapest built PQZL debit form (burn 1), full relayed regular gas on the costlier relay path, uaExecute, rounded up to 1,000 (set.toml debit_min_gas; the UA registry's PQZ holder bound)
-    uint256 internal constant PQZ_DEBIT_MIN_GAS = 6_088_000;
+    uint256 internal constant PQZ_DEBIT_MIN_GAS = 6_359_000;
     /// pk / u bytes (k polys x 64 be8)
     uint256 internal constant PK = 18_432;
     /// v bytes (16 be8)
@@ -90,7 +90,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x99f9c8fedc892d056987cbf83c0847936c377a5613962f6ad1ff84f88d380aae;
+    bytes32 internal constant SET_DIGEST = 0x02555dc282052458f5a03200b2a996818f3cb8d6aa21a45758a66dfc6338dbf4;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)
