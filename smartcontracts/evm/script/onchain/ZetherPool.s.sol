@@ -16,6 +16,9 @@ import {WrappedZetherToken} from "../../src/zether/WrappedZetherToken.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {IZetherPool} from "../../src/zether/pool/IZetherPool.sol";
 import {IZetherPoolVerifier} from "../../src/zether/pool/IZetherPoolVerifier.sol";
+import {IZetherToken} from "../../src/zether/IZetherToken.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {ZetherKeys} from "../../test/zether/helpers/ZetherKeys.sol";
 import {ZetherPoolTypes} from "../../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @notice zether-pool L2 Task 36, the on-chain run's group `zetherpool` (not `pool`: Zether ≠ PQZ), first slice: the pool
@@ -30,9 +33,10 @@ import {ZetherPoolTypes} from "../../src/zether/pool/ZetherPoolTypes.sol";
 ///         The negatives (each beside an accepted call, by `eth_call` on the final state, `coverage.py neg`): a sibling
 ///         chain word, an expired withdraw, the token itself the relayer (`PoolPayee`), an unknown root, a nonzero ASP root
 ///         under `ALL`, a link on a link-off token, a replay (`NullifierSpent`, `PoolNonce`), a changed public input
-///         (`BadProof`), a public deposit signed by another key, a deposit on a pool-off token (`PoolDisabled`). Not in
-///         this slice (open, Task 36): the tokens `L` (the auditor link), `A` (`NAMED_ASP`), `D` (`CHAIN_DERIVED`, the
-///         exclusions) and the hidden withdraw. Writes `deployments/onchain-<net>-zetherpool.json` (address -> label).
+///         (`BadProof`), a public deposit signed by another key, a deposit on a pool-off token (`PoolDisabled`). P's
+///         hidden side (`_hiddenSide`): alice's second hidden deposit, a hidden withdraw to her (circuit 8) and the hidden
+///         note's ragequit, her pending checked by decryption. Open (Task 36): the tokens `L` (the auditor link), `A`
+///         (`NAMED_ASP`), `D` (`CHAIN_DERIVED`, the exclusions). Writes `deployments/onchain-<net>-zetherpool.json` (address -> label).
 ///         Needs --ffi, `PRIVATE_KEY` (the sender), `NET`. Test chains only. UNAUDITED contracts.
 contract ZetherPoolGroup is ZetherE2E {
     using stdJson for string;
@@ -40,6 +44,8 @@ contract ZetherPoolGroup is ZetherE2E {
     uint64 internal constant ZV = 300; // the ZETHER leg's amount to bob
     uint64 internal constant RFEE = 5; // the paid relayer's fee
     uint256 internal constant RHO_P2 = 0x7e3; // the second public deposit's note
+    uint256 internal constant RHO_H2 = 0x7e5; // alice's second hidden deposit, ragequit from the hidden source
+    uint256 internal constant RHO_P3 = 0x7e6; // the third public deposit, withdrawn hidden to alice
     bytes32 internal constant SIBLING_WORD = keccak256("scaas.onchain.sibling-chain-word");
 
     string internal bookJson;
@@ -153,6 +159,7 @@ contract ZetherPoolGroup is ZetherE2E {
         bytes32 label2 = _labelOf(pt, MetaTxLib.pad(me), 2, 1);
         (ZetherPoolTypes.ZetherPoolWithdraw memory w, bytes memory proof) = _relayedZether(label2, vub);
         _views(k, label2, w.nullifier);
+        _hiddenSide(vub);
         _negatives(pub1, w, proof);
         console.log(
             string.concat("ok    zetherpool kind ", vm.toString(k), ": entries, views read back, negatives listed")
@@ -306,6 +313,70 @@ contract ZetherPoolGroup is ZetherE2E {
             _otherKeyDeposit(),
             abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector),
             "negative public deposit: signed by another key"
+        );
+    }
+
+    // ------------------------------------------------------------------ P's hidden side (Task 36)
+
+    /// Alice's hidden deposit of note `rho` from her rolled-over acc `balance` (circuit 18, her Zether key signs);
+    /// returns its label and leaf.
+    function _hiddenDeposit(uint256 rho, uint256 balance, uint64 vub) internal returns (bytes32 label, uint32 leaf) {
+        leaf = uint32(IZetherPool(pt).poolNextIndex());
+        HiddenCall memory k = _proveHidden(HiddenIn(pt, xs[0], uas[0], balance, PV, _right(rho), vub, false));
+        IUARegistry.UASig memory auth;
+        auth.signature = ZetherKeys.schnorr(
+            xs[0],
+            reg.uaMessage(UAKinds.ZETHER_BLS12381, ZetherPoolTypes.PURPOSE_ZETHER_POOL, _hiddenSigned(pt, k)),
+            true
+        );
+        label = _sendHidden(k, vub, auth);
+        require(label == k.label && IZetherPool(pt).poolDeposit(label).leafIndex == leaf, "hidden deposit 2: record");
+    }
+
+    /// Token P's hidden-amount side: alice's second hidden deposit (her acc to 0, before any credit reaches her pending:
+    /// the transfer's statement reads her acc); a third public deposit withdrawn hidden to alice (circuit 8, under her
+    /// registered key, no auditor on P), the credit record read back; the second hidden note ragequit by alice (circuit
+    /// 16, the hidden source: a public-amount credit to her pending). Both credits checked by decryption: acc 0, pending
+    /// 600 + 1000. The hidden withdraw's replay refused (`NullifierSpent`).
+    function _hiddenSide(uint64 vub) internal {
+        (bytes32 labelH2, uint32 leafH2) = _hiddenDeposit(RHO_H2, POOL_SHIELDED - PV, vub);
+        _expect(pt, 0, 0, 0, "hidden deposit 2 (release key 18): alice");
+        bytes32 d = MetaTxLib.pad(me);
+        uint64 nonce = IZetherPool(pt).poolNonce(d);
+        (bool ok,) = pt.call(_publicCall(RHO_P3, vub));
+        require(ok, "public deposit 3");
+        WithdrawIn memory w;
+        (w.t, w.circuitId, w.index, w.label) =
+        (pt, 8, uint32(IZetherPool(pt).poolNextIndex() - 1), _labelOf(pt, d, 2, nonce));
+        (w.v, w.rho, w.recipient, w.amount, w.vub) = (PV, RHO_P3, uas[0], W_AMOUNT, vub);
+        w.yRcpt = reg.keyOf(uas[0]);
+        WithdrawCall memory c = _proveAny(w);
+        (ok,) = pt.call(_withdrawData(c));
+        require(ok, "the hidden withdraw");
+        ZetherPoolTypes.ZetherPoolCreditRecord memory r = IZetherPool(pt).poolCredit(c.h.nullifier);
+        require(
+            keccak256(abi.encode(r.cW, r.dW)) == keccak256(abi.encode(c.credit.cW, c.credit.dW))
+                && keccak256(abi.encode(r.yRcpt)) == keccak256(w.yRcpt),
+            "hidden withdraw: the credit record"
+        );
+        ZetherPoolTypes.ZetherPoolNullifierRecord memory n = IZetherPool(pt).poolNullifier(c.h.nullifier);
+        require(
+            n.kind == ZetherPoolTypes.SPEND_WITHDRAW_HIDDEN && n.amount == 0 && n.withdrawMemo == c.h.wMemo, "kind 3"
+        );
+        _expect(pt, 0, 0, W_AMOUNT, "hidden withdraw 600 to alice (release key 8): alice");
+        RagequitCall memory q = _proveRagequit(RagequitIn(pt, 16, leafH2, labelH2, PV, RHO_H2, vub));
+        IUARegistry.UASig memory auth;
+        auth.signature = ZetherKeys.schnorr(
+            xs[0], reg.uaMessage(UAKinds.ZETHER_BLS12381, ZetherPoolTypes.PURPOSE_ZETHER_POOL, q.signed), true
+        );
+        IZetherPool(pt).mtxPoolRagequit(q.label, q.leafIndex, q.amount, q.nullifier, q.vub, q.proof, auth);
+        require(IZetherPool(pt).poolNullifier(q.nullifier).kind == 2, "hidden-source ragequit: the record");
+        _expect(pt, 0, 0, W_AMOUNT + PV, "ragequit 1000 from the hidden source (release key 16): alice");
+        _neg(
+            pt,
+            _withdrawData(c),
+            abi.encodeWithSelector(IZetherPool.NullifierSpent.selector),
+            "negative hidden withdraw: a replay (NullifierSpent)"
         );
     }
 

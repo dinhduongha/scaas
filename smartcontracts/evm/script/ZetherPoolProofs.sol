@@ -388,6 +388,12 @@ abstract contract ZetherPoolProofs is DeployBook {
         bytes32 relayer;
         uint64 fee;
         uint64 vub;
+        // zether-pool L2 Task 36: the association tree (`aspLabels` a JSON array, `null` an excluded position; the note's
+        // label at `aspIndex`), the hidden credit's recipient key `yRcpt` (registered) and its auditor copy
+        string aspLabels;
+        uint32 aspIndex;
+        bytes yRcpt;
+        bool creditCopy;
     }
 
     function _withdrawRow(WithdrawIn memory w) internal view returns (string memory r) {
@@ -403,6 +409,18 @@ abstract contract ZetherPoolProofs is DeployBook {
         r = string.concat(
             r, _f("validUntilBlock", vm.toString(w.vub)), _f("deliveryHash", _qs(vm.toString(bytes32(0))))
         );
+        bytes memory ya = IZetherToken(w.t).auditorKey(); // the link's and the credit copy's key, its epoch
+        if (ya.length != 0) {
+            (uint32 epoch,,,,) = IZetherToken(w.t).auditorState();
+            r = string.concat(r, _f("yA", _qs(vm.toString(ya))), _f("keyEpoch", vm.toString(epoch)));
+        }
+        if (w.yRcpt.length != 0) {
+            r = string.concat(r, _f("yRcpt", _qs(vm.toString(w.yRcpt))));
+            r = string.concat(r, _f("creditCopy", w.creditCopy ? "true" : "false"));
+        }
+        if (bytes(w.aspLabels).length != 0) {
+            r = string.concat(r, _f("aspLabels", w.aspLabels), _f("aspIndex", vm.toString(w.aspIndex)));
+        }
         r = string.concat(r, _kv("leaves", _leaves(w.t)), "}");
     }
 
@@ -413,6 +431,16 @@ abstract contract ZetherPoolProofs is DeployBook {
         view
         returns (ZetherPoolTypes.ZetherPoolWithdraw memory w, bytes memory proof)
     {
+        w = _wOf(j);
+        proof = j.readBytes(".rows[0].proof");
+        require(
+            _withdrawCtx(t, w) == uint256(j.readBytes32(".rows[0].ctx")),
+            "withdraw-entries.json: ctx is not the library's"
+        );
+    }
+
+    /// The public-amount withdraw's fields of row 0 of an entry table's text `j`.
+    function _wOf(string memory j) internal pure returns (ZetherPoolTypes.ZetherPoolWithdraw memory w) {
         (w.chainUid, w.root, w.aspRoot, w.nullifier, w.changeLeaf) =
         (
             j.readBytes32(".rows[0].w.chainUid"),
@@ -432,11 +460,6 @@ abstract contract ZetherPoolProofs is DeployBook {
             j.readBytes32(".rows[0].w.relayer"),
             uint64(j.readUint(".rows[0].w.fee")),
             uint64(j.readUint(".rows[0].w.validUntilBlock"))
-        );
-        proof = j.readBytes(".rows[0].proof");
-        require(
-            _withdrawCtx(t, w) == uint256(j.readBytes32(".rows[0].ctx")),
-            "withdraw-entries.json: ctx is not the library's"
         );
     }
 
@@ -489,6 +512,146 @@ abstract contract ZetherPoolProofs is DeployBook {
             (tf, testProof) = _withdrawOf(w.t, tj);
             require(_hashW(tf) == _hashW(f), "the test-form withdraw differs in its fields");
         }
+    }
+
+    // ------------------------------------------------------------------ every withdraw variant (zether-pool L2 Task 36)
+
+    /// A withdraw of any circuit an entry table proves, its calls' arguments: the public-amount form or the hidden one with
+    /// its credit and Σ; the auditor link where the circuit has it. No delivery.
+    struct WithdrawCall {
+        bool hidden;
+        bool linked;
+        ZetherPoolTypes.ZetherPoolWithdraw w;
+        ZetherPoolTypes.ZetherPoolWithdrawHidden h;
+        ZetherPoolTypes.ZetherPoolCredit credit;
+        ZetherPoolTypes.ZetherPoolCreditSigma sigma;
+        ZetherPoolTypes.ZetherPoolAuditorLink link;
+        bytes proof;
+    }
+
+    /// The entry table of circuit `id` (`zether-pool-vectors release <cmd>`) and its files' stem.
+    function _table(uint8 id) internal pure returns (string memory cmd, string memory stem) {
+        if (id == 0 || id == 4) return ("withdraws", "withdraw");
+        if (id == 1) return ("links", "link");
+        if (id == 2) return ("asps", "asp");
+        if (id == 6) return ("excludes", "exclude");
+        require(id == 8 || id == 9, "no entry table proves this circuit");
+        return ("hiddens", "hidden");
+    }
+
+    function _pok(string memory j, string memory p)
+        internal
+        pure
+        returns (ZetherPoolTypes.ZetherPoolOpeningPok memory k)
+    {
+        k.a = _g1(j, string.concat(p, ".pok.a"));
+        (k.zV, k.zR0, k.zR1) =
+        (
+            j.readUint(string.concat(p, ".pok.zV")),
+            j.readUint(string.concat(p, ".pok.zR0")),
+            j.readUint(string.concat(p, ".pok.zR1"))
+        );
+    }
+
+    function _linkOf(string memory j) internal pure returns (ZetherPoolTypes.ZetherPoolAuditorLink memory l) {
+        string memory p = ".rows[0].link";
+        (l.cA, l.dA, l.cCp) =
+        (_g1(j, string.concat(p, ".cA")), _g1(j, string.concat(p, ".dA")), _g1(j, string.concat(p, ".cCp")));
+        (l.a1, l.a2, l.a3) =
+        (_g1(j, string.concat(p, ".a1")), _g1(j, string.concat(p, ".a2")), _g1(j, string.concat(p, ".a3")));
+        (l.zL, l.zT, l.zR0, l.zR1) =
+        (
+            j.readUint(string.concat(p, ".zL")),
+            j.readUint(string.concat(p, ".zT")),
+            j.readUint(string.concat(p, ".zR0")),
+            j.readUint(string.concat(p, ".zR1"))
+        );
+        l.pok = _pok(j, p);
+    }
+
+    function _hiddenOf(string memory j, WithdrawCall memory c) internal pure {
+        ZetherPoolTypes.ZetherPoolWithdrawHidden memory h;
+        (h.chainUid, h.root, h.aspRoot, h.nullifier, h.changeLeaf) =
+        (
+            j.readBytes32(".rows[0].w.chainUid"),
+            j.readBytes32(".rows[0].w.root"),
+            j.readBytes32(".rows[0].w.aspRoot"),
+            j.readBytes32(".rows[0].w.nullifier"),
+            j.readBytes32(".rows[0].w.changeLeaf")
+        );
+        (h.recipient, h.wMemo, h.relayer) =
+        (j.readBytes32(".rows[0].w.recipient"), j.readBytes32(".rows[0].w.wMemo"), j.readBytes32(".rows[0].w.relayer"));
+        (h.fee, h.validUntilBlock) =
+        (uint64(j.readUint(".rows[0].w.fee")), uint64(j.readUint(".rows[0].w.validUntilBlock")));
+        c.h = h;
+        string memory p = ".rows[0].credit";
+        c.credit = ZetherPoolTypes.ZetherPoolCredit(
+            _g1(j, string.concat(p, ".cW")),
+            _g1(j, string.concat(p, ".dW")),
+            _g1(j, string.concat(p, ".cWa")),
+            _g1(j, string.concat(p, ".dWa")),
+            _g1(j, string.concat(p, ".cCpW"))
+        );
+        p = ".rows[0].sigma";
+        ZetherPoolTypes.ZetherPoolCreditSigma memory s;
+        (s.a1, s.a2, s.a3, s.a4, s.a5) =
+        (
+            _g1(j, string.concat(p, ".a1")),
+            _g1(j, string.concat(p, ".a2")),
+            _g1(j, string.concat(p, ".a3")),
+            _g1(j, string.concat(p, ".a4")),
+            _g1(j, string.concat(p, ".a5"))
+        );
+        (s.zW, s.zS, s.zT, s.zR0, s.zR1) =
+        (
+            j.readUint(string.concat(p, ".zW")),
+            j.readUint(string.concat(p, ".zS")),
+            j.readUint(string.concat(p, ".zT")),
+            j.readUint(string.concat(p, ".zR0")),
+            j.readUint(string.concat(p, ".zR1"))
+        );
+        s.pok = _pok(j, p);
+        c.sigma = s;
+    }
+
+    /// The withdraw `w` proved under the release keys by its circuit's table (`release <cmd>`), its `ctx` checked
+    /// against the library's builder with the row's credit and link.
+    function _proveAny(WithdrawIn memory w) internal returns (WithdrawCall memory c) {
+        (string memory cmd, string memory stem) = _table(w.circuitId);
+        _write(
+            string.concat(stem, "-fixture.json"),
+            _fixture(string.concat("script/ZetherPoolProofs.sol (", cmd, ")"), _withdrawRow(w))
+        );
+        _release(cmd);
+        string memory j = _read(string.concat(stem, "-entries.json"));
+        require(
+            keccak256(bytes(j.readString(".rows[0].srs"))) == keccak256("release"), "withdraw: not the release form"
+        );
+        (c.hidden, c.linked) = (w.circuitId & 8 != 0, w.circuitId & 1 != 0);
+        if (c.linked) c.link = _linkOf(j);
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        (bytes32 sep,) = _separator(w.t);
+        bytes32 digest;
+        if (c.hidden) {
+            _hiddenOf(j, c);
+            digest = th.withdrawHiddenCtx(sep, c.h, c.credit, none, c.link, c.linked);
+        } else {
+            c.w = _wOf(j);
+            digest = th.withdrawCtx(sep, c.w, none, c.link, c.linked);
+        }
+        require(
+            uint256(digest) % ZetherPoolTypes.R == uint256(j.readBytes32(".rows[0].ctx")),
+            "withdraw: ctx is not the library's"
+        );
+        c.proof = j.readBytes(".rows[0].proof");
+    }
+
+    /// The calldata of `c`: `mtxPoolWithdrawHidden` or `mtxPoolWithdraw`, no delivery.
+    function _withdrawData(WithdrawCall memory c) internal pure returns (bytes memory) {
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        return c.hidden
+            ? abi.encodeCall(IZetherPool.mtxPoolWithdrawHidden, (c.h, c.credit, c.sigma, none, c.link, c.proof))
+            : abi.encodeCall(IZetherPool.mtxPoolWithdraw, (c.w, none, c.link, c.proof));
     }
 
     // ------------------------------------------------------------------ the ragequit (circuits 16, 17)

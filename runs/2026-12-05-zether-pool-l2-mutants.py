@@ -176,6 +176,7 @@ FEE35 = "    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) privat
 # Task 36: the pool group of the on-chain run (matrix.sh local, anvil only): one run of zetherpool + verifiers per command
 ZPG = "smartcontracts/evm/script/onchain/ZetherPool.s.sol"
 VFY = "smartcontracts/evm/script/onchain/verifiers.py"
+ZPP = "smartcontracts/evm/script/ZetherPoolProofs.sol"
 ONCHAIN36 = (
     'cd smartcontracts/evm && M=$(mktemp -d) && RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" '
     'MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | '
@@ -823,6 +824,22 @@ TASKS = {
             [(VFY, "            pr = proof[:-1] + bytes([proof[-1] ^ 1]) if flip else proof\n", "            pr = proof\n")],
             ONCHAIN36,
             "BAD zether-pool ZetherPoolVerifier.verify circuit 0 flipped",
+        ),
+    ],
+    # Task 36, the slice of token P's hidden side (ZetherPool.s.sol `_hiddenSide`, ZetherPoolProofs.sol `_proveAny`)
+    "36p": [
+        (
+            "op-hidden-yrcpt-unwritten",
+            [(ZPP, '            r = string.concat(r, _f("yRcpt", _qs(vm.toString(w.yRcpt))));\n', "")],
+            ONCHAIN36,
+            "the hidden withdraw",
+        ),
+        (
+            "op-hidden-neg-expects-other",
+            [(ZPG, '            abi.encodeWithSelector(IZetherPool.NullifierSpent.selector),\n            "negative hidden withdraw',
+              '            abi.encodeWithSelector(IZetherPoolVerifier.BadProof.selector),\n            "negative hidden withdraw')],
+            ONCHAIN36,
+            "BAD negative negative hidden withdraw: a replay",
         ),
     ],
 }
