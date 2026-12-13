@@ -1091,4 +1091,96 @@ contract UADeployTest is Test {
             _path(r, h, j, false);
         }
     }
+
+    // ----- Task U4: the chain step (script/pq_verifiers.py) against DeployBase, through `vm.ffi` (forge test --ffi; without
+    // it these two tests skip by name; CI's evm job runs them with --ffi beside the script tests)
+
+    /// `script/pq_verifiers.py <args>` through `vm.ffi`; (output, false) when ffi is off.
+    function _sender(string memory args) internal returns (bytes memory out, bool on) {
+        string[] memory c = new string[](3);
+        (c[0], c[1], c[2]) = ("sh", "-c", string.concat("python3 -I script/pq_verifiers.py ", args));
+        try this.ffiRun(c) returns (bytes memory o) {
+            return (o, true);
+        } catch (bytes memory e) {
+            if (vm.contains(string(e), "FFI is disabled")) {
+                vm.skip(true, "the sender's comparison needs forge test --ffi");
+                return ("", false);
+            }
+            assembly {
+                revert(add(e, 32), mload(e))
+            }
+        }
+    }
+
+    function ffiRun(string[] calldata c) external returns (bytes memory) {
+        return vm.ffi(c);
+    }
+
+    /// FP-9 "The chain step is a sender": its address function equals DeployBase's (`_pqWrapper`), per kind, at the
+    /// installed precompile cap and at a lowered one (the cap is part of the address); a candidate that is not the kind's
+    /// own address gives another address on both sides.
+    function test_sender_address_equals_deploybase() public {
+        DeployHarness h = new DeployHarness();
+        for (uint256 j; j < 5; ++j) {
+            uint64 cap = h.pqPrecompileCap(j);
+            uint64[2] memory caps = [cap, cap - cap / 10];
+            for (uint256 k; k < 2; ++k) {
+                (address w,) = h.pqWrapper(j, _ownPc(j), caps[k]);
+                (bytes memory out, bool on) = _sender(
+                    string.concat("address ", vm.toString(j), " ", vm.toString(_ownPc(j)), " ", vm.toString(caps[k]))
+                );
+                if (!on) return;
+                assertEq(
+                    address(bytes20(out)), w, string.concat("kind ", vm.toString(j), " cap ", vm.toString(caps[k]))
+                );
+            }
+        }
+    }
+
+    /// FP-9 "Test profiles" (R2-1): the sender's test-chain list equals `_isTestChain` over every listed id and each
+    /// range's edges and their neighbours.
+    function test_sender_test_chain_list_equals_deploybase() public {
+        uint256[30] memory ids = [
+            uint256(31337),
+            1337,
+            22779,
+            11155111,
+            560048,
+            17000,
+            63,
+            97,
+            10200,
+            80002,
+            84532,
+            11142220,
+            44787,
+            11155420,
+            421614,
+            43113,
+            59141,
+            31899,
+            31900,
+            31901,
+            31998,
+            31999,
+            32000,
+            295,
+            296,
+            297,
+            298,
+            299,
+            1,
+            4_242_424_242
+        ];
+        DeployHarness h = new DeployHarness();
+        string memory args = "is-test-chain";
+        string memory want;
+        for (uint256 i; i < ids.length; ++i) {
+            args = string.concat(args, " ", vm.toString(ids[i]));
+            want = string.concat(want, h.isTestChain(ids[i]) ? "y" : "n");
+        }
+        (bytes memory out, bool on) = _sender(args);
+        if (!on) return;
+        assertEq(string(out), want);
+    }
 }

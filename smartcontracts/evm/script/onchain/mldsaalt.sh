@@ -4,8 +4,8 @@
 # DeployBase in the OPPOSITE `MLDSA_PRECOMPILE` mode of the target's main deploy (its deploy JSON's `mldsa_precompile`; a book
 # from before 3zh: `on`), with its own DEPLOY_SALT per run (F-10), and the same ML-DSA cases (cache parts, register, verify, the
 # UAKeyNotCached refusals; on a precompile the cache's UAKeyCache refusal). For `on`, script/pq_verifiers.py (PQ_VERIFIERS=mldsa)
-# builds the precompile verifiers first with that salt; where no ML-DSA precompile answers (anvil) the `on` side is not run, by
-# name. From smartcontracts/evm, under matrix.sh (compiled there: out/onchain-mldsaalt). Short lines on stdout; full output in
+# sends the ML-DSA wrappers first with that salt (FP-9: those the chain profile lists as active); where it lists none (anvil)
+# the `on` side is not run, by name. From smartcontracts/evm, under matrix.sh (compiled there: out/onchain-mldsaalt). Short lines on stdout; full output in
 # the git-ignored logs of run.sh / this group.
 set -eu
 : "${NET:?}" "${RPC:?}" "${DEPLOY_JSON:?}" "${PRIVATE_KEY:?}"
@@ -40,13 +40,10 @@ if [ "$alt" = on ]; then
             exit 1
         }
     printf '%s\n' "$PV" | grep '^\[deploy\]' | sed "s/^/[$NET\/mldsaalt] /" || true
-    n=0
-    for kv in $(printf '%s\n' "$PV" | grep -E '^MLDSA(44|65|87)_VERIFIER=0x[0-9a-fA-F]{40}$'); do
-        export "${kv?}"
-        n=$((n + 1))
-    done
+    # the sender prints each ML-DSA wrapper it found or created; MldsaAlt.s.sol finds them by address (FP-9)
+    n=$(printf '%s\n' "$PV" | grep -cE '^\[deploy\] pq-verifiers mldsa(44|65|87) wrapper 0x[0-9a-fA-F]{40} (created|present)$' || true)
     if [ "$n" = 0 ]; then
-        echo "[$NET/mldsaalt] not run: the on side needs an ML-DSA precompile, none answers here"
+        echo "[$NET/mldsaalt] not run: the on side needs an ML-DSA wrapper, the chain profile lists none as active here"
         exit 0
     fi
 fi

@@ -39,6 +39,13 @@ kind's backend, nothing handed in), from the same `291d72d6c` copies unless name
   `test/governance/GovDeploy.t.sol` (copied at `146144d83`): the `mldsa87` verifier handed in to
   `test_deployPqzPublishesEveryKind` and the `0x0134` cases of `test_deployPqzRefusals` with `Mldsa87VerifierStandIn`.
 
+Task U4 (the chain step is a sender, FP-9 "The chain step is a sender" and "Reads"): `u4/script/pq_verifiers.py` and
+`u4/script/test_pq_verifiers.py`, whole-file copies at `4fa8963d5`: the sender's own KAT probe of each ML-DSA candidate
+(`answers`, `candidates`), the F-6 check of a created wrapper (`PRECOMPILE()`, `held_call`'s verify of the KAT row within
+the cap's hold), the `MLDSA<x>_VERIFIER=` lines, the single-RPC reads and sends, and `candidates_own_only` that pinned
+them. In their place the step simulates each creation at one pinned block over the node list and sends nothing on a revert
+(`PQ_PROBE_FAILED`); `DeployBase` finds each wrapper by its address.
+
 `src/ua/MldsaVerifyOnly.sol` stays in `src/` with its own contract tests (an API is not dropped); the registry's
 verify-only path (spec 2026-11-19-registry-verify-only-kinds) is unchanged. The redesign the spec's FP-16 lists is owed in a
 later round. The authoritative copy is git history: `git show 291d72d6c:smartcontracts/evm/<path>`.

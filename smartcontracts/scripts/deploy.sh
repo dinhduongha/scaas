@@ -41,8 +41,11 @@
 #                            verifiers whose constructors probe its own precompiles (forge's EVM has none), by CREATE2
 #                            with DEPLOY_SALT: PqzKeyVerifier for pqz-mlwe 0x0142, handed to Deploy.s.sol as
 #                            PQZ_KEY_VERIFIER (its gate refuses a registry that misses it where the chain answers the PQZ
-#                            self-test), and the PQ verify kinds' wrappers (MldsaVerifier 0x0130 / 0x0131 / 0x0134 with
-#                            MLDSA_PRECOMPILE=on), which DeployBase finds by their address alone (fndsa-precompile FP-9: the chain profile in chain-uids.json lists a kind's own
+#                            self-test), and the PQ verify kinds' wrappers (MldsaVerifier 0x0130 / 0x0131 / 0x0134,
+#                            FndsaVerifier 0x0132 / 0x0135): the step is a sender (FP-9), each creation simulated by eth_call
+#                            at one pinned block before any send (a revert: PQ_PROBE_FAILED <kind>, nothing sent), its reads
+#                            through TX_CAP_NODES (default the RPC), RPC_AGREE=1 the strict-majority option (ARCH-POS-0015),
+#                            which DeployBase finds by their address alone (fndsa-precompile FP-9: the chain profile in chain-uids.json lists a kind's own
 #                            precompile and its activation; listed and active needs the wrapper there, PQ_WRAPPER_MISSING,
 #                            else the kind's Solidity verifier, ML-DSA on the registry's expanded-key cache).
 #                            MLDSA_PRECOMPILE=off (the three ML-DSA kinds) and FNDSA_PRECOMPILE=off (the two Falcon kinds),
@@ -227,18 +230,27 @@ case "$FAMILY" in
                 }
         }
         T0=$SECONDS
+        # the run-time test profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
+        # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
+        # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths)
+        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
+            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail profile 1
+            export PQ_TEST_PROFILE_JSON
+        fi
         # owner 2026-11-15: the verifiers whose constructors probe the chain's own precompiles (PqzKeyVerifier 0x0142, the
         # PQ verify kinds' wrappers), on the real chain before the simulation (forge's EVM has no such precompile), by CREATE2
         # with DEPLOY_SALT (script/pq_verifiers.py, e2e.py's builders); PQZ_KEY_VERIFIER reaches Deploy.s.sol by env, the
-        # wrappers by their address alone (fndsa-precompile FP-9: nothing handed in). A precompile the chain lacks: that
-        # verifier is skipped by name (DeployBase's gate then requires nothing).
+        # wrappers by their address alone (fndsa-precompile FP-9: nothing handed in). No PQZ precompile: PqzKeyVerifier is
+        # skipped by name (DeployBase's gate then requires nothing); a kind the chain profile does not list as active is not
+        # sent (DeployBase installs its Solidity verifier); a listed one whose creation's simulation reverts refuses the whole
+        # step, PQ_PROBE_FAILED <kind>, nothing sent.
         # fndsa-precompile FP-9, FP-16: with UA_GEN_BOOK (a later generation) no chain step runs: the later generation sends no
         # wrapper, forwards every Falcon and ML-DSA kind a predecessor holds and takes its 0x0142 verifier from the home
         if [ -z "${UA_GEN_BOOK:-}" ]; then
             feegate pq-verifiers
             say "pq-verifiers start"
-            forge build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
-            PV="$(python3 -I script/pq_verifiers.py "$NET" 2>>"$DL")" || {
+            forge build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol src/ua/FnDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
+            PV="$(python3 -I script/pq_verifiers.py "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} 2>>"$DL")" || {
                 printf '%s\n' "$PV" | grep '^\[deploy\]' || true
                 tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
                 fail pq-verifiers 1
@@ -247,13 +259,6 @@ case "$FAMILY" in
             for kv in $(printf '%s\n' "$PV" | grep -E '^PQZ_KEY_VERIFIER=0x[0-9a-fA-F]{40}$'); do export "${kv?}"; done
         else
             say "pq-verifiers skipped: UA_GEN_BOOK (a later generation sends no wrapper, FP-9)"
-        fi
-        # the run-time test profile (fndsa-precompile FP-9; DeployBase._chainProfile takes it only on a test chain the table does
-        # not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches forge as
-        # PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths)
-        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
-            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail profile 1
-            export PQ_TEST_PROFILE_JSON
         fi
         say "simulate start chain $C $K"
         forge script "script/$DSCRIPT" --rpc-url "$NET" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &

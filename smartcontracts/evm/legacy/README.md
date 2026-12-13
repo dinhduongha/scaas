@@ -464,4 +464,5 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   and `gen_verify_only` carry, `pq_verifiers.py`'s `verify-only` and `differential`, the `deploy.sh evm` chain step under
   `UA_GEN_BOOK`, their tests) as they stood at `291d72d6c`, refused by name this round by the Falcon precompile spec
   (`docs/superpowers/specs/2026-12-08-fndsa-precompile.md`, FP-16; pool L2 plan Task U2); and the ML-DSA probe and the
-  handed-in `MLDSA<x>_VERIFIER` path that FP-9's one decider replaced (Task U3). Not built.
+  handed-in `MLDSA<x>_VERIFIER` path that FP-9's one decider replaced (Task U3); `pq_verifiers.py`'s own KAT probe,
+  candidate list and F-6 cap check, which FP-9's sender replaced (Task U4, `u4/` at `4fa8963d5`). Not built.
