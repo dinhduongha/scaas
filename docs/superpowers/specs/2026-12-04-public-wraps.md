@@ -1027,9 +1027,19 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
   3. Otherwise send, wait for the receipt, and start again at step 1, whatever the receipt. A send that reverted is
      no failure by itself: another sender may have made the wraps between the simulation and the inclusion (the send
      then reverts `PublicWrapsComplete`), and step 2 finds the job complete. The job ends with an error only when a send
-     reverted and step 2 does not find it complete (the send's error; no automatic resend of the same failure), or
+     reverted and step 2 does not find it complete (no automatic resend of the same failure), or
      when three sends have been made and something is still to create; never `dead` while a transaction may still
      land. One job in flight per `(chain, underlying, wrapKind)`.
+     <a id="public-wraps-reverted-send"></a>**What the job names for a send that reverted** (2026-12-14, on Part
+     A's build; BUILT, plan A7). A receipt carries no revert reason, and the lane recovers none: it makes no replay
+     of the call at the receipt's block and asks no trace of the chain's nodes. A replay runs on that block's
+     state, not at the transaction's place in it, and an underlying can answer a call otherwise than it ran at
+     inclusion (the operators' note), so a replayed reason would be a guess stated as a fact. The reason is what
+     steps 1 and 2 find after the receipt, at the head: complete, the job is `consumed`; a simulated revert, the
+     job is `dead` with that decoded error; a simulation that succeeds (something is still to create and the same
+     call would now pass), the job is `dead` with **the reverted send's hash** and the statement that the wraps
+     are not complete, and no decoded error. The receipt is settled by then, so no transaction of the job may
+     still land. Whoever needs the reason reads the transaction by its hash.
   4. **The direct job's states are the node's existing ones** ([job states](../../node/job-api.md#states)): no
      state and no edge is added, there is no `done` state, and the transition vector the clients share does not
      change.
@@ -1051,7 +1061,8 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      - **It ends `consumed`** (`leased → consumed`: the chain shows the job's effect, whoever sent it) when step 2
        finds it complete, with the places of step 2's second read and the hashes of its own sends. A job that finds
        nothing to send ends the same way, with no send.
-     - **It ends `dead`** (`leased → dead`) with the decoded error and the hashes of the sends it made, in three
+     - **It ends `dead`** (`leased → dead`) with its error and the hashes of the sends it made (the error decoded
+       where a simulation gave one; for a reverted send, [the send's hash](#public-wraps-reverted-send)), in three
        cases: step 3's two, and step 2's refusal (a simulated revert other than `PublicWrapsComplete`), which can
        come after one or two sends, e.g. a newer release's notice opening between them.
      - **Every `dead` of a job that has made a send waits until its sends are settled,** whatever the cause (the
@@ -1461,7 +1472,7 @@ answered as zeros (the read is on the simulation's endpoint and block); a simula
 send's hash; a lane cap under
 one reserve is refused with the simulated `PublicWrapGasLow`, nothing sent; a wrap created by another sender between the simulation and the send
 ends `consumed` although that send reverted; a send that reverted for another reason is not resent and the job ends
-`dead` with that error; every state the job passes through is an edge of the shared transition vector, which is unchanged; one send in flight under concurrency; an `mtxCreateToken` job whose
+`dead` naming that send's hash, or the decoded error where the simulation after it reverts; every state the job passes through is an edge of the shared transition vector, which is unchanged; one send in flight under concurrency; an `mtxCreateToken` job whose
 `config` has no `mode` is refused `BAD_PAYLOAD` by name. The cancel rows, the put-back row and the journal race are
 the node store's and run on the store and the own queue; the other rows run on the lane
 ([where the rules hold](#public-wraps-where)).

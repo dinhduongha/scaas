@@ -2003,7 +2003,8 @@ tests `submit::tests::a_public_wraps_job_*`, `one_public_wraps_send_in_flight_pe
    `VersionNotYetUsable`, `PublicWrapUnsupported`, …) ends the job `dead` under its decoded name with the sends' hashes; a
    transport failure leaves it `queued`.
 4. Something is left to create (the three-word return, `decode_created_public_wraps`): `dead` if one of its sends reverted (a send
-   is not repeated; a lost race ends at step 3 as `consumed`), if three sends were made, or if `validUntil` passed ("expired before
+   is not repeated; a lost race ends at step 3 as `consumed`; the error names that send's hash, since a receipt has no reason and
+   none is replayed, [PWR-0014 step 3](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-reverted-send)), if three sends were made, or if `validUntil` passed ("expired before
    submit"); else one send at exactly that limit, one in flight per `(chain, underlying, wrapKind)` (another job of the same pair
    waits `queued` under `PUBLIC_WRAPS_PENDING`), and the job back under `PUBLIC_WRAPS_PENDING`.
 

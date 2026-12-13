@@ -505,8 +505,9 @@ the job object as PWR-0014 documents it (the target in `op.token`, the job's own
 - **a simulated `PublicWrapsComplete` completes the job with the places of a second `publicWraps` read**, made
   after the simulation and address-checked as the first; the first read's places are never the result; the
   simulation and that read are one logical read (one endpoint pinned to one block hash, or the sticky read);
-- send, receipt, start again; three sends at most; a failed send not resent; one job in flight per `(chain,
-  underlying, wrapKind)`;
+- send, receipt, start again; three sends at most; a failed send not resent, its job `dead` naming that send's
+  hash where the simulation after it gives no error (spec PWR-0014 step 3, "What the job names for a send that
+  reverted": no replay at the receipt's block); one job in flight per `(chain, underlying, wrapKind)`;
 - **the states are the node's existing ones (PWR-0014 step 4):** every send is the lane's own journaled row, as
   NODE-JOB-0029's cache parts; the send count is read from the store, never held in memory; the job is `queued`
   under `PUBLIC_WRAPS_PENDING` between its sends, ends `consumed` at completion (also with nothing sent), ends
