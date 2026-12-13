@@ -3277,7 +3277,11 @@ is not answered here and names the task it stops. No ruling is reopened by eithe
    `gen_pool_hash.py` writes `IV0` … `IV5` into both Solidity outputs at every set (zeros in the stub), a
    contract-only output; the Rust outputs, the pool ids and every vector stay byte-identical (`gen_set.py --all
    --check`, a byte compare before and after); a second `pqz-core` edit beside Task 9's `test-hooks` stage, so the pqz
-   gate runs once, after Task 9, as a post-check. The question as it stood:
+   gate runs once, after Task 9, as a post-check. Task 5 met the same gap for PQP-0007's empty subtrees `z_0 … z_32`
+   (code constants per set and matrix, read by the Solidity insert and by `nodeAt`): applied in the same class, the
+   generator writes them into the same outputs as `bytes Z` (33 digests of 8 `be8` words; empty in the stub), every
+   other output byte-identical, recorded here for the owner (controller call 22's class, not a new call). The question
+   as it stood:
    **The sponge's IV has no Solidity output** (Task 4, 2026-12-14). PQP-0011's `H_tag` and `C_tag`
    put `IV + dom` in capacity words 10–15; the IV is per set and matrix, written by
    `pqz-core/params/sets/gen_pool_hash.py` into the Rust outputs (`pool_hash_{mds,p2}.rs`, `IV`) and the vectors

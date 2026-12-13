@@ -97,6 +97,30 @@ class GenPoolHash(unittest.TestCase):
                 self.assertTrue(all(got), f"{s} {v}: IV0..IV5 in the Solidity output")
                 self.assertEqual([int(m.group(1), 16) for m in got], consts(s, v)["IV"], f"{s} {v}")
 
+    def test_solidity_zeros_equal_rows(self):
+        """the empty subtrees z_0 .. z_32 (PQP-0007: z_0 = 0^8, z_(h+1) = C(z_h, z_h)) in both Solidity outputs as `Z`,
+        33 digests of 8 be8 words: z_32 the committed hash rows' empty root, each level the recurrence over the committed
+        Rust constants; empty in the stub (controller call 22's class, Task 5)"""
+        import re
+
+        for s in SETS:
+            for v in ("mds", "p2"):
+                text = rendered(s)[f"pqz-core/params/sets/{s}/{G.LIB[v]}.sol"]
+                m = re.search(r'bytes internal constant Z =\s*hex"([0-9a-f]*)";', text)
+                self.assertTrue(m, f"{s} {v}: Z in the Solidity output")
+                raw = bytes.fromhex(m.group(1))
+                if s == NO_POOL:
+                    self.assertEqual(raw, b"", f"{s} {v}: the stub's Z is empty")
+                    continue
+                self.assertEqual(len(raw), 33 * 64, f"{s} {v}")
+                z = [[int.from_bytes(raw[64 * k + 8 * i : 64 * k + 8 * i + 8], "big") for i in range(8)] for k in range(33)]
+                h = consts(s, v)
+                self.assertEqual(z[0], [0] * 8, f"{s} {v}: z_0")
+                for k in range(32):
+                    self.assertEqual(z[k + 1], G.compress(z[k], z[k], h), f"{s} {v}: z_{k + 1}")
+                rows = json.loads(read(REPO, "smartcontracts/vectors/pqz-pool", s, f"hash-{v}.json"))
+                self.assertEqual(z[32], rows["tree"]["emptyRoot"], f"{s} {v}: z_32 = the empty root")
+
     def test_design_set_rounds(self):
         want = {
             "n2304-kmax4096": (35, "SCAAS-POOL-HASH-Q46-T16-X3-V0", "SCAAS-POOL-HASH-Q46-T16-X3-P2-V0"),
