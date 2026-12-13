@@ -1,6 +1,15 @@
 # Spec: Falcon (`fndsa512`, `fndsa1024`) on the EVM, precompile or Solidity
 
-2026-12-08, revision 10 of 2026-12-09. Status: **SPECIFIED**. Everything cryptographic is **UNAUDITED**. Revisions
+2026-12-08, revision 10 of 2026-12-09. Status (2026-12-13): **BUILT in part**, on branch `pqz-anonymity-build`, with
+the code and tests [core-l1 §2.3](2026-12-05-core-l1.md#23-falcon-the-precompiles-plugin) names: FP-2, FP-3, FP-4,
+FP-5, FP-7, FP-8, FP-10's inputs and checker, FP-13 (e) and (h), FP-15 and FP-17, and the calibrated prices of the
+owner's run of 2026-12-13 (`fndsa512Gas` 18,000, `fndsa1024Gas` 21,904; ML-DSA 111,712 / 151,712 / 203,712 at
+genesis), installed in `pqz-core/nethermind/chain/engine-pqz.json`
+(`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). **SPECIFIED, not built:** the contract and deploy side
+(FP-6, FP-9, FP-11, FP-13's deploy fixes, FP-16; the Merkle hash plan's Part C, Tasks 9c to 9g, which left this round
+by the owner's ruling of 2026-12-09), the caps on the precompile path (kept at the Solidity caps, FP-10) and the
+published gas rows (FP-11), neither measured. §0 items 1 to 7 are recorded in
+[ARCH-POS-0044](../../decisions/ARCH-POS-0044.md). Everything cryptographic is **UNAUDITED**. Revisions
 1 to 6 were written by Opus (§0 item 3, the owner's exception to [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md) for this spec);
 revisions 7 to 10 are written by Fable, as ARCH-POS-0036 states. The revisions, all of the same day, apply the Codex
 review rounds 1 to 7 (round 5 in two parts), two Fable rounds and, from revision 8, the owner's ruling on the deploy

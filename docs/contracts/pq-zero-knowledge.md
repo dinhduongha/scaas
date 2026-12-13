@@ -2013,7 +2013,8 @@ at the v3 roll-out. Retired, never deployed: PQZL `…/v1` (2026-10-13) and the 
 input = u8(op) ‖ be4(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)     (be4: 4 bytes, a 5-byte frame head)
 ```
 
-Op 13, the pool's Merkle hash (SPECIFIED, not built), is not framed so: after item 1, an input whose byte 0 is 13 goes
+Op 13, the pool's Merkle hash (BUILT: `pqz-core/ffi/src/merkle.rs`, test `pqz-core/ffi/tests/pool_merkle.rs`;
+UNAUDITED), is not framed so: after item 1, an input whose byte 0 is 13 goes
 to its own price selection and decoder ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)), which
 also gives its result lengths and how the library reports them. The pool's other ops are framed but leave this list
 after item 2: the pool self-test, op 15, answers exactly `0f 00000000` with its own word
@@ -2328,7 +2329,9 @@ Input `u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ proof`; output 32 bytes, `…01` v
 cryptographic failure; reverts (consumes all gas) only on input `> MAX_INPUT` bytes, the set's limit `pqz_max_input()`:
 524,288 at every set since the R0 review fix (`n2048-kmax1024` was 393,216; [serialization v1](#serialization) item 1;
 plan 5h Task 8d: the node reads the library's limit). The cap applies to every op. Op 13, the pool's Merkle hash
-(SPECIFIED, not built), is not framed so and takes no statement and no proof: after the cap its decoder and lengths
+(BUILT in the library and the plugin: `pqz-core/ffi/src/merkle.rs`, `Nethermind.Pqz/PqzPrecompile.cs`; tests
+`pqz-core/ffi/tests/pool_merkle.rs` and the `MerkleHash_*` tests of `Nethermind.Pqz.Test/PqzPrecompileTests.cs`;
+UNAUDITED), is not framed so and takes no statement and no proof: after the cap its decoder and lengths
 are [PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)'s (a `PATH` input of 2,144 B; a 32-byte
 result for a refusal within the cap, 64 or 128 B for a successful `APPEND`, 2,048 B for a successful `PATH`).
 
@@ -2376,6 +2379,26 @@ verifier for the SCaaS testnet (`MldsaVerifier`, an `IUAKindVerifier`) calls it;
 argument checked by self-test, so a later standard precompile means a new verifier in a new registry generation.
 Elsewhere the UA PQ kinds use a pure-Solidity verifier ([CTR-UA-0023](accounts.md#CTR-UA-0023)). Gas:
 [CTR-PQZ-0011](#CTR-PQZ-0011).
+
+<a id="fndsa-precompiles"></a>
+**Falcon: `FNDSA512` and `FNDSA1024`** (plugin BUILT, UNAUDITED; [Falcon precompile spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) FP-2 to FP-5, owner rulings
+[ARCH-POS-0044](../decisions/ARCH-POS-0044.md)). `FNDSA512` at `0x000000000000000000000000000000005caa0015` and
+`FNDSA1024` at `0x000000000000000000000000000000005caa0016`, each active only under a schedule that carries its key
+(`fndsa512Gas`, `fndsa1024Gas`). Input `pk ‖ sig ‖ msg`, split at 897 and 666 B (`fndsa512`) or 1,793 and 1,280 B
+(`fndsa1024`): the headered key and the round-3 padded signature of [CTR-UA-0040](accounts.md#CTR-UA-0040), with a
+message of any length. Output always 32 bytes: the word 1 iff the signature verifies, else 0 (a short input is 0); it
+never reverts. This is round-3 Falcon as `FnDsa.sol` verifies it, not FIPS 206 and not EIP-8052's two-call form. The
+verdict is computed in the pinned native library (`pqz_fndsa_verify` in `pqz-core/ffi/src/fndsa.rs`, over the vendored
+falcon-rs); the precompile is a thin C# shell (`Nethermind.Pqz/FnDsaPrecompile.cs`). The export's fault status, an
+illegal status or an exception in the shell is `PQZ-NODE-FAULT`, never a word ([CTR-PQZ-0010](#CTR-PQZ-0010),
+"Termination is bounded"). At start-up, after the library pin check, the plugin runs compiled-in known answers
+through the export (`FnDsaKat.cs`; `PQZ-REFUSE` on a mismatch) and logs `fndsa_kat` in `PQZ-START`. The rows are
+`smartcontracts/vectors/fndsa/verify.json`. Tests: `pqz-core/ffi/tests/fndsa.rs`, `fndsa_vectors.rs`;
+`Nethermind.Pqz.Test/FnDsaTests.cs`, `ScheduleRulesTests.cs`. Gas: [CTR-PQZ-0011](#CTR-PQZ-0011).
+**SPECIFIED, not built:** the contract and deploy side (FP-6, FP-9, FP-11, FP-16; `FndsaVerifier` on a precompile,
+`DeployBase`'s one decider, the flag `FNDSA_PRECOMPILE`), so no deployed verifier calls these addresses yet and both
+Falcon kinds stay on the Solidity path ([CTR-UA-0023](accounts.md#CTR-UA-0023)); the caps on the precompile path (kept
+at the Solidity caps until measured) and the published gas rows.
 
 ### 9.3 Gas model
 
@@ -2495,7 +2518,8 @@ to work the chain already meters. With `t_ecMul ≈ 50 µs` (to be measured) tha
 by the decoder or the prefix check cost the same formula (gas never depends on validity). **The rows are the
 allowlist:** `G_op` is per `(op, proofSystemId, stmtLen)` row of the active schedule; an input with no row (short,
 unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 13's four
-fixed prices (SPECIFIED, not built) are no such rows
+fixed prices (BUILT; calibrated 2026-12-13 at `n2304-kmax4096`: `poolAppendMdsGas` 78,000, `poolAppendP2Gas` 90,000,
+`poolPathMdsGas` 71,000, `poolPathP2Gas` 87,000, in schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`) are no such rows
 ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The pool self-test, op 15, is not a row either
 ([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)): under a complete pool schedule an
 input within the cap whose byte 0 is 15 costs the fixed `poolSelftestGas`, exactly `0f 00000000` answering the cached
@@ -2509,7 +2533,15 @@ so CPU spam through the RPC is bounded by the follower's rate limits, for every 
 `MLDSA65`: `max(EIP-8355 BASE, calibrated) + 6·⌈max(0, L − PK − SIG) / 32⌉`. `MLDSA87` (CTR-UA-0039): the same form, base 13,500,
 `pk` 2,592 B, `sig` 4,627 B; `mldsa87Gas` optional per schedule (a schedule without it leaves the address inactive), its value
 **135,000**, calibrated 2026-11-15 (`MlDsa.Calibrated87Gas`, `add-schedule.py --mldsa87`; was the provisional ≈ 102,000); the start-up known-answer set
-covers the three levels.
+covers the three levels. Since the run of 2026-12-13 the three bases are 111,712 / 151,712 / 203,712
+([calibration-raise](../decisions/CTR-PQZ-0011.md#calibration-raise)), in the genesis schedule of
+`pqz-core/nethermind/chain/engine-pqz.json`. `FNDSA512` / `FNDSA1024` ([§9.2](#fndsa-precompiles)): `fndsa<n>Gas +
+64·⌈max(0, L − PK − SIG) / 32⌉`, the 64 a constant of the precompile and not a schedule key; each key optional per
+schedule and positive; calibrated 2026-12-13 at **18,000** and **21,904** (`pq_price.py` over the run's passes,
+`pqz-core/nethermind/runs/2026-12-13-t30-pq-prices.json`), first active in schedule 1 of that file. **Keep and no
+rise** for the five PQ verify keys (BUILT: `PqzChainSpecEngineParameters.cs`, `chain/add-schedule.py`; tests
+`ScheduleRulesTests.cs`): a later schedule of a chain never drops an optional key an earlier one carries
+(`PQ_KEY_DROPPED`) and never raises a price (`PQ_PRICE_RAISED`); a higher calibrated figure enters at a genesis.
 
 **Measured (P6f Task 6, 2026-10-15, one run, owner):** inside the built image on the chain host (AMD Ryzen 5 7235HS,
 `--cpus 4`, `pqz1` library `12495e8b…7d87`), through `PqzPrecompile.Run` (the P/Invoke hop included); 1,000 calls per

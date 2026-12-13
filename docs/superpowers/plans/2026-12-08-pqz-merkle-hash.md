@@ -3,7 +3,12 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-08). The spec is SPECIFIED; nothing of op 13 is built. Everything this plan
+**Status (2026-12-13):** executed on `pqz-anonymity-build` but for Part C. Built: Tasks 0 to 13, 7a to 7d, 9a, 9b and
+11a, and Task 14 (the status tags, the rule Changes and [ARCH-POS-0044](../../decisions/ARCH-POS-0044.md)). Not built:
+Part C, Tasks 9c to 9g (controller call 15), whose rule Changes are written as SPECIFIED; the rewrite of
+`docs/networks/evm.md`'s runbook and deploy-set text as built text waits for it. Open after Task 13: the 12 ragequit
+(op 12) shapes per figure set are unresolved (PQP-0053); the caps on the precompile path and the published gas rows
+are not measured. The header below is the plan as written on 2026-12-08. Everything this plan
 builds is **UNAUDITED**. Written by Fable ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)); it takes a Codex review by
 `scaas-review` (owner 2026-12-08), looped until no P0 to P2 is open, before execution. **Tracks Falcon spec revision 10
 (`4dca227fa`; revision 9, `da1608999`, was final until the owner's rulings of 2026-12-09).**

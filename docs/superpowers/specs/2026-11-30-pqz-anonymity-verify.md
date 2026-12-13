@@ -1,11 +1,11 @@
 # PQZ anonymity: L1, verification (the precompile)
 
-**Status:** PQP-0050 and PQP-0051 BUILT, with the code and tests §8 names (as of 2026-12-07); plan Tasks 27 to 29
-built at ops 8 to 14 (`7b06cc0a3`, `0a1a91e0c`, `63299c1b6`; the self-test built as op 13 is op 15 since the owner's
-ruling of 2026-12-08, moved by the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s Task 0), and op 13 reopens the full gate on
-the final core tree, the plugin's library pins and the untimed `--dry` run; PQP-0053 SPECIFIED: no pool row is priced
-and L1's exit gate has not run; PQP-0054 (the Merkle hash op 13, owner 2026-12-07 and 2026-12-08) SPECIFIED, nothing
-built;
+**Status:** PQP-0050, PQP-0051 and PQP-0054 BUILT, with the code and tests §8 names (as of 2026-12-13): plan Tasks 27
+to 29 at ops 8 to 12 and 14 (`7b06cc0a3`, `0a1a91e0c`, `63299c1b6`) and the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s
+Tasks 0 to 13, which moved the self-test from op 13 to op 15 (owner 2026-12-08) and built the Merkle hash op 13.
+PQP-0053 BUILT in part: the prices are calibrated and installed (the owner's run of 2026-12-13; record
+`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). SPECIFIED in part: the 12 ragequit (op 12) shapes per
+figure set are unresolved, so L1's exit check has not passed for them (PQP-0053, "After the owner's run").
 **UNAUDITED**. Layer L1 of the PQZ anonymity design (owner 2026-12-01: one file
 per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, the verifier
 service's duties for the design (§19: PQP-0062, PQP-0063, PQP-0095) and the vectors. Rule ids and section numbers are the
@@ -17,7 +17,7 @@ a side service.
 
 - **Consumes (L0, [core](2026-11-30-pqz-anonymity-core.md)):** `pqz-ffi`'s `verify` per op 8–12 and 14, the self-test op 15 and the dispatch, the
   pool ids, opTags and statement lengths (PQP-0051, PQP-0052, §7.7), the self-test pairs, the vectors (PQP-0119);
-  for op 13 (PQP-0054, SPECIFIED) [PQP-0011](2026-11-30-pqz-anonymity-core.md#PQP-0011)'s reference compression and
+  for op 13 (PQP-0054) [PQP-0011](2026-11-30-pqz-anonymity-core.md#PQP-0011)'s reference compression and
   PQP-0054's equivalent optimised compression in `pqzh`'s pool hash, for both matrices (a full-gate path,
   [PQP-0111](2026-11-30-pqz-anonymity-core.md#PQP-0111)).
 - **Offers (L2, the [contract](2026-11-30-pqz-anonymity-contract.md)):** on a `PRECOMPILE` token the chain-side
@@ -28,7 +28,7 @@ a side service.
   of it: the overview's PQP-0062, PQP-0063), both over L0's verify.
 - **Build when:** L0 is merged (owner 2026-12-01, build order (b)).
 
-## 8. The precompile path (BUILT: PQP-0050, PQP-0051; SPECIFIED: PQP-0053, PQP-0054)
+## 8. The precompile path (BUILT: PQP-0050, PQP-0051, PQP-0054, PQP-0053's prices; SPECIFIED: PQP-0053's ragequit shapes)
 
 **Built:** PQP-0050's ops and pre-checks in `pqz-core/ffi/src/lib.rs` (`verify_input`) over the one dispatch of
 `ffi/src/pool.rs` (test `ffi/tests/pool_precompile.rs`), the same answers from `pqz-offchain` (`ffi/offchain/src/lib.rs`;
@@ -40,11 +40,51 @@ and the start-up compare in the plugin (`PqzChainSpecEngineParameters.cs`, `PqzP
 self-test: the full gate
 on the final core tree and the plugin's library pins (plan Task 28, `0a1a91e0c`); PQP-0053's inputs, the
 calibration's pool rows and ceilings (`pool_ceilings.py`, `pool-ceilings.json`) and the untimed `--dry` run at each
-pool set (plan Task 29, `63299c1b6`). **Specified, not built:** a pool token's `initialize` compare (PQP-0002, L2);
-the rest of PQP-0053: the timing run, which is the owner's (plan Task 30), and the priced schedule; all of PQP-0054:
-the self-test's move from op 13 to op 15; op 13, its four prices, its known answer in the self-test and its row in
-the schedule check, and the full gate, the library pins and the `--dry` run it reopens.
-Until then no chainspec holds a pool row, so the self-test answers `…00` on a chain (PQP-0051).
+pool set (plan Task 29, `63299c1b6`).
+
+**Built by the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)** (Tasks 0 to 13; UNAUDITED):
+
+- **The self-test at op 15** and `merkle_kat` in its digest: `pqz-core/ffi/src/selftest.rs`; `gen_set.py` checks
+  `merkleKat` and the four answers of the set's `selftest.json` (`test_gen_set.py`, "a pool selftest.json without
+  merkleKat: --check fails").
+- **PQP-0054's op 13:** `pqz-core/ffi/src/merkle.rs` over the optimised compression `compress_opt` and the `z_i` table
+  `empty_subtrees` of `pqz-core/pqzh/ligero/src/pool/hash.rs`. Tests: `pqz-core/pqzh/ligero/tests/pool_hash.rs`
+  (`opt_equals_reference_kat`, `opt_equals_reference_random`, `opt_equals_reference_all_q_minus_1`,
+  `z_table_matches_recurrence`); `pqz-core/ffi/tests/pool_merkle.rs` (`append_matches_reference_tree`,
+  `append_last_index_64_bytes`, `append_input_length_follows_popcount`, `path_matches_root_of`,
+  `refuses_wrong_length`, `refuses_pad_byte`, `refuses_matrix_and_mode`, `refuses_noncanonical_each_position`,
+  `refusal_hashes_nothing`, `refusal_is_32_zero_bytes`, `result_lengths`, `refused_path_is_32_bytes`,
+  `capacity_too_small_writes_nothing`, `max_input_boundary`, `no_pool_set_refuses`).
+- **The native boundary:** the counted entry `pqz_precompile_bytes` (`pqz-core/ffi/README.md`, status 5 for a
+  capacity below the result).
+- **The vectors:** `smartcontracts/vectors/pqz-pool/<set>/merkle-op.json` from the stage `merkle` of
+  `pqz-pool-vectors` (`pqz-core/ffi/tests/pool_vectors.rs`, module `merkle_op`), replayed on wasm32
+  (`pqz-core/ffi/vectors/replay_wasm.mjs`); the fuzz target `pool_merkle` (`pqz-core/fuzz/targets/pool_merkle.c`).
+- **The plugin:** the price selection from the first three bytes, the returned length and the four schedule fields
+  with their start-up refusals (`PqzPrecompile.cs`, `PqzChainSpecEngineParameters.cs`). Tests:
+  `PqzPrecompileTests.cs` (`MerkleHash_vector_rows_through_plugin`, `MerkleHash_refused_path_returns_32_bytes`,
+  `MerkleHash_max_input_boundary`, `MerkleHash_selected_price_good_and_bad_body`,
+  `MerkleHash_miss_cases_price_and_no_native_call`, `MinGas_and_selftest_price_ignore_merkle_hash`,
+  `Old_selftest_probe_is_a_merkle_input`); `SpecTests.cs` (`Complete_pool_schedule_with_merkle_hash_prices_starts`,
+  `One_merkle_hash_price_alone_refused`, `Each_merkle_hash_price_missing_refused`,
+  `MerkleHash_price_not_positive_refused`, `MerkleHash_price_at_no_pool_set_refused`,
+  `Later_schedule_dropping_a_merkle_hash_price_refused`, `Ordinary_row_naming_merkle_hash_refused`).
+- **The gate and the pins:** the full gate at the four sets on `98632295c`
+  (`runs/2026-12-13-pqz-gate-all-summary.txt`); the library pins
+  (`pqz-core/nethermind/runs/2026-12-13-pins-pool-l1-rereview.txt`).
+- **PQP-0053's prices:** op 13 in the calibration's selector and corpus (`Calibrate/`, `corpus.py --pool`; tests
+  `Calibrate_pool_dry_13_15`, `MerkleHash_selector_incomplete_writes_nothing`,
+  `MerkleHash_price_selection_over_fixed_samples`); the EVM-side bounds before L2
+  (`pqz-core/nethermind/pool-evm-bounds/`, the plan's Task 12); the owner's timed run of 2026-12-13
+  (`pqz-core/nethermind/runs/2026-12-13-t30-calib.md`); `pool-prices.json` and `pool-ceilings.json` regenerated from
+  it (`pool_ceilings.py`, `test_pool_ceilings.py`); the priced pool schedule installed as schedule 1 of
+  `pqz-core/nethermind/chain/engine-pqz.json` (test `Installed_schedule_starts_with_pool` in `SpecTests.cs`; record
+  `pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`).
+
+**Specified, not built:** a pool token's `initialize` compare (PQP-0002, L2); of PQP-0053, the ceilings of the 12
+ragequit (op 12) shapes per figure set ("After the owner's run" under PQP-0053). The schedule is in the tree's
+chainspec input only: the live SCaaS testnet takes it at the owner's next reset, and until then its self-test
+answers `…00` (PQP-0051).
 
 <a id="PQP-0050"></a>**PQP-0050 — Ops.** The PQZ precompile gains ops 8 `OP_POOL_NOTE_IN`, 9 `OP_POOL_WITHDRAW` (public and
 step A), 10 `OP_POOL_WITHDRAW_HIDDEN`, 11 `OP_POOL_NOTE_OUT`, 12 `OP_POOL_RAGEQUIT`, 14
@@ -92,7 +132,7 @@ four results the verify path on the `RAGEQUIT-PUB` `C0` row of the vectors under
 under the statement with its last byte (the low byte of `amount`) flipped, which keeps it canonical and fails the
 binding. It is compared with `PqzSet.POOL_SELFTEST` by a pool token's `initialize` (PQP-0002) and by the plugin at
 start-up beside `SelfTest.ExpectedHash`; its price is the schedule's fixed `poolSelftestGas` (its value: PQP-0053).
-**With the Merkle hash op** (PQP-0054; SPECIFIED, not built): the preimage gains `merkle_kat` directly after `pool_kat`, so
+**With the Merkle hash op** (PQP-0054): the preimage gains `merkle_kat` directly after `pool_kat`, so
 `POOL_SELFTEST` moves and `SET_DIGEST` with it, once, before any schedule holds a pool row. **Without the pool
 rows** (clarification 2026-12-06, the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 27): under a schedule that does not hold the complete pool row set, which has
 no `poolSelftestGas`, op 15 answers `…00` at the precompile's price of any input without a row (the miss of PQP-0054),
@@ -102,7 +142,7 @@ id, stmtLen)` of `pqz-stmt`'s pool length table (PQP-0052, exported by `pqz-ffi`
 (`PQZ-REFUSE`) a schedule, current or later, that holds any pool row or `poolSelftestGas` without the complete row set, a complete set being every exported `(op, id, stmtLen)` row **and** a valid `poolSelftestGas`
 (Codex C-4; the negative: the price field alone deleted),
 and a schedule later than one that holds the pool rows that does not hold them too (review R2-X-1). **With PQP-0054**
-(SPECIFIED, not built) the op's four prices are the chainspec fields `poolAppendMdsGas`, `poolAppendP2Gas`,
+the op's four prices are the chainspec fields `poolAppendMdsGas`, `poolAppendP2Gas`,
 `poolPathMdsGas` and `poolPathP2Gas`, outside the `(op, id, stmtLen)` row table, and the check reads two terms. A
 schedule **mentions the pool** when it holds any pool proof row, `poolSelftestGas` or any one of the four prices. It is
 **complete** when it holds every exported `(op, id, stmtLen)` row, a positive `poolSelftestGas` and all four prices,
@@ -155,11 +195,32 @@ variant sharing it: the ragequit's `C0` / `C1` (both payouts), `NOTE-IN`'s `C0` 
 gas among the same schedule's proof rows, ops 8–12 and 14 under the set's pool ids (never an op 13 price), fixed and
 with no length term, and not a measured time of op 15: the cached answer costs far
 less and the first computation in a process, or one after a fault, verifies four pairs, so the price is the order of
-one pool verify, the rule of op 6's `selftestGas` (`pq-zero-knowledge.md` §9.1; the plan's controller call 39). Until
-the calibration every figure here uses the `R_REG` PQZH row,
+one pool verify, the rule of op 6's `selftestGas` (`pq-zero-knowledge.md` §9.1; the plan's controller call 39). Before
+the calibration every figure here used the `R_REG` PQZH row,
 3,322,000 [estimate].
-**After the Merkle hash op and the packed wire form** (owner 2026-12-07; SPECIFIED, the figures [estimate] until
-`pool_ceilings` is regenerated): the figures above hold the Solidity insert in the `execution` of every entry that
+
+**After the owner's run** (2026-12-13; BUILT but for the ragequit shapes; UNAUDITED; record
+`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). The pool rows, `poolSelftestGas` and op 13's four prices
+are calibrated by the rule over passes ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#calibration-passes)) and
+installed as one schedule at `n2304-kmax4096`: 46 rows of ops 8 to 12 and 14, `poolSelftestGas` 2,439,000 and
+`poolAppendMdsGas` 78,000, `poolAppendP2Gas` 90,000, `poolPathMdsGas` 71,000, `poolPathP2Gas` 87,000. The figures of
+`n2048-kmax1024` and `n2560-kmax16384` are in `pqz-core/nethermind/pool-prices.json` and the run record; no schedule
+holds them. `pool-ceilings.json` is regenerated with the op 13 prices, and each installed price is checked against
+every eligible shape of its key. **Dispositions:**
+
+- No price is above a `7825-margin` ceiling: no ceiling is raised and no Change is due.
+- No price is above a `floor-bound` figure: `PqzSet.POOL_MERGED_WITHDRAW` keeps its value.
+- Resolved shapes: 66 `7825-margin` and 8 `floor-bound` at `n2304-kmax4096` (smallest margin 777,314), 74
+  `7825-margin` at `n2048-kmax1024` (smallest margin 891,272). `n2560-kmax16384` is a customer set: bytes and kind
+  only.
+- **Unresolved, not passed:** the 12 ragequit (op 12) shapes per figure set. Each needs the depositor's
+  authorization in its `E`, which has never been measured, so no defensible bound exists and their ceilings stay
+  open. Their rows are installed all the same, because the plugin takes the complete pool row set or none
+  (PQP-0051). This part of the exit check is SPECIFIED.
+- The merged form's headroom under 2^24 at the installed prices, 332,904 to 1,057,896 at `n2304-kmax4096`, is
+  reported in the record for the overview's §18 Q7, which stays the owner's.
+**After the Merkle hash op and the packed wire form** (owner 2026-12-07; BUILT: `pool_ceilings.py`, regenerated with the
+calibrated op 13 prices 2026-12-13; the figures of this paragraph are the spike's, kept as the pins' arithmetic): the figures above hold the Solidity insert in the `execution` of every entry that
 inserts (5,545,492 of 5,645,492 at the design set, Cauchy) and two `be8` `v` legs in every entry that carries an output
 ciphertext. Before the calibration checks a price against them, `pool_ceilings` is regenerated per entry and shape
 from what the entry does and carries:
@@ -205,10 +266,12 @@ allowances cover the nullifier and payout work, and its calldata counts only the
 for a price over its row's figure apply unchanged. The codec is in `E`, and the
 contract that runs it is L2's. So L1's exit check uses, for the
 codec's net gas and for every other execution cost that replaces a spike figure, a measurement made before L2 or a
-conservative upper bound with its justification, recorded with the check; no such figure exists yet. A row without a
+conservative upper bound with its justification, recorded with the check: the bounds of
+`pqz-core/nethermind/pool-evm-bounds/bounds.json` (the Merkle hash plan's Task 12), which hold none for the
+depositor's authorization. A row without a
 defensible bound stays unresolved: it has not passed. L2's build replaces the bound by its own measurement.
 
-<a id="PQP-0054"></a>**PQP-0054 — The Merkle hash op** (SPECIFIED, nothing built; owner 2026-12-07,
+<a id="PQP-0054"></a>**PQP-0054 — The Merkle hash op** (BUILT, with the code and tests §8 names; UNAUDITED; owner 2026-12-07,
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day; its `APPEND` mode measured in the research spike
 `pqz-core/research/pool-insert-spike/RESULTS.md`, research code, UNAUDITED; its `PATH` mode not measured; numbered 13 by the owner
 2026-12-08). Op 13 `OP_POOL_MERKLE_HASH` computes the hashes of one update of a depth-32 pool tree with the token's hash: the same
@@ -271,6 +334,9 @@ moves no pool id. It serves both matrices, Cauchy MDS and Poseidon2, in two mode
 - **Price:** four fixed prices in the schedule (PQP-0051's fields), one per mode and `hashMatrix`, with no length
   term: each mode always runs 32 compressions, and the input copy at 2,144 bytes (≤ 201 gas) is inside the constant.
   They are priced by PQP-0053's rule from the calibration's p99 of one op call, in the same timing run (the owner's).
+  **Calibrated 2026-12-13** (poolAppendMds / poolAppendP2 / poolPathMds / poolPathP2): `n2304-kmax4096` 78,000 /
+  90,000 / 71,000 / 87,000 (installed); `n2048-kmax1024` 63,000 / 64,000 / 50,000 / 64,000; `n2560-kmax16384`
+  74,000 / 85,000 / 56,000 / 63,000 (`pqz-core/nethermind/pool-prices.json`).
   **The corpus**, per pool set and matrix: valid `APPEND` inputs at an index with 32 set bits (2,144 B in, 64 B out)
   and at one with 31 set bits (2,080 B in, 128 B out), the `APPEND` price taking the larger of the two shapes' p99;
   valid `PATH` inputs (2,144 B in, 2,048 B out) for the `PATH` price. The time is taken through the plugin's call:
