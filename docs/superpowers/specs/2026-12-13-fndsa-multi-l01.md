@@ -114,9 +114,10 @@ does not add this. The key left out of the hash is not the gap: App. C.6 writes 
 
 **The claim made:** forging an aggregate is as hard as forging one `fndsa512` signature under the same signer,
 
-`Pr[aggregate forgery] ≤ Pr[EUF-CMA of the registry's fndsa512 signer] + ε_ext + δ`,
+`Pr[aggregate forgery] ≤ Pr[EUF-CMA+ of the registry's fndsa512 signer] + ε_ext + δ`,
 
-with `ε_ext` Aerie's extraction error (Theorem 5.9) and `δ ≤ (Q_S² + Q_S·Q_G)·2^-320`. `Q_S` bounds the signing
+with `EUF-CMA+` the game of Definition 5.10, for an adversary of expected polynomial time as in Theorem 5.11,
+`ε_ext` Aerie's extraction error (Theorem 5.9) and `δ ≤ (Q_S² + Q_S·Q_G)·2^-320`. `Q_S` bounds the signing
 queries. `Q_G` bounds the distinct signature-hash streams exposed other than by a signing answer: hash queries,
 partial ones included, the streams that verify the final list, and the targets assigned before a records digest
 returns (Definition 5.10). Unforgeability of that signer is an assumption (Aerie's Assumption C.8, read
@@ -131,7 +132,8 @@ test-only feature `vectors` are outside the claim.
 
 1. **Model.** As Theorem 5.11: the classical random-oracle model, separate oracles for the signature hash and the
    key hash, the records digest an observed random oracle. Distinct hash inputs `r ‖ m` give independent uniform
-   targets; a signature's law depends only on the key and the target.
+   targets; a signature's law depends only on the key and the target. Retries are taken as independent (the ideal
+   sampler of Lemma C.4); the implementation's retries read on in one seeded stream, which is an assumption here.
 2. **Law of a signature.** A fresh salt gives a uniform target `y`; independent retries at `y` return coefficients
    with the conditional law `D_y` (Lemma C.4, eq. 20). The honest signer and the challenger run the same signer, so
    the challenger's presampled pairs have this same law.
@@ -142,7 +144,8 @@ test-only feature `vectors` are outside the claim.
    rejected attempt's input exposed later) do not arise. Figure 6 draws two salt populations independently, and
    both are charged, as the lemma charges them: two of the `Q_S` external preparation salts collide (`badsig`), at
    most `Q_S²·2^-321`; two of the `Q_S` internal simulation salts collide, at most `Q_S²·2^-321`; an internal salt
-   falls on an input already exposed (`badprog`), at most `Q_S·Q_G·2^-320`. Their sum is the `δ` above.
+   falls on an input exposed earlier other than by a signing answer (`badprog`; a collision with an earlier
+   signing salt is the second event), at most `Q_S·Q_G·2^-320`. Their sum is the `δ` above.
 4. **Extraction.** Unchanged: Theorem 5.9 with Lemmas C.5 and C.7. Neither needs uniform targets nor the key
    inside the hash; `hpk_i` in the records digest binds the keys (adaptation item 2).
 5. **Conversion.** Unchanged: with one honest key and a 40-byte salt, `r ‖ m` fixes the message, so a fresh record
@@ -247,8 +250,8 @@ precompile's input bytes and writes 32 bytes. Its properties are those of `pqz_p
 | Status | Meaning |
 |---|---|
 | 0 | the 32-byte word is written |
-| 1 | input longer than the limit below: the call fails (all gas, no output), CTR-PQZ-0052 |
-| 2 | bad arguments, nothing written |
+| 1 | input longer than the limit below, the 32 bytes zeroed: the call fails (all gas, no output), CTR-PQZ-0052 |
+| 2 | bad arguments, checked first, nothing written |
 | 3 | a caught panic in decode or verify: input-caused, the word is `…00`, logged |
 | 4 | a fault of this node, never a verdict |
 
@@ -370,16 +373,18 @@ run and the plugin's tests. Editing one reader alone is a defect.
   hold N = 1, 8, 9 and 64 only, and every `REJECTED` row changes a public input, which fails early, at the first
   proof-of-work check [pin: `crates/aerie-falcon/src/error.rs:25-27`], while CTR-PQZ-0011 asks for inputs "that pass
   decoding and fail only at the last check". For each `k` = 3 to 9 the generator makes, at N = 2^k, one valid input
-  and one that decodes and fails only at the opening, made under a test hook as upstream makes its own
-  (`crates/aerie-prover/tests/adversarial.rs:475-494`); the hook is off in the node's build. A test asserts that the
-  refusal stage of each such input is `PcsOpening`; its control is the valid input of the same `k`. The stage alone
-  does not show where the opening failed: it also covers an opening that does not decode
-  (`crates/aerie-falcon/src/error.rs:38-39`), and Aerie drops Akita's error at one place
-  (`protocol/pcs/verifier.rs:91-101`) although Akita can refuse before its root, in a fold or at its final check
-  (`crates/akita-verifier/src/fold/verify.rs:109-148`). So, under the same test hook, that place keeps Akita's
-  error, and the test names where each failing input stopped: it must be Akita's final check. Negative control: an
-  input whose opening is cut by one byte has the stage `PcsOpening` too and must fail this test. If the input made
-  as upstream makes its own stops earlier, the plan stops and reports the place: the corpus is not priced on it.
+  and one that fails late, made from the valid one by construction, with no test hook: the same bytes with one
+  coefficient of Akita's last message moved by one towards zero, chosen so that the message keeps its length, and
+  the message encoded again by Akita's public codec. That message, the terminal `z` payload, is the last one
+  Akita's verifier reads (Akita `crates/akita-verifier/src/fold/terminal.rs:154-158`), and the PCS section ends the
+  frame [pin: `crates/aerie-falcon/src/protocol/wire.rs:598-620`], so it is the tail of the input. The last
+  challenges are drawn before it (`terminal.rs:141-152`), so every earlier step reads the valid input's bytes and
+  passes; the payload decodes and its norms did not grow (`terminal/direct.rs:227-236`), so only the terminal
+  relations after it can refuse (`terminal.rs:166-190`). Akita's error cannot show this, and no hook into Akita is
+  added: every refusal there is the one `InvalidProof` (`akita-transcript/src/proof_stream/verifier.rs:29-41,70-74`,
+  `terminal/direct.rs:443-444`), and Aerie maps them all to the stage `PcsOpening`
+  (`protocol/pcs/verifier.rs:91-101`). A test asserts that each such input equals the valid input of its `k`
+  outside that last message and that its refusal stage is `PcsOpening`; its control, the valid input, verifies.
 
 ## 6. Gates
 

@@ -190,11 +190,9 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
 - Every negative row differs from its control by one change and produces its named refusal in every reader.
 - The row "a proof made by the unpatched pin" is made once from the pristine tree by a script kept in the crate.
 - **The calibration corpus** (spec CTR-PQZ-0054; generated, never committed): for each `k` = 3 to 9, at N = 2^k, a
-  valid input and one that decodes and fails only at the opening, made under a test hook that the node's build
-  leaves off. Test: the refusal stage of each such input is `PcsOpening`; its control, the valid input of that `k`,
-  verifies. Under the hook the Akita error is kept where Aerie drops it, and the test shows that each failing input
-  stopped at Akita's final check; the same input with its opening cut by one byte (stage `PcsOpening` too) must fail
-  that test. An input that stops earlier: **stop** and report where.
+  valid input and the late-failing input the spec constructs from it (one coefficient of Akita's last message, the
+  tail of the input, moved by one towards zero at the same length; no test hook). Test: each such input equals the
+  valid input of its `k` outside that last message and its refusal stage is `PcsOpening`; the valid input verifies.
 
 - [ ] **Step 1:** prove the same input twice; record whether the bytes are equal.
 - [ ] **Step 2: Write the readers first** (crate test; the forge test `test/ua/` reading each row's signatures
@@ -202,8 +200,8 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
 - [ ] **Step 3: Implement** the generator; write the rows.
 - [ ] **Step 4: Run** the crate tests, `--check`, and the one forge directory at the default set.
 - [ ] **Step 5: Mutants:** each negative's change removed from the generator (the row becomes its control: the
-  reader must fail); one expected word flipped; the corpus hook changing a public input instead (the stage test must
-  fail); the final-check assertion reduced to the stage (the cut-opening control must then pass it: killed).
+  reader must fail); one expected word flipped; the corpus generator changing a byte before the last message
+  instead (the equal-bytes test must fail); the coefficient left unmoved (the input verifies: the refusal test fails).
 - [ ] **Step 6: Commit.**
 
 ### Task 9: One verdict on every back-end and target
@@ -235,8 +233,10 @@ recorded (not a timing).
 
 **Required properties** (CTR-PQZ-0051).
 - The statuses of the spec's table, the same numbers as `pqz_precompile`'s; never unwinds; a caught panic is
-  status 3 with the word `…00`; an input over the exported limit is status 1, before any other check: the
-  `count = 512` input of `hi(512) + 1` bytes is status 1 and writes nothing (control: `hi(512)` bytes is status 0).
+  status 3 with the word `…00`; an input over the exported limit is status 1 with the 32 bytes zeroed, after
+  the argument check and before any decoding, as `pqz_precompile` does (`pqz-core/ffi/src/lib.rs:200-206`): over a
+  non-zero buffer the `count = 512` input of `hi(512) + 1` bytes is status 1 and leaves 32 zero bytes (control:
+  `hi(512)` bytes is status 0); the same input with a bad argument is status 2 and writes nothing.
 - The limit is exported by the library; the header's constants equal the crate's (the existing `header_matches`
   style of test).
 - The four sets' libraries give the same word on the self-test vector.
@@ -318,8 +318,9 @@ memory. It writes the seven rows and the self-test price in the schedule's form 
 refuses a corpus that lacks a `k` or one of its two inputs (control: the full corpus runs).
 - **The calibration image is built here, after `Calibrate` changes, and holds the corpus.** `build-image.sh` with
   `CALIB=1` runs the crate's generator into the git-ignored `pqz-core/nethermind/bin/`, beside `corpus.jsonl`, and
-  the allowlist and the `calib` stage carry the file. An image built before this task's commit, or without the
-  corpus, is refused by `Calibrate` (the incomplete-corpus refusal above), not measured.
+  the allowlist and the `calib` stage carry the file. An image without the corpus is refused by
+  `Calibrate` (the incomplete-corpus refusal above); which image runs is fixed by its label and the reviewed library
+  hashes (Task 13b), and an older `Calibrate` writes none of the seven rows, which the schedule step below refuses.
 - **A run of the new rows alone, and their schedule.** `calibrate.sh` has a selector for the `fndsaMulti` rows, as
   `--ops` is for one PQZ op: with it, `chain/engine-pqz.json` is left alone (today a run with no selector copies its
   result over that file, `calibrate.sh:16`). `chain/add-schedule.py`, which today carries PQZ rows and ML-DSA prices
