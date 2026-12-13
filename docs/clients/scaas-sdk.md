@@ -433,7 +433,7 @@ the second `publicWraps` read), then the send, its receipt, and again, three sen
 not answer the build's set word, `no_pool`, `no_key_kind` after the registry's own read confirms it, `not_pqzl`,
 `underlying_refused`) or `not_now` (`not_yet`, `deprecated`, `kind_disabled`); any other revert is returned verbatim.
 The request's `underlying_fee_on_top`, the client's own record, is refused `UnderlyingFeeOnTop` before any request:
-the creation's refusal; the rule itself, the refusal of a wrap into a public wrap, is SPECIFIED (plan B2,
+the creation's refusal; the rule itself, the refusal of every deposit into a wrap under that record, is SPECIFIED (plan B2,
 [PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top)).
 `PublicWrapsUnfinished` names a send that reverted with the next simulation not complete, three sends with something
 left, or a receipt that did not come. Both calls are in the binding list (UniFFI, wasm, Dart) and the CLI

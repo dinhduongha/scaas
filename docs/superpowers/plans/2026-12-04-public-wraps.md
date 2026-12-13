@@ -582,7 +582,7 @@ the list below were not built, and the spec now places each:
 | `not_now(relay_limit)` | SPECIFIED; the result type names it (BUILT, A8), no path returns it | the SDK relay plan, with the send it belongs to; M36's two relay forms (a relay job handed over although its simulation failed; the step-down applied to a relay) run there |
 
 **`UNDERLYING_FEE_ON_TOP` (2026-12-14).** A8 built the refusal of the creation, from the request's record. The spec's
-rule is the wrap into a public wrap (PWR-0015, "Where it applies"); that half is B2's. The creation's refusal stays
+rule is the wrap, into any wrap (PWR-0015, "Where it applies"); that half is B2's. The creation's refusal stays
 as built.
 
 **Required properties:** PWR-0015 as written for: `public_wraps(chain, underlying) -> PublicWraps` (named places; node list
@@ -724,21 +724,23 @@ A token whose release predates the pool is shown with no pool and its `poolOn()`
 failed `poolOn()` read is an error, never "off" (PWR-0002). **Nothing of the node, of `ua-rs`'s or `clientkeys`'s
 encoders, or of `create_config.json`.**
 
-**Added 2026-12-14, the wrap's refusal (PWR-0015, "Where it applies"; not built by A8):** every operation the SDK
-prepares that deposits an underlying into a public wrap takes the client's record of that underlying as a named
-request field, as `create_public_wraps` does, and with the record set is refused `UNDERLYING_FEE_ON_TOP` before
-anything is built or signed, with no request beyond the label's read; the target is a public wrap by
-`infoOf(wrap).creatorId = PUBLIC_CREATOR` on the factory the client trusts, never by a name; the read, an unwrap
-and a wrap that is not a public wrap are not refused by it. Tested on mocked RPC against a token whose `infoOf`
-names the public creator, and again on a real public wrap in B6.
+**Added 2026-12-14, the wrap's refusal (PWR-0015, "Where it applies"; spec §11 item 22; not built by A8):** every
+operation the SDK prepares that deposits an underlying into a wrap, public or not, takes the client's record of that
+underlying as a named request field, as `create_public_wraps` does, and with the record set is refused
+`UNDERLYING_FEE_ON_TOP` before anything is built or signed, with no read of the chain and no label. The entries are
+the deposit rows of `op/prepared.rs`'s table, today `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`,
+`mtxWrapOrder`, `mtxAddReserve`; the test holds its list equal to the table's rows of those names, so a new deposit
+entry fails it until it is listed. The read and an unwrap are not refused: an unwrap's request gains no such field
+and the SDK keeps the record nowhere. Tested with no RPC answer configured (a request made fails the test).
 
 - [ ] Red first: the SDK `mode` rows of spec §10 (omitted pool → 0; the warning's five negative cases with no chain
   read); a token of a release older than the pool: no pool, no `poolOn()` call made; a reverting `poolOn()` on a
-  pool release: an error. **The wrap's refusal:** for each wrap entry the SDK prepares, the record set and a public
-  wrap: `UNDERLYING_FEE_ON_TOP`, no prepared operation, no signature; its three controls proceed (no record; the
-  record with a token whose `creatorId` is another's although its name reads "Public Zether wrap of …"; an unwrap
-  with the record). G-sdk, the bindings' checks (the request gains a field). Mutants **M37** (its
-  `AUDITOR_BLIND_TO_POOL` form, and for the wrap: the refusal a warning, the refusal decided by the name). M40's `mode` form is PQZ L2 Task 3's
+  pool release: an error. **The wrap's refusal, one row per deposit entry:** the record set: `UNDERLYING_FEE_ON_TOP`,
+  no prepared operation, no signature, no request; its controls: the same request without the record is prepared,
+  and after a refusal an unwrap of the same wrap is prepared (the unwrap requests' shape in the binding list is
+  unchanged: no record field). G-sdk, the bindings' checks (each deposit request gains a field). Mutants **M37** (its
+  `AUDITOR_BLIND_TO_POOL` form, and for the wrap: the refusal a warning; the refusal dropped from one entry, once
+  per entry). M40's `mode` form is PQZ L2 Task 3's
   `node-mode-defaults-to-zero`: B2 checks that Part S's mutant record lists it killed and re-runs nothing.
 
 ### Task B3: the kind 3 hook (PWR-0008 … PWR-0011)
