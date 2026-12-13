@@ -35,7 +35,7 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// Row 0's whole call (`gasTotalUsed`, the token's first deposit, bundle mode), measured. §10's estimate beside it:
     /// ≈ 7.52 M regular (transfer 3.98, Schnorr 0.15, verify 0.49, Σ 0.08, PoK 0.06, insert 2.69, ...) + ≈ 2.6 M state
     /// ≈ 10.1 M; the token's first deposit ≈ 13.5 M.
-    uint256 constant GAS_DEPOSIT_HIDDEN = 6_057_842;
+    uint256 constant GAS_DEPOSIT_HIDDEN = 6_059_441;
     uint64 constant SANCTIONED = 1 << 16;
     /// a stale deposit's whole call, measured; the depositor's Schnorr verify alone adds more (EIP-2537 MSMs)
     uint256 constant CHEAP = 200_000;
@@ -128,6 +128,54 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         uint256 w = uint256(vm.load(r.t, bytes32(uint256(ZetherPoolStore.SLOT) + 138)));
         assertEq(uint32(w >> 32), 2, "assocWindow: the empty root and the deposit's");
         assertEq(IZetherPool(r.t).poolDeposit(label).source, 1);
+    }
+
+    /// Review fable E-2: row 4's signed deposit re-laid by a relayer, `delivery.creatorMemo` moved to the end of the
+    /// calldata one byte short (its length word still 49), so a forwarded call's tail would supply the last byte: refused
+    /// before any digest, with no reason (the calldata bound of the no-tail admission; before the fix the digests' call
+    /// read the separator's first byte there). The same layout with all 49 bytes lands, the memo stored as signed (the
+    /// control).
+    function test_reLaidDeliveryFieldIntoTheTailRefused() public {
+        Row memory r = _row(4);
+        assertEq(r.delivery.creatorMemo.length, 49, "a CREATOR delivery");
+        bytes memory cd = abi.encodeCall(
+            IZetherPool.mtxPoolDepositHidden,
+            (r.m, r.transferProof, r.leaf, r.sigma, r.depositProof, r.delivery, r.vub, r.auth)
+        );
+        uint256 snap = vm.snapshotState();
+        (bool ok, bytes memory ret) = r.t.call(_reLaid(cd, 49));
+        assertTrue(ok, "the control: the re-laid layout, all 49 bytes, lands");
+        ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory dr = IZetherPool(r.t).poolDeliveries(0, 1);
+        assertEq(keccak256(dr[0].delivery.creatorMemo), keccak256(r.delivery.creatorMemo), "stored as signed");
+        vm.revertToState(snap);
+        (ok, ret) = r.t.call(_reLaid(cd, 48));
+        assertFalse(ok, "one byte short: refused");
+        assertEq(ret.length, 0, "the calldata bound, before any digest or signature check");
+    }
+
+    /// `cd` with its delivery's `creatorMemo` copied to the end (length word 49, then its first `n` bytes) and the
+    /// delivery's offset to it moved there; the calldata ends with those bytes.
+    function _reLaid(bytes memory cd, uint256 n) internal pure returns (bytes memory out) {
+        // the head: t, transferProof, leaf, sigma (23 words inline), depositProof, delivery (word 27), vub, auth
+        uint256 dAt = 4 + _word(cd, 4 + 27 * 32);
+        require(_word(cd, dAt) == 1, "kemScheme 1: the delivery's head");
+        uint256 mAt = dAt + _word(cd, dAt + 96);
+        require(_word(cd, mAt) == 49, "creatorMemo's length word");
+        bytes memory memo = new bytes(n);
+        for (uint256 i; i < n; ++i) {
+            memo[i] = cd[mAt + 32 + i];
+        }
+        out = bytes.concat(cd, bytes32(uint256(49)), memo);
+        uint256 rel = cd.length - dAt;
+        assembly ("memory-safe") {
+            mstore(add(add(out, 32), add(dAt, 96)), rel)
+        }
+    }
+
+    function _word(bytes memory b, uint256 at) internal pure returns (uint256 w) {
+        assembly ("memory-safe") {
+            w := mload(add(add(b, 32), at))
+        }
     }
 
     /// Rows 0 and 1: two depositors' deposits prepared on the same state both land (each label from its own counter), in

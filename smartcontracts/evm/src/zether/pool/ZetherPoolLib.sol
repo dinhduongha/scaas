@@ -172,7 +172,8 @@ library ZetherPoolLib {
     }
 
     /// The resolved configuration: the stored fields; `mode` 2 `OFF` (every field zero) when the pool is off, else 1
-    /// `CUSTOM` when a field is set and 0 `DEFAULT` when none is (an all-zero `CUSTOM` is the same pool as `DEFAULT`).
+    /// `CUSTOM` when a field is set and 0 `DEFAULT` when none is (an all-zero `CUSTOM` reads back `DEFAULT`, which on
+    /// kinds 10 and 11 does not create the pool again: `poolOn()` is the resolved answer; review S-2).
     function poolConfig() public view returns (IFactoryToken.ZetherPoolConfig memory c) {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         if (!l.poolOn) {
@@ -447,8 +448,25 @@ library ZetherPoolLib {
 
     /// ZAP-0015 (2) and (3)'s registration: one leg (`PoolDepositLegs`) whose key is the sink (`PoolSinkKey`), no decoy
     /// fee (`PoolDecoyFee`); the depositor `toUA(t.yFrom)` a registered Zether UA (`AccountNotRegistered`). Returns it; the
-    /// kind's admission hooks follow in the token.
-    function depositHiddenAdmit(IZetherToken.ZetherMulti calldata t) public view returns (bytes32) {
+    /// kind's admission hooks follow in the token. The token forwards it with no tail, so it first bounds every nested
+    /// dynamic field the later, tailed calls read (`t.legs` below, `t.sealedMemo`, the delivery's three) against the
+    /// entry's own calldata: a field laid to end inside a tail reverts here, and the bytes the digests hash are the bytes
+    /// the finish stores (review fable E-2). The reads themselves revert, with no reason, on a field past the calldata;
+    /// the test on their lengths keeps them in the code and is never true (a calldata length is below 2^64).
+    function depositHiddenAdmit(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata,
+        bytes32,
+        ZetherPoolTypes.ZetherPoolSigma calldata,
+        bytes calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery
+    ) public view returns (bytes32) {
+        if (
+            (t.sealedMemo.length | delivery.kemCt.length | delivery.sealedNote.length | delivery.creatorMemo.length)
+                    >> 64 != 0
+        ) {
+            revert IZetherPool.DeliveryMalformed();
+        }
         if (t.legs.length != 1) revert IZetherToken.PoolDepositLegs();
         if (keccak256(abi.encode(t.legs[0].yTo)) != keccak256(ZetherPoolStore.$().sinkKey)) {
             revert IZetherToken.PoolSinkKey();
