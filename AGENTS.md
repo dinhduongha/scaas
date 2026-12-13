@@ -212,7 +212,7 @@ Oversized jobs get the terminal killed by `systemd-oomd`, and every agent with i
 - `capped` caps at 3 GB (owner 2026-12-01; was 4 GB) with 4 machine-wide slots by default (`CAPPED_SLOTS`; owner
   2026-12-06, was 3). One fixed slot per work tree (owner 2026-12-06): `CAPPED_SLOT=<n>`, or a line `<path prefix> <n>`
   in `~/.cache/r3-locks/slot-map` matching the working directory, pins a command to slot n; an unpinned command takes
-  any free slot. Do not raise `CAPPED_MEM` next to other jobs. The whole node suite needs 6 GB, alone.
+  any free slot. Do not raise `CAPPED_MEM` next to other jobs; only a command that oomd killed at 3 GB reruns with `CAPPED_MEM=4G` (owner 2026-12-13), not the default. The whole node suite needs 6 GB, alone.
 - **Docker bypasses `capped`:** cap it with `--memory` and limit build jobs.
 - After `capped dotnet …`, run `dotnet build-server shutdown`: VBCSCompiler keeps the lock and later jobs wait silently.
 - Never wait with `until`, `sleep` loops or `pgrep -f`: such a loop matches itself and hangs. Leave no background shell or `anvil`.
