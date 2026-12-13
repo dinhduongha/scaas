@@ -550,7 +550,7 @@ underlying at creation; an unsupported underlying can lock or socialise a loss.
 | Underlying behaviour | Effect | Handling |
 |---|---|---|
 | Fee on transfer, charged from the amount | wrap credits what arrived; unwrap recipient gets `out − fee` | supported; UI discloses |
-| Fee charged to the sender on top (incl. HTS fractional fee with `netOfTransfers`) | unwrap reverts `UnderlyingTransferMismatch` ⇒ that reserve is stuck | **unsupported**; UI refuses; Hedera init refuses ([NET-HED-0014](../networks/hedera.md#NET-HED-0014)) |
+| Fee charged to the sender on top (incl. HTS fractional fee with `netOfTransfers`) | unwrap reverts `UnderlyingTransferMismatch` ⇒ that reserve is stuck | **unsupported**; UI refuses (the SDK's refusal of every deposit under the client's record: [PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top), SPECIFIED); Hedera init refuses ([NET-HED-0014](../networks/hedera.md#NET-HED-0014)) |
 | Positive rebase / donation | `balance > reserve` | excess locked; harmless. On a token with bit 17 `RESCUABLE` it is not locked: `rescue` pays it to `rescueTo` (on a public wrap anyone calls it and it goes to the `RescueVault`, so a rebasing underlying's yield leaves the holders; [PWR-0010](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0010)) |
 | Negative rebase, confiscation, blacklist burn | `balance < reserve` | wrap and `addReserve` refuse (`ReserveShortfall`); unwrap stays first-come until the balance runs out |
 | Underlying blacklists the wrapper | unwrap of that leg reverts in the underlying | multi: holders exit through other legs; single: stuck until lifted — disclosure |

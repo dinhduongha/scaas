@@ -736,10 +736,12 @@ encoders, or of `create_config.json`.**
 **Added 2026-12-14, the wrap's refusal (PWR-0015, "Where it applies"; spec §11 item 22; not built by A8):** every
 operation the SDK prepares that deposits an underlying into a wrap, public or not, takes the client's record of that
 underlying as a named request field, as `create_public_wraps` does, and with the record set is refused
-`UNDERLYING_FEE_ON_TOP` before anything is built or signed, with no read of the chain and no label. The entries are
-the deposit rows of `op/prepared.rs`'s table, today `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`,
-`mtxWrapOrder`, `mtxAddReserve`; the test holds its list equal to the table's rows of those names, so a new deposit
-entry fails it until it is listed. The read and an unwrap are not refused: an unwrap's request gains no such field
+`UNDERLYING_FEE_ON_TOP` before anything is built or signed, with no read of the chain and no label. The entries
+are, today, `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder`, `mtxAddReserve`.
+`op/prepared.rs`'s lists (`QUOTABLE`, `UNMEASURED`) are gas-coverage lists and mark no row as a deposit, so the test
+keeps two test-only name lists, deposit and not-deposit, and fails on any row of `QUOTABLE` or `UNMEASURED` that is
+in neither or in both (the gas coverage test already holds those two lists complete): a new entry fails it until
+it is classified. The read and an unwrap are not refused: an unwrap's request gains no such field
 and the SDK keeps the record nowhere. Tested with no RPC answer configured (a request made fails the test).
 
 - [ ] Red first: the SDK `mode` rows of spec §10 (omitted pool → 0; the warning's five negative cases with no chain
@@ -749,7 +751,7 @@ and the SDK keeps the record nowhere. Tested with no RPC answer configured (a re
   and after a refusal an unwrap of the same wrap is prepared (the unwrap requests' shape in the binding list is
   unchanged: no record field). G-sdk, the bindings' checks (each deposit request gains a field). Mutants **M37** (its
   `AUDITOR_BLIND_TO_POOL` form, and for the wrap: the refusal a warning; the refusal dropped from one entry, once
-  per entry). M40's `mode` form is PQZ L2 Task 3's
+  per entry; a new row added to `QUOTABLE` left unclassified, which the classification test must refuse). M40's `mode` form is PQZ L2 Task 3's
   `node-mode-defaults-to-zero`: B2 checks that Part S's mutant record lists it killed and re-runs nothing.
 
 ### Task B3: the kind 3 hook (PWR-0008 … PWR-0011)

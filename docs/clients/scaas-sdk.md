@@ -410,6 +410,11 @@ registration only; until then such a holder is `LegKeyMismatch`), and `PqzRollOv
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
+**Deposits into a wrap and the fee-on-top record** (SPECIFIED, public wraps plan B2; not built): the wrap operations
+(`mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder`, `mtxAddReserve`) take the client's record
+that the underlying charges the sender a fee on top; the rule is stated once, in
+[PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top).
+
 **Public wraps** ([PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0015); BUILT on branch
 `public-wraps-build` by public wraps plan A8, `src/wallet/public_wraps.rs`, `tests/public_wraps.rs`, as this paragraph
 states, with its SPECIFIED parts; UNAUDITED). `Wallet::public_wraps(chain, underlying)` reads the six places of the

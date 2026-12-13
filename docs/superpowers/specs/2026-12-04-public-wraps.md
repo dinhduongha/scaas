@@ -1248,9 +1248,9 @@ node).
   - **The wrap, which is the rule.** With the record set, every operation the SDK prepares that deposits the
     underlying into a wrap is refused before anything is built or signed, **with no read of the chain: whatever
     the wrap, public or not.** This is CTR-TOK-0011's "the UI refuses them" made the SDK's rule, so the refusal
-    rests on no label and no node's answer. The entries are the deposit rows of the SDK's prepared-operation table
-    (`op/prepared.rs`), today `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder` and
-    `mtxAddReserve`; a later entry with that effect joins them. It is the deposit that is stuck, so this is the
+    rests on no label and no node's answer. The entries are, today, `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxWrapShield`, `mtxWrapOrder` and
+    `mtxAddReserve`; a test classifies every entry the SDK prepares as a deposit or not, so a later entry cannot
+    be left out unseen. It is the deposit that is stuck, so this is the
     guard. SPECIFIED (plan B2).
   - **The creation.** `create_public_wraps` is refused under the same record, before any read (BUILT, plan A8;
     UNAUDITED). It guards no value: the entry is permissionless, another sender makes the same wraps, and a wrap
@@ -1526,7 +1526,7 @@ sender, and only "success, or the revert's data" is compared); a transport failu
 and no default kind; the chosen kind and its
 reason are returned; an underlying recorded as charging a fee on top is refused `UNDERLYING_FEE_ON_TOP` with nothing
 built, and the same underlying without that record proceeds, **at both places of PWR-0015:** each deposit
-entry of the SDK, one row per entry, on a public wrap and on another wrap (nothing built or signed, no request made;
+entry of the SDK, one row per entry, whatever the target address (nothing built or signed, no request made;
 its controls: the same request without the record proceeds, and after a refusal an unwrap of the same wrap is
 prepared) and `create_public_wraps` (no read made);
 makes the three in one send under an ample limit, repeats to completion under a limited gas, reports a place another
@@ -1581,7 +1581,7 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`, or over the lower ceiling (through `relay`) with the pin still green; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13 (the last arm by its unknown-name row); 10f under 2^24 |
 | M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; the job `dead` while one of its sends is `signed` or `broadcast` (by an error case or by expiry); a cancel accepted while a send is unsettled; a send row journaled for a job not `leased` in that transaction; the second read not tied to the simulation's endpoint and block; a put-back under `PUBLIC_WRAPS_PENDING` counted as an attempt; a failed send resent; a send that lost a race ends the job with an error | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; the first read's places returned after that simulation; the second read not tied to the simulation's endpoint and block; a relay job handed over although its simulation at its `gas_limit` failed; the step-down dropped, unbounded, applied to a named revert or to a relay, or an empty revert not taken as out of gas | SDK tests |
-| M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation; `UNDERLYING_FEE_ON_TOP` shown as a warning (the wrap goes on; the creation goes on); the refusal dropped from one deposit entry | SDK tests |
+| M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation; `UNDERLYING_FEE_ON_TOP` shown as a warning (the wrap goes on; the creation goes on); the refusal dropped from one deposit entry; a new entry left unclassified as deposit or not | SDK tests |
 | M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
 | M39 | the reserve read, or the release's state, per `d` instead of once per call | 10h |
 | M40 | node and SDK: a direct send's gas limit taken from `eth_estimateGas` instead of the cap; node: `mode` defaulted when missing | node and SDK tests (three in one send; `BAD_PAYLOAD`) |
