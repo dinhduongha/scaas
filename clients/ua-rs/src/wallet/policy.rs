@@ -684,7 +684,8 @@ pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result
 /// owner statements `ZetherRollOver` and `ZetherSetRollOverMode` (`ZetherLib`, owner 2026-11-19 C3; the outer `UA*` forms carry
 /// that signature as `ownerSig`), `zether-auth` for `PqzRollOver` (`PqzStateLib`, CTR-PQZ-0041) and a debit's `PqzAuth`
 /// (`PqzCore.requireHolder`, P-T16-1), `auditor-consent` for
-/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `metatx` for every other envelope. `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
+/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `zether-pool` for the pool's four statements (`ZetherPoolLib`; a native key is `Argument` for them, as for
+/// `AuditorConsent`: no Zether UA signed them), `metatx` for every other envelope. `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
 pub fn sign_scaas(
     key: &dyn Signer,
     td: &TypedData,
@@ -695,8 +696,16 @@ pub fn sign_scaas(
         return Err(Error::Argument);
     }
     if let super::signer::KeyRef::Native { .. } = key.key_ref() {
-        // the token checks a consent through the registry, never the digest itself: [`sign_auditor_consent_native`]
-        if td.primary_type() == "AuditorConsent" {
+        // the token checks a consent through the registry, never the digest itself: [`sign_auditor_consent_native`];
+        // the pool's four statements are signed by a Zether UA only (`zether-pool`, ZetherPoolLib; review S-6)
+        if matches!(
+            td.primary_type(),
+            "AuditorConsent"
+                | "ZetherPoolDepositPublic"
+                | "ZetherPoolDepositHidden"
+                | "ZetherPoolRagequit"
+                | "ZetherPoolAspRoot"
+        ) {
             return Err(Error::Argument);
         }
         return Ok(crate::ua_portable::UASig {
