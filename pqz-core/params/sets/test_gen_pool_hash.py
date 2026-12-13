@@ -113,7 +113,10 @@ class GenPoolHash(unittest.TestCase):
                     self.assertEqual(raw, b"", f"{s} {v}: the stub's Z is empty")
                     continue
                 self.assertEqual(len(raw), 33 * 64, f"{s} {v}")
-                z = [[int.from_bytes(raw[64 * k + 8 * i : 64 * k + 8 * i + 8], "big") for i in range(8)] for k in range(33)]
+                z = [
+                    [int.from_bytes(raw[64 * k + 8 * i : 64 * k + 8 * i + 8], "big") for i in range(8)]
+                    for k in range(33)
+                ]
                 h = consts(s, v)
                 self.assertEqual(z[0], [0] * 8, f"{s} {v}: z_0")
                 for k in range(32):
