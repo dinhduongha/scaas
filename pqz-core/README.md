@@ -201,9 +201,9 @@ reset 4, `2.2.0-pqz7` from reset 1; built locally, never pushed) loads `libpqz_f
 | Precompile | Address | Gas (calibrated, plan 5h Task 9 / fs3 Task 13, 2026-10-31) |
 |---|---|---|
 | `PQZ` (ops 1–7, both systems) | `0x000000000000000000000000000000005caa0f01` | per (op, `proofSystemId`, statement length) row: 1,721,000–4,634,000 + 3 per input word; the multi-recipient transfer (op 7) per (`proofSystemId`, M, auditorOn): 3,158,000–6,242,000; `OP_SELFTEST` 1,721,000; an input without a row pays the smallest row and gets `…00` without calling `pqz-ffi` |
-| `MLDSA44` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0012` | 59,000 + 6 per message word (calibrated 2026-11-15; was 49,000) |
-| `MLDSA65` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0013` | 100,000 + 6 per message word (calibrated 2026-11-15, TODO 3zg; was 68,000) |
-| `MLDSA87` (EIP-8355 layout; CTR-UA-0039) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 135,000 (calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
+| `MLDSA44` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0012` | 111,712 + 6 per message word (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 59,000 calibrated 2026-11-15; was 49,000) |
+| `MLDSA65` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0013` | 151,712 + 6 per message word (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 100,000 calibrated 2026-11-15, TODO 3zg; was 68,000) |
+| `MLDSA87` (EIP-8355 layout; CTR-UA-0039) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 203,712 (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 135,000 calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
 
 The table's `PQZ` figures are the calibration of 2026-10-31 under the retired ids PQZL v5 / PQZH v3; since reset 5 the
 chain runs the calibration of 2026-11-15 under the three-key ids
