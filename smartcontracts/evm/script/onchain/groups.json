@@ -77,13 +77,21 @@
       {"label": "ZetherDisclosure", "artifact": "ZetherDisclosure.sol/ZetherDisclosure"},
       {"label": "ZetherTransferVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherTransferVerifierBls12381"},
       {"label": "ZetherBurnVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherBurnVerifierBls12381"},
-      {"label": "ZetherInnerProductVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherInnerProductVerifierBls12381"}
+      {"label": "ZetherInnerProductVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherInnerProductVerifierBls12381"},
+      {"label": "ZetherPoolVerifier", "artifact": "ZetherPoolVerifier.sol/ZetherPoolVerifier"}
     ],
     "libraries": [
       {"label": "GovernanceLib", "artifact": "GovernanceLib.sol/GovernanceLib", "via": ["GovernanceRouter", "tokens"]},
       {"label": "HederaLib", "artifact": "HederaLib.sol/HederaLib", "via": ["tokens"], "needs": "Hedera"},
       {"label": "ZetherLib", "artifact": "ZetherLib.sol/ZetherLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherWrappedLib", "artifact": "ZetherWrappedLib.sol/ZetherWrappedLib", "via": ["WrappedZetherToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolLib", "artifact": "ZetherPoolLib.sol/ZetherPoolLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolSpendLib", "artifact": "ZetherPoolSpendLib.sol/ZetherPoolSpendLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "PoseidonBls", "artifact": "PoseidonBls.sol/PoseidonBls", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolKeys", "artifact": "ZetherPoolKeys.sol/ZetherPoolKeys", "via": ["ZetherPoolVerifier"]},
+      {"label": "ZetherPoolKeysPart0", "artifact": "ZetherPoolKeysPart0.sol/ZetherPoolKeysPart0", "via": ["ZetherPoolVerifier"]},
+      {"label": "ZetherPoolKeysPart1", "artifact": "ZetherPoolKeysPart1.sol/ZetherPoolKeysPart1", "via": ["ZetherPoolVerifier"]},
+      {"label": "ZetherPoolKeysPart2", "artifact": "ZetherPoolKeysPart2.sol/ZetherPoolKeysPart2", "via": ["ZetherPoolVerifier"]},
       {"label": "WrappedLib", "artifact": "WrappedLib.sol/WrappedLib", "via": ["WrappedToken", "WrappedZetherToken", "WrappedPqzToken", "WrappedRegulatedToken", "WrappedZetherRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "RegulatedLib", "artifact": "RegulatedLib.sol/RegulatedLib", "via": ["NormalRegulatedToken", "WrappedRegulatedToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "MtxPipelineLib", "artifact": "MtxPipelineLib.sol/MtxPipelineLib", "via": ["tokens"]},

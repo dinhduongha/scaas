@@ -5,7 +5,8 @@
     "mtxExecute(*": "refused by design: the router has no generic path (governance spec §3.6, B-14); its negative MtxSelectorNotAllowed runs (gov)",
     "mtxBatch(*": "refused by design: the router has no generic path (governance spec §3.6, B-14); its negative MtxSelectorNotAllowed runs (gov)",
     "mtxExecuteRate(*": "waits the token's rate delay (2 days) after mtxProposeRate; a real chain cannot skip time: its negative RateChangeNotReady runs (gov)",
-    "mtxCreateInstance(*": "needs a class release on the deploy's factory, and deploy.sh publishes none (misc's own factory runs createInstance directly); through the router: its negative ReleaseUnknown runs (gov)"
+    "mtxCreateInstance(*": "needs a class release on the deploy's factory, and deploy.sh publishes none (misc's own factory runs createInstance directly); through the router: its negative ReleaseUnknown runs (gov)",
+    "mtxZetherPoolExclude(*": "the signer must hold bit 5 (FREEZE) on a CHAIN_DERIVED pool token of kind 10/11, a contract (ERC-1271) or an msig UA (GovernanceLib RoleNotContract; no such holder in the zetherpool group's first slice): Task 36's open slice D (forge: test/governance/GovRouterZetherPool.t.sol, the gas row test/gas/SdkGasRouterZetherPool.t.sol)"
   },
   "MandateWallet": {
     "executeMetaTransaction(*": "refused by design (an address meta-transaction: none is taken); its negative runs (misc)"
@@ -30,7 +31,10 @@
   },
   "*": {
     "initialize(*": "the factory's own call on a fresh clone (OpenFactory.createToken / createDex / createInstance, SmartKeyAccountFactory.deploy): runs inside those transactions; a second call is refused (initialised)",
-    "executeRate(*": "waits the token's rate delay (2 days) after proposeRate; a real chain cannot skip time: its negative RateChangeNotReady runs (tokens)"
+    "executeRate(*": "waits the token's rate delay (2 days) after proposeRate; a real chain cannot skip time: its negative RateChangeNotReady runs (tokens)",
+    "mtxPoolSetAspRoot(*": "runs only on a NAMED_ASP pool token, and the zetherpool group's tokens are ALL (zether-pool L2 Task 36's first slice; its negative AspRootForbidden runs there); the NAMED_ASP token and its circuit-2 proof writer are Task 36's open slice A (forge: test/zether/pool/PoolAsp.t.sol)",
+    "mtxPoolWithdrawHidden(*": "needs a hidden-withdraw proof (circuits 8-15) with a credit sigma, and ZetherPoolProofs.sol has no writer for it yet (Task 36's open slice; forge: test/zether/pool/PoolWithdrawHidden.t.sol)",
+    "poolExclude(*": "bit 5 (FREEZE) is contract-only on kinds 10/11, the issuer's seat too (GovernanceLib RoleNotContract): the group's sender is an EOA; the exclusion on a CHAIN_DERIVED token is Task 36's open slice D (forge: test/zether/pool/PoolExclude.t.sol, the relayed form test/gas/SdkGasRouterZetherPool.t.sol)"
   },
   "_gaps": {
     "*": [
