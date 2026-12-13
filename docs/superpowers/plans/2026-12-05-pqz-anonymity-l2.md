@@ -486,6 +486,17 @@ checks over the whole.
     move there. Its tasks' mutant lists go into this plan's runner (`POOL_TASK=U1` and so on). Its code is an area of
     Task 28's review: the contracts and deploy scripts, and the cross-layer check of `verify.json`, the profile, and the
     sender's and `DeployBase`'s addresses.
+21. **The release profile: kinds 5 and 13 on via-IR** (owner ruling 2026-12-13, at Task 1's stop; levers B, Yul
+    forwarders and via-IR measured on the sketch branch, `runs/2026-12-05-pqz-pool-l2-release-profile.txt`).
+    `foundry.toml`'s `[profile.release]` compiles `WrappedPqzToken` and `WrappedPqzRegulatedToken` with via-IR
+    (`compilation_restrictions`), every other contract with legacy codegen; the default build stays legacy everywhere,
+    and dropping the profile is the switch back. Every forge run that deploys goes through `script/release.sh` (its own
+    `out/release`, `cache/release`, cleaned when the profile block changes); `script/pqz/e2e.py` refuses another build;
+    the size gate reads the release build (`<name>.via-ir` twins dropped); the verify paths read it and name each
+    contract's compilation profile. The forge suites, local and CI, run the default (legacy) build of the same source:
+    via-IR bytecode is exercised by the deploy e2e (CI job `contract-evm-release`: the release build, the size gate,
+    `deploy.sh evm` and `wraplimits` setup on anvil) and the on-chain groups, not by the unit suites (a forge suite
+    under via-IR does not compile in 3 GB, nor on a CI runner). Tasks 4 → 9 run on legacy and check sizes under release.
 
 ## Size and gas: where this plan stops for the owner
 
