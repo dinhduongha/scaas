@@ -242,7 +242,7 @@ entry, each step held to the same share. `ProfileSdkConfig::limits` sets an
 EIP-7702 designator is `PayerDelegated`; the payer's address is linked on chain to the subject, and a holder without a native key has no
 self-relay path. The job API is server-side only, never in an end-user build ([NODE-ADM-0006](../node/admin-auth.md#NODE-ADM-0006)). With no
 gateway for the entry and no payer: `SubmitPathNone`. **Write ahead:** sign, write the operation with its signed body (public data) to
-the SDK's state, then simulate and send (a refused simulation is tracked as `SimRefused`, never an error); from the signature on the send completes whatever happens to the caller; a row written but not sent is sent
+the SDK's state, then simulate and send (a refused simulation is tracked as `SimRefused`, never an error; that simulation carries the signed calldata, and it runs after the user's confirmation, before which no signed calldata leaves the device: SPECIFIED for a registration's writes, [CLI-SDK-0030](../decisions/CLI-SDK-0030.md)'s Changes of 2026-12-13); from the signature on the send completes whatever happens to the caller; a row written but not sent is sent
 at restart, a row sent is never sent again automatically, only by the user's `resend` of the same bytes. **`submit` returns the operation's id once its row is written; every send result after that is an event, never an error of `submit`** (owner 2026-11-17), so no caller reads a send error as "not paid".
 
 <a id="sdk-bls-multi"></a>**`bls12381-multi` groups (`0x0121`; BUILT `6e16ea8d3`, `ed0b3ab37`; UNAUDITED).** A group is a signer
