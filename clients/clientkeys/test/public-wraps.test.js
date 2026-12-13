@@ -12,7 +12,9 @@ import {
   decodeCreatedPublicWraps,
 } from "../src/factory.js";
 
-const PW = JSON.parse(readFileSync(new URL("../../../smartcontracts/vectors/factory/public_wraps.json", import.meta.url)));
+const PW = JSON.parse(
+  readFileSync(new URL("../../../smartcontracts/vectors/factory/public_wraps.json", import.meta.url)),
+);
 const KIND = ["zether", "pqz"];
 const lower = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.toLowerCase()]));
 const refused = (f, name) => assert.throws(f, (e) => e.message.startsWith(name), name);
@@ -29,8 +31,14 @@ test("every row: the salt and the address, both kind numbers", () => {
     );
   }
   for (const d of [1, 3, 7])
-    refused(() => publicWrapAddress({ factory: PW.factory, underlying: PW.rows[0].underlying, wrapKind: "zether", d }), "PublicWrapD");
-  refused(() => publicWrapAddress({ factory: PW.factory, underlying: PW.rows[0].underlying, wrapKind: 0, d: 0 }), "PublicWrapKind");
+    refused(
+      () => publicWrapAddress({ factory: PW.factory, underlying: PW.rows[0].underlying, wrapKind: "zether", d }),
+      "PublicWrapD",
+    );
+  refused(
+    () => publicWrapAddress({ factory: PW.factory, underlying: PW.rows[0].underlying, wrapKind: 0, d: 0 }),
+    "PublicWrapKind",
+  );
   publicWrapAddress({ factory: PW.factory, underlying: PW.rows[0].underlying, wrapKind: "pqz", d: 6 }); // the control
 });
 
@@ -48,7 +56,12 @@ test("the answer and returned columns into their named places; each decoder refu
   );
   assert.deepEqual(flat, lower(a.places));
   assert.deepEqual(decodeCreatedPublicWraps(r.bytes), lower(r.places));
-  const cut = (h, n) => "0x" + h.slice(2).padEnd(n * 2, "0").slice(0, n * 2);
+  const cut = (h, n) =>
+    "0x" +
+    h
+      .slice(2)
+      .padEnd(n * 2, "0")
+      .slice(0, n * 2);
   for (const n of [191, 193]) refused(() => decodePublicWraps(cut(a.bytes, n)), "PublicWrapLength");
   refused(() => decodePublicWraps(r.bytes), "PublicWrapLength");
   for (const n of [95, 97]) refused(() => decodeCreatedPublicWraps(cut(r.bytes, n)), "PublicWrapLength");
