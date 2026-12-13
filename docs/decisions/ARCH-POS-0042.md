@@ -4,7 +4,7 @@
 
 **Proposed rule (on hold).** The built system is indexed by **domain × layer**. A domain is one area of the product with its own stack:
 the shared base (the UA registry and its kinds, meta-transactions, governance, the factory and catalogue, the chain
-word, the signers and `clientkeys`, the SDK base, `scaas-rpc`, profiles, the CLI base, the node, the verifier service,
+word, the signers and `clientkeys`, the SDK base, `scaas-rpc`, chain profiles, the CLI base, the node, the verifier service,
 vectors and gas rows), plain tokens, regulated tokens, PQZ tokens, Zether tokens, the DEX, PqChat, PqVault, the PQZ
 pool and the Zether pool. Each cell (domain, layer) has an index page in the form of the core L0 index
 (`superpowers/specs/2026-12-02-core-l0.md`): for each rule, its id and source anchor, status, code, pins and reviews,
