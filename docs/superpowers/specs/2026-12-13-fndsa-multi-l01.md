@@ -316,8 +316,10 @@ Input, fixed offsets, every field named:
 <a id="CTR-PQZ-0053"></a>**CTR-PQZ-0053 — Gas (SPECIFIED; the figures are placeholders).** By
 [CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011): a deterministic function of the input,
 here of `op`, `count` and `len(input)` only, calibrated by `Calibrate` on the chain host against `ecMul`, on the
-p99 over valid inputs, frozen in the chainspec. One difference from CTR-PQZ-0011: no adversarial input is timed
-(CTR-PQZ-0054, §9 item 12).
+p99 over all runs of all inputs of the calibration corpus (CTR-PQZ-0054), frozen in the chainspec. One difference
+from CTR-PQZ-0011: no adversarial input is timed (CTR-PQZ-0054, §9 item 12). The length term
+`3·⌈len(input)/32⌉` is the pricing rule, a charge per word of input; it is not claimed to cover the work of
+decoding a longer body.
 
 ```
 gas(op 1) = row[k] + 3·⌈len(input)/32⌉        k = max(3, ⌈log2 count⌉)
@@ -371,18 +373,23 @@ run and the plugin's tests. Editing one reader alone is a defect.
 | prover side: one signature valid only under FN-DSA framing | `prove` refuses, naming the index |
 | prover side: one signature with a non-canonical body (`−0`, a coefficient of 2,048, a non-zero tail) | `prove` refuses, naming the index |
 
-- **The calibration corpus is generated, not committed, and holds valid inputs only:** for each `k` = 3 to 9, one
-  valid input at N = 2^k (the known answers stop at N = 64). **Calibration prices valid inputs only** (§9 item 12).
-  A refused input runs the steps of the valid input of its `count`, in the same order, and returns at the first
-  check that fails, so the valid input's measured cost bounds it, and the length term pays for a longer body.
+- **The calibration corpus is generated, not committed, and holds valid inputs only:** for each `k` = 3 to 9, 32
+  independent valid inputs at N = 2^k (each with its own keys, messages and salts, drawn by the generator from a
+  fixed seed; the known answers stop at N = 64), and one more valid input with a long encoding: its body is at
+  least as long as each of the 32. **Calibration prices valid inputs only** (§9 item 12): `t_k` is the p99 over
+  all runs of all 33. A refused input runs the steps of a valid input of its `count`, in the same order, and
+  returns at the first check that fails. The cost of those steps follows the input (the hash permutations, the
+  challenge rejection draws, HashToPoint): the spread of the corpus samples it, and no proof bounds it.
   The return points relied on: Aerie's verify entry and its stages are straight-line and leave on the first error
   [pin: `crates/aerie-falcon/src/protocol/transport.rs:145-222`, `protocol/pcs/verifier.rs:67-109,131-235`,
   `protocol/stage3.rs:130-234`]; Akita's verifier does the same (Akita
   `crates/akita-verifier/src/fold/verify.rs:104-148`, `fold/terminal.rs:107-190`,
   `terminal/direct.rs:196-375,443-444`), and a failed receipt or proof-of-work check marks the channel so that every later read refuses at once (`akita-transcript/src/proof_stream/verifier.rs:29-41`,
   `akita-types/src/transcript_grinding/replay.rs:271-285,516-571`). No path there does work after a failure.
-  The negative test that stays is the plugin's: each `REJECTED`, `BAD_KEY` and `BAD_FRAME` row is charged no more
-  gas than its control of the same `count` (CTR-PQZ-0053). It names no stage.
+  The negative test that stays is the plugin's: a `REJECTED`, `BAD_KEY` or `BAD_FRAME` row that keeps its
+  control's `op`, `count` and `len(input)` is charged the control's gas; a row that changes `count` or the length
+  is charged the formula of CTR-PQZ-0053 at its own header and length, asserted against that value. It names no
+  stage.
 
 ## 6. Gates
 
@@ -453,7 +460,8 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
 12. Calibration times valid inputs only (CTR-PQZ-0053, CTR-PQZ-0054). The input that fails only at the last check,
     which CTR-PQZ-0011 asks for, is not built: its construction did not converge in three review rounds (R2-3,
     R3-1, R4-1), and under Akita's `dev-protocol` a change to the last message is refused at the block digests
-    before the last comparison. A refused input stops inside the valid input's steps, so the valid p99 bounds it.
+    before the last comparison. A refused input stops inside the steps of a valid input of its `count`; the cost
+    of those steps follows the input and is sampled by the corpus (33 valid inputs per `k`), not bounded by proof.
 
 ## 10. Open owner items
 

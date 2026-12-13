@@ -189,8 +189,10 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
   rest. Step 1 establishes whether proving is deterministic for fixed inputs; if it is, the proofs are compared too.
 - Every negative row differs from its control by one change and produces its named refusal in every reader.
 - The row "a proof made by the unpatched pin" is made once from the pristine tree by a script kept in the crate.
-- **The calibration corpus** (spec CTR-PQZ-0054; generated, never committed): for each `k` = 3 to 9, one valid
-  input at N = 2^k. Test: each verifies. No refused input is in it (spec §9 item 12).
+- **The calibration corpus** (spec CTR-PQZ-0054; generated, never committed): for each `k` = 3 to 9, 32 valid
+  inputs at N = 2^k with independent keys, messages and salts from the generator's fixed seed, and one valid input
+  with a long encoding. Tests: each verifies; no two of the 32 share a key, a message or a salt; the long input's
+  body is at least as long as each of the 32. No refused input is in it (spec §9 item 12).
 
 - [ ] **Step 1:** prove the same input twice; record whether the bytes are equal.
 - [ ] **Step 2: Write the readers first** (crate test; the forge test `test/ua/` reading each row's signatures
@@ -259,7 +261,8 @@ other than the single byte gives `…00`; flipping either compiled-in verdict ch
 - The address is the spec's; the precompile is absent before the first schedule that carries its prices.
 - Gas reads `op`, `count` and the input length, and no other byte, and equals the spec's formula. Two inputs equal
   in those three cost the same, valid or not: every `BAD_KEY`, `BAD_FRAME` and `REJECTED` row that keeps them costs
-  what its control costs and reaches the library. The plugin parses no key and no frame.
+  what its control costs and reaches the library; a row that changes `count` or the length costs the formula at
+  its own header and length. The plugin parses no key and no frame.
 - **An input over `FNDSA_MULTI_MAX_INPUT` is a failed call** (spec CTR-PQZ-0052): no output, all the call's gas, no
   library call, whatever `op` and `count` say; the rule is applied before the miss rule. At `count = 512`:
   `hi(512)` bytes (the limit itself) is priced at `row[9]` and reaches the library; `hi(512) + 1` bytes is a failed
@@ -273,7 +276,8 @@ other than the single byte gives `…00`; flipping either compiled-in verdict ch
 - The status mapping, the fault boundary and the exit watchdog are `PqzPrecompile`'s own code path, not a copy.
 
 - [ ] **Step 1: Write the failing tests** in `Nethermind.Pqz.Test` (vectors, every negative row's word, the gas
-  formula at each `k`, equal gas for each negative row and its control, the miss on each side of both length
+  formula at each `k`, equal gas for each negative row that keeps its control's `op`, `count` and length, the
+  formula's value for each row that changes one, the miss on each side of both length
   bounds, the three over-limit cases above, the strict parsing cases, the start-up refusal); **Step 2: red;** **Step 3:
   implement;** **Step 4:** `run-tests.sh` at the four sets; `dotnet build-server shutdown` after each capped run.
 - [ ] **Step 5: Mutants:** the miss reaching the library; `k` computed from the proof instead of `count`; a missing
@@ -309,10 +313,10 @@ node image only; the calibration image holds `Calibrate` and the corpus, so Task
 ### Task 14: Calibration rows in `Calibrate`
 
 **Required properties.** `Calibrate` measures `t_k` for `k` = 3 to 9 by CTR-PQZ-0011's method through the
-precompile's own `Run`, on the calibration corpus of Task 8: for each `k` the valid input at N = 2^k, its p99
-deciding `t_k` (valid inputs only, spec §9 item 12); plus the cold setup per `k` and the peak
-memory. It writes the seven rows and the self-test price in the schedule's form and leaves the live rows alone. It
-refuses a corpus that lacks a `k` (control: the full corpus runs).
+precompile's own `Run`, on the calibration corpus of Task 8: for each `k` the 33 valid inputs at N = 2^k, the
+p99 over all runs of all of them deciding `t_k` (valid inputs only, spec §9 item 12); plus the cold setup per `k`
+and the peak memory. It writes the seven rows and the self-test price in the schedule's form and leaves the live rows alone. It
+refuses a corpus that lacks a `k` or holds fewer than 33 inputs for one (control: the full corpus runs).
 - **The calibration image is built here, after `Calibrate` changes, and holds the corpus.** `build-image.sh` with
   `CALIB=1` runs the crate's generator into the git-ignored `pqz-core/nethermind/bin/`, beside `corpus.jsonl`, and
   the allowlist and the `calib` stage carry the file. An image without the corpus is refused by
