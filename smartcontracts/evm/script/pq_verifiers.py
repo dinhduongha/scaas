@@ -7,7 +7,7 @@ real chain BEFORE Deploy.s.sol, with script/pqz/e2e.py's builders and probes (P6
     (statement_register.json row 0, proof_pqzl.json row 4: the constructor's probe), when the precompile answers its
     OP_SELFTEST with the set's hash; after the deploy `isSupportedOnThisChain()` must be true;
   - with `MLDSA_PRECOMPILE=on` (the default; owner 2026-11-15, MD-6 / MD-7): `MldsaVerifier(kind, candidate, probe valid, probe
-    invalid)` for `mldsa44` 0x0130, `mldsa65` 0x0131 and `mldsa87` 0x0134, each on the first candidate (the chain's own
+    invalid, probe gas)` (the probe gas `pq_probe_gas.probe_gas` of the precompile-path cap, fndsa-precompile FP-6) for `mldsa44` 0x0130, `mldsa65` 0x0131 and `mldsa87` 0x0134, each on the first candidate (the chain's own
     0x...5caa0012 / 13 / 14; EIP-8355's Draft 0x12 / 0x13 / 0x14 after them only under the chain's probe_draft_precompiles flag
     with the owner's confirmation in the book, then with the fuller probe: CTR-UA-0069, DeployBase._mldsaCandidates) that answers that level's pq_kat.json
     EIP-8355 probe exactly (valid => the word 1, flipped => 0); after the deploy `PRECOMPILE()` must be that candidate, and
@@ -26,7 +26,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "pqz"))
+sys.path.insert(0, HERE)
 import e2e as E  # noqa: E402
+from pq_probe_gas import probe_gas  # noqa: E402
 
 E.log = lambda s: (print(s, file=sys.stderr, flush=True), E.LOG.append(s))  # e2e.py's lines off stdout
 E.OUT_DIR = os.environ.get("FOUNDRY_OUT", "out")
@@ -206,7 +208,7 @@ def main(rpc):
         if cand is None:
             say(f"skip MldsaVerifier({kind:#06x}): no {name} precompile answers the KAT probe at {', '.join(cs)}")
             continue
-        args = E.encs(["w", "w", "b", "b"], [kind, cand, valid, bad])
+        args = E.encs(["w", "w", "b", "b", "w"], [kind, cand, valid, bad, probe_gas(kind, cap)])
         gate(D, "MldsaVerifier", args, src="MlDsa")
         a = D.deploy2("MldsaVerifier", args, f"{name}_verifier", src="MlDsa")
         got = "0x" + E.words(E.call(a, E.cd("PRECOMPILE()", [])))[0][12:].hex()

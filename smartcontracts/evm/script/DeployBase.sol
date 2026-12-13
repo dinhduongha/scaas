@@ -1235,7 +1235,9 @@ abstract contract DeployBase is DeployBook {
             (address p, bytes memory ok, bytes memory bad) = _mldsaPrecompile(i);
             if (p != address(0)) {
                 cap = [CAP_MLDSA44_PRECOMPILE, CAP_MLDSA65_PRECOMPILE, CAP_MLDSA87_PRECOMPILE][i];
-                if (_pqKindFits(cap, budget)) v = address(new MldsaVerifier{salt: salt}(kind, p, ok, bad));
+                if (_pqKindFits(cap, budget)) {
+                    v = address(new MldsaVerifier{salt: salt}(kind, p, ok, bad, PqUA.probeGas(kind, cap)));
+                }
                 return (v, cap);
             }
             require(
@@ -1251,20 +1253,20 @@ abstract contract DeployBase is DeployBook {
         }
         cap = [CAP_MLDSA44, CAP_MLDSA65, CAP_MLDSA87][i];
         if (_pqKindFits(cap, budget) && _cacheFits(i)) {
-            v = address(new MldsaVerifier{salt: salt}(kind, address(0), "", ""));
+            v = address(new MldsaVerifier{salt: salt}(kind, address(0), "", "", 0));
         }
     }
 
     /// @notice F-6 (owner 2026-11-15): the CREATE2 address (`DEPLOY_SALT`, the deterministic deployer) of
-    ///         `MldsaVerifier(kind i, precompile p, pq_kat.json's EIP-8355 probe valid, invalid)` as `script/pq_verifiers.py` builds
+    ///         `MldsaVerifier(kind i, precompile p, pq_kat.json's EIP-8355 probe valid, invalid, the probe gas of the precompile
+    ///         cap)` as `script/pq_verifiers.py` builds
     ///         it; `_mldsaVerifier` requires a handed-in verifier to be exactly it (a contract that only answers the two getters is
     ///         refused). The candidate is the one the verifier names (`PRECOMPILE()`), so both candidates are covered.
     function _mldsaCreate2(uint256 i, address p) internal view returns (address) {
         (bytes memory valid, bytes memory invalid) = _mldsaProbe(i);
-        bytes memory init = abi.encodePacked(
-            type(MldsaVerifier).creationCode,
-            abi.encode([UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.MLDSA87][i], p, valid, invalid)
-        );
+        uint16 kind = [UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.MLDSA87][i];
+        uint256 g = PqUA.probeGas(kind, [CAP_MLDSA44_PRECOMPILE, CAP_MLDSA65_PRECOMPILE, CAP_MLDSA87_PRECOMPILE][i]);
+        bytes memory init = abi.encodePacked(type(MldsaVerifier).creationCode, abi.encode(kind, p, valid, invalid, g));
         return vm.computeCreate2Address(salt, keccak256(init), CREATE2_FACTORY);
     }
 
@@ -1379,7 +1381,11 @@ abstract contract DeployBase is DeployBook {
         }
         if (_pqKindFits(CAP_FNDSA512, budget)) {
             k[n++] = UARegistry.KindConfig(
-                UAKinds.FNDSA512, address(new FndsaVerifier{salt: salt}(UAKinds.FNDSA512)), CAP_FNDSA512, false, 0
+                UAKinds.FNDSA512,
+                address(new FndsaVerifier{salt: salt}(UAKinds.FNDSA512, address(0), "", "", 0)),
+                CAP_FNDSA512,
+                false,
+                0
             );
         }
         if (_pqKindFits(CAP_SLHDSA128S, budget)) {
@@ -1389,7 +1395,11 @@ abstract contract DeployBase is DeployBook {
         }
         if (_pqKindFits(CAP_FNDSA1024, budget)) {
             k[n++] = UARegistry.KindConfig(
-                UAKinds.FNDSA1024, address(new FndsaVerifier{salt: salt}(UAKinds.FNDSA1024)), CAP_FNDSA1024, false, 0
+                UAKinds.FNDSA1024,
+                address(new FndsaVerifier{salt: salt}(UAKinds.FNDSA1024, address(0), "", "", 0)),
+                CAP_FNDSA1024,
+                false,
+                0
             );
         }
         { // `mldsa87` after the FN-DSA kinds, as before (the kind table's order moves the registry's address)

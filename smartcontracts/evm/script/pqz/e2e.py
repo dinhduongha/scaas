@@ -59,6 +59,7 @@ sys.path.insert(0, os.path.join(ROOT, "pqz-core/nethermind/chain"))
 sys.path.insert(0, os.path.join(ROOT, "smartcontracts/vectors/pqz"))
 sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
+from pq_probe_gas import probe_gas  # noqa: E402
 from eth import _mul, address, keccak256, legacy_tx, sign  # noqa: E402
 import pqz_kat as K  # noqa: E402
 
@@ -1729,7 +1730,7 @@ def run(kd, kr, ke):
         bad[pkl + 7] ^= 1
         v = D.deploy(
             "MldsaVerifier",
-            encs(["w", "w", "b", "b"], [kind, at, valid, bytes(bad)]),
+            encs(["w", "w", "b", "b", "w"], [kind, at, valid, bytes(bad), probe_gas(kind, CAP_ML)]),
             src="MlDsa",
             label=f"MldsaVerifier {lvl}",
         )

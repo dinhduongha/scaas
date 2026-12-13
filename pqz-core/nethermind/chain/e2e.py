@@ -523,7 +523,12 @@ def cmd_e2e(a):
     if a.no_ua:
         log("MldsaVerifier skipped (--no-ua: on the SCaaS testnet it is deployed with the registry in P6g, plan R5)")
         return
-    # MldsaVerifier(kind, MLDSAxx, valid, flipped) on the copy (R5): the probe must pick the precompile
+    # MldsaVerifier(kind, MLDSAxx, valid, flipped, probe gas) on the copy (R5): the probe must pick the precompile; the
+    # probe gas is the one of DeployBase's precompile-path cap (200,000 for 44 and 65; fndsa-precompile FP-6, the cap in
+    # the address), from smartcontracts/evm/script/pq_probe_gas.py
+    sys.path.insert(0, os.path.join(ROOT, "smartcontracts/evm/script"))
+    from pq_probe_gas import probe_gas
+
     vcode, _ = artifact("MlDsa.sol", "MldsaVerifier")
     ua = ua_rows()
     d = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/ua/pq_signatures.json")))
@@ -534,8 +539,9 @@ def cmd_e2e(a):
         args = (
             w(kind)
             + w(int(addr, 16))
-            + w(128)
-            + w(128 + 32 + len(valid) + (-len(valid) % 32))
+            + w(160)
+            + w(160 + 32 + len(valid) + (-len(valid) % 32))
+            + w(probe_gas(kind, 200_000))
             + abi_bytes(valid)
             + abi_bytes(bytes(bad))
         )
