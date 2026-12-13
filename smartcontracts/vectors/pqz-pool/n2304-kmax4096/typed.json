@@ -1,7 +1,7 @@
 {
   "generator": "clients/clientkeys/scripts/pqz-pool-vectors.mjs typed",
   "status": "UNAUDITED; fixed test values, every unbound-looking field non-zero (ctx hashes the struct as given)",
-  "inputs": {"notes.json":"81e524806a34f582892f10a6aa04647a0943b126d4baa8e38a87bd2111fe7989","derive.json":"fdbe7aea4ace0c6bbcaa77490369e056e4c84daab9c7f8bc027cb1796a4f501a"},
+  "inputs": {"notes.json":"3f8b7370d009c90ab07618e77a3d2e055c43528196faf8971c00448fae872460","derive.json":"6ecf08dc6f306c777983065bd1d49353ef6e838321ca1e6690c1c31c01eee80c"},
   "set": "n2304-kmax4096",
   "typehashes": [
     {"name":"UAPqzPoolDepositHidden","typeString":"UAPqzPoolDepositHidden(bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)","typehash":"0x57ea1d5a818bc5d707f705d2d54fa22289324a60d0a47277d5af967a2849742a"},
