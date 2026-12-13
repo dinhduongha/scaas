@@ -168,5 +168,7 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    `ua-cs` and `ua-dart` hold no Zether key code today. ZAP-0076 says every wrapper adds the pool's builders, digests
    and signing calls. All eight, or only the wrappers that offer Zether calls today? **Answered** (owner 2026-12-09;
    ZAP-0076's Change): all eight, each reading every pool row of ZAP-0079 with its refusal lists, `ua-dart` in Dart.
+   `ua-dart` signs nothing: it builds the structs, the digests and the display check, and `ua-dart-frb` makes the
+   signature (owner 2026-12-14; ZAP-0076's Change of that date).
 8. **The browser.** No figure exists for a pool proof on wasm32 without threads against ZAP-0060's window. Measure
    with the L4 build, or leave the pool out of the web build until bridge mode?

@@ -576,3 +576,16 @@ entry point" for a pool list, so each reads every pool row of ZAP-0079, the refu
 the derivations and the delivery in Dart: cryptography in a wrapper, the owner's exception to the clause above for
 this wrapper alone. Its implementations read the same rows through their own readers, each with a red-first test and
 mutants.
+
+**Change (owner 2026-12-14): `ua-dart` signs nothing.** The Change of 2026-12-09 named no key kinds, and `ua-dart`
+has no signer ([ua-libraries](../../clients/ua-libraries.md): identity only). `ua-dart` builds in Dart each pool
+struct of this rule, both digests of each, and the display check of ZAP-0075 (each shown term against the struct's
+decoded named field; a differing term refused, no digest returned). It holds no signing key and has no signing entry
+point: the signature over such a digest is made by `ua-dart-frb`, in Rust, through `ua-rs`. In the Change of
+2026-12-09, "the signing" reads as these builders, digests and the display check; the derivations and the delivery
+in Dart stay as that Change says. For `ua-dart` alone, the signature of a signing list answers "no entry point" (the
+signature's reader is `ua-dart-frb`'s), the one exception to that Change's second sentence; its builder, digest and
+display rows keep readers of their own. Tests: every typed row's typehash and digests built in Dart, byte-equal to
+`clientkeys`' rows; per row of ZAP-0075's table, the equal terms and one differing term; for each signing row, the
+signature `ua-dart-frb` returns verifies over the digest `ua-dart` built from the same named fields; the package
+exports no signing call and no call taking a signing key; mutants on a builder, a digest and the display check.
