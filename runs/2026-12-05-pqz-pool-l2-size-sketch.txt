@@ -103,3 +103,27 @@ With real bodies execution passes the floor; the forwarding then adds about the 
 - optimizer_runs 1 leaves kind 13 at 37,515 B, still over.
 Per controller call 9 and the plan's size table: no other grouping and no lever applied on the plan's branch; the
 tables go to the owner (the controller, 2026-12-13, decides in the owner's absence). Tasks 4 to 9 do not start.
+
+## Lever B (controller, 2026-12-13): move cold kept rows off the face. It does not fit. STOP.
+The face's kept (K) rows, kinds 5 and 13 (entries.json): FACTORY, IS_HEDERA, RATE_WINDOW, SMART_KEY_ACCOUNT_IMPL,
+allowance, approve, balanceOf, balanceOfUA, chainUid, decimals, factory, implementation, kind, name, registry, symbol,
+totalSupply, transfer, transferFrom, transferToUA; kind 13 also COMPLIANCE_REGISTRY_CODEHASH.
+Excluded (hot path or read on chain by another contract): transfer, transferFrom, approve, transferToUA, allowance,
+balanceOf, balanceOfUA, totalSupply, name, symbol, decimals (ERC-20), registry (SCaaSDex, ZetherStatements), kind (pure,
+the factory's check). The cold rows, each removed alone from the sketch face (sketch branch, forge build of the two
+faces, runtime bytes saved; nothing else changed):
+row | kind 5 | kind 13
+FACTORY | 62 | 62
+SMART_KEY_ACCOUNT_IMPL | 58 | 58
+chainUid (also read by ZetherStatements) | 55 | 55
+factory | 61 | 61
+implementation | 61 | 61
+IS_HEDERA | 76 | 76
+RATE_WINDOW | 33 | 33
+COMPLIANCE_REGISTRY_CODEHASH | - | 62
+all together | 401 | 468
+A moved row keeps a declared `_forwardView` stub on the face: about 137 B per view row (the sketch's entries-only
+variant). Net per row: about -60 to -104 B, so moving them makes each face larger (kind 5 about +560 B, kind 13 about
++630 B). Even the gross upper bound (no stub) leaves kind 13 at 38,609 B, 3,223 B over T-1, and kind 5 at 34,390 B,
+996 B to T-1 (under the 1 KB rule). A moved row would also pay the forwarding (about +6,884 gas per call, poolOn's
+figure). Lever B not applied; no module, test or pin moved. via-IR on the faces stays the controller's next call.
