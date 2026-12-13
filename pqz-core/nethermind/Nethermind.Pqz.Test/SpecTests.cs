@@ -312,12 +312,41 @@ public class SpecTests
     }
 
     /// <summary>fndsa-precompile FP-4 "Where the calibrated prices enter": the three ML-DSA changes of the genesis schedule
-    /// (the calibrated figures, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise) against the archived reset-5 schedule 0.</summary>
+    /// (the calibrated figures, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise) against the archived reset-5 schedule 0,
+    /// and <c>selftestGas</c>, the smallest row after the raise of <see cref="RaisedRows"/> (D6).</summary>
     private static readonly (string Key, long? Old, long New)[] GenesisMlDsa =
-        [("mldsa44Gas", 49_000, 111_712), ("mldsa65Gas", 68_000, 151_712), ("mldsa87Gas", null, 203_712)];
+        [("mldsa44Gas", 49_000, 111_712), ("mldsa65Gas", 68_000, 151_712), ("mldsa87Gas", null, 203_712), ("selftestGas", 2_012_000, 2_232_000)];
+
+    /// <summary>CTR-PQZ-0011 calibration-raise (owner 2026-12-13): the ops 1 to 7 rows of the genesis schedule raised from the
+    /// archived reset-5 price to the figure of the quiet-host passes 3 and 4 (<c>runs/2026-12-13-t30-calib.md</c> §12):
+    /// (op, id prefix, stmtLen, legs, auditorOn, old, new). Every other row keeps the archive's price.</summary>
+    private static readonly (int Op, string Id, int StmtLen, int? Legs, int? AuditorOn, long Old, long New)[] RaisedRows =
+    [
+        (1, "13c3adfc", 74752, null, null, 4_598_000, 5_445_000),
+        (1, "13c3adfc", 93312, null, null, 5_492_000, 5_521_000),
+        (1, "9c2af7b3", 74752, null, null, 3_143_000, 3_552_000),
+        (1, "9c2af7b3", 93312, null, null, 3_302_000, 3_888_000),
+        (2, "13c3adfc", 56192, null, null, 4_303_000, 4_463_000),
+        (2, "9c2af7b3", 56192, null, null, 3_335_000, 3_502_000),
+        (3, "13c3adfc", 18528, null, null, 3_313_000, 3_546_000),
+        (3, "9c2af7b3", 18528, null, null, 2_093_000, 2_232_000),
+        (4, "9c2af7b3", 37280, null, null, 2_438_000, 2_458_000),
+        (5, "13c3adfc", 37280, null, null, 3_525_000, 3_748_000),
+        (5, "9c2af7b3", 37280, null, null, 2_012_000, 2_797_000),
+        (7, "13c3adfc", 93312, 1, 1, 4_745_000, 4_792_000),
+        (7, "13c3adfc", 130432, 4, 0, 5_344_000, 5_907_000),
+        (7, "13c3adfc", 167808, 4, 1, 6_075_000, 7_621_000),
+        (7, "9c2af7b3", 74752, 1, 0, 3_246_000, 4_013_000),
+        (7, "9c2af7b3", 93312, 1, 1, 3_171_000, 4_190_000),
+        (7, "9c2af7b3", 93312, 2, 0, 3_205_000, 3_727_000),
+        (7, "9c2af7b3", 112000, 2, 1, 3_376_000, 4_477_000),
+        (7, "9c2af7b3", 130432, 4, 0, 3_436_000, 3_958_000),
+        (7, "9c2af7b3", 167808, 4, 1, 5_035_000, 5_864_000),
+        (7, "9c2af7b3", 260992, 8, 1, 8_030_000, 8_838_000)
+    ];
 
     /// <summary>The fields other than <c>pqz</c> in which <paramref name="now"/> differs from <paramref name="archive"/>
-    /// with exactly the three <see cref="GenesisMlDsa"/> changes applied (an archive that does not hold their old values
+    /// with exactly the four <see cref="GenesisMlDsa"/> changes applied (an archive that does not hold their old values
     /// is named too).</summary>
     public static string[] FirstScheduleMismatches(JsonObject now, JsonObject archive)
     {
@@ -338,9 +367,11 @@ public class SpecTests
     /// <summary>core-l0 owner ruling (4), superseded for three fields by fndsa-precompile FP-4 (§0 item 5):
     /// <c>chain/engine-pqz.json</c> is the reset-5 schedule 0 (<c>runs/2026-11-16-testnet-reset5-engine-pqz.json</c>,
     /// untouched) with its 14 PQZL rows relabelled to <see cref="PqzSetIds"/>' <c>/v7</c> id, every row the same, and every
-    /// other field the same but exactly the three ML-DSA changes of <see cref="GenesisMlDsa"/> (<c>mldsa44Gas</c> 49,000 →
-    /// 111,712, <c>mldsa65Gas</c> 68,000 → 151,712, <c>mldsa87Gas</c> absent → 203,712): the no-rise rule leaves the genesis
-    /// schedule as the only place the calibrated prices can enter. "At the same prices" stands for every other field.</summary>
+    /// other field the same but exactly the four changes of <see cref="GenesisMlDsa"/> (<c>mldsa44Gas</c> 49,000 →
+    /// 111,712, <c>mldsa65Gas</c> 68,000 → 151,712, <c>mldsa87Gas</c> absent → 203,712, <c>selftestGas</c> 2,012,000 → 2,232,000):
+    /// the no-rise rule leaves the genesis schedule as the only place the calibrated prices can enter. Every row the same but
+    /// the 21 of <see cref="RaisedRows"/> (CTR-PQZ-0011 calibration-raise, owner 2026-12-13). "At the same prices" stands for
+    /// every other row and field.</summary>
     [Test]
     public void Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices()
     {
@@ -354,18 +385,28 @@ public class SpecTests
         Assert.That(rn.Count(r => (string)r!["id"]! == pqzl), Is.EqualTo(14));
         Assert.That(rn.Select(r => (string)r!["id"]!).Distinct(), Is.EquivalentTo(new[] { pqzl, pqzh }));
         Assert.That(ro.Count, Is.EqualTo(rn.Count));
+        int raised = 0;
         for (int i = 0; i < ro.Count; i++)
         {
             JsonObject want = ro[i]!.DeepClone().AsObject();
             if ((string)want["id"]! == retired) want["id"] = pqzl;
+            var up = RaisedRows.Where(x => x.Op == (int)want["op"]! && ((string)want["id"]!)[2..10] == x.Id && x.StmtLen == (int)want["stmtLen"]!
+                && x.Legs == (int?)want["legs"] && x.AuditorOn == (int?)want["auditorOn"]).ToArray();
+            if (up.Length == 1)
+            {
+                Assert.That((long)want["gas"]!, Is.EqualTo(up[0].Old), $"row {i}: the archive's price before the raise");
+                want["gas"] = up[0].New;
+                raised++;
+            }
             Assert.That(JsonNode.DeepEquals(rn[i], want), $"row {i}: {rn[i]!.ToJsonString()} != {want.ToJsonString()}");
         }
-        Assert.That(FirstScheduleMismatches(now, old), Is.Empty, "the schedule's other fields: the archive with the three ML-DSA changes");
-        // controls: the archive against itself differs in exactly the three fields; one other field changed is named
-        Assert.That(FirstScheduleMismatches(old, old), Is.EquivalentTo(new[] { "mldsa44Gas", "mldsa65Gas", "mldsa87Gas" }), "the archive itself");
+        Assert.That(raised, Is.EqualTo(RaisedRows.Length), "every raised row is a row of the archive");
+        Assert.That(FirstScheduleMismatches(now, old), Is.Empty, "the schedule's other fields: the archive with the four changes");
+        // controls: the archive against itself differs in exactly the four fields; one other field changed is named
+        Assert.That(FirstScheduleMismatches(old, old), Is.EquivalentTo(new[] { "mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "selftestGas" }), "the archive itself");
         JsonObject other = now.DeepClone().AsObject();
-        other["selftestGas"] = (long)other["selftestGas"]! + 1;
-        Assert.That(FirstScheduleMismatches(other, old), Is.EqualTo(new[] { "selftestGas" }), "a fourth field changed");
+        other["timestamp"] = "0x1";
+        Assert.That(FirstScheduleMismatches(other, old), Is.EqualTo(new[] { "timestamp" }), "a fifth field changed");
     }
 
     /// <summary>Plan 5h Task 8d part 2b: the head timestamp the id check reads (and <c>PQZ-START</c> logs) is the block
