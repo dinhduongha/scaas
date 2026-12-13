@@ -12,7 +12,7 @@ least two clean passes, else the row is measured again (no figure); the figure =
 The noisy passes stay in the record. The old figure is the run record's (§4): the max gas over passes 1 and 2. Passes:
 1, 2 (calib-l1final-n2304-kmax4096-pass<N>-ops89101112131415.txt) and the l1p95 --pool-rows passes from 3 on, less
 DISCARDED (owner 2026-12-13: op 10's passes 5 and 6, the host not quiet), which stay in the record and the report.
-A pass after 4 is flagged when its p50 differs by more than 2 % from the median p50 of the row's passes 1 to 4."""
+Each pass's p50 is printed and recorded as information only (owner 2026-12-13: no p50-based flag or discard)."""
 
 import glob
 import json
@@ -54,7 +54,6 @@ ROWS = {"op 9 0217a990 648": ("7825-margin", 11_720_288), "op 10 0217a990 55992"
 SET = "n2304-kmax4096"
 DISCARDED = {("op 10 0217a990 55992", 5): "owner 2026-12-13: host not quiet",
              ("op 10 0217a990 55992", 6): "owner 2026-12-13: host not quiet"}
-P50_TOL = 0.02
 
 
 def gather(here=HERE, discarded=DISCARDED):
@@ -71,11 +70,6 @@ def gather(here=HERE, discarded=DISCARDED):
                     rows.setdefault(k, []).append((pass_of(f), num(r["t_row ms"]), int(num(r["gas"]))))
     return rows, p50
 
-
-def p50_flags(p50):
-    """{pass: deviation} of the passes after 4 whose p50 is more than P50_TOL off the median p50 of passes 1 to 4"""
-    ref = statistics.median(v for p, v in p50.items() if p <= 4)
-    return {p: round(v / ref - 1, 4) for p, v in sorted(p50.items()) if p > 4 and abs(v / ref - 1) > P50_TOL}
 
 
 def rule(passes):
@@ -96,7 +90,6 @@ def compute(rows, p50=None):
         if p50 is not None:
             out[k]["discarded"] = {str(p): why for (r, p), why in sorted(DISCARDED.items()) if r == k}
             out[k]["p50"] = {str(p): v for p, v in sorted(p50[k].items())}
-            out[k]["p50Flags"] = {str(p): d for p, d in p50_flags(p50[k]).items()}
     return out
 
 
@@ -111,8 +104,7 @@ def self_test():
     bad = json.loads(json.dumps(good))
     bad["x"]["figure"] = 3_900  # the max over every pass, the noisy one included: a wrong figure
     assert check(bad, rows) == ["x"], "a wrong recorded figure must fail"
-    assert p50_flags({1: 24.0, 2: 24.1, 3: 23.9, 4: 24.0, 5: 24.4, 6: 24.6}) == {6: 0.025}, "24.6 is 2.5 % off 24.0"
-    print("self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check; the p50 flag)")
+    print("self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check)")
 
 
 def check(recorded, rows, p50=None):
@@ -129,7 +121,7 @@ def report(res):
             print(f"| {p} | {p99:.3f} | {p99 / v['medianP99']:.3f} | {g:,} | {'yes' if int(p) in v['noisy'] else '-'} |")
         new = "measure again (fewer than two clean passes)" if v["figure"] is None else f"{v['figure']:,} ({v['figure'] - ceil:+,} against the figure)"
         print(f"dropped: {', '.join(map(str, v['noisy'])) or 'none'}; old {v['old']:,} ({v['old'] - ceil:+,}) -> new {new}")
-        print(f"discarded: {v['discarded'] or 'none'}; p50 ms by pass {v['p50']}; p50 flags (> 2 % off passes 1-4): {v['p50Flags'] or 'none'}\n")
+        print(f"discarded: {v['discarded'] or 'none'}; p50 ms by pass (information) {v['p50']}\n")
 
 
 def main(argv):
