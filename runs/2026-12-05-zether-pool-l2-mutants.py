@@ -180,7 +180,8 @@ ZPP = "smartcontracts/evm/script/ZetherPoolProofs.sol"
 ONCHAIN36 = (
     'cd smartcontracts/evm && M=$(mktemp -d) && RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" '
     'MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | '
-    "grep -E '^BAD|^negatives|^verifiers:|^ok +zetherpool|FAIL|^local \\|'; rm -rf $M; exit $r"
+    "grep -E '^BAD|^negatives|^verifiers:|^ok +zetherpool|FAIL|^local \\|'; grep -h 'script failed' $M/zetherpool-local.log; "
+    "rm -rf $M; exit $r"
 )
 
 TASKS = {
@@ -826,13 +827,47 @@ TASKS = {
             "BAD zether-pool ZetherPoolVerifier.verify circuit 0 flipped",
         ),
     ],
+    # Task 36, the slices of tokens L (the auditor link), A (NAMED_ASP) and D (CHAIN_DERIVED, the exclusions)
+    "36lad": [
+        (
+            "op-link-off",
+            [(ZPG, "(ys[AUD_USER], 2, true)", "(ys[AUD_USER], 2, false)")],
+            ONCHAIN36,
+            "L: the linked withdraw",
+        ),
+        (
+            "op-link-neg-expects-other",
+            [(ZPG, "            abi.encodeWithSelector(IZetherPool.AuditorLinkRequired.selector),\n",
+              "            abi.encodeWithSelector(IZetherPoolVerifier.BadProof.selector),\n")],
+            ONCHAIN36,
+            "BAD negative negative withdraw: no link on a link-on token",
+        ),
+        (
+            "op-asp-root-unposted",
+            [(ZPG, "        IZetherPool(pt).mtxPoolSetAspRoot(root, 1, vub, auth);\n", "")],
+            ONCHAIN36,
+            "poolAspRoots: the posted root",
+        ),
+        (
+            "op-d-grant-two-uses",
+            [(ZPG, "(g.max, g.maxUses) = (type(uint128).max, 1);", "(g.max, g.maxUses) = (type(uint128).max, 2);")],
+            ONCHAIN36,
+            "BAD negative negative relayed exclusion",
+        ),
+        (
+            "op-d-router-other-signer",
+            [(ZPG, "vm.sign(pk_, _routerDigest(", "vm.sign(PAYER_PK, _routerDigest(")],
+            ONCHAIN36,
+            "D: the relayed exclusion",
+        ),
+    ],
     # Task 36, the slice of token P's hidden side (ZetherPool.s.sol `_hiddenSide`, ZetherPoolProofs.sol `_proveAny`)
     "36p": [
         (
-            "op-hidden-yrcpt-unwritten",
-            [(ZPP, '            r = string.concat(r, _f("yRcpt", _qs(vm.toString(w.yRcpt))));\n', "")],
+            "op-hidden-credit-other-key",
+            [(ZPG, "        w.yRcpt = reg.keyOf(uas[0]);\n", "        w.yRcpt = reg.keyOf(uas[1]);\n")],
             ONCHAIN36,
-            "the hidden withdraw",
+            "script failed: the hidden withdraw",
         ),
         (
             "op-hidden-neg-expects-other",

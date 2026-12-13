@@ -20,6 +20,14 @@ import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {ZetherKeys} from "../../test/zether/helpers/ZetherKeys.sol";
 import {ZetherPoolTypes} from "../../src/zether/pool/ZetherPoolTypes.sol";
+import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
+import {IGovernance} from "../../src/governance/IGovernance.sol";
+import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
+import {GovernanceRouterTypes as T} from "../../src/governance/GovernanceRouterBase.sol";
+import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
+import {OnchainForwarder} from "./OnchainForwarder.sol";
+import {OnchainWallet} from "./OnchainWallet.sol";
 
 /// @notice zether-pool L2 Task 36, the on-chain run's group `zetherpool` (not `pool`: Zether ≠ PQZ), first slice: the pool
 ///         entries on each pool-capable kind the deploy books (2, 3, 10, 11), on a token `P` of each made on the deploy's
@@ -35,8 +43,10 @@ import {ZetherPoolTypes} from "../../src/zether/pool/ZetherPoolTypes.sol";
 ///         under `ALL`, a link on a link-off token, a replay (`NullifierSpent`, `PoolNonce`), a changed public input
 ///         (`BadProof`), a public deposit signed by another key, a deposit on a pool-off token (`PoolDisabled`). P's
 ///         hidden side (`_hiddenSide`): alice's second hidden deposit, a hidden withdraw to her (circuit 8) and the hidden
-///         note's ragequit, her pending checked by decryption. Open (Task 36): the tokens `L` (the auditor link), `A`
-///         (`NAMED_ASP`), `D` (`CHAIN_DERIVED`, the exclusions). Writes `deployments/onchain-<net>-zetherpool.json` (address -> label).
+///         note's ragequit, her pending checked by decryption. Token `L` (`_linkKind`: the auditor link, release keys 1
+///         and 9, the copy decrypted), token `A` (`_aspKind`: `NAMED_ASP`, the root posted by bob, release key 2), token
+///         `D` on kinds 10 and 11 (`_excludeKind`: `CHAIN_DERIVED`, `CREATOR`, the relayed and the issuer's exclusions,
+///         release keys 6 and 17, kind 10 frozen, kind 11 paused). Writes `deployments/onchain-<net>-zetherpool.json` (address -> label).
 ///         Needs --ffi, `PRIVATE_KEY` (the sender), `NET`. Test chains only. UNAUDITED contracts.
 contract ZetherPoolGroup is ZetherE2E {
     using stdJson for string;
@@ -46,6 +56,11 @@ contract ZetherPoolGroup is ZetherE2E {
     uint256 internal constant RHO_P2 = 0x7e3; // the second public deposit's note
     uint256 internal constant RHO_H2 = 0x7e5; // alice's second hidden deposit, ragequit from the hidden source
     uint256 internal constant RHO_P3 = 0x7e6; // the third public deposit, withdrawn hidden to alice
+    uint256 internal constant RHO_L0 = 0x7f0; // token L's notes: the linked withdraw, the linked hidden withdraw
+    uint256 internal constant RHO_L1 = 0x7f1;
+    uint256 internal constant RHO_A0 = 0x7f2; // token A's notes: the withdraw against the ASP root, a second label
+    uint256 internal constant RHO_A1 = 0x7f3;
+    uint256 internal constant AUD_USER = 2; // token L's auditor: user 2's key (test chains only)
     bytes32 internal constant SIBLING_WORD = keccak256("scaas.onchain.sibling-chain-word");
 
     string internal bookJson;
@@ -85,7 +100,14 @@ contract ZetherPoolGroup is ZetherE2E {
         uint8[4] memory kinds = [2, 3, 10, 11];
         for (uint256 i; i < 4; ++i) {
             _kind(kinds[i]);
+            _linkKind(kinds[i]);
+            _aspKind(kinds[i]);
         }
+        (fw, wallet) = (new OnchainForwarder(), new OnchainWallet());
+        _book(address(fw), "OnchainForwarder");
+        _book(address(wallet), "OnchainWallet");
+        _excludeKind(10);
+        _excludeKind(11);
         _poolOff();
         vm.stopBroadcast();
         _poolProofsDone();
@@ -100,12 +122,19 @@ contract ZetherPoolGroup is ZetherE2E {
             : k == 3 ? "WrappedZetherToken" : k == 10 ? "NormalZetherRegulatedToken" : "WrappedZetherRegulatedToken";
     }
 
-    /// Token `P` of kind `k`; alice holds `POOL_SHIELDED` shielded (rolled over), the sender public units.
-    function _token(uint8 k) internal returns (address p) {
+    /// Token `P` of kind `k`.
+    function _token(uint8 k) internal returns (address) {
         IFactoryToken.TokenConfig memory c;
-        (c.name, c.symbol, c.decimals, c.features) = ("Zether pool P", "zpP", 6, 1 << GovernanceBits.PAYABLE);
         c.conf = _poolConf();
-        bytes32 s = keccak256(abi.encode(salt, "zetherpool", k));
+        return _tokenWith(k, c, "P");
+    }
+
+    /// The group's token `tag` of kind `k` from `c` (its `conf`, and for token D its regulated bits, admin and issuer);
+    /// alice holds `POOL_SHIELDED` shielded (rolled over), the sender public units.
+    function _tokenWith(uint8 k, IFactoryToken.TokenConfig memory c, string memory tag) internal returns (address p) {
+        (c.name, c.symbol, c.decimals) = (string.concat("Zether pool ", tag), string.concat("zp", tag), 6);
+        c.features |= 1 << GovernanceBits.PAYABLE;
+        bytes32 s = keccak256(abi.encode(salt, "zetherpool", tag, k));
         if (k == 2 || k == 10) {
             (c.initialSupply, c.initialHolder) = (1_000_000, me);
             if (k == 10) {
@@ -138,13 +167,14 @@ contract ZetherPoolGroup is ZetherE2E {
         NormalZetherToken(p).mtxRollOver(uas[0], 1);
         require(IZetherPool(p).poolOn(), "the pool is off on the deployed release");
         _book(p, _label(k));
-        console.log(string.concat("      zetherpool P kind ", vm.toString(k), " at ", vm.toString(p)));
+        console.log(string.concat("      zetherpool ", tag, " kind ", vm.toString(k), " at ", vm.toString(p)));
     }
 
     /// One kind: Task 31's four entries (ZetherE2E's `_poolHidden`, `_poolPublic`, `_poolWithdraw`, `_poolRagequit`, on
     /// this token), then a second public deposit and its note's relayed `ZETHER` withdraw to bob; the views; the negatives.
     function _kind(uint8 k) internal {
         pt = _token(k);
+        pOf[k] = pt;
         _expect(pt, 0, POOL_SHIELDED, 0, string.concat("kind ", vm.toString(k), ": alice shielded 2000"));
         uint64 vub = uint64(block.number + 100_000);
         _poolHidden(vub);
@@ -378,6 +408,379 @@ contract ZetherPoolGroup is ZetherE2E {
             abi.encodeWithSelector(IZetherPool.NullifierSpent.selector),
             "negative hidden withdraw: a replay (NullifierSpent)"
         );
+    }
+
+    // ------------------------------------------------------------------ token L: the auditor link (Task 36)
+
+    /// The sender's public deposits of notes `rho0`, `rho1` on `pt` (leaves `n`, `n + 1`); their labels.
+    function _twoPublic(uint256 rho0, uint256 rho1, uint64 vub) internal returns (bytes32 l0, bytes32 l1) {
+        bytes32 d = MetaTxLib.pad(me);
+        uint64 n = IZetherPool(pt).poolNonce(d);
+        (bool ok,) = pt.call(_publicCall(rho0, vub));
+        require(ok, "public deposit");
+        (ok,) = pt.call(_publicCall(rho1, vub));
+        require(ok, "public deposit");
+        (l0, l1) = (_labelOf(pt, d, 2, n), _labelOf(pt, d, 2, n + 1));
+    }
+
+    /// The link record of `nf` is the call's link (`cA`, `dA`, `cCp`), at the token's auditor epoch.
+    function _linkRecord(bytes32 nf, ZetherPoolTypes.ZetherPoolAuditorLink memory l) internal view {
+        ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory r = IZetherPool(pt).poolAuditorLink(nf);
+        (uint32 epoch,,,,) = IZetherToken(pt).auditorState();
+        require(
+            keccak256(abi.encode(r.cA, r.dA, r.cCp)) == keccak256(abi.encode(l.cA, l.dA, l.cCp)) && r.keyEpoch == epoch,
+            "poolAuditorLink: the link record"
+        );
+    }
+
+    /// Token L of kind `k`: `LINEAGE`, `ALL`, the auditor link on (the auditor user 2's key, `OPTIONAL`). Two public
+    /// deposits; note 0 withdrawn with the link to the sender (`PUBLIC`, release key 1), its link record read back;
+    /// note 1 withdrawn hidden with the link and the auditor copy to alice (release key 9): the link and credit records
+    /// read back, alice's pending decrypted (600) and the copy under the auditor's key (600). The negative: the linked
+    /// withdraw with its link removed (`AuditorLinkRequired`, an unspent nullifier: the link's shape is checked after the
+    /// spend).
+    function _linkKind(uint8 k) internal {
+        IFactoryToken.TokenConfig memory c0;
+        c0.conf = _poolConf();
+        (c0.conf.auditorKey, c0.conf.auditorMode, c0.conf.zetherPool.auditorLink) = (ys[AUD_USER], 2, true);
+        pt = _tokenWith(k, c0, "L");
+        uint64 vub = uint64(block.number + 100_000);
+        (bytes32 l0, bytes32 l1) = _twoPublic(RHO_L0, RHO_L1, vub);
+        WithdrawIn memory w;
+        (w.t, w.circuitId, w.index, w.label, w.v, w.rho) = (pt, 1, 0, l0, PV, RHO_L0);
+        (w.leg, w.recipient, w.amount, w.vub) = (ZetherPoolTypes.LEG_PUBLIC, MetaTxLib.pad(me), W_AMOUNT, vub);
+        WithdrawCall memory c = _proveAny(w);
+        uint256 pub = IERC20(pt).balanceOf(me);
+        (bool ok,) = pt.call(_withdrawData(c));
+        require(ok, "L: the linked withdraw");
+        require(IERC20(pt).balanceOf(me) == pub + W_AMOUNT, "L: the recipient's public balance");
+        _linkRecord(c.w.nullifier, c.link);
+        WithdrawCall memory x = abi.decode(abi.encode(c), (WithdrawCall));
+        x.w.nullifier = bytes32(uint256(c.w.nullifier) ^ 1);
+        delete x.link;
+        _neg(
+            pt,
+            _withdrawData(x),
+            abi.encodeWithSelector(IZetherPool.AuditorLinkRequired.selector),
+            "negative withdraw: no link on a link-on token (AuditorLinkRequired)"
+        );
+        _linkHidden(l1, vub);
+        console.log(string.concat("ok    zetherpool L kind ", vm.toString(k), ": both links read back, the copy 600"));
+    }
+
+    /// Token L's note 1 withdrawn hidden with the link and the auditor copy to alice (release key 9).
+    function _linkHidden(bytes32 l1, uint64 vub) internal {
+        WithdrawIn memory h;
+        (h.t, h.circuitId, h.index, h.label, h.v, h.rho) = (pt, 9, 1, l1, PV, RHO_L1);
+        (h.recipient, h.amount, h.vub) = (uas[0], W_AMOUNT, vub);
+        (h.yRcpt, h.creditCopy) = (reg.keyOf(uas[0]), true);
+        WithdrawCall memory hc = _proveAny(h);
+        (bool ok,) = pt.call(_withdrawData(hc));
+        require(ok, "L: the linked hidden withdraw");
+        _linkRecord(hc.h.nullifier, hc.link);
+        ZetherPoolTypes.ZetherPoolCreditRecord memory r = IZetherPool(pt).poolCredit(hc.h.nullifier);
+        require(
+            keccak256(abi.encode(r.cW, r.dW, r.cWa, r.dWa))
+                == keccak256(abi.encode(hc.credit.cW, hc.credit.dW, hc.credit.cWa, hc.credit.dWa)),
+            "L: the credit record"
+        );
+        _expect(pt, 0, POOL_SHIELDED, W_AMOUNT, "L: linked hidden withdraw 600 to alice (release key 9): alice");
+        uint256 copy = _decrypt(AUD_USER, abi.encode(r.cWa), abi.encode(r.dWa));
+        require(copy == W_AMOUNT, "L: the auditor's copy");
+    }
+
+    // ------------------------------------------------------------------ token A: NAMED_ASP (Task 36)
+
+    /// Bob's (token A's `aspUA`) Zether Schnorr signature of the post of `root` at seq 1.
+    function _aspSig(bytes32 root, uint64 vub) internal view returns (IUARegistry.UASig memory auth) {
+        auth.signature = ZetherKeys.schnorr(
+            xs[1],
+            reg.uaMessage(
+                UAKinds.ZETHER_BLS12381, ZetherPoolTypes.PURPOSE_ZETHER_POOL, th.aspRoot(_typed(pt), root, 1, vub)
+            ),
+            true
+        );
+    }
+
+    /// Token A of kind `k`: `LINEAGE`, `NAMED_ASP`, `aspUA` bob's Zether UA. Two public deposits; note 0's
+    /// withdraw proved against the ASP tree over both labels (release key 2), that root posted under bob's Schnorr
+    /// signature (`mtxPoolSetAspRoot`, seq 1; the ring read back), then the withdraw sent. The negative: the same root again at
+    /// seq 1 (`AspSeq`).
+    function _aspKind(uint8 k) internal {
+        IFactoryToken.TokenConfig memory c0;
+        c0.conf = _poolConf();
+        (c0.conf.zetherPool.associationMode, c0.conf.zetherPool.aspUA) = (2, uas[1]);
+        pt = _tokenWith(k, c0, "A");
+        uint64 vub = uint64(block.number + 100_000);
+        (bytes32 l0, bytes32 l1) = _twoPublic(RHO_A0, RHO_A1, vub);
+        WithdrawIn memory w;
+        (w.t, w.circuitId, w.index, w.label, w.v, w.rho) = (pt, 2, 0, l0, PV, RHO_A0);
+        (w.leg, w.recipient, w.amount, w.vub) = (ZetherPoolTypes.LEG_PUBLIC, MetaTxLib.pad(me), W_AMOUNT, vub);
+        (w.aspLabels, w.aspIndex) = (string.concat("[", _qs(vm.toString(l0)), ", ", _qs(vm.toString(l1)), "]"), 0);
+        WithdrawCall memory c = _proveAny(w);
+        bytes32 root = c.w.aspRoot;
+        IUARegistry.UASig memory auth = _aspSig(root, vub);
+        IZetherPool(pt).mtxPoolSetAspRoot(root, 1, vub, auth);
+        (bytes32[30] memory roots, uint64 seq) = IZetherPool(pt).poolAspRoots();
+        require(seq == 1 && roots[0] == root, "poolAspRoots: the posted root");
+        uint256 pub = IERC20(pt).balanceOf(me);
+        (bool ok,) = pt.call(_withdrawData(c));
+        require(ok, "A: the withdraw against the ASP root");
+        require(IERC20(pt).balanceOf(me) == pub + W_AMOUNT, "A: the recipient's public balance");
+        _neg(
+            pt,
+            abi.encodeCall(IZetherPool.mtxPoolSetAspRoot, (root, 1, vub, auth)),
+            abi.encodeWithSelector(IZetherPool.AspSeq.selector),
+            "negative mtxPoolSetAspRoot: seq not the next (AspSeq)"
+        );
+        console.log(string.concat("ok    zetherpool A kind ", vm.toString(k), ": ASP root posted, withdraw under it"));
+    }
+
+    // ------------------------------------------------------------------ token D: CHAIN_DERIVED, the exclusions (Task 36)
+
+    OnchainForwarder internal fw; // every token D's issuer (bits 5-7 take a contract or an msig UA: `RoleNotContract`)
+    OnchainWallet internal wallet; // each token D's limited bit-5 holder (ERC-1271 under the sender's key), via the router
+    mapping(uint8 => address) internal pOf; // token P of each kind
+    uint256 internal constant RHO_D = 0x800; // token D's notes 0..3: RHO_D + i
+    bytes32 internal constant REF_D = keccak256("scaas.onchain.zetherpool.exclude");
+    uint256 internal laneD; // the wallet's router lane on this token D: 9 + its kind (each kind's negative keeps its nonce)
+    address internal constant RCPT_D = address(0xD0D0); // token D's withdraw recipient (never frozen)
+
+    /// The association tree's siblings of deposit `i` on `pt`, rebuilt from one `poolDeposits` page (an excluded label a
+    /// 0 leaf; depth 32, empty subtrees `zero(h)`), as a reader does (ZAP-0012, ZAP-0066).
+    function _assocSiblings(uint256 i) internal view returns (bytes32[32] memory sib) {
+        (bytes32[] memory labels, ZetherPoolTypes.ZetherPoolDepositRecord[] memory recs) =
+            IZetherPool(pt).poolDeposits(0, 100);
+        uint256[] memory level = new uint256[](labels.length);
+        for (uint256 j; j < labels.length; ++j) {
+            level[j] = recs[j].excluded ? 0 : PoseidonBls._hash2(PoseidonBls.ASSOC, uint256(labels[j]), 0);
+        }
+        for (uint256 h; h < 32; ++h) {
+            uint256 j = (i >> h) ^ 1;
+            sib[h] = bytes32(j < level.length ? level[j] : PoseidonBls.zero(h));
+            uint256[] memory up = new uint256[]((level.length + 1) / 2);
+            for (uint256 m; m < up.length; ++m) {
+                uint256 r = 2 * m + 1 < level.length ? level[2 * m + 1] : PoseidonBls.zero(h);
+                up[m] = PoseidonBls._hash2(PoseidonBls.NODE, level[2 * m], r);
+            }
+            level = up;
+        }
+    }
+
+    function _uidOf(address t_) internal view returns (bytes32 u) {
+        (, u) = _separator(t_);
+    }
+
+    /// The router's EIP-712 digest of the wallet's exclusion of `label` on `pt` (fee mode `NONE`, fee 0).
+    function _routerDigest(GovernanceRouter gr, MetaTxLib.UAEnvelope memory e, bytes32 label, bytes32[32] memory sib)
+        internal
+        view
+        returns (bytes32)
+    {
+        return MessageHashUtils.toTypedDataHash(
+            _routerSep(gr),
+            keccak256(
+                bytes.concat(
+                    abi.encode(T.UA_ZETHER_POOL_EXCLUDE, e.from, pt),
+                    abi.encode(label, REF_D, keccak256(abi.encodePacked(sib)), _uidOf(pt)),
+                    abi.encode(e.batch, e.nonce, e.validUntil, e.mode, address(0), e.fee, address(0))
+                )
+            )
+        );
+    }
+
+    /// The router's salted EIP-712 domain separator, from its `eip712Domain()`.
+    function _routerSep(GovernanceRouter gr) internal view returns (bytes32) {
+        (, string memory name, string memory version, uint256 chainId, address vc, bytes32 ds,) = gr.eip712Domain();
+        return keccak256(
+            abi.encode(UAKinds.DOMAIN_TYPEHASH, keccak256(bytes(name)), keccak256(bytes(version)), chainId, vc, ds)
+        );
+    }
+
+    /// The router calldata of the wallet's exclusion of `label` on `pt` at its lane's next nonce, signed by its owner.
+    function _routerExclude(bytes32 label) internal view returns (bytes memory) {
+        GovernanceRouter gr = GovernanceRouter(dep.readAddress(".governance_router"));
+        bytes32 from = MetaTxLib.pad(address(wallet));
+        MetaTxLib.UAEnvelope memory e = MetaTxLib.UAEnvelope(
+            from, laneD, gr.mtxNonce(from, laneD), block.timestamp + 7 days, 0, address(0), 0, address(0)
+        );
+        bytes32[32] memory sib = _assocSiblings(IZetherPool(pt).poolDeposit(label).depositIndex);
+        (uint8 v, bytes32 r, bytes32 s_) = vm.sign(pk_, _routerDigest(gr, e, label, sib));
+        IUARegistry.UASig memory a;
+        a.signature = abi.encodePacked(r, s_, v);
+        return abi.encodeCall(GovernanceRouter.mtxZetherPoolExclude, (e, pt, label, REF_D, sib, _uidOf(pt), a));
+    }
+
+    /// The issuer's (the forwarder's) direct `poolExclude` of `label` on `t_` under the chain word `word`.
+    function _fwExclude(address t_, bytes32 label, bytes32 word) internal view returns (bytes memory) {
+        bytes32[32] memory sib = _assocSiblings(IZetherPool(t_).poolDeposit(label).depositIndex);
+        return abi.encodeCall(
+            OnchainForwarder.forwardCall, (t_, abi.encodeCall(IZetherPool.poolExclude, (label, REF_D, sib, word)))
+        );
+    }
+
+    /// Note `i` of `l`'s withdraw to `RCPT_D` (release key 6: `CREATOR`, the association tree over `l`, label 0 a 0
+    /// leaf when `ex0`).
+    function _dIn(bytes32[4] memory l, uint256 i, uint64 vub, bool ex0) internal view returns (WithdrawIn memory w) {
+        (w.t, w.circuitId, w.index, w.label, w.v, w.rho) =
+        (pt, 6, IZetherPool(pt).poolDeposit(l[i]).leafIndex, l[i], PV, RHO_D + i);
+        (w.leg, w.recipient, w.amount, w.vub) = (ZetherPoolTypes.LEG_PUBLIC, MetaTxLib.pad(RCPT_D), W_AMOUNT, vub);
+        w.aspLabels = string.concat(
+            "[",
+            ex0 ? "null" : _qs(vm.toString(l[0])),
+            ", ",
+            _qs(vm.toString(l[1])),
+            ", ",
+            _qs(vm.toString(l[2])),
+            ", ",
+            _qs(vm.toString(l[3])),
+            "]"
+        );
+        w.aspIndex = uint32(i);
+    }
+
+    /// The depositor's ragequit of note `i` (release key 17, `CREATOR`), its public units back.
+    function _dRagequit(bytes32 label, uint256 i, uint64 vub) internal {
+        RagequitCall memory q =
+            _proveRagequit(RagequitIn(pt, 17, IZetherPool(pt).poolDeposit(label).leafIndex, label, PV, RHO_D + i, vub));
+        uint256 pub = IERC20(pt).balanceOf(me);
+        IZetherPool(pt)
+            .mtxPoolRagequit(q.label, q.leafIndex, q.amount, q.nullifier, q.vub, q.proof, _nativeSig(q.signed));
+        require(IERC20(pt).balanceOf(me) == pub + PV, "D: the ragequit pays the depositor");
+    }
+
+    /// Token D of kind `k` (10, 11): `CREATOR`, `CHAIN_DERIVED`, `FREEZE` and `PAUSE` on, the sender the admin, the
+    /// forwarder the issuer. Four public deposits; note 0's withdraw proved; the wallet granted bit 5 for one use
+    /// (`grantDelay` 0: at once) and label 0 excluded through `GovernanceRouter.mtxZetherPoolExclude` (fee 0); note 1's
+    /// withdraw against the new root accepted, note 0's ragequit accepted. Kind 10: the sender frozen (note 2's ragequit
+    /// accepted). Kind 11: the token paused. Then the issuer's own exclusion of label 3 and its ragequit (open under
+    /// both). The negatives: note 0's withdraw (`UnknownAspRoot`; `TokenPaused` on kind 11), the grant's second use
+    /// (`GrantExhausted`), label 0 again (`LabelExcluded`), a sibling chain word (`ChainUidMismatch`), the sender direct
+    /// (`MissingRole`), token P (`FeatureNotSet`), a deposit (`Frozen` on 10, `TokenPaused` on 11).
+    function _excludeKind(uint8 k) internal {
+        IFactoryToken.TokenConfig memory c;
+        c.conf = _poolConf();
+        (c.conf.zetherPool.ragequitMode, c.conf.zetherPool.associationMode) = (1, 1);
+        c.features = 1 << GovernanceBits.FREEZE | 1 << GovernanceBits.PAUSE;
+        (c.admin, c.roles.issuer) = (MetaTxLib.pad(me), MetaTxLib.pad(address(fw)));
+        c.reg.termsHash = keccak256("scaas.onchain.terms");
+        (pt, laneD) = (_tokenWith(k, c, "D"), 9 + k);
+        uint64 vub = uint64(block.number + 100_000);
+        bytes32[4] memory l;
+        uint64 n = IZetherPool(pt).poolNonce(MetaTxLib.pad(me));
+        for (uint256 i; i < 4; ++i) {
+            (bool ok,) = pt.call(_publicCall(RHO_D + i, vub));
+            require(ok, "D: public deposit");
+            l[i] = _labelOf(pt, MetaTxLib.pad(me), 2, n + uint64(i));
+        }
+        WithdrawCall memory w0 = _proveAny(_dIn(l, 0, vub, false));
+        _dExclude(k, l);
+        bytes memory w0Data = _withdrawData(w0);
+        if (k == 10) {
+            _neg(
+                pt,
+                w0Data,
+                abi.encodeWithSelector(IZetherPool.UnknownAspRoot.selector),
+                "negative withdraw: an excluded label's note, proved before (UnknownAspRoot)"
+            );
+        }
+        WithdrawCall memory w1 = _proveAny(_dIn(l, 1, vub, true));
+        uint256 pub = IERC20(pt).balanceOf(RCPT_D);
+        (bool sent,) = pt.call(_withdrawData(w1));
+        require(sent && IERC20(pt).balanceOf(RCPT_D) == pub + W_AMOUNT, "D: note 1's withdraw against the new root");
+        _dRagequit(l[0], 0, vub);
+        _dStates(k, l, vub, w0Data);
+        console.log(
+            string.concat("ok    zetherpool D kind ", vm.toString(k), ": relayed + issuer exclusions, ragequits")
+        );
+    }
+
+    /// The wallet's one-use grant, the relayed exclusion of label 0 (the record and the window's restart read back), the
+    /// authority negatives.
+    function _dExclude(uint8 k, bytes32[4] memory l) internal {
+        IGovernance.GrantTerms memory g;
+        (g.max, g.maxUses) = (type(uint128).max, 1);
+        IGovernance(pt).setGrant(GovernanceBits.FREEZE, MetaTxLib.pad(address(wallet)), g, _uidOf(pt));
+        (,, uint32 e0) = IZetherPool(pt).poolAssocRoots();
+        address gr = dep.readAddress(".governance_router");
+        (bool ok,) = gr.call(_routerExclude(l[0]));
+        require(ok, "D: the relayed exclusion");
+        (,, uint32 e1) = IZetherPool(pt).poolAssocRoots();
+        require(IZetherPool(pt).poolDeposit(l[0]).excluded && e1 == e0 + 1, "D: label 0 excluded, the window restarted");
+        _dNegatives(l, gr);
+        _dFeatureNotSet(pOf[k], l[1]);
+    }
+
+    /// The exclusion's authority negatives on `pt` (by `eth_call` on the final state).
+    function _dNegatives(bytes32[4] memory l, address gr) internal {
+        _neg(
+            gr,
+            _routerExclude(l[1]),
+            abi.encodeWithSelector(IGovernance.GrantExhausted.selector, uint8(5)),
+            "negative relayed exclusion: the one-use grant spent (GrantExhausted)"
+        );
+        _neg(
+            address(fw),
+            _fwExclude(pt, l[0], _uidOf(pt)),
+            abi.encodeWithSelector(IZetherPool.LabelExcluded.selector),
+            "negative exclusion: a label excluded already (LabelExcluded)"
+        );
+        _neg(
+            address(fw),
+            _fwExclude(pt, l[1], SIBLING_WORD),
+            abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, _uidOf(pt), SIBLING_WORD),
+            "negative exclusion: a sibling chain word (ChainUidMismatch)"
+        );
+        _neg(
+            pt,
+            abi.encodeCall(IZetherPool.poolExclude, (l[1], REF_D, _assocSiblings(1), _uidOf(pt))),
+            abi.encodeWithSelector(IGovernance.MissingRole.selector, GovernanceBits.FREEZE, MetaTxLib.pad(me)),
+            "negative exclusion: the sender, no bit 5 (MissingRole)"
+        );
+    }
+
+    /// The issuer's exclusion on token P `p` (bit 5 not set): `FeatureNotSet(5)`.
+    function _dFeatureNotSet(address p, bytes32 label) internal {
+        bytes32[32] memory none;
+        bytes memory inner = abi.encodeCall(IZetherPool.poolExclude, (label, REF_D, none, _uidOf(p)));
+        _neg(
+            address(fw),
+            abi.encodeCall(OnchainForwarder.forwardCall, (p, inner)),
+            abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, GovernanceBits.FREEZE),
+            "negative exclusion: token P, bit 5 not set (FeatureNotSet)"
+        );
+    }
+
+    /// Kind 10: the sender frozen, note 2's ragequit accepted, a deposit refused `Frozen`. Kind 11: the token paused, a
+    /// deposit and note 0's withdraw refused `TokenPaused`. Both: the issuer's own exclusion of label 3, then its ragequit.
+    function _dStates(uint8 k, bytes32[4] memory l, uint64 vub, bytes memory w0Data) internal {
+        bytes32 u = _uidOf(pt);
+        if (k == 10) {
+            fw.forwardCall(pt, abi.encodeCall(IRegulatedToken.freeze, (MetaTxLib.pad(me), REF_D, bytes32(0), u)));
+            _dRagequit(l[2], 2, vub);
+            _neg(
+                pt,
+                _publicCall(RHO_D + 4, vub),
+                abi.encodeWithSelector(IRegulatedToken.Frozen.selector, MetaTxLib.pad(me)),
+                "negative public deposit: the depositor frozen (Frozen)"
+            );
+        } else {
+            uint64 until = uint64(block.timestamp + 1 days);
+            fw.forwardCall(pt, abi.encodeCall(IRegulatedToken.pause, (REF_D, until, u)));
+            bytes memory paused = abi.encodeWithSelector(IRegulatedToken.TokenPaused.selector, until);
+            _neg(pt, _publicCall(RHO_D + 4, vub), paused, "negative public deposit: the token paused (TokenPaused)");
+            _neg(pt, w0Data, paused, "negative withdraw: the token paused (TokenPaused)");
+        }
+        uint256 e0 = _epoch();
+        fw.forwardCall(pt, abi.encodeCall(IZetherPool.poolExclude, (l[3], REF_D, _assocSiblings(3), u)));
+        require(
+            IZetherPool(pt).poolDeposit(l[3]).excluded && _epoch() == e0 + 1, "D: the issuer's exclusion of label 3"
+        );
+        _dRagequit(l[3], 3, vub);
+    }
+
+    function _epoch() internal view returns (uint256 e) {
+        (,, e) = IZetherPool(pt).poolAssocRoots();
     }
 
     /// A copy of `w` (a memory struct assignment shares the struct: each negative changes its own copy, one field each).
