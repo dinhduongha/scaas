@@ -133,6 +133,13 @@ static class Cal
         bool pq = Array.IndexOf(a, "--pq") >= 0, dryRun = Array.IndexOf(a, "--dry") >= 0;
         // --pool-rows op:id:stmtLen,... (owner 2026-12-13): only those pool rows (Pool.Run); no poolSelftestGas then
         string[]? poolOnly = Array.IndexOf(a, "--pool-rows") is var pi and >= 0 ? a[pi + 1].Split(',') : null;
+        // a selector naming no row, or several, is refused by name before any clock read or file write
+        if (poolOnly is not null && (ops is null || !ops.Contains(PqzSchedule.OpPoolMerkleHash) ? "--pool-rows: needs --ops with the pool group (op 13 and a pool op)"
+                : Pool.PoolRowsGap(Pool.LibKeys(), poolOnly, out _)) is { } rowsGap)
+        {
+            Console.WriteLine($"# {rowsGap}; nothing timed, no schedule written");
+            return 2;
+        }
         if (pq && ops is not null)
         {
             Console.WriteLine("# --pq and --ops: one selection; no schedule written");

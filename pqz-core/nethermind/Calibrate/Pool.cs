@@ -59,6 +59,28 @@ static class Pool
         return new RowTime(valid.Max(x => x.p50), v, adv.p99, adv.Name ?? "", Math.Max(v, adv.p99), v95, Math.Max(v95, a95));
     }
 
+    /// <summary>The library's pool row keys, sorted as <see cref="Run"/> times them.</summary>
+    internal static List<(int op, uint len, string id)> LibKeys() =>
+        PqzNative.PoolRows().Select(r => (op: r.Op, len: (uint)r.StmtLen, id: Convert.ToHexStringLower(r.Id))).OrderBy(k => k.op).ThenBy(k => k.id).ThenBy(k => k.len).ToList();
+
+    /// <summary>--pool-rows (owner 2026-12-13): each selector "op:id:stmtLen", id a hex prefix of at least 8 digits, must
+    /// name exactly one of <paramref name="keys"/>; null and the picked keys, else the first refusal by name.</summary>
+    internal static string? PoolRowsGap(IReadOnlyList<(int op, uint len, string id)> keys, IReadOnlyList<string> only, out List<(int op, uint len, string id)> pick)
+    {
+        pick = [];
+        if (only.Count == 0) return "--pool-rows: no selector";
+        foreach (string sel in only)
+        {
+            string[] f = sel.Split(':');
+            if (f.Length != 3 || f[1].Length < 8 || !int.TryParse(f[0], out int op) || !uint.TryParse(f[2], out uint len))
+                return $"--pool-rows {sel}: not op:id:stmtLen with an id of 8 or more hex digits";
+            var hit = keys.Where(k => k.op == op && k.len == len && k.id.StartsWith(f[1].ToLowerInvariant())).ToList();
+            if (hit.Count != 1) return $"--pool-rows {sel}: names {hit.Count} pool rows at {SelfTest.Set}, not one";
+            pick.Add(hit[0]);
+        }
+        return null;
+    }
+
     static readonly byte[] One = [.. new byte[31], 1], Zero = new byte[32];
 
     static (int op, uint len, string id) Key(byte[] x) =>
@@ -254,15 +276,7 @@ static class Pool
 
         if (only is not null)
         {
-            List<(int op, uint len, string id)> pick = [];
-            foreach (string sel in only)
-            {
-                string[] f = sel.Split(':');
-                var hit = f.Length == 3 && f[1].Length >= 8 && int.TryParse(f[0], out int op) && uint.TryParse(f[2], out uint len)
-                    ? keys.Where(k => k.op == op && k.len == len && k.id.StartsWith(f[1].ToLowerInvariant())).ToList() : [];
-                if (hit.Count != 1) throw new InvalidOperationException($"--pool-rows {sel}: names {hit.Count} pool rows at {SelfTest.Set}, not one");
-                pick.Add(hit[0]);
-            }
+            if (PoolRowsGap(keys, only, out var pick) is { } gap) throw new InvalidOperationException(gap); // Exec refuses first
             keys = keys.Where(pick.Contains).ToList();
             w($"# --pool-rows: {keys.Count} of the set's pool rows, {string.Join(", ", only)}");
         }

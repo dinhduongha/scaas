@@ -709,6 +709,55 @@ public class CalibrateTests
         }
     }
 
+    /// <summary>Owner 2026-12-13: a --pool-rows selector naming no pool row, several, or malformed is refused by name;
+    /// through Exec, rc 2 and nothing written, before any clock read (the clock throws here), dry or priced; a selector
+    /// naming one row each passes (positive control, on synthetic keys and on the library's).</summary>
+    [Test]
+    public void Calibrate_pool_rows_selector_refused_by_name()
+    {
+        List<(int op, uint len, string id)> keys = [(9, 648, "0217a990aa"), (9, 648, "0217a990bb"), (9, 680, "0217a990aa"), (10, 55992, "1ac4d8e7cc")];
+        Assert.That(Pool.PoolRowsGap(keys, ["9:0217a990a:648", "10:1ac4d8e7:55992"], out var pick), Is.Null, "positive control");
+        Assert.That(pick, Is.EqualTo(new[] { keys[0], keys[3] }));
+        foreach (var (sel, want) in new[] { ("9:0217a990:648", "names 2 pool rows"), ("9:0217a990aa:649", "names 0 pool rows"),
+            ("9:0217a9:648", "8 or more hex digits"), ("9:0217a990aa", "not op:id:stmtLen"), ("x:0217a990aa:648", "not op:id:stmtLen") })
+            Assert.That(Pool.PoolRowsGap(keys, [sel], out _), Does.Contain(want), sel);
+        Assert.That(Pool.PoolRowsGap(keys, [], out _), Does.Contain("no selector"));
+        Assert.That(Pool.LibKeys(), Is.Not.Empty, "the library has pool rows at this set");
+        var lib = Pool.LibKeys()[0];
+        Assert.That(Pool.PoolRowsGap(Pool.LibKeys(), [$"{lib.op}:{lib.id[..8]}:{lib.len}"], out _), Is.Null, "a library row (positive control)");
+        Func<long> clock = Cal.Clock;
+        TextWriter stdout = Console.Out;
+        Cal.Clock = () => throw new InvalidOperationException("a clock read before the selection was decided");
+        try
+        {
+            foreach (string sel in new[] { $"{lib.op}:{lib.id[..8]}:{lib.len + 1}", "9:0217a9:648" })
+                foreach (bool dry in new[] { false, true })
+                {
+                    string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
+                    try
+                    {
+                        StringWriter o = new();
+                        Console.SetOut(o);
+                        string[] a = ["run", Path.Combine(tmp, "none.jsonl"), Path.Combine(tmp, "none.jsonl"), tmp, Path.Combine(tmp, "out"), "--ops", "8,9,10,11,12,13,14,15", "--pool-rows", sel, "--label", "x"];
+                        int rc = Cal.Exec(dry ? [.. a, "--dry"] : a);
+                        Console.SetOut(stdout);
+                        Assert.That(o.ToString(), Does.Contain($"--pool-rows {sel}").And.Contain("nothing timed, no schedule written"), $"{sel} dry {dry}");
+                        Assert.That(rc, Is.EqualTo(2), $"{sel} dry {dry}");
+                        Assert.That(Directory.Exists(Path.Combine(tmp, "out")), Is.False, $"{sel} dry {dry}: nothing written");
+                    }
+                    finally
+                    {
+                        Console.SetOut(stdout);
+                        Directory.Delete(tmp, true);
+                    }
+                }
+        }
+        finally
+        {
+            Cal.Clock = clock;
+        }
+    }
+
     /// <summary>The Merkle hash plan's Task 11: a selection naming pool ops and not op 13, op 15 alone (a selection that
     /// reaches no pool branch, which a group holding 8 or 14 would hide), or op 13 alone prints its missing group and
     /// writes nothing, decided before any clock read (the clock throws here), dry or priced.</summary>
