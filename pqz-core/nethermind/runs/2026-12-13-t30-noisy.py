@@ -3,14 +3,16 @@
 exceeds its ceiling (op 9 0217a990 648, 7825-margin 11,720,288; op 10 0217a990 55992, floor-bound 11,301,372). Every
 other row keeps the max over its passes as recorded. Stdlib only; python3 -I.
 
-    2026-12-13-t30-noisy.py              print the report; write 2026-12-13-t30-noisy.json if it does not exist
+    2026-12-13-t30-noisy.py              print the report (with --write: and write 2026-12-13-t30-noisy.json)
     2026-12-13-t30-noisy.py --check      recompute and compare with 2026-12-13-t30-noisy.json: exit 1 on any difference
     2026-12-13-t30-noisy.py --self-test  the rule on fixed passes, and a wrong recorded figure failing the check
 
 The rule, per row: a pass is noisy when its p99 (t_row) > 1.12 x the median p99 of that row over all its passes; at
 least two clean passes, else the row is measured again (no figure); the figure = the max gas over the clean passes.
 The noisy passes stay in the record. The old figure is the run record's (§4): the max gas over passes 1 and 2. Passes:
-1, 2 (calib-l1final-n2304-kmax4096-pass<N>-ops89101112131415.txt) and the l1p95 --pool-rows passes 3 to 6."""
+1, 2 (calib-l1final-n2304-kmax4096-pass<N>-ops89101112131415.txt) and the l1p95 --pool-rows passes from 3 on, less
+DISCARDED (owner 2026-12-13: op 10's passes 5 and 6, the host not quiet), which stay in the record and the report.
+A pass after 4 is flagged when its p50 differs by more than 2 % from the median p50 of the row's passes 1 to 4."""
 
 import glob
 import json
@@ -50,19 +52,30 @@ def pass_of(f):
 
 ROWS = {"op 9 0217a990 648": ("7825-margin", 11_720_288), "op 10 0217a990 55992": ("floor-bound", 11_301_372)}
 SET = "n2304-kmax4096"
+DISCARDED = {("op 10 0217a990 55992", 5): "owner 2026-12-13: host not quiet",
+             ("op 10 0217a990 55992", 6): "owner 2026-12-13: host not quiet"}
+P50_TOL = 0.02
 
 
-def gather(here=HERE):
-    """{row name: [(pass, p99, gas)]}"""
-    rows = {}
+def gather(here=HERE, discarded=DISCARDED):
+    """{row name: [(pass, p99, gas)]} less the discarded passes, and {row name: {pass: p50}} over every pass"""
+    rows, p50 = {}, {}
     files = sorted(glob.glob(os.path.join(here, f"{DAY}-calib-l1final-{SET}-pass[12]-ops89101112131415.txt")))
     files += sorted(f for f in glob.glob(os.path.join(here, f"{DAY}-calib-l1p95-{SET}-pass*-ops*.txt")) if pass_of(f) > 0)
     for f in files:
         for r in table(open(f).read(), "| op | id | stmtLen | valid inputs | valid n | p50"):
             k = f"op {r['op']} {r['id']} {r['stmtLen']}"
             if k in ROWS:
-                rows.setdefault(k, []).append((pass_of(f), num(r["t_row ms"]), int(num(r["gas"]))))
-    return rows
+                p50.setdefault(k, {})[pass_of(f)] = num(r["p50 valid ms"])
+                if (k, pass_of(f)) not in discarded:
+                    rows.setdefault(k, []).append((pass_of(f), num(r["t_row ms"]), int(num(r["gas"]))))
+    return rows, p50
+
+
+def p50_flags(p50):
+    """{pass: deviation} of the passes after 4 whose p50 is more than P50_TOL off the median p50 of passes 1 to 4"""
+    ref = statistics.median(v for p, v in p50.items() if p <= 4)
+    return {p: round(v / ref - 1, 4) for p, v in sorted(p50.items()) if p > 4 and abs(v / ref - 1) > P50_TOL}
 
 
 def rule(passes):
@@ -73,13 +86,17 @@ def rule(passes):
     return (max(clean) if len(clean) >= 2 else None), noisy, med
 
 
-def compute(rows):
+def compute(rows, p50=None):
     out = {}
     for k, ps in sorted(rows.items()):
         fig, noisy, med = rule(ps)
         old = max(g for p, _, g in ps if p in (1, 2))
         out[k] = {"passes": {str(p): [p99, g] for p, p99, g in sorted(ps)}, "medianP99": med, "noisy": noisy,
                   "old": old, "figure": fig}
+        if p50 is not None:
+            out[k]["discarded"] = {str(p): why for (r, p), why in sorted(DISCARDED.items()) if r == k}
+            out[k]["p50"] = {str(p): v for p, v in sorted(p50[k].items())}
+            out[k]["p50Flags"] = {str(p): d for p, d in p50_flags(p50[k]).items()}
     return out
 
 
@@ -94,11 +111,12 @@ def self_test():
     bad = json.loads(json.dumps(good))
     bad["x"]["figure"] = 3_900  # the max over every pass, the noisy one included: a wrong figure
     assert check(bad, rows) == ["x"], "a wrong recorded figure must fail"
-    print("self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check)")
+    assert p50_flags({1: 24.0, 2: 24.1, 3: 23.9, 4: 24.0, 5: 24.4, 6: 24.6}) == {6: 0.025}, "24.6 is 2.5 % off 24.0"
+    print("self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check; the p50 flag)")
 
 
-def check(recorded, rows):
-    now = compute(rows)
+def check(recorded, rows, p50=None):
+    now = compute(rows, p50)
     return [k for k in sorted(set(now) | set(recorded)) if now.get(k) != recorded.get(k)]
 
 
@@ -110,20 +128,22 @@ def report(res):
         for p, (p99, g) in v["passes"].items():
             print(f"| {p} | {p99:.3f} | {p99 / v['medianP99']:.3f} | {g:,} | {'yes' if int(p) in v['noisy'] else '-'} |")
         new = "measure again (fewer than two clean passes)" if v["figure"] is None else f"{v['figure']:,} ({v['figure'] - ceil:+,} against the figure)"
-        print(f"dropped: {', '.join(map(str, v['noisy'])) or 'none'}; old {v['old']:,} ({v['old'] - ceil:+,}) -> new {new}\n")
+        print(f"dropped: {', '.join(map(str, v['noisy'])) or 'none'}; old {v['old']:,} ({v['old'] - ceil:+,}) -> new {new}")
+        print(f"discarded: {v['discarded'] or 'none'}; p50 ms by pass {v['p50']}; p50 flags (> 2 % off passes 1-4): {v['p50Flags'] or 'none'}\n")
 
 
 def main(argv):
     if argv[1:] == ["--self-test"]:
         self_test()
         return 0
-    res = compute(gather())
+    rows, p50 = gather()
+    res = compute(rows, p50)
     if argv[1:] == ["--check"]:
-        bad = check(json.load(open(OUT)), gather())
+        bad = check(json.load(open(OUT)), rows, p50)
         print("noisy figures: " + ("match the record" if not bad else f"DIFFER on {len(bad)} rows: {', '.join(bad[:5])}"))
         return 1 if bad else 0
     report(res)
-    if not os.path.exists(OUT):
+    if argv[1:] == ["--write"]:
         with open(OUT, "w") as f:
             json.dump(res, f, indent=1)
             f.write("\n")
