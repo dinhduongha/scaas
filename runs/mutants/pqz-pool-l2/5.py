@@ -107,11 +107,13 @@ MUTANTS = [
     tree(
         "tree-op-falls-back-to-library",
         [
+            (TREE, LEN_CHECK, "if (!ok || ans.length != want) return (r, node);"),
             (
                 TREE,
-                LEN_CHECK,
-                "if (!ok || ans.length != want) return _appendSol(t, PqzPoolDigestLib.unpack(leaf), n, matrix);",
-            )
+                "op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix);\n",
+                "op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix);\n"
+                "        if (op && r.w0 == 0 && r.w1 == 0) (r, node) = _appendSol(t, e, n, matrix);\n",
+            ),
         ],
         "test_opPath_neverFallsBack",
     ),
