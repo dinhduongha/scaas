@@ -1,5 +1,8 @@
-# 32 mutants at commit 4de27ec70 (name | outcome | test)
+# 32 mutants at commit 8b194d061 (name | outcome | test)
 gas-row-calldata-unsubtracted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRagequit.t.sol' --match-test 'test_sdkGas_ragequit'
 gas-row-state-dropped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAsp.t.sol' --match-test 'test_sdkGas_aspRoot'
 gas-relayed-exclude-stub-target | killed | ../../scripts/capped forge test --match-path 'test/gas/SdkGasRouterZetherPool.t.sol' --match-test 'test_gas_relayedZetherPoolExclude_realToken'
-3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+gas-integrated-root-not-last | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawIntegrated.t.sol' --match-test 'test_sdkGas_integrated'
+gas-pendc-only-not-set | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_sdkGas_withdrawHiddenPending'
+gas-pending-full-not-set | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_sdkGas_withdrawHiddenPending'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
