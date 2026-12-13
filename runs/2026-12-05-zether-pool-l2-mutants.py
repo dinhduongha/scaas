@@ -169,6 +169,15 @@ ZERO35 = "        if (ZetherTypes.UA.unwrap(beneficiary) == bytes32(0)) return 0
 FEE35 = "    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) private pure returns (uint256) {\n" + ZERO35
 
 
+# Task 36: the pool group of the on-chain run (matrix.sh local, anvil only): one run of zetherpool + verifiers per command
+ZPG = "smartcontracts/evm/script/onchain/ZetherPool.s.sol"
+VFY = "smartcontracts/evm/script/onchain/verifiers.py"
+ONCHAIN36 = (
+    'cd smartcontracts/evm && M=$(mktemp -d) && RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" '
+    'MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | '
+    "grep -E '^BAD|^negatives|^verifiers:|^ok +zetherpool|FAIL|^local \\|'; rm -rf $M; exit $r"
+)
+
 TASKS = {
     "2": [
         (
@@ -768,6 +777,27 @@ TASKS = {
             [(LIB, FEE35, FEE35.replace("private pure", "private view").replace(ZERO35, ZERO35 + "        _requireRegistered(c, beneficiary);\n"))],
             forge(T27, "test_handlerReachesTheHiddenDeposit"),
             "the fee to a native id",
+        ),
+    ],
+    "36": [
+        (
+            "op-group-not-scheduled",
+            [("smartcontracts/evm/script/onchain/sched.py", '    "zetherpool",  # zether-pool L2 Task 36', '    # "zetherpool",  # zether-pool L2 Task 36')],
+            "python3 -I smartcontracts/evm/script/onchain/sched.py self-test",
+            "GROUP_UNKNOWN: 'zetherpool' is not a matrix group",
+        ),
+        (
+            "op-neg-expects-other",
+            [(ZPG, "            abi.encodeWithSelector(IZetherPool.UnknownRoot.selector),\n",
+              "            abi.encodeWithSelector(IZetherPool.NullifierSpent.selector),\n")],
+            ONCHAIN36,
+            "BAD negative negative withdraw: an unknown root",
+        ),
+        (
+            "op-verifiers-pool-unflipped",
+            [(VFY, "            pr = proof[:-1] + bytes([proof[-1] ^ 1]) if flip else proof\n", "            pr = proof\n")],
+            ONCHAIN36,
+            "BAD zether-pool ZetherPoolVerifier.verify circuit 0 flipped",
         ),
     ],
 }
