@@ -864,8 +864,10 @@ TASKS = {
     # Task 36, the slice of token P's hidden side (ZetherPool.s.sol `_hiddenSide`, ZetherPoolProofs.sol `_proveAny`)
     "36p": [
         (
-            "op-hidden-credit-other-key",
-            [(ZPG, "        w.yRcpt = reg.keyOf(uas[0]);\n", "        w.yRcpt = reg.keyOf(uas[1]);\n")],
+            # the proved withdraw sent to bob instead (the prover refuses a key that is not the recipient's)
+            "op-hidden-credit-other-recipient",
+            [(ZPG, '        (ok,) = pt.call(_withdrawData(c));\n        require(ok, "the hidden withdraw");',
+              '        c.h.recipient = uas[1];\n        (ok,) = pt.call(_withdrawData(c));\n        require(ok, "the hidden withdraw");')],
             ONCHAIN36,
             "script failed: the hidden withdraw",
         ),
