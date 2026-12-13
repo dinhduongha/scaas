@@ -24,3 +24,4 @@ docker run --rm --memory 4g --cpus 4 -u "$(id -u):$(id -g)" -e HOME=/tmp -e DOTN
     dotnet test Nethermind.Pqz.Test/Nethermind.Pqz.Test.csproj -c Release -m:2 -p:UseSharedCompilation=false -p:PqzSet="$PQZ_SET" ${PQZ_TEST_FILTER:+--filter "$PQZ_TEST_FILTER"} --logger "console;verbosity=normal"
     echo "rc=$?"' >"$OUT" 2>&1
 grep -E "^# P6f|sha256 loaded|Passed!|Failed!|Total tests|Passed:|Failed:|rc=" "$OUT"
+grep -q '^rc=0$' "$OUT" # the exit status: dotnet test's (the container's sh exits 0 after its echo)

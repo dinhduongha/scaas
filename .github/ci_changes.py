@@ -84,6 +84,18 @@ JOBS = {
     ]
     + VENDOR
     + RT,
+    # the Nethermind plugin's suite (run-tests.sh) at the four sets: the plugin, the library it loads and what that builds,
+    # the set parameters, the vectors its corpus reads
+    "nethermind-plugin": [
+        "pqz-core/nethermind/",
+        "pqz-core/pqzl/",
+        "pqz-core/pqzh/",
+        "pqz-core/stmt/",
+        "pqz-core/ffi/",
+        "pqz-core/params/sets/",
+        "smartcontracts/vectors/pqz/",
+    ]
+    + RT,
     "zether-prover": ["clients/zether-prover/", "clients/scaas-ct/", "smartcontracts/evm/", "smartcontracts/vectors/"]
     + VENDOR
     + RT,
@@ -378,6 +390,26 @@ if __name__ == "__main__":
         "pqz-core/glic/absence.sh",
     ):
         assert not needed([p])["pqz"], p  # chain scripts, plugin, local gates: not read by the pqz job
+    # the plugin's suite: the plugin, the library it loads and its crates, the sets, the vectors; not the fuzz or gate scripts
+    for p in (
+        "pqz-core/nethermind/Nethermind.Pqz/X.cs",
+        "pqz-core/nethermind/run-tests.sh",
+        "pqz-core/ffi/src/x.rs",
+        "pqz-core/pqzl/rust/src/x.rs",
+        "pqz-core/pqzh/ligero/src/x.rs",
+        "pqz-core/stmt/src/x.rs",
+        "pqz-core/params/sets/n2816-kmax65536/set.toml",
+        "smartcontracts/vectors/pqz/n2560-kmax16384/selftest.json",
+    ):
+        assert needed([p])["nethermind-plugin"], p
+    for p in (
+        "pqz-core/fuzz/run.sh",
+        "pqz-core/gate.sh",
+        "pqz-core/nethermind/runs/a.txt",
+        "smartcontracts/evm/src/x.sol",
+    ):
+        assert not needed([p])["nethermind-plugin"], p
+    assert needed([""], ["ci-full"])["nethermind-plugin"] and not needed([""], ["ci-full-pqz"])["nethermind-plugin"]
     assert needed(["clients/ua-rs/src/lib.rs"])["ua-c"] and not needed(["clients/ua-py/x.py"])["pqz"]
     assert (
         needed(["smartcontracts/vectors/ua/nested.json"])["ua-py"] and needed(["smartcontracts/vectors/pqz/a"])["pqz"]
@@ -492,6 +524,7 @@ if __name__ == "__main__":
         "node",
         "scaas-pqz-verifier",
         "pqz",
+        "nethermind-plugin",
         "zether-prover",
         "scaas-ct",
         "ua-rs",

@@ -50,6 +50,10 @@
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
 #                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora)
+#   nethermind-plugin: per PQZ set (matrix n2048-kmax1024, n2304-kmax4096, n2560-kmax16384, n2816-kmax65536), in pqz-core: cargo build --release --locked
+#                  --no-default-features in ffi (pqzl-rust,set-<set>) and nethermind/fault-hooks (pqz-ffi/set-<set>; its library = bin/test-hooks/libpqz_ffi.so);
+#                  nethermind/ref.sh; python3 -I nethermind/corpus.py bin/corpus.jsonl; nethermind/run-tests.sh (the plugin's dotnet test in the pinned SDK
+#                  image, docker --memory 4g; PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS, PQZ_HOOKS_DIR); uploads its log runs/<date>-test-<set>.txt
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
 #   docs:          python3 scripts/test_docs_check.py; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
@@ -317,6 +321,7 @@ jobs:
       docs: ${{ steps.f.outputs.docs }}
       clientkeys: ${{ steps.f.outputs.clientkeys }}
       pqz: ${{ steps.f.outputs.pqz }}
+      nethermind_plugin: ${{ steps.f.outputs.nethermind_plugin }}
       zether_prover: ${{ steps.f.outputs.zether_prover }}
       scaas_ct: ${{ steps.f.outputs.scaas_ct }}
       ua_rs: ${{ steps.f.outputs.ua_rs }}
@@ -1046,6 +1051,58 @@ jobs:
           sed -i 's/--offline //' fuzz/build.sh
           fuzz/build.sh
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
+
+  # The Nethermind plugin's NUnit suite (pqz-core/nethermind/run-tests.sh) at each parameter set: the set's libpqz_ffi.so
+  # (release) and its fault-hook library (pqz-ffi with test-hooks), ref.sh (the pinned Nethermind image's assemblies),
+  # corpus.py (the set's vectors), then the suite in the pinned SDK image (OpenSSL 3.5: ML-DSA). Uploads the text log only.
+  nethermind-plugin:
+    needs: changes
+    if: needs.changes.outputs.nethermind_plugin == 'true'
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [n2048-kmax1024, n2304-kmax4096, n2560-kmax16384, n2816-kmax65536]
+    env:
+      PQZ_SET: ${{ matrix.set }}
+      PQZ_FFI_DIR: ${{ github.workspace }}/pqz-core/ffi/target/release
+      PQZ_HOOKS_DIR: ${{ github.workspace }}/pqz-core/nethermind/bin/test-hooks
+      PQZ_CORPUS: ${{ github.workspace }}/pqz-core/nethermind/bin/corpus.jsonl
+    defaults:
+      run:
+        working-directory: pqz-core
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.set }}
+          workspaces: |
+            pqz-core/ffi
+            pqz-core/nethermind/fault-hooks
+      - name: libpqz_ffi.so and the fault-hook library at ${{ matrix.set }}
+        run: |
+          (cd ffi && cargo build --release --locked --no-default-features --features "pqzl-rust,set-$PQZ_SET")
+          (cd nethermind/fault-hooks && cargo build --release --locked --no-default-features --features "pqz-ffi/set-$PQZ_SET")
+          mkdir -p "$PQZ_HOOKS_DIR" && cp nethermind/fault-hooks/target/release/libpqz_ffi_fault_hooks.so "$PQZ_HOOKS_DIR/libpqz_ffi.so"
+      - name: ref.sh, corpus.py
+        run: |
+          nethermind/ref.sh
+          python3 -I nethermind/corpus.py "$PQZ_CORPUS"
+      # run-tests.sh mounts ~/.nuget/packages into the container: created here, owned by the runner's user
+      - name: run-tests.sh at ${{ matrix.set }}
+        run: |
+          mkdir -p ~/.nuget/packages
+          nethermind/run-tests.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nethermind-plugin-${{ matrix.set }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: pqz-core/nethermind/runs/*-test-${{ matrix.set }}.txt
 
   scaas-ct:
     needs: changes
