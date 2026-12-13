@@ -164,7 +164,7 @@ case "$FAMILY" in
         # (mldsa-off with MLDSA_PRECOMPILE=off, mldsa-on with on), refused by name before anything is sent; the book then
         # keeps every set of this chain (deploybook.py set-merge)
         DS="${DEPLOY_SET:-}"
-        [ -z "$DS" ] || python3 -I script/deploybook.py set-check "$DS" "${MLDSA_PRECOMPILE:-}" >/dev/null ||
+        [ -z "$DS" ] || python3 -I script/deploybook.py set-check "$DS" "${MLDSA_PRECOMPILE:-}" "${FNDSA_PRECOMPILE:-}" >/dev/null ||
             {
                 echo "[deploy] FAIL DEPLOY_SET $DS refused, nothing sent"
                 exit 1

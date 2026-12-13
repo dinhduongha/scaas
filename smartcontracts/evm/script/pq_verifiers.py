@@ -24,6 +24,7 @@ answer, the block hash included. A read no node completes, or one without agreem
 `PQ_PROBE_FAILED` names only a revert a read returned. A creation is signed once and the same bytes go to every node.
 With UA_GEN_BOOK deploy.sh does not run this step (FP-9: a later generation sends no wrapper).
   PRIVATE_KEY=<deployer> [DEPLOY_SALT=…] [FOUNDRY_OUT=out] python3 -I script/pq_verifiers.py <rpc>[,<rpc>…] [--rpc-agree]
+  PQ_VERIFIERS=kinds: the five kinds' wrappers only, no 0x0142 verifier (mldsaalt.sh, FP-11)
   python3 -I script/pq_verifiers.py address <j> <candidate> <cap>    the wrapper address of kind j (0-4) (UADeploy.t.sol)
   python3 -I script/pq_verifiers.py is-test-chain <id>...           y / n per id (UADeploy.t.sol)
 stdout: `PQZ_KEY_VERIFIER=<address>` for deploy.sh and `[deploy] pq-verifiers …` progress lines; e2e.py's check lines go
@@ -229,7 +230,7 @@ def simulate(call, tag, frm, init, at):
     return "ok" if F.data(r)[-40:] == at[2:].lower() and len(r) == 42 else REVERT
 
 
-def chain_read(frm, env, only_ml, fl, pqz_init):
+def chain_read(frm, env, fl, pqz_init):
     """The read's body: what is listed, what is there, what each creation would do; one complete JSON answer."""
 
     def body(call, tag, head):
@@ -238,8 +239,6 @@ def chain_read(frm, env, only_ml, fl, pqz_init):
         p = profile(cid, block0, env)
         kinds = []
         for j, (kind, name) in enumerate(KINDS):
-            if only_ml and j >= 3:
-                continue
             c = candidate(p, j) if fl[0 if j < 3 else 1] else None
             if c is None or head["timestamp"] < c[1]:
                 continue
@@ -348,10 +347,10 @@ def pqz_init():
 def run(nodes, key, agree=False, env=os.environ):
     E.rpc = lambda method, params=(): first(nodes, method, params)
     E.SENDER = E.address(key)
-    only_ml = env.get("PQ_VERIFIERS") == "mldsa"  # mldsaalt.sh: the ML-DSA wrappers only
+    kinds_only = env.get("PQ_VERIFIERS") == "kinds"  # mldsaalt.sh: the five kinds' wrappers, no 0x0142 (FP-11)
     fl = flags(env)
-    k142 = None if only_ml else pqz_init()
-    r = read(nodes, agree, chain_read(E.SENDER, env, only_ml, fl, k142))
+    k142 = None if kinds_only else pqz_init()
+    r = read(nodes, agree, chain_read(E.SENDER, env, fl, k142))
     E.set_ctx(r["chainId"], r["block0"])
     sends = []
     want = json.load(open(os.path.join(E.K.VEC_DIR, "selftest.json")))["hash"]

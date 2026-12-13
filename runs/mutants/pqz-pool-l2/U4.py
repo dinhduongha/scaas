@@ -14,7 +14,7 @@ def py(case):
 
 
 FAILED = '    failed = [KINDS[k["j"]][1] for k in r["kinds"] if k["sim"] == REVERT]\n'
-READ = "    r = read(nodes, agree, chain_read(E.SENDER, env, only_ml, fl, k142))\n"
+READ = "    r = read(nodes, agree, chain_read(E.SENDER, env, fl, k142))\n"
 ROW = "    row = deploybook.row(chain_id, block0)\n    if row is not None:\n        return row\n"
 
 MUTANTS = [

@@ -4,7 +4,7 @@
 #                  once, in the n2304-kmax4096 cell (the committed set, so its at-set run is the default-set `forge test`):
 #                  python3 -I ../../pqz-core/params/sets/gen_set.py --all --check (PqzSet.sol and every generated file equal set.toml's);
 #                  forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol' (cold gas); FOUNDRY_PROFILE=scaas-testnet forge build;
-#                  python3 script/test_*.py; forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; python3 -I script/pqz/test_set_ctx.py; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
+#                  python3 script/test_*.py; forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I script/pqz/test_set_ctx.py; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
 #                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
 #                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline
@@ -452,6 +452,9 @@ jobs:
           for t in script/test_*.py; do echo "## $t"; python3 "$t" || exit 1; done
           # the chain step's address function and test-chain list against DeployBase's (fndsa-precompile FP-9), through ffi
           forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'
+          # the matrix's self-check, the deploy sets, the opposite-mode flags and the keyed gas row (fndsa-precompile FP-11)
+          python3 -I script/onchain/verifiers.py --self-check
+          python3 -I script/onchain/test_mldsa_on.py
           # NET-ALL-0022's other copies of the derivation, by name (the glob above is one level deep and stays so):
           # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
           python3 -I script/pqz/test_set_ctx.py

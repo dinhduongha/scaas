@@ -18,6 +18,7 @@
 #                             plain names when it is the only named target), or else indices 0-3 of
 #                             SCAAS_TESTNET_MNEMONIC_FILE; deploy.sh first if deployments/<key>.json is missing and
 #                             MATRIX_DEPLOY=1
+# RPC_NODES: the node list the group verifiers reads through (comma-separated, failover; ARCH-POS-0015), default the RPC.
 # DEPLOY_SET: the deploy set of a book with sets (owner 2026-11-16: one chain, two deploy sets), default the book's default
 # set mldsa-off; DEPLOY_SET_UNKNOWN / DEPLOY_SET_MISSING stop the target.
 # Books by the chain's key (NET-EVM-0013, script/deploybook.py: chain-uids.json by the chain_uid derived from block 0 and the
@@ -443,7 +444,8 @@ group() {
             echo ok >"$T/res-$g"
             return 0
             ;;
-        verifiers) step "/$g" "$RPC" "" python3 -I script/onchain/verifiers.py "$tgt" "$RPC" || r=1 ;;
+        # FP-11: the node list (RPC_NODES, comma-separated, default the RPC; ARCH-POS-0015)
+        verifiers) step "/$g" "$RPC" "" python3 -I script/onchain/verifiers.py "$tgt" "${RPC_NODES:-$RPC}" || r=1 ;;
         # round 3zh (MD-8): precompile against cache on this chain, a throwaway registry in the opposite MLDSA_PRECOMPILE mode
         mldsaalt)
             step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" ONCHAIN_GAS_MULTIPLIER="${ONCHAIN_GAS_MULTIPLIER:-130}" \

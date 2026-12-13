@@ -46,6 +46,12 @@ the cap's hold), the `MLDSA<x>_VERIFIER=` lines, the single-RPC reads and sends,
 them. In their place the step simulates each creation at one pinned block over the node list and sends nothing on a revert
 (`PQ_PROBE_FAILED`); `DeployBase` finds each wrapper by its address.
 
+Task U5 (FP-11, FP-13): `u5/script/onchain/verifiers.py` and `u5/script/pqz/e2e.py`, whole-file copies at `106997255`: the
+matrix's resolution of each PQ verifier by its position in the base book over one RPC URL, and the standalone e2e's
+`MldsaVerifier` deploys at the fixed addresses `0x…5caa0012` / `0x…5caa0013` (`ML44`, `ML65`) at the 200,000 cap. In their
+place the matrix resolves each kind by its named deploy field and checks `KIND()` / `PRECOMPILE()` against the deploy JSON
+over the node list; the e2e calls the sender and FP-9's per-kind rule (`ml_path`), the cache path at its caps otherwise.
+
 `src/ua/MldsaVerifyOnly.sol` stays in `src/` with its own contract tests (an API is not dropped); the registry's
 verify-only path (spec 2026-11-19-registry-verify-only-kinds) is unchanged. The redesign the spec's FP-16 lists is owed in a
 later round. The authoritative copy is git history: `git show 291d72d6c:smartcontracts/evm/<path>`.

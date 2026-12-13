@@ -15,7 +15,8 @@ the named entries (`NAMED`: `UAEnvelope` first, the op's explicit parameters, th
 sections 5b and 6b; ua-mtx-merge R1, R47: one merged `mtx<entry>` per op over the `UA` struct for every subject, an EOA by its
 own key in `UASig.signature`, `WrapShield` alone on an address `Envelope`), the generic `mtxExecute(UAMetaTransaction, UASig)`
 of section 5 stays as the path of an op without one (TS-D14); `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib` are linked and deployed with the registry; one PQZ holder is an msig (`registerMsig`, `UASig.members`).
-It needs the `PQZ` and ML-DSA precompiles, so a chain run waits for the next reset; `--self-test` is what runs without one.
+It needs the `PQZ` precompile (ML-DSA on its precompile where the profile lists it, else the cache); `--self-test` is what
+runs without one.
 
 Plan 5h Task 8d part 2: the parameter set is pqz_kat's (PQZ_SET, default n2304-kmax4096; the contracts must be built at
 the same set, smartcontracts/evm/script/pqz/at-set.sh, and the node's library too): its vectors (self-test hash, the
@@ -34,8 +35,14 @@ and creates the PQZ tokens OFFCHAIN with the deployer EOA as their transferable 
 
 Owner 2026-11-15: this script keeps its own factory, registry and router for its harness runs (section 1); the chain's
 deploy (`deploy.sh evm`) publishes the PQZ releases 4, 5, 12, 13 on the main factory itself (DeployBase `DEPLOY_PQZ`), and
-its first step (`script/pq_verifiers.py`) builds `PqzKeyVerifier` and the `mldsa87` verifier with this script's
-`Deployer` and probes.
+its first step (`script/pq_verifiers.py`) builds `PqzKeyVerifier` and the PQ wrappers with this script's helpers and probes.
+
+fndsa-precompile FP-13: section 1 calls the same sender (`pq_verifiers.run`, the five kinds' wrappers, PQ_VERIFIERS=kinds),
+then FP-9's per-kind rule through the sender's address function (`ml_path`): a candidate listed and active with the flag on
+(MLDSA_PRECOMPILE, default on) gives the computed wrapper, code required there (`PQ_WRAPPER_MISSING <kind>`); no candidate,
+before its activation or the flag off gives the production cache path at its caps (4,250,000 / 5,950,000, MD-11), every key
+part cached before a register. Its profile is `chain-uids.json` alone, or the run-time profile (PQ_TEST_PROFILE_JSON) under
+the key rule (`e2e_profile`: keyed to this chain id and block-zero hash, on a test chain no row lists).
 
 Deploying contracts and sending transactions only: the node is not touched. Gas price 2·baseFee + 1 gwei (baseFee +
 tip). Test keys of the SCaaS testnet genesis (0x…01–0x…03). Exit 0 iff every check passed."""
@@ -64,8 +71,6 @@ from eth import _mul, address, keccak256, legacy_tx, sign  # noqa: E402
 import pqz_kat as K  # noqa: E402
 
 PQZ = "0x000000000000000000000000000000005caa0f01"
-ML44 = "0x000000000000000000000000000000005caa0012"
-ML65 = "0x000000000000000000000000000000005caa0013"
 PQZL_ID = K.PQZL_ID
 SCALE, MAXS, FEE = 10_000, 1 << 40, 3
 MIN_DECOY, DEC_FEE = (
@@ -80,6 +85,8 @@ MLDSA44, MLDSA65, PQZ_MLWE, SECP256K1, MSIG = 0x0130, 0x0131, 0x0142, 0x0108, 0x
 # provisional row 3,504,000, test PqzStatePinGasTest.test_gasTable_pqzl; 3,000,000 refused every PQZ key registration
 # under those rows). PQZL only: a PQZH registry needs >= 5.1 M (its verifyPop 4.82-5.03 M)
 CAP_ML, CAP_PQZ, BUDGET = 200_000, 4_500_000, 12_000_000
+CAP_ML_CACHE = (4_250_000, 5_950_000)  # DeployBase.CAP_MLDSA44 / CAP_MLDSA65: the cache path's caps (MD-11)
+ML_PARTS = {0x0130: 1, 0x0131: 2}  # PqUA.mldsaParts
 # the registry's txGasCap (owner X1): the local chain's per-transaction cap, from the env as the deploy book gives it (a local
 # test chain under EIP-7825 when unset)
 TX_GAS_CAP = int(os.environ.get("TX_GAS_CAP", str(1 << 24)))
@@ -1601,6 +1608,7 @@ def self_test():
     abi_check()
     release_rows()
     size_baseline_rows()
+    ml_path_rows()
 
 
 def size_baseline_rows():
@@ -1720,23 +1728,36 @@ def run(kd, kr, ke):
 
     # -------------------------------------------------------------- 1. verifiers, registry gen 1, factory, tokens
     log("\n## 1. deploy (P6g plan D15)")
-    ext = json.load(open(os.path.join(ROOT, "smartcontracts/vectors/ua/pq_signatures.json")))
-    mlv = {}
-    for kind, at, lvl, pkl, sgl in ((MLDSA44, ML44, 44, 1312, 2420), (MLDSA65, ML65, 65, 1952, 3309)):
-        k = next(x for x in ext["kinds"] if x["name"] == f"mldsa{lvl}")
-        pk, sg = bytes.fromhex(k["keyData"][2:]), bytes.fromhex(k["pop"]["sig"][2:])
-        valid = pk + sg + kc(TAG[kind], bytes.fromhex(k["pop"]["message"][2:]))
-        bad = bytearray(valid)
-        bad[pkl + 7] ^= 1
-        v = D.deploy(
-            "MldsaVerifier",
-            encs(["w", "w", "b", "b", "w"], [kind, at, valid, bytes(bad), probe_gas(kind, CAP_ML)]),
-            src="MlDsa",
-            label=f"MldsaVerifier {lvl}",
+    # fndsa-precompile FP-13: the chain step's own sender (script/pq_verifiers.py, the five kinds' wrappers, this run's own
+    # 0x0142 below), then FP-9's per-kind rule through its address function (ml_path): never a fixed address
+    import pq_verifiers as PV  # noqa: E402  (here: it imports this module by name)
+
+    PV.run([PV.F.http_node(RPC)], sd.key, False, dict(os.environ, PQ_VERIFIERS="kinds"))
+    sd.nonce = int(rpc("eth_getTransactionCount", [sd.addr, "pending"]), 16)  # the sender's creations went first
+    ts = int(rpc("eth_getBlockByNumber", ["latest", False])["timestamp"], 16)
+    prof = PV.profile(chain, g["hash"], os.environ)
+    mlv, mlcache = {}, {}
+    for j, kind in ((0, MLDSA44), (1, MLDSA65)):
+        at, cap = ml_path(
+            PV,
+            j,
+            prof,
+            os.environ.get("MLDSA_PRECOMPILE", "on") == "on",
+            ts,
+            lambda a: rpc("eth_getCode", [a, "latest"]),
         )
-        got = words(call(v, cd("PRECOMPILE()", [])))[0][12:]
-        check("0x" + got.hex() == at.lower(), f"MldsaVerifier({kind:#06x}).PRECOMPILE() = 0x{got.hex()} (probe passed)")
-        mlv[kind] = v
+        if at is None:  # the production cache path (MD-11): its caps, every key part cached before a register
+            at = D.deploy2(
+                "MldsaVerifier",
+                encs(["w", "w", "b", "b", "w"], [kind, 0, b"", b"", 0]),
+                f"mldsa{44 if j == 0 else 65}_verifier",
+                src="MlDsa",
+            )
+            mlcache[kind] = True
+        log(
+            f"      mldsa{44 if j == 0 else 65}: {'the cache' if mlcache.get(kind) else 'the precompile wrapper'} {at}, cap {cap:,}"
+        )
+        mlv[kind] = (at, cap)
     # the set's self-test R_REG vector (PqzKeyVerifier's pinned probe, PqzSet.PROBE_PQZL; review 8d1 N1: per set).
     # --zero-dep KEEPS PqzKeyVerifier and the registry's 0x0142 slot: only the releases' env drops it (deps = [0x0]). The
     # registry side of this run is unchanged (every holder registers with its R_REG proof, storePqzPop, the 0x0142 list
@@ -1754,8 +1775,8 @@ def run(kd, kr, ke):
     check(words(call(pqv, cd("isSupportedOnThisChain()", [])))[0][-1] == 1, "PqzKeyVerifier.isSupportedOnThisChain()")
     secv = D.deploy("Secp256k1Verifier", b"", label="Secp256k1Verifier")
     kinds = [
-        (MLDSA44, mlv[MLDSA44], CAP_ML),
-        (MLDSA65, mlv[MLDSA65], CAP_ML),
+        (MLDSA44, *mlv[MLDSA44]),
+        (MLDSA65, *mlv[MLDSA65]),
         (PQZ_MLWE, pqv, CAP_PQZ),
         (SECP256K1, secv, 50_000),
     ]
@@ -1864,11 +1885,21 @@ def run(kd, kr, ke):
     # -------------------------------------------------------------- 2. UAs
     log("\n## 2. UAs: ML-DSA UAs and PQZ holders (ML-DSA UA + pqz-mlwe key attribute, real R_REG proofs)")
 
+    def cache_parts(kind, pk, name):
+        """On the cache path (MD-11), every part of the key before its register (`cacheExpandedKey`)."""
+        for part in range(ML_PARTS[kind] if mlcache.get(kind) else 0):
+            sd.send(
+                reg,
+                cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], kind, pk, part),
+                f"cacheExpandedKey {name} part {part}",
+            )
+
     def ml_ua(name, kind, seed):
         lvl = 44 if kind == MLDSA44 else 65
         pk = pq.ml_pk(lvl, seed)
         ua = words(call(reg, cd("uaOf(uint16,bytes)", ["w", "b"], kind, pk)))[0]
         u = UA(name=name, kind=kind, seed=seed, pk=pk, ua=ua)
+        cache_parts(kind, pk, name)
         pop = pq.ml_sign(lvl, seed, kc(TAG[kind], portable("pop", kind=kind, ua=ua)))
         sd.send(
             reg,
@@ -1890,6 +1921,7 @@ def run(kd, kr, ke):
             3, K.build_register(portable("reg", kind=MLDSA65, ua=ua, pqzKey=pk, kemPk=kem), pk), K.i8(s) + K.i16(e)
         )
         ph = kc(proof)
+        cache_parts(MLDSA65, mlpk, name)
         pop = pq.ml_sign(
             65, mlseed, kc(TAG[MLDSA65], portable("pop", kind=MLDSA65, ua=ua, pqzKey=pk, pqzPopHash=ph, kemPk=kem))
         )
@@ -3456,6 +3488,79 @@ def set_ctx(chain, block0):
 
 
 VERIFIER = [None]  # the `Sender` whose EOA is the OFFCHAIN tokens' verifier UA (--zero-dep): the deployer
+
+
+def e2e_profile(PV, chain, block0, env):
+    """FP-13 / FP-9's key rule: `chain-uids.json`'s row for (chain id, block 0); else, on a test chain only, the run-time
+    profile (PQ_TEST_PROFILE_JSON) keyed to this chain id and block-zero hash; else none. The sender's own function."""
+    return PV.profile(chain, block0, env)
+
+
+def ml_path(PV, j, prof, flag_on, ts, code):
+    """FP-9's per-kind rule for ML-DSA kind `j` (0, 1), through the sender's address function: a candidate listed and
+    active (`ts` the head's timestamp) with the flag `on` gives the wrapper at the computed address, code required there
+    (`PQ_WRAPPER_MISSING <kind>`); otherwise the production cache path at its caps (MD-11): (None, cap)."""
+    c = PV.candidate(prof, j) if flag_on else None
+    if c is not None and ts >= c[1]:
+        at = PV.wrapper_address(j, c[0], PV.CAPS[j])
+        if code(at) in ("0x", None):
+            raise SystemExit(f"PQ_WRAPPER_MISSING {PV.KINDS[j][1]}: no code at {at} (fndsa-precompile FP-9)")
+        return at, PV.CAPS[j]
+    return None, CAP_ML_CACHE[j]
+
+
+def ml_path_rows():
+    """No chain (FP-13): the per-kind rule and the profile key rule over fixtures."""
+    sys.path.insert(0, os.path.join(EVM, "script"))
+    import pq_verifiers as PV
+
+    chain, g0, g1 = 31337, "0x" + "11" * 32, "0x" + "22" * 32
+    listed = {"keepsOwnPrecompiles": True, "ownPrecompiles": {"mldsa44": {"address": PV.own(0), "activation": 100}}}
+    rt = dict(listed, chainId=chain, genesisHash=g0)
+    env = {"PQ_TEST_PROFILE_JSON": json.dumps(rt)}
+    w = PV.wrapper_address(0, PV.own(0), PV.CAPS[0])
+    some, none = (lambda a: "0x60"), (lambda a: "0x")
+    prof = e2e_profile(PV, chain, g0, env)
+
+    def refused(f):
+        try:
+            f()
+        except SystemExit as e:
+            return str(e.code).startswith("PQ_WRAPPER_MISSING mldsa44")
+        return False
+
+    check(
+        ml_path(PV, 0, prof, True, 100, lambda a: "0x60" if a == w else "0x") == (w, PV.CAPS[0])
+        and refused(lambda: ml_path(PV, 0, prof, True, 100, none)),
+        "wrapper_present_precompile_path: listed + active + on: the computed wrapper at the precompile cap; none there refused",
+    )
+    check(
+        all(
+            ml_path(PV, j, q, on, ts, some) == (None, CAP_ML_CACHE[j])
+            for j in (0, 1)
+            for q, on, ts in ((None, True, 100), (prof, False, 100), (prof, True, 99), ({}, True, 100))
+        )
+        and ml_path(PV, 1, prof, True, 100, some) == (None, CAP_ML_CACHE[1]),
+        "no_listing_cache_path: no listing, flag off, before activation, kind unlisted: the cache at 4,250,000 / 5,950,000",
+    )
+    check(
+        ml_path(PV, 0, {"keepsOwnPrecompiles": True}, True, 100, some)[0] is None
+        and ml_path(PV, 0, {"ownPrecompiles": listed["ownPrecompiles"]}, True, 100, some)[0] is None
+        and ml_path(PV, 0, None, True, 100, some)[0] is None,
+        "unlisted_scaas_address_not_used: code at a SCaaS address no profile lists is never selected",
+    )
+    check(
+        e2e_profile(PV, chain, g1, env) is None and e2e_profile(PV, chain, g0, env) == rt,
+        "runtime_profile_other_genesis_unused: a profile keyed to another block-zero hash: chain-uids.json alone",
+    )
+    lc = next(r for r in deploybook.rows() if r["key"] == "scaas-testnet")  # a test chain, listed
+    lenv = {"PQ_TEST_PROFILE_JSON": json.dumps(dict(rt, chainId=int(lc["chainId"]), genesisHash=lc["genesisHash"]))}
+    check(
+        e2e_profile(PV, int(lc["chainId"]), lc["genesisHash"], lenv)
+        == deploybook.row(int(lc["chainId"]), lc["genesisHash"]),
+        "runtime_profile_listed_chain_unused: a profile keyed to a listed chain: its chain-uids.json row alone (L-2)",
+    )
+
 
 if __name__ == "__main__":
     main()

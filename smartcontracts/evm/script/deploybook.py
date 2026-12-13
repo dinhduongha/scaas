@@ -21,11 +21,12 @@ in another row whatever its chain id (CHAIN_UID_PRIVATE), a row without `private
 whose block 0 is a private row's genesisHash: CHAIN_UID_PRIVATE.
 Deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets; NET-EVM-0011 Change): one chain may carry more
 than one deploy of the same build, each with its own DEPLOY_SALT, named by a set label (SETS: `mldsa-off`, the deploy with
-MLDSA_PRECOMPILE=off, the default set; `mldsa-on`, MLDSA_PRECOMPILE=on). The chain's one book then holds every set under
+MLDSA_PRECOMPILE=off and FNDSA_PRECOMPILE=off, the default set; `mldsa-on`, both on; fndsa-precompile FP-11). The chain's one book then holds every set under
 `sets.<label>` (the set's own entries, its `releases_json`), and its top level stays the default set's entries
 (`default_set`), so a reader without a set reads the default set. An unknown label: DEPLOY_SET_UNKNOWN; a label the book
-lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE: DEPLOY_SET_MISMATCH.
-  python3 -I script/deploybook.py set-check <label> [<MLDSA_PRECOMPILE>]   the label known (and the deploy's mode its own)
+lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE or FNDSA_PRECOMPILE: DEPLOY_SET_MISMATCH.
+  python3 -I script/deploybook.py set-check <label> [<MLDSA_PRECOMPILE> [<FNDSA_PRECOMPILE>]]   the label known (and the
+    deploy's flags its own)
   python3 -I script/deploybook.py set-prev <previous book> <chain_uid> <block 0 hash>   the path when a set deploy keeps
     its sets, `-` when it is another chain's book; this chain's book under the raw block 0 hash: BOOK_SET_CHAIN
   python3 -I script/deploybook.py set-merge <book> <previous book | -> <label> <releases json>   the new set into the book
@@ -249,18 +250,18 @@ def find(chain_id, genesis, suffix=".json", env=os.environ):
     return new
 
 
-SETS = {"mldsa-off": "off", "mldsa-on": "on"}  # label -> the deploy's MLDSA_PRECOMPILE
+SETS = {"mldsa-off": "off", "mldsa-on": "on"}  # label -> the deploy's MLDSA_PRECOMPILE and FNDSA_PRECOMPILE
 DEFAULT_SET = "mldsa-off"
 
 
-def set_label(label, mode=None):
-    """A known set label; with `mode` (the deploy's MLDSA_PRECOMPILE, default on), the label's own mode."""
+def set_label(label, mode=None, fndsa=None):
+    """A known set label; with `mode` (the deploy's MLDSA_PRECOMPILE) and `fndsa` (its FNDSA_PRECOMPILE), each default on,
+    the label's own value: a label fixes both flags (fndsa-precompile FP-11, "The deploy sets")."""
     if label not in SETS:
         raise BookError(f"DEPLOY_SET_UNKNOWN: {label!r} is not a deploy set ({', '.join(SETS)})")
-    if mode is not None and (mode or "on") != SETS[label]:
-        raise BookError(
-            f"DEPLOY_SET_MISMATCH: set {label} is MLDSA_PRECOMPILE={SETS[label]}, the deploy's is {mode or 'on'}"
-        )
+    for name, v in (("MLDSA_PRECOMPILE", mode), ("FNDSA_PRECOMPILE", fndsa)):
+        if v is not None and (v or "on") != SETS[label]:
+            raise BookError(f"DEPLOY_SET_MISMATCH: set {label} is {name}={SETS[label]}, the deploy's is {v or 'on'}")
     return label
 
 
@@ -360,7 +361,7 @@ if __name__ == "__main__":
         print(chain_uid(a[1], int(a[2], 0)))
     elif a[:1] == ["chain-uid-family"] and len(a) == 3:  # chain-uid-family <label> <identity hex>: the non-EVM word
         print(chain_uid_family(a[1], bytes.fromhex(a[2][2:] if a[2][:2].lower() == "0x" else a[2])))
-    elif a[:1] == ["set-check"] and len(a) in (2, 3):
+    elif a[:1] == ["set-check"] and len(a) in (2, 3, 4):
         print(set_label(a[1], *a[2:]))
     elif a[:1] == ["set-prev"] and len(a) == 4:
         print(a[1] if set_prev(json.load(open(a[1])), a[2], a[3]) else "-")

@@ -465,4 +465,6 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   `UA_GEN_BOOK`, their tests) as they stood at `291d72d6c`, refused by name this round by the Falcon precompile spec
   (`docs/superpowers/specs/2026-12-08-fndsa-precompile.md`, FP-16; pool L2 plan Task U2); and the ML-DSA probe and the
   handed-in `MLDSA<x>_VERIFIER` path that FP-9's one decider replaced (Task U3); `pq_verifiers.py`'s own KAT probe,
-  candidate list and F-6 cap check, which FP-9's sender replaced (Task U4, `u4/` at `4fa8963d5`). Not built.
+  candidate list and F-6 cap check, which FP-9's sender replaced (Task U4, `u4/` at `4fa8963d5`); the matrix's
+  resolution by position and the standalone e2e's fixed ML-DSA addresses (Task U5, FP-11 / FP-13, `u5/` at `106997255`). Not
+  built.

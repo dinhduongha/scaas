@@ -116,6 +116,21 @@ fails("DEPLOY_SET_UNKNOWN", d.set_label, "")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "on")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-on", "off")
+
+
+def set_label_either_flag_other_refused():
+    """fndsa-precompile FP-11 "The deploy sets": a label fixes both flags; each label with each flag at the other value
+    is refused by name, the control (both at the label's value) passes."""
+    for label, want in (("mldsa-off", "off"), ("mldsa-on", "on")):
+        other = "on" if want == "off" else "off"
+        assert d.set_label(label, want, want) == label
+        fails("DEPLOY_SET_MISMATCH", d.set_label, label, other, want)
+        fails("DEPLOY_SET_MISMATCH", d.set_label, label, want, other)
+    assert d.set_label("mldsa-on", "", "") == "mldsa-on"  # both unset: on (deploy.sh's default)
+    fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "off", "")
+
+
+set_label_either_flag_other_refused()
 on = dict(H, ua_registry="0x" + "0a" * 20, mldsa_precompile="on")
 off = dict(H, ua_registry="0x" + "0b" * 20, mldsa_precompile="off")
 b1 = d.set_merge(on, None, "mldsa-on", "deployments/scaas-testnet-mldsa-on-t66b-releases.json")
