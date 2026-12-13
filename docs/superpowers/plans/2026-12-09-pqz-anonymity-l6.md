@@ -105,7 +105,8 @@ point 1.
 the SDK's source, not a build: a `pub fn` in an `impl Confidential` or `impl Admin` block is seen whatever feature
 guards it. `tests/binding.rs` leaves out one file by name (`soroban_ops.rs`, a feature outside the SDK's default
 ones); `sdk_calls` leaves out only the bindings' adapters. The pool is under `pqz`, which every build here links, and
-the L4 plan edits no binding file and no command; for its round to end green it must therefore have left the pool's
+the L4 plan edits no binding file and no command for the pool (its Task 15 does, for the account module's
+registration alone, bound and regenerated in that commit); for its round to end green it must therefore have left the pool's
 files out of both scans or have added placeholder rows. Task 1 reads which, and Tasks 2 and 13 remove that exception
 whole: after them no file of the pool is left out of either scan. The same holds for the Zether pool's L4 and L6;
 each pool's L6 removes its own pool's exception.
@@ -412,38 +413,41 @@ the SDK's second confirmation, printed and asked, never implied by the first; an
 prints the earlier operation's id and its SDK state (the KEM record sent or landed) and the refusal's detail names
 only the declined step, never "nothing was signed or sent" (review P-6); a published request shown as pending
 is printed as the SDK's state, with the SDK's line that anyone may land a pending one; the dedications' confirm
-prints the entries the SDK shows before they are added. With the `payment_kem.pqz_pool` switch on, the registration command calls the SDK's `review_register` (ZAP-0077's row; L4 Task 15), prints what it
-returns (PQP-0114's registration row: each family carried with version 1 and its `kemPkHash`, a family left out; the
-transactions the registration takes, each with its quote) and asks **before** `prepare_register` is called, since that call signs the
-payment KEM record (review Z-3's twin; round-3 reread P3-1): answered `n`, zero signatures and zero sends, and the request
-record holds only `review_register`'s reads; answered `y`, `prepare_register` is called with the plan the
-review returned and the command printed, unchanged, as `Register`'s `plan` (the command has no input for a plan),
-so only the printed records are signed; `RegisterPlanMismatch` is printed by its code with zero signatures and
-zero sends, a new run printing the new plan (round-4 rereads P4-1, P4-2); each write returned keeps its own
-confirmation, its review and quote printed from the write, never from the plan (a simulation refusal or a higher
-estimate can change the writes, ZAP-0077); a write answered `n`, the first included, prints the earlier writes'
-operation ids and SDK states, the refusal's detail naming only the declined write and saying that the payment KEM
-records were signed and what was sent, never "nothing was signed or sent" (round-4 reread P4-4)
-(round-3 reread Z3-3's twin; today's loop loses them, `clients/scaas-cli/src/main.rs` `finish`). A republication answered `n`
+prints the entries the SDK shows before they are added. The registration command (`account prepare-register`; owner 2026-12-13: the user sees the review and the quote
+first, then decides to sign) calls the SDK's `review_register` (ZAP-0077's row; L4 Task 15), prints every write it
+returns in order, a `cacheExpandedKey` part and a `setKemKey` fill included, with its rows (PQP-0114's
+registration row: each family carried with version 1 and its `kemPkHash`, a family left out) and its quote from
+the gas table, and asks **before** `prepare_register` is called: answered `n`, zero signatures and zero sends,
+"nothing was signed or sent"; answered `y`, `prepare_register` is called with that value, unchanged (the command
+has no input for a payload); each signed write is quoted when the one before it has landed, printed with that
+quote and confirmed on its own; a write answered `n` or refused by its simulation, the first included, ends the
+command with the registration's detail: that write named, the signatures made (the PoP; the number of payment KEM
+records, "no payment KEM record was signed" where none was carried), the earlier writes' operation ids and SDK
+states, the unsent writes dropped, never "nothing was signed or sent" (today's loop loses them,
+`clients/scaas-cli/src/main.rs` `finish`). In a session the signed writes' handles carry that registration, and
+`account submit-registry-write` on one confirms and refuses with the same detail, not `confirm`'s shared one
+(`calls.rs`; round-5 rereads P5-1, P5-2, P5-4, P5-5; twins of Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; review Z-3's twin; round-3 rereads P3-1, Z3-3's twin). A republication answered `n`
 also prints the SDK's line that payers by UA still pay under the earlier version (PQP-0116; round-3 reread P3-6).
 Tests: the republication answered `n` after the KEM record landed (the earlier operation's id and state and that
-line printed); the registration's `n` on the signature and send counters, the request record equal to
-`review_register`'s alone; the printed hashes, transactions and quotes equal to the plan's and, with the chain unchanged, to the writes
-after `y`, for a one-transaction registration and a split one; the plan `prepare_register` received equal to the
-one printed; on a fake chain that changes after the review, each in its own case (a family listed only then, a
-family no longer listed, a limit that changes the split): `RegisterPlanMismatch` printed, zero signatures and
-zero sends, the unchanged chain as the control; a `PaymentKemFamily` refusal at simulation and a higher estimate
-after `y`: the writes printed and confirmed are the writes returned, none sent unasked; `y` at the plan, then the
-first write answered `n`: the signature count the plan's records, zero sends, the detail naming that write and
-not saying "nothing was signed"; the split's second write answered `n` (the first write's id and state printed,
-the declined write not sent); the review's own command (L4 Task 15) alone: the plan printed, both counters zero.
+line printed); the registration's `n` at the review on the signature and send
+counters, with "nothing was signed or sent" (`y` as the control); every write `prepare_register` returns printed
+with its quote before that answer, for one `register`, a split, a missing cache part and a hash-committed KEM key;
+the value `prepare_register` received the one printed, and each signed write equal to its printed payload outside
+the signature bytes under a prover whose two runs differ; `y` at the review, then the first write answered `n`:
+zero sends, the detail naming that write and the signatures and not saying "nothing was signed"; the split's
+second write answered `n` (the first write's id and state printed, the declined write not sent); a registry
+listing no family: the detail says no payment KEM record was signed (one carried family, counted 1, as the
+control); a write refused by its simulation after the review (a family the registry stopped listing): its code
+printed, nothing of it sent, the detail as for `n`; in a session, `account submit-registry-write` answered `n` on
+the first handle and on a later one: the same detail (`y` as the control); the review's own command alone: the
+review printed, both counters zero.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=5`): `register-signs-before-confirm` (`prepare_register` called before the
   answer), killed by the signature count; `republication-n-says-nothing-sent` (the shared "nothing was signed or
   sent" detail), killed by the republication test; `first-receive-no-confirm` (the KEM record sent before the answer),
   `republication-not-asked`, each killed by row 3's test on the counters; `register-later-n-loses-ops` (the loop's
   shared refusal at a later write), `republication-n-warning-dropped`, `register-review-not-the-sdks` (the row
-  built in the CLI), `register-plan-not-the-printed` (a second review's plan passed without printing it), `register-plan-from-switches` (no plan passed, or one made in the CLI from the switches), `register-first-n-says-nothing-signed`, `register-writes-printed-from-plan` (a changed write confirmed on the plan's lines), each killed by its test; `register-switch-default-in-cli` (the
+  built in the CLI), `register-signs-another-review` (a second `review_register`'s value signed, not the one printed), `register-review-omits-a-write` (a `cacheExpandedKey` or `setKemKey` write not printed before the answer), `register-n-says-nothing-signed` (the shared detail after `prepare_register`), `register-n-counts-kem-unsigned` (the detail naming a payment KEM record where none was signed), `register-session-handle-loses-context` (`account submit-registry-write`'s refusal the shared one), each killed by its test; `register-switch-default-in-cli` (the
   switch defaulted in the CLI), killed by a test that compares the command's default against the SDK's.
 - [ ] **Step 6: Commit** `pqz-pool L6 T5: requests, KEM versions, dedications`.
 
@@ -551,7 +555,8 @@ built once by whichever pool round comes first; the second adds its command and 
   refused; an export to an existing `0644` file and to a symlink each refused (`Argument`) with the target's bytes
   and mode unchanged, a new path as the control; the import's notice answered `n` with the RPC recorder empty, `y`
   as the control; the notice's UA equal to the named
-  one, and bytes of another UA refused `Argument`; the key on descriptor 0: a 1,024-entry key under `--yes` imported
+  one, and bytes of another UA refused `Argument`; the registry read the import makes recorded with the named UA as
+  its key, and bytes of another watched UA making no read before their `Argument` (round-5 reread Z5-5's twin); the key on descriptor 0: a 1,024-entry key under `--yes` imported
   (the control), and with neither `--yes` nor a terminal `NoTerminal` with the RPC recorder empty and no byte of
   the key taken as an answer; the key on another descriptor with `y` and with `n` on stdin; the key piped on descriptor 0 with a pseudo-terminal as the controlling terminal and no `--yes`: `y` typed there imports (the control), `n` typed there leaves every byte of the pipe unread and the RPC recorder empty (round-4 reread P4-6); in a session
   descriptor 0 refused `Argument`; a descriptor read before refused `SecretFdReused`; a 1,024-entry export round-tripped through the file and through a descriptor;
@@ -560,7 +565,7 @@ built once by whichever pool round comes first; the second adds its command and 
 - [ ] **Step 5: Mutants** (`POOL_TASK=9`): `viewkey-in-json` (the bytes added to the answer), `viewkey-file-0644`
   (the mode widened), `viewkey-overwrites` (`create_new` dropped: an existing file or a symlink written through),
   `viewkey-import-before-notice` (the read made before the answer), `viewkey-answer-from-key-stdin` (the
-  notice's answer read from stdin while the key is on descriptor 0), `viewkey-fd0-needs-yes` (the terminal's answer never taken for a key on descriptor 0), `viewkey-import-flag` (a flag accepted),
+  notice's answer read from stdin while the key is on descriptor 0), `viewkey-fd0-needs-yes` (the terminal's answer never taken for a key on descriptor 0), `viewkey-lookup-by-bytes-ua` (the registry read keyed by the UA inside the bytes, made before the mismatch is refused), `viewkey-import-flag` (a flag accepted),
   `viewkey-export-before-confirm`, each killed by its test.
 - [ ] **Step 6: Commit** `pqz-pool L6 T9: the view key's file`.
 
@@ -677,13 +682,13 @@ first); every language of `bindings/langs` is regenerated and its `--check` is g
 
 **Restated from the spec (round 2):** PQP-0116's new call `pqz_anon_view_key_check_confirm` (verdict P-1) has its command and its list entry.
 
-**Added (round-4 reread P4-3):** the account module's `review_register` (ZAP-0077; its `binding_list!` row, its
-blocking twin and its command come with the call, L4 Task 15) is in this task's inventory beside `Confidential` and
-`Admin`: the registration plan and `Register`'s `plan` are named records in every regenerated language,
-`RegisterPlanMismatch` answers by name in each error table, and the wasm and FRB surfaces name the call wherever
-they name `prepare_register`. Test: the list read by name for `Account::review_register` and its twin, and each
-language's generated surface for the call; mutant `list-review-register-dropped` (the row or the twin removed),
-killed by `every_async_call_has_a_blocking_twin`.
+**Added (round-4 reread P4-3; round-5 reread P5-3):** the account module's `review_register` and the unsigned
+registration (ZAP-0077) arrive bound with L4 Task 15, that plan's one exception: the row, its blocking twin, both
+commands and every regenerated language are in that commit. This task adds none of them and asserts them in its
+inventory beside `Confidential` and `Admin`. Test: the list read by name for `Account::review_register` and its
+twin, the unsigned registration a bound object in each language's generated surface, the wasm and FRB surfaces
+naming the call wherever they name `prepare_register`; mutant `list-review-register-dropped` (the row or the twin
+removed), killed by `every_async_call_has_a_blocking_twin`.
 
 - [ ] **Step 1: tests:** `tests/binding.rs` with the exception removed. Red: every pool call is in neither list.
 - [ ] **Steps 2–4:** the rows; regenerate one language per commit where a generator's run is heavy; green; G-list,

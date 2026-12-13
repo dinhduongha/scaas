@@ -58,7 +58,7 @@ hook rewrites), `git diff --cached --name-only` read before each commit, the ses
 | one call per step of PQP-0116, each an operation of `src/op/`; its terminal facts; its events | the entries (L2); proving and signing (L3 Tasks 11 … 15, 20); the node's door, jobs and waiting reasons (the node's round) |
 | the SDK's part of S3 (OPL-0002 … OPL-0009), S4's two rulings, S5's readers (VWF-0006 … VWF-0008) | S5's file and generator (the service); S6's script and table (S6's round); BCF-0004's tests of the layers above (L5 … L7) |
 | the SDK's readers of PQP-0119's rows | any vector row (this plan writes none: Global Constraints) |
-| — | the generated bindings and the CLI's commands (L6, PQP-0122, PQP-0125); app cores (L5, PQP-0121); clients (L7) |
+| the account module's registration: its list row, twin, two commands and regenerated surfaces (Task 15's one exception) | the pool's generated bindings and the CLI's pool commands (L6, PQP-0122, PQP-0125); app cores (L5, PQP-0121); clients (L7) |
 
 ## Prerequisites
 
@@ -154,7 +154,9 @@ steps run against the SDK's fake gateway (`tests/common/fake_http.rs`), which an
   `pqz-pool-vectors.mjs`, or `pqz-core`'s), named there with every reader, in that layer's own commit.
 - **No edit under `pqz-core/`, `smartcontracts/evm/src/`, `clients/ua-rs/` or `scaas-node/`**, and none of
   `clients/scaas-sdk/src/{binding,binding_list,frb,sync_cpp}.rs`, `ffi/` or `bindings/` (L6). The generated
-  bindings' drift checks stay green because no bound surface moves.
+  bindings' drift checks stay green because no bound surface moves. The one exception is Task 15's shared
+  registration change (its own paragraph there): it moves the account module's bound surface and regenerates it in
+  its commit, under the drift checks.
 - Heavy commands (`cargo`, `forge`, `anvil`, `npm`) through `scripts/capped`, foreground, never inside `timeout`;
   no `sleep` or `until` loop; Docker with `--memory` and limited build jobs (Task 36).
 - Mutants: one runner, `runs/2026-12-09-pqz-pool-l4-mutants.py`, on `runs/mutants_lib.py` (so
@@ -717,37 +719,44 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
 **Restated from the spec (round 2):** PQP-0116's first-receive row (round-2 review P-9): first, before any send, the sealed store's dedication list is checked: version 1 dedicated to another pool (on any chain) is `KemVersionDedicated` with zero sends. Test: a first receive whose store holds version 1 dedicated to another pool refused, zero sends, and with version 1 undedicated sent (the positive control).
 
 
-**Added (round-3 rereads P3-1, Z3-1; round-4 rereads P4-1, P4-2, P4-3, Z4-1, Z4-3):** `review_register` and the plan's binding
-(ZAP-0077's row after the registration's; built once, by whichever L4 round comes first; files beside the task's:
-`clients/scaas-sdk/src/binding_list.rs`, `tests/binding.rs`, `clients/scaas-cli/src/calls.rs`, `tests/cli.rs`).
-`review_register` is read-only: the registration's inputs in, the registration plan out, a named record of public
-data (per family carried: the family, version 1 and `kemPkHash`, from `ua-rs`'s unsigned `payment_kem_hash`,
-L3 Task 4; a family the registry does not list as left out; the transactions the auto-split takes, in order, each
-with its quote from the gas table; the review rows), with zero signatures, zero sends and nothing kept; a
-transaction without a gas table row is `GasUnquoted`; its other refusals are `prepare_register`'s. With a payment
-KEM family left on, `prepare_register` takes the plan as `Register`'s named field `plan`, makes the review's reads
-again before any signature and refuses `RegisterPlanMismatch`, zero signatures and zero sends, with no plan or
-with one that is not the plan those reads give (a transaction's largest cost may be below the plan's, never
-above); it signs the plan's records and no other. A change only the signed calldata shows (a `PaymentKemFamily`
-refusal at simulation, a higher estimate) changes the writes returned, never what was signed. The call is on
-`Account`, which both source scans read (`tests/binding.rs`'s module list; the CLI's
-`one_command_per_sdk_call_both_ways`): the commit that adds it adds its `binding_list!` row with its blocking
-twin, the plan as a named record of the bindings, `RegisterPlanMismatch` in the error tables, and the call's own
-command in the CLI's table (it prints the plan and asks nothing), the tests' floor counts moved old → new.
-Tests, on the fake chain with a counting signer: `review_register_signs_and_sends_nothing` (both counters zero,
-the request record equal to those reads); `review_register_equals_the_writes` (the chain unchanged: its hashes
-and transactions equal the writes `prepare_register` builds, one transaction and split, and the signatures made
-are exactly the plan's records; the control of the cases below); `review_register_names_an_unlisted_family_left_out`
-(a listed family as the control); `review_register_quotes_every_transaction` (a missing gas table row is
-`GasUnquoted`, zero signatures); `prepare_register_refuses_another_plan`, one case each, both counters zero and
-`RegisterPlanMismatch`: no plan, a family listed only after the review, a family no longer listed, another
-`kemPkHash`, a limit that changes the split, a cost above the plan's; `changed_writes_stay_inside_the_plan` (a
-`PaymentKemFamily` refusal at simulation and a higher estimate: the writes differ from the plan's transactions,
-hold no record outside it, none sent before its own confirmation); the binding test and the CLI's both-ways test
-red without the row, the twin or the command. Mutants: `review-register-signs` (the entry's signature made in
-the review), `review-register-split-fixed` (one transaction reported always), `review-register-unquoted` (the
-quote left out of the plan), `register-plan-unchecked` (the comparison removed: the families now listed are
-signed), `register-plan-cost-unchecked`, `register-plan-missing-accepted`, each killed by its test.
+**Added (owner 2026-12-13; round-3 rereads P3-1, Z3-1; round-5 rereads P5-1, P5-2, P5-3, P5-5, Z5-1, Z5-2, Z5-6):** the
+registration built unsigned, reviewed, then signed (ZAP-0077's row after the registration's; built once, by
+whichever L4 round comes first). `review_register` takes the registration's inputs and returns the unsigned
+registration: an opaque value, in memory only, holding the exact payload of every write in order (each missing
+`cacheExpandedKey` part, `register`, `storePqzPop`, the `setKemKey` fill, each `setPaymentKemKey`; for a registered
+UA what it misses), its fields from `ua-rs`'s `registration_build` (L3 Task 4), the hedged proof made once, here,
+each write with its review rows and its quote from the gas table; zero signatures and zero sends; a write without
+a gas table row is `GasUnquoted`. `prepare_register` takes that value alone and returns its writes signed by
+`registration_sign`: it reads no chain state, builds no payload, makes no proof and compares nothing; a value
+signed already, or not this SDK's, is `PreparedUnknown`. Round 3's `Register.plan`, `RegisterPlanMismatch` and
+their comparison are not built. A chain that moved after the review is caught by the affected write's simulation
+at its quote before its send, and a new review gives what the UA still misses.
+
+**The one exception to this plan's rule on binding files and commands (round-5 reread P5-3).** `Account` is in both
+source scans and `prepare_register` is bound today, so this task's commit, and no other of this plan, edits
+`clients/scaas-sdk/src/binding_list.rs`, `tests/binding.rs`, `clients/scaas-cli/src/calls.rs` and `tests/cli.rs`
+and regenerates every language's surface under G-bind: `review_register`'s row with its blocking twin, the
+unsigned registration as a bound object beside `RegistryWrite`, `prepare_register`'s changed input, and the two
+commands (`account review-register` prints the review and asks nothing; `account prepare-register` reviews, asks,
+signs and sends, its texts L6 Task 5's), the tests' floor counts moved old → new. L6 Task 13 asserts these rows
+and adds none.
+
+Tests, on the fake chain with a counting signer and a prover whose two runs give two proofs:
+`review_register_signs_and_sends_nothing` (both counters zero; `prepare_register` after it as the control);
+`prepare_register_signs_the_reviewed_bytes` (each write equal to its reviewed payload outside the signature
+bytes, `pqzPopHash` and the proof byte-equal, the prover's run count and the request record unchanged across the
+call); `review_register_lists_every_write`, one case each: a missing cache part, a hash-committed KEM key, a
+split, a registered UA missing its KEM fill, with one `register` as the control;
+`review_register_quotes_every_write` (a missing gas table row is `GasUnquoted`, zero signatures);
+`review_register_names_an_unlisted_family_left_out` (a listed family as the control; no family listed: no entry,
+one signature); `prepare_register_signs_once` (a second call, and a value of another SDK instance,
+`PreparedUnknown`, the signature count unchanged); `a_moved_chain_is_refused_at_the_write`, one case each (a
+family no longer listed, the UA registered by another sender, a cache part stored meanwhile): the affected write
+refused at its quote, zero sends of it, the unchanged chain as the control; the binding test and the CLI's
+both-ways test red without the row, the twin or a command. Mutants: `review-register-signs` (a signature made in
+the review), `register-reproves-at-sign` (the proof made again in `prepare_register`), `register-rebuilds-at-sign`
+(the payloads built again from a chain read), `review-register-unquoted` (a write's quote left out),
+`review-register-omits-cache`, `review-register-omits-kem-fill`, `register-signs-twice`, each killed by its test.
 
 - [ ] **Step 1: Write the failing tests:** the registration items of PQP-0118's Tests, one each
   (`default_registration_carries_both_families`, `split_and_single_leave_the_same_state`,
@@ -1408,7 +1417,7 @@ S3, S4, S5; Create the `docs/decisions/<ID>.md` entries; Modify `scripts/vector_
 | `scripts/vector_refusals.py`, the outcome fields of today's lists | S6's round |
 | BCF-0001 … BCF-0005 beyond what CLI-SDK-0010 already rules, but BCF-0005's SDK test (Task 34, ruling 13); the CLI's and the upper layers' trace tests | PROPOSED until CLI-SDK-0038 is ruled; L5 … L7 |
 | OPL's open points (a limit of the SDK's own on a Pending row's age; a same-nonce replacement) | S3's §9: not proposed there |
-| the CLI's pool commands, the generated bindings | L6 (PQP-0122, PQP-0125) |
+| the CLI's pool commands, the pool's generated bindings (the account module's registration is Task 15's) | L6 (PQP-0122, PQP-0125) |
 | app cores, clients, the signing screens | L5, L7 (PQP-0121, PQP-0123) |
 | the Zether pool's SDK layer | its own plan; PQZ ≠ Zether |
 | other chain families | PLANNED (PQP-0108) |
