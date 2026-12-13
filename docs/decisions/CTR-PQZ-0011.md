@@ -37,14 +37,14 @@ Change (owner 2026-12-13; owner: yes; status: SPECIFIED, applied by hand until a
   - **The row's figure** is then the largest `gas` among its clean passes. It is checked against the ceilings as any figure is; a row still over a ceiling goes to the owner as before (Task 30 Step 2).
   - **The record.** A dropped pass keeps its raw output and its line in the run's summary, with its p99, `m` and the reason "noisy pass".
 
-Applied to the run of 2026-12-13 ([`2026-12-13-t30-calib.md`](../../pqz-core/nethermind/runs/2026-12-13-t30-calib.md) §4, §11): two rows are over a ceiling, both at `n2304-kmax4096`, each with four passes.
+Applied to the run of 2026-12-13 ([`2026-12-13-t30-calib.md`](../../pqz-core/nethermind/runs/2026-12-13-t30-calib.md) §4, §11): two rows are over a ceiling, both at `n2304-kmax4096`: op 9 with four passes, op 10 with six (passes 1 to 4, 7 and 8; §11.1).
 
-| row | p99 ms, passes 1 to 4 | `m` | bound `m · 1.12` | dropped | figure | against its ceiling |
+| row | p99 ms by pass | `m` | bound `m · 1.12` | dropped | figure | against its ceiling |
 |---|---|---|---|---|---|---|
 | op 9 `0217a990` 648 | 38.023 / 28.171 / 28.657 / 28.561 | 28.609 | 32.042 | pass 1 (+32.9 %) | 10,654,000 (pass 3) | 1,066,288 under the `7825-margin` ceiling 11,720,288 |
-| op 10 `0217a990` 55,992 | 27.134 / 31.391 / 27.445 / 27.685 | 27.565 | 30.873 | pass 2 (+13.9 %) | 10,248,000 (pass 4) | 1,053,372 under the `floor-bound` figure 11,301,372 |
+| op 10 `0217a990` 55,992 | 27.134 / 31.391 / 27.445 / 27.685 / 25.889 / 27.726 (passes 1-4, 7, 8) | 27.565 | 30.873 | pass 2 (+13.9 %) | 10,327,000 (pass 8) | 974,372 under the `floor-bound` figure 11,301,372 |
 
-Discarded as not timed on a quiet host (owner 2026-12-13): passes 5 and 6 of op 10 `0217a990` 55,992 (the run's §11.1); they are not in the table above. This is the owner's ruling on those two passes (1-minute loads of 1.95 and 1.96 at their start, pass 6 after a wait in which the load fell from 3.02); the two conditions above bind the passes started after this entry. By the same ruling the row is measured again on a quiet host: the added passes join passes 1 to 4, and 10,248,000 is not installed before that.
+Discarded as not timed on a quiet host (owner 2026-12-13): passes 5 and 6 of op 10 `0217a990` 55,992 (the run's §11.1); they are not in the table above. This is the owner's ruling on those two passes (1-minute loads of 1.95 and 1.96 at their start, pass 6 after a wait in which the load fell from 3.02); the two conditions above bind the passes started after this entry. By the same ruling the row is measured again on a quiet host: the added passes join passes 1 to 4, and 10,248,000 is not installed before that. Passes 7 and 8 were timed on a quiet host (no `scripts/capped` slot held at start or end; 1-minute loads 0.73 and 0.96) and joined: the figure is 10,327,000.
 
 Every other row of that run keeps the maximum over all its passes. Op 13's prices at `n2304-kmax4096` over their four passes are 78,000 / 90,000 / 71,000 / 87,000 (`poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas`); `poolAppendMdsGas` was 74,000 over the first two, the other three are unchanged, so the two ceilings above, which read `poolAppendP2Gas`, stand.
 
