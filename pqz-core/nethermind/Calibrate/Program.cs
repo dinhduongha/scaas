@@ -14,6 +14,8 @@ using Nethermind.Pqz;
 //   Calibrate run <corpus.jsonl> <fresh.jsonl> <ua vectors dir> <out dir> [--n 1000] [--cold 200] [--label L] [--ops 7] [--keys a-b]
 // --ops: only the rows of these ops (comma list; P6-ANON S8 calibrates op 7 alone, the other rows stay as calibrated).
 // --keys a-b: only rows a..b of the sorted row list (after --ops); a > b: no row (fs3 Task 13: slices of one run).
+// --pool-rows op:id:stmtLen,...: only those pool rows (id a hex prefix of 8+ digits, each naming one key; owner 2026-12-13,
+// a re-measure); no poolSelftestGas is written then. p95 columns are information only: t_row and gas stay p99.
 // Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 12, 14, or the pool self-test
 // 15), one row per row of the library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl
 // sharing its (op, id, stmtLen), or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
@@ -129,6 +131,8 @@ static class Cal
             return 2;
         }
         bool pq = Array.IndexOf(a, "--pq") >= 0, dryRun = Array.IndexOf(a, "--dry") >= 0;
+        // --pool-rows op:id:stmtLen,... (owner 2026-12-13): only those pool rows (Pool.Run); no poolSelftestGas then
+        string[]? poolOnly = Array.IndexOf(a, "--pool-rows") is var pi and >= 0 ? a[pi + 1].Split(',') : null;
         if (pq && ops is not null)
         {
             Console.WriteLine("# --pq and --ops: one selection; no schedule written");
@@ -194,7 +198,7 @@ static class Cal
             if (poolOps)
             {
                 W("");
-                rc |= Pool.Run(poolPath, ceilPath, dry: true, tEc: 0, n: 0, new Random(7622), W, out _, out _, out _);
+                rc |= Pool.Run(poolPath, ceilPath, dry: true, tEc: 0, n: 0, new Random(7622), W, out _, out _, out _, poolOnly);
             }
             File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
             return rc;
@@ -231,8 +235,8 @@ static class Cal
         Random rng = new(7622);
         JsonArray rowsOut = [];
         W("");
-        W("| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |");
-        W("|---|---|---|---|---|---|---|---|---|---|---|---|");
+        W("| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |");
+        W("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         List<string> notes = [];
         foreach (var (k, id) in keys)
         {
@@ -277,7 +281,7 @@ static class Cal
             long direct = DirectTx(big, gas);
             long maxProof = id == "pqzl" ? 98_304 : 262_144;
             long directMax = DirectTx(new byte[5 + k.len + maxProof].Select((_, i) => (byte)(i % 251 + 1)).ToArray(), gas);
-            W($"| {k.op} | {id} | {k.len}{(k.op == PqzSchedule.OpMulti ? $" [{k.legs}, {k.aud}]" : "")} | {forms} | {valid.Count} ({freshN} fresh) | {F(Pct(tv, 0.5))} | {F(p99v)} | {F(pAdv)} | {worst} | {F(tRow)} | {gas:N0} | {direct:N0} ({big.Length:N0} B){(direct > 16_777_216 ? " **> EIP-7825**" : "")} |");
+            W($"| {k.op} | {id} | {k.len}{(k.op == PqzSchedule.OpMulti ? $" [{k.legs}, {k.aud}]" : "")} | {forms} | {valid.Count} ({freshN} fresh) | {F(Pct(tv, 0.5))} | {F(Pct(tv, 0.95))} | {F(p99v)} | {F(pAdv)} | {worst} | {F(tRow)} | {gas:N0} | {direct:N0} ({big.Length:N0} B){(direct > 16_777_216 ? " **> EIP-7825**" : "")} |");
             if (tRow > 60) notes.Add($"op {k.op} {id} {k.len}: t_row {F(tRow)} ms > 60 ms (CTR-PQZ-09)");
             if (directMax > 16_777_216) notes.Add($"op {k.op} {id} stmtLen {k.len}: an input at MAX_PROOF ({5 + k.len + maxProof:N0} B, all non-zero) as a direct tx needs {directMax:N0} gas > 16,777,216 (P6g note; honest proofs: {direct:N0})");
             rowsOut.Add(Row(k, gas));
@@ -302,12 +306,16 @@ static class Cal
         if (poolOps)
         {
             W("");
-            if (Pool.Run(poolPath, ceilPath, dry: false, tEc, N, rng, W, out JsonArray poolRows, out List<string> poolNotes, out merkle) != 0)
+            if (Pool.Run(poolPath, ceilPath, dry: false, tEc, N, rng, W, out JsonArray poolRows, out List<string> poolNotes, out merkle, poolOnly) != 0)
                 throw new InvalidOperationException("a pool input gave an unexpected answer");
             foreach (JsonNode? r in poolRows) rowsOut.Add(r!.DeepClone());
             notes.AddRange(poolNotes);
-            poolSelf = poolRows.Min(r => (long)r!["gas"]!); // controller call 39: the smallest pool row's gas
-            W($"poolSelftestGas = the smallest pool row = {poolSelf:N0} (controller call 39)");
+            if (poolOnly is null)
+            {
+                poolSelf = poolRows.Min(r => (long)r!["gas"]!); // controller call 39: the smallest pool row's gas
+                W($"poolSelftestGas = the smallest pool row = {poolSelf:N0} (controller call 39)");
+            }
+            else W("--pool-rows: a part of the pool rows, no poolSelftestGas written");
         }
 
         long? selftestGas = SelftestGas(rowsOut);

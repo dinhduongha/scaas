@@ -810,6 +810,28 @@ public class CalibrateTests
         Assert.Throws<InvalidOperationException>(() => Pool.SelectRow([new("a", true, C(2))]), "no valid group");
     }
 
+    /// <summary>Owner 2026-12-13: p95 beside p99, information only. The six slow samples of 500 are past p95 and inside
+    /// p99: p95 stays 2 while t_row and the price stay p99's 9; over random samples p95 never exceeds p99; the timed pool
+    /// table carries the p95 column and the p95 gas column beside the p99 ones.</summary>
+    [Test]
+    public void Pool_row_p95_is_information_beside_p99()
+    {
+        static List<double> Tail(double v, double slow) => [.. Enumerable.Repeat(v, 494), .. Enumerable.Repeat(slow, 6)];
+        static List<double> C(double v) => Enumerable.Repeat(v, 500).ToList();
+        Pool.RowTime t = Pool.SelectRow([new("a", false, C(2)), new("b", false, Tail(2, 9)), new("a: flips", true, C(1)), new("b: flips", true, C(3))]);
+        Assert.That((t.P95Valid, t.TRow95, t.P99Valid, t.TRow), Is.EqualTo((2.0, 3.0, 9.0, 9.0)));
+        Random r = new(7622);
+        for (int i = 0; i < 200; i++)
+        {
+            List<double> S() => Enumerable.Range(0, 1 + r.Next(600)).Select(_ => r.NextDouble() * (r.Next(20) == 0 ? 50 : 5)).ToList();
+            t = Pool.SelectRow([new("a", false, S()), new("b", false, S()), new("a: flips", true, S())]);
+            Assert.That(t.P95Valid, Is.LessThanOrEqualTo(t.P99Valid), $"sample {i}");
+            Assert.That(t.TRow95, Is.LessThanOrEqualTo(t.TRow), $"sample {i}");
+        }
+        Assert.That(Pool.TimedHeader, Does.Contain("| p50 valid ms | p95 valid ms | p99 valid ms |").And.Contain("| gas | gas at p95 (information) |"));
+        Assert.That(Pool.TimedHeader.Count(c => c == '|') - 1, Is.EqualTo(15), "15 columns, as the timed rows");
+    }
+
     /// <summary>Final review E-2 and C-7 (PQP-0054): an op 13 row's group comes from its bytes and lengths; a label naming
     /// another matrix, mode or shape, and a refusal expecting anything but the zero word, are refused; a control whose
     /// matrix or mode byte names nothing has its own group.</summary>

@@ -80,15 +80,15 @@ static class PqVerify
     /// and its gas against the reference (D6). Returns the pass output for <c>pq_price.py</c>.</summary>
     internal static JsonObject Time(IReadOnlyList<Row> rows, int n, double tEc, string label, Action<string> w)
     {
-        w("| PQ verify row | kind | class | msg B | p50 ms | p99 ms | gas |");
-        w("|---|---|---|---|---|---|---|");
+        w("| PQ verify row | kind | class | msg B | p50 ms | p95 ms | p99 ms | gas |");
+        w("|---|---|---|---|---|---|---|---|");
         JsonArray out_ = [];
         foreach (Row r in rows)
         {
             List<double> t = Cal.Time([r.Input], n, _ => Answers(r));
             double p99 = Cal.Pct(t, 0.99);
             long gas = Cal.GasOf(p99, tEc);
-            w($"| {r.Id} | {r.Kind} | {r.Class} | {r.MsgLen} | {Cal.F(Cal.Pct(t, 0.5))} | {Cal.F(p99)} | {gas:N0} |");
+            w($"| {r.Id} | {r.Kind} | {r.Class} | {r.MsgLen} | {Cal.F(Cal.Pct(t, 0.5))} | {Cal.F(Cal.Pct(t, 0.95))} | {Cal.F(p99)} | {gas:N0} |");
             out_.Add(new JsonObject { ["id"] = r.Id, ["kind"] = r.Kind, ["class"] = r.Class, ["msgLen"] = r.MsgLen, ["p99Ms"] = p99, ["gas"] = gas });
         }
         return new JsonObject { ["pass"] = label, ["tEcMs"] = tEc, ["rows"] = out_ };

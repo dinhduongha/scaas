@@ -39,19 +39,24 @@ static class Pool
     internal sealed record RowSamples(string Name, bool Adversarial, List<double> Ms);
 
     /// <summary>A row's times: the largest p50 and p99 of its valid groups, the largest p99 of its adversarial groups with
-    /// its name, and t_row, the larger p99.</summary>
-    internal sealed record RowTime(double P50Valid, double P99Valid, double P99Adversarial, string Worst, double TRow);
+    /// its name, and t_row, the larger p99. P95Valid and TRow95 (the larger p95, the same rule) are information only
+    /// (owner 2026-12-13): the price stays t_row's.</summary>
+    internal sealed record RowTime(double P50Valid, double P99Valid, double P99Adversarial, string Worst, double TRow, double P95Valid, double TRow95);
+
+    /// <summary>The timed pool table's header: p95 and the gas at the p95 t_row are information only (owner 2026-12-13).</summary>
+    internal const string TimedHeader = "| op | id | stmtLen | valid inputs | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | gas at p95 (information) | peak MiB | dispositions per shape (Task 30 Step 2) |";
 
     /// <summary>The time a key is priced at, no clock (final review C-1; PQP-0053): the largest p99 over its groups, each
     /// group's over its own samples. A p99 over the variants' samples together can hide one variant's slow tail.</summary>
     internal static RowTime SelectRow(IReadOnlyList<RowSamples> samples)
     {
-        var p = samples.Select(s => (s.Name, s.Adversarial, p50: Cal.Pct(s.Ms, 0.5), p99: Cal.Pct(s.Ms, 0.99))).ToList();
+        var p = samples.Select(s => (s.Name, s.Adversarial, p50: Cal.Pct(s.Ms, 0.5), p95: Cal.Pct(s.Ms, 0.95), p99: Cal.Pct(s.Ms, 0.99))).ToList();
         var valid = p.Where(x => !x.Adversarial).ToList();
         if (valid.Count == 0) throw new InvalidOperationException("a row without a valid group");
         var adv = p.Where(x => x.Adversarial).OrderByDescending(x => x.p99).FirstOrDefault();
         double v = valid.Max(x => x.p99);
-        return new RowTime(valid.Max(x => x.p50), v, adv.p99, adv.Name ?? "", Math.Max(v, adv.p99));
+        double v95 = valid.Max(x => x.p95), a95 = p.Where(x => x.Adversarial).Select(x => x.p95).DefaultIfEmpty(0).Max();
+        return new RowTime(valid.Max(x => x.p50), v, adv.p99, adv.Name ?? "", Math.Max(v, adv.p99), v95, Math.Max(v95, a95));
     }
 
     static readonly byte[] One = [.. new byte[31], 1], Zero = new byte[32];
@@ -217,8 +222,10 @@ static class Pool
         return out_;
     }
 
+    /// <param name="only">--pool-rows (owner 2026-12-13, a re-measure): "op:id:stmtLen" selectors, id a hex prefix of at
+    /// least 8 digits, each naming exactly one key; only those rows are timed (or, dry, listed); null: every row.</param>
     public static int Run(string corpusPath, string ceilPath, bool dry, double tEc, int n, Random rng, Action<string> w,
-        out JsonArray rowsOut, out List<string> notes, out List<MerklePrice> merkle)
+        out JsonArray rowsOut, out List<string> notes, out List<MerklePrice> merkle, IReadOnlyList<string>? only = null)
     {
         rowsOut = [];
         notes = [];
@@ -245,11 +252,25 @@ static class Pool
         if (!s.PoolComplete) throw new InvalidOperationException("the pool schedule is not complete");
         bool Is(byte[] x, byte[] want) => PqzPrecompile.Run(x, s) is { IsSuccess: true } r && r.Data!.AsSpan().SequenceEqual(want);
 
+        if (only is not null)
+        {
+            List<(int op, uint len, string id)> pick = [];
+            foreach (string sel in only)
+            {
+                string[] f = sel.Split(':');
+                var hit = f.Length == 3 && f[1].Length >= 8 && int.TryParse(f[0], out int op) && uint.TryParse(f[2], out uint len)
+                    ? keys.Where(k => k.op == op && k.len == len && k.id.StartsWith(f[1].ToLowerInvariant())).ToList() : [];
+                if (hit.Count != 1) throw new InvalidOperationException($"--pool-rows {sel}: names {hit.Count} pool rows at {SelfTest.Set}, not one");
+                pick.Add(hit[0]);
+            }
+            keys = keys.Where(pick.Contains).ToList();
+            w($"# --pool-rows: {keys.Count} of the set's pool rows, {string.Join(", ", only)}");
+        }
         int bad = 0;
         w(dry
             ? "| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |"
-            : "| op | id | stmtLen | valid inputs | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | peak MiB | dispositions per shape (Task 30 Step 2) |");
-        w(dry ? "|---|---|---|---|---|---|---|---|---|" : "|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+            : TimedHeader);
+        w(dry ? "|---|---|---|---|---|---|---|---|---|" : "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         long? minGas = null;
         foreach (var k in keys)
         {
@@ -303,7 +324,7 @@ static class Pool
             List<string> disp = Dispositions(gas, shapes);
             foreach (string d in disp.Where(d => !d.Contains(": ok: ")))
                 notes.Add($"pool op {k.op} {id8} {k.len} (gas {gas:N0}): {d}");
-            w($"| {k.op} | {id8} | {k.len} | {via} | {valid.Count} | {Cal.F(t.P50Valid)} | {Cal.F(t.P99Valid)} | {Cal.F(t.P99Adversarial)} | {t.Worst} | {Cal.F(t.TRow)} | {gas:N0} | {Cal.F(peakMiB)} | {string.Join("; ", disp)} |");
+            w($"| {k.op} | {id8} | {k.len} | {via} | {valid.Count} | {Cal.F(t.P50Valid)} | {Cal.F(t.P95Valid)} | {Cal.F(t.P99Valid)} | {Cal.F(t.P99Adversarial)} | {t.Worst} | {Cal.F(t.TRow)} | {gas:N0} | {Cal.GasOf(t.TRow95, tEc):N0} | {Cal.F(peakMiB)} | {string.Join("; ", disp)} |");
             rowsOut.Add(new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = gas });
         }
         // the shapes the controller queued for the owner, recorded whatever the prices (calls of 2026-12-07)
