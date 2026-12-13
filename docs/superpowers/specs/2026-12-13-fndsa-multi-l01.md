@@ -116,7 +116,8 @@ does not add this. The key left out of the hash is not the gap: App. C.6 writes 
 
 `Pr[aggregate forgery] ≤ Pr[EUF-CMA+ of the registry's fndsa512 signer] + ε_ext + δ`,
 
-with `EUF-CMA+` the game of Definition 5.10, for an adversary of expected polynomial time as in Theorem 5.11,
+with `EUF-CMA+` the single-signature game of Theorem 5.11 (expected polynomial time), taken with the fixed-target
+signer as Assumption C.8 does (Definition 5.10 is the aggregate game on the left),
 `ε_ext` Aerie's extraction error (Theorem 5.9) and `δ ≤ (Q_S² + Q_S·Q_G)·2^-320`. `Q_S` bounds the signing
 queries. `Q_G` bounds the distinct signature-hash streams exposed other than by a signing answer: hash queries,
 partial ones included, the streams that verify the final list, and the targets assigned before a records digest
@@ -313,9 +314,10 @@ Input, fixed offsets, every field named:
 - Reserved: `op = 3` for Falcon-1024 when `fndsa1024-multi` is built; refused until then.
 
 <a id="CTR-PQZ-0053"></a>**CTR-PQZ-0053 — Gas (SPECIFIED; the figures are placeholders).** By
-[CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011), unchanged: a deterministic function of the input,
+[CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011): a deterministic function of the input,
 here of `op`, `count` and `len(input)` only, calibrated by `Calibrate` on the chain host against `ecMul`, on the
-larger of the p99 over valid inputs and the p99 over adversarial inputs, frozen in the chainspec.
+p99 over valid inputs, frozen in the chainspec. One difference from CTR-PQZ-0011: no adversarial input is timed
+(CTR-PQZ-0054, §9 item 12).
 
 ```
 gas(op 1) = row[k] + 3·⌈len(input)/32⌉        k = max(3, ⌈log2 count⌉)
@@ -369,22 +371,18 @@ run and the plugin's tests. Editing one reader alone is a defect.
 | prover side: one signature valid only under FN-DSA framing | `prove` refuses, naming the index |
 | prover side: one signature with a non-canonical body (`−0`, a coefficient of 2,048, a non-zero tail) | `prove` refuses, naming the index |
 
-- **The calibration corpus is generated, not committed.** The rows above cannot price anything: the known answers
-  hold N = 1, 8, 9 and 64 only, and every `REJECTED` row changes a public input, which fails early, at the first
-  proof-of-work check [pin: `crates/aerie-falcon/src/error.rs:25-27`], while CTR-PQZ-0011 asks for inputs "that pass
-  decoding and fail only at the last check". For each `k` = 3 to 9 the generator makes, at N = 2^k, one valid input
-  and one that fails late, made from the valid one by construction, with no test hook: the same bytes with one
-  coefficient of Akita's last message moved by one towards zero, chosen so that the message keeps its length, and
-  the message encoded again by Akita's public codec. That message, the terminal `z` payload, is the last one
-  Akita's verifier reads (Akita `crates/akita-verifier/src/fold/terminal.rs:154-158`), and the PCS section ends the
-  frame [pin: `crates/aerie-falcon/src/protocol/wire.rs:598-620`], so it is the tail of the input. The last
-  challenges are drawn before it (`terminal.rs:141-152`), so every earlier step reads the valid input's bytes and
-  passes; the payload decodes and its norms did not grow (`terminal/direct.rs:227-236`), so only the terminal
-  relations after it can refuse (`terminal.rs:166-190`). Akita's error cannot show this, and no hook into Akita is
-  added: every refusal there is the one `InvalidProof` (`akita-transcript/src/proof_stream/verifier.rs:29-41,70-74`,
-  `terminal/direct.rs:443-444`), and Aerie maps them all to the stage `PcsOpening`
-  (`protocol/pcs/verifier.rs:91-101`). A test asserts that each such input equals the valid input of its `k`
-  outside that last message and that its refusal stage is `PcsOpening`; its control, the valid input, verifies.
+- **The calibration corpus is generated, not committed, and holds valid inputs only:** for each `k` = 3 to 9, one
+  valid input at N = 2^k (the known answers stop at N = 64). **Calibration prices valid inputs only** (§9 item 12).
+  A refused input runs the steps of the valid input of its `count`, in the same order, and returns at the first
+  check that fails, so the valid input's measured cost bounds it, and the length term pays for a longer body.
+  The return points relied on: Aerie's verify entry and its stages are straight-line and leave on the first error
+  [pin: `crates/aerie-falcon/src/protocol/transport.rs:145-222`, `protocol/pcs/verifier.rs:67-109,131-235`,
+  `protocol/stage3.rs:130-234`]; Akita's verifier does the same (Akita
+  `crates/akita-verifier/src/fold/verify.rs:104-148`, `fold/terminal.rs:107-190`,
+  `terminal/direct.rs:196-375,443-444`), and a failed receipt or proof-of-work check marks the channel so that every later read refuses at once (`akita-transcript/src/proof_stream/verifier.rs:29-41`,
+  `akita-types/src/transcript_grinding/replay.rs:271-285,516-571`). No path there does work after a failure.
+  The negative test that stays is the plugin's: each `REJECTED`, `BAD_KEY` and `BAD_FRAME` row is charged no more
+  gas than its control of the same `count` (CTR-PQZ-0053). It names no stage.
 
 ## 6. Gates
 
@@ -452,6 +450,10 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
     that an aggregate is as unforgeable as one `fndsa512` signature under the same signer, with App. C.6 re-run for
     the fixed-salt signer in CTR-PQZ-0046, marked as the project's own and `UNAUDITED` until a cryptography review
     checks it. Not taken: FIPS 206 framing as a new kind, and a key-bound message under round-3.
+12. Calibration times valid inputs only (CTR-PQZ-0053, CTR-PQZ-0054). The input that fails only at the last check,
+    which CTR-PQZ-0011 asks for, is not built: its construction did not converge in three review rounds (R2-3,
+    R3-1, R4-1), and under Akita's `dev-protocol` a change to the last message is refused at the block digests
+    before the last comparison. A refused input stops inside the valid input's steps, so the valid p99 bounds it.
 
 ## 10. Open owner items
 

@@ -189,10 +189,8 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
   rest. Step 1 establishes whether proving is deterministic for fixed inputs; if it is, the proofs are compared too.
 - Every negative row differs from its control by one change and produces its named refusal in every reader.
 - The row "a proof made by the unpatched pin" is made once from the pristine tree by a script kept in the crate.
-- **The calibration corpus** (spec CTR-PQZ-0054; generated, never committed): for each `k` = 3 to 9, at N = 2^k, a
-  valid input and the late-failing input the spec constructs from it (one coefficient of Akita's last message, the
-  tail of the input, moved by one towards zero at the same length; no test hook). Test: each such input equals the
-  valid input of its `k` outside that last message and its refusal stage is `PcsOpening`; the valid input verifies.
+- **The calibration corpus** (spec CTR-PQZ-0054; generated, never committed): for each `k` = 3 to 9, one valid
+  input at N = 2^k. Test: each verifies. No refused input is in it (spec §9 item 12).
 
 - [ ] **Step 1:** prove the same input twice; record whether the bytes are equal.
 - [ ] **Step 2: Write the readers first** (crate test; the forge test `test/ua/` reading each row's signatures
@@ -200,8 +198,7 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
 - [ ] **Step 3: Implement** the generator; write the rows.
 - [ ] **Step 4: Run** the crate tests, `--check`, and the one forge directory at the default set.
 - [ ] **Step 5: Mutants:** each negative's change removed from the generator (the row becomes its control: the
-  reader must fail); one expected word flipped; the corpus generator changing a byte before the last message
-  instead (the equal-bytes test must fail); the coefficient left unmoved (the input verifies: the refusal test fails).
+  reader must fail); one expected word flipped; one corpus input's proof changed by a bit (its verify test must fail).
 - [ ] **Step 6: Commit.**
 
 ### Task 9: One verdict on every back-end and target
@@ -312,10 +309,10 @@ node image only; the calibration image holds `Calibrate` and the corpus, so Task
 ### Task 14: Calibration rows in `Calibrate`
 
 **Required properties.** `Calibrate` measures `t_k` for `k` = 3 to 9 by CTR-PQZ-0011's method through the
-precompile's own `Run`, on the calibration corpus of Task 8: for each `k` the valid input at N = 2^k and the input
-that fails only at the opening, the larger p99 of the two deciding `t_k`; plus the cold setup per `k` and the peak
+precompile's own `Run`, on the calibration corpus of Task 8: for each `k` the valid input at N = 2^k, its p99
+deciding `t_k` (valid inputs only, spec §9 item 12); plus the cold setup per `k` and the peak
 memory. It writes the seven rows and the self-test price in the schedule's form and leaves the live rows alone. It
-refuses a corpus that lacks a `k` or one of its two inputs (control: the full corpus runs).
+refuses a corpus that lacks a `k` (control: the full corpus runs).
 - **The calibration image is built here, after `Calibrate` changes, and holds the corpus.** `build-image.sh` with
   `CALIB=1` runs the crate's generator into the git-ignored `pqz-core/nethermind/bin/`, beside `corpus.jsonl`, and
   the allowlist and the `calib` stage carry the file. An image without the corpus is refused by
