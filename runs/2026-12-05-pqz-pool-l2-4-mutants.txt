@@ -1,0 +1,9 @@
+# 4 mutants at commit 69b7953fc (name | outcome | test)
+hash-sponge-len-word | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_spongeRows_perTag
+hash-tcompress-kappa-on-x | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_tcompressRows_perTag
+hash-compress-no-feedforward | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_compressRows
+hash-dom-canonical-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_hashInput_laneQ_reverts
+digest-lane-bound-off-by-one | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_unpack_laneQ_reverts
+digest-pack-lane-order | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolHashLib.t.sol --match-test test_pack_isCanonical
+gen-sol-iv-zero | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py GenPoolHash.test_solidity_iv_equals_rust
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
