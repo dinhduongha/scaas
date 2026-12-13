@@ -1,0 +1,29 @@
+# public wraps Task A7 (plan 2026-12-04-public-wraps; PWR-0014): the node row and lane. Gates per ARCH-POS-0043. UNAUDITED.
+
+## part 1: the row, the contract kind, the guard
+- scaas-node/src/typed.rs: PLAIN row ("createPublicWraps", ["open_factory"], "address underlying,uint8 wrapKind"),
+  the contract kind `open_factory` (OF); `wrapKind` above 1 is `BAD_PAYLOAD: args.wrapKind` (the PublicWrapKind
+  numbers 0 / 1; a token kind 3 / 5 is in no job field). Plain rows 54 -> 55.
+- scaas-node/src/guard.rs: `Rule::OpenFactory` (`rule_of("open_factory")`): the target equals the configured
+  `token_factory` (unset or another address: CALL_TARGET_REFUSED), no `chainUid()` read; the direct row only under
+  `params.relay_unsigned_public_wraps` (default false, a non-bool refused at start: UNSIGNED_WRITE_NOT_PAID before any
+  read); as a relay fee's inner call the inner target is held to the same rule, with no flag. The selector audit both
+  directions with `open_factory` (OpenFactory.json's PERMISSIONLESS createPublicWraps is the kind's one row; the other open
+  deploys stay no row): ROWED 315 -> 316.
+- scaas-node/tests/e2e.rs `plain_rows_match_the_forge_abi` (ignored, e2e): `open_factory` -> IOpenFactory, the ABI's `kind`
+  is the row's `wrapKind` (PWR-0003 / PWR-0014), 54 -> 55.
+- docs/node/job-api.md: the public-wraps section (row, kind, flag, job shape), the call-table row, the
+  UNSIGNED_WRITE_NOT_PAID line; scaas-node/node.example.toml: the flag (no secret).
+
+## red (part 1), the row removed by hand with the tests and the guard in place
+test guard::tests::a_public_wraps_job_runs_only_on_the_configured_token_factory ... FAILED
+test typed::tests::create_public_wraps_row_builds_the_vector_calldata ... FAILED
+test guard::tests::allow_lists_equal_the_selector_audit_both_directions ... FAILED
+test result: FAILED. 1 passed; 3 failed
+
+## gates (part 1)
+G-node (scaas-node, CAPPED_MEM=6G): cargo fmt --check ok; cargo test 0 (964 passed, 0 failed, 76 ignored, 19 binaries);
+cargo clippy --all-targets -D warnings 0. The Algorand adapter tests read smartcontracts/algorand/out (git-ignored),
+copied into this work tree from the main checkout (a real directory) before the run.
+pins moved: guard ROWED 315 -> 316; guard rows with an entry 168 -> 169; typed plain rows 54 -> 55; e2e plain-row ABI
+count 54 -> 55. `args` as one hex string on `open_factory` is HEX_ARGS_REFUSED (beside pqchat / pqvault / pqchatstore).

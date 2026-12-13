@@ -68,6 +68,9 @@ pub enum Rule {
     /// hash at the lane's final block is the release data's ([`PQCHATSTORE_RUNTIME_HASH`]); it answers no `chainUid()` and is
     /// made by no factory.
     ChatStore,
+    /// The chain's `OpenFactory` (`open_factory`, PWR-0014): the target equals the configured `token_factory`, else
+    /// `CALL_TARGET_REFUSED` (none configured: every target refused); on the direct path and as a relay fee's inner call.
+    OpenFactory,
 }
 
 /// `PqChat`'s class on `OpenFactory`'s generic path (D22).
@@ -117,6 +120,7 @@ pub fn rule_of(contract: &str) -> Option<Rule> {
         "pqchat" => Rule::FactoryClass(CLASS_PQCHAT),
         "pqvault" => Rule::FactoryClass(CLASS_PQVAULT),
         "pqchatstore" => Rule::ChatStore,
+        "open_factory" => Rule::OpenFactory,
         _ => return None,
     })
 }
@@ -901,6 +905,10 @@ pub fn allowed(rule: Rule, f: &Facts) -> bool {
     if rule == Rule::Token {
         return f.bound && f.token;
     }
+    // PWR-0014: the configured address is the binding
+    if rule == Rule::OpenFactory {
+        return f.token_factory;
+    }
     if let Rule::FactoryClass(c) = rule {
         // the factory's record is the binding: an instance answers no `chainUid()`
         return matches!(f.listed, Some((k, v)) if k == c && v != 0)
@@ -920,7 +928,7 @@ pub fn allowed(rule: Rule, f: &Facts) -> bool {
             Rule::Dex => f.dex,
             Rule::UaRegistry => f.ua_registry,
             Rule::GovRouter => true,
-            Rule::FactoryClass(_) | Rule::ChatStore => false, // their own checks
+            Rule::FactoryClass(_) | Rule::ChatStore | Rule::OpenFactory => false, // their own checks
         }
 }
 
@@ -1461,6 +1469,9 @@ pub struct Guard {
     /// `params.relay_unsigned_pqvault` (default false): the lane relays `PqVault`'s unsigned `addVaultWraps` at its own gas
     /// (CTR-PQV-0011).
     relay_unsigned_pqvault: bool,
+    /// `params.relay_unsigned_public_wraps` (default false, PWR-0014): the lane sends `OpenFactory`'s unsigned
+    /// `createPublicWraps` at its own gas; a relay fee's inner call needs no flag.
+    relay_unsigned_public_wraps: bool,
     /// NODE-GW-0009: `params.relay_pqchat_topics` (default true on a `private` chain, false on a `public` one, NODE-GW-0001 (c)):
     /// door A takes the six `PqChat` topic records, fee 0.
     relay_pqchat_topics: bool,
@@ -1520,6 +1531,12 @@ impl Guard {
                 Some(toml::Value::Boolean(b)) => *b,
                 Some(v) => anyhow::bail!("params.relay_unsigned_pqvault must be a bool (relay PqVault's unsigned addVaultWraps \
                     at the lane's gas), not {v}"),
+            },
+            relay_unsigned_public_wraps: match cfg.params.get("relay_unsigned_public_wraps") {
+                None => false,
+                Some(toml::Value::Boolean(b)) => *b,
+                Some(v) => anyhow::bail!("params.relay_unsigned_public_wraps must be a bool (send OpenFactory's unsigned \
+                    createPublicWraps at the lane's gas), not {v}"),
             },
             relay_pqchat_topics: match cfg.params.get("relay_pqchat_topics") {
                 None => cfg.profile == "private",
@@ -1808,6 +1825,21 @@ impl Guard {
                 let c = relay_call(&w.data).ok_or_else(|| refused("not a relay call".into()))?;
                 return self.check_service(chain, target, &c.call, None).await;
             }
+            // PWR-0014 on the inner call: `OpenFactory`'s `createPublicWraps` runs on the configured `token_factory` only, as on
+            // the direct path; paid this way it needs no `relay_unsigned_public_wraps`
+            if let Some(r) = relay_call(&w.data).and_then(|c| {
+                let s: [u8; 4] = c.call.get(..4)?.try_into().ok()?;
+                self::row(s, "open_factory")
+            }) {
+                let rule = Rule::OpenFactory;
+                if allowed(rule, &self.facts(chain, target, rule).await?) {
+                    return Ok(());
+                }
+                return Err(refused(format!(
+                    "{} relayed to {target:#x}: not the chain's token_factory",
+                    r.entry
+                )));
+            }
             // UA-7 P32 / topics P45 on the inner call: a `PqChat` entry runs on an instance `token_factory` lists (no `chainUid()`);
             // paid this way, an unsigned write needs no lane policy (P17); a `PqVault` entry likewise on a class-4 instance
             // (CTR-PQV-0011, CTR-PQV-0013): the kind is the one whose row the inner selector is (no write selector is shared)
@@ -1858,6 +1890,10 @@ impl Guard {
         let lane_pays = match contract {
             "pqchat" | "pqchatstore" => Some((self.relay_unsigned_pqchat, "relay_unsigned_pqchat")),
             "pqvault" => Some((self.relay_unsigned_pqvault, "relay_unsigned_pqvault")),
+            "open_factory" => Some((
+                self.relay_unsigned_public_wraps,
+                "relay_unsigned_public_wraps",
+            )),
             _ => None,
         };
         if let (Some((false, param)), false) =
@@ -2049,6 +2085,8 @@ impl Guard {
     /// and `chainUid()` (every other rule).
     async fn facts(&self, chain: &Chain, to: Address, rule: Rule) -> Result<Facts, Refusal> {
         let class = matches!(rule, Rule::FactoryClass(_));
+        // PWR-0014: the configured address alone decides; no `chainUid()` read
+        let own = rule == Rule::OpenFactory;
         Ok(Facts {
             token: self.tokens.read().map(|t| t.contains(&to)).unwrap_or(true),
             token_factory: self.token_factory == Some(to),
@@ -2062,7 +2100,7 @@ impl Guard {
                 None
             },
             // an instance answers no `chainUid()`: its rule reads the factory's record instead
-            bound: !class && self.bound(chain, to).await?,
+            bound: !class && !own && self.bound(chain, to).await?,
         })
     }
 
@@ -3098,11 +3136,12 @@ pub(crate) mod tests {
         // PqVault plan V8 (CTR-PQV-0011): -> 156, `PqVault`'s eight plain rows; chains-arweave T9: -> 157, `PqChatStore`'s
         // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-0027): 157 -> 163, `PqChat`'s six tree writes
         // CTR-GOV-0033 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 166, the router's two pool exclusions;
-        // ZAP-0054 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`
+        // ZAP-0054 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`; public
+        // wraps A7 (PWR-0014): 168 -> 169, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            168,
-            "table rows: 114 typed with an entry, 54 plain"
+            169,
+            "table rows: 114 typed with an entry, 55 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4080,6 +4119,7 @@ pub(crate) mod tests {
             "registry",
             "factory",
             "gov_router",
+            "open_factory",
         ];
         // the struct jobs' entries, as the node builds them
         let m = crate::metatx::UaMtx::Transfer(crate::metatx::UAMetaTransfer {
@@ -4129,7 +4169,8 @@ pub(crate) mod tests {
                 .filter(|r| r["class"] == "SIGNED")
                 .map(|r| sel(r["sig"].as_str().unwrap()))
                 .collect();
-            let open_rows = matches!(kind, "registry" | "factory");
+            // PWR-0014: + `OpenFactory`'s unsigned `createPublicWraps` (its only row; the other open deploys stay no row)
+            let open_rows = matches!(kind, "registry" | "factory" | "open_factory");
             let open: HashSet<[u8; 4]> = entries
                 .iter()
                 .filter(|r| {
@@ -5090,8 +5131,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-0033 Change: -> 311, the router's
     // `mtxCancelNonceFor` (SIGNED); CTR-GOV-0034: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED);
     // ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 313 -> 314, the registry's `setPaymentKemKey` (SIGNED);
-    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED)
-    const ROWED: usize = 315;
+    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED); public wraps A7 (PWR-0014): 315 -> 316,
+    // `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind `open_factory`)
+    const ROWED: usize = 316;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
     const GOVERNED: usize = 317;
@@ -6284,6 +6326,135 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         paid.check(&chain, &relayed(chat, pc.data))
             .await
             .expect("control: the PqChat call relayed to its class-3 instance");
+    }
+
+    /// PWR-0014 (public wraps plan A7): `createPublicWraps` on the kind `open_factory` runs on the configured `token_factory`
+    /// only (`CALL_TARGET_REFUSED` on another address and with none configured); direct only under
+    /// `params.relay_unsigned_public_wraps` (default off: `UNSIGNED_WRITE_NOT_PAID`, before any read; a non-bool refused at
+    /// start); as a relay fee's inner call with the flag off, and the inner target held to the same rule (another target
+    /// refused, nothing sent; its control the same job to `token_factory`). Each refusal beside its control.
+    #[tokio::test]
+    async fn a_public_wraps_job_runs_only_on_the_configured_token_factory() {
+        let uid = B256::repeat_byte(0x31);
+        let (factory, other) = (Address::repeat_byte(0xfa), Address::repeat_byte(0xb0));
+        let (cfg, reads) = factory_rpc(uid, factory, vec![]).await;
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
+        let work = |to: Address| {
+            let op = serde_json::json!({"entry": "createPublicWraps", "contract": "open_factory",
+                "token": format!("{to:#x}"), "validUntil": "4000000000",
+                "args": {"underlying": format!("{:#x}", Address::repeat_byte(0x11)), "wrapKind": 1}});
+            crate::submit::work_of_op(Some(1), &op, None).unwrap().0
+        };
+        let flag =
+            |c: &ChainCfg| with_param(c, "relay_unsigned_public_wraps", toml::Value::Boolean(true));
+        let shut = Guard::new(&cfg, Default::default()).unwrap();
+        let e = shut.check(&chain, &work(factory)).await;
+        assert!(
+            matches!(&e, Err(Refusal::Policy(r)) if r.starts_with("UNSIGNED_WRITE_NOT_PAID")
+                && r.contains("relay_unsigned_public_wraps")),
+            "flag off: {e:?}"
+        );
+        let chat_open = Guard::new(
+            &with_param(&cfg, "relay_unsigned_pqchat", toml::Value::Boolean(true)),
+            Default::default(),
+        )
+        .unwrap();
+        assert!(
+            chat_open.check(&chain, &work(factory)).await.is_err(),
+            "PqChat's flag does not open it"
+        );
+        assert_eq!(*reads.lock().unwrap(), 0, "refused before any read");
+        let open = Guard::new(&flag(&cfg), Default::default()).unwrap();
+        open.check(&chain, &work(factory))
+            .await
+            .expect("control: flag on, the configured token_factory");
+        target_refused(
+            open.check(&chain, &work(other)).await,
+            "not the token_factory",
+        );
+        let unset = Guard::new(
+            &flag(&ChainCfg {
+                token_factory: None,
+                ..cfg.clone()
+            }),
+            Default::default(),
+        )
+        .unwrap();
+        target_refused(
+            unset.check(&chain, &work(factory)).await,
+            "no token_factory configured",
+        );
+        for bad in [toml::Value::String("true".into()), toml::Value::Integer(1)] {
+            assert!(Guard::new(
+                &with_param(&cfg, "relay_unsigned_public_wraps", bad),
+                Default::default()
+            )
+            .is_err());
+        }
+        // the relay path: paid, the flag off, the inner target the configured token_factory only
+        let (rf, token) = (Address::repeat_byte(0xf4), Address::repeat_byte(0x12));
+        let router = [(
+            "router".to_string(),
+            toml::Value::String(format!("{rf:#x}")),
+        )]
+        .into_iter()
+        .collect();
+        let paid = Guard::new(
+            &with_param(&cfg, "relay_fee", toml::Value::Table(router)),
+            Arc::new(RwLock::new(vec![token])),
+        )
+        .unwrap();
+        let relayed = |target: Address| {
+            let data = IRelayFeeRouter::relayCall {
+                target,
+                callData: work(factory).data,
+                token,
+                from: B256::repeat_byte(2),
+                payee: rf.into_word(),
+                value: alloy::primitives::U256::from(1),
+                batch: alloy::primitives::U256::from(7),
+                nonce: alloy::primitives::U256::ZERO,
+                validUntil: alloy::primitives::U256::from(4_000_000_000u64),
+                auth: crate::abi::UASig {
+                    keyData: Bytes::new(),
+                    signature: Bytes::new(),
+                    members: vec![],
+                },
+            }
+            .abi_encode();
+            Work {
+                job_id: Some(1),
+                to: rf,
+                data: data.into(),
+                valid_until: 0,
+                envelope_until: 0,
+                meta: None,
+                entry: true,
+                typed: Some(typed::Typed {
+                    pay_meta_len: 0,
+                    pqz_parties: vec![],
+                    pqz_auditor: false,
+                    pqz_verdict: None,
+                    pqz_fee: None,
+                    contract: "token",
+                    domain_of: token,
+                    struct_hash: None,
+                    lane_hash: None,
+                    signer: None,
+                    payee: None,
+                    digest: None,
+                    derived_signer: false,
+                    derived_side: false,
+                }),
+            }
+        };
+        paid.check(&chain, &relayed(factory))
+            .await
+            .expect("control: relayed to token_factory, the flag off");
+        target_refused(
+            paid.check(&chain, &relayed(other)).await,
+            "relayed to another target",
+        );
     }
 
     /// T93 (UA-7 P17, topics P45; AGENTS "Node"): the `pqchat` allow-list equals the contract's writes both directions, the contract

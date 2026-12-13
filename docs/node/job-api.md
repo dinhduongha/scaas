@@ -434,7 +434,7 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `BAD_SIGNATURE` | above |
 | `CONTRACT_KIND_MISMATCH` | `contract` names a token kind (`token`, `zether`, `pqz`) whose domain is not the token's `eip712Domain().name` |
 | `CALL_TARGET_REFUSED` / `TOKEN_NOT_SERVED` | the target does not meet the kind's rule ([call table](#call-table)); `TOKEN_NOT_SERVED` also a Soroban mandate job's `token` ([NET-SOR-0029](../networks/soroban.md#NET-SOR-0029)) |
-| `UNSIGNED_WRITE_NOT_PAID` | an unsigned `PqChat` write, neither a relay fee's call nor under `relay_unsigned_pqchat` ([call table](#pqchat-calls)); a `PqChatStore` write not under `relay_unsigned_pqchat`; `PqVault`'s `addVaultWraps` under `relay_unsigned_pqvault` ([PqVault calls](#pqvault-calls)) |
+| `UNSIGNED_WRITE_NOT_PAID` | an unsigned `PqChat` write, neither a relay fee's call nor under `relay_unsigned_pqchat` ([call table](#pqchat-calls)); a `PqChatStore` write not under `relay_unsigned_pqchat`; `PqVault`'s `addVaultWraps` under `relay_unsigned_pqvault` ([PqVault calls](#pqvault-calls)); `OpenFactory`'s `createPublicWraps` not under `relay_unsigned_public_wraps` ([public wraps](#public-wraps-calls)) |
 | `CHATSTORE_CODE_HASH` | a `pqchatstore` job whose target's runtime code hash at the final block is not `PqChatStore`'s release ([call table](#pqchatstore-calls)) |
 | `CHATSTORE_ADDRESS` | a `pqchatstore` job (or a relay fee's `storeMessage`) whose target is not `PqChatStore`'s release address |
 | `CHATSTORE_NOT_FINAL` | transport class, retried: no code at the store's address at the lane's final block yet |
@@ -1969,7 +1969,23 @@ ever reaches the node.
 | `PqChat` writes (19, `typed.rs` contract kind `pqchat`, [above](#pqchat-calls)) | `Rule::FactoryClass(3)`: `token_factory`'s `infoOf` lists it as class 3, `version ≠ 0` (unset ⇒ refused); the unsigned `storeMessage`, `addWraps` and the tree's pieces `addPathList`, `addPathKeys`, `addPath` only paid or under `relay_unsigned_pqchat` | PqChat clients (sessions, messages, public topics), any relayer |
 | `PqVault` writes (8, `typed.rs` contract kind `pqvault`, [above](#pqvault-calls)) | `Rule::FactoryClass(4)`: `token_factory`'s `infoOf` lists it as class 4, `version ≠ 0` (unset ⇒ refused); `addVaultWraps` only paid or under `relay_unsigned_pqvault` | PqVault clients (vaults, items), any relayer |
 | `PqChatStore.storeMessage` (contract kind `pqchatstore`, [above](#pqchatstore-calls)) | `Rule::ChatStore`: the release address, its runtime code hash at the final block the release data's, else `CHATSTORE_ADDRESS` / `CHATSTORE_CODE_HASH`; direct only under `relay_unsigned_pqchat`, or paid as a relay fee's call | PqChat clients on a `chainstore` entry |
+| `OpenFactory.createPublicWraps(address,uint8)` (contract kind `open_factory`, [below](#public-wraps-calls)) | `Rule::OpenFactory`: the chain's configured `token_factory` (unset or another address ⇒ `CALL_TARGET_REFUSED`), on the direct path and as a relay fee's inner target; direct only under `relay_unsigned_public_wraps` | any client of a granted namespace, any relayer |
 | A configured service's declared entries `<op>(<Op>, UAMetaTransfer, UASig)` (contract kind `service`, [NODE-JOB-0025](#NODE-JOB-0025)) | `[[chains.services]]` of this chain, equal to its `servicePullEntries()` both directions; one kind per address | payers of a service pull, any relayer |
+
+<a id="public-wraps-calls"></a>**Public wraps calls** (public wraps spec [PWR-0014](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0014); the row and the
+guard BUILT, branch `public-wraps-build`, UNAUDITED). `OpenFactory.createPublicWraps(address underlying, uint8 wrapKind)` is a plain
+permissionless row of the contract kind `open_factory`, new in the node (the kind `factory` stays the `SmartKeyAccountFactory`): no
+subject, no signature, no fee. Job: `{kind: "call", op: {entry: "createPublicWraps", contract: "open_factory", token: <OpenFactory>,
+validUntil, args: {underlying, wrapKind}}}`; the target is `op.token` (an `args.target` is `BAD_PAYLOAD`), `validUntil` the job's own
+(missing ⇒ `BAD_PAYLOAD`), `wrapKind` the `PublicWrapKind` number, 0 `ZETHER` or 1 `PQZ` (another value ⇒ `BAD_PAYLOAD: args.wrapKind`;
+a token kind 3 / 5 is in no job field); `args` as hex is `422 HEX_ARGS_REFUSED`. The rule of kind `open_factory` (`guard.rs`
+`Rule::OpenFactory`): the target equals the chain's configured `token_factory`, else `CALL_TARGET_REFUSED`; on the direct path and on the
+inner target of `RelayFeeRouter.relay`. Direct, the lane pays, only under `params.relay_unsigned_public_wraps = true` (default `false`:
+`UNSIGNED_WRITE_NOT_PAID`, before any read; the PqChat and PqVault flags do not open it); as a relay fee's inner call it needs no flag,
+under the generic relay-fee rules. `selector_audit/OpenFactory.json` holds it as `PERMISSIONLESS(unsigned …)`, the allow-list equal both
+directions ([NODE-JOB-0019](#NODE-JOB-0019)); `publicWraps` is a view, no row. The lane's steps for a direct job (the address pre-read,
+`PUBLIC_WRAP_ADDRESS_MISMATCH`, the one `eth_call` at the direct-send limit, `PUBLIC_WRAPS_PENDING`, the job's states) are SPECIFIED
+in PWR-0014, not built yet.
 
 <a id="holder-chain-word"></a>**Build 3zb + 3zc: the router ops of role holders sign the chain word; two cap setters** (owner
 2026-11-13, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, [CTR-GOV-0030](../decisions/CTR-GOV-0030.md); SPECIFIED, branch

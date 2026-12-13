@@ -149,6 +149,10 @@ chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 #                                                # UNSIGNED_WRITE_NOT_PAID (UA-7 P17)
 #                                                # relay_unsigned_pqvault = true likewise for PqVault's
 #                                                # unsigned addVaultWraps (CTR-PQV-0011); default false
+#                                                # relay_unsigned_public_wraps = true: send OpenFactory's
+#                                                # unsigned createPublicWraps at the lane's own gas (PWR-0014;
+#                                                # needs token_factory); default false: only as a relay
+#                                                # fee's inner call, else UNSIGNED_WRITE_NOT_PAID
 # profile = "private"                            # public | private (MESH R76); a private chain never gossips
 # gossip = false                                 # open-mesh gossip for this chain (public only)
 # exclusive_ms = 7000
