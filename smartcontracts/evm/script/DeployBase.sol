@@ -542,6 +542,15 @@ abstract contract DeployBase is DeployBook {
         return false;
     }
 
+    /// @notice PWR-0016's self-check: a fresh factory's `publicWraps` answers six zeros (the native coin's, `address(0)`,
+    ///         as for any underlying); nothing is created.
+    function _publicWrapsNone(OpenFactory f) internal view {
+        address[6] memory w = f.publicWraps(address(0));
+        for (uint256 i; i < 6; ++i) {
+            require(w[i] == address(0), "PWR-0016: a fresh factory's publicWraps answers six zeros");
+        }
+    }
+
     /// @notice The token factory (`noticePeriod`; its library `OpenFactoryLib`, G-3's size split) and the UA registry (`_deployUARegistry`, with its libraries `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib`) by CREATE2; when the deployer
     ///         is the registrar (plan 5g-Z2: only the factory deploys releases), env version 1 of `NORMAL` and of the DEX
     ///         (`_env`: the factory, `chain_uid`, the registry, the `SmartKeyAccount` implementation, Hedera, the linked
@@ -574,6 +583,8 @@ abstract contract DeployBase is DeployBook {
         if (register && !configureOnly) _writeDirectory(f, reg);
         vm.serializeAddress("deploy", "token_factory", address(f));
         vm.serializeAddress("deploy", "open_factory_lib", address(OpenFactoryLib)); // linked: in the factory's init code
+        // public wraps spec PWR-0016: the self-check of a fresh factory; no script creates a public wrap (the community does)
+        _publicWrapsNone(f);
         if (register && !configureOnly) {
             // the link closure of NormalToken's release (task 6; T66b §4.5: its body modules' link references): MtxPipelineLib,
             // which links HederaLib, and GovernanceLib (TradeLib's code is compiled into the module T)

@@ -7662,3 +7662,129 @@ async fn ua_line_two_generations_on_anvil() {
         "{rows:?}"
     );
 }
+
+/// Public wraps plan Task A9 (PWR-0014, PWR-0016): the deploy (Zether stack on: today's kind 3 release, which carries no
+/// public-wrap hook) and its self-check leave `publicWraps` at six zeros; `createPublicWraps` through the node's row with
+/// `relay_unsigned_public_wraps` on reverts `PublicWrapUnsupported` in its simulation: the job `dead` by that name, nothing
+/// sent (the lane's nonce unchanged), still six zeros. Its control in the same run: the flag off refuses the job
+/// `UNSIGNED_WRITE_NOT_PAID` before any read. A real creation is Part B's (B6: a release with the hook).
+#[tokio::test]
+#[ignore]
+async fn public_wraps_row_on_todays_release_is_refused_by_name() {
+    let chain_id = 31960;
+    let (_anvil, rpc) = start_anvil(chain_id, 31960).await;
+    let holder = small_key(0x9b01);
+    let dep = deploy_with(&rpc, chain_id, holder.address(), true);
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let underlying: Address = dep["demo_token"].as_str().unwrap().parse().unwrap();
+    alloy::sol! {
+        interface IPublicWrapsView {
+            function publicWraps(address underlying) external view returns (address[6] memory wraps);
+        }
+    }
+    let six = || async {
+        view(
+            &rpc,
+            factory,
+            IPublicWrapsView::publicWrapsCall { underlying },
+        )
+        .await
+    };
+    assert_eq!(
+        six().await,
+        [Address::ZERO; 6],
+        "the deploy creates no public wrap"
+    );
+    let state = Arc::new(Mutex::new(FakeExternalPull::default()));
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.token_factory = Some(factory);
+    let relayer = key(RELAYER);
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    let until = (now() + 300).to_string();
+    let job = |id: i64| {
+        json!({"id": id, "kind": "call", "op": {"entry": "createPublicWraps", "contract": "open_factory",
+            "token": format!("{factory:#x}"), "validUntil": until, "args": {"underlying": format!("{underlying:#x}"), "wrapKind": 0}}})
+    };
+    let last = |id: i64| {
+        state
+            .lock()
+            .unwrap()
+            .reports
+            .iter()
+            .rev()
+            .find(|r| r["job_id"] == id)
+            .cloned()
+            .unwrap_or_default()
+    };
+    for (id, on, expect) in [
+        (1, false, "UNSIGNED_WRITE_NOT_PAID"),
+        (2, true, "PublicWrapUnsupported"),
+    ] {
+        let mut c = cfg.clone();
+        c.params = [(
+            "relay_unsigned_public_wraps".to_string(),
+            toml::Value::Boolean(on),
+        )]
+        .into_iter()
+        .collect();
+        // the lane's own store, as `main` gives every lane: a public-wraps send is journaled there (PWR-0014)
+        let dir = std::env::temp_dir().join(format!(
+            "scaas-e2e-public-wraps-{}-{id}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let st = scaas_node::store::create(
+            &format!("sqlite://{}", dir.join("node.db").display()),
+            "e2e",
+        )
+        .await
+        .unwrap();
+        let label = format!("{:#x}", relayer.address());
+        scaas_node::store::bootstrap(
+            st.as_ref(),
+            &scaas_node::store::ConfigSet {
+                chains: vec![c.chain_row()],
+                lanes: vec![scaas_node::store::LaneRow {
+                    chain_key: c.chain_key(),
+                    label: label.clone(),
+                    account_index: 0,
+                    journal_max: None,
+                }],
+                ..Default::default()
+            },
+            1,
+        )
+        .await
+        .unwrap();
+        let mut s = Submitter::start_with(
+            Chain::with_signer(&c, relayer.clone()).unwrap(),
+            external_pull_at(start_fake(state.clone()).await),
+            c.clone(),
+            format!("e2e-public-wraps-{id}"),
+            Default::default(),
+            Some((st, label)),
+        )
+        .await
+        .unwrap();
+        let before = p.get_transaction_count(relayer.address()).await.unwrap();
+        state.lock().unwrap().jobs.push(job(id));
+        run_outbox(&mut s).await;
+        assert_eq!(last(id)["chain_state"], "dead", "flag {on}: {}", last(id));
+        assert!(
+            last(id)["error"]
+                .as_str()
+                .unwrap_or_default()
+                .contains(expect),
+            "flag {on}: {}",
+            last(id)
+        );
+        assert_eq!(
+            p.get_transaction_count(relayer.address()).await.unwrap(),
+            before,
+            "flag {on}: nothing sent"
+        );
+        drop(s);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    assert_eq!(six().await, [Address::ZERO; 6]);
+}

@@ -201,6 +201,11 @@ contract DeployHarness is DeployBase {
         json = vm.serializeBytes32("deploy", "chain_uid", uid);
     }
 
+    /// `_publicWrapsNone`, the deploy's self-check of PWR-0016, on any factory address.
+    function publicWrapsNone(OpenFactory f) external view {
+        _publicWrapsNone(f);
+    }
+
     /// `_deployPqChat` alone on the chain of `uid_` (no factory: the gate runs before any call to it).
     function deployPqChatOnly(bytes32 uid_) external {
         uid = uid_;
