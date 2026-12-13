@@ -490,7 +490,7 @@ jobs:
         run: |
           anvil --chain-id 31337 --hardfork amsterdam --gas-limit 200000000 --code-size-limit 131072 --port 18620 \
             >"$RUNNER_TEMP"/anvil.log 2>&1 &
-          for i in $(seq 60); do cast chain-id --rpc-url http://127.0.0.1:18620 >/dev/null 2>&1 && break; sleep 1; done
+          for _ in $(seq 60); do cast chain-id --rpc-url http://127.0.0.1:18620 >/dev/null 2>&1 && break; sleep 1; done
           # anvil's well-known dev keys (public, local only), as matrix.sh local; anvil applies no EIP-7825 cap, so the
           # registry's cap is the owner-set value (TX_GAS_CAP)
           export PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
