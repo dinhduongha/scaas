@@ -581,6 +581,10 @@ the list below were not built, and the spec now places each:
 | the relay-fee send | SPECIFIED | the SDK relay plan (not written; open point 2), with the node's exact-`gas_limit` rule and fee quote |
 | `not_now(relay_limit)` | SPECIFIED; the result type names it (BUILT, A8), no path returns it | the SDK relay plan, with the send it belongs to; M36's two relay forms (a relay job handed over although its simulation failed; the step-down applied to a relay) run there |
 
+**`UNDERLYING_FEE_ON_TOP` (2026-12-14).** A8 built the refusal of the creation, from the request's record. The spec's
+rule is the wrap into a public wrap (PWR-0015, "Where it applies"); that half is B2's. The creation's refusal stays
+as built.
+
 **Required properties:** PWR-0015 as written for: `public_wraps(chain, underlying) -> PublicWraps` (named places; node list
 per ARCH-POS-0015; every non-zero answer checked against `public_wrap_address`, a mismatch refused);
 `create_public_wraps(chain, underlying, wrap_kind)` (PWR-0005's loop, three sends at most; the sends: the node's plain job,
@@ -720,9 +724,21 @@ A token whose release predates the pool is shown with no pool and its `poolOn()`
 failed `poolOn()` read is an error, never "off" (PWR-0002). **Nothing of the node, of `ua-rs`'s or `clientkeys`'s
 encoders, or of `create_config.json`.**
 
+**Added 2026-12-14, the wrap's refusal (PWR-0015, "Where it applies"; not built by A8):** every operation the SDK
+prepares that deposits an underlying into a public wrap takes the client's record of that underlying as a named
+request field, as `create_public_wraps` does, and with the record set is refused `UNDERLYING_FEE_ON_TOP` before
+anything is built or signed, with no request beyond the label's read; the target is a public wrap by
+`infoOf(wrap).creatorId = PUBLIC_CREATOR` on the factory the client trusts, never by a name; the read, an unwrap
+and a wrap that is not a public wrap are not refused by it. Tested on mocked RPC against a token whose `infoOf`
+names the public creator, and again on a real public wrap in B6.
+
 - [ ] Red first: the SDK `mode` rows of spec §10 (omitted pool → 0; the warning's five negative cases with no chain
   read); a token of a release older than the pool: no pool, no `poolOn()` call made; a reverting `poolOn()` on a
-  pool release: an error. G-sdk. Mutants **M37** (its `AUDITOR_BLIND_TO_POOL` form). M40's `mode` form is PQZ L2 Task 3's
+  pool release: an error. **The wrap's refusal:** for each wrap entry the SDK prepares, the record set and a public
+  wrap: `UNDERLYING_FEE_ON_TOP`, no prepared operation, no signature; its three controls proceed (no record; the
+  record with a token whose `creatorId` is another's although its name reads "Public Zether wrap of …"; an unwrap
+  with the record). G-sdk, the bindings' checks (the request gains a field). Mutants **M37** (its
+  `AUDITOR_BLIND_TO_POOL` form, and for the wrap: the refusal a warning, the refusal decided by the name). M40's `mode` form is PQZ L2 Task 3's
   `node-mode-defaults-to-zero`: B2 checks that Part S's mutant record lists it killed and re-runs nothing.
 
 ### Task B3: the kind 3 hook (PWR-0008 … PWR-0011)
@@ -903,7 +919,7 @@ test the remote's older head, and every step that edits comes before it.
 | A7 | M17 (direct and relay inner target), M35, M40 (estimate) |
 | A8 | M36 (less its two relay forms: the SDK relay plan's), M37 (less `AUDITOR_BLIND_TO_POOL`), M40 (SDK), M45 |
 | B1 | M15, M32, M33, M44 (on the pool sources the L2 plans built; M44's PQZ pre-pool form read from Part S's record) |
-| B2 | M37 (`AUDITOR_BLIND_TO_POOL`) |
+| B2 | M37 (`AUDITOR_BLIND_TO_POOL`; `UNDERLYING_FEE_ON_TOP` at the wrap) |
 | Part S (PQZ L2 Task 3) | M40 (`mode`), as `node-mode-defaults-to-zero`; read from its record by B2 |
 | B3 | M10–M14, M16, M30, M31 (the `0x0141` form), M34 (kind 3) |
 | B4 | M10–M14, M16, M30, M31 (the `0x0142` forms), M34, M43 (kind 5) |

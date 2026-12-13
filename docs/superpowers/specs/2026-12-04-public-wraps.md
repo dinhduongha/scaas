@@ -641,8 +641,8 @@ from the amount (the wrap credits the measured delta); an issuer that can freeze
 undetectable at creation, as [CTR-TOK-0011](../../contracts/token-wrappers.md#CTR-TOK-0011) says: a fee on top, a rebasing
 underlying. **A fee on top is refused by the client, not warned of:** unwrap reverts on such an underlying and that
 reserve is stuck (CTR-TOK-0011: unsupported, the UI refuses), and a public wrap has no guardian to disable a broken
-leg; so for an underlying known to charge the sender on top the client refuses the wrap (`UNDERLYING_FEE_ON_TOP`,
-PWR-0015). A rebasing underlying is not refused: the wallet shows the surplus rule below.
+leg; so for an underlying known to charge the sender on top the client refuses the wrap, the deposit into a public
+wrap of it (`UNDERLYING_FEE_ON_TOP`; PWR-0015 says where it applies). A rebasing underlying is not refused: the wallet shows the surplus rule below.
 
 **Limits, stated** (review round 1; no on-chain fix without reopening the shape):
 - **A surplus is not locked on a public wrap.** Bit 17 `RESCUABLE` is locked on and `rescueTo` is the `RescueVault`
@@ -1242,7 +1242,20 @@ node).
   top of the amount, the client refuses the wrap into a public wrap of it and builds nothing
   ([CTR-TOK-0011](../../contracts/token-wrappers.md#CTR-TOK-0011): unwrap reverts and the reserve is stuck; PWR-0010). The
   knowledge is the client's own record of the underlying, since no contract can detect the case; a fee charged from
-  the amount stays a disclosure.
+  the amount stays a disclosure. <a id="public-wraps-fee-on-top"></a>**Where it applies** (2026-12-14, on Part A's
+  build): one record, given by the caller as a named field of the request, two places.
+  - **The wrap, which is the rule.** Every operation the SDK prepares that deposits the underlying into a public
+    wrap (today's wrap entries `mtxWrap`, `mtxWrapLeg` and `mtxWrapToUA`, and any later one with that effect) is
+    refused when the target is a public wrap by the label rule below (`creatorId = PUBLIC_CREATOR`) and the record
+    is set: before anything is built or signed, with no request beyond the read of the label. It is the deposit
+    that is stuck, so this is the guard. SPECIFIED (plan B2: no public wrap exists before the pool release).
+  - **The creation.** `create_public_wraps` is refused under the same record, before any read (BUILT, plan A8;
+    UNAUDITED). It guards no value: the entry is permissionless, another sender makes the same wraps, and a wrap
+    that exists is not made safe by it. It keeps a payer from spending a creation's gas on a wrap its own client
+    will not fund.
+
+  The record refuses nothing else: not the read `public_wraps`, and never an unwrap, the one way out for whoever
+  holds such a wrap. A wrap that is not a public wrap is CTR-TOK-0011's, not this rule's.
 - **The label.** A client says "public wrap" only when `infoOf(wrap).creatorId = PUBLIC_CREATOR` on the factory it
   trusts, always beside the underlying's address, and never from a name or symbol: anyone can `createToken` a token
   named `"Public Zether wrap of USDC (6 decimals)"`, and a hostile underlying whose `symbol()` is `"USDC"` gets a
@@ -1509,7 +1522,9 @@ never `zether`; two honest endpoints with different `eth_call` gas caps, each ho
 sender, and only "success, or the revert's data" is compared); a transport failure under failover gives its error
 and no default kind; the chosen kind and its
 reason are returned; an underlying recorded as charging a fee on top is refused `UNDERLYING_FEE_ON_TOP` with nothing
-built, and the same underlying without that record proceeds;
+built, and the same underlying without that record proceeds, **at both places of PWR-0015:** a wrap into a public
+wrap of it (nothing built or signed; its controls: no record, and the record with a wrap that is not a public wrap,
+both proceed) and `create_public_wraps` (no read made);
 makes the three in one send under an ample limit, repeats to completion under a limited gas, reports a place another
 sender made meanwhile as `exists`, and maps each named refusal to PWR-0015's result; `SelfTestFailed(PQZ)` from a starved
 call is not reported `no_precompile` (the re-confirmation at ample gas answers the word); the default `wrap_kind` is
@@ -1562,7 +1577,7 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`, or over the lower ceiling (through `relay`) with the pin still green; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13 (the last arm by its unknown-name row); 10f under 2^24 |
 | M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; the job `dead` while one of its sends is `signed` or `broadcast` (by an error case or by expiry); a cancel accepted while a send is unsettled; a send row journaled for a job not `leased` in that transaction; the second read not tied to the simulation's endpoint and block; a put-back under `PUBLIC_WRAPS_PENDING` counted as an attempt; a failed send resent; a send that lost a race ends the job with an error | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; the first read's places returned after that simulation; the second read not tied to the simulation's endpoint and block; a relay job handed over although its simulation at its `gas_limit` failed; the step-down dropped, unbounded, applied to a named revert or to a relay, or an empty revert not taken as out of gas | SDK tests |
-| M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation; `UNDERLYING_FEE_ON_TOP` shown as a warning (the wrap goes on) | SDK tests |
+| M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation; `UNDERLYING_FEE_ON_TOP` shown as a warning (the wrap goes on; the creation goes on); the wrap's refusal decided by the name instead of `creatorId` | SDK tests |
 | M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
 | M39 | the reserve read, or the release's state, per `d` instead of once per call | 10h |
 | M40 | node and SDK: a direct send's gas limit taken from `eth_estimateGas` instead of the cap; node: `mode` defaulted when missing | node and SDK tests (three in one send; `BAD_PAYLOAD`) |
