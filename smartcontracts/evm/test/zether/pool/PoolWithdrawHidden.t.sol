@@ -123,6 +123,34 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
         _gasRow("zether_mtxPoolWithdrawHidden_fresh_link", 4);
     }
 
+    /// zether-pool L2 Task 32 (ZAP-0048, Codex R2-5): row 3 (H2, `OPTIONAL` without the copy) as a hidden credit to
+    /// alice's `pending` in three states, each from setUp's state: untouched (a first credit); `pendC` only (after a
+    /// public-amount credit, a shield of one unit: the credit makes the `pendD` slots); both points populated (after row
+    /// 2's hidden credit).
+    function test_sdkGas_withdrawHiddenPending() public {
+        uint256 s = vm.snapshotState();
+        _pendingIs(htok[2], false, false);
+        _gasRow("zether_mtxPoolWithdrawHidden_fresh_pending_first", 3);
+        vm.revertToState(s);
+        vm.prank(dAddr);
+        NormalZetherToken(htok[2]).mtxShield(ZetherTypes.UA.unwrap(alice.ua), 1);
+        _pendingIs(htok[2], true, false);
+        _gasRow("zether_mtxPoolWithdrawHidden_fresh_pendc_only", 3);
+        vm.revertToState(s);
+        _send(_hrow(2));
+        _pendingIs(htok[2], true, true);
+        _gasRow("zether_mtxPoolWithdrawHidden_fresh_pending_full", 3);
+    }
+
+    /// Alice's `pendC` and `pendD` on `t` populated as `c` and `d` say (an unpopulated point reads as an untouched
+    /// account's).
+    function _pendingIs(address t, bool c, bool d) internal view {
+        IZetherToken.AccountState memory a = NormalZetherToken(t).accountState(alice.ua);
+        IZetherToken.AccountState memory o = NormalZetherToken(t).accountState(ZetherTypes.UA.wrap(bytes32(uint256(1))));
+        assertEq(keccak256(a.pendingC) != keccak256(o.pendingC), c, "pendC before the credit");
+        assertEq(keccak256(a.pendingD) != keccak256(o.pendingD), d, "pendD before the credit");
+    }
+
     function _gasRow(string memory key, uint256 i) internal {
         HRow memory r = _hrow(i);
         _send(r);

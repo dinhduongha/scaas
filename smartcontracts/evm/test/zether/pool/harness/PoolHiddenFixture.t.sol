@@ -198,9 +198,20 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
     /// Row `i` of `hidden-entries.json`: its token, its name the case's, its `ctx` the library's (ZAP-0061).
     function _hrow(uint256 i) internal view returns (HRow memory r) {
         HCase memory c = _hcase(i);
-        r.t = htok[c.tokenIx];
-        assertEq(vm.parseJsonAddress(hrows, _k(i, "token")), r.t, "the row's token");
         assertEq(vm.parseJsonString(hrows, _k(i, "name")), c.name, "row order");
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        r = _hrowAt(i, htok[c.tokenIx], c.tokenIx == 3, none);
+    }
+
+    /// Row `i` of `hrows` on token `t`, the auditor link as `on` says, with the delivery `d`; its `ctx` the library's.
+    function _hrowAt(uint256 i, address t, bool on, ZetherPoolTypes.ZetherPoolDelivery memory d)
+        internal
+        view
+        returns (HRow memory r)
+    {
+        r.t = t;
+        assertEq(vm.parseJsonAddress(hrows, _k(i, "token")), r.t, "the row's token");
+        r.delivery = d;
         r.w = _wh(i);
         r.credit = ZetherPoolTypes.ZetherPoolCredit(
             _pt(i, "credit.cW"), _pt(i, "credit.dW"), _pt(i, "credit.cWa"), _pt(i, "credit.dWa"), _pt(i, "credit.cCpW")
@@ -212,7 +223,6 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
         (_n(i, "sigma.zW"), _n(i, "sigma.zS"), _n(i, "sigma.zT"), _n(i, "sigma.zR0"), _n(i, "sigma.zR1"));
         s.pok = _pok(i, "sigma");
         r.sigma = s;
-        bool on = c.tokenIx == 3;
         if (on) {
             ZetherPoolTypes.ZetherPoolAuditorLink memory l;
             (l.cA, l.dA, l.cCp) = (_pt(i, "link.cA"), _pt(i, "link.dA"), _pt(i, "link.cCp"));

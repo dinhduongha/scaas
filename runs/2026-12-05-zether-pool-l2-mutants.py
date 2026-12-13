@@ -42,6 +42,8 @@ SETUP = (
 CEC = "smartcontracts/evm/src/factory/ChainEnvCode.sol"
 T13 = "test/zether/pool/PoolEnvCap.t.sol"
 GRZ = "smartcontracts/evm/test/gas/SdkGasRouterZetherPool.t.sol"
+TINT = "smartcontracts/evm/test/zether/pool/PoolWithdrawIntegrated.t.sol"
+TWH = "smartcontracts/evm/test/zether/pool/PoolWithdrawHidden.t.sol"
 T14 = "test/zether/pool/PoolCreate.t.sol"
 T15 = "test/zether/pool/PoolDelivery.t.sol"
 T16 = "test/zether/pool/PoolTyped.t.sol"
@@ -751,6 +753,27 @@ TASKS = {
             ],
             forge("test/gas/SdkGasRouterZetherPool.t.sol", "test_gas_relayedZetherPoolExclude_realToken"),
             "the calldata floor bound the total",
+        ),
+        # ZAP-0048's integrated maximum and worst-case root scan: the row measured under the last-slot key is the slot-2 one
+        (
+            "gas-integrated-root-not-last",
+            [(TINT, '_gasRow("zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot", 0, 29);', '_gasRow("zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot", 1, 29);')],
+            forge("test/zether/pool/PoolWithdrawIntegrated.t.sol", "test_sdkGas_integrated"),
+            "the row's note root at the slot",
+        ),
+        # Codex R2-5's two pending states: the public-amount credit before the pendC-only row dropped; row 2's hidden credit
+        # before the fully populated row dropped
+        (
+            "gas-pendc-only-not-set",
+            [(TWH, "        NormalZetherToken(htok[2]).mtxShield(ZetherTypes.UA.unwrap(alice.ua), 1);\n", "")],
+            forge("test/zether/pool/PoolWithdrawHidden.t.sol", "test_sdkGas_withdrawHiddenPending"),
+            "pendC before the credit",
+        ),
+        (
+            "gas-pending-full-not-set",
+            [(TWH, "        _send(_hrow(2));\n        _pendingIs(htok[2], true, true);\n", "        _pendingIs(htok[2], true, true);\n")],
+            forge("test/zether/pool/PoolWithdrawHidden.t.sol", "test_sdkGas_withdrawHiddenPending"),
+            "pendC before the credit",
         ),
     ],
     "35": [

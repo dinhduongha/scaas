@@ -23,6 +23,11 @@ zether_mtxPoolSetAspRoot_fresh_next | 105,310 | 97,920 | 203,230 | fits all | no
 zether_mtxPoolWithdrawHidden_fresh_all | 4,049,921 | 3,720,960 | 7,770,881 | fits all | no
 zether_mtxPoolWithdrawHidden_fresh_compact | 3,737,322 | 2,926,890 | 6,664,212 | fits all | no
 zether_mtxPoolWithdrawHidden_fresh_link | 4,093,010 | 3,797,460 | 7,890,470 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_integrated | 4,345,603 | 7,443,450 | 11,789,053 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot | 4,464,133 | 7,443,450 | 11,907,583 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_pending_first | 3,902,150 | 2,937,600 | 6,839,750 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_pendc_only | 3,893,239 | 2,350,080 | 6,243,319 | fits all | no
+zether_mtxPoolWithdrawHidden_fresh_pending_full | 3,874,248 | 1,762,560 | 5,636,808 | fits all | no
 zether_mtxPoolWithdraw_fresh_creator_delivery | 3,325,561 | 3,537,360 | 6,862,921 | fits all | no
 zether_mtxPoolWithdraw_fresh_link_public | 3,567,749 | 1,458,090 | 5,025,839 | fits all | no
 zether_mtxPoolWithdraw_fresh_public | 3,302,226 | 587,520 | 3,889,746 | fits all | no
@@ -51,10 +56,21 @@ relayed mtxZetherPoolExclude (review R2-2; the router's rows, test/gas/SdkGasRou
   5,059,549 (5,059,549 | 0); the stub's ua row 268,800 dropped (bit 5 is contract-only on kinds 10 and 11: no single-key
   derived signer, the entry listed in ua_native); an msig holder not measured
 
-# Not measured here (need new proof tables or fixtures; reported to the owner):
-# - the integrated maximum (circuitId 15: CREATOR, association, auditor link, delivery, BUNDLE, two columns): no fixture
-#   or generator table proves circuit 15; the pool's minimum block limit stays undetermined (ZAP-0048).
-# - a hidden credit to a pendC-only pending, the worst-case root scan (last ring slot), the BUNDLE + CHAIN_DERIVED +
-#   delivery deposit: no fixture state for them.
+integrated maximum (circuitId 15: CREATOR, CHAIN_DERIVED association, auditor link, delivery, BUNDLE, FULL copy, a
+  first credit; test/zether/pool/PoolWithdrawIntegrated.t.sol on integrated-entries.json, zether-pool-vectors integrated):
+  estimate ~3.97 M | ~7.0 M (first credit), ~11.0 M total -> integrated_last_slot 4,464,133 | 7,443,450 (11,907,583); the
+  pool's minimum block limit from it: 11,907,583 + 21,000 + its calldata gas (every chain profile's block is above it; the
+  token's first CHAIN_DERIVED delivery deposit, 20,444,874, stays the largest pool row)
+worst-case root scan (review A-5): estimate ~54 k per tree -> 118,530 regular for both trees (integrated_last_slot -
+  integrated: the note and association roots at slot 29 of full windows against slot 2). _inWindow reads the ring in slot
+  order, so the costliest known root is the one at slot 29, not the oldest; its age does not change the cost
+hidden credit to a pendC-only pending (Codex R2-5; row 3 on H2 after a one-unit shield to alice): estimate + ~0.49 M state
+  over warm -> pendc_only 3,893,239 | 2,350,080; pending_full (after row 2's hidden credit) 3,874,248 | 1,762,560;
+  pending_first (untouched) 3,902,150 | 2,937,600. pending_first - pendc_only = 587,520 state (pendC's 5 slots and
+  pendingSeq's, the same pool state); pendc_only - pending_full = 587,520 state: the 5 pendD slots (489,600, as estimated)
+  and one slot (97,920) the token's first spend, row 2, already wrote before pending_full
+
+# Not measured here (reported to the owner):
+# - the BUNDLE + CHAIN_DERIVED + delivery deposit: no fixture state for it.
 # - reference/ rows: none yet (prepared.rs lists the pool entries UNMEASURED: the pool's nonce is no envelope lane, so the
 #   fresh / used split is the SDK entry point's call).

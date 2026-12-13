@@ -377,6 +377,16 @@
       "test_sdkGas_withdrawHidden"
     ],
     [
+      "test/zether/pool/PoolWithdrawHidden.t.sol",
+      "PoolWithdrawHiddenTest",
+      "test_sdkGas_withdrawHiddenPending"
+    ],
+    [
+      "test/zether/pool/PoolWithdrawIntegrated.t.sol",
+      "PoolWithdrawIntegratedTest",
+      "test_sdkGas_integrated"
+    ],
+    [
       "test/zether/pool/PoolRagequit.t.sol",
       "PoolRagequitTest",
       "test_sdkGas_ragequit"
