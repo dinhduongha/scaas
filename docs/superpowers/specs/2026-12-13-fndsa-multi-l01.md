@@ -48,8 +48,10 @@ the projections, the Akita opening, the parameters or the wire grammar.** What i
 - Owner 2026-12-12: Aerie is adapted to the registry's round-3 Falcon, `HashToPoint(salt ‖ msg)` as
   `smartcontracts/evm/src/ua/FnDsa.sol`; no FN-DSA kind. One design for both degrees, Falcon-512 first. The kind is
   named after the key algorithm. It needs a precompile.
-- **Open, not decided:** the owner's exception to [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) for a kind with no
-  software path on an EVM chain without the precompile. L2 needs it; L0 and L1 do not.
+- Owner 2026-12-13, the exception to [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) (its Change of that day): on
+  a chain without the `FNDSA_MULTI` precompile the contract refuses `fndsa512-multi` with a named error; members
+  there use plain `fndsa512`. L2 builds it; L0 and L1 are not changed by it.
+- Owner 2026-12-13, the other items of §10: the mainnet bar, the address, the calibration window, no upstream contact.
 
 ## 2. L0: the statement and the adaptation
 
@@ -276,7 +278,7 @@ The core returns a named refusal for diagnostics and tests; on chain every one o
 `BAD_OP`, `BAD_LENGTH`, `BAD_COUNT`, `BAD_KEY` (with the record index), `BAD_FRAME`, `PROOF_TOO_LONG`, `REJECTED`.
 
 <a id="CTR-PQZ-0052"></a>**CTR-PQZ-0052 — The precompile `FNDSA_MULTI` (SPECIFIED).** A precompile of the plugin
-`Nethermind.Pqz` at `0x000000000000000000000000000000005caa0f02` [proposal: §10 item 3], beside `PQZ` and the ML-DSA
+`Nethermind.Pqz` at `0x000000000000000000000000000000005caa0f02` (fixed, owner 2026-12-13; §10 item 3), beside `PQZ` and the ML-DSA
 ones; the same address on every chain that activates it; active from the first schedule that carries its prices, as
 `MLDSA87` is.
 
@@ -423,7 +425,8 @@ run and the plugin's tests. Editing one reader alone is a defect.
   key behind it); which message the members sign, bound to the group as `bls12381-multi` binds `memberDigest`
   ([CTR-UA-0048](../../decisions/CTR-UA-0048.md)); the key reads, about 21,000 gas a member [estimate], which with
   the row and the calldata bring 512 signers to about 16.0 M of the 2^24 cap, so L2 sets its own lower cap; the
-  owner's exception to ARCH-POS-0018.
+  owner's exception to ARCH-POS-0018 (§10 item 1): on a chain without the precompile the contract refuses
+  `fndsa512-multi` with a named error, and builds no software path.
 
 ## 8. Tests the plan must hold (summary)
 
@@ -463,15 +466,22 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
     before the last comparison. A refused input stops inside the steps of a valid input of its `count`; the cost
     of those steps follows the input and is sampled by the corpus (33 valid inputs per `k`), not bounded by proof.
 
-## 10. Open owner items
+## 10. Owner items
 
-1. **The exception to ARCH-POS-0018** for `fndsa512-multi` (no software path without the precompile). Open; needed
-   before L2, not before L0 or L1.
-2. **Maturity of the source** (CTR-PQZ-0048): Aerie is a research release with open obligations of its own, and its
-   soundness argument is classical: it makes no quantum random-oracle claim. Building on test chains needs nothing
-   more. Is the owner's acceptance of that list, with an AI audit round, the bar for mainnet, or is a production
-   release upstream required first?
-3. **The address** `0x…5caa0f02` and controller call 1.
-4. **The calibration run** (CTR-PQZ-0053): the owner schedules it; L2 waits for it.
-5. **Upstream.** The round-3 mode and the 32-bit constant are local patches. Proposing them to Aerie and Akita is
-   contact with a third party in the project's name: the owner's call.
+**Ruled** (owner 2026-12-13, each; the numbers are the items' own). None is open.
+
+1. **The exception to ARCH-POS-0018** (ruled 2026-12-13). `fndsa512-multi` has no software path. On a chain without
+   the `FNDSA_MULTI` precompile the contract refuses the kind with a named error; members there use plain
+   `fndsa512`. Recorded as a Change on [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md). L2 builds the refusal; L0
+   and L1 are not changed by it.
+2. **The mainnet bar** (ruled 2026-12-13; CTR-PQZ-0048). Aerie is a research release with open obligations of its
+   own, and its soundness argument is classical: it makes no quantum random-oracle claim. Building on test chains
+   needs nothing more. For mainnet: the owner's acceptance of the listed obligations (CTR-PQZ-0048), and an AI audit
+   round ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)) covering the code at its commit. No production release
+   upstream is required.
+3. **The address** (ruled 2026-12-13). `0x000000000000000000000000000000005caa0f02` is fixed (CTR-PQZ-0052).
+   Controller call 1 stands.
+4. **The calibration run** (ruled 2026-12-13; CTR-PQZ-0053). It is scheduled after the L1 build; the controller
+   then asks the owner for the window. L2 waits for it.
+5. **Upstream** (ruled 2026-12-13). The round-3 mode and the 32-bit constant stay local patches. No contact with
+   Aerie or Akita.

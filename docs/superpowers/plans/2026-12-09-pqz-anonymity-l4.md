@@ -1347,7 +1347,26 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
 
 **Restated from the spec (round 2):** The ragequit's path is PQP-0116's signed direct entry path (Task 29): `fee0_entries`, a submitter or a native payer, else `SubmitPathNone`, zero sends.
 
+**The exit fit per depositor kind (owner 2026-12-13).** L1's exit check resolves the ragequit per depositor kind
+([PQP-0053](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053), "After the owner's run"), and the L2 plan's
+[Task 30](2026-12-05-pqz-anonymity-l2.md#task-30-the-ragequits-fit-on-a-real-chain-per-depositor-kind-owner-2026-12-13)
+checks it on a local Nethermind chain; its run record (`smartcontracts/evm/runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt`)
+lists every unfit (kind, shape). Required of this task:
+- for each unfit (kind, shape) of that record the hidden ragequit returns `AnonExitUnfit` with zero sends; the rows are read from the record's data, never kept by hand,
+  and the fit is priced from the gas row of the chain (Task 18), so a measured figure that replaced a bound moves
+  the decision with it;
+- the public ragequit is offered as the separate choice the spec requires (contract spec §10): its own call, its
+  own fit check, proof and depositor authorization; `AnonExitUnfit` names it as available and never starts it;
+- on the same local chain as the L2 task, in both of its configurations (`soft`: ML-DSA on the cache, Falcon in
+  Solidity; `precompile`: the local `scaas/nethermind-pqz` copy; never the live SCaaS testnet), for each unfit
+  (kind, shape): the refusal happens before any send (the chain's transaction count of the payer and of the
+  submitter unchanged, the nullifier unspent), and the public ragequit of the same note then lands. The test is in
+  `T/pqz_pool_ragequit.rs`, ignored by default, and runs on Task 36's runner (its Step 4b).
+
 - [ ] **Step 1: Write the failing tests:** `ragequit_public_and_hidden_land`; `unfit_exit_refused`;
+  `unfit_exit_refused_for_every_row_of_the_record` (one case per unfit (kind, shape), zero sends, a fitting kind on the same shape as the control); `unfit_exit_names_the_public_ragequit_and_does_not_start_it`;
+  `public_ragequit_after_an_unfit_exit_is_its_own_call`; the chain test
+  `unfit_exit_refused_before_any_send_then_public_lands` (ignored by default; both configurations);
   `cooperative_exit_between_two_wallets_sharing_no_state_lands`; one `sign_refuses_<case>` per case of the list
   (another `chainUid`, token or depositor; a record whose depositor is not the signing UA or whose `status ≠ 2`;
   `leafIndex ≥ nextIndex`; a spent nullifier; a payout other than 1; another `amount`; a passed
@@ -1355,7 +1374,10 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   `sign_checks_before_any_signature` (the key-use counter at 0 on every refusal).
 - [ ] **Steps 2–4:** red; implement; G-sdk, G-sets.
 - [ ] **Step 5: Mutants** (`POOL_TASK=32`): one guard removed per case, each killed by its `sign_refuses_<case>`;
-  `sign-before-the-proof-check` killed by the counter.
+  `sign-before-the-proof-check` killed by the counter; `exit-fit-ignores-the-kind` (every depositor priced as the
+  cheapest kind) killed by `unfit_exit_refused_for_every_row_of_the_record`; `exit-unfit-falls-back-to-public` (the
+  public ragequit sent without its own choice) killed by `unfit_exit_names_the_public_ragequit_and_does_not_start_it`;
+  `exit-fit-after-send` killed by the chain test's transaction counts.
 - [ ] **Step 6: Commit** `pqz-pool L4 T32: ragequit and the cooperative exit (PQP-0116, PQP-0030)`.
 
 ### Task 33: The auditor's calls (`pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import`)
@@ -1448,6 +1470,11 @@ default), `runs/2026-12-09-pqz-pool-l4-landing.txt`.
 - [ ] **Step 4:** a hidden deposit with its step 2, a public withdraw, a two-step withdraw with its link, a
   ragequit, on a `PRECOMPILE` and on an `OFFCHAIN` token, by self-relay; **(door)** the same through a local
   node's gateway.
+- [ ] **Step 4b: The unfit exits** (owner 2026-12-13; Task 32's chain test): the runner starts the chain in each
+  of the L2 plan's Task 30 configurations (`soft` and `precompile`), and for each unfit (kind, shape) of that
+  task's record runs `unfit_exit_refused_before_any_send_then_public_lands`: `AnonExitUnfit`, no transaction from
+  the payer or the submitter, the nullifier unspent, then the public ragequit landed; a fitting hidden ragequit
+  lands first as the control.
 - [ ] **Step 5:** the record: `step | commit | rc | counts`, each asserted figure beside the spec's, no durations.
   A figure that differs: stop and report.
 - [ ] **Step 6: Commit** `pqz-pool L4 T36: landing tests on a local chain`.
@@ -1553,6 +1580,11 @@ The open points this plan listed, as ruled; each is applied in the tasks named. 
   `UAPaymentKemSet` log after a restore. Applied: Task 13.
 - **Ruling 17, the verdict margin.** Its default is 180 s; `Op::end_preview` and `VerdictCommitted` stay as named.
   Applied: controller calls 7 … 9, Task 3.
+
+**Owner 2026-12-13, the exit fit per depositor kind.** For each (kind, shape) the L2 plan's Task 30 records as unfit
+the hidden ragequit returns `AnonExitUnfit` with zero sends; the public ragequit is the separate choice; the refusal
+before any send and the public ragequit's landing are tested on the local chain of that task, in both
+configurations. Applied: Tasks 32, 36.
 
 Controller calls added with them (grounded in existing rules; the owner may override each): 10 (the node's door),
 11 (the verdict-only rules of S3 are this plan's), 12 (the named call is the prepare), 13 (both KEM families at
