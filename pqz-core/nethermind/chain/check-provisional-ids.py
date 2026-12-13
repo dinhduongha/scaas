@@ -5,8 +5,9 @@ its set's compiled-in ids (Nethermind.Pqz/PqzSetIds.cs, written by gen_set.py), 
 on that schedule (PqzChainSpecEngineParameters.CheckIds at a fresh chain). fndsa-precompile FP-4: each file's optional
 PQ keys (mldsa87Gas, fndsa512Gas, fndsa1024Gas), presence and value, equal those of the 0x0 schedule of
 chain/engine-pqz.json (a key lost, added or changed fails, naming the key and the file). chain/engine-pqz.json (the
-calibration's output, the default set's) is reported: ok, or refused with the ids it carries. Exit 1 on any provisional
-mismatch. check-provisional-ids.py --check runs the self-check over fixture files."""
+calibration's output, the default set's) is reported against the design set's ids and its pool ids (PoolIdMds, PoolIdP2;
+the Merkle hash plan's Task 13: its pool schedule carries them): ok, or refused with the ids it carries. Exit 1 on any
+provisional mismatch. check-provisional-ids.py --check runs the self-check over fixture files."""
 
 import json, pathlib, re, sys, tempfile
 
@@ -22,6 +23,18 @@ def set_ids(src):
     if len(ids) != 4:
         sys.exit(f"PqzSetIds.cs: {len(ids)} sets parsed, expected 4")
     return ids
+
+
+def pool_ids(src, n="n2304"):
+    """The set's two pool ids (non-empty) from PqzSetIds.cs."""
+    m = re.search(
+        rf'PQZ_SET_{n.upper()}_KMAX\d+\s+public const string PqzlId = "[0-9a-f]*", PqzhId = "[0-9a-f]*";\s+'
+        r'public const string PoolIdMds = "([0-9a-f]{64})", PoolIdP2 = "([0-9a-f]{64})";',
+        src,
+    )
+    if not m:
+        sys.exit(f"PqzSetIds.cs: no pool ids of {n}")
+    return {m.group(1), m.group(2)}
 
 
 def rows(path):
@@ -98,11 +111,12 @@ def check():
 
 def main():
     here = pathlib.Path(__file__).resolve().parent
-    ids = set_ids((here.parent / "Nethermind.Pqz" / "PqzSetIds.cs").read_text())
+    src = (here.parent / "Nethermind.Pqz" / "PqzSetIds.cs").read_text()
+    ids = set_ids(src)
     bad, lines = check_dir(here, ids)
     print("\n".join(lines))
     got = rows(here / "engine-pqz.json")
-    other = sorted({i[:8] for i in got if i not in ids["n2304"]})
+    other = sorted({i[:8] for i in got if i not in ids["n2304"] | pool_ids(src)})
     print(
         f"engine-pqz.json (n2304-kmax4096): {'ok' if not other else 'refused at start-up, retired ids ' + str(other) + ' (the reset step or add-schedule.py renews it; a calibration pass never writes it)'}"
     )

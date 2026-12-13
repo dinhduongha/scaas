@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """P6-ANON S8: add-schedule.py <chainspec.json> <calib-engine-pqz.json> <timestamp> <out.json> [--ops 7] [--id pqzl] [--selftest]
+        [--pool]
 
 Path A on a chain that already has engine.Pqz (RUNBOOK "Two activation paths"): writes <out> = <chainspec> with one more
 schedule at <timestamp> (decimal or 0x hex, after the last one): a copy of the last schedule whose rows of the given ops
@@ -22,6 +23,9 @@ fndsa512 and fndsa1024), never a literal or an estimate; a kind the table lacks 
 before anything is written): no schedule of the result drops a key an earlier one carries (PQ_KEY_DROPPED, the three
 optional keys) or raises an activated price (PQ_PRICE_RAISED, the five ML-DSA / Falcon keys), over the whole list; the
 chainspec has no genesis allocation at a PQ precompile address (PQ_ALLOC_RESERVED, patch-chainspec.py's ADDR).
+--pool (the Merkle hash plan's Task 13; PQP-0051, PQP-0054) sets the five pool scalar fields, poolSelftestGas and op 13's
+four prices, each as the calibration file's first schedule holds it (a positive integer, else refused), as --selftest sets
+selftestGas; poolSelftestGas must be the new schedule's smallest pool proof row (ops 8 .. 12, 14; controller call 39).
 add-schedule.py --check runs the self-check. Run with python3 -I."""
 
 import copy
@@ -50,6 +54,9 @@ MLDSA44_GAS, MLDSA65_GAS = 111_712, 151_712
 # fndsa-precompile FP-4: the five PQ verify prices under keep / no rise (the plugin's PqzSchedule.VerifyFields); the
 # first two are required fields of every schedule (the plugin refuses a schedule without one when it parses it)
 VERIFY = ("mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas")
+# the five pool scalar fields (the plugin's PoolSelftestGas and MerkleFields) and the pool proof ops (PqzSchedule.IsPoolOp)
+POOL = ("poolSelftestGas", "poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas")
+POOL_OPS = (8, 9, 10, 11, 12, 14)
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _pc = importlib.util.spec_from_file_location("patch_chainspec", os.path.join(_HERE, "patch-chainspec.py"))
 _pcm = importlib.util.module_from_spec(_pc)
@@ -133,6 +140,17 @@ def main(src, cal, ts, out, *flags):
         # the new schedule's own smallest op 1 .. 7 row, the rows kept from the last schedule included (re-review Y-3:
         # an import limited by --ops / --id may keep a cheaper row than the calibration's)
         s["selftestGas"] = min(r["gas"] for r in s["pqz"] if r["op"] <= 7)
+    if "--pool" in flags:
+        for k in POOL:
+            v = cs.get(k)
+            if type(v) is not int or v <= 0:
+                sys.exit(f"{cal}: {k} {v!r} is not a positive integer")
+            s[k] = v
+        low = min((r["gas"] for r in s["pqz"] if r["op"] in POOL_OPS), default=None)
+        if s["poolSelftestGas"] != low:
+            sys.exit(
+                f"{cal}: poolSelftestGas {s['poolSelftestGas']} is not the new schedule's smallest pool row's gas ({low})"
+            )
     if "--mldsa87" in flags or "--mldsa" in flags:
         s["mldsa87Gas"] = MLDSA87_GAS
     if "--mldsa" in flags:
@@ -157,6 +175,7 @@ def main(src, cal, ts, out, *flags):
         f"selftest {s['selftestGas']}, mldsa44 {s['mldsa44Gas']}, mldsa65 {s['mldsa65Gas']}"
         + (f", mldsa87 {s['mldsa87Gas']} (calibrated 2026-11-15)" if "mldsa87Gas" in s else "")
         + "".join(f", {k[:-3]} {s[k]}" for k in ("fndsa512Gas", "fndsa1024Gas") if k in s)
+        + "".join(f", {k} {s[k]}" for k in POOL if k in s)
     )
     for r in new_rows:
         shape = f" M {r.get('legs')} auditorOn {r.get('auditorOn')}" if r["op"] == 7 else ""
@@ -281,6 +300,43 @@ def check():
             except SystemExit as e:
                 assert isinstance(e.code, str) and e.code, name
                 print(f"  refused ({name}): {e.code}")
+        # --pool: the five pool scalar fields written as the calibration output holds them (fixture values, not prices),
+        # none of them without the flag; a field absent or not a positive integer, and a poolSelftestGas that is not the
+        # new schedule's smallest pool row, refused
+        prow = lambda op, n, gas: {"op": op, "id": ids["pqzl"], "stmtLen": n, "gas": gas}
+        five = dict(zip(POOL, (301, 307, 311, 313, 317)))
+        pcal = lambda **k: json.dump(
+            {"schedules": [dict(sched, pqz=[prow(8, 37424, 302), prow(9, 448, 301)], **(five | k))]}, open(cal, "w")
+        )
+        pcal()
+        g = main(src, cal, later(), out, "--ops", "8,9", "--pool")
+        s1 = g["engine"]["Pqz"]["schedules"][1]
+        assert {k: s1[k] for k in POOL} == five, s1
+        assert sorted(r["gas"] for r in s1["pqz"] if r["op"] in POOL_OPS) == [301, 302], s1
+        g = main(src, cal, later(), out, "--ops", "8,9")
+        assert not set(POOL) & set(g["engine"]["Pqz"]["schedules"][1]), g
+        for k in POOL:
+            for bad in (None, 0, 307.0):
+                pcal(**{k: bad})
+                if bad is None:
+                    json.dump(
+                        {
+                            "schedules": [
+                                dict(
+                                    sched,
+                                    pqz=[prow(8, 37424, 302), prow(9, 448, 301)],
+                                    **{x: v for x, v in five.items() if x != k},
+                                )
+                            ]
+                        },
+                        open(cal, "w"),
+                    )
+                refused(f"--pool {k} {bad!r}", f"{cal}: {k} ", "--ops", "8,9", "--pool")
+        pcal(poolSelftestGas=302)
+        refused(
+            "--pool poolSelftestGas not the smallest", f"{cal}: poolSelftestGas 302 is not", "--ops", "8,9", "--pool"
+        )
+        json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
         # a new shape (no row in the last schedule) is no drop: the op 7 roll-out of 2026-10-17 added its rows so
         json.dump(
             {"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9), dict(row("pqzl", 8), op=2)])]},

@@ -175,8 +175,17 @@ class PoolCeilings(unittest.TestCase):
                 want = [p[P.MERKLE_FIELD[(mode, mx)]] for mode in P.TREE_WRITES[(rel, sh)]]
                 got = [e["gas"] for e in x["execution"] if e["item"].startswith("op 13")]
                 self.assertEqual(sorted(got), sorted(want), f"{s} {rel} {fl} {mx} {sh}")
-        # absent price input: the op 13 items are unresolved, never a default
-        for x in shapes(self.j, N2304).values():
+        # the committed file reads the owner's run's prices (pool-prices.json, the Merkle hash plan's Task 13), each at its
+        # own field; no price input: the op 13 items are unresolved, never a default
+        with open(P.PRICES) as f:
+            run = json.load(f)
+        self.assertEqual(sorted(run), POOL_SETS)
+        for s in P.FIGURE_SETS:
+            for (rel, fl, mx, sh), x in shapes(self.j, s).items():
+                want = [run[s][P.MERKLE_FIELD[(mode, mx)]] for mode in P.TREE_WRITES[(rel, sh)]]
+                got = [e["gas"] for e in x["execution"] if e["item"].startswith("op 13")]
+                self.assertEqual(sorted(got), sorted(want), f"{s} {rel} {fl} {mx} {sh}: the run's price")
+        for x in shapes(P.compute(prices={}), N2304).values():
             for e in x["execution"]:
                 if e["item"].startswith("op 13"):
                     self.assertIsNone(e["gas"])
@@ -318,17 +327,22 @@ class PoolCeilings(unittest.TestCase):
                 P.compute(pool_vec=t)
 
     def test_unresolved_until_bounded(self):
-        # before the owner's run (Task 13) every shape of a figure set with a tree write lacks op 13's price, and a
-        # ragequit its authorization: unresolved, no figure; the EVM sides and the codec carry Task 12's bounds
+        # after the owner's run (Task 13) op 13's prices and Task 12's bounds are inputs: a ragequit, whose depositor
+        # authorization has no measurement, is the only unresolved shape (no figure); every other shape has a figure
         for s in P.FIGURE_SETS:
+            unresolved = 0
             for k, x in shapes(self.j, s).items():
                 if x["kind"] == "over-cap":
                     continue
                 missing = [e["item"] for e in x["execution"] if e["gas"] is None]
-                self.assertTrue(all(m.startswith("op 13") or m == "depositor authorization" for m in missing), k)
+                self.assertEqual(missing, ["depositor authorization"] if k[0] in P.AUTH else [], k)
                 if missing:
+                    unresolved += 1
                     self.assertIsNone(x["figure"], k)
                     self.assertTrue(x["status"].startswith("unresolved: "), k)
+                else:
+                    self.assertIs(type(x["figure"]), int, k)
+            self.assertEqual(unresolved, 12, f"{s}: the ragequits")
 
     def bounds(self, bump=0):
         """a fixture bound per item and set, distinct (never Task 12's figures)"""

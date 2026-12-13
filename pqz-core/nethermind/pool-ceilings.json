@@ -588,15 +588,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 138257
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12082771,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C0L0U0 mds",
@@ -617,7 +617,7 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "PATH EVM side",
@@ -625,7 +625,7 @@
         },
         {
          "item": "op 13 PATH mds",
-         "gas": null
+         "gas": 50000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -636,8 +636,8 @@
          "gas": 138257
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds, op 13 PATH mds"
+       "figure": 10871617,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 mds",
@@ -658,15 +658,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 138257
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12082771,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 mds",
@@ -687,7 +687,7 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "PATH EVM side",
@@ -695,7 +695,7 @@
         },
         {
          "item": "op 13 PATH mds",
-         "gas": null
+         "gas": 50000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -706,8 +706,8 @@
          "gas": 138257
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds, op 13 PATH mds"
+       "figure": 10871617,
+       "status": "resolved"
       }
      ]
     },
@@ -735,15 +735,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 89600
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12130428,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C0L0U0 p2",
@@ -764,7 +764,7 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "PATH EVM side",
@@ -772,7 +772,7 @@
         },
         {
          "item": "op 13 PATH p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -783,8 +783,8 @@
          "gas": 89600
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2, op 13 PATH p2"
+       "figure": 10953931,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 p2",
@@ -805,15 +805,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 89600
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12130428,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 p2",
@@ -834,7 +834,7 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "PATH EVM side",
@@ -842,7 +842,7 @@
         },
         {
          "item": "op 13 PATH p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -853,8 +853,8 @@
          "gas": 89600
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2, op 13 PATH p2"
+       "figure": 10953931,
+       "status": "resolved"
       }
      ]
     },
@@ -882,11 +882,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12480142,
+       "status": "resolved"
       }
      ]
     },
@@ -914,11 +914,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12480139,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L0U0 mds",
@@ -939,11 +939,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12450443,
+       "status": "resolved"
       }
      ]
     },
@@ -971,11 +971,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12164441,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L0U0 mds",
@@ -996,11 +996,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12478600,
+       "status": "resolved"
       }
      ]
     },
@@ -1028,11 +1028,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12480133,
+       "status": "resolved"
       }
      ]
     },
@@ -1060,11 +1060,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12164438,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L0U0 mds",
@@ -1085,11 +1085,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12134742,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 mds",
@@ -1110,11 +1110,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12443577,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 mds",
@@ -1135,11 +1135,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12413881,
+       "status": "resolved"
       }
      ]
     },
@@ -1167,11 +1167,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12445110,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L1U0 mds",
@@ -1192,11 +1192,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12415414,
+       "status": "resolved"
       }
      ]
     },
@@ -1224,11 +1224,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12162899,
+       "status": "resolved"
       }
      ]
     },
@@ -1256,11 +1256,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12164435,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L1U0 mds",
@@ -1281,11 +1281,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12443571,
+       "status": "resolved"
       }
      ]
     },
@@ -1313,11 +1313,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12127876,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L0U0 mds",
@@ -1338,11 +1338,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12098180,
+       "status": "resolved"
       }
      ]
     },
@@ -1370,11 +1370,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12129412,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L1U0 mds",
@@ -1395,11 +1395,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12099716,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 mds",
@@ -1420,11 +1420,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12443568,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 mds",
@@ -1445,11 +1445,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12413872,
+       "status": "resolved"
       }
      ]
     },
@@ -1477,11 +1477,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12116028,
+       "status": "resolved"
       }
      ]
     },
@@ -1509,11 +1509,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12116025,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L1U0 mds",
@@ -1534,11 +1534,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12086329,
+       "status": "resolved"
       }
      ]
     },
@@ -1566,11 +1566,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12339059,
+       "status": "resolved"
       }
      ]
     },
@@ -1598,11 +1598,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12339056,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L0U0 p2",
@@ -1623,11 +1623,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12309360,
+       "status": "resolved"
       }
      ]
     },
@@ -1655,11 +1655,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11918301,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L0U0 p2",
@@ -1680,11 +1680,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12337517,
+       "status": "resolved"
       }
      ]
     },
@@ -1712,11 +1712,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12339053,
+       "status": "resolved"
       }
      ]
     },
@@ -1744,11 +1744,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11883278,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L0U0 p2",
@@ -1769,11 +1769,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11853582,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 p2",
@@ -1794,11 +1794,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12301982,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 p2",
@@ -1819,11 +1819,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12272286,
+       "status": "resolved"
       }
      ]
     },
@@ -1851,11 +1851,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12303518,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L1U0 p2",
@@ -1876,11 +1876,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12273822,
+       "status": "resolved"
       }
      ]
     },
@@ -1908,11 +1908,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11881739,
+       "status": "resolved"
       }
      ]
     },
@@ -1940,11 +1940,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11883272,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L1U0 p2",
@@ -1965,11 +1965,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12301979,
+       "status": "resolved"
       }
      ]
     },
@@ -1997,11 +1997,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11881736,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L0U0 p2",
@@ -2022,11 +2022,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11852040,
+       "status": "resolved"
       }
      ]
     },
@@ -2054,11 +2054,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11883269,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L1U0 p2",
@@ -2079,11 +2079,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11853573,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 p2",
@@ -2104,11 +2104,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12266956,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 p2",
@@ -2129,11 +2129,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12237260,
+       "status": "resolved"
       }
      ]
     },
@@ -2161,11 +2161,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11869888,
+       "status": "resolved"
       }
      ]
     },
@@ -2193,11 +2193,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11834865,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L1U0 p2",
@@ -2218,11 +2218,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11805169,
+       "status": "resolved"
       }
      ]
     },
@@ -2250,15 +2250,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "codec",
          "gas": 316532
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11289693,
+       "status": "resolved"
       }
      ]
     },
@@ -2286,15 +2286,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "codec",
          "gas": 316532
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11289690,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U0 mds",
@@ -2315,15 +2315,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "codec",
          "gas": 316532
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11259994,
+       "status": "resolved"
       }
      ]
     },
@@ -2351,15 +2351,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "codec",
          "gas": 319331
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11283810,
+       "status": "resolved"
       }
      ]
     },
@@ -2387,15 +2387,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "codec",
          "gas": 319331
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11283807,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U1 mds",
@@ -2416,15 +2416,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 63000
         },
         {
          "item": "codec",
          "gas": 319331
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11254111,
+       "status": "resolved"
       }
      ]
     },
@@ -2452,15 +2452,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "codec",
          "gas": 316532
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11148613,
+       "status": "resolved"
       }
      ]
     },
@@ -2488,15 +2488,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "codec",
          "gas": 316532
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11148610,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U0 p2",
@@ -2517,15 +2517,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "codec",
          "gas": 316532
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11118914,
+       "status": "resolved"
       }
      ]
     },
@@ -2553,15 +2553,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "codec",
          "gas": 319331
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11142730,
+       "status": "resolved"
       }
      ]
     },
@@ -2589,15 +2589,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "codec",
          "gas": 319331
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11142727,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U1 p2",
@@ -2618,15 +2618,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 64000
         },
         {
          "item": "codec",
          "gas": 319331
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11113031,
+       "status": "resolved"
       }
      ]
     },
@@ -3760,15 +3760,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 92972
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11858622,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C0L0U0 p2",
@@ -3789,7 +3789,7 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "PATH EVM side",
@@ -3797,7 +3797,7 @@
         },
         {
          "item": "op 13 PATH p2",
-         "gas": null
+         "gas": 87000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3808,8 +3808,8 @@
          "gas": 92972
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2, op 13 PATH p2"
+       "figure": 10655753,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 p2",
@@ -3830,15 +3830,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 92972
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11858622,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 p2",
@@ -3859,7 +3859,7 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "PATH EVM side",
@@ -3867,7 +3867,7 @@
         },
         {
          "item": "op 13 PATH p2",
-         "gas": null
+         "gas": 87000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3878,8 +3878,8 @@
          "gas": 92972
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2, op 13 PATH p2"
+       "figure": 10655753,
+       "status": "resolved"
       }
      ]
     },
@@ -3907,15 +3907,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 141629
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11856473,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C0L0U0 mds",
@@ -3936,7 +3936,7 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "PATH EVM side",
@@ -3944,7 +3944,7 @@
         },
         {
          "item": "op 13 PATH mds",
-         "gas": null
+         "gas": 71000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -3955,8 +3955,8 @@
          "gas": 141629
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds, op 13 PATH mds"
+       "figure": 10620947,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 mds",
@@ -3977,15 +3977,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "H_6(label) in Solidity",
          "gas": 141629
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11856473,
+       "status": "resolved"
       },
       {
        "variant": "NOTE-IN A0C1L0U0 mds",
@@ -4006,7 +4006,7 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "PATH EVM side",
@@ -4014,7 +4014,7 @@
         },
         {
          "item": "op 13 PATH mds",
-         "gas": null
+         "gas": 71000
         },
         {
          "item": "H_6(label) in Solidity",
@@ -4025,8 +4025,8 @@
          "gas": 141629
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds, op 13 PATH mds"
+       "figure": 10620947,
+       "status": "resolved"
       }
      ]
     },
@@ -4054,11 +4054,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12138992,
+       "status": "resolved"
       }
      ]
     },
@@ -4086,11 +4086,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12104484,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L0U0 p2",
@@ -4111,11 +4111,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12074788,
+       "status": "resolved"
       }
      ]
     },
@@ -4143,11 +4143,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11791361,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L0U0 p2",
@@ -4168,11 +4168,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12102945,
+       "status": "resolved"
       }
      ]
     },
@@ -4200,11 +4200,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12104478,
+       "status": "resolved"
       }
      ]
     },
@@ -4232,11 +4232,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11756853,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L0U0 p2",
@@ -4257,11 +4257,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11727157,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 p2",
@@ -4282,11 +4282,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12102942,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 p2",
@@ -4307,11 +4307,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12073246,
+       "status": "resolved"
       }
      ]
     },
@@ -4339,11 +4339,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12104475,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L1U0 p2",
@@ -4364,11 +4364,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12074779,
+       "status": "resolved"
       }
      ]
     },
@@ -4396,11 +4396,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11755314,
+       "status": "resolved"
       }
      ]
     },
@@ -4428,11 +4428,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11756847,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L1U0 p2",
@@ -4453,11 +4453,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12102936,
+       "status": "resolved"
       }
      ]
     },
@@ -4485,11 +4485,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11720291,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L0U0 p2",
@@ -4510,11 +4510,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11690595,
+       "status": "resolved"
       }
      ]
     },
@@ -4542,11 +4542,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11721827,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L1U0 p2",
@@ -4567,11 +4567,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11692131,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 p2",
@@ -4592,11 +4592,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12067916,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 p2",
@@ -4617,11 +4617,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 12038220,
+       "status": "resolved"
       }
      ]
     },
@@ -4649,11 +4649,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11720288,
+       "status": "resolved"
       }
      ]
     },
@@ -4681,11 +4681,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11720285,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L1U0 p2",
@@ -4706,11 +4706,11 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11690589,
+       "status": "resolved"
       }
      ]
     },
@@ -4738,11 +4738,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12255537,
+       "status": "resolved"
       }
      ]
     },
@@ -4770,11 +4770,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12255534,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L0U0 mds",
@@ -4795,11 +4795,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12225838,
+       "status": "resolved"
       }
      ]
     },
@@ -4827,11 +4827,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11977431,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L0U0 mds",
@@ -4852,11 +4852,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12253995,
+       "status": "resolved"
       }
      ]
     },
@@ -4884,11 +4884,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12255528,
+       "status": "resolved"
       }
      ]
     },
@@ -4916,11 +4916,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11977428,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L0U0 mds",
@@ -4941,11 +4941,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11947732,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 mds",
@@ -4966,11 +4966,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12218972,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L0U0 mds",
@@ -4991,11 +4991,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12189276,
+       "status": "resolved"
       }
      ]
     },
@@ -5023,11 +5023,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12220508,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A0C1L1U0 mds",
@@ -5048,11 +5048,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12190812,
+       "status": "resolved"
       }
      ]
     },
@@ -5080,11 +5080,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11975889,
+       "status": "resolved"
       }
      ]
     },
@@ -5112,11 +5112,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11977422,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C0L1U0 mds",
@@ -5137,11 +5137,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12218969,
+       "status": "resolved"
       }
      ]
     },
@@ -5169,11 +5169,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11940866,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L0U0 mds",
@@ -5194,11 +5194,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11911170,
+       "status": "resolved"
       }
      ]
     },
@@ -5226,11 +5226,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11942402,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW A1C1L1U0 mds",
@@ -5251,11 +5251,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11912706,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 mds",
@@ -5276,11 +5276,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12218966,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A0C1L1U0 mds",
@@ -5301,11 +5301,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 12189270,
+       "status": "resolved"
       }
      ]
     },
@@ -5333,11 +5333,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11940863,
+       "status": "resolved"
       }
      ]
     },
@@ -5365,11 +5365,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11940860,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-COMMIT A1C1L1U0 mds",
@@ -5390,11 +5390,11 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11911164,
+       "status": "resolved"
       }
      ]
     },
@@ -5422,15 +5422,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "codec",
          "gas": 355710
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11267578,
+       "status": "resolved"
       }
      ]
     },
@@ -5458,15 +5458,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "codec",
          "gas": 355710
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11370286,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U0 p2",
@@ -5487,15 +5487,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "codec",
          "gas": 355710
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11459374,
+       "status": "resolved"
       }
      ]
     },
@@ -5523,15 +5523,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "codec",
          "gas": 358510
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11301372,
+       "status": "resolved"
       }
      ]
     },
@@ -5559,15 +5559,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "codec",
          "gas": 358510
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11405613,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U1 p2",
@@ -5588,15 +5588,15 @@
         },
         {
          "item": "op 13 APPEND p2",
-         "gas": null
+         "gas": 90000
         },
         {
          "item": "codec",
          "gas": 358510
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND p2"
+       "figure": 11494701,
+       "status": "resolved"
       }
      ]
     },
@@ -5624,15 +5624,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "codec",
          "gas": 355710
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11026275,
+       "status": "resolved"
       }
      ]
     },
@@ -5660,15 +5660,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "codec",
          "gas": 355710
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11026272,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U0 mds",
@@ -5689,15 +5689,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "codec",
          "gas": 355710
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11057464,
+       "status": "resolved"
       }
      ]
     },
@@ -5725,15 +5725,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "codec",
          "gas": 358510
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11008354,
+       "status": "resolved"
       }
      ]
     },
@@ -5761,15 +5761,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "codec",
          "gas": 358510
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11008351,
+       "status": "resolved"
       },
       {
        "variant": "WITHDRAW-HIDDEN A0C1L0U1 mds",
@@ -5790,15 +5790,15 @@
         },
         {
          "item": "op 13 APPEND mds",
-         "gas": null
+         "gas": 78000
         },
         {
          "item": "codec",
          "gas": 358510
         }
        ],
-       "figure": null,
-       "status": "unresolved: op 13 APPEND mds"
+       "figure": 11092791,
+       "status": "resolved"
       }
      ]
     },
