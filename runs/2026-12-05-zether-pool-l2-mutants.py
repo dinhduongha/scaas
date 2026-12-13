@@ -2,6 +2,8 @@
 """The Zether pool L2 plan's mutants (docs/superpowers/plans/2026-12-05-zether-anonymity-l2.md, Global Constraints):
 one list per task, chosen by ZPL2_TASK=<n>; record runs/2026-12-05-zether-pool-l2-<n>-mutants.txt.
 Usage: ZPL2_TASK=2 python3 runs/2026-12-05-zether-pool-l2-mutants.py check | run [name...]
+ZPL2_TASK=all (Task 34 Step 1, the round's end): every task's list in turn, each into its own record; the last line counts
+the tasks whose run failed (a red baseline writes nothing for that task).
 (`forge` on PATH; each command runs through scripts/capped from smartcontracts/evm). UNAUDITED tooling."""
 
 import os
@@ -813,7 +815,8 @@ def _spent(t):
     import re
 
     t = re.sub(r"(?<![\w.])(" + "|".join(_SHARED) + r")\(", r"ZetherPoolLib.\1(", t)
-    return t
+    # the library's constants too (a moved edit's new text naming `WINDOW` does not compile in ZetherPoolSpendLib)
+    return re.sub(r"(?<![\w.])WINDOW\b", "ZetherPoolLib.WINDOW", t)
 
 
 def _follow(lists):
@@ -823,7 +826,8 @@ def _follow(lists):
             for f, o, n in edits:
                 if f == PLIB and o not in Path(PLIB).read_text() and _spent(o) in Path(SPL).read_text():
                     f, o, n = SPL, _spent(o), _spent(n)
-                elif f == ZL and o not in Path(ZL).read_text():
+                elif f == ZL and "ZetherPoolLib.withdraw" not in Path(ZL).read_text():
+                    # both texts: an edit whose anchor stayed may still insert a pre-split line (wd-verify-before-root-scan)
                     for a, b in (("_lib(address(ZetherPoolLib), ZetherPoolLib.", "_lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib."),
                                  ("ZetherPoolLib.withdraw", "ZetherPoolSpendLib.withdraw")):
                         o, n = o.replace(a, b), n.replace(a, b)
@@ -833,8 +837,26 @@ def _follow(lists):
 
 _follow(TASKS)
 
+def _all(mode):
+    import mutants_lib as L
+
+    if mode == "check":
+        bad = [b for t, ms in TASKS.items() for b in L.check(ms)]
+        print("\n".join(bad) or f"{sum(map(len, TASKS.values()))} mutants load in {len(TASKS)} tasks")
+        return 1 if bad else 0
+    failed = []
+    for t, ms in TASKS.items():
+        print(f"[mutants] all: task {t} ({len(ms)} mutants)", flush=True)
+        if L.run(t, ms, None, "2026-12-05-zether-pool-l2") != 0:
+            failed.append(t)
+    print(f"[mutants] all: {len(TASKS)} tasks, failed: {' '.join(failed) or 'none'}")
+    return 1 if failed else 0
+
+
 if __name__ == "__main__":
     task = os.environ.get("ZPL2_TASK", "")
+    if task == "all":
+        sys.exit(_all(sys.argv[1] if len(sys.argv) > 1 else "check"))
     if task not in TASKS:
         sys.exit(f"ZPL2_TASK must be one of {sorted(TASKS)}")
     main(task, TASKS[task], prefix="2026-12-05-zether-pool-l2")

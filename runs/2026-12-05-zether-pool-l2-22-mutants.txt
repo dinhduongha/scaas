@@ -1,4 +1,4 @@
-# 22 mutants at commit 646c1bbf6 (name | outcome | test)
+# 22 mutants at commit 4de27ec70 (name | outcome | test)
 wh-skip-credit-sigma | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_valueMismatch_BadCreditSigma'
 wh-key-from-calldata | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_recipientKeyFromRegistry'
 wh-copy-rule-optional-half | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdrawHidden.t.sol' --match-test 'test_auditorCopyRules'

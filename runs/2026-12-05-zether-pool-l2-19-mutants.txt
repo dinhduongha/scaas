@@ -1,4 +1,4 @@
-# 19 mutants at commit fa85e41f6 (name | outcome | test)
+# 19 mutants at commit 4de27ec70 (name | outcome | test)
 wd-nullifier-not-written | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_aliasNullifierCannotDoubleSpend'
 wd-nf-range-skipped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_aliasNullifierCannotDoubleSpend'
 wd-fee-not-subtracted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolWithdraw.t.sol' --match-test 'test_bothLegsAccepted'

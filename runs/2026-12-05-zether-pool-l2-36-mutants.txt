@@ -1,4 +1,4 @@
-# 36 mutants at commit 50aaa684c (name | outcome | test)
+# 36 mutants at commit 4de27ec70 (name | outcome | test)
 op-group-not-scheduled | killed | python3 -I smartcontracts/evm/script/onchain/sched.py self-test
 op-neg-expects-other | killed | RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | grep -E '^BAD|^negatives|^verifiers:|^ok +zetherpool|FAIL|^local \|'; rm -rf $M; exit $r
 op-verifiers-pool-unflipped | killed | RPC_SCAAS_TESTNET=http://127.0.0.1:9 MATRIX_GROUPS="zetherpool verifiers" MATRIX_OUT=$M sh script/onchain/matrix.sh local; r=$?; cat $M/zetherpool-neg-local.log $M/matrix-local.log | grep -E '^BAD|^negatives|^verifiers:|^ok +zetherpool|FAIL|^local \|'; rm -rf $M; exit $r

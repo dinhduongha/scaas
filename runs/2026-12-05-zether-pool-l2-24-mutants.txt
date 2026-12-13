@@ -1,4 +1,4 @@
-# 24 mutants at commit da5801d3b (name | outcome | test)
+# 24 mutants at commit 4de27ec70 (name | outcome | test)
 ex-holder-check-only | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_authority_FeatureNotSet'
 ex-use-check-only | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_authority_siblingChainWord'
 ex-window-not-restarted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_excludedLabelCannotWithdraw'

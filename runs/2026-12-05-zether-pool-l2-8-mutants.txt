@@ -1,4 +1,4 @@
-# 8 mutants at commit eab0a1f5b (name | outcome | test)
+# 8 mutants at commit 4de27ec70 (name | outcome | test)
 cp-skip-absorb | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_betaPreimageEqualsVector'
 cp-skip-eval-range | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_refusesAliasCpEval'
 cp-order-swapped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_columnOrderMatters'
