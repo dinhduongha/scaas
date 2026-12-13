@@ -25,3 +25,11 @@ runs only what it touches (`gh workflow run ci.yml --ref <branch> -f full=auto`)
 change under `.github/`, runs every job. With it: a vector subdirectory whose readers are known (`VECTORS_READ`:
 `pqz-pool/` and `zether-pool/`) starts exactly those jobs; every other one keeps the wide rule; a moved file counts at
 both its paths (`--no-renames`).
+
+Change (2026-12-13, owner: yes; status: PLANNED, the workflow `.github/workflows/mutants.yml` is not built yet): **a
+round's whole-list mutant sweep runs on CI.** The sweep that closes a round, the round's mutant runner over its whole
+task list (e.g. `ZPL2_TASK=all`), runs on CI by a manual `workflow_dispatch` of `.github/workflows/mutants.yml` on the
+round's branch, sharded by task so the tasks run in parallel. The mutants of one task, run while that task is written,
+stay local: "Per-task gates (suites, mutants, moved pins) stay local as before" keeps holding for them. On CI the
+runners still go through `scripts/mutant_guard.py` (ARCH-POS-0023) and the run publishes text and JSON only
+(ARCH-POS-0027). Everything else in this rule stands.
