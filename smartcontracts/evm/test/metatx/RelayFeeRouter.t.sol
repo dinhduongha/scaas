@@ -71,7 +71,7 @@ contract ReenterToken {
     }
 }
 
-/// @notice CTR-MTX-27 (metatx split T9, spec §7.1, R14; TS-D19): `RelayFeeRouter` runs a fee-less call through its executor,
+/// @notice CTR-MTX-0027 (metatx split T9, spec §7.1, R14; TS-D19): `RelayFeeRouter` runs a fee-less call through its executor,
 ///         then the payer's `UARelayFee` (`relayer` = router; `entryRef = relayRef(target, callData)`, lane `payLane(ref)`,
 ///         nonce 0, fee `NONE`, all built by the token), atomically. Token: a `NORMAL` clone on a gen-1 `UARegistry` with `mldsa65` (the precompile
 ///         mocked, filler signatures, `PqzRegistryBase`); target: a `MetaTxBase` contract (`MtxRegistryMock`, fee `NONE`)
@@ -105,7 +105,7 @@ contract RelayFeeRouterTest is PqzRegistryBase {
     bytes32 internal ml; // the mldsa65 payer UA
 
     function setUp() public {
-        vm.chainId(7622);
+        vm.chainId(22779);
         vm.warp(1_800_000_000);
         (bytes memory valid, bytes memory invalid) = _mockMlDsa();
         mlv = new MldsaVerifier(UAKinds.MLDSA65, ML65, valid, invalid);
@@ -244,10 +244,10 @@ contract RelayFeeRouterTest is PqzRegistryBase {
             }
             string memory j = string.concat(
                 "[\n",
-                _refRow("cancel_nonce_7", 7622, address(0xC0FFEE), abi.encodeCall(IMetaTx.cancelNonce, (7))),
+                _refRow("cancel_nonce_7", 22779, address(0xC0FFEE), abi.encodeCall(IMetaTx.cancelNonce, (7))),
                 ",\n"
             );
-            j = string.concat(j, _refRow("empty_call", 22776, address(0x5CAA5), ""), ",\n");
+            j = string.concat(j, _refRow("empty_call", 22777, address(0x5CAA5), ""), ",\n");
             vm.writeFile(file, string.concat(j, _refRow("long_call_anvil", 31337, address(0xBEEFCAFE), long), "\n]\n"));
         }
         string memory f = vm.readFile(file);
@@ -286,7 +286,7 @@ contract RelayFeeRouterTest is PqzRegistryBase {
             );
     }
 
-    // ------------------------------------------------------------------ CTR-MTX-27 conformance
+    // ------------------------------------------------------------------ CTR-MTX-0027 conformance
 
     /// (1) a payment signed for another target, other call bytes or another chain is refused: the token builds `RelayFee`
     ///     from what the router passes. Repeatable views as the call, so only the payment can refuse.
@@ -308,7 +308,7 @@ contract RelayFeeRouterTest is PqzRegistryBase {
         vm.prank(REL);
         vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
         _send(t, cd, address(tok), s); // another chain
-        vm.chainId(7622);
+        vm.chainId(22779);
         _relay(cd, t);
         assertEq(tok.balanceOf(REL), FEE);
     }
@@ -821,13 +821,13 @@ contract RelayFeeRouterTest is PqzRegistryBase {
         _send(t, cd, address(tok), s);
     }
 
-    /// Relay gas, logged (spec §7.1; CTR-MTX-27's estimate ≈ +200–230 k on Amsterdam with an ECDSA payer): the bare
+    /// Relay gas, logged (spec §7.1; CTR-MTX-0027's estimate ≈ +200–230 k on Amsterdam with an ECDSA payer): the bare
     /// call (`mtxExecute` by the relayer), `relay` with an ECDSA payer (open mode, bound payee) and `relay` with an
-    /// `mldsa65` payer (the precompile at its calibrated price, 100,006, as `MtxSplitOverhead.t.sol`), each from the same
+    /// `mldsa65` payer (the precompile at its calibrated price, 151,718, as `MtxSplitOverhead.t.sol`), each from the same
     /// state (snapshots), each its own transaction (`isolate`): regular / state (EIP-8037) gas.
     function test_relayGas_ecdsaAndMldsa65() public {
         vm.clearMockedCalls();
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         bytes memory cd = _call(0, address(0));
         bytes32 ref = _ref(address(target), cd);
         uint256 snap = vm.snapshotState();

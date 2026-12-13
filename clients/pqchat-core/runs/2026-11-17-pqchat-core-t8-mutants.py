@@ -12,8 +12,8 @@ FAKE = "clients/pqchat-core/tests/common/matrix.rs"
 T = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test "
 MUTANTS = [
     ("process events of any room",
-     [(MX, "        let Some(sid) = self.room_session(room)? else {",
-       "        let Some(sid) = self.room_session(room)?.or_else(|| self.timelines.lock().ok()?.keys().next().cloned()) else {")],
+     [(MX, "        let Some(sid) = self.room_session(room).await? else {",
+       "        let Some(sid) = self.room_session(room).await?.or_else(|| self.timelines.lock().ok()?.keys().next().cloned()) else {")],
      T + "matrix_fake events_of_an_unbound_room_ignored"),
     ("use a room joined before",
      [(MX, "            if !members.iter().all(|m| *m == me || known.contains(&m)) {\n                return refuse(RoomRefusal::JoinedBefore);\n            }\n", "")],
@@ -30,8 +30,8 @@ MUTANTS = [
        "        r.ephemeral.push((self.user.clone(), \"m.receipt\".into()));\n")],
      T + "matrix_conformance fake_conforms"),
     ("carry the room id in a chain write",
-     [(SE, "\"wrapHashes\": signed.wrap_hashes, \"sealedInfo\": model::hex(&sealed)});",
-       "\"wrapHashes\": signed.wrap_hashes, \"sealedInfo\": model::hex(serde_json::to_string(&r.info).unwrap_or_default().as_bytes())});")],
+     [(SE, "\"wrapHashes\": prepared.wrap_hashes, \"sealedInfo\": model::hex(&sealed),",
+       "\"wrapHashes\": prepared.wrap_hashes, \"sealedInfo\": model::hex(serde_json::to_string(&r.info).unwrap_or_default().as_bytes()),")],
      T + "matrix_fake room_id_in_no_chain_write"),
 ]
 

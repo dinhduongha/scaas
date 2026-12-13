@@ -15,7 +15,7 @@ import {ZetherProver} from "./helpers/ZetherProver.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 
-/// @notice Multi-recipient transfers (CTR-ZTH-37/38) on a `NORMAL_ZETHER` token: effects, refusals, disclosure in the
+/// @notice Multi-recipient transfers (CTR-ZTH-0037/0038) on a `NORMAL_ZETHER` token: effects, refusals, disclosure in the
 ///         three modes and the gas table M ∈ {1, 2, 4, 8} × {HASH, BUNDLE, NONE}, on BLS12-381 (the bn254 suite is in `legacy/ua6/`).
 abstract contract ZetherMultiSuite is ZetherFixture {
     User[8] internal rs;
@@ -377,7 +377,7 @@ abstract contract ZetherMultiSuite is ZetherFixture {
         vm.expectEmit(true, false, false, true, address(tok));
         emit IZetherToken.TransferBundles(expected, bundles);
         bytes32 ref = _send(tok, ZetherTypes.TransferMode.HASH, t, _none());
-        // HASH keeps R in state by SSTORE2 (CTR-ZTH-38, review C0-3): `entryPtrs[ref]` holds the pointer, nothing under
+        // HASH keeps R in state by SSTORE2 (CTR-ZTH-0038, review C0-3): `entryPtrs[ref]` holds the pointer, nothing under
         // `entries[ref]`, the memo next to it
         uint256 ns = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
         address ptr = address(uint160(uint256(vm.load(address(tok), keccak256(abi.encode(ref, ns + 10))))));
@@ -458,7 +458,7 @@ abstract contract ZetherMultiSuite is ZetherFixture {
         tok.executeMetaTransaction(m, abi.encodePacked(r, sg, v));
     }
 
-    // ------------------------------------------------------------------ malformed calldata (CTR-ZTH-94)
+    // ------------------------------------------------------------------ malformed calldata (CTR-ZTH-0094)
 
     /// `c` with the word at byte `pos` set to `v`.
     function _setWord(bytes memory c, uint256 pos, uint256 v) internal pure returns (bytes memory out) {
@@ -852,7 +852,7 @@ abstract contract ZetherMultiSuite is ZetherFixture {
 }
 
 /// @notice A third-party contract: finds the canonical `ZetherDisclosure` from the token and checks on chain. No
-///         attestation (CTR-ZTH-39): whoever needs an on-chain trace records it, as `released` here.
+///         attestation (CTR-ZTH-0039): whoever needs an on-chain trace records it, as `released` here.
 contract Escrow3P {
     mapping(bytes32 => uint256) public released;
 

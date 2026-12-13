@@ -5,7 +5,8 @@ PQZ's lattice parameters live in **parameter sets**, one directory per set under
 and Rust cores, `pqz-stmt`, `pqz-ffi` (precompile, prover API, `pqz-vectors`), the fuzz targets and `pqz_kat.py` take
 every parameter-dependent number from the chosen set, PQZH (`pqzh-ligero`, its `pqzh_set.rs`) too since plan 5h Task 8c
 part 2 (every set whose `set.toml` says `pqzh`; the precompile limits `MAX_PROOF_PQZH` / `MAX_INPUT` per set). Each
-set has its own `proofSystemId`s (PQZL `…/v5`, PQZH `…/v3` since the R0 review fix of 2026-10-25; the table in
+set has its own `proofSystemId`s (PQZL `…/v7`, `PQZL_SPLIT_ID` `…/split-v2` since the header regeneration of 2026-12-02,
+PQZH `…/v4` since the three-key round of 2026-11-13; the table in
 [`sets/README.md`](sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)).
 
 | Set | n | `K_MAX` | q | Status |
@@ -22,10 +23,10 @@ set has its own `proofSystemId`s (PQZL `…/v5`, PQZH `…/v3` since the R0 revi
    with PQZH, `pqzh_id` and `[pqzh_preset]`; `[pqzl_c]`; `core_only = true` for a set without pqz-stmt / precompile /
    vectors). The directory name is `n<n>-kmax<k_max>`.
 2. Run `pqz-core/params/sets/make.sh <set> all` (environment: `PQZ_TOOLS` with the pinned estimator / LaZer checkouts,
-   `PQZ_WORK` for the KAT build; heavy steps go through `scripts/capped`). Steps: `specs` (gen_set.py: the 16 codegen
-   specs, `pqz_set.h`, `rust/set.rs`, `set.json`, `PqzSet.sol`, `pqzh_set.rs` for a set with PQZH, the crates' per-set
-   feature lists and the Nethermind plugin's `PqzSetIds.cs`), `e_s1` (MSIS /
-   MLWE β ≥ 450 per spec; stops and prints the `pqz_delta` / `kmlwe_min` to put into `set.toml` when they differ),
+   unset: the `vendor/` packages of `scripts/vendor.sh install kat research`; `PQZ_WORK` for the KAT build; heavy steps
+   go through `scripts/capped`). Steps: `specs` (gen_set.py: the 16 codegen specs, `pqz_set.h`, `rust/set.rs`,
+   `set.json`, `PqzSet.sol`, `pqzh_set.rs` for a set with PQZH, the crates' per-set feature lists and the Nethermind
+   plugin's `PqzSetIds.cs`), `e_s1` (MSIS / MLWE β ≥ 450 per spec; stops and prints the `pqz_delta` / `kmlwe_min` to put into `set.toml` when they differ),
    `codegen` (LaZer headers), `rust` (their Rust form), `e_s0` (exactness, Fiat–Shamir rounds per relation), `kat`
    (upstream LaZer golden KAT at the set's q), `fixtures` (the Rust suite's cheating fixtures), `vectors`, `sol`, `gate`. Each step also runs alone:
    `make.sh <set> <step> [step ...]`.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T42 (decisions CLI-SDK-33 (31)): what the core holds without any `fam-*` feature, and what a family that is off
+//! Plan T42 (decisions CLI-SDK-0033 (31)): what the core holds without any `fam-*` feature, and what a family that is off
 //! refuses. Run it core only (`--no-default-features --features wallet`, the `ua-core` gate step) and in the default build
 //! (every family on: the controls). In the core build: every seed-derived UA kind of `sign.json` is derived from its BIP-39
 //! mnemonic (BIP-32, SLIP-10, EIP-2333, the PQ seeds), signs and verifies, its published signature verifies; BIP-85 children
@@ -135,7 +135,7 @@ fn a_family_that_is_off_is_feature_missing() {
             "fam-dot's gate before the path is parsed"
         );
     }
-    let json = br#"{"type":0,"chainId":"7622","nonce":"0","gasPrice":"1","gasLimit":"21000","to":"0x5ca00000000000000000000000000000000000c0","value":"1","data":"0x"}"#;
+    let json = br#"{"type":0,"chainId":"22779","nonce":"0","gasPrice":"1","gasLimit":"21000","to":"0x5ca00000000000000000000000000000000000c0","value":"1","data":"0x"}"#;
     if Network::Evm.built() {
         assert!(EvmTx::from_json(json).unwrap().sighash().is_ok());
     } else {

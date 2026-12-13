@@ -8,7 +8,7 @@ pub fn metaop_digest(op: &[u8]) -> [u8; 32] {
     sha256(&[op])
 }
 
-/// CTR-MTX-27: `keccak256("scaas.relayfee" ‖ GenesisHash ‖ target app address ‖ keccak256(call) ‖ salt)`.
+/// CTR-MTX-0027: `keccak256("scaas.relayfee" ‖ GenesisHash ‖ target app address ‖ keccak256(call) ‖ salt)`.
 pub fn relay_ref(network: &[u8; 32], target: &[u8; 32], call: &[u8], salt: &[u8; 32]) -> [u8; 32] {
     keccak(&[b"scaas.relayfee", network, target, &keccak256(call), salt])
 }

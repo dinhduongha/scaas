@@ -44,9 +44,14 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     uint256 internal constant MODEL_NODES = 2 * MODEL_LEAVES - 1;
 
     uint64 internal nonceN = 1000;
+    /// The `groupMode` `_open` / `_openB` create (CTR-CHAT-0025 Change 2026-11-30: 1 commits with their path, 2 also path-less
+    /// Adds).
+    uint8 internal treeMode = 1;
+    /// The `treeLeaves` `_open` / `_openB` sign (ARCH-POS-0033: 512 or 1,024).
+    uint16 internal treeSize = 512;
     bytes internal nodeKey; // an admitted key, every path node's
-    /// The vectors' values the model reads, kept in storage: a test that runs at the bounds does not hold the whole of
-    /// `tree-secrets.json` in its memory (its memory cost grows with the square of the file).
+    /// The vectors' values the model reads, kept in storage: a test that runs at the bounds does not hold the whole
+    /// of `tree-secrets/` in its memory (its memory cost grows with the square of the file).
     bytes32 internal homeChain_;
     mapping(string => bytes) internal devKem_;
 
@@ -79,9 +84,18 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
 
     /// A tree session on `vchat` of `members` (sorted by `(ua, keyId)`), created by `members[0].ua` with `admins`.
     function _open(IPqChat.MemberKey[] memory members, bytes32[] memory admins) internal returns (M memory m) {
+        return _openB(members, admins, 0);
+    }
+
+    /// `_open` with the session's `pathRefreshBound` (the path-less delta §3.1).
+    function _openB(IPqChat.MemberKey[] memory members, bytes32[] memory admins, uint32 bound)
+        internal
+        returns (M memory m)
+    {
         IPqChat.PqChatSession memory s;
         (s.creator, s.nonce, s.homeChain, s.homeChatContract) = (members[0].ua, ++nonceN, homeChain_, address(vchat));
-        (s.admins, s.members, s.groupMode, s.sealedInfo) = (admins, members, 1, hex"5ea1");
+        (s.admins, s.members, s.groupMode, s.sealedInfo) = (admins, members, treeMode, hex"5ea1");
+        (s.pathRefreshBound, s.confirmTag, s.treeLeaves) = (bound, keccak256("epoch 0's tag"), treeSize);
         IPqChat.Wrap[] memory w = _wraps(members, PqChatTypes.sessionId(s.creator, s.nonce));
         s.wrapHashes = _hashes(w);
         m.sid = vchat.createSession(s, w, _sig(s.creator, h.session(s)));
@@ -185,6 +199,26 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
         view
         returns (Step memory st, M memory n)
     {
+        return _buildX(m, leaf, changes, admins, false);
+    }
+
+    /// A path-less Add (the path-less delta §3.2) of `adds` by `leaf` on `m`'s head, with the head's admin list `admins`:
+    /// no node key, no target, `ctCount` 0 and the empty list's hash; each Add blanks its own direct path (C6).
+    function _buildPl(M memory m, uint32 leaf, Ch[] memory adds, bytes32[] memory admins)
+        internal
+        view
+        returns (Step memory st, M memory n)
+    {
+        return _buildX(m, leaf, adds, admins, true);
+    }
+
+    bytes32 internal constant EMPTY_LIST = keccak256(""); // ARCH-POS-0033: no page
+
+    function _buildX(M memory m, uint32 leaf, Ch[] memory changes, bytes32[] memory admins, bool pathless)
+        internal
+        view
+        returns (Step memory st, M memory n)
+    {
         n = _copy(m);
         IPqChat.PqChatCommit memory c = st.c;
         (c.sessionId, c.author, c.nonce, c.epoch, c.parentEpochId) =
@@ -215,7 +249,9 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
             _blank(n, 2 * x.leaf);
         }
         c.leaves = uint32(n.leaves);
-        _path(n, st);
+        if (pathless) (c.pathless, c.ctListHash) = (true, EMPTY_LIST);
+        else _path(n, st);
+        c.confirmTag = keccak256(abi.encode("tag", c.nonce));
         st.epochId = PqChatTypes.epochId(c.sessionId, c.author, c.nonce);
         st.wraps = new IPqChat.Wrap[](na);
         c.wrapHashes = new bytes32[](na);
@@ -265,7 +301,16 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     /// Signs and lands `st` whole; the model moves to `n`.
     function _land(Step memory st, M memory n, M memory m) internal returns (M memory) {
         ++nonceN;
-        _commitAll(vchat, st);
+        if (st.ctTargets.length > PqChatTypes.PATH_PAGE) {
+            // ARCH-POS-0033: `commit` carries one page inline at most; the list by pages, then the ciphertexts
+            vchat.commit(
+                st.c, new uint32[](0), new bytes32[](0), st.nodeKeys, new IPqChat.PathCt[](0), st.wraps, _signC(st.c)
+            );
+            _addList(vchat, st.epochId, st.ctTargets, st.ctHashes);
+            vchat.addPath(st.epochId, 0, st.cts);
+        } else {
+            _commitAll(vchat, st);
+        }
         assertTrue(vchat.epochComplete(st.epochId), "complete");
         assertEq(_root(vchat, m.sid), _mRoot(n), "stored root is the model's");
         return n;

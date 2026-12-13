@@ -6,6 +6,7 @@ import {console2} from "forge-std/console2.sol";
 import {OnchainBase} from "./OnchainBase.sol";
 import {kindModuleNames, kindImplArgs} from "../KindModules.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
@@ -103,6 +104,7 @@ abstract contract WrapLimitsKit is OnchainBase {
         );
         _profile(kept);
         (fw, usd) = (OpenFactory(vm.parseJsonAddress(j, ".fw")), MockERC20(vm.parseJsonAddress(j, ".usd")));
+        gr = GovernanceRouter(vm.parseJsonAddress(j, ".gr"));
         if (vm.keyExistsJson(j, ".t0")) {
             for (uint256 i; i < 3; ++i) {
                 tk[i] = vm.parseJsonAddress(j, string.concat(".t", vm.toString(i)));
@@ -140,6 +142,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     function _save(uint256 next) internal {
         vm.serializeString("wls", "profile", short_ ? "short" : "full");
         vm.serializeAddress("wls", "fw", address(fw));
+        vm.serializeAddress("wls", "gr", address(gr));
         string memory j = vm.serializeAddress("wls", "usd", address(usd));
         _book(address(fw), "OpenFactory");
         _book(address(gr), "GovernanceRouter");
@@ -347,7 +350,7 @@ abstract contract WrapLimitsKit is OnchainBase {
 
     function _setLimitsData(uint256 i, uint256 which) internal view returns (bytes memory) {
         (IWrappedToken.WrapLegLimits[] memory legs, bool n_, bool wl_, bool ul_) = _cfg(which);
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 "UASetWrapLimits(bytes32 from,address target,WrapLegLimits[] legs,bool netUnwrap,bool wrapList,bool unwrapList,bytes32 chainUid,",
@@ -375,7 +378,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     }
 
     function _memberData(uint256 i, bytes32 who, bool canWrap, bool canUnwrap) internal view returns (bytes memory) {
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 "UASetWrapMember(bytes32 from,address target,bytes32 account,bool canWrap,bool canUnwrap,bytes32 chainUid,",
@@ -399,7 +402,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     }
 
     function _roleData(uint256 i, uint8 bit, bytes32 who, bool grant) internal view returns (bytes memory) {
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word, signed and forwarded (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word, signed and forwarded (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 grant ? "UAGrantRole" : "UARevokeRole",
@@ -424,7 +427,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     function _redeemerData(uint256 i, bytes32 who, uint256 budget) internal view returns (bytes memory) {
         IGovernance.GrantTerms memory t;
         (t.max, t.total) = (type(uint128).max, uint128(budget * Q));
-        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 u = IMetaTx(tk[i]).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             string.concat(
                 "UASetGrant(bytes32 from,address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid,",
@@ -477,9 +480,25 @@ abstract contract WrapLimitsKit is OnchainBase {
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
         // the PQZ kinds in the OFFCHAIN verify mode (no PQZ precompile here): a fixed verifier, test key 3's native id
         if (i != 0) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 10_000, uint256(1) << 40, 2, 0, 0, 0, 1, _pad(a3), true, 0, 0, 0, true, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 10_000,
+                maxShielded: uint256(1) << 40,
+                confidentialFee: 2,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 1,
+                pqzVerifierUA: _pad(a3),
+                pqzVerifierFixed: true,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: true,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
         // round 3s (token-lists spec §5.5): kind 13 with an admin keeps its deny list enableable, so it carries terms
         if (_kind(i) >= 8) c.reg.termsHash = keccak256("onchain wl terms");
@@ -493,8 +512,20 @@ contract WrapLimitsSetup is WrapLimitsKit {
     function setup() external {
         _start("setup", false);
         OpenFactory f5 = OpenFactory(_dep("token_factory"));
+        // OpenFactory links OpenFactoryLib (G-3, 2026-11-25): referenced here, so forge links it and vm.getCode returns
+        // the linked init code (unreferenced: "vm.getCode: no bytecode for contract; is it abstract or unlinked?")
+        require(address(OpenFactoryLib).code.length != 0, "OpenFactoryLib");
         bytes memory init = abi.encodePacked(vm.getCode("OpenFactory.sol:OpenFactory"), abi.encode(_pad(a1)));
         fw = OpenFactory(_create2(init, "fw", "factory: this group's OpenFactory"));
+        // G-3 (CTR-GOV-0033, 2026-11-25): configureChain refuses a router whose factory() is another factory
+        // (RouterFactoryMismatch), so this group's factory takes a GovernanceRouter of its own, naming it, on the deploy
+        // router's registry and Hedera flag; every router op below goes through it
+        (address r0, address ska, bool h0) = (gr.registry(), _dep("smart_key_account_implementation"), gr.IS_HEDERA());
+        init = abi.encodePacked(
+            vm.getCode("GovernanceRouter.sol:GovernanceRouter"),
+            abi.encode(vm.parseJsonBytes32(dj, ".chain_uid"), r0, ska, h0, address(fw))
+        );
+        gr = GovernanceRouter(_create2(init, "gr", "router: this group's GovernanceRouter, naming its factory (G-3)"));
         _tx(
             k1,
             address(fw),
@@ -987,7 +1018,7 @@ contract WrapLimits is WrapLimitsKit {
         _save(zero + 30);
     }
 
-    /// p6 (the decay row's H): E is 0; the redeemer revoked through the router, at once. Round 3zc (CTR-GOV-30) on two more
+    /// p6 (the decay row's H): E is 0; the redeemer revoked through the router, at once. Round 3zc (CTR-GOV-0030) on two more
     /// tokens per kind (`_caps`): the counter and the wrap cap on a pure wrap, the hybrid's cap set direct.
     function p6() external {
         _start("p6", true);

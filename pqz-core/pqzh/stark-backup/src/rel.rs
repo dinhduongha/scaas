@@ -37,10 +37,11 @@ pub const MAX_PROOF: usize = 160 * 1024;
 pub const PQZH_PROOF_SYSTEM_ID: [u8; 32] =
     hex32("aa1f92ddc5763201c2582c8387bd6513842e52779310d6bcf39a7fec99284304");
 /// PQZL's id as pqz-core writes it at the set n2048-kmax1024 (its pqz_set.h PQZ_PROOF_SYSTEM_ID =
-/// keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v6"), three-key step 2a; v5 (the R0 review fix 2026-10-25), v4, v3 and
+/// keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v7"), the header regeneration of 2026-12-02; v6 (three-key step 2a), v5 (the
+/// R0 review fix 2026-10-25), v4, v3 and
 /// v2 retired), used only for the byte cross-check against pqz_bench.c (pqzh/xcheck/run.sh, n2048-kmax1024 only).
 pub const PQZL_PROOF_SYSTEM_ID: [u8; 32] =
-    hex32("a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee");
+    hex32("ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e");
 
 const fn nib(c: u8) -> u8 {
     if c <= b'9' {
@@ -76,12 +77,12 @@ pub fn stmt_digest(op: u8, stmt: &[u8]) -> [u8; 32] {
     h.finalize().into()
 }
 
-/// The prover's mask seed (review P-G, CTR-PQZ-19 as Ligero's `Rng::new`): SHAKE256("SCAAS-PQZH-STARK-RNG-V1" ||
+/// The prover's mask seed (review P-G, CTR-PQZ-0019 as Ligero's `Rng::new`): SHAKE256("SCAAS-PQZH-STARK-RNG-V1" ||
 /// rnd32 || u8(op) || be32(len(stmt)) || stmt || wit), 32 bytes; a repeated rnd32 with another witness gives
 /// unrelated masks and salts.
 pub fn mask_seed(rnd32: &[u8; 32], op: u8, stmt: &[u8], wit: &[u8]) -> [u8; 32] {
-    use sha3::digest::{ExtendableOutput, Update, XofReader};
-    let mut h = sha3::Shake256::default();
+    use shake::{ExtendableOutput, Update, XofReader};
+    let mut h = shake::Shake256::default();
     h.update(b"SCAAS-PQZH-STARK-RNG-V1");
     h.update(rnd32);
     h.update(&[op]);
@@ -531,7 +532,7 @@ pub fn build_tx(
 }
 
 /// One error for every prover failure that depends on the decryption of T (review 3w u2-3, as pqzh-ligero's
-/// `cs::NOT_DECRYPTABLE`; ARCH-POS-13: the result goes to the key holder only).
+/// `cs::NOT_DECRYPTABLE`; ARCH-POS-0013: the result goes to the key holder only).
 pub const NOT_DECRYPTABLE: &str = "the ciphertext does not decrypt to the statement under this key";
 
 pub fn build(

@@ -11,7 +11,7 @@ from mutants_lib import main
 
 G = "clients/scaas-sdk/src/op/gas.rs"
 C = "clients/scaas-sdk/src/config.rs"
-R = "clients/scaas-sdk/gas/reference.json"
+R = "clients/scaas-sdk/gas/reference"
 U = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --lib "
 MUTANTS = [
     ("margin not added", [(G, "                .saturating_add(v.margin)\n", "")], U + "gas_verify_margin"),

@@ -20,7 +20,17 @@ using System.Threading;
 using System.Threading.Tasks;
 namespace uniffi.scaas_sdk;
 using AllowOpaqueCall = Boolean;
+using ChainSettingsMap = Dictionary<string, ChainSettings>;
+using ConfirmDeleteUnbacked = Boolean;
+using ConfirmDeleteUnreadable = Boolean;
+using ConfirmPurgeTombstones = Boolean;
+using ConfirmRebuildIndex = Boolean;
 using FfiConverterTypeAllowOpaqueCall = FfiConverterBoolean;
+using FfiConverterTypeChainSettingsMap = FfiConverterDictionaryStringTypeChainSettings;
+using FfiConverterTypeConfirmDeleteUnbacked = FfiConverterBoolean;
+using FfiConverterTypeConfirmDeleteUnreadable = FfiConverterBoolean;
+using FfiConverterTypeConfirmPurgeTombstones = FfiConverterBoolean;
+using FfiConverterTypeConfirmRebuildIndex = FfiConverterBoolean;
 using FfiConverterTypeMsigSlot = FfiConverterTypeMsigSlotValue;
 using FfiConverterTypeSecret = FfiConverterString;
 using FfiConverterTypeValue = FfiConverterString;
@@ -793,6 +803,18 @@ static class _UniFFILib {
     public delegate void UniffiCallbackInterfaceForeignStoreMethod4(
         ulong @uniffiHandle,ulong @token,IntPtr @uniffiFutureCallback,ulong @uniffiCallbackData,IntPtr /*_UniFFILib.UniffiForeignFutureDroppedCallbackStruct*/ @uniffiOutDroppedCallback
     );
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void UniffiCallbackInterfaceProfileKeychainMethod0(
+        ulong @uniffiHandle,RustBuffer @name,IntPtr /*RustBuffer*/ @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err
+    );
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void UniffiCallbackInterfaceProfileKeychainMethod1(
+        ulong @uniffiHandle,RustBuffer @name,RustBuffer @bytes,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err
+    );
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void UniffiCallbackInterfaceProfileKeychainMethod2(
+        ulong @uniffiHandle,RustBuffer @name,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err
+    );
     [StructLayout(LayoutKind.Sequential)]
     public struct UniffiVTableCallbackInterfaceForeignAuthenticator
     {
@@ -815,6 +837,114 @@ static class _UniFFILib {
         public IntPtr @lock;
         public IntPtr @unlock;
     }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct UniffiVTableCallbackInterfaceProfileKeychain
+    {
+        public IntPtr @uniffiFree;
+        public IntPtr @uniffiClone;
+        public IntPtr @get;
+        public IntPtr @put;
+        public IntPtr @remove;
+    }
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     
     
     
@@ -1473,6 +1603,7 @@ static class _UniFFILib {
         
         UniffiCallbackInterfaceForeignAuthenticator.Register();
         UniffiCallbackInterfaceForeignStore.Register();
+        UniffiCallbackInterfaceProfileKeychain.Register();
         }
 
     #if NET8_0_OR_GREATER
@@ -3507,6 +3638,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_op_drop_unsent(ulong @ptr,RustBuffer @op
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_follow_imported(ulong @ptr,RustBuffer @op
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_op_hand_off(ulong @ptr,ulong @prepared
     );
 
@@ -3573,6 +3726,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_op_refusal(ulong @ptr,RustBuffer @op
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_op_register_bls_multi(ulong @ptr,RustBuffer @chain,RustBuffer @keyData,RustBuffer @parts,RustBuffer @quote
     );
 
@@ -3585,6 +3749,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_op_resend(ulong @ptr,RustBuffer @op,RustBuffer @quote
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_resend_imported(ulong @ptr,RustBuffer @op,RustBuffer @quote,RustBuffer @confirm
     );
 
     #if NET8_0_OR_GREATER
@@ -4035,6 +4210,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_vault_lock_key(ulong @ptr,RustBuffer @seed,RustBuffer @key
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_vault_lock_key_separately(ulong @ptr,RustBuffer @seed,RustBuffer @key,ulong @keyPassphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      RustBuffer uniffi_scaas_sdk_fn_method_vault_memory_protection(ulong @ptr,RustBuffer @seed,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -4113,6 +4310,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_vault_unlock(ulong @ptr,RustBuffer @seed,RustBuffer @unlock
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_vault_unlock_key(ulong @ptr,RustBuffer @seed,RustBuffer @key,RustBuffer @unlock
     );
 
     #if NET8_0_OR_GREATER
@@ -4607,6 +4815,512 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_clone_profilekeychain(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_profilekeychain(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(IntPtr /*_UniFFILib.UniffiVTableCallbackInterfaceProfileKeychain*/ @vtable
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_profilekeychain_get(ulong @ptr,RustBuffer @name,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_method_profilekeychain_put(ulong @ptr,RustBuffer @name,RustBuffer @bytes,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_method_profilekeychain_remove(ulong @ptr,RustBuffer @name,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_userprofile(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_userprofile(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(ulong @ptr,RustBuffer @part,RustBuffer @name
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(ulong @ptr,ulong @old,ulong @new,RustBuffer @kdf
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_delete(ulong @ptr,RustBuffer @confirm,RustBuffer @unbacked
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_delete_preview(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(ulong @ptr,ulong @passphrase,RustBuffer @policy
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_export(ulong @ptr,RustBuffer @confirm,ulong @profilePassphrase,ulong @exportPassphrase,RustBuffer @kdf,RustBuffer @target
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_hide(ulong @ptr,ulong @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_lock(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_rename(ulong @ptr,ulong @name,RustBuffer @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_sdk(ulong @ptr,RustBuffer @config
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(ulong @ptr,ulong @passphrase,RustBuffer @kdf,RustBuffer @keepSettings,RustBuffer @migrated
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_set_settings(ulong @ptr,RustBuffer @settings,RustBuffer @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_settings(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_show(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_userprofiles(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_userprofiles(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_create(ulong @ptr,RustBuffer @name
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(ulong @ptr,ulong @name,ulong @passphrase,RustBuffer @kdf
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(ulong @ptr,RustBuffer @id,RustBuffer @confirm,sbyte @unreadable
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_userprofiles_events(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(ulong @ptr,ulong @name,ulong @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_import(ulong @ptr,ulong @review,RustBuffer @choices,ulong @profilePassphrase,RustBuffer @name
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_import_preview(ulong @ptr,RustBuffer @source,ulong @exportPassphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_list(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_open(ulong @ptr,RustBuffer @id,RustBuffer @unlock
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(ulong @ptr,ulong @name,ulong @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(ulong @ptr,ulong @name,ulong @passphrase,RustBuffer @choice
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(ulong @ptr,sbyte @confirm
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(ulong @ptr,sbyte @confirm
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_importreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_importreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     uint uniffi_scaas_sdk_fn_method_importreview_accounts(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     sbyte uniffi_scaas_sdk_fn_method_importreview_hidden(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_importreview_name(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     uint uniffi_scaas_sdk_fn_method_importreview_seeds(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_importreview_settings(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_clone_seedbackup(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -4949,6 +5663,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_scaas_sdk_fn_func_ua_line_pqz_target(RustBuffer @line,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_func_user_profiles_new(RustBuffer @config,RustBuffer @keychain,RustBuffer @authenticator
     );
 
     #if NET8_0_OR_GREATER
@@ -5818,6 +6543,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_func_ua_line_pqz_target(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_func_user_profiles_new(
     );
 
     #if NET8_0_OR_GREATER
@@ -7654,6 +8390,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_op_drop_unsent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_follow_imported(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_op_hand_off(
     );
 
@@ -7720,6 +8478,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_op_refusal(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_op_register_bls_multi(
     );
 
@@ -7732,6 +8501,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_op_resend(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_resend_imported(
     );
 
     #if NET8_0_OR_GREATER
@@ -8094,6 +8874,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_vault_lock_key(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_vault_lock_key_separately(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_vault_memory_protection(
     );
 
@@ -8172,6 +8974,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_vault_unlock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_vault_unlock_key(
     );
 
     #if NET8_0_OR_GREATER
@@ -8600,6 +9413,413 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_profilekeychain_get(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_profilekeychain_put(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_profilekeychain_remove(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_delete(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_delete_preview(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_export(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_hide(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_lock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_rename(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_sdk(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_set_settings(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_settings(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_show(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_create(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_events(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_import(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_import_preview(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_list(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_open(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_accounts(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_name(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_seeds(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_settings(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_seedbackup_challenge(
     );
 
@@ -8805,6 +10025,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target();
             if (checksum != 29446) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_func_ua_line_pqz_target` checksum `29446`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_func_user_profiles_new();
+            if (checksum != 51703) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_func_user_profiles_new` checksum `51703`, library returned `{checksum}`");
             }
         }
         {
@@ -9804,6 +11030,18 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_drop_unsent();
+            if (checksum != 14593) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_drop_unsent` checksum `14593`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_follow_imported();
+            if (checksum != 19103) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_follow_imported` checksum `19103`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_hand_off();
             if (checksum != 2688) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_hand_off` checksum `2688`, library returned `{checksum}`");
@@ -9840,6 +11078,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_refusal();
+            if (checksum != 33165) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_refusal` checksum `33165`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi();
             if (checksum != 57695) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_register_bls_multi` checksum `57695`, library returned `{checksum}`");
@@ -9849,6 +11093,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_resend();
             if (checksum != 18971) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_resend` checksum `18971`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_resend_imported();
+            if (checksum != 41129) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_resend_imported` checksum `41129`, library returned `{checksum}`");
             }
         }
         {
@@ -10044,6 +11294,18 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_lock_key();
+            if (checksum != 42227) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_lock_key` checksum `42227`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately();
+            if (checksum != 31050) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_lock_key_separately` checksum `31050`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_memory_protection();
             if (checksum != 33961) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_memory_protection` checksum `33961`, library returned `{checksum}`");
@@ -10089,6 +11351,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_unlock();
             if (checksum != 7239) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_unlock` checksum `7239`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_unlock_key();
+            if (checksum != 62648) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_unlock_key` checksum `62648`, library returned `{checksum}`");
             }
         }
         {
@@ -10317,6 +11585,228 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_prepared_signer();
             if (checksum != 9876) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_prepared_signer` checksum `9876`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_profilekeychain_get();
+            if (checksum != 44074) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_profilekeychain_get` checksum `44074`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_profilekeychain_put();
+            if (checksum != 54247) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_profilekeychain_put` checksum `54247`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_profilekeychain_remove();
+            if (checksum != 1151) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_profilekeychain_remove` checksum `1151`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback();
+            if (checksum != 44087) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback` checksum `44087`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase();
+            if (checksum != 29854) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase` checksum `29854`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_delete();
+            if (checksum != 36105) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_delete` checksum `36105`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview();
+            if (checksum != 12961) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_delete_preview` checksum `12961`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock();
+            if (checksum != 61836) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock` checksum `61836`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock();
+            if (checksum != 45856) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock` checksum `45856`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_export();
+            if (checksum != 45086) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_export` checksum `45086`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_hide();
+            if (checksum != 39313) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_hide` checksum `39313`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_lock();
+            if (checksum != 46659) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_lock` checksum `46659`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds();
+            if (checksum != 54109) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds` checksum `54109`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_rename();
+            if (checksum != 29051) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_rename` checksum `29051`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_sdk();
+            if (checksum != 26233) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_sdk` checksum `26233`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase();
+            if (checksum != 4087) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase` checksum `4087`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_set_settings();
+            if (checksum != 56186) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_set_settings` checksum `56186`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_settings();
+            if (checksum != 27400) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_settings` checksum `27400`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_show();
+            if (checksum != 45403) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_show` checksum `45403`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_create();
+            if (checksum != 42851) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_create` checksum `42851`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden();
+            if (checksum != 20466) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden` checksum `20466`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked();
+            if (checksum != 48167) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked` checksum `48167`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_events();
+            if (checksum != 27539) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_events` checksum `27539`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches();
+            if (checksum != 54752) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches` checksum `54752`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_import();
+            if (checksum != 55644) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_import` checksum `55644`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview();
+            if (checksum != 59885) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_import_preview` checksum `59885`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_list();
+            if (checksum != 46714) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_list` checksum `46714`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_open();
+            if (checksum != 59008) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_open` checksum `59008`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden();
+            if (checksum != 52379) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden` checksum `52379`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match();
+            if (checksum != 53328) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match` checksum `53328`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones();
+            if (checksum != 59884) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones` checksum `59884`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index();
+            if (checksum != 54828) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index` checksum `54828`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_accounts();
+            if (checksum != 1362) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_accounts` checksum `1362`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_hidden();
+            if (checksum != 34953) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_hidden` checksum `34953`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_name();
+            if (checksum != 40581) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_name` checksum `40581`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_seeds();
+            if (checksum != 19018) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_seeds` checksum `19018`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_settings();
+            if (checksum != 33723) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_settings` checksum `33723`, library returned `{checksum}`");
             }
         }
         {
@@ -15943,6 +17433,214 @@ class FfiConverterTypeForeignStore: FfiConverter<ForeignStore, ulong> {
 
 
 /// <summary>
+/// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+/// counts of its keystore. No `Debug`.
+/// </summary>
+internal interface IImportReview {
+    /// <summary>
+    /// The accounts of its keystore.
+    /// </summary>
+    uint Accounts();
+    /// <summary>
+    /// Whether the exported profile was hidden.
+    /// </summary>
+    bool Hidden();
+    /// <summary>
+    /// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+    /// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+    /// the same shape); a caller drops it as soon as the user has seen it.
+    /// </summary>
+    string Name();
+    /// <summary>
+    /// The seeds of its keystore.
+    /// </summary>
+    uint Seeds();
+    /// <summary>
+    /// Every setting with its item id, the kept ones marked (credential references are never listed).
+    /// </summary>
+    ReviewItem[] Settings();
+}
+/// <summary>
+/// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+/// counts of its keystore. No `Debug`.
+/// </summary>
+internal class ImportReview : IImportReview, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public ImportReview(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~ImportReview() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_importreview(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_importreview(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <summary>
+    /// The accounts of its keystore.
+    /// </summary>
+    public uint Accounts() {
+        return CallWithPointer(thisPtr => FfiConverterUInt32.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_accounts(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// Whether the exported profile was hidden.
+    /// </summary>
+    public bool Hidden() {
+        return CallWithPointer(thisPtr => FfiConverterBoolean.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_hidden(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+    /// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+    /// the same shape); a caller drops it as soon as the user has seen it.
+    /// </summary>
+    public string Name() {
+        return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_name(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The seeds of its keystore.
+    /// </summary>
+    public uint Seeds() {
+        return CallWithPointer(thisPtr => FfiConverterUInt32.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_seeds(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// Every setting with its item id, the kept ones marked (credential references are never listed).
+    /// </summary>
+    public ReviewItem[] Settings() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeReviewItem.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_settings(thisPtr,  ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypeImportReview: FfiConverter<ImportReview, ulong> {
+    public static FfiConverterTypeImportReview INSTANCE = new FfiConverterTypeImportReview();
+
+
+    public override ulong Lower(ImportReview value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override ImportReview Lift(ulong value) {
+        return new ImportReview(value);
+    }
+
+    public override ImportReview Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(ImportReview value) {
+        return 8;
+    }
+
+    public override void Write(ImportReview value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
 /// Operations: quote, submit, follow (spec §13).
 /// </summary>
 internal interface IOp {
@@ -15962,6 +17660,10 @@ internal interface IOp {
     /// </summary>
     bool BlsMultiPopPartOk(string @keyData, BlsMultiPart @part);
     /// <exception cref="SdkException"></exception>
+    Task DropUnsent(string @op);
+    /// <exception cref="SdkException"></exception>
+    Task FollowImported(string @op);
+    /// <exception cref="SdkException"></exception>
     Task<SignedOpBlob> HandOff(Prepared @prepared);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> ImportSigned(SignedOpBlob @blob, ImportExpect @expect);
@@ -15974,9 +17676,13 @@ internal interface IOp {
     /// <exception cref="SdkException"></exception>
     Task<SubmitQuote> QuoteWithGas(Prepared @prepared, SubmitPath @path, ulong @gas);
     /// <exception cref="SdkException"></exception>
+    Task<string?> Refusal(string @op);
+    /// <exception cref="SdkException"></exception>
     Task<string> RegisterBlsMulti(string @chain, string @keyData, BlsMultiPart[] @parts, SubmitQuote @quote);
     /// <exception cref="SdkException"></exception>
     Task Resend(string @op, SubmitQuote @quote);
+    /// <exception cref="SdkException"></exception>
+    Task ResendImported(string @op, SubmitQuote @quote, ConfirmImportedResign @confirm);
     /// <exception cref="SdkException"></exception>
     Task<uint> Resume();
     /// <exception cref="SdkException"></exception>
@@ -16135,6 +17841,42 @@ internal class Op : IOp, IDisposable {
     
     
     /// <exception cref="SdkException"></exception>
+    public async Task DropUnsent(string @op) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_drop_unsent(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task FollowImported(string @op) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_follow_imported(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<SignedOpBlob> HandOff(Prepared @prepared) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -16267,6 +18009,28 @@ internal class Op : IOp, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<string?> Refusal(string @op) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_refusal(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<string> RegisterBlsMulti(string @chain, string @keyData, BlsMultiPart[] @parts, SubmitQuote @quote) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -16293,6 +18057,24 @@ internal class Op : IOp, IDisposable {
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_op_resend(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task ResendImported(string @op, SubmitQuote @quote, ConfirmImportedResign @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_resend_imported(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterTypeConfirmImportedResign.INSTANCE.Lower(@confirm));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
@@ -16808,8 +18590,332 @@ class FfiConverterTypePreparedOrder: FfiConverter<PreparedOrder, ulong> {
 
 
 /// <summary>
+/// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+/// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+/// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+/// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+/// store's `VaultIo`.
+/// </summary>
+internal interface ProfileKeychain {
+    /// <exception cref="StoreException"></exception>
+    byte[]? Get(string @name);
+    /// <exception cref="StoreException"></exception>
+    void Put(string @name, byte[] @bytes);
+    /// <exception cref="StoreException"></exception>
+    void Remove(string @name);
+}
+/// <summary>
+/// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+/// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+/// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+/// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+/// store's `VaultIo`.
+/// </summary>
+internal class ProfileKeychainImpl : ProfileKeychain, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public ProfileKeychainImpl(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~ProfileKeychainImpl() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_profilekeychain(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_profilekeychain(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <exception cref="StoreException"></exception>
+    public byte[]? Get(string @name) {
+        return CallWithPointer(thisPtr => FfiConverterOptionalByteArray.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeStoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_profilekeychain_get(thisPtr, FfiConverterString.INSTANCE.Lower(@name), ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="StoreException"></exception>
+    public void Put(string @name, byte[] @bytes) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeStoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_profilekeychain_put(thisPtr, FfiConverterString.INSTANCE.Lower(@name), FfiConverterByteArray.INSTANCE.Lower(@bytes), ref _status)
+));
+    }
+    
+    
+    
+    /// <exception cref="StoreException"></exception>
+    public void Remove(string @name) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeStoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_profilekeychain_remove(thisPtr, FfiConverterString.INSTANCE.Lower(@name), ref _status)
+));
+    }
+    
+    
+    
+
+    
+}
+class UniffiCallbackInterfaceProfileKeychain {
+    static void Get(ulong @uniffiHandle,RustBuffer @name,IntPtr /*RustBuffer*/ @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err) {
+        var handle = @uniffiHandle;
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(handle, out var uniffiObject)) {
+                throw new InternalException($"No callback in handlemap '{handle}'");
+            }
+            var result =
+            uniffiObject.Get(
+                FfiConverterString.INSTANCE.Lift(@name));
+            unsafe {
+                *(RustBuffer*)uniffiOutReturn = FfiConverterOptionalByteArray.INSTANCE.Lower(result);
+            }
+
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.SUCCESS;
+        }
+        catch (StoreException e) {
+            try {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.ERROR;
+                _uniffi_out_err.error_buf = FfiConverterTypeStoreError.INSTANCE.Lower(e);
+            } catch {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            }
+        }
+        catch (System.Exception e){
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            try {
+                _uniffi_out_err.error_buf = FfiConverterString.INSTANCE.Lower(e.Message);
+            }
+            catch {
+            }
+        }
+    }
+    static void Put(ulong @uniffiHandle,RustBuffer @name,RustBuffer @bytes,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err) {
+        var handle = @uniffiHandle;
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(handle, out var uniffiObject)) {
+                throw new InternalException($"No callback in handlemap '{handle}'");
+            }
+            uniffiObject.Put(
+                FfiConverterString.INSTANCE.Lift(@name), 
+                FfiConverterByteArray.INSTANCE.Lift(@bytes));
+
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.SUCCESS;
+        }
+        catch (StoreException e) {
+            try {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.ERROR;
+                _uniffi_out_err.error_buf = FfiConverterTypeStoreError.INSTANCE.Lower(e);
+            } catch {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            }
+        }
+        catch (System.Exception e){
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            try {
+                _uniffi_out_err.error_buf = FfiConverterString.INSTANCE.Lower(e.Message);
+            }
+            catch {
+            }
+        }
+    }
+    static void Remove(ulong @uniffiHandle,RustBuffer @name,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err) {
+        var handle = @uniffiHandle;
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(handle, out var uniffiObject)) {
+                throw new InternalException($"No callback in handlemap '{handle}'");
+            }
+            uniffiObject.Remove(
+                FfiConverterString.INSTANCE.Lift(@name));
+
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.SUCCESS;
+        }
+        catch (StoreException e) {
+            try {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.ERROR;
+                _uniffi_out_err.error_buf = FfiConverterTypeStoreError.INSTANCE.Lower(e);
+            } catch {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            }
+        }
+        catch (System.Exception e){
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            try {
+                _uniffi_out_err.error_buf = FfiConverterString.INSTANCE.Lower(e.Message);
+            }
+            catch {
+            }
+        }
+    }
+
+    static void UniffiFree(ulong @handle) {
+        FfiConverterTypeProfileKeychain.INSTANCE.handleMap.Remove(@handle);
+    }
+
+    static ulong UniffiClone(ulong @handle) {
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(@handle, out var obj)) {
+                throw new InternalException($"No callback in handlemap '{@handle}'");
+            }
+            return FfiConverterTypeProfileKeychain.INSTANCE.handleMap.Insert(obj);
+        } catch (System.Exception) {
+            return 0; // 0 is never a valid handle; ConcurrentHandleMap starts at 1
+        }
+    }
+    static _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod0 _m0 = new _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod0(Get);
+    static _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod1 _m1 = new _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod1(Put);
+    static _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod2 _m2 = new _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod2(Remove);
+    static _UniFFILib.UniffiCallbackInterfaceFree _callback_interface_free = new _UniFFILib.UniffiCallbackInterfaceFree(UniffiFree);
+    static _UniFFILib.UniffiCallbackInterfaceClone _callback_interface_clone = new _UniFFILib.UniffiCallbackInterfaceClone(UniffiClone);
+
+    private static GCHandle? _vtablePin;
+
+    public static void Register() {
+        if (_vtablePin.HasValue) return;
+        _UniFFILib.UniffiVTableCallbackInterfaceProfileKeychain _vtable = new _UniFFILib.UniffiVTableCallbackInterfaceProfileKeychain {
+            @get = Marshal.GetFunctionPointerForDelegate(_m0),
+            @put = Marshal.GetFunctionPointerForDelegate(_m1),
+            @remove = Marshal.GetFunctionPointerForDelegate(_m2),
+            @uniffiFree = Marshal.GetFunctionPointerForDelegate(_callback_interface_free),
+            @uniffiClone = Marshal.GetFunctionPointerForDelegate(_callback_interface_clone),
+        };
+
+        // Pin the vtable so the GC never moves it. The GCHandle is intentionally never freed —
+        // this pin must remain valid for the process lifetime.
+        _vtablePin = GCHandle.Alloc(_vtable, GCHandleType.Pinned);
+        _UniFFILib.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(_vtablePin.Value.AddrOfPinnedObject());
+    }
+}
+
+
+
+
+class FfiConverterTypeProfileKeychain: FfiConverter<ProfileKeychain, ulong> {
+    public ConcurrentHandleMap<ProfileKeychain> handleMap = new ConcurrentHandleMap<ProfileKeychain>();
+    
+    public static FfiConverterTypeProfileKeychain INSTANCE = new FfiConverterTypeProfileKeychain();
+
+    static FfiConverterTypeProfileKeychain() {
+        UniffiCallbackInterfaceProfileKeychain.Register();
+    }
+
+    public override ulong Lower(ProfileKeychain value) {
+        if (value is ProfileKeychainImpl rustObj) {
+            // Rust-implemented object. Clone the handle and return it.
+            return rustObj.CallWithPointer(thisPtr => thisPtr);
+        } else {
+            // C# object, generate a new handle map entry and return it.
+            return handleMap.Insert(value);
+        }
+    }
+
+    public override ProfileKeychain Lift(ulong value) {
+        if ((value & 1UL) == 0UL) {
+            // Rust-generated handle, construct a new wrapper.
+            return new ProfileKeychainImpl(value);
+        } else {
+            // C#-generated handle, retrieve and remove from the handle map.
+            if (handleMap.Remove(value, out var obj)) {
+                return obj;
+            } else {
+                throw new InternalException($"No callback in handlemap '{value}'");
+            }
+        }
+    }
+
+    public override ProfileKeychain Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(ProfileKeychain value) {
+        return 8;
+    }
+
+    public override void Write(ProfileKeychain value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
 /// A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
-/// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+/// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
 /// </summary>
 internal interface IRegistryWrite {
     string Calldata();
@@ -16826,7 +18932,7 @@ internal interface IRegistryWrite {
 }
 /// <summary>
 /// A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
-/// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+/// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
 /// </summary>
 internal class RegistryWrite : IRegistryWrite, IDisposable {
     protected ulong pointer;
@@ -17442,7 +19548,7 @@ class FfiConverterTypeSecretBytes: FfiConverter<SecretBytes, ulong> {
 
 
 /// <summary>
-/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 /// </summary>
 internal interface ISeedBackup {
     /// <summary>
@@ -17462,7 +19568,7 @@ internal interface ISeedBackup {
     bool Verify(SecretBytes @answers);
 }
 /// <summary>
-/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 /// </summary>
 internal class SeedBackup : ISeedBackup, IDisposable {
     protected ulong pointer;
@@ -17777,6 +19883,907 @@ class FfiConverterTypeSubscription: FfiConverter<Subscription, ulong> {
 
 
 /// <summary>
+/// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+/// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+/// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+/// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+/// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+/// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+/// `open` with each passphrase, tells which (review D-4).
+/// </summary>
+internal interface IUserProfile {
+    /// <exception cref="SdkException"></exception>
+    Task AcceptRollback(ProfilePart @part, string @name);
+    /// <exception cref="SdkException"></exception>
+    Task ChangePassphrase(SecretBytes @old, SecretBytes @new, KdfParams? @kdf);
+    /// <exception cref="SdkException"></exception>
+    Task Delete(ConfirmDeleteProfile @confirm, ConfirmDeleteUnbacked? @unbacked);
+    /// <exception cref="SdkException"></exception>
+    Task<DeletePreview> DeletePreview();
+    /// <exception cref="SdkException"></exception>
+    Task DisablePlatformUnlock();
+    /// <exception cref="SdkException"></exception>
+    Task EnablePlatformUnlock(SecretBytes @passphrase, KeyPolicy @policy);
+    /// <exception cref="SdkException"></exception>
+    Task Export(ConfirmExportProfile @confirm, SecretBytes @profilePassphrase, SecretBytes @exportPassphrase, KdfParams? @kdf, ExportTarget @target);
+    /// <exception cref="SdkException"></exception>
+    Task Hide(SecretBytes @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<string[]> Lock();
+    /// <exception cref="SdkException"></exception>
+    Task<MigratedSeeds?> MigratedSeeds();
+    /// <exception cref="SdkException"></exception>
+    Task Rename(SecretBytes @name, SecretBytes? @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<Sdk> Sdk(ProfileSdkConfig @config);
+    /// <exception cref="SdkException"></exception>
+    Task SetPassphrase(SecretBytes @passphrase, KdfParams? @kdf, byte[]? @keepSettings, ConfirmMigratedSeeds? @migrated);
+    /// <exception cref="SdkException"></exception>
+    Task SetSettings(ProfileSettings @settings, SecretBytes? @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<ProfileSettings> Settings();
+    /// <exception cref="SdkException"></exception>
+    Task Show();
+}
+/// <summary>
+/// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+/// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+/// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+/// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+/// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+/// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+/// `open` with each passphrase, tells which (review D-4).
+/// </summary>
+internal class UserProfile : IUserProfile, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public UserProfile(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~UserProfile() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_userprofile(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_userprofile(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task AcceptRollback(ProfilePart @part, string @name) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(thisPtr, FfiConverterTypeProfilePart.INSTANCE.Lower(@part), FfiConverterString.INSTANCE.Lower(@name));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task ChangePassphrase(SecretBytes @old, SecretBytes @new, KdfParams? @kdf) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@old), FfiConverterTypeSecretBytes.INSTANCE.Lower(@new), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Delete(ConfirmDeleteProfile @confirm, ConfirmDeleteUnbacked? @unbacked) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_delete(thisPtr, FfiConverterTypeConfirmDeleteProfile.INSTANCE.Lower(@confirm), FfiConverterOptionalTypeConfirmDeleteUnbacked.INSTANCE.Lower(@unbacked));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<DeletePreview> DeletePreview() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_delete_preview(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeDeletePreview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task DisablePlatformUnlock() {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task EnablePlatformUnlock(SecretBytes @passphrase, KeyPolicy @policy) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterTypeKeyPolicy.INSTANCE.Lower(@policy));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Export(ConfirmExportProfile @confirm, SecretBytes @profilePassphrase, SecretBytes @exportPassphrase, KdfParams? @kdf, ExportTarget @target) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_export(thisPtr, FfiConverterTypeConfirmExportProfile.INSTANCE.Lower(@confirm), FfiConverterTypeSecretBytes.INSTANCE.Lower(@profilePassphrase), FfiConverterTypeSecretBytes.INSTANCE.Lower(@exportPassphrase), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf), FfiConverterTypeExportTarget.INSTANCE.Lower(@target));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Hide(SecretBytes @passphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_hide(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string[]> Lock() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_lock(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<MigratedSeeds?> MigratedSeeds() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeMigratedSeeds.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Rename(SecretBytes @name, SecretBytes? @passphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_rename(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterOptionalTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Sdk> Sdk(ProfileSdkConfig @config) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_sdk(thisPtr, FfiConverterTypeProfileSdkConfig.INSTANCE.Lower(@config));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeSdk.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task SetPassphrase(SecretBytes @passphrase, KdfParams? @kdf, byte[]? @keepSettings, ConfirmMigratedSeeds? @migrated) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf), FfiConverterOptionalByteArray.INSTANCE.Lower(@keepSettings), FfiConverterOptionalTypeConfirmMigratedSeeds.INSTANCE.Lower(@migrated));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task SetSettings(ProfileSettings @settings, SecretBytes? @passphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_set_settings(thisPtr, FfiConverterTypeProfileSettings.INSTANCE.Lower(@settings), FfiConverterOptionalTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ProfileSettings> Settings() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_settings(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeProfileSettings.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Show() {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_show(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+
+    
+}
+class FfiConverterTypeUserProfile: FfiConverter<UserProfile, ulong> {
+    public static FfiConverterTypeUserProfile INSTANCE = new FfiConverterTypeUserProfile();
+
+
+    public override ulong Lower(UserProfile value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override UserProfile Lift(ulong value) {
+        return new UserProfile(value);
+    }
+
+    public override UserProfile Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(UserProfile value) {
+        return 8;
+    }
+
+    public override void Write(UserProfile value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
+/// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+/// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+/// </summary>
+internal interface IUserProfiles {
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfileInfo> Create(string @name);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> CreateHidden(SecretBytes @name, SecretBytes @passphrase, KdfParams? @kdf);
+    /// <exception cref="SdkException"></exception>
+    Task DeleteLocked(string @id, ConfirmDeleteProfile @confirm, ConfirmDeleteUnreadable @unreadable);
+    /// <summary>
+    /// The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+    /// `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+    /// </summary>
+    Event[] Events();
+    /// <exception cref="SdkException"></exception>
+    Task<HiddenMatch[]> HiddenMatches(SecretBytes @name, SecretBytes @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfileInfo> Import(ImportReview @review, ImportChoices @choices, SecretBytes @profilePassphrase, string? @name);
+    /// <exception cref="SdkException"></exception>
+    Task<ImportReview> ImportPreview(ImportSource @source, SecretBytes @exportPassphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfileInfo[]> List();
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> Open(string @id, ProfileUnlock? @unlock);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> OpenHidden(SecretBytes @name, SecretBytes @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> OpenHiddenMatch(SecretBytes @name, SecretBytes @passphrase, HiddenMatch @choice);
+    /// <exception cref="SdkException"></exception>
+    Task PurgeTombstones(ConfirmPurgeTombstones @confirm);
+    /// <exception cref="SdkException"></exception>
+    Task RebuildIndex(ConfirmRebuildIndex @confirm);
+}
+/// <summary>
+/// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+/// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+/// </summary>
+internal class UserProfiles : IUserProfiles, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public UserProfiles(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~UserProfiles() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_userprofiles(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_userprofiles(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfileInfo> Create(string @name) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_create(thisPtr, FfiConverterString.INSTANCE.Lower(@name));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfileInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> CreateHidden(SecretBytes @name, SecretBytes @passphrase, KdfParams? @kdf) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task DeleteLocked(string @id, ConfirmDeleteProfile @confirm, ConfirmDeleteUnreadable @unreadable) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(thisPtr, FfiConverterString.INSTANCE.Lower(@id), FfiConverterTypeConfirmDeleteProfile.INSTANCE.Lower(@confirm), FfiConverterTypeConfirmDeleteUnreadable.INSTANCE.Lower(@unreadable));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <summary>
+    /// The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+    /// `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+    /// </summary>
+    public Event[] Events() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeEvent.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_events(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<HiddenMatch[]> HiddenMatches(SecretBytes @name, SecretBytes @passphrase) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeHiddenMatch.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfileInfo> Import(ImportReview @review, ImportChoices @choices, SecretBytes @profilePassphrase, string? @name) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_import(thisPtr, FfiConverterTypeImportReview.INSTANCE.Lower(@review), FfiConverterTypeImportChoices.INSTANCE.Lower(@choices), FfiConverterTypeSecretBytes.INSTANCE.Lower(@profilePassphrase), FfiConverterOptionalString.INSTANCE.Lower(@name));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfileInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ImportReview> ImportPreview(ImportSource @source, SecretBytes @exportPassphrase) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_import_preview(thisPtr, FfiConverterTypeImportSource.INSTANCE.Lower(@source), FfiConverterTypeSecretBytes.INSTANCE.Lower(@exportPassphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeImportReview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfileInfo[]> List() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_list(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeUserProfileInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> Open(string @id, ProfileUnlock? @unlock) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_open(thisPtr, FfiConverterString.INSTANCE.Lower(@id), FfiConverterOptionalTypeProfileUnlock.INSTANCE.Lower(@unlock));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> OpenHidden(SecretBytes @name, SecretBytes @passphrase) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> OpenHiddenMatch(SecretBytes @name, SecretBytes @passphrase, HiddenMatch @choice) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterTypeHiddenMatch.INSTANCE.Lower(@choice));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task PurgeTombstones(ConfirmPurgeTombstones @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(thisPtr, FfiConverterTypeConfirmPurgeTombstones.INSTANCE.Lower(@confirm));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task RebuildIndex(ConfirmRebuildIndex @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(thisPtr, FfiConverterTypeConfirmRebuildIndex.INSTANCE.Lower(@confirm));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+
+    
+}
+class FfiConverterTypeUserProfiles: FfiConverter<UserProfiles, ulong> {
+    public static FfiConverterTypeUserProfiles INSTANCE = new FfiConverterTypeUserProfiles();
+
+
+    public override ulong Lower(UserProfiles value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override UserProfiles Lift(ulong value) {
+        return new UserProfiles(value);
+    }
+
+    public override UserProfiles Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(UserProfiles value) {
+        return 8;
+    }
+
+    public override void Write(UserProfiles value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
 /// Seeds (spec §6).
 /// </summary>
 internal interface IVault {
@@ -17822,6 +20829,10 @@ internal interface IVault {
     /// </summary>
     /// <exception cref="SdkException"></exception>
     Task<string[]> LockAll();
+    /// <exception cref="SdkException"></exception>
+    Task LockKey(string @seed, ImportedKey @key);
+    /// <exception cref="SdkException"></exception>
+    Task LockKeySeparately(string @seed, ImportedKey @key, SecretBytes @keyPassphrase);
     /// <summary>
     /// The memory protection of an unlocked seed's arena.
     /// </summary>
@@ -17844,6 +20855,8 @@ internal interface IVault {
     SecretBytes SignatureFromCompact(SecretBytes @sig);
     /// <exception cref="SdkException"></exception>
     Task Unlock(string @seed, Unlock @unlock);
+    /// <exception cref="SdkException"></exception>
+    Task UnlockKey(string @seed, ImportedKey @key, Unlock @unlock);
     /// <summary>
     /// Whether a word (a secret) is on the BIP-39 list.
     /// </summary>
@@ -18266,6 +21279,42 @@ internal class Vault : IVault, IDisposable {
     );
     }
     
+    /// <exception cref="SdkException"></exception>
+    public async Task LockKey(string @seed, ImportedKey @key) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_lock_key(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeImportedKey.INSTANCE.Lower(@key));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task LockKeySeparately(string @seed, ImportedKey @key, SecretBytes @keyPassphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeImportedKey.INSTANCE.Lower(@key), FfiConverterTypeSecretBytes.INSTANCE.Lower(@keyPassphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
     /// <summary>
     /// The memory protection of an unlocked seed's arena.
     /// </summary>
@@ -18397,6 +21446,24 @@ internal class Vault : IVault, IDisposable {
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_unlock(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeUnlock.INSTANCE.Lower(@unlock));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task UnlockKey(string @seed, ImportedKey @key, Unlock @unlock) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_unlock_key(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeImportedKey.INSTANCE.Lower(@key), FfiConverterTypeUnlock.INSTANCE.Lower(@unlock));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
@@ -19203,7 +22270,7 @@ class FfiConverterTypeWallet: FfiConverter<Wallet, ulong> {
 
 
 /// <summary>
-/// `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+/// `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 /// </summary>
 internal record AcceptMembership (
     string Chain, 
@@ -19260,7 +22327,7 @@ class FfiConverterTypeAcceptMembership: FfiConverterRustBuffer<AcceptMembership>
 /// </param>
 /// <param name="Delegated">
 /// An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-/// transaction, so it cannot offer to clear it (CLI-SDK-31).
+/// transaction, so it cannot offer to clear it (CLI-SDK-0031).
 /// </param>
 internal record AccountInfo (
     string Id, 
@@ -19287,7 +22354,7 @@ internal record AccountInfo (
     bool Verified, 
     /// <summary>
     /// An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-    /// transaction, so it cannot offer to clear it (CLI-SDK-31).
+    /// transaction, so it cannot offer to clear it (CLI-SDK-0031).
     /// </summary>
     bool Delegated
 ) {
@@ -19748,7 +22815,7 @@ class FfiConverterTypeBalances: FfiConverterRustBuffer<Balances> {
 
 
 /// <summary>
-/// A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+/// A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
 /// SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
 /// (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
 /// library with `AbiMismatch`.
@@ -19756,7 +22823,7 @@ class FfiConverterTypeBalances: FfiConverterRustBuffer<Balances> {
 internal record BindingConfig (
     uint ExpectApi, 
     ulong NeedFeatures, 
-    ChainProfile[] Profiles, 
+    ChainProfile[] ChainProfiles, 
     string? RpId, 
     Limits Limits, 
     GasTable[] GasTables
@@ -19770,7 +22837,7 @@ class FfiConverterTypeBindingConfig: FfiConverterRustBuffer<BindingConfig> {
         return new BindingConfig(
             ExpectApi: FfiConverterUInt32.INSTANCE.Read(stream),
             NeedFeatures: FfiConverterUInt64.INSTANCE.Read(stream),
-            Profiles: FfiConverterSequenceTypeChainProfile.INSTANCE.Read(stream),
+            ChainProfiles: FfiConverterSequenceTypeChainProfile.INSTANCE.Read(stream),
             RpId: FfiConverterOptionalString.INSTANCE.Read(stream),
             Limits: FfiConverterTypeLimits.INSTANCE.Read(stream),
             GasTables: FfiConverterSequenceTypeGasTable.INSTANCE.Read(stream)
@@ -19781,7 +22848,7 @@ class FfiConverterTypeBindingConfig: FfiConverterRustBuffer<BindingConfig> {
         return 0
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.ExpectApi)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.NeedFeatures)
-            + FfiConverterSequenceTypeChainProfile.INSTANCE.AllocationSize(value.Profiles)
+            + FfiConverterSequenceTypeChainProfile.INSTANCE.AllocationSize(value.ChainProfiles)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.RpId)
             + FfiConverterTypeLimits.INSTANCE.AllocationSize(value.Limits)
             + FfiConverterSequenceTypeGasTable.INSTANCE.AllocationSize(value.GasTables);
@@ -19790,7 +22857,7 @@ class FfiConverterTypeBindingConfig: FfiConverterRustBuffer<BindingConfig> {
     public override void Write(BindingConfig value, BigEndianStream stream) {
             FfiConverterUInt32.INSTANCE.Write(value.ExpectApi, stream);
             FfiConverterUInt64.INSTANCE.Write(value.NeedFeatures, stream);
-            FfiConverterSequenceTypeChainProfile.INSTANCE.Write(value.Profiles, stream);
+            FfiConverterSequenceTypeChainProfile.INSTANCE.Write(value.ChainProfiles, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.RpId, stream);
             FfiConverterTypeLimits.INSTANCE.Write(value.Limits, stream);
             FfiConverterSequenceTypeGasTable.INSTANCE.Write(value.GasTables, stream);
@@ -19895,7 +22962,7 @@ class FfiConverterTypeBurn: FfiConverterRustBuffer<Burn> {
 /// The cancel of every order of one lane below `min_nonce` (`POST /v1/dex/cancel-all`).
 /// </summary>
 /// <param name="Dex">
-/// the DEX whose factory names the sell token's form; on the profile's list
+/// the DEX whose factory names the sell token's form; on the chain profile's list
 /// </param>
 /// <param name="MinNonce">
 /// `None`: the lane's floor read now plus one (every order signed at the floor)
@@ -19905,7 +22972,7 @@ internal record CancelAll (
     string Chain, 
     string SellToken, 
     /// <summary>
-    /// the DEX whose factory names the sell token's form; on the profile's list
+    /// the DEX whose factory names the sell token's form; on the chain profile's list
     /// </summary>
     string Dex, 
     string Batch, 
@@ -20095,6 +23162,40 @@ class FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrapOrder> {
 
 
 
+internal record Caps (
+    string? MaxFeePerGas, 
+    ulong? MaxGas, 
+    string? MaxCost
+) {
+}
+
+class FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
+    public static FfiConverterTypeCaps INSTANCE = new FfiConverterTypeCaps();
+
+    public override Caps Read(BigEndianStream stream) {
+        return new Caps(
+            MaxFeePerGas: FfiConverterOptionalString.INSTANCE.Read(stream),
+            MaxGas: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            MaxCost: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(Caps value) {
+        return 0
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.MaxFeePerGas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MaxGas)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.MaxCost);
+    }
+
+    public override void Write(Caps value, BigEndianStream stream) {
+            FfiConverterOptionalString.INSTANCE.Write(value.MaxFeePerGas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MaxGas, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.MaxCost, stream);
+    }
+}
+
+
+
 /// <summary>
 /// A chain as the app's release pins it (spec §4).
 /// </summary>
@@ -20105,7 +23206,9 @@ class FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrapOrder> {
 /// EVM and Hedera
 /// </param>
 /// <param name="ChainUid">
-/// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+/// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+/// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+/// the identity `family_params` names, checked at `Sdk::open`
 /// </param>
 /// <param name="Gateways">
 /// scaas-node gateways; empty: no gateway path on this chain
@@ -20133,38 +23236,38 @@ class FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrapOrder> {
 /// </param>
 /// <param name="Verifiers">
 /// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-/// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+/// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
 /// empty: no verdict on this chain (`VerdictRefused`)
 /// </param>
 /// <param name="Dexes">
-/// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-/// signed (CLI-SGN-35, `DexNotListed`)
+/// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+/// signed (CLI-SGN-0035, `DexNotListed`)
 /// </param>
 /// <param name="Wrappers">
 /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
 /// </param>
 /// <param name="FamilyParams">
-/// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-/// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-/// `Sdk::open`
+/// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+/// chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+/// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
 /// </param>
 /// <param name="L1Fee">
 /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
 /// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-/// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+/// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
 /// `Sdk::open` on another family)
 /// </param>
 /// <param name="DisabledKinds">
-/// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+/// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
 /// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
 /// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
 /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
 /// </param>
 /// <param name="PinnedReads">
-/// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-/// profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-/// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-/// `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+/// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
+/// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+/// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
+/// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
 /// </param>
 internal record ChainProfile (
     /// <summary>
@@ -20177,7 +23280,9 @@ internal record ChainProfile (
     /// </summary>
     ulong? ChainId, 
     /// <summary>
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+    /// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+    /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+    /// the identity `family_params` names, checked at `Sdk::open`
     /// </summary>
     string ChainUid, 
     EndpointConfig[] Rpc, 
@@ -20218,14 +23323,14 @@ internal record ChainProfile (
     ulong? MaxValidSecs, 
     /// <summary>
     /// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-    /// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+    /// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
     /// empty: no verdict on this chain (`VerdictRefused`)
     /// </summary>
     EndpointConfig[] Verifiers, 
     Policy VerifierPolicy, 
     /// <summary>
-    /// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-    /// signed (CLI-SGN-35, `DexNotListed`)
+    /// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+    /// signed (CLI-SGN-0035, `DexNotListed`)
     /// </summary>
     ListedDex[] Dexes, 
     /// <summary>
@@ -20233,30 +23338,30 @@ internal record ChainProfile (
     /// </summary>
     string[] Wrappers, 
     /// <summary>
-    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-    /// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-    /// `Sdk::open`
+    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+    /// chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+    /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
     /// </summary>
     FamilyParams? FamilyParams, 
     /// <summary>
     /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
     /// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-    /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+    /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
     /// `Sdk::open` on another family)
     /// </summary>
     L1Fee? L1Fee, 
     /// <summary>
-    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
     /// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
     /// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
     /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
     /// </summary>
     string[] DisabledKinds, 
     /// <summary>
-    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-    /// profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-    /// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-    /// `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
+    /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+    /// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
+    /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
     /// </summary>
     bool PinnedReads = true
 ) {
@@ -20347,6 +23452,165 @@ class FfiConverterTypeChainProfile: FfiConverterRustBuffer<ChainProfile> {
             FfiConverterOptionalTypeL1Fee.INSTANCE.Write(value.L1Fee, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.DisabledKinds, stream);
             FfiConverterBoolean.INSTANCE.Write(value.PinnedReads, stream);
+    }
+}
+
+
+
+internal record ChainSettings (
+    Endpoint[] Endpoints, 
+    bool StrictMajority, 
+    Caps Caps
+) {
+}
+
+class FfiConverterTypeChainSettings: FfiConverterRustBuffer<ChainSettings> {
+    public static FfiConverterTypeChainSettings INSTANCE = new FfiConverterTypeChainSettings();
+
+    public override ChainSettings Read(BigEndianStream stream) {
+        return new ChainSettings(
+            Endpoints: FfiConverterSequenceTypeEndpoint.INSTANCE.Read(stream),
+            StrictMajority: FfiConverterBoolean.INSTANCE.Read(stream),
+            Caps: FfiConverterTypeCaps.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ChainSettings value) {
+        return 0
+            + FfiConverterSequenceTypeEndpoint.INSTANCE.AllocationSize(value.Endpoints)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.StrictMajority)
+            + FfiConverterTypeCaps.INSTANCE.AllocationSize(value.Caps);
+    }
+
+    public override void Write(ChainSettings value, BigEndianStream stream) {
+            FfiConverterSequenceTypeEndpoint.INSTANCE.Write(value.Endpoints, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.StrictMajority, stream);
+            FfiConverterTypeCaps.INSTANCE.Write(value.Caps, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `delete`'s name typed again (spec §10), compared by `name_key`.
+/// </summary>
+internal record ConfirmDeleteProfile (
+    SecretBytes Name
+) : IDisposable {
+    public void Dispose() {
+    FFIObjectUtil.DisposeAll(
+            this.Name);
+    }
+}
+
+class FfiConverterTypeConfirmDeleteProfile: FfiConverterRustBuffer<ConfirmDeleteProfile> {
+    public static FfiConverterTypeConfirmDeleteProfile INSTANCE = new FfiConverterTypeConfirmDeleteProfile();
+
+    public override ConfirmDeleteProfile Read(BigEndianStream stream) {
+        return new ConfirmDeleteProfile(
+            Name: FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmDeleteProfile value) {
+        return 0
+            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.Name);
+    }
+
+    public override void Write(ConfirmDeleteProfile value, BigEndianStream stream) {
+            FfiConverterTypeSecretBytes.INSTANCE.Write(value.Name, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `export`'s name typed again (spec §10.1), compared by `name_key`.
+/// </summary>
+internal record ConfirmExportProfile (
+    SecretBytes Name
+) : IDisposable {
+    public void Dispose() {
+    FFIObjectUtil.DisposeAll(
+            this.Name);
+    }
+}
+
+class FfiConverterTypeConfirmExportProfile: FfiConverterRustBuffer<ConfirmExportProfile> {
+    public static FfiConverterTypeConfirmExportProfile INSTANCE = new FfiConverterTypeConfirmExportProfile();
+
+    public override ConfirmExportProfile Read(BigEndianStream stream) {
+        return new ConfirmExportProfile(
+            Name: FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmExportProfile value) {
+        return 0
+            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.Name);
+    }
+
+    public override void Write(ConfirmExportProfile value, BigEndianStream stream) {
+            FfiConverterTypeSecretBytes.INSTANCE.Write(value.Name, stream);
+    }
+}
+
+
+
+/// <summary>
+/// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+/// calldata of the import (its origin "imported"), shown to the user.
+/// </summary>
+internal record ConfirmImportedResign (
+    string Contract
+) {
+}
+
+class FfiConverterTypeConfirmImportedResign: FfiConverterRustBuffer<ConfirmImportedResign> {
+    public static FfiConverterTypeConfirmImportedResign INSTANCE = new FfiConverterTypeConfirmImportedResign();
+
+    public override ConfirmImportedResign Read(BigEndianStream stream) {
+        return new ConfirmImportedResign(
+            Contract: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmImportedResign value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Contract);
+    }
+
+    public override void Write(ConfirmImportedResign value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Contract, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+/// </summary>
+internal record ConfirmMigratedSeeds (
+    uint Seeds
+) {
+}
+
+class FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds> {
+    public static FfiConverterTypeConfirmMigratedSeeds INSTANCE = new FfiConverterTypeConfirmMigratedSeeds();
+
+    public override ConfirmMigratedSeeds Read(BigEndianStream stream) {
+        return new ConfirmMigratedSeeds(
+            Seeds: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmMigratedSeeds value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Seeds);
+    }
+
+    public override void Write(ConfirmMigratedSeeds value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Seeds, stream);
     }
 }
 
@@ -20509,6 +23773,52 @@ class FfiConverterTypeCreateSeKey: FfiConverterRustBuffer<CreateSeKey> {
 
 
 
+internal record CredentialRef (
+    string ChainProfile, 
+    EndpointList List, 
+    string Label, 
+    CredentialKind Kind, 
+    string? File, 
+    string? Env
+) {
+}
+
+class FfiConverterTypeCredentialRef: FfiConverterRustBuffer<CredentialRef> {
+    public static FfiConverterTypeCredentialRef INSTANCE = new FfiConverterTypeCredentialRef();
+
+    public override CredentialRef Read(BigEndianStream stream) {
+        return new CredentialRef(
+            ChainProfile: FfiConverterString.INSTANCE.Read(stream),
+            List: FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Kind: FfiConverterTypeCredentialKind.INSTANCE.Read(stream),
+            File: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Env: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(CredentialRef value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.ChainProfile)
+            + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(value.List)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterTypeCredentialKind.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.File)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Env);
+    }
+
+    public override void Write(CredentialRef value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.ChainProfile, stream);
+            FfiConverterTypeEndpointList.INSTANCE.Write(value.List, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterTypeCredentialKind.INSTANCE.Write(value.Kind, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.File, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Env, stream);
+    }
+}
+
+
+
 /// <summary>
 /// A position in a chain's logs: a page holds items strictly older than it.
 /// </summary>
@@ -20599,6 +23909,39 @@ class FfiConverterTypeDelegateRevoke: FfiConverterRustBuffer<DelegateRevoke> {
             FfiConverterString.INSTANCE.Write(value.Token, stream);
             FfiConverterString.INSTANCE.Write(value.Epoch, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+/// </summary>
+internal record DeletePreview (
+    uint Seeds, 
+    uint Unbacked
+) {
+}
+
+class FfiConverterTypeDeletePreview: FfiConverterRustBuffer<DeletePreview> {
+    public static FfiConverterTypeDeletePreview INSTANCE = new FfiConverterTypeDeletePreview();
+
+    public override DeletePreview Read(BigEndianStream stream) {
+        return new DeletePreview(
+            Seeds: FfiConverterUInt32.INSTANCE.Read(stream),
+            Unbacked: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(DeletePreview value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Seeds)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Unbacked);
+    }
+
+    public override void Write(DeletePreview value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Seeds, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Unbacked, stream);
     }
 }
 
@@ -20778,8 +24121,46 @@ class FfiConverterTypeDeriveFromSignature: FfiConverterRustBuffer<DeriveFromSign
 
 
 
+internal record Endpoint (
+    EndpointList List, 
+    string Label, 
+    string Url, 
+    bool First
+) {
+}
+
+class FfiConverterTypeEndpoint: FfiConverterRustBuffer<Endpoint> {
+    public static FfiConverterTypeEndpoint INSTANCE = new FfiConverterTypeEndpoint();
+
+    public override Endpoint Read(BigEndianStream stream) {
+        return new Endpoint(
+            List: FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Url: FfiConverterString.INSTANCE.Read(stream),
+            First: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(Endpoint value) {
+        return 0
+            + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(value.List)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Url)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.First);
+    }
+
+    public override void Write(Endpoint value, BigEndianStream stream) {
+            FfiConverterTypeEndpointList.INSTANCE.Write(value.List, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterString.INSTANCE.Write(value.Url, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.First, stream);
+    }
+}
+
+
+
 /// <summary>
-/// One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
 /// only and is built by the app from its own secret source.
 /// </summary>
 internal record EndpointConfig (
@@ -20955,6 +24336,10 @@ class FfiConverterTypeExecute: FfiConverterRustBuffer<Execute> {
 /// <param name="PerItem">
 /// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
 /// </param>
+/// <param name="PerItemAlso">
+/// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+/// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+/// </param>
 /// <param name="Regular">
 /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
 /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
@@ -20987,6 +24372,11 @@ internal record GasBase (
     /// </summary>
     GasPerItem? PerItem, 
     /// <summary>
+    /// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+    /// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+    /// </summary>
+    GasPerItem? PerItemAlso, 
+    /// <summary>
     /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
     /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
     /// figure is held to the cap
@@ -21009,6 +24399,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FeeExtra: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
             UaExtra: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
             PerItem: FfiConverterOptionalTypeGasPerItem.INSTANCE.Read(stream),
+            PerItemAlso: FfiConverterOptionalTypeGasPerItem.INSTANCE.Read(stream),
             Regular: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
         );
     }
@@ -21024,6 +24415,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.FeeExtra)
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.UaExtra)
             + FfiConverterOptionalTypeGasPerItem.INSTANCE.AllocationSize(value.PerItem)
+            + FfiConverterOptionalTypeGasPerItem.INSTANCE.AllocationSize(value.PerItemAlso)
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Regular);
     }
 
@@ -21037,6 +24429,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalUInt64.INSTANCE.Write(value.FeeExtra, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.UaExtra, stream);
             FfiConverterOptionalTypeGasPerItem.INSTANCE.Write(value.PerItem, stream);
+            FfiConverterOptionalTypeGasPerItem.INSTANCE.Write(value.PerItemAlso, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.Regular, stream);
     }
 }
@@ -21044,7 +24437,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
 
 
 /// <summary>
-/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
 /// keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
 /// columns. Within one table no two verify rows share signer, registry, path, depth and write.
 /// </summary>
@@ -21346,7 +24739,7 @@ class FfiConverterTypeGasTable: FfiConverterRustBuffer<GasTable> {
 /// the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
 /// </param>
 /// <param name="Line">
-/// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+/// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
 /// check on any registry (every row before the line)
 /// </param>
 internal record GasVerify (
@@ -21368,7 +24761,7 @@ internal record GasVerify (
     /// </summary>
     GasPerItem? PerItem, 
     /// <summary>
-    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
     /// check on any registry (every row before the line)
     /// </summary>
     GasLine Line
@@ -21444,6 +24837,36 @@ class FfiConverterTypeGenerate: FfiConverterRustBuffer<Generate> {
     public override void Write(Generate value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Label, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.VaultPassphrase, stream);
+    }
+}
+
+
+
+internal record HiddenMatch (
+    uint Index, 
+    ulong CreatedMs
+) {
+}
+
+class FfiConverterTypeHiddenMatch: FfiConverterRustBuffer<HiddenMatch> {
+    public static FfiConverterTypeHiddenMatch INSTANCE = new FfiConverterTypeHiddenMatch();
+
+    public override HiddenMatch Read(BigEndianStream stream) {
+        return new HiddenMatch(
+            Index: FfiConverterUInt32.INSTANCE.Read(stream),
+            CreatedMs: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(HiddenMatch value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Index)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.CreatedMs);
+    }
+
+    public override void Write(HiddenMatch value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Index, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.CreatedMs, stream);
     }
 }
 
@@ -21564,6 +24987,40 @@ class FfiConverterTypeHistoryPage: FfiConverterRustBuffer<HistoryPage> {
 
 
 /// <summary>
+/// What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+/// parameters (`None`: 64 MiB / 3).
+/// </summary>
+internal record ImportChoices (
+    uint[] Confirm, 
+    KdfParams? Kdf
+) {
+}
+
+class FfiConverterTypeImportChoices: FfiConverterRustBuffer<ImportChoices> {
+    public static FfiConverterTypeImportChoices INSTANCE = new FfiConverterTypeImportChoices();
+
+    public override ImportChoices Read(BigEndianStream stream) {
+        return new ImportChoices(
+            Confirm: FfiConverterSequenceUInt32.INSTANCE.Read(stream),
+            Kdf: FfiConverterOptionalTypeKdfParams.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ImportChoices value) {
+        return 0
+            + FfiConverterSequenceUInt32.INSTANCE.AllocationSize(value.Confirm)
+            + FfiConverterOptionalTypeKdfParams.INSTANCE.AllocationSize(value.Kdf);
+    }
+
+    public override void Write(ImportChoices value, BigEndianStream stream) {
+            FfiConverterSequenceUInt32.INSTANCE.Write(value.Confirm, stream);
+            FfiConverterOptionalTypeKdfParams.INSTANCE.Write(value.Kdf, stream);
+    }
+}
+
+
+
+/// <summary>
 /// What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
 /// `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
 /// </summary>
@@ -21608,6 +25065,10 @@ class FfiConverterTypeImportExpect: FfiConverterRustBuffer<ImportExpect> {
 /// <param name="Network">
 /// `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
 /// </param>
+/// <param name="KeyPassphrase">
+/// user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
+/// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+/// </param>
 internal record ImportKey (
     string Seed, 
     /// <summary>
@@ -21615,14 +25076,20 @@ internal record ImportKey (
     /// </summary>
     string Network, 
     SecretBytes Secret, 
-    SecretBytes VaultPassphrase
+    SecretBytes VaultPassphrase, 
+    /// <summary>
+    /// user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
+    /// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+    /// </summary>
+    SecretBytes? KeyPassphrase
 ) : IDisposable {
     public void Dispose() {
     FFIObjectUtil.DisposeAll(
             this.Seed,
             this.Network,
             this.Secret,
-            this.VaultPassphrase);
+            this.VaultPassphrase,
+            this.KeyPassphrase);
     }
 }
 
@@ -21634,7 +25101,8 @@ class FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             Seed: FfiConverterString.INSTANCE.Read(stream),
             Network: FfiConverterString.INSTANCE.Read(stream),
             Secret: FfiConverterTypeSecretBytes.INSTANCE.Read(stream),
-            VaultPassphrase: FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+            VaultPassphrase: FfiConverterTypeSecretBytes.INSTANCE.Read(stream),
+            KeyPassphrase: FfiConverterOptionalTypeSecretBytes.INSTANCE.Read(stream)
         );
     }
 
@@ -21643,7 +25111,8 @@ class FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
             + FfiConverterString.INSTANCE.AllocationSize(value.Network)
             + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.Secret)
-            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.VaultPassphrase);
+            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.VaultPassphrase)
+            + FfiConverterOptionalTypeSecretBytes.INSTANCE.AllocationSize(value.KeyPassphrase);
     }
 
     public override void Write(ImportKey value, BigEndianStream stream) {
@@ -21651,6 +25120,7 @@ class FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.INSTANCE.Write(value.Network, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.Secret, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.VaultPassphrase, stream);
+            FfiConverterOptionalTypeSecretBytes.INSTANCE.Write(value.KeyPassphrase, stream);
     }
 }
 
@@ -21727,6 +25197,36 @@ class FfiConverterTypeImportedKey: FfiConverterRustBuffer<ImportedKey> {
     public override void Write(ImportedKey value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Network, stream);
             FfiConverterUInt32.INSTANCE.Write(value.Index, stream);
+    }
+}
+
+
+
+internal record KdfParams (
+    uint MKib, 
+    uint T
+) {
+}
+
+class FfiConverterTypeKdfParams: FfiConverterRustBuffer<KdfParams> {
+    public static FfiConverterTypeKdfParams INSTANCE = new FfiConverterTypeKdfParams();
+
+    public override KdfParams Read(BigEndianStream stream) {
+        return new KdfParams(
+            MKib: FfiConverterUInt32.INSTANCE.Read(stream),
+            T: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(KdfParams value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.MKib)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.T);
+    }
+
+    public override void Write(KdfParams value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.MKib, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.T, stream);
     }
 }
 
@@ -21848,6 +25348,14 @@ class FfiConverterTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy> {
 /// <param name="MaxFeePerGas">
 /// decimal wei
 /// </param>
+/// <param name="MaxGas">
+/// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+/// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+/// </param>
+/// <param name="MaxRegularGas">
+/// the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+/// none); a value lowers it
+/// </param>
 /// <param name="MaxCost">
 /// decimal wei
 /// </param>
@@ -21859,7 +25367,7 @@ class FfiConverterTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy> {
 /// </param>
 /// <param name="MaxValidSecs">
 /// the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-/// a profile names none
+/// a chain profile names none
 /// </param>
 /// <param name="StateRetentionSecs">
 /// how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
@@ -21875,7 +25383,16 @@ internal record Limits (
     /// decimal wei
     /// </summary>
     string MaxFeePerGas, 
-    ulong MaxGas, 
+    /// <summary>
+    /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+    /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+    /// </summary>
+    ulong? MaxGas, 
+    /// <summary>
+    /// the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+    /// none); a value lowers it
+    /// </summary>
+    ulong? MaxRegularGas, 
     /// <summary>
     /// decimal wei
     /// </summary>
@@ -21891,7 +25408,7 @@ internal record Limits (
     uint MaxConcurrentHeavy, 
     /// <summary>
     /// the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-    /// a profile names none
+    /// a chain profile names none
     /// </summary>
     ulong MaxValidSecs, 
     uint EventQueue, 
@@ -21915,7 +25432,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
     public override Limits Read(BigEndianStream stream) {
         return new Limits(
             MaxFeePerGas: FfiConverterString.INSTANCE.Read(stream),
-            MaxGas: FfiConverterUInt64.INSTANCE.Read(stream),
+            MaxGas: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            MaxRegularGas: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
             MaxCost: FfiConverterString.INSTANCE.Read(stream),
             WatchPollMs: FfiConverterUInt64.INSTANCE.Read(stream),
             MaxWatch: FfiConverterUInt32.INSTANCE.Read(stream),
@@ -21930,7 +25448,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
     public override int AllocationSize(Limits value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.MaxFeePerGas)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.MaxGas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MaxGas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MaxRegularGas)
             + FfiConverterString.INSTANCE.AllocationSize(value.MaxCost)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.WatchPollMs)
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.MaxWatch)
@@ -21943,7 +25462,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     public override void Write(Limits value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.MaxFeePerGas, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.MaxGas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MaxGas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MaxRegularGas, stream);
             FfiConverterString.INSTANCE.Write(value.MaxCost, stream);
             FfiConverterUInt64.INSTANCE.Write(value.WatchPollMs, stream);
             FfiConverterUInt32.INSTANCE.Write(value.MaxWatch, stream);
@@ -21958,10 +25478,10 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
 
 /// <summary>
-/// A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+/// A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
 /// </summary>
 /// <param name="Dex">
-/// a DEX of the profile's list with its liquidity mark
+/// a DEX of the chain profile's list with its liquidity mark
 /// </param>
 /// <param name="PositionPool">
 /// `0x` + 64 hex; `None`: no position received
@@ -21982,7 +25502,7 @@ internal record LiquidityOrder (
     KeyRef Signer, 
     string Chain, 
     /// <summary>
-    /// a DEX of the profile's list with its liquidity mark
+    /// a DEX of the chain profile's list with its liquidity mark
     /// </summary>
     string Dex, 
     LiquidityToken[] Inputs, 
@@ -22136,8 +25656,8 @@ class FfiConverterTypeLiquidityToken: FfiConverterRustBuffer<LiquidityToken> {
 
 
 /// <summary>
-/// A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
-/// CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+/// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+/// CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
 /// </summary>
 /// <param name="Address">
 /// `0x` + 40 hex
@@ -22180,7 +25700,7 @@ class FfiConverterTypeListedDex: FfiConverterRustBuffer<ListedDex> {
 
 
 /// <summary>
-/// A token of a profile's reviewed list (spec §8.2).
+/// A token of a chain profile's reviewed list (spec §8.2).
 /// </summary>
 /// <param name="Address">
 /// EVM: `0x` + 40 hex; another family: its token id as text, checked by the family's form (spec §8.7; a NEAR account)
@@ -22278,6 +25798,40 @@ class FfiConverterTypeMemoryProtection: FfiConverterRustBuffer<MemoryProtection>
 
 
 /// <summary>
+/// The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+/// public fields: their count and labels, shown to the user before sealing.
+/// </summary>
+internal record MigratedSeeds (
+    uint Seeds, 
+    string[] Labels
+) {
+}
+
+class FfiConverterTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds> {
+    public static FfiConverterTypeMigratedSeeds INSTANCE = new FfiConverterTypeMigratedSeeds();
+
+    public override MigratedSeeds Read(BigEndianStream stream) {
+        return new MigratedSeeds(
+            Seeds: FfiConverterUInt32.INSTANCE.Read(stream),
+            Labels: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(MigratedSeeds value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Seeds)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Labels);
+    }
+
+    public override void Write(MigratedSeeds value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Seeds, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Labels, stream);
+    }
+}
+
+
+
+/// <summary>
 /// A slot of an inner `msig`: its index there and its key.
 /// </summary>
 internal record MsigLeafValue (
@@ -22311,7 +25865,7 @@ class FfiConverterTypeMsigLeafValue: FfiConverterRustBuffer<MsigLeafValue> {
 
 
 /// <summary>
-/// One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+/// One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
 /// </summary>
 internal record MsigMemberArgs (
     ushort Kind, 
@@ -22349,7 +25903,7 @@ class FfiConverterTypeMsigMemberArgs: FfiConverterRustBuffer<MsigMemberArgs> {
 
 /// <summary>
 /// `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
-/// minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+/// minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
 /// </summary>
 internal record MsigRegister (
     string Chain, 
@@ -22393,7 +25947,7 @@ class FfiConverterTypeMsigRegister: FfiConverterRustBuffer<MsigRegister> {
 /// One slot of an `msig` as the registry holds it now.
 /// </summary>
 /// <param name="Accepted">
-/// accepted (CTR-UA-37; never cleared, whether enabled or not)
+/// accepted (CTR-UA-0037; never cleared, whether enabled or not)
 /// </param>
 /// <param name="SigHash">
 /// `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
@@ -22404,7 +25958,7 @@ internal record MsigSlotState (
     ushort Weight, 
     bool Enabled, 
     /// <summary>
-    /// accepted (CTR-UA-37; never cleared, whether enabled or not)
+    /// accepted (CTR-UA-0037; never cleared, whether enabled or not)
     /// </summary>
     bool Accepted, 
     /// <summary>
@@ -22451,7 +26005,7 @@ class FfiConverterTypeMsigSlotState: FfiConverterRustBuffer<MsigSlotState> {
 
 
 /// <summary>
-/// An `msig` on the profile's registry (`msig_state`).
+/// An `msig` on the chain profile's registry (`msig_state`).
 /// </summary>
 /// <param name="First">
 /// the structure the id derives from (`registrationOf`)
@@ -22469,7 +26023,7 @@ class FfiConverterTypeMsigSlotState: FfiConverterRustBuffer<MsigSlotState> {
 /// the weight of the slots enabled and accepted
 /// </param>
 /// <param name="Active">
-/// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+/// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
 /// </param>
 internal record MsigState (
     string Ua, 
@@ -22494,7 +26048,7 @@ internal record MsigState (
     /// </summary>
     uint ActiveWeight, 
     /// <summary>
-    /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+    /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
     /// </summary>
     bool Active
 ) {
@@ -22687,14 +26241,14 @@ class FfiConverterTypeNativeAddress: FfiConverterRustBuffer<NativeAddress> {
 /// One chain's native cost cap (`Limits::max_native_cost`).
 /// </summary>
 /// <param name="Chain">
-/// the profile's key
+/// the chain profile's key
 /// </param>
 /// <param name="Max">
 /// decimal, the chain's smallest unit (stroops on Soroban)
 /// </param>
 internal record NativeCap (
     /// <summary>
-    /// the profile's key
+    /// the chain profile's key
     /// </summary>
     string Chain, 
     /// <summary>
@@ -23212,7 +26766,7 @@ class FfiConverterTypePay: FfiConverterRustBuffer<Pay> {
 
 
 /// <summary>
-/// A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+/// A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
 /// </summary>
 /// <param name="Salt">
 /// `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
@@ -23399,7 +26953,7 @@ class FfiConverterTypePayWithTax: FfiConverterRustBuffer<PayWithTax> {
 
 
 /// <summary>
-/// `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+/// `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
 /// </summary>
 internal record PayeeFee (
     KeyRef Signer, 
@@ -23945,7 +27499,7 @@ class FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
 
 /// <summary>
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 /// `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 /// </summary>
 internal record PqzTransferMulti (
@@ -24245,6 +27799,153 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
 
 
 /// <summary>
+/// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+/// profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+/// `BindingConfig`).
+/// </summary>
+internal record ProfileSdkConfig (
+    ChainProfile[] ChainProfiles, 
+    string? RpId, 
+    GasTable[] GasTables, 
+    Limits? Limits
+) {
+}
+
+class FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer<ProfileSdkConfig> {
+    public static FfiConverterTypeProfileSdkConfig INSTANCE = new FfiConverterTypeProfileSdkConfig();
+
+    public override ProfileSdkConfig Read(BigEndianStream stream) {
+        return new ProfileSdkConfig(
+            ChainProfiles: FfiConverterSequenceTypeChainProfile.INSTANCE.Read(stream),
+            RpId: FfiConverterOptionalString.INSTANCE.Read(stream),
+            GasTables: FfiConverterSequenceTypeGasTable.INSTANCE.Read(stream),
+            Limits: FfiConverterOptionalTypeLimits.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ProfileSdkConfig value) {
+        return 0
+            + FfiConverterSequenceTypeChainProfile.INSTANCE.AllocationSize(value.ChainProfiles)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.RpId)
+            + FfiConverterSequenceTypeGasTable.INSTANCE.AllocationSize(value.GasTables)
+            + FfiConverterOptionalTypeLimits.INSTANCE.AllocationSize(value.Limits);
+    }
+
+    public override void Write(ProfileSdkConfig value, BigEndianStream stream) {
+            FfiConverterSequenceTypeChainProfile.INSTANCE.Write(value.ChainProfiles, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.RpId, stream);
+            FfiConverterSequenceTypeGasTable.INSTANCE.Write(value.GasTables, stream);
+            FfiConverterOptionalTypeLimits.INSTANCE.Write(value.Limits, stream);
+    }
+}
+
+
+
+internal record ProfileSettings (
+    ulong Rev, 
+    ChainSettingsMap Chains, 
+    Caps Caps, 
+    string? DefaultChain, 
+    ulong? IdleLockS, 
+    bool Clipboard, 
+    CredentialRef[] Credentials
+) {
+}
+
+class FfiConverterTypeProfileSettings: FfiConverterRustBuffer<ProfileSettings> {
+    public static FfiConverterTypeProfileSettings INSTANCE = new FfiConverterTypeProfileSettings();
+
+    public override ProfileSettings Read(BigEndianStream stream) {
+        return new ProfileSettings(
+            Rev: FfiConverterUInt64.INSTANCE.Read(stream),
+            Chains: FfiConverterTypeChainSettingsMap.INSTANCE.Read(stream),
+            Caps: FfiConverterTypeCaps.INSTANCE.Read(stream),
+            DefaultChain: FfiConverterOptionalString.INSTANCE.Read(stream),
+            IdleLockS: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            Clipboard: FfiConverterBoolean.INSTANCE.Read(stream),
+            Credentials: FfiConverterSequenceTypeCredentialRef.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ProfileSettings value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Rev)
+            + FfiConverterTypeChainSettingsMap.INSTANCE.AllocationSize(value.Chains)
+            + FfiConverterTypeCaps.INSTANCE.AllocationSize(value.Caps)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.DefaultChain)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.IdleLockS)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Clipboard)
+            + FfiConverterSequenceTypeCredentialRef.INSTANCE.AllocationSize(value.Credentials);
+    }
+
+    public override void Write(ProfileSettings value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Rev, stream);
+            FfiConverterTypeChainSettingsMap.INSTANCE.Write(value.Chains, stream);
+            FfiConverterTypeCaps.INSTANCE.Write(value.Caps, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.DefaultChain, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.IdleLockS, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Clipboard, stream);
+            FfiConverterSequenceTypeCredentialRef.INSTANCE.Write(value.Credentials, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+/// (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+/// </summary>
+/// <param name="KdfMaxKib">
+/// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+/// and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+/// </param>
+internal record ProfilesConfig (
+    uint ExpectApi, 
+    ulong NeedFeatures, 
+    string Root, 
+    Limits Limits, 
+    /// <summary>
+    /// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+    /// and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+    /// </summary>
+    uint KdfMaxKib
+) {
+}
+
+class FfiConverterTypeProfilesConfig: FfiConverterRustBuffer<ProfilesConfig> {
+    public static FfiConverterTypeProfilesConfig INSTANCE = new FfiConverterTypeProfilesConfig();
+
+    public override ProfilesConfig Read(BigEndianStream stream) {
+        return new ProfilesConfig(
+            ExpectApi: FfiConverterUInt32.INSTANCE.Read(stream),
+            NeedFeatures: FfiConverterUInt64.INSTANCE.Read(stream),
+            Root: FfiConverterString.INSTANCE.Read(stream),
+            Limits: FfiConverterTypeLimits.INSTANCE.Read(stream),
+            KdfMaxKib: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ProfilesConfig value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.ExpectApi)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.NeedFeatures)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Root)
+            + FfiConverterTypeLimits.INSTANCE.AllocationSize(value.Limits)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.KdfMaxKib);
+    }
+
+    public override void Write(ProfilesConfig value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.ExpectApi, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.NeedFeatures, stream);
+            FfiConverterString.INSTANCE.Write(value.Root, stream);
+            FfiConverterTypeLimits.INSTANCE.Write(value.Limits, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.KdfMaxKib, stream);
+    }
+}
+
+
+
+/// <summary>
 /// `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
 /// native `evm` key).
 /// </summary>
@@ -24421,8 +28122,9 @@ class FfiConverterTypeRegistrationBlob: FfiConverterRustBuffer<RegistrationBlob>
 
 /// <summary>
 /// A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
-/// (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
-/// the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+/// (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+/// of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+/// step's gas and the total.
 /// </summary>
 /// <param name="Transactions">
 /// 1 or 2
@@ -24546,7 +28248,7 @@ class FfiConverterTypeRegistrationState: FfiConverterRustBuffer<RegistrationStat
 
 
 /// <summary>
-/// `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+/// `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
 /// gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
 /// </summary>
 /// <param name="Call">
@@ -24690,7 +28392,7 @@ class FfiConverterTypeRescueVault: FfiConverterRustBuffer<RescueVault> {
 
 
 /// <summary>
-/// `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+/// `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
 /// usual 20) past the last registered index.
 /// </summary>
 internal record Restore (
@@ -24771,6 +28473,40 @@ class FfiConverterTypeReviewField: FfiConverterRustBuffer<ReviewField> {
             FfiConverterString.INSTANCE.Write(value.Value, stream);
             FfiConverterString.INSTANCE.Write(value.Display, stream);
             FfiConverterTypeSource.INSTANCE.Write(value.Source, stream);
+    }
+}
+
+
+
+internal record ReviewItem (
+    uint Id, 
+    bool Kept, 
+    Setting Setting
+) {
+}
+
+class FfiConverterTypeReviewItem: FfiConverterRustBuffer<ReviewItem> {
+    public static FfiConverterTypeReviewItem INSTANCE = new FfiConverterTypeReviewItem();
+
+    public override ReviewItem Read(BigEndianStream stream) {
+        return new ReviewItem(
+            Id: FfiConverterUInt32.INSTANCE.Read(stream),
+            Kept: FfiConverterBoolean.INSTANCE.Read(stream),
+            Setting: FfiConverterTypeSetting.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ReviewItem value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Id)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Kept)
+            + FfiConverterTypeSetting.INSTANCE.AllocationSize(value.Setting);
+    }
+
+    public override void Write(ReviewItem value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Id, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Kept, stream);
+            FfiConverterTypeSetting.INSTANCE.Write(value.Setting, stream);
     }
 }
 
@@ -25115,7 +28851,7 @@ class FfiConverterTypeSetPayee: FfiConverterRustBuffer<SetPayee> {
 /// 1
 /// </param>
 /// <param name="ChainUid">
-/// the profile's `chain_uid` (`0x` + 64 hex)
+/// the chain profile's `chain_uid` (`0x` + 64 hex)
 /// </param>
 /// <param name="Family">
 /// `evm`, `soroban`
@@ -25156,7 +28892,7 @@ internal record SignedOpBlob (
     /// </summary>
     uint V, 
     /// <summary>
-    /// the profile's `chain_uid` (`0x` + 64 hex)
+    /// the chain profile's `chain_uid` (`0x` + 64 hex)
     /// </summary>
     string ChainUid, 
     /// <summary>
@@ -25396,7 +29132,8 @@ class FfiConverterTypeSmartOp: FfiConverterRustBuffer<SmartOp> {
 /// landed)
 /// </param>
 /// <param name="RegularGas">
-/// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+/// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+/// the estimate, whole, where the table has no row
 /// </param>
 internal record StepGas (
     /// <summary>
@@ -25410,7 +29147,8 @@ internal record StepGas (
     /// </summary>
     ulong? Gas, 
     /// <summary>
-    /// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+    /// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+    /// the estimate, whole, where the table has no row
     /// </summary>
     ulong? RegularGas
 ) {
@@ -25572,9 +29310,10 @@ class FfiConverterTypeSubjectKeyArgs: FfiConverterRustBuffer<SubjectKeyArgs> {
 /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
 /// </param>
 /// <param name="RegularGas">
-/// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-/// held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-/// known (a native send's estimate, an app's figure); 0 on the gateway path
+/// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
+/// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+/// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+/// as the base; 0 on the gateway path
 /// </param>
 /// <param name="Gas">
 /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -25588,7 +29327,7 @@ class FfiConverterTypeSubjectKeyArgs: FfiConverterRustBuffer<SubjectKeyArgs> {
 /// the operation's own fee to its relayer, as signed
 /// </param>
 /// <param name="Gateways">
-/// the gateways the body goes to, by index in the profile's list
+/// the gateways the body goes to, by index in the chain profile's list
 /// </param>
 /// <param name="TxNonce">
 /// the payer's transaction nonce
@@ -25610,9 +29349,10 @@ internal record SubmitQuote (
     /// </summary>
     ulong GasLimit, 
     /// <summary>
-    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-    /// held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-    /// known (a native send's estimate, an app's figure); 0 on the gateway path
+    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
+    /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+    /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+    /// as the base; 0 on the gateway path
     /// </summary>
     ulong RegularGas, 
     /// <summary>
@@ -25633,7 +29373,7 @@ internal record SubmitQuote (
     /// </summary>
     string FeeToRelayer, 
     /// <summary>
-    /// the gateways the body goes to, by index in the profile's list
+    /// the gateways the body goes to, by index in the chain profile's list
     /// </summary>
     uint[] Gateways, 
     /// <summary>
@@ -25770,7 +29510,7 @@ class FfiConverterTypeTokenBalance: FfiConverterRustBuffer<TokenBalance> {
 /// `0x` + 40 hex, lower case
 /// </param>
 /// <param name="Listed">
-/// on the profile's reviewed list
+/// on the chain profile's reviewed list
 /// </param>
 /// <param name="Display">
 /// what a screen shows: the symbol, with `[unlisted]` before an unlisted one's
@@ -25784,7 +29524,7 @@ internal record TokenInfo (
     string Symbol, 
     byte Decimals, 
     /// <summary>
-    /// on the profile's reviewed list
+    /// on the chain profile's reviewed list
     /// </summary>
     bool Listed, 
     /// <summary>
@@ -25831,11 +29571,11 @@ class FfiConverterTypeTokenInfo: FfiConverterRustBuffer<TokenInfo> {
 
 
 /// <summary>
-/// A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+/// A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
 /// `receive_token`, each settlement at least `min_fill` unless it closes the order.
 /// </summary>
 /// <param name="Dex">
-/// a DEX of the profile's list (CLI-SGN-35)
+/// a DEX of the chain profile's list (CLI-SGN-0035)
 /// </param>
 /// <param name="Fee">
 /// the DEX fee rate the order accepts on what it receives, in millionths (at most 10,000)
@@ -25860,7 +29600,7 @@ internal record TradeOrder (
     string Chain, 
     string SellToken, 
     /// <summary>
-    /// a DEX of the profile's list (CLI-SGN-35)
+    /// a DEX of the chain profile's list (CLI-SGN-0035)
     /// </summary>
     string Dex, 
     string ReceiveToken, 
@@ -26026,14 +29766,14 @@ class FfiConverterTypeTransfer: FfiConverterRustBuffer<Transfer> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAAcceptAdmin
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaAcceptAdmin (
     KeyRef Signer, 
@@ -26044,7 +29784,7 @@ internal record UaAcceptAdmin (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26088,14 +29828,14 @@ class FfiConverterTypeUaAcceptAdmin: FfiConverterRustBuffer<UaAcceptAdmin> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAApproveDexRelease
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaApproveDexRelease (
     KeyRef Signer, 
@@ -26113,7 +29853,7 @@ internal record UaApproveDexRelease (
     string AdminGeneration, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26178,14 +29918,14 @@ class FfiConverterTypeUaApproveDexRelease: FfiConverterRustBuffer<UaApproveDexRe
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAApproveRelease
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaApproveRelease (
     KeyRef Signer, 
@@ -26207,7 +29947,7 @@ internal record UaApproveRelease (
     string AdminGeneration, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26284,14 +30024,14 @@ class FfiConverterTypeUaApproveRelease: FfiConverterRustBuffer<UaApproveRelease>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAApproveTokenRelease
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaApproveTokenRelease (
     KeyRef Signer, 
@@ -26310,7 +30050,7 @@ internal record UaApproveTokenRelease (
     string AdminGeneration, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26378,14 +30118,14 @@ class FfiConverterTypeUaApproveTokenRelease: FfiConverterRustBuffer<UaApproveTok
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UACancelGrant
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelGrant (
     KeyRef Signer, 
@@ -26398,7 +30138,7 @@ internal record UaCancelGrant (
     string Bit, 
     string Account, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26448,14 +30188,14 @@ class FfiConverterTypeUaCancelGrant: FfiConverterRustBuffer<UaCancelGrant> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UACancelNonce
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelNonce (
     KeyRef Signer, 
@@ -26466,7 +30206,7 @@ internal record UaCancelNonce (
     string Batch, 
     string Lane, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26510,14 +30250,14 @@ class FfiConverterTypeUaCancelNonce: FfiConverterRustBuffer<UaCancelNonce> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UACancelNonceFor
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelNonceFor (
     KeyRef Signer, 
@@ -26529,7 +30269,7 @@ internal record UaCancelNonceFor (
     string Target, 
     string Lane, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26576,14 +30316,14 @@ class FfiConverterTypeUaCancelNonceFor: FfiConverterRustBuffer<UaCancelNonceFor>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UACancelRate
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelRate (
     KeyRef Signer, 
@@ -26594,7 +30334,7 @@ internal record UaCancelRate (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26638,14 +30378,14 @@ class FfiConverterTypeUaCancelRate: FfiConverterRustBuffer<UaCancelRate> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UACreateDex
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCreateDex (
     KeyRef Signer, 
@@ -26659,7 +30399,7 @@ internal record UaCreateDex (
     string Salt, 
     string Config, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26712,14 +30452,14 @@ class FfiConverterTypeUaCreateDex: FfiConverterRustBuffer<UaCreateDex> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UACreateInstance
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCreateInstance (
     KeyRef Signer, 
@@ -26735,7 +30475,7 @@ internal record UaCreateInstance (
     string Salt, 
     string InitCall, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26794,14 +30534,14 @@ class FfiConverterTypeUaCreateInstance: FfiConverterRustBuffer<UaCreateInstance>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UACreateToken
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCreateToken (
     KeyRef Signer, 
@@ -26816,7 +30556,7 @@ internal record UaCreateToken (
     string Salt, 
     string Config, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26872,14 +30612,14 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UADeprecateDex
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDeprecateDex (
     KeyRef Signer, 
@@ -26892,7 +30632,7 @@ internal record UaDeprecateDex (
     string Version, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26942,14 +30682,14 @@ class FfiConverterTypeUaDeprecateDex: FfiConverterRustBuffer<UaDeprecateDex> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UADeprecateRelease
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDeprecateRelease (
     KeyRef Signer, 
@@ -26964,7 +30704,7 @@ internal record UaDeprecateRelease (
     string Version, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27020,14 +30760,14 @@ class FfiConverterTypeUaDeprecateRelease: FfiConverterRustBuffer<UaDeprecateRele
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UADeprecateToken
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDeprecateToken (
     KeyRef Signer, 
@@ -27041,7 +30781,7 @@ internal record UaDeprecateToken (
     string Version, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27094,14 +30834,14 @@ class FfiConverterTypeUaDeprecateToken: FfiConverterRustBuffer<UaDeprecateToken>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UADisableFeature
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDisableFeature (
     KeyRef Signer, 
@@ -27113,7 +30853,7 @@ internal record UaDisableFeature (
     string Target, 
     string Bit, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27160,14 +30900,14 @@ class FfiConverterTypeUaDisableFeature: FfiConverterRustBuffer<UaDisableFeature>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UADisableWrap
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDisableWrap (
     KeyRef Signer, 
@@ -27180,7 +30920,7 @@ internal record UaDisableWrap (
     string Leg, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27230,14 +30970,14 @@ class FfiConverterTypeUaDisableWrap: FfiConverterRustBuffer<UaDisableWrap> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAEnableFeature
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaEnableFeature (
     KeyRef Signer, 
@@ -27249,7 +30989,7 @@ internal record UaEnableFeature (
     string Target, 
     string Bit, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27296,14 +31036,14 @@ class FfiConverterTypeUaEnableFeature: FfiConverterRustBuffer<UaEnableFeature> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAExecuteRate
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaExecuteRate (
     KeyRef Signer, 
@@ -27314,7 +31054,7 @@ internal record UaExecuteRate (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27358,14 +31098,14 @@ class FfiConverterTypeUaExecuteRate: FfiConverterRustBuffer<UaExecuteRate> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAForceTransfer
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaForceTransfer (
     KeyRef Signer, 
@@ -27378,7 +31118,7 @@ internal record UaForceTransfer (
     string RecordId, 
     string Amount, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27428,14 +31168,14 @@ class FfiConverterTypeUaForceTransfer: FfiConverterRustBuffer<UaForceTransfer> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAFreeze
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaFreeze (
     KeyRef Signer, 
@@ -27449,7 +31189,7 @@ internal record UaFreeze (
     string RefId, 
     string RecordId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27502,14 +31242,14 @@ class FfiConverterTypeUaFreeze: FfiConverterRustBuffer<UaFreeze> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAGrantRole
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaGrantRole (
     KeyRef Signer, 
@@ -27522,7 +31262,7 @@ internal record UaGrantRole (
     string Bit, 
     string Account, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27621,14 +31361,14 @@ class FfiConverterTypeUaLine: FfiConverterRustBuffer<UaLine> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAMint
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaMint (
     KeyRef Signer, 
@@ -27641,7 +31381,7 @@ internal record UaMint (
     string To, 
     string Amount, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27691,14 +31431,14 @@ class FfiConverterTypeUaMint: FfiConverterRustBuffer<UaMint> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAMintToUA
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaMintToUa (
     KeyRef Signer, 
@@ -27711,7 +31451,7 @@ internal record UaMintToUa (
     string To, 
     string Amount, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27761,14 +31501,14 @@ class FfiConverterTypeUaMintToUA: FfiConverterRustBuffer<UaMintToUa> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAOperatorTransfer
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaOperatorTransfer (
     KeyRef Signer, 
@@ -27783,7 +31523,7 @@ internal record UaOperatorTransfer (
     string Amount, 
     string RefId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27839,14 +31579,14 @@ class FfiConverterTypeUaOperatorTransfer: FfiConverterRustBuffer<UaOperatorTrans
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAPause
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPause (
     KeyRef Signer, 
@@ -27859,7 +31599,7 @@ internal record UaPause (
     string RefId, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27909,14 +31649,14 @@ class FfiConverterTypeUaPause: FfiConverterRustBuffer<UaPause> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAPqzCancelVerifier
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPqzCancelVerifier (
     KeyRef Signer, 
@@ -27927,7 +31667,7 @@ internal record UaPqzCancelVerifier (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27971,14 +31711,14 @@ class FfiConverterTypeUaPqzCancelVerifier: FfiConverterRustBuffer<UaPqzCancelVer
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAPqzRevokeVerifier
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPqzRevokeVerifier (
     KeyRef Signer, 
@@ -27989,7 +31729,7 @@ internal record UaPqzRevokeVerifier (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28033,14 +31773,14 @@ class FfiConverterTypeUaPqzRevokeVerifier: FfiConverterRustBuffer<UaPqzRevokeVer
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAPqzSetVerifier
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPqzSetVerifier (
     KeyRef Signer, 
@@ -28052,7 +31792,7 @@ internal record UaPqzSetVerifier (
     string Target, 
     string Next, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28099,14 +31839,14 @@ class FfiConverterTypeUaPqzSetVerifier: FfiConverterRustBuffer<UaPqzSetVerifier>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAProposeRate
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaProposeRate (
     KeyRef Signer, 
@@ -28120,7 +31860,7 @@ internal record UaProposeRate (
     string Num, 
     string Den, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28173,14 +31913,14 @@ class FfiConverterTypeUaProposeRate: FfiConverterRustBuffer<UaProposeRate> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAPublishClassEnv
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPublishClassEnv (
     KeyRef Signer, 
@@ -28195,7 +31935,7 @@ internal record UaPublishClassEnv (
     string EnvVersion, 
     string Env, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28251,14 +31991,14 @@ class FfiConverterTypeUaPublishClassEnv: FfiConverterRustBuffer<UaPublishClassEn
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAPublishDexEnv
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPublishDexEnv (
     KeyRef Signer, 
@@ -28271,7 +32011,7 @@ internal record UaPublishDexEnv (
     string EnvVersion, 
     string Env, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28321,14 +32061,14 @@ class FfiConverterTypeUaPublishDexEnv: FfiConverterRustBuffer<UaPublishDexEnv> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAPublishTokenEnv
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPublishTokenEnv (
     KeyRef Signer, 
@@ -28342,7 +32082,7 @@ internal record UaPublishTokenEnv (
     string EnvVersion, 
     string Env, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28395,14 +32135,14 @@ class FfiConverterTypeUaPublishTokenEnv: FfiConverterRustBuffer<UaPublishTokenEn
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UARecordOrder
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRecordOrder (
     KeyRef Signer, 
@@ -28419,7 +32159,7 @@ internal record UaRecordOrder (
     string MaxAmount, 
     string FreezeUntil, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28481,14 +32221,14 @@ class FfiConverterTypeUaRecordOrder: FfiConverterRustBuffer<UaRecordOrder> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UARenounceAdmin
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRenounceAdmin (
     KeyRef Signer, 
@@ -28499,7 +32239,7 @@ internal record UaRenounceAdmin (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28543,14 +32283,14 @@ class FfiConverterTypeUaRenounceAdmin: FfiConverterRustBuffer<UaRenounceAdmin> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UARenounceRole
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRenounceRole (
     KeyRef Signer, 
@@ -28562,7 +32302,7 @@ internal record UaRenounceRole (
     string Target, 
     string Bit, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28609,14 +32349,14 @@ class FfiConverterTypeUaRenounceRole: FfiConverterRustBuffer<UaRenounceRole> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UARevokeApproval
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRevokeApproval (
     KeyRef Signer, 
@@ -28628,7 +32368,7 @@ internal record UaRevokeApproval (
     string Target, 
     string Key, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28675,14 +32415,14 @@ class FfiConverterTypeUaRevokeApproval: FfiConverterRustBuffer<UaRevokeApproval>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UARevokeOrder
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRevokeOrder (
     KeyRef Signer, 
@@ -28695,7 +32435,7 @@ internal record UaRevokeOrder (
     string RecordId, 
     string ReasonRef, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28745,14 +32485,14 @@ class FfiConverterTypeUaRevokeOrder: FfiConverterRustBuffer<UaRevokeOrder> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UARevokeRole
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRevokeRole (
     KeyRef Signer, 
@@ -28765,7 +32505,7 @@ internal record UaRevokeRole (
     string Bit, 
     string Account, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28815,14 +32555,14 @@ class FfiConverterTypeUaRevokeRole: FfiConverterRustBuffer<UaRevokeRole> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetAllowed
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetAllowed (
     KeyRef Signer, 
@@ -28835,7 +32575,7 @@ internal record UaSetAllowed (
     string[] Accounts, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28885,14 +32625,14 @@ class FfiConverterTypeUaSetAllowed: FfiConverterRustBuffer<UaSetAllowed> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetAuditorKey
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetAuditorKey (
     KeyRef Signer, 
@@ -28906,7 +32646,7 @@ internal record UaSetAuditorKey (
     string Epoch, 
     string Pop, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28959,14 +32699,14 @@ class FfiConverterTypeUaSetAuditorKey: FfiConverterRustBuffer<UaSetAuditorKey> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetAuditorUA
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetAuditorUa (
     KeyRef Signer, 
@@ -28980,7 +32720,7 @@ internal record UaSetAuditorUa (
     string Epoch, 
     string Consent, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29033,14 +32773,14 @@ class FfiConverterTypeUaSetAuditorUA: FfiConverterRustBuffer<UaSetAuditorUa> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetChainEntries
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetChainEntries (
     KeyRef Signer, 
@@ -29052,7 +32792,7 @@ internal record UaSetChainEntries (
     string Target, 
     string Entries, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29099,14 +32839,14 @@ class FfiConverterTypeUaSetChainEntries: FfiConverterRustBuffer<UaSetChainEntrie
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetClassKindEnabled
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetClassKindEnabled (
     KeyRef Signer, 
@@ -29120,7 +32860,7 @@ internal record UaSetClassKindEnabled (
     string Kind, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29173,14 +32913,14 @@ class FfiConverterTypeUaSetClassKindEnabled: FfiConverterRustBuffer<UaSetClassKi
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetCompliance
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetCompliance (
     KeyRef Signer, 
@@ -29194,7 +32934,7 @@ internal record UaSetCompliance (
     string[] Flags, 
     string[] Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29247,14 +32987,14 @@ class FfiConverterTypeUaSetCompliance: FfiConverterRustBuffer<UaSetCompliance> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetDenied
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetDenied (
     KeyRef Signer, 
@@ -29267,7 +33007,7 @@ internal record UaSetDenied (
     string[] Accounts, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29317,14 +33057,14 @@ class FfiConverterTypeUaSetDenied: FfiConverterRustBuffer<UaSetDenied> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetExchangeTarget
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetExchangeTarget (
     KeyRef Signer, 
@@ -29337,7 +33077,7 @@ internal record UaSetExchangeTarget (
     string ExchangeTarget, 
     bool Listed, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29387,14 +33127,14 @@ class FfiConverterTypeUaSetExchangeTarget: FfiConverterRustBuffer<UaSetExchangeT
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetFeeSplit
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetFeeSplit (
     KeyRef Signer, 
@@ -29407,7 +33147,7 @@ internal record UaSetFeeSplit (
     string RelayerSharePpm, 
     string Treasury, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29457,14 +33197,14 @@ class FfiConverterTypeUaSetFeeSplit: FfiConverterRustBuffer<UaSetFeeSplit> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetGrant
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetGrant (
     KeyRef Signer, 
@@ -29478,7 +33218,7 @@ internal record UaSetGrant (
     string Holder, 
     string Terms, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29531,14 +33271,14 @@ class FfiConverterTypeUaSetGrant: FfiConverterRustBuffer<UaSetGrant> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetKycProvider
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetKycProvider (
     KeyRef Signer, 
@@ -29551,7 +33291,7 @@ internal record UaSetKycProvider (
     string Provider, 
     bool Enabled, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29601,14 +33341,14 @@ class FfiConverterTypeUaSetKycProvider: FfiConverterRustBuffer<UaSetKycProvider>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetListedOnly
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetListedOnly (
     KeyRef Signer, 
@@ -29620,7 +33360,7 @@ internal record UaSetListedOnly (
     string Target, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29667,14 +33407,14 @@ class FfiConverterTypeUaSetListedOnly: FfiConverterRustBuffer<UaSetListedOnly> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetMarket
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetMarket (
     KeyRef Signer, 
@@ -29688,7 +33428,7 @@ internal record UaSetMarket (
     string Quote, 
     bool Listed, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29741,14 +33481,14 @@ class FfiConverterTypeUaSetMarket: FfiConverterRustBuffer<UaSetMarket> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetMaxSupply
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetMaxSupply (
     KeyRef Signer, 
@@ -29760,7 +33500,7 @@ internal record UaSetMaxSupply (
     string Target, 
     string MaxSupply, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29807,14 +33547,14 @@ class FfiConverterTypeUaSetMaxSupply: FfiConverterRustBuffer<UaSetMaxSupply> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetMaxWrapSupply
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetMaxWrapSupply (
     KeyRef Signer, 
@@ -29826,7 +33566,7 @@ internal record UaSetMaxWrapSupply (
     string Target, 
     string MaxWrapSupply, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29873,14 +33613,14 @@ class FfiConverterTypeUaSetMaxWrapSupply: FfiConverterRustBuffer<UaSetMaxWrapSup
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetProofStore
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetProofStore (
     KeyRef Signer, 
@@ -29892,7 +33632,7 @@ internal record UaSetProofStore (
     string Target, 
     string Next, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29939,14 +33679,14 @@ class FfiConverterTypeUaSetProofStore: FfiConverterRustBuffer<UaSetProofStore> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetTaxRate
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetTaxRate (
     KeyRef Signer, 
@@ -29958,7 +33698,7 @@ internal record UaSetTaxRate (
     string Target, 
     string RatePpm, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30005,14 +33745,14 @@ class FfiConverterTypeUaSetTaxRate: FfiConverterRustBuffer<UaSetTaxRate> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetTaxRecipient
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetTaxRecipient (
     KeyRef Signer, 
@@ -30024,7 +33764,7 @@ internal record UaSetTaxRecipient (
     string Target, 
     string TaxRecipient, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30071,14 +33811,14 @@ class FfiConverterTypeUaSetTaxRecipient: FfiConverterRustBuffer<UaSetTaxRecipien
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetTokenKindEnabled
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetTokenKindEnabled (
     KeyRef Signer, 
@@ -30091,7 +33831,7 @@ internal record UaSetTokenKindEnabled (
     string Kind, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30141,14 +33881,14 @@ class FfiConverterTypeUaSetTokenKindEnabled: FfiConverterRustBuffer<UaSetTokenKi
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetVerifierFee
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetVerifierFee (
     KeyRef Signer, 
@@ -30160,7 +33900,7 @@ internal record UaSetVerifierFee (
     string Target, 
     string Next, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30207,14 +33947,14 @@ class FfiConverterTypeUaSetVerifierFee: FfiConverterRustBuffer<UaSetVerifierFee>
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetWrapLimits
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetWrapLimits (
     KeyRef Signer, 
@@ -30229,7 +33969,7 @@ internal record UaSetWrapLimits (
     bool WrapList, 
     bool UnwrapList, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30285,14 +34025,14 @@ class FfiConverterTypeUaSetWrapLimits: FfiConverterRustBuffer<UaSetWrapLimits> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UASetWrapMember
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetWrapMember (
     KeyRef Signer, 
@@ -30306,7 +34046,7 @@ internal record UaSetWrapMember (
     bool CanWrap, 
     bool CanUnwrap, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30359,14 +34099,14 @@ class FfiConverterTypeUaSetWrapMember: FfiConverterRustBuffer<UaSetWrapMember> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UATransferAdmin
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaTransferAdmin (
     KeyRef Signer, 
@@ -30378,7 +34118,7 @@ internal record UaTransferAdmin (
     string Target, 
     string NewAdmin, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30425,14 +34165,14 @@ class FfiConverterTypeUaTransferAdmin: FfiConverterRustBuffer<UaTransferAdmin> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAUnfreeze
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaUnfreeze (
     KeyRef Signer, 
@@ -30445,7 +34185,7 @@ internal record UaUnfreeze (
     string Account, 
     string RefId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30495,14 +34235,14 @@ class FfiConverterTypeUaUnfreeze: FfiConverterRustBuffer<UaUnfreeze> {
 
 
 /// <summary>
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 /// UAUnpause
 /// </summary>
 /// <param name="Batch">
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaUnpause (
     KeyRef Signer, 
@@ -30514,7 +34254,7 @@ internal record UaUnpause (
     string Target, 
     string RefId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30767,7 +34507,7 @@ class FfiConverterTypeUnwrapToUa: FfiConverterRustBuffer<UnwrapToUa> {
 
 
 /// <summary>
-/// `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+/// `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
 /// new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
 /// **stored** structure, sent by `payer`.
 /// </summary>
@@ -30832,6 +34572,44 @@ class FfiConverterTypeUpdateMsig: FfiConverterRustBuffer<UpdateMsig> {
             FfiConverterTypeKeyRef.INSTANCE.Write(value.Payer, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Verifier, stream);
             FfiConverterBoolean.INSTANCE.Write(value.FamilyWithoutUpdate, stream);
+    }
+}
+
+
+
+internal record UserProfileInfo (
+    string Id, 
+    string Name, 
+    bool Protected, 
+    bool Hidden
+) {
+}
+
+class FfiConverterTypeUserProfileInfo: FfiConverterRustBuffer<UserProfileInfo> {
+    public static FfiConverterTypeUserProfileInfo INSTANCE = new FfiConverterTypeUserProfileInfo();
+
+    public override UserProfileInfo Read(BigEndianStream stream) {
+        return new UserProfileInfo(
+            Id: FfiConverterString.INSTANCE.Read(stream),
+            Name: FfiConverterString.INSTANCE.Read(stream),
+            Protected: FfiConverterBoolean.INSTANCE.Read(stream),
+            Hidden: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(UserProfileInfo value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Id)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Name)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Protected)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Hidden);
+    }
+
+    public override void Write(UserProfileInfo value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Id, stream);
+            FfiConverterString.INSTANCE.Write(value.Name, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Protected, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Hidden, stream);
     }
 }
 
@@ -31002,7 +34780,7 @@ class FfiConverterTypeWrapLeg: FfiConverterRustBuffer<WrapLeg> {
 /// the underlying: the order's domain
 /// </param>
 /// <param name="WrappedToken">
-/// a wrapper of the profile's list
+/// a wrapper of the chain profile's list
 /// </param>
 /// <param name="Nonce">
 /// `None`: the lane's floor on the underlying
@@ -31015,7 +34793,7 @@ internal record WrapOrder (
     /// </summary>
     string Token, 
     /// <summary>
-    /// a wrapper of the profile's list
+    /// a wrapper of the chain profile's list
     /// </summary>
     string WrappedToken, 
     string Amount, 
@@ -31695,6 +35473,9 @@ class FfiConverterTypeZetherShield: FfiConverterRustBuffer<ZetherShield> {
 /// <param name="TableBits">
 /// the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
 /// </param>
+/// <param name="Auditor">
+/// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+/// </param>
 internal record ZetherTransfer (
     string Seed, 
     uint Account, 
@@ -31709,7 +35490,11 @@ internal record ZetherTransfer (
     /// the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
     /// </summary>
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+    /// </summary>
+    ZetherAuditorChoice? Auditor = null
 ) {
 }
 
@@ -31728,7 +35513,8 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream)
         );
     }
 
@@ -31744,7 +35530,8 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor);
     }
 
     public override void Write(ZetherTransfer value, BigEndianStream stream) {
@@ -31759,6 +35546,7 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
     }
 }
 
@@ -31766,11 +35554,14 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
 
 /// <summary>
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-/// the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+/// the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
 /// </summary>
+/// <param name="Auditor">
+/// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+/// </param>
 internal record ZetherTransferMulti (
     string Seed, 
     uint Account, 
@@ -31784,7 +35575,11 @@ internal record ZetherTransferMulti (
     ulong ValidUntilBlock, 
     Envelope Envelope, 
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+    /// </summary>
+    ZetherAuditorChoice? Auditor = null
 ) {
 }
 
@@ -31805,7 +35600,8 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream)
         );
     }
 
@@ -31823,7 +35619,8 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor);
     }
 
     public override void Write(ZetherTransferMulti value, BigEndianStream stream) {
@@ -31840,6 +35637,7 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
     }
 }
 
@@ -32334,7 +36132,7 @@ class FfiConverterTypeAuthError : FfiConverterRustBuffer<AuthException>, CallSta
 
 
 /// <summary>
-/// What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+/// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
 /// read at the `finalized` block, or endpoint 0's alone under `failover`.
 /// </summary>
 internal enum Basis: int {
@@ -32402,6 +36200,81 @@ class FfiConverterTypeClass: FfiConverterRustBuffer<Class> {
             case Class.Default: stream.WriteInt(2); break;
             case Class.Discovered: stream.WriteInt(3); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeClass.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+internal record CredentialKind {
+    
+    public record Bearer: CredentialKind {}
+    
+    
+    public record Hmac: CredentialKind {}
+    
+    
+    public record Header (
+        string V1
+    ) : CredentialKind {}
+    
+
+    
+}
+
+class FfiConverterTypeCredentialKind : FfiConverterRustBuffer<CredentialKind>{
+    public static FfiConverterRustBuffer<CredentialKind> INSTANCE = new FfiConverterTypeCredentialKind();
+
+    public override CredentialKind Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new CredentialKind.Bearer(
+                );
+            case 2:
+                return new CredentialKind.Hmac(
+                );
+            case 3:
+                return new CredentialKind.Header(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCredentialKind.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(CredentialKind value) {
+        switch (value) {
+            case CredentialKind.Bearer variant_value:
+                return 4;
+            case CredentialKind.Hmac variant_value:
+                return 4;
+            case CredentialKind.Header variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCredentialKind.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(CredentialKind value, BigEndianStream stream) {
+        switch (value) {
+            case CredentialKind.Bearer variant_value:
+                stream.WriteInt(1);
+                break;
+            case CredentialKind.Hmac variant_value:
+                stream.WriteInt(2);
+                break;
+            case CredentialKind.Header variant_value:
+                stream.WriteInt(3);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCredentialKind.Write()", value));
         }
     }
 }
@@ -32628,6 +36501,45 @@ class FfiConverterTypeEndpointAuth : FfiConverterRustBuffer<EndpointAuth>{
 
 
 
+internal enum EndpointList: int {
+    Rpc,
+    Gateways,
+    Verifiers
+}
+
+class FfiConverterTypeEndpointList: FfiConverterRustBuffer<EndpointList> {
+    public static FfiConverterTypeEndpointList INSTANCE = new FfiConverterTypeEndpointList();
+
+    public override EndpointList Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return EndpointList.Rpc;
+            case 2: return EndpointList.Gateways;
+            case 3: return EndpointList.Verifiers;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEndpointList.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(EndpointList value) {
+        return 4;
+    }
+
+    public override void Write(EndpointList value, BigEndianStream stream) {
+        switch (value) {
+            case EndpointList.Rpc: stream.WriteInt(1); break;
+            case EndpointList.Gateways: stream.WriteInt(2); break;
+            case EndpointList.Verifiers: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEndpointList.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 /// <summary>
 /// An SDK event (appended only).
 /// </summary>
@@ -32672,7 +36584,7 @@ internal record Event {
     ) : Event {}
     
     /// <summary>
-    /// A watched token's balance moved at the profile's final block (spec §14).
+    /// A watched token's balance moved at the chain profile's final block (spec §14).
     /// </summary>
     public record BalanceChanged (
         string Account,
@@ -32695,6 +36607,27 @@ internal record Event {
     public record StateChanged (
         ulong Rev
     ) : Event {}
+    
+    /// <summary>
+    /// user-profiles spec §6, §7.2, §11: an index row or name hint that differs from the profile's envelope; an item, a
+    /// manifest, an envelope or a generation below its manifest or anchor; an item its manifest lists but whose file is
+    /// missing. No field: no id, name or path.
+    /// </summary>
+    public record ProfileIndexMismatch: Event {}
+    
+    
+    public record ProfileRollback: Event {}
+    
+    
+    public record ProfileDamaged: Event {}
+    
+    
+    /// <summary>
+    /// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+    /// protected open removes it (review A-7, plan W7). No field.
+    /// </summary>
+    public record ProfileKeychainStale: Event {}
+    
     
 
     
@@ -32754,6 +36687,18 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 return new Event.StateChanged(
                     FfiConverterUInt64.INSTANCE.Read(stream)
                 );
+            case 12:
+                return new Event.ProfileIndexMismatch(
+                );
+            case 13:
+                return new Event.ProfileRollback(
+                );
+            case 14:
+                return new Event.ProfileDamaged(
+                );
+            case 15:
+                return new Event.ProfileKeychainStale(
+                );
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEvent.Read()", value));
         }
@@ -32798,6 +36743,14 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             case Event.StateChanged variant_value:
                 return 4
                     + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Rev);
+            case Event.ProfileIndexMismatch variant_value:
+                return 4;
+            case Event.ProfileRollback variant_value:
+                return 4;
+            case Event.ProfileDamaged variant_value:
+                return 4;
+            case Event.ProfileKeychainStale variant_value:
+                return 4;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEvent.AllocationSize()", value));
         }
@@ -32852,6 +36805,18 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             case Event.StateChanged variant_value:
                 stream.WriteInt(11);
                 FfiConverterUInt64.INSTANCE.Write(variant_value.Rev, stream);
+                break;
+            case Event.ProfileIndexMismatch variant_value:
+                stream.WriteInt(12);
+                break;
+            case Event.ProfileRollback variant_value:
+                stream.WriteInt(13);
+                break;
+            case Event.ProfileDamaged variant_value:
+                stream.WriteInt(14);
+                break;
+            case Event.ProfileKeychainStale variant_value:
+                stream.WriteInt(15);
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEvent.Write()", value));
@@ -32963,6 +36928,62 @@ class FfiConverterTypeExecuteCall : FfiConverterRustBuffer<ExecuteCall>{
 
 
 /// <summary>
+/// Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+/// </summary>
+internal record ExportTarget {
+    
+    public record Path (
+        string V1
+    ) : ExportTarget {}
+    
+
+    
+}
+
+class FfiConverterTypeExportTarget : FfiConverterRustBuffer<ExportTarget>{
+    public static FfiConverterRustBuffer<ExportTarget> INSTANCE = new FfiConverterTypeExportTarget();
+
+    public override ExportTarget Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ExportTarget.Path(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeExportTarget.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ExportTarget value) {
+        switch (value) {
+            case ExportTarget.Path variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeExportTarget.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ExportTarget value, BigEndianStream stream) {
+        switch (value) {
+            case ExportTarget.Path variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeExportTarget.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// A chain family (the `scaas-rpc` readers'). Hedera is `Evm` with its chain id.
 /// </summary>
 internal enum Family: int {
@@ -33023,27 +37044,32 @@ class FfiConverterTypeFamily: FfiConverterRustBuffer<Family> {
 
 
 /// <summary>
-/// A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+/// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
 /// </summary>
 internal record FamilyParams {
     
     /// <summary>
-    /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-    /// profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
-    /// the native denom and the bech32 prefix of the chain's addresses
+    /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+    /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+    /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+    /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
+    /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
     /// </summary>
     public record Cosmos (
         string ChainId,
         EndpointConfig[] Rest,
         Policy RestPolicy,
         string Denom,
-        string Prefix
+        string Prefix,
+        string Genesis,
+        ulong InitialHeight
     ) : FamilyParams {}
     
     /// <summary>
-    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-    /// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-    /// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+    /// its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+    /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
+    /// lowercase hex (AIP-40's long form)
     /// </summary>
     public record Aptos (
         byte ChainId,
@@ -33052,15 +37078,18 @@ internal record FamilyParams {
     
     /// <summary>
     /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-    /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+    /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
     /// </summary>
     public record Solana (
-        string Program
+        string Program,
+        string Genesis
     ) : FamilyParams {}
     
     /// <summary>
-    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-    /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+    /// `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+    /// entry is a `C…` holder's native XLM (never derived here)
     /// </summary>
     public record Soroban (
         string Passphrase,
@@ -33068,17 +37097,46 @@ internal record FamilyParams {
     ) : FamilyParams {}
     
     /// <summary>
-    /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-    /// §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-    /// 32 bytes in base58 `chainIdentifier` must answer
+    /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+    /// `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
     /// </summary>
-    public record Sui (
-        EndpointConfig[] Graphql,
-        Policy GraphqlPolicy
+    public record Near (
+        string Genesis
     ) : FamilyParams {}
     
     /// <summary>
-    /// Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+    /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+    /// endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
+    /// </summary>
+    public record Algorand (
+        string Genesis
+    ) : FamilyParams {}
+    
+    /// <summary>
+    /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
+    /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+    /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+    /// `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
+    /// </summary>
+    public record Sui (
+        EndpointConfig[] Graphql,
+        Policy GraphqlPolicy,
+        string GenesisCheckpoint
+    ) : FamilyParams {}
+    
+    /// <summary>
+    /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+    /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+    /// write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
+    /// read must answer
+    /// </summary>
+    public record Ton (
+        string ZeroStateRoot,
+        string ZeroStateFile
+    ) : FamilyParams {}
+    
+    /// <summary>
+    /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
     /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
     /// SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
     /// there. The same params serve the relay chain's Substrate side
@@ -33106,7 +37164,9 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
                     FfiConverterTypePolicy.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
-                    FfiConverterString.INSTANCE.Read(stream)
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterUInt64.INSTANCE.Read(stream)
                 );
             case 2:
                 return new FamilyParams.Aptos(
@@ -33115,6 +37175,7 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                 );
             case 3:
                 return new FamilyParams.Solana(
+                    FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 4:
@@ -33123,11 +37184,25 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 5:
-                return new FamilyParams.Sui(
-                    FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
-                    FfiConverterTypePolicy.INSTANCE.Read(stream)
+                return new FamilyParams.Near(
+                    FfiConverterString.INSTANCE.Read(stream)
                 );
             case 6:
+                return new FamilyParams.Algorand(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 7:
+                return new FamilyParams.Sui(
+                    FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
+                    FfiConverterTypePolicy.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 8:
+                return new FamilyParams.Ton(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 9:
                 return new FamilyParams.Substrate(
                     FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
                     FfiConverterTypePolicy.INSTANCE.Read(stream),
@@ -33147,22 +37222,36 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(variant_value.Rest)
                     + FfiConverterTypePolicy.INSTANCE.AllocationSize(variant_value.RestPolicy)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Denom)
-                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Prefix);
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Prefix)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis)
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.InitialHeight);
             case FamilyParams.Aptos variant_value:
                 return 4
                     + FfiConverterUInt8.INSTANCE.AllocationSize(variant_value.ChainId)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Package);
             case FamilyParams.Solana variant_value:
                 return 4
-                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Program);
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Program)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
             case FamilyParams.Soroban variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Passphrase)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.XlmSac);
+            case FamilyParams.Near variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
+            case FamilyParams.Algorand variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
             case FamilyParams.Sui variant_value:
                 return 4
                     + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(variant_value.Graphql)
-                    + FfiConverterTypePolicy.INSTANCE.AllocationSize(variant_value.GraphqlPolicy);
+                    + FfiConverterTypePolicy.INSTANCE.AllocationSize(variant_value.GraphqlPolicy)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.GenesisCheckpoint);
+            case FamilyParams.Ton variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.ZeroStateRoot)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.ZeroStateFile);
             case FamilyParams.Substrate variant_value:
                 return 4
                     + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(variant_value.Rpc)
@@ -33183,6 +37272,8 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.RestPolicy, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Denom, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Prefix, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.InitialHeight, stream);
                 break;
             case FamilyParams.Aptos variant_value:
                 stream.WriteInt(2);
@@ -33192,19 +37283,34 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
             case FamilyParams.Solana variant_value:
                 stream.WriteInt(3);
                 FfiConverterString.INSTANCE.Write(variant_value.Program, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
                 break;
             case FamilyParams.Soroban variant_value:
                 stream.WriteInt(4);
                 FfiConverterString.INSTANCE.Write(variant_value.Passphrase, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.XlmSac, stream);
                 break;
-            case FamilyParams.Sui variant_value:
+            case FamilyParams.Near variant_value:
                 stream.WriteInt(5);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                break;
+            case FamilyParams.Algorand variant_value:
+                stream.WriteInt(6);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                break;
+            case FamilyParams.Sui variant_value:
+                stream.WriteInt(7);
                 FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(variant_value.Graphql, stream);
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.GraphqlPolicy, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.GenesisCheckpoint, stream);
+                break;
+            case FamilyParams.Ton variant_value:
+                stream.WriteInt(8);
+                FfiConverterString.INSTANCE.Write(variant_value.ZeroStateRoot, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.ZeroStateFile, stream);
                 break;
             case FamilyParams.Substrate variant_value:
-                stream.WriteInt(6);
+                stream.WriteInt(9);
                 FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(variant_value.Rpc, stream);
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.RpcPolicy, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
@@ -33302,14 +37408,14 @@ internal record GasFrom {
     
     
     /// <summary>
-    /// a row of the named module table, the profile having opted in
+    /// a row of the named module table, the chain profile having opted in
     /// </summary>
     public record Module (
         string V1
     ) : GasFrom {}
     
     /// <summary>
-    /// a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+    /// a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
     /// </summary>
     public record Reference: GasFrom {}
     
@@ -33457,6 +37563,77 @@ class FfiConverterTypeHolderKind: FfiConverterRustBuffer<HolderKind> {
 
 
 /// <summary>
+/// An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+/// </summary>
+internal record ImportSource {
+    
+    public record Path (
+        string V1
+    ) : ImportSource {}
+    
+    public record Bytes (
+        byte[] V1
+    ) : ImportSource {}
+    
+
+    
+}
+
+class FfiConverterTypeImportSource : FfiConverterRustBuffer<ImportSource>{
+    public static FfiConverterRustBuffer<ImportSource> INSTANCE = new FfiConverterTypeImportSource();
+
+    public override ImportSource Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ImportSource.Path(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ImportSource.Bytes(
+                    FfiConverterByteArray.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeImportSource.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ImportSource value) {
+        switch (value) {
+            case ImportSource.Path variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            case ImportSource.Bytes variant_value:
+                return 4
+                    + FfiConverterByteArray.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeImportSource.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ImportSource value, BigEndianStream stream) {
+        switch (value) {
+            case ImportSource.Path variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case ImportSource.Bytes variant_value:
+                stream.WriteInt(2);
+                FfiConverterByteArray.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeImportSource.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// What is known of an operation in flight (spec §13.5): none of it ends the operation.
 /// </summary>
 internal enum InFlight: int {
@@ -33497,7 +37674,18 @@ internal enum InFlight: int {
     /// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
     /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
     /// </summary>
-    SimRefused
+    SimRefused,
+    /// <summary>
+    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
+    /// until the user's word, `Op::follow_imported`
+    /// </summary>
+    Imported,
+    /// <summary>
+    /// an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+    /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+    /// `resend` asks again, `Op::drop_unsent` ends it
+    /// </summary>
+    VerdictPending
 }
 
 class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
@@ -33515,6 +37703,8 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case 7: return InFlight.TxFinalFailed;
             case 8: return InFlight.TxReplaced;
             case 9: return InFlight.SimRefused;
+            case 10: return InFlight.Imported;
+            case 11: return InFlight.VerdictPending;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Read()", value));
         }
     }
@@ -33534,6 +37724,8 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case InFlight.TxFinalFailed: stream.WriteInt(7); break;
             case InFlight.TxReplaced: stream.WriteInt(8); break;
             case InFlight.SimRefused: stream.WriteInt(9); break;
+            case InFlight.Imported: stream.WriteInt(10); break;
+            case InFlight.VerdictPending: stream.WriteInt(11); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Write()", value));
         }
     }
@@ -33583,9 +37775,9 @@ internal record KeyRef {
     ) : KeyRef {}
     
     /// <summary>
-    /// the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-    /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-    /// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+    /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+    /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+    /// CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
     /// </summary>
     public record Msig (
         string UaValue,
@@ -33770,12 +37962,12 @@ internal enum L1Fee: int {
     /// </summary>
     OpStack,
     /// <summary>
-    /// the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+    /// the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
     /// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
     /// </summary>
     InEstimate,
     /// <summary>
-    /// the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+    /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
     /// transaction, never below the chain's own
     /// </summary>
     Linea
@@ -33922,7 +38114,7 @@ class FfiConverterTypeMsigSlotValue : FfiConverterRustBuffer<MsigSlotValue>{
 
 
 /// <summary>
-/// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+/// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
 /// block.
 /// </summary>
 internal record OpState {
@@ -34260,8 +38452,128 @@ class FfiConverterTypePresence: FfiConverterRustBuffer<Presence> {
 
 
 
+internal enum ProfilePart: int {
+    Sdk,
+    PqChat,
+    PqVault
+}
+
+class FfiConverterTypeProfilePart: FfiConverterRustBuffer<ProfilePart> {
+    public static FfiConverterTypeProfilePart INSTANCE = new FfiConverterTypeProfilePart();
+
+    public override ProfilePart Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ProfilePart.Sdk;
+            case 2: return ProfilePart.PqChat;
+            case 3: return ProfilePart.PqVault;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfilePart.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ProfilePart value) {
+        return 4;
+    }
+
+    public override void Write(ProfilePart value, BigEndianStream stream) {
+        switch (value) {
+            case ProfilePart.Sdk: stream.WriteInt(1); break;
+            case ProfilePart.PqChat: stream.WriteInt(2); break;
+            case ProfilePart.PqVault: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfilePart.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 /// <summary>
-/// A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+/// How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+/// authenticator's platform secret (plan W3b, spec §7.6).
+/// </summary>
+internal record ProfileUnlock: IDisposable  {
+    
+    public record Passphrase (
+        SecretBytes V1
+    ) : ProfileUnlock {}
+    
+    public record Platform: ProfileUnlock {}
+    
+    
+
+    
+    public void Dispose() {
+        switch (this) {
+            case ProfileUnlock.Passphrase variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.V1);
+                break;
+            case ProfileUnlock.Platform variant_value:
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in ProfileUnlock.Dispose()", this));
+        }
+    }
+    
+}
+
+class FfiConverterTypeProfileUnlock : FfiConverterRustBuffer<ProfileUnlock>{
+    public static FfiConverterRustBuffer<ProfileUnlock> INSTANCE = new FfiConverterTypeProfileUnlock();
+
+    public override ProfileUnlock Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ProfileUnlock.Passphrase(
+                    FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ProfileUnlock.Platform(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfileUnlock.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ProfileUnlock value) {
+        switch (value) {
+            case ProfileUnlock.Passphrase variant_value:
+                return 4
+                    + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(variant_value.V1);
+            case ProfileUnlock.Platform variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfileUnlock.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ProfileUnlock value, BigEndianStream stream) {
+        switch (value) {
+            case ProfileUnlock.Passphrase variant_value:
+                stream.WriteInt(1);
+                FfiConverterTypeSecretBytes.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case ProfileUnlock.Platform variant_value:
+                stream.WriteInt(2);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfileUnlock.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
 /// </summary>
 internal record RescueOp {
     
@@ -34432,8 +38744,8 @@ internal class SdkException: UniffiException {
         public ChainUnknown(string message): base(message) {}
     }
     
-    public class ProfileMismatch: SdkException {
-        public ProfileMismatch(string message): base(message) {}
+    public class ChainProfileMismatch: SdkException {
+        public ChainProfileMismatch(string message): base(message) {}
     }
     
     public class FeatureMissing: SdkException {
@@ -34563,15 +38875,15 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-    /// T13b ruling 1).
+    /// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+    /// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
     /// </summary>
     public class ValidUntilRefused: SdkException {
         public ValidUntilRefused(string message): base(message) {}
     }
     
     /// <summary>
-    /// A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+    /// A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
     /// factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
     /// </summary>
     public class TokenUncatalogued: SdkException {
@@ -34594,7 +38906,7 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+    /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
     /// handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
     /// </summary>
     public class PqzOpeningUnsupported: SdkException {
@@ -34662,7 +38974,7 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-    /// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+    /// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
     /// </summary>
     public class RegistrationVerifyOnly: SdkException {
         public RegistrationVerifyOnly(string message): base(message) {}
@@ -34684,7 +38996,7 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-    /// wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+    /// wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
     /// </summary>
     public class DexNotListed: SdkException {
         public DexNotListed(string message): base(message) {}
@@ -34692,16 +39004,16 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-    /// holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+    /// holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
     /// </summary>
     public class PqzAuditorNative: SdkException {
         public PqzAuditorNative(string message): base(message) {}
     }
     
     /// <summary>
-    /// A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-    /// registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-    /// sent.
+    /// A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+    /// 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+    /// refused, nothing sent.
     /// </summary>
     public class GasAboveBlockShare: SdkException {
         public GasAboveBlockShare(string message): base(message) {}
@@ -34761,7 +39073,7 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-    /// off (NODE-SPN-05; CLI-SDK-21).
+    /// off (NODE-SPN-0005; CLI-SDK-0021).
     /// </summary>
     public class PayerUnavailable: SdkException {
         public PayerUnavailable(string message): base(message) {}
@@ -34790,21 +39102,21 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-    /// tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+    /// tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
     /// </summary>
     public class ArweaveItem: SdkException {
         public ArweaveItem(string message): base(message) {}
     }
     
     /// <summary>
-    /// A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+    /// A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
     /// </summary>
     public class FileTooLarge: SdkException {
         public FileTooLarge(string message): base(message) {}
     }
     
     /// <summary>
-    /// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+    /// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
     /// </summary>
     public class FileHashMismatch: SdkException {
         public FileHashMismatch(string message): base(message) {}
@@ -34817,6 +39129,129 @@ internal class SdkException: UniffiException {
         public Cancelled(string message): base(message) {}
     }
     
+    public class ProfileInUse: SdkException {
+        public ProfileInUse(string message): base(message) {}
+    }
+    
+    public class ProfileOpen: SdkException {
+        public ProfileOpen(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a `--profile` name or id with no visible profile
+    /// </summary>
+    public class ProfileUnknown: SdkException {
+        public ProfileUnknown(string message): base(message) {}
+    }
+    
+    public class ProfileNameTaken: SdkException {
+        public ProfileNameTaken(string message): base(message) {}
+    }
+    
+    public class ProfileNameInvalid: SdkException {
+        public ProfileNameInvalid(string message): base(message) {}
+    }
+    
+    public class ProfileLimit: SdkException {
+        public ProfileLimit(string message): base(message) {}
+    }
+    
+    public class ProfileHiddenLimit: SdkException {
+        public ProfileHiddenLimit(string message): base(message) {}
+    }
+    
+    public class ProfilePartFull: SdkException {
+        public ProfilePartFull(string message): base(message) {}
+    }
+    
+    public class ProfileRootUnsafe: SdkException {
+        public ProfileRootUnsafe(string message): base(message) {}
+    }
+    
+    public class ProfilePassphraseRequired: SdkException {
+        public ProfilePassphraseRequired(string message): base(message) {}
+    }
+    
+    public class ProfilePassphraseWeak: SdkException {
+        public ProfilePassphraseWeak(string message): base(message) {}
+    }
+    
+    public class ProfileFormat: SdkException {
+        public ProfileFormat(string message): base(message) {}
+    }
+    
+    public class ProfileVersion: SdkException {
+        public ProfileVersion(string message): base(message) {}
+    }
+    
+    public class ProfileKdfTooLarge: SdkException {
+        public ProfileKdfTooLarge(string message): base(message) {}
+    }
+    
+    public class ProfileKdfOutOfMemory: SdkException {
+        public ProfileKdfOutOfMemory(string message): base(message) {}
+    }
+    
+    public class ProfileSearchTooLarge: SdkException {
+        public ProfileSearchTooLarge(string message): base(message) {}
+    }
+    
+    public class ProfileImportOpen: SdkException {
+        public ProfileImportOpen(string message): base(message) {}
+    }
+    
+    public class ProfileExportTooLarge: SdkException {
+        public ProfileExportTooLarge(string message): base(message) {}
+    }
+    
+    public class ProfileLocked: SdkException {
+        public ProfileLocked(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a writer that waited 120 s on a re-seal
+    /// </summary>
+    public class ProfileBusy: SdkException {
+        public ProfileBusy(string message): base(message) {}
+    }
+    
+    public class KeyLocked: SdkException {
+        public KeyLocked(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// user-profiles spec §7.2 "Errors": the store codes `StoreError::ProfileRollback` and `ProfileDamaged`, by name
+    /// </summary>
+    public class ProfileRollback: SdkException {
+        public ProfileRollback(string message): base(message) {}
+    }
+    
+    public class ProfileDamaged: SdkException {
+        public ProfileDamaged(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
+    /// </summary>
+    public class ProfileHiddenAmbiguous: SdkException {
+        public ProfileHiddenAmbiguous(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+    /// </summary>
+    public class CredentialMissing: SdkException {
+        public CredentialMissing(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+    /// world-readable (review B-3, plan W7)
+    /// </summary>
+    public class CredentialFileReadable: SdkException {
+        public CredentialFileReadable(string message): base(message) {}
+    }
+    
     /// <summary>
     /// A `scaas-ua` wallet error, by its own code.
     /// </summary>
@@ -34825,7 +39260,7 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+    /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
     /// </summary>
     public class Rpc: SdkException {
         public Rpc(string message): base(message) {}
@@ -34857,7 +39292,7 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 16: return new SdkException.OriginSignature(FfiConverterString.INSTANCE.Read(stream));
             case 17: return new SdkException.AuthenticatorRefused(FfiConverterString.INSTANCE.Read(stream));
             case 18: return new SdkException.ChainUnknown(FfiConverterString.INSTANCE.Read(stream));
-            case 19: return new SdkException.ProfileMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 19: return new SdkException.ChainProfileMismatch(FfiConverterString.INSTANCE.Read(stream));
             case 20: return new SdkException.FeatureMissing(FfiConverterString.INSTANCE.Read(stream));
             case 21: return new SdkException.PreparedStale(FfiConverterString.INSTANCE.Read(stream));
             case 22: return new SdkException.PreparedUnknown(FfiConverterString.INSTANCE.Read(stream));
@@ -34921,8 +39356,34 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 80: return new SdkException.FileTooLarge(FfiConverterString.INSTANCE.Read(stream));
             case 81: return new SdkException.FileHashMismatch(FfiConverterString.INSTANCE.Read(stream));
             case 82: return new SdkException.Cancelled(FfiConverterString.INSTANCE.Read(stream));
-            case 83: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 84: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 83: return new SdkException.ProfileInUse(FfiConverterString.INSTANCE.Read(stream));
+            case 84: return new SdkException.ProfileOpen(FfiConverterString.INSTANCE.Read(stream));
+            case 85: return new SdkException.ProfileUnknown(FfiConverterString.INSTANCE.Read(stream));
+            case 86: return new SdkException.ProfileNameTaken(FfiConverterString.INSTANCE.Read(stream));
+            case 87: return new SdkException.ProfileNameInvalid(FfiConverterString.INSTANCE.Read(stream));
+            case 88: return new SdkException.ProfileLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 89: return new SdkException.ProfileHiddenLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 90: return new SdkException.ProfilePartFull(FfiConverterString.INSTANCE.Read(stream));
+            case 91: return new SdkException.ProfileRootUnsafe(FfiConverterString.INSTANCE.Read(stream));
+            case 92: return new SdkException.ProfilePassphraseRequired(FfiConverterString.INSTANCE.Read(stream));
+            case 93: return new SdkException.ProfilePassphraseWeak(FfiConverterString.INSTANCE.Read(stream));
+            case 94: return new SdkException.ProfileFormat(FfiConverterString.INSTANCE.Read(stream));
+            case 95: return new SdkException.ProfileVersion(FfiConverterString.INSTANCE.Read(stream));
+            case 96: return new SdkException.ProfileKdfTooLarge(FfiConverterString.INSTANCE.Read(stream));
+            case 97: return new SdkException.ProfileKdfOutOfMemory(FfiConverterString.INSTANCE.Read(stream));
+            case 98: return new SdkException.ProfileSearchTooLarge(FfiConverterString.INSTANCE.Read(stream));
+            case 99: return new SdkException.ProfileImportOpen(FfiConverterString.INSTANCE.Read(stream));
+            case 100: return new SdkException.ProfileExportTooLarge(FfiConverterString.INSTANCE.Read(stream));
+            case 101: return new SdkException.ProfileLocked(FfiConverterString.INSTANCE.Read(stream));
+            case 102: return new SdkException.ProfileBusy(FfiConverterString.INSTANCE.Read(stream));
+            case 103: return new SdkException.KeyLocked(FfiConverterString.INSTANCE.Read(stream));
+            case 104: return new SdkException.ProfileRollback(FfiConverterString.INSTANCE.Read(stream));
+            case 105: return new SdkException.ProfileDamaged(FfiConverterString.INSTANCE.Read(stream));
+            case 106: return new SdkException.ProfileHiddenAmbiguous(FfiConverterString.INSTANCE.Read(stream));
+            case 107: return new SdkException.CredentialMissing(FfiConverterString.INSTANCE.Read(stream));
+            case 108: return new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.Read(stream));
+            case 109: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 110: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -34988,7 +39449,7 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.ChainUnknown:
                 stream.WriteInt(18);
                 break;
-            case SdkException.ProfileMismatch:
+            case SdkException.ChainProfileMismatch:
                 stream.WriteInt(19);
                 break;
             case SdkException.FeatureMissing:
@@ -35180,17 +39641,258 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.Cancelled:
                 stream.WriteInt(82);
                 break;
-            case SdkException.Ua:
+            case SdkException.ProfileInUse:
                 stream.WriteInt(83);
                 break;
-            case SdkException.Rpc:
+            case SdkException.ProfileOpen:
                 stream.WriteInt(84);
+                break;
+            case SdkException.ProfileUnknown:
+                stream.WriteInt(85);
+                break;
+            case SdkException.ProfileNameTaken:
+                stream.WriteInt(86);
+                break;
+            case SdkException.ProfileNameInvalid:
+                stream.WriteInt(87);
+                break;
+            case SdkException.ProfileLimit:
+                stream.WriteInt(88);
+                break;
+            case SdkException.ProfileHiddenLimit:
+                stream.WriteInt(89);
+                break;
+            case SdkException.ProfilePartFull:
+                stream.WriteInt(90);
+                break;
+            case SdkException.ProfileRootUnsafe:
+                stream.WriteInt(91);
+                break;
+            case SdkException.ProfilePassphraseRequired:
+                stream.WriteInt(92);
+                break;
+            case SdkException.ProfilePassphraseWeak:
+                stream.WriteInt(93);
+                break;
+            case SdkException.ProfileFormat:
+                stream.WriteInt(94);
+                break;
+            case SdkException.ProfileVersion:
+                stream.WriteInt(95);
+                break;
+            case SdkException.ProfileKdfTooLarge:
+                stream.WriteInt(96);
+                break;
+            case SdkException.ProfileKdfOutOfMemory:
+                stream.WriteInt(97);
+                break;
+            case SdkException.ProfileSearchTooLarge:
+                stream.WriteInt(98);
+                break;
+            case SdkException.ProfileImportOpen:
+                stream.WriteInt(99);
+                break;
+            case SdkException.ProfileExportTooLarge:
+                stream.WriteInt(100);
+                break;
+            case SdkException.ProfileLocked:
+                stream.WriteInt(101);
+                break;
+            case SdkException.ProfileBusy:
+                stream.WriteInt(102);
+                break;
+            case SdkException.KeyLocked:
+                stream.WriteInt(103);
+                break;
+            case SdkException.ProfileRollback:
+                stream.WriteInt(104);
+                break;
+            case SdkException.ProfileDamaged:
+                stream.WriteInt(105);
+                break;
+            case SdkException.ProfileHiddenAmbiguous:
+                stream.WriteInt(106);
+                break;
+            case SdkException.CredentialMissing:
+                stream.WriteInt(107);
+                break;
+            case SdkException.CredentialFileReadable:
+                stream.WriteInt(108);
+                break;
+            case SdkException.Ua:
+                stream.WriteInt(109);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(110);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
         }
     }
 }
+
+
+
+
+
+internal record Setting {
+    
+    public record Caps (
+        string? Chain,
+        uniffi.scaas_sdk.Caps CapsValue
+    ) : Setting {}
+    
+    public record DefaultChain (
+        string V1
+    ) : Setting {}
+    
+    public record StrictMajority (
+        string V1
+    ) : Setting {}
+    
+    public record Endpoint (
+        string Chain,
+        EndpointList List,
+        string Label,
+        string? Host
+    ) : Setting {}
+    
+    public record First (
+        string Chain,
+        EndpointList List,
+        string Label
+    ) : Setting {}
+    
+    public record IdleLock (
+        ulong V1
+    ) : Setting {}
+    
+    public record Clipboard: Setting {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeSetting : FfiConverterRustBuffer<Setting>{
+    public static FfiConverterRustBuffer<Setting> INSTANCE = new FfiConverterTypeSetting();
+
+    public override Setting Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new Setting.Caps(
+                    FfiConverterOptionalString.INSTANCE.Read(stream),
+                    FfiConverterTypeCaps.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new Setting.DefaultChain(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new Setting.StrictMajority(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 4:
+                return new Setting.Endpoint(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterOptionalString.INSTANCE.Read(stream)
+                );
+            case 5:
+                return new Setting.First(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 6:
+                return new Setting.IdleLock(
+                    FfiConverterUInt64.INSTANCE.Read(stream)
+                );
+            case 7:
+                return new Setting.Clipboard(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSetting.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(Setting value) {
+        switch (value) {
+            case Setting.Caps variant_value:
+                return 4
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.Chain)
+                    + FfiConverterTypeCaps.INSTANCE.AllocationSize(variant_value.CapsValue);
+            case Setting.DefaultChain variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            case Setting.StrictMajority variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            case Setting.Endpoint variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Chain)
+                    + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(variant_value.List)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Label)
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.Host);
+            case Setting.First variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Chain)
+                    + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(variant_value.List)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Label);
+            case Setting.IdleLock variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.V1);
+            case Setting.Clipboard variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSetting.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(Setting value, BigEndianStream stream) {
+        switch (value) {
+            case Setting.Caps variant_value:
+                stream.WriteInt(1);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.Chain, stream);
+                FfiConverterTypeCaps.INSTANCE.Write(variant_value.CapsValue, stream);
+                break;
+            case Setting.DefaultChain variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case Setting.StrictMajority variant_value:
+                stream.WriteInt(3);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case Setting.Endpoint variant_value:
+                stream.WriteInt(4);
+                FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
+                FfiConverterTypeEndpointList.INSTANCE.Write(variant_value.List, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Label, stream);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.Host, stream);
+                break;
+            case Setting.First variant_value:
+                stream.WriteInt(5);
+                FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
+                FfiConverterTypeEndpointList.INSTANCE.Write(variant_value.List, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Label, stream);
+                break;
+            case Setting.IdleLock variant_value:
+                stream.WriteInt(6);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case Setting.Clipboard variant_value:
+                stream.WriteInt(7);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSetting.Write()", value));
+        }
+    }
+}
+
+
 
 
 
@@ -35410,7 +40112,7 @@ internal record SmartCall {
     ) : SmartCall {}
     
     /// <summary>
-    /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+    /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
     /// </summary>
     public record InitiateRecovery (
         string Account,
@@ -35597,6 +40299,48 @@ internal class StoreException: UniffiException {
     }
     
     
+    /// <summary>
+    /// user-profiles spec §7.2 "Errors" (each the `SdkError` of its name): a sealed item that does not open, or a plain item in
+    /// a protected profile
+    /// </summary>
+    public class VaultFormat : StoreException {
+        public VaultFormat() : base() {}
+    }
+    
+    
+    public class ProfileLocked : StoreException {
+        public ProfileLocked() : base() {}
+    }
+    
+    
+    public class ProfilePassphraseRequired : StoreException {
+        public ProfilePassphraseRequired() : base() {}
+    }
+    
+    
+    public class ProfileRollback : StoreException {
+        public ProfileRollback() : base() {}
+    }
+    
+    
+    public class ProfileDamaged : StoreException {
+        public ProfileDamaged() : base() {}
+    }
+    
+    
+    /// <summary>
+    /// owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+    /// </summary>
+    public class ProfileBusy : StoreException {
+        public ProfileBusy() : base() {}
+    }
+    
+    
+    public class ProfilePartFull : StoreException {
+        public ProfilePartFull() : base() {}
+    }
+    
+    
 
     
 }
@@ -35615,6 +40359,20 @@ class FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException>, CallS
                 return new StoreException.Unavailable();
             case 4:
                 return new StoreException.Unexpected();
+            case 5:
+                return new StoreException.VaultFormat();
+            case 6:
+                return new StoreException.ProfileLocked();
+            case 7:
+                return new StoreException.ProfilePassphraseRequired();
+            case 8:
+                return new StoreException.ProfileRollback();
+            case 9:
+                return new StoreException.ProfileDamaged();
+            case 10:
+                return new StoreException.ProfileBusy();
+            case 11:
+                return new StoreException.ProfilePartFull();
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeStoreError.Read()", value));
         }
@@ -35633,6 +40391,27 @@ class FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException>, CallS
                 return 4;
 
             case StoreException.Unexpected variant_value:
+                return 4;
+
+            case StoreException.VaultFormat variant_value:
+                return 4;
+
+            case StoreException.ProfileLocked variant_value:
+                return 4;
+
+            case StoreException.ProfilePassphraseRequired variant_value:
+                return 4;
+
+            case StoreException.ProfileRollback variant_value:
+                return 4;
+
+            case StoreException.ProfileDamaged variant_value:
+                return 4;
+
+            case StoreException.ProfileBusy variant_value:
+                return 4;
+
+            case StoreException.ProfilePartFull variant_value:
                 return 4;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeStoreError.AllocationSize()", value));
@@ -35653,6 +40432,27 @@ class FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException>, CallS
             case StoreException.Unexpected variant_value:
                 stream.WriteInt(4);
                 break;
+            case StoreException.VaultFormat variant_value:
+                stream.WriteInt(5);
+                break;
+            case StoreException.ProfileLocked variant_value:
+                stream.WriteInt(6);
+                break;
+            case StoreException.ProfilePassphraseRequired variant_value:
+                stream.WriteInt(7);
+                break;
+            case StoreException.ProfileRollback variant_value:
+                stream.WriteInt(8);
+                break;
+            case StoreException.ProfileDamaged variant_value:
+                stream.WriteInt(9);
+                break;
+            case StoreException.ProfileBusy variant_value:
+                stream.WriteInt(10);
+                break;
+            case StoreException.ProfilePartFull variant_value:
+                stream.WriteInt(11);
+                break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeStoreError.Write()", value));
         }
@@ -35669,7 +40469,7 @@ class FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException>, CallS
 internal record SubmitPath {
     
     /// <summary>
-    /// a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+    /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
     /// given, else `SubmitPathNone`
     /// </summary>
     public record Auto (
@@ -35677,7 +40477,7 @@ internal record SubmitPath {
     ) : SubmitPath {}
     
     /// <summary>
-    /// the profile's gateways, the same body to each
+    /// the chain profile's gateways, the same body to each
     /// </summary>
     public record Gateway: SubmitPath {}
     
@@ -35838,6 +40638,48 @@ class FfiConverterTypeUnlock : FfiConverterRustBuffer<Unlock>{
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeUnlock.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+/// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+/// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+/// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+/// </summary>
+internal enum ZetherAuditorChoice: int {
+    Include,
+    Omit
+}
+
+class FfiConverterTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice> {
+    public static FfiConverterTypeZetherAuditorChoice INSTANCE = new FfiConverterTypeZetherAuditorChoice();
+
+    public override ZetherAuditorChoice Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAuditorChoice.Include;
+            case 2: return ZetherAuditorChoice.Omit;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditorChoice.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAuditorChoice value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAuditorChoice value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAuditorChoice.Include: stream.WriteInt(1); break;
+            case ZetherAuditorChoice.Omit: stream.WriteInt(2); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditorChoice.Write()", value));
         }
     }
 }
@@ -36064,6 +40906,37 @@ class FfiConverterOptionalTypeForeignAuthenticator: FfiConverterRustBuffer<Forei
 
 
 
+class FfiConverterOptionalTypeProfileKeychain: FfiConverterRustBuffer<ProfileKeychain?> {
+    public static FfiConverterOptionalTypeProfileKeychain INSTANCE = new FfiConverterOptionalTypeProfileKeychain();
+
+    public override ProfileKeychain? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeProfileKeychain.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ProfileKeychain? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeProfileKeychain.INSTANCE.AllocationSize((ProfileKeychain)value);
+        }
+    }
+
+    public override void Write(ProfileKeychain? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeProfileKeychain.INSTANCE.Write((ProfileKeychain)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<RegistryWrite?> {
     public static FfiConverterOptionalTypeRegistryWrite INSTANCE = new FfiConverterOptionalTypeRegistryWrite();
 
@@ -36088,6 +40961,68 @@ class FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<RegistryWrit
         } else {
             stream.WriteByte(1);
             FfiConverterTypeRegistryWrite.INSTANCE.Write((RegistryWrite)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeSecretBytes: FfiConverterRustBuffer<SecretBytes?> {
+    public static FfiConverterOptionalTypeSecretBytes INSTANCE = new FfiConverterOptionalTypeSecretBytes();
+
+    public override SecretBytes? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeSecretBytes.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(SecretBytes? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize((SecretBytes)value);
+        }
+    }
+
+    public override void Write(SecretBytes? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeSecretBytes.INSTANCE.Write((SecretBytes)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds?> {
+    public static FfiConverterOptionalTypeConfirmMigratedSeeds INSTANCE = new FfiConverterOptionalTypeConfirmMigratedSeeds();
+
+    public override ConfirmMigratedSeeds? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeConfirmMigratedSeeds.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ConfirmMigratedSeeds? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeConfirmMigratedSeeds.INSTANCE.AllocationSize((ConfirmMigratedSeeds)value);
+        }
+    }
+
+    public override void Write(ConfirmMigratedSeeds? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeConfirmMigratedSeeds.INSTANCE.Write((ConfirmMigratedSeeds)value, stream);
         }
     }
 }
@@ -36250,6 +41185,37 @@ class FfiConverterOptionalTypeGasSources: FfiConverterRustBuffer<GasSources?> {
 
 
 
+class FfiConverterOptionalTypeKdfParams: FfiConverterRustBuffer<KdfParams?> {
+    public static FfiConverterOptionalTypeKdfParams INSTANCE = new FfiConverterOptionalTypeKdfParams();
+
+    public override KdfParams? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeKdfParams.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(KdfParams? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeKdfParams.INSTANCE.AllocationSize((KdfParams)value);
+        }
+    }
+
+    public override void Write(KdfParams? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeKdfParams.INSTANCE.Write((KdfParams)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeKemRecord: FfiConverterRustBuffer<KemRecord?> {
     public static FfiConverterOptionalTypeKemRecord INSTANCE = new FfiConverterOptionalTypeKemRecord();
 
@@ -36305,6 +41271,68 @@ class FfiConverterOptionalTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy?> {
         } else {
             stream.WriteByte(1);
             FfiConverterTypeKeyPolicy.INSTANCE.Write((KeyPolicy)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeLimits: FfiConverterRustBuffer<Limits?> {
+    public static FfiConverterOptionalTypeLimits INSTANCE = new FfiConverterOptionalTypeLimits();
+
+    public override Limits? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeLimits.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(Limits? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeLimits.INSTANCE.AllocationSize((Limits)value);
+        }
+    }
+
+    public override void Write(Limits? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeLimits.INSTANCE.Write((Limits)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds?> {
+    public static FfiConverterOptionalTypeMigratedSeeds INSTANCE = new FfiConverterOptionalTypeMigratedSeeds();
+
+    public override MigratedSeeds? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeMigratedSeeds.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(MigratedSeeds? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeMigratedSeeds.INSTANCE.AllocationSize((MigratedSeeds)value);
+        }
+    }
+
+    public override void Write(MigratedSeeds? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeMigratedSeeds.INSTANCE.Write((MigratedSeeds)value, stream);
         }
     }
 }
@@ -36591,6 +41619,68 @@ class FfiConverterOptionalTypeL1Fee: FfiConverterRustBuffer<L1Fee?> {
 
 
 
+class FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<ProfileUnlock?> {
+    public static FfiConverterOptionalTypeProfileUnlock INSTANCE = new FfiConverterOptionalTypeProfileUnlock();
+
+    public override ProfileUnlock? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeProfileUnlock.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ProfileUnlock? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeProfileUnlock.INSTANCE.AllocationSize((ProfileUnlock)value);
+        }
+    }
+
+    public override void Write(ProfileUnlock? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeProfileUnlock.INSTANCE.Write((ProfileUnlock)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice?> {
+    public static FfiConverterOptionalTypeZetherAuditorChoice INSTANCE = new FfiConverterOptionalTypeZetherAuditorChoice();
+
+    public override ZetherAuditorChoice? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAuditorChoice.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAuditorChoice? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAuditorChoice.INSTANCE.AllocationSize((ZetherAuditorChoice)value);
+        }
+    }
+
+    public override void Write(ZetherAuditorChoice? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAuditorChoice.INSTANCE.Write((ZetherAuditorChoice)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<AllowOpaqueCall?> {
     public static FfiConverterOptionalTypeAllowOpaqueCall INSTANCE = new FfiConverterOptionalTypeAllowOpaqueCall();
 
@@ -36615,6 +41705,37 @@ class FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<AllowOpaqu
         } else {
             stream.WriteByte(1);
             FfiConverterTypeAllowOpaqueCall.INSTANCE.Write((AllowOpaqueCall)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeConfirmDeleteUnbacked: FfiConverterRustBuffer<ConfirmDeleteUnbacked?> {
+    public static FfiConverterOptionalTypeConfirmDeleteUnbacked INSTANCE = new FfiConverterOptionalTypeConfirmDeleteUnbacked();
+
+    public override ConfirmDeleteUnbacked? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeConfirmDeleteUnbacked.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ConfirmDeleteUnbacked? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeConfirmDeleteUnbacked.INSTANCE.AllocationSize((ConfirmDeleteUnbacked)value);
+        }
+    }
+
+    public override void Write(ConfirmDeleteUnbacked? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeConfirmDeleteUnbacked.INSTANCE.Write((ConfirmDeleteUnbacked)value, stream);
         }
     }
 }
@@ -36990,6 +42111,98 @@ class FfiConverterSequenceTypeChainProfile: FfiConverterRustBuffer<ChainProfile[
 
 
 
+class FfiConverterSequenceTypeCredentialRef: FfiConverterRustBuffer<CredentialRef[]> {
+    public static FfiConverterSequenceTypeCredentialRef INSTANCE = new FfiConverterSequenceTypeCredentialRef();
+
+    public override CredentialRef[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new CredentialRef[length];
+        var readFn = FfiConverterTypeCredentialRef.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(CredentialRef[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeCredentialRef.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(CredentialRef[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeCredentialRef.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeEndpoint: FfiConverterRustBuffer<Endpoint[]> {
+    public static FfiConverterSequenceTypeEndpoint INSTANCE = new FfiConverterSequenceTypeEndpoint();
+
+    public override Endpoint[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new Endpoint[length];
+        var readFn = FfiConverterTypeEndpoint.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(Endpoint[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeEndpoint.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(Endpoint[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeEndpoint.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeEndpointConfig: FfiConverterRustBuffer<EndpointConfig[]> {
     public static FfiConverterSequenceTypeEndpointConfig INSTANCE = new FfiConverterSequenceTypeEndpointConfig();
 
@@ -37167,6 +42380,52 @@ class FfiConverterSequenceTypeGasVerify: FfiConverterRustBuffer<GasVerify[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeGasVerify.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeHiddenMatch: FfiConverterRustBuffer<HiddenMatch[]> {
+    public static FfiConverterSequenceTypeHiddenMatch INSTANCE = new FfiConverterSequenceTypeHiddenMatch();
+
+    public override HiddenMatch[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new HiddenMatch[length];
+        var readFn = FfiConverterTypeHiddenMatch.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(HiddenMatch[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeHiddenMatch.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(HiddenMatch[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeHiddenMatch.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -37772,6 +43031,52 @@ class FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer<ReviewField[]>
 
 
 
+class FfiConverterSequenceTypeReviewItem: FfiConverterRustBuffer<ReviewItem[]> {
+    public static FfiConverterSequenceTypeReviewItem INSTANCE = new FfiConverterSequenceTypeReviewItem();
+
+    public override ReviewItem[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ReviewItem[length];
+        var readFn = FfiConverterTypeReviewItem.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ReviewItem[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeReviewItem.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ReviewItem[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeReviewItem.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeSeedInfo: FfiConverterRustBuffer<SeedInfo[]> {
     public static FfiConverterSequenceTypeSeedInfo INSTANCE = new FfiConverterSequenceTypeSeedInfo();
 
@@ -37956,6 +43261,52 @@ class FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer<TokenInfo[]> {
 
 
 
+class FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuffer<UserProfileInfo[]> {
+    public static FfiConverterSequenceTypeUserProfileInfo INSTANCE = new FfiConverterSequenceTypeUserProfileInfo();
+
+    public override UserProfileInfo[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new UserProfileInfo[length];
+        var readFn = FfiConverterTypeUserProfileInfo.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(UserProfileInfo[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeUserProfileInfo.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(UserProfileInfo[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeUserProfileInfo.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer<ZetherLeg[]> {
     public static FfiConverterSequenceTypeZetherLeg INSTANCE = new FfiConverterSequenceTypeZetherLeg();
 
@@ -38094,6 +43445,52 @@ class FfiConverterSequenceTypeDelaySentence: FfiConverterRustBuffer<DelaySentenc
 
 
 
+class FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<Event[]> {
+    public static FfiConverterSequenceTypeEvent INSTANCE = new FfiConverterSequenceTypeEvent();
+
+    public override Event[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new Event[length];
+        var readFn = FfiConverterTypeEvent.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(Event[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeEvent.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(Event[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeEvent.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<MsigSlot[]> {
     public static FfiConverterSequenceTypeMsigSlot INSTANCE = new FfiConverterSequenceTypeMsigSlot();
 
@@ -38136,6 +43533,107 @@ class FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<MsigSlot[]> {
         value.ForEach(item => writerFn(item, stream));
     }
 }
+
+
+
+
+class FfiConverterDictionaryStringTypeChainSettings: FfiConverterRustBuffer<Dictionary<string, ChainSettings>> {
+    public static FfiConverterDictionaryStringTypeChainSettings INSTANCE = new FfiConverterDictionaryStringTypeChainSettings();
+
+    public override Dictionary<string, ChainSettings> Read(BigEndianStream stream) {
+        var len = stream.ReadInt();
+        var result = new Dictionary<string, ChainSettings>(len);
+        var readerKey = FfiConverterString.INSTANCE.Read;
+        var readerValue = FfiConverterTypeChainSettings.INSTANCE.Read;
+        for (int i = 0; i < len; i++) {
+            var key = readerKey(stream);
+            var value = readerValue(stream);
+            result[key] = value;
+        }
+
+        return result;
+    }
+
+    public override int AllocationSize(Dictionary<string, ChainSettings> value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationKeySizeFn = FfiConverterString.INSTANCE.AllocationSize;
+        var allocationKValueSizeFn = FfiConverterTypeChainSettings.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationKeySizeFn(item.Key) + allocationKValueSizeFn(item.Value));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(Dictionary<string, ChainSettings> value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Count);
+        var writerKey = FfiConverterString.INSTANCE.Write;
+        var writerValue = FfiConverterTypeChainSettings.INSTANCE.Write;
+        foreach (var item in value) {
+            writerKey(item.Key, stream);
+            writerValue(item.Value, stream);
+        }
+    }
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
 
 
 
@@ -38628,5 +44126,30 @@ internal static class ScaasSdkMethods {
     }
 
 
+    /// <summary>
+    /// Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+    /// keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+    /// `AbiMismatch` is the load check (spec §16.3), run first.
+    /// </summary>
+    /// <exception cref="SdkException"></exception>
+   public static async Task<UserProfiles> UserProfilesNew(ProfilesConfig @config, ProfileKeychain? @keychain, ForeignAuthenticator? @authenticator) 
+   {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        _UniFFILib.uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterTypeProfilesConfig.INSTANCE.Lower(@config), FfiConverterOptionalTypeProfileKeychain.INSTANCE.Lower(@keychain), FfiConverterOptionalTypeForeignAuthenticator.INSTANCE.Lower(@authenticator)),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfiles.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+   }
 }
 

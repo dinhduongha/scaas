@@ -21,8 +21,23 @@ assert (
 assert v.classify(CODE, {"is_verified": True, "is_partially_verified": True})[0] == "unverified"  # partial match
 assert v.classify(CODE, {"is_verified": True, "is_fully_verified": False})[0] == "unverified"
 assert v.classify(CODE, {})[0] == "unverified"
+# ARCH-POS-0029: a contract whose linked library must be shown passes only when the explorer lists it (control, then one change)
+LIB = "0x" + "cd" * 20
+assert (
+    v.classify(
+        CODE,
+        dict(
+            VER0 := {"is_verified": True, "is_fully_verified": True},
+            external_libraries=[{"name": "L", "address_hash": LIB.upper().replace("0X", "0x")}],
+        ),
+        shown=[LIB],
+    )[0]
+    == "verified"
+)
+assert v.classify(CODE, VER0, shown=[LIB])[0] == "unverified"  # the library not listed
+assert v.classify(CODE, VER0)[0] == "verified"  # nothing to show
 assert v.classify(CODE, {"is_verified": True}, genesis=True)[0] == "genesis"
-# NET-EVM-14: a genesis account of ours passes only verified or with its expected runtime byte for byte
+# NET-EVM-0014: a genesis account of ours passes only verified or with its expected runtime byte for byte
 VER = {"is_verified": True, "is_partially_verified": False, "is_fully_verified": True}
 assert v.classify(CODE, {}, genesis=True, ours=CODE)[0] == v.GENESIS_OURS  # control: the expected code
 assert v.classify(CODE, VER, genesis=True, ours=CODE)[0] == v.GENESIS_OURS
@@ -32,9 +47,9 @@ assert (
     v.classify(CODE, {"is_verified": True, "is_partially_verified": True}, genesis=True, ours="0x6080")[0]
     == "unverified"
 )
-rv = v.ours_at_genesis(7622)
-assert list(rv) == ["0xd33d17991f57befb4ccbb3e57c477c10bde5b465"] and v.ours_at_genesis(
-    22776
+rv = v.ours_at_genesis(22779)
+assert list(rv) == ["0xea6267e8e26fee29babcd5da1aeedaa02168d099"] and v.ours_at_genesis(
+    22777
 ) == {} == v.ours_at_genesis(31337)
 assert v.classify("0x", {})[0] == "no code"
 assert v.classify("0x00" + "ff" * 40, {})[0] == "data"
@@ -104,12 +119,12 @@ assert v.env_addrs("0x" + env) == ["0x" + "11" * 20, "0x" + "22" * 20, f"0x{a1 +
 page = w(64) + w(2) + w(2) + w(a1) + w(0) * 7 + w(a2) + w(0) * 7
 assert v.page_addrs("0x" + page) == ["0x" + "11" * 20, "0x" + "22" * 20]
 assert v.addr_words("0x" + w(a1) + w(5) + w(0)) == ["0x" + "11" * 20]
-assert v.COMPILES.search("Compiling 3 files with Solc 0.8.37") and not v.COMPILES.search(
+assert v.COMPILES.search("Compiling 3 files with Solc 0.8.38") and not v.COMPILES.search(
     "No files changed, compilation skipped"
 )
 
 
-# explorer config (NET-EVM-12): a remote target names its explorer, else VERIFY_NOT_CONFIGURED
+# explorer config (NET-EVM-0012): a remote target names its explorer, else VERIFY_NOT_CONFIGURED
 def nc(net, env):
     try:
         v.config(net, env)
@@ -125,7 +140,7 @@ assert (c["kind"], c["url"], c["rpc"], c["scan"]) == (
     "http://127.0.0.1:8545",
     True,
 )
-assert v.config("scaas-testnet", {"RPC_7622": "http://h:1", "VERIFY_SCAN": "0"})["rpc"] == "http://h:1"
+assert v.config("scaas-testnet", {"RPC_SCAAS_TESTNET": "http://h:1", "VERIFY_SCAN": "0"})["rpc"] == "http://h:1"
 assert "no explorer" in nc("base-sepolia", {"VERIFY_RPC": "https://rpc.example"})
 assert "not one of" in nc(
     "x", {"VERIFY_EXPLORER": "routescan", "VERIFY_URL": "https://e.example/api", "VERIFY_RPC": "https://r"}
@@ -146,7 +161,7 @@ assert (
 # request shapes, offline
 A = "0x" + "11" * 20
 assert (
-    v.lookup_url("blockscout", "http://127.0.0.1:8548/api", 7622, A)
+    v.lookup_url("blockscout", "http://127.0.0.1:8548/api", 22779, A)
     == f"http://127.0.0.1:8548/api/v2/smart-contracts/{A}"
 )
 u = v.lookup_url("etherscan", "https://api.etherscan.io/v2/api", 8453, A, "k123")
@@ -189,7 +204,7 @@ assert v.classify(CLONE, v.normalize("etherscan", {"result": [{}]}, CLONE), Fals
 # deploy sets (owner 2026-11-16): every set's entries with DEPLOY_SET all, one set's with a label, named refusals
 import deploybook as _db  # noqa: E402
 
-_h = _db.header("scaas-testnet", "SCaaS testnet", 7622, "0x" + "9a" * 32, "testnet")
+_h = _db.header("scaas-testnet", "SCaaS testnet", 22779, "0x" + "9a" * 32, "testnet")
 _on, _off = dict(_h, ua_registry="0x" + "0a" * 20), dict(_h, ua_registry="0x" + "0b" * 20)
 _bk = _db.set_merge(_off, _db.set_merge(_on, None, "mldsa-on", ""), "mldsa-off", "")
 _rel = dict(_h, NormalToken={"address": "0x" + "0c" * 20})
@@ -204,3 +219,16 @@ for _ds, _name in (("mldsa-x", "DEPLOY_SET_UNKNOWN"), ("mldsa-on", "DEPLOY_SET_M
     except _db.BookError as e:
         assert str(e).startswith(_name + ":"), str(e)
 print("test_vcheck: ok")
+
+# linked_libraries: only for the names of VERIFY_LIBRARIES, the address read at the artifact's link offset
+import json as _j
+import tempfile as _t
+
+with _t.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+    _j.dump({"deployedBytecode": {"linkReferences": {"src/L.sol": {"L": [{"start": 3, "length": 20}]}}}}, f)
+dep = "0x" + "11" * 3 + "cd" * 20 + "22" * 4
+os.environ.pop("VERIFY_LIBRARIES", None)
+assert v.linked_libraries(("r", f.name, "src/P.sol", "PqChat"), dep) == [("src/L.sol", "L", "0x" + "cd" * 20)]
+assert v.linked_libraries(("r", f.name, "src/T.sol", "NormalToken"), dep) == []  # not a VERIFY_LIBRARIES name
+os.unlink(f.name)
+print("test_vcheck: linked libraries ok")

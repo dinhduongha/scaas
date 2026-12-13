@@ -1,0 +1,14 @@
+# gas-8037 T3 (ARCH-POS-33): PqzAuth.proofHash (dec1576c0) and debit_min_gas (f7a946fb2): the mutants and the per-set runs.
+# Full output in git-ignored .log files. step | commit | rc | counts
+proofHash mutants (runs/2026-11-30-gas8037-proofhash-mutants.py, test/pqz/{PqzTyped,PqzVerifierFee,PqzOffchainCore}), baseline green before each | f7a946fb2 | 0 | 4 / 4 killed
+killed   | M1 the holder's digest without proofHash | PqzCore.sol | rc=1 | 5 failed: test_builtOp_afterAChange, test_pqzAuthBindsTheProof, test_pqzAuthDigestVectors, test_pqzAuthWalletDigest, test_split_direct
+killed   | M2 the holder's digest over the empty proof | PqzCore.sol | rc=1 | 4 failed: test_builtOp_afterAChange, test_pqzAuthBindsTheProof, test_pqzAuthWalletDigest, test_split_direct
+killed   | M3 the verdict over another proof hash | PqzCore.sol | rc=1 | 25 failed: test_builtOp_afterAChange, test_ciphertexts_sameInBothModes, test_disclosure_movesNoBalance, test_inflight_offchain_refused, test_keyReused_legs_offchain, test_keys_unproven_offchainAccepts, test_mode_immutable, test_offchain_neverCallsPrecompile, test_payment_currentVerifierWhilePending, test_payment_derivedVerifierFromZero, test_payment_everyForm, test_payment_zeroFee, test_pqzAuthBindsTheProof, test_pqzVerdict_epochABA, test_pqzVerdict_expired, test_pqzVerdict_positiveControl, test_pqzVerdict_rejectedSignature, test_pqzVerdict_shapeChanged_nativeCode, test_pqzVerdict_starvedIsUAVerifyGas, test_pqzVerdict_wrongEpoch, test_pqzVerdict_wrongToken, test_release_zeroDep_offchainInits, test_setter_cancelByTheCurrentValue, test_split_direct, test_split_envelope
+killed   | M4 proofHash before bodyHash | PqzCore.sol | rc=1 | 5 failed: test_builtOp_afterAChange, test_pqzAuthBindsTheProof, test_pqzAuthDigestVectors, test_pqzAuthWalletDigest, test_split_direct
+set-sensitive, at-set.sh n2048-kmax1024 sensitive | dec1576c0 | 1 | 1,613 passed, 1 failed: test_debitMinGas_isTheCheapestLogDebit (7365000 < 7376134)
+set-sensitive, at-set.sh n2560-kmax16384 sensitive | dec1576c0 | 1 | 1,607 passed, 1 failed: test_debitMinGas_isTheCheapestLogDebit (7793000 < 7807149)
+set-sensitive, at-set.sh n2816-kmax65536 sensitive | dec1576c0 | 1 | 1,595 passed, 1 failed: test_debitMinGas_isTheCheapestLogDebit (8034000 < 8048747)
+lane n2048-kmax1024: modules, then test_debitMinGas_isTheCheapestLogDebit | f7a946fb2 | 0 | modules 35 / 35; debitMinGas passed
+lane n2560-kmax16384: modules, then test_debitMinGas_isTheCheapestLogDebit | f7a946fb2 | 0 | modules 35 / 35; debitMinGas passed
+lane n2816-kmax65536: modules, then test_debitMinGas_isTheCheapestLogDebit | f7a946fb2 | 0 | modules 35 / 35; debitMinGas passed
+default set n2304-kmax4096: test_debitMinGas_isTheCheapestLogDebit | f7a946fb2 | 0 | passed (6,086,898 <= 6,087,000)

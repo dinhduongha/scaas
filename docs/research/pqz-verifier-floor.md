@@ -4,7 +4,7 @@
 
 Written 2026-10-13 at the owner's request, after the upstream cross-check (`pqz-core-e-s1.md` §10). Question: LaZer's
 generic `tbox` verifier takes 6.6 s (upstream) / 15 s (fork) on `R_TX`. Could a verifier written for our fixed
-statements get near the 50 ms p99 verify limit (CTR-PQZ-09), or is the floor of the protocol itself far above it? If
+statements get near the 50 ms p99 verify limit (CTR-PQZ-0009), or is the floor of the protocol itself far above it? If
 the floor is far above, PQZL is off-chain / aggregation only and PQZH becomes the on-chain kind
 (`pqz-proof-alternatives.md` §6). **No decision is recorded here.** Branch `pqz-verifier-floor`; code
 `pqz-core/research/floor/`.

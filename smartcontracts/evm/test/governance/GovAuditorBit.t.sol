@@ -98,7 +98,7 @@ contract AudMasks13 is WrappedPqzRegulatedToken {
     }
 }
 
-/// The setAuditor round A1 (spec 2026-11-17-set-auditor.md §3, §13 "Bits and masks"; CTR-GOV-31): bit 32 `AUDITOR`, a power
+/// The setAuditor round A1 (spec 2026-11-17-set-auditor.md §3, §13 "Bits and masks"; CTR-GOV-0031): bit 32 `AUDITOR`, a power
 /// of the confidential kinds 2, 3, 4, 5, 10, 11, 12, 13 only; any holder (a native EOA, a single-key UA, an `msig`, a
 /// contract), never contract-only, never delay-relaxed, never delegable (`DelegableRefused(32)`); not enableable, not in
 /// `REGULATED_ROLES` (kinds 8 and 9 refuse it as `NoSuchRole(32)`, never `RoleWithoutFeature(32)`); refused at `init` on a
@@ -222,7 +222,25 @@ contract GovAuditorBitTest is PqzOffchainBase {
         IFactoryToken.TokenConfig memory c = _cfg(uint256(1) << 40);
         (c.admin, c.lockedFeatures) = (owner_, 0);
         c.features |= M;
-        c.conf = IFactoryToken.ConfidentialConfig("", 0, 0, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 0,
+            maxShielded: 0,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         Catalogue.release(
             factory,
             IOpenFactory.TokenKind.NORMAL,
@@ -300,7 +318,25 @@ contract GovAuditorBitTest is PqzOffchainBase {
         IFactoryToken.TokenConfig memory c = _cfg(uint256(1) << 40);
         (c.admin, c.lockedFeatures) =
         (owner_, (uint256(1) << GovernanceBits.DENYLIST) | (uint256(1) << GovernanceBits.ALLOWLIST));
-        c.conf = IFactoryToken.ConfidentialConfig("", 0, 0, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 0,
+            maxShielded: 0,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         IGovernance r8 = IGovernance(f.createToken(IOpenFactory.TokenKind.NORMAL_REGULATED, 1, abi.encode(c), "kind 8"));
         bytes32 h = nid(vm.addr(0xE0B));
         vm.expectRevert(abi.encodeWithSelector(IGovernance.NoSuchRole.selector, BIT));

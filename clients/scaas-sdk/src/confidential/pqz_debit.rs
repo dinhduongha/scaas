@@ -9,27 +9,32 @@
 //!    as given, an unwrap's with `unwrap_envelope`.
 //! 3. The facade's `proveTransfer` / `proveTransferMulti` / `proveBurn` off the async workers (`Sdk::heavy`); the arguments
 //!    are the statement's parts (`u`, `v_t`, `v_f`, `v_a`, per leg), its salt, the answer's `p`, `ownTag` and sealed memo.
-//! 4. The holder's `PqzAuth` over the statement (`scaas-ua` `pqz_auth_message`, purpose `zether-auth`, P-T16-1), signed by
-//!    `submit` before the entry and attached as `extra.pqzAuth`; the `PqzSignedVerdict` attached as `extra.pqzVerdict`: on an
-//!    `OFFCHAIN` token the checked verdict of the token's verifier ([`super::verdict`]; refused: `VerdictRefused`, nothing
-//!    sent), on a `PRECOMPILE` token the empty one the token never reads.
+//! 4. The holder's `PqzAuth` over the statement and the proof (`scaas-ua` `pqz_auth_message`: `proofHash` = keccak256 of
+//!    the proof, ARCH-POS-0033, so it is signed after proving; purpose `zether-auth`, P-T16-1), signed by
+//!    `submit` before the entry and attached as `extra.pqzAuth`. `extra.pqzVerdict` is the empty `PqzSignedVerdict`: a
+//!    `PRECOMPILE` token never reads it; on an `OFFCHAIN` token `submit` replaces it, after the holder signed and the
+//!    operation is written ahead, by the checked verdict of the token's verifier ([`super::verdict`]; refused:
+//!    `VerdictRefused`, nothing sent; CTR-PQZ-0081, CLI-SDK-0010), and the review names the commitment `at-send`.
+//!
+//! The order (CLI-SDK-0010, core-l0 T5a): every request of `prepare` (the words, the lane's nonce, the chain's time:
+//! [`Op::reads`]) precedes the facade's prove call; after it the operation is built offline ([`Op::build`]) and nothing is
+//! sent, on success or refusal.
 //!
 //! `accHint` is sent empty: the token reads `acc`'s slots (a stale or missing hint never reverts). ponytail: no hint, which
 //! costs a materialised PQZL op 1 0.5–0.9 M gas more (pq-zero-knowledge.md §7.2); send the packed stream when that matters.
-//! Decoys of an op 7 (CTR-UA-29, T26 B2-2, as Zether's): the caller names the real legs and a count of decoys; the SDK draws
+//! Decoys of an op 7 (CTR-UA-0029, T26 B2-2, as Zether's): the caller names the real legs and a count of decoys; the SDK draws
 //! the decoys uniformly from the registry line's `0x0142` lists (never the holder or a real recipient, amount 0), then
 //! shuffles every leg's position, both draws by the facade's CSPRNG (`pickDecoys`) on public data only; the facade refuses a
 //! leg count outside the set's built ones.
 //! UNAUDITED.
 use super::pqz::{call, field as sfield, holder, read};
-use super::verdict::{request as verdict, PqzVerdictRequest};
+use super::verdict::PqzVerdictRequest;
 use crate::op::{
-    addr20, dec, evm, field, hex, lane_nonce, unhex, Draft, KeyRef, Op, Prepared, ReviewField,
-    Source,
+    addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, ReviewField, Source,
 };
 use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
-use alloy::primitives::{Address, U256};
+use alloy::primitives::U256;
 use scaas_ua::facade::pqz::{
     bind_mode, envelope_binding, pqz_auth_message, pqz_set, unwrap_envelope, Mode, PqzEnvelope,
     Verification, V_BYTES,
@@ -68,7 +73,7 @@ pub struct PqzLeg {
 }
 
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 /// `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -180,7 +185,8 @@ fn part(stmt: &[u8], off: usize, n: usize) -> Result<String, SdkError> {
     stmt.get(off..off + n).map(hex).ok_or(SdkError::Internal)
 }
 
-/// The empty `PqzSignedVerdict` a `PRECOMPILE` token never reads.
+/// The empty `PqzSignedVerdict`: a `PRECOMPILE` token never reads it; an `OFFCHAIN` debit carries it until `submit` attaches
+/// the checked one.
 fn no_verdict() -> Value {
     let z = hex(&[0u8; 32]);
     json!({"pqzVerdict": {"token": ZERO20, "chainId": "0", "proofSystemId": z, "statementHash": z, "proofHash": z,
@@ -190,9 +196,9 @@ fn no_verdict() -> Value {
 impl super::Confidential {
     /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
     /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
-    /// `ProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
-    /// `ReceiverUnregistered`, `VerdictRefused` (an `OFFCHAIN` token), `Argument` (a word set the facade refuses, a balance
-    /// below the amount and fee), the pool's codes.
+    /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
+    /// `ReceiverUnregistered`, `Argument` (a word set the facade refuses, a balance below the amount and fee), the pool's codes.
+    /// An `OFFCHAIN` token's verdict is `submit`'s (`VerdictRefused` there).
     pub async fn prepare_pqz_transfer(&self, r: PqzTransfer) -> Result<Arc<Prepared>, SdkError> {
         self.pqz_single("UAPqzTransferSingle", r).await
     }
@@ -351,16 +357,16 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                // a profile disabling `pqz` refuses before any read, proof or verdict request (T26 B2-11)
+                // a chain profile disabling `pqz` refuses before any read, proof or verdict request (T26 B2-11)
                 crate::op::kind_enabled(&evm(&sdk, &d.chain)?.0, "pqz")?;
                 let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
                 if let Form::Multi { legs, decoys, .. } = &mut d.form {
-                    *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &ua, legs, *decoys).await?;
+                    *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &d.token, &ua, legs, *decoys).await?;
                 }
                 let pk = key.1.pk();
-                let (profile, chain_id, pool) = evm(&sdk, &d.chain)?;
+                let (chain_profile, chain_id, _) = evm(&sdk, &d.chain)?;
                 let t = addr20(&d.token.to_ascii_lowercase())?;
-                let uid: W = unhex(&profile.chain_uid)?.try_into().map_err(|_| SdkError::Argument)?;
+                let uid: W = unhex(&chain_profile.chain_uid)?.try_into().map_err(|_| SdkError::Argument)?;
                 let others: Vec<W> = match &d.form {
                     Form::Single { to, .. } => vec![*to],
                     Form::Multi { legs, .. } => legs.iter().map(|l| l.0).collect(),
@@ -373,7 +379,11 @@ impl super::Confidential {
                 // the envelope's binding over the lane's next nonce (`PqzLayer._uaEnvelopeBinding`)
                 let e = &d.envelope;
                 let batch = dec(&json!(d.batch))?;
-                let nonce = lane_nonce(&pool, Address::from(t), "pqz", &ua, batch, None).await?;
+                // the read half last (the chain's time with the nonce), before the facade proves: nothing is read after it
+                let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?
+                    .with_quote(&sdk, &d.chain, &d.signer, t)
+                    .await?;
+                let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 let word = |x: U256| x.to_be_bytes::<32>();
                 let binding = envelope_binding(
                     chain_id,
@@ -549,14 +559,20 @@ impl super::Confidential {
                     .map(|row| row.entry)
                     .ok_or(SdkError::Internal)?;
                 vop.insert("entry".into(), json!(entry));
-                vop.insert("args".into(), Value::Object(args.clone()));
+                // core-l0 cx G-3 (VS-0020): the verifier decodes `p` and `keyVersion` (`uint64`) from JSON numbers; the node
+                // job below keeps its decimal strings
+                let mut vargs = args.clone();
+                vargs.insert("p".into(), json!(p));
+                vargs.insert("keyVersion".into(), json!(d.key_version));
+                vop.insert("args".into(), Value::Object(vargs));
                 message.insert("from".into(), json!(hex(&ua)));
                 message.insert("args".into(), Value::Object(args));
                 message.insert("proof".into(), json!(proof));
                 message.insert("accHint".into(), json!("0x"));
                 put_envelope(&mut message, &d.batch, e);
                 message.insert("nonce".into(), json!(nonce.to_string()));
-                // the verdict on an `OFFCHAIN` token, checked before it is attached (spec §9.3); none on `PRECOMPILE`
+                // the verdict on an `OFFCHAIN` token: `submit`'s, after the holder signed (CTR-PQZ-0081); the request kept, no
+                // request made here
                 let verdict = if offchain {
                     let q = PqzVerdictRequest {
                         chain: d.chain.clone(),
@@ -565,14 +581,16 @@ impl super::Confidential {
                         statement: hex(&stmt),
                         proof: proof.clone(),
                     };
-                    verdict(&sdk, &q).await?
+                    // the one transport built: the verifier's direct endpoint, nothing that lands leaving before the send
+                    d.review.push(field("commitment", "at-send", "at-send", Source::Derived));
+                    Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)
                 } else {
-                    no_verdict()
+                    None
                 };
-                let auth = pqz_auth_message(op, &stmt)?;
-                // round 3t (CTR-PQZ-36): an `OFFCHAIN` debit names its proved fee word for the node
+                let auth = pqz_auth_message(op, &stmt, &unhex(&proof)?)?;
+                // round 3t (CTR-PQZ-0036): an `OFFCHAIN` debit names its proved fee word for the node
                 let mut extra = Map::new();
-                extra.insert("pqzVerdict".into(), verdict);
+                extra.insert("pqzVerdict".into(), no_verdict());
                 if offchain {
                     extra.insert("pqz_fee".into(), json!(fee.to_string()));
                 }
@@ -580,7 +598,7 @@ impl super::Confidential {
                     Form::Unwrap { underlying, .. } => vec![*underlying],
                     _ => vec![],
                 };
-                Op::prepare(
+                Op::build(
                     &sdk,
                     Draft {
                         chain: d.chain,
@@ -600,21 +618,26 @@ impl super::Confidential {
                         key_index: U256::ZERO,
                         target: None,
                     },
+                    None,
+                    reads,
+                    verdict,
                 )
-                .await
             })
             .await
     }
 }
 
-/// The legs of an op 7 (CTR-UA-29, T26 B2-2, as `zether::proved`): `decoys` drawn uniformly from the registry line's `0x0142`
-/// lists ([`crate::line::decoy_candidates`]), never the holder `ua` or a real recipient, of amount 0, then every leg's position
-/// shuffled; both draws by the facade's `pickDecoys` (its CSPRNG), on public data only.
+/// The legs of an op 7 (CTR-UA-0029, T26 B2-2, as `zether::proved`): `decoys` drawn uniformly from the registry line's `0x0142`
+/// lists ([`crate::line::decoy_candidates`]), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
+/// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
+/// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
+#[allow(clippy::too_many_arguments)]
 async fn drawn(
     sdk: &Sdk,
     signer: &KeyRef,
     version: u64,
     chain: &str,
+    token: &str,
     ua: &W,
     legs: &[(W, u64)],
     decoys: u32,
@@ -625,6 +648,11 @@ async fn drawn(
         let cands = crate::line::decoy_candidates(&pool, registry).await?;
         let mut exclude = vec![hex(ua)];
         exclude.extend(all.iter().cloned());
+        exclude.extend(
+            super::pqz::auditor_party(sdk, chain, token)
+                .await?
+                .map(|a| hex(&a)),
+        );
         let cands: Vec<String> = cands.iter().map(|u| hex(u)).collect();
         let req = json!({"candidates": cands, "exclude": exclude, "count": decoys});
         let d = call(sdk, holder(sdk, signer, version)?.1, "pickDecoys", &req).await?;

@@ -17,11 +17,11 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UACall} from "../ua/UACall.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 
-/// Step 8 of the three-key round (spec 2026-11-13-pqz-three-keys §12; owner 2026-11-14 "không cần hỏi"): the cost table per set,
+/// Step 8 of the three-key round (spec 2026-11-13-pqz-three-keys §12; owner 2026-11-14): the cost table per set,
 /// measured. Each row is its own transaction (`isolate`) measured cold (a snapshot reverted around it): REGULAR gas (intrinsic,
 /// calldata or the EIP-7976 floor, execution) and EIP-8037 STATE gas apart, as `PqzStatePinGasTest`. Op 1 and the refresh are
 /// relayed full transactions with a FIXED outer fee of 7 on both paths (`mtxExecute`, ECDSA; `uaExecute`, an `mldsa65` fee UA);
-/// the holder's and the fee UA's ML-DSA-65 at 100,006 [estimate] (`GasBurner`), the verdict a real ECDSA `PqzVerdict` of the
+/// the holder's and the fee UA's ML-DSA-65 at 151,718 [estimate] (`GasBurner`), the verdict a real ECDSA `PqzVerdict` of the
 /// token's verifier, the proof pseudo-random bytes of the set's vector length (env `PQZ_PROOF_<FORM>`, set by the runner from
 /// `smartcontracts/vectors/pqz/<set>/proof_pqzl*.json`; defaults n2304-kmax4096's). A scoped key record and its stored `R_REG`
 /// proof are direct registry transactions, the `PQZ` op 3 at the set's provisional `REGISTER` row (`test/vectors/pqz-gas`).
@@ -49,7 +49,7 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
         for (uint256 i; i < 3; ++i) {
             _shieldOn(ts[i], bob, 100);
             _public(ts[i], vm.addr(RKEY), 1000);
-            ts[i].mintToUA(feeUA, 1000, EnvKit.codeUidOf(address(ts[i]))); // round 3zb: the chain word (CTR-GOV-28 Change)
+            ts[i].mintToUA(feeUA, 1000, EnvKit.codeUidOf(address(ts[i]))); // round 3zb: the chain word (CTR-GOV-0028 Change)
             minted += 1000;
         }
         vm.roll(block.number + 1);
@@ -139,7 +139,7 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
         }
         uint256 snap = vm.snapshotState();
         vm.clearMockedCalls();
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         vm.prank(RELAYER);
         uint256 g = _gasTo(address(t), call);
         _log(string.concat(row, ua ? " | uaExecute" : " | mtxExecute"), g);
@@ -214,7 +214,7 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
         string memory head = string.concat("GAS3K ", PqzSet.NAME, " | ", row);
         console2.log(
             string.concat(
-                head, " | setPqzScopedKey regular with ML-DSA 100,006 ", vm.toString(g1), " state ", vm.toString(s1)
+                head, " | setPqzScopedKey regular with ML-DSA 151,718 ", vm.toString(g1), " state ", vm.toString(s1)
             )
         );
         console2.log(
@@ -244,8 +244,8 @@ contract PqzThreeKeysGasTest is PqzOffchainBase {
         (rScope, rKem, rPopHash) = (scope, k, popHash);
         _setCall(ua);
         Vm.Gas memory g = vm.lastCallGas();
-        // the holder's ML-DSA-65 signature is the fixture's mock here: its price, 100,006 [estimate], added
-        return (g.gasTotalUsed + 100_006, uint256(int256(g.gasStateUsed)));
+        // the holder's ML-DSA-65 signature is the fixture's mock here: its price, 151,718 [estimate], added
+        return (g.gasTotalUsed + 151_718, uint256(int256(g.gasStateUsed)));
     }
 
     function _setCall(bytes32 ua) internal {

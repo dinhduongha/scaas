@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The hand-off (spec §27.5 (c); plan T41.evm; decisions CLI-SDK-32's self-relay rule, CLI-SDK-33 (23), (49)): the signer signs
+//! The hand-off (spec §27.5 (c); plan T41.evm; decisions CLI-SDK-0032's self-relay rule, CLI-SDK-0033 (23), (49)): the signer signs
 //! an operation once and hands its named fields and signature to its payee out of band ([`SignedOpBlob`]); the payee imports
 //! it, every check in its order with its named refusal, and submits it with its own native key (`SubmitPath::SelfRelay`), paying
 //! the gas. `scaas-ua` rebuilds the signed bytes from the named fields; the chain judges the signature (the simulation from the
@@ -37,9 +37,27 @@ fn payee_of(m: &Value) -> Option<&str> {
         .and_then(Value::as_str)
 }
 
+/// The token entry row an imported blob of `name`, `kind`, `entry` (`ids`: the ids form) is (spec §27.5 (g) 9): a token's own
+/// rows, never a confidential one; `None`: the import refuses it (`ImportKindRefused`), so a hand-off of it is refused too.
+fn token_row(
+    name: &str,
+    kind: &str,
+    entry: &str,
+    ids: bool,
+) -> Option<scaas_ua::wallet::entries::EntryRow> {
+    let by_ids = ids && name == "UAMetaTransfer" && entry == "mtxExecuteTransfer";
+    scaas_ua::wallet::entries::entry_rows()
+        .into_iter()
+        .find(|r| {
+            r.name == name && r.kinds.contains(&"token") && (by_ids || (!ids && r.entry == entry))
+        })
+        .filter(|_| kind == "token")
+}
+
 impl Op {
     /// The signer's side (spec §27.5 (c)): signs `prepared` once under its check, writes its row ahead (state `handed_off`,
     /// path `handoff`, its id `prepared.id()` for `Op::state`), sends nothing, and returns the blob for its payee. `PreparedUnknown`, `PreparedStale`; `Argument` for an
+    /// operation the payee's import refuses by its kind (a confidential one: core-l0 cx D-10), an
     /// operation with a fee (a hand-off is fee 0, (b)), a relay fee's paid call, an order's other contract or a
     /// `bls12381-multi` group (its aggregate is `submit_bls_multi`'s). The row ends on chain facts only.
     pub async fn hand_off(&self, prepared: Arc<Prepared>) -> Result<SignedOpBlob, SdkError> {
@@ -52,6 +70,8 @@ impl Op {
                     || p.t.relay_call.is_some()
                     || p.t.target.is_some()
                     || matches!(p.signer(), KeyRef::BlsMulti { .. } | KeyRef::Signed { .. })
+                    // core-l0 cx D-10: only what the payee's import takes (a token's own rows), never a confidential kind
+                    || token_row(p.t.name, p.t.kind, &p.entry(), p.t.ids).is_none()
                 {
                     return Err(SdkError::Argument);
                 }
@@ -61,8 +81,8 @@ impl Op {
                         .map(|(f, b, n)| (hex(f), b.to_string(), n.to_string()))
                         .ok_or(SdkError::Argument)?;
                 fresh(&sdk, p).await?;
-                let (profile, _, pool) = evm(&sdk, &p.chain())?;
-                let from_block = super::final_number(&pool, &profile).await?;
+                let (chain_profile, _, pool) = evm(&sdk, &p.chain())?;
+                let from_block = super::final_number(&pool, &chain_profile).await?;
                 take(&sdk, &prepared)?;
                 let signed = async {
                     let (sig, extra) = signature(&sdk, p).await?;
@@ -80,6 +100,7 @@ impl Op {
                 };
                 // the row's id is the operation's (`prepared.id()`, the typed digest): the signer follows it by `Op::state`
                 let row = Row {
+                    refusal: None,
                     op: p.id(),
                     chain: p.chain(),
                     entry: p.entry(),
@@ -102,6 +123,7 @@ impl Op {
                     state: "handed_off".into(),
                     detail: "Signed".into(),
                     landed: None,
+                    imported: false,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))
                         .map(dec)
@@ -115,13 +137,14 @@ impl Op {
                     message: p.t.message.clone(),
                     extra: extra.clone(),
                     fact: None,
+                    verdict: None,
                     basis: None,
                 };
                 // the write ahead: the signature leaves the SDK only in the blob returned after it
                 state::put(&sdk, &row).await?;
                 Ok(SignedOpBlob {
                     v: 1,
-                    chain_uid: profile.chain_uid.to_ascii_lowercase(),
+                    chain_uid: chain_profile.chain_uid.to_ascii_lowercase(),
                     family: "evm".into(),
                     contract: hex(&p.t.contract),
                     entry: p.entry(),
@@ -139,13 +162,13 @@ impl Op {
     }
 
     /// The payee's side (spec §27.5 (c)): the blob's checks in order, each its refusal, then an ordinary [`Prepared`] whose
-    /// signature is made, for `quote` and `submit` on `SubmitPath::SelfRelay` by `expect.payer`: the profile's `chain_uid` and
-    /// family (`ProfileMismatch`); the contract a listed token of the profile (`ProfileMismatch`); a confidential kind or a
+    /// signature is made, for `quote` and `submit` on `SubmitPath::SelfRelay` by `expect.payer`: the chain profile's `chain_uid` and
+    /// family (`ChainProfileMismatch`); the contract a listed token of the chain profile (`ChainProfileMismatch`); a confidential kind or a
     /// struct the token rows do not hold (`ImportKindRefused`); a pay or transfer to none of `expect.payee` (`ImportNotPayee`);
     /// a `relayer` bound to another address than the payer's (`ImportRelayerBound`); a fee (`ImportFeeRefused`); fewer than
     /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent (`ImportConsumed`); then `scaas-ua` rebuilds
     /// the typed data and the calldata from the named fields, and the calldata simulated from the payer must not revert
-    /// (`ImportedOpRefused`); a signer kind the profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
+    /// (`ImportedOpRefused`); a signer kind the chain profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
     /// `Argument` for a payer that is not an EVM native key.
     pub async fn import_signed(
         &self,
@@ -157,35 +180,28 @@ impl Op {
             .spawn(async move {
                 // review A2-7: `from_json`'s bounds (size, depth) however the blob was built (a binding's record, serde)
                 SignedOpBlob::from_json(&blob.to_json()?)?;
-                let c = sdk.chain(&expect.chain)?;
+                let c = &sdk.chain(&expect.chain)?;
                 // 1. the chain
                 if blob.v != 1
                     || blob.family != "evm"
-                    || c.profile.family != Family::Evm
-                    || !blob.chain_uid.eq_ignore_ascii_case(&c.profile.chain_uid)
+                    || c.chain_profile.family != Family::Evm
+                    || !blob
+                        .chain_uid
+                        .eq_ignore_ascii_case(&c.chain_profile.chain_uid)
                 {
-                    return Err(SdkError::ProfileMismatch);
+                    return Err(SdkError::ChainProfileMismatch);
                 }
-                // 2. a listed token of the profile
+                // 2. a listed token of the chain profile
                 if !c
-                    .profile
+                    .chain_profile
                     .tokens
                     .iter()
                     .any(|t| t.address.eq_ignore_ascii_case(&blob.contract))
                 {
-                    return Err(SdkError::ProfileMismatch);
+                    return Err(SdkError::ChainProfileMismatch);
                 }
                 // 3. the kind: a token's own rows, never a confidential one (spec §27.5 (g) 9)
-                let ids =
-                    blob.ids && blob.name == "UAMetaTransfer" && blob.entry == "mtxExecuteTransfer";
-                let row = scaas_ua::wallet::entries::entry_rows()
-                    .into_iter()
-                    .find(|r| {
-                        r.name == blob.name
-                            && r.kinds.contains(&"token")
-                            && (ids || (!blob.ids && r.entry == blob.entry))
-                    })
-                    .filter(|_| blob.kind == "token")
+                let row = token_row(&blob.name, &blob.kind, &blob.entry, blob.ids)
                     .ok_or(SdkError::ImportKindRefused)?;
                 // 4. a payee's operation pays one of the importer's ids
                 if let Some(to) = payee_of(&blob.message) {
@@ -211,7 +227,7 @@ impl Op {
                 if !fee.is_zero() || fee_of(row.name, &blob.message)? != "0" {
                     return Err(SdkError::ImportFeeRefused);
                 }
-                let (profile, _, pool) = evm(&sdk, &expect.chain)?;
+                let (chain_profile, _, pool) = evm(&sdk, &expect.chain)?;
                 // review A2-7: the blob's signer is the operation's `from`
                 let from = unhex(
                     env.get("from")
@@ -222,7 +238,7 @@ impl Op {
                     return Err(SdkError::Argument);
                 }
                 // the signer's kind as the signer and the signature show it (T26 B-15), never the blob's word alone: a native
-                // id (an EVM address left-padded, CTR-UA-03) is the gas tables' kind 0 (`NATIVE_EVM`) and no other; a
+                // id (an EVM address left-padded, CTR-UA-0003) is the gas tables' kind 0 (`NATIVE_EVM`) and no other; a
                 // `UASig` with `keyData` is the kind whose UA of that key data is the signer (a stored kind's empty
                 // `keyData` names its key in the record, which the chain's simulation judges)
                 let signer: Option<[u8; 32]> =
@@ -249,8 +265,8 @@ impl Op {
                         return Err(SdkError::ImportKindRefused);
                     }
                 }
-                // a signer kind the chain's profile disables (owner 2026-11-22), as `prepare` refuses its own
-                super::ua_kind_enabled(&profile, blob.signer_kind)?;
+                // a signer kind the chain profile disables (owner 2026-11-22), as `prepare` refuses its own
+                super::ua_kind_enabled(&chain_profile, blob.signer_kind)?;
                 let contract = super::addr20(&blob.contract)?;
                 // 7. time left on the chain's clock
                 let valid_until = env

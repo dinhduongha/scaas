@@ -9,8 +9,8 @@ risk it is named. Everything cryptographic here is UNAUDITED; this review is a r
 not an audit. Paths are relative to the worktree `.claude/worktrees/ua-mtx-merge`.
 
 Sources checked: `smartcontracts/evm/src/ua/{UAStore,UARegistryLib,UARegistry,UAKinds}.sol`,
-`smartcontracts/evm/src/pqz/{PqzCore,PqzLayer,PqzStateLib}.sol`, `docs/contracts/accounts.md` (CTR-UA-13/-15/-16/-29/-32),
-`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-12/-13/-19/-23, §7.2), `docs/superpowers/specs/2026-11-06-attested-verify.md`
+`smartcontracts/evm/src/pqz/{PqzCore,PqzLayer,PqzStateLib}.sol`, `docs/contracts/accounts.md` (CTR-UA-0013/-0015/-0016/-0029/-0032),
+`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-0012/-0013/-0019/-0023, §7.2), `docs/superpowers/specs/2026-11-06-attested-verify.md`
 (R3, AV-6), `docs/research/pqz-threshold-decrypt-prove.md` §7, `smartcontracts/evm/runs/2026-11-04-ua-mtx-merge-deploy-gas.txt`,
 `smartcontracts/evm/size-baseline.json`, `clients/clientkeys/src/pq.js`, `scaas-node/src/typed.rs`, `TODO.md`.
 
@@ -44,16 +44,16 @@ attested-verify.md:311–316 (AV-6 obligations), spec §2.2 table row "slot `0x0
 
 **Problem.** Two sender-paid liveness vectors the spec does not name:
 
-1. A decoy leg is chosen by the sender from the `0x0142` list (CTR-UA-29). A UA that rotates often, or an attacker who registers
+1. A decoy leg is chosen by the sender from the `0x0142` list (CTR-UA-0029). A UA that rotates often, or an attacker who registers
    PQZ holders and rotates them, invalidates every op 7 that drew it as a decoy (`ProofRejected` / `AttestationMismatch`). A
    PQZL proof costs the sender seconds to minutes and the whole transaction's gas; the rotator pays one `storePqzPop` per hit.
-2. `UAPqzKeyAdded` carries `sig` and `UAPqzPopStored` carries `pqzPop`, both public, both portable (CTR-UA-07). Anyone can
+2. `UAPqzKeyAdded` carries `sig` and `UAPqzPopStored` carries `pqzPop`, both public, both portable (CTR-UA-0007). Anyone can
    replay a UA's v+1 record and proof from chain A onto chain B, timed to kill credits in flight to that UA on B. The UA
    consented to the record on every chain, so this is not a forgery; it is a timing choice taken away from the UA and given
    to anyone.
 
 **Fix (three lines, no contract change).**
-- Wallet decoy rule, an addition to CTR-UA-29's decoy filter: never draw a UA whose `pqzKeyLatest(ua) > current(ua)` (a
+- Wallet decoy rule, an addition to CTR-UA-0029's decoy filter: never draw a UA whose `pqzKeyLatest(ua) > current(ua)` (a
   stored, not-yet-eligible version is the on-chain tell of an imminent rotation), and prefer UAs with no `UAPqzKeyCurrent` in
   the look-back window.
 - Node intake: refuse by name (`PQZ_KEY_ROTATION_PENDING`) a PQZ job whose statement names a party with `latest > current`
@@ -62,7 +62,7 @@ attested-verify.md:311–316 (AV-6 obligations), spec §2.2 table row "slot `0x0
   an `msig` holder should register and prove v+1 on every chain they use in one sitting.
 
 **Evidence.** PqzCore.sol:435–449 (`_legs` reads every leg's key), spec §7.3 (`PQZ_KEY_ROTATED` only after the fact),
-accounts.md CTR-UA-29 (decoy selection rule), UARegistryLib.sol:521, :433 (the public `sig` and `pqzPop`).
+accounts.md CTR-UA-0029 (decoy selection rule), UARegistryLib.sol:521, :433 (the public `sig` and `pqzPop`).
 
 ### F-3 — P2 — §2.3 Generations: host mode is under-specified where gen 1 keeps accepting versions
 
@@ -97,7 +97,7 @@ and that the Q4 60 M pin applies to deploys, not to `storePqzPop`. No contract c
 
 **Problem.** O3 accepts the k-of-n seed backup. Any k members can rebuild `seed32_v` and read every balance and credit under v
 without being able to spend (m-of-n). A member who leaves the organisation keeps its shares of every version it was given;
-CTR-UA-13 keeps members in the id, so the UA cannot drop the member, and only a new version stops that member reading the
+CTR-UA-0013 keeps members in the id, so the UA cannot drop the member, and only a new version stops that member reading the
 future. The spec frames rotation as "operator change" only (§1, §3.4, §7.3 runbook).
 
 **Fix.** In §7.2 and the runbook: rotate after any share holder leaves or is suspected; the shares of v+1 go to the current
@@ -251,13 +251,13 @@ what lets the node say `PQZ_KEY_ROTATED` without ever saying `dead` while a tran
 
 ### §10 conflict list
 
-Rows 1–16 are correct as stated against the sources read (CTR-UA-13/-15/-16/-32, CTR-PQZ-13/-14, §7.1/§7.2/§7.4 of
+Rows 1–16 are correct as stated against the sources read (CTR-UA-0013/-0015/-0016/-0032, CTR-PQZ-0013/-0014, §7.1/§7.2/§7.4 of
 pq-zero-knowledge.md, 3f AV-6, T16a's "Why"). Missing rows:
 
 | Add | Source | Change |
 |---|---|---|
-| 17 | CTR-PQZ-19, CTR-PQZ-23 | `seed_enc` and the memo key come from the **debited version's** `pqzKeySeed`; the sender's recovery tries each stored version of the receiver (the spec says it in §3.6 and §4.2 row 6, §9 lists the docs, §10 does not) |
-| 18 | CTR-UA-29 | the `0x0142` list holds a UA once, at its first proven version (§9 names it; it is a rule change) |
+| 17 | CTR-PQZ-0019, CTR-PQZ-0023 | `seed_enc` and the memo key come from the **debited version's** `pqzKeySeed`; the sender's recovery tries each stored version of the receiver (the spec says it in §3.6 and §4.2 row 6, §9 lists the docs, §10 does not) |
+| 18 | CTR-UA-0029 | the `0x0142` list holds a UA once, at its first proven version (§9 names it; it is a rule change) |
 | 19 | research §7.3 "an explicit `keyVersion` field in `PqzAuth`" | not adopted (Q1) |
 | 20 | O7 wording | versions ship in this release's generation on every chain, verifier or not (F-13) |
 | 21 | `IConfidentialToken` / the node's `PLAIN` rows | PQZ no longer answers `mtxRollOver(bytes32,uint256)` / `mtxPrepareAcc(bytes32,uint256)`; Zether keeps them; interface ids and `selector_audit.json` move |
@@ -292,7 +292,7 @@ pq-zero-knowledge.md, 3f AV-6, T16a's "Why"). Missing rows:
 - **Consent and `R_REG` replay across UAs, versions and struct forms.** `ua` and `version` are inside both new structs; the
   typehashes differ from `UAPqzKey` / `UAPqzKeyRecord` (UAKinds.sol:83–85) so a v0 signature or proof cannot serve v ≥ 1, and
   `PURPOSE_PQZ_KEY` stays the only purpose `_sigOk` admits for it (UARegistryLib.sol:635–637). Cross-chain and cross-generation
-  replay are intended (CTR-UA-07); see F-2 for the timing consequence.
+  replay are intended (CTR-UA-0007); see F-2 for the timing consequence.
 - **Squatting.** Only the UA's `UASig` (m-of-n minimal form, `_portableOk`, never `keyData`) adds a version; `storePqzPop`
   needs no signature but is a no-op or a hash mismatch for anyone else; the current pointer moves only on eligibility of a
   UA-signed version. No third party can add, skip, lower or reorder.
@@ -312,7 +312,7 @@ pq-zero-knowledge.md, 3f AV-6, T16a's "Why"). Missing rows:
   it where the verifier exists. Correct. (Pairwise legs: F-7.)
 - **`R_REG` message binding.** `uaMessage(0x0142, PURPOSE_PQZ_KEY, typed(UAPqzKeyVersion{ua, v, h}))` changes only the 32-byte
   pre-image; the relation `pk = A s + e` with the message absorbed and the statement `opTag ‖ proofSystemId ‖ message ‖ pk` are
-  as today (pq-zero-knowledge.md:848–856), so no `proofSystemId` move and no full gate (CTR-PQZ-09's trigger not met). Correct.
+  as today (pq-zero-knowledge.md:848–856), so no `proofSystemId` move and no full gate (CTR-PQZ-0009's trigger not met). Correct.
 - **C8 derivation.** `info_0 = tag ‖ u32 account ‖ u32 i` and `info_v = … ‖ be64 v` differ in length by 8 bytes, so no v ≥ 1
   info equals the v0 info and fixed widths make the map injective; HKDF-SHA256 with distinct `info` gives independent OKM. The
   client's `hkdf()` is extract-then-expand in one call (clients/clientkeys/src/pq.js:63), so the exported 32-byte leaf is the
@@ -322,7 +322,7 @@ pq-zero-knowledge.md, 3f AV-6, T16a's "Why"). Missing rows:
   is exactly everything under v (credits, `v_f` of every debit under v, the migration's `r` and so its amount, the memo keys of
   debits under v) and nothing under v+1 (fresh `r` from other senders; `seed_enc` of later debits from `seed_{v+1}`). Matches
   research §7.2's table.
-- **Old operator cannot spend, grief or stall.** Every debit needs the m-of-n `PqzAuth` (CTR-PQZ-12); shields go to current,
+- **Old operator cannot spend, grief or stall.** Every debit needs the m-of-n `PqzAuth` (CTR-PQZ-0012); shields go to current,
   rollovers preserve `T` (D4/D6), so nothing the old operator can do changes `T_v` between prove and submit. O4's objection is
   indeed removed by (A).
 - **Credits under a stale version / debits of another version's balance.** Credits read `current` in the same call that writes

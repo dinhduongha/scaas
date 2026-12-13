@@ -12,7 +12,7 @@
 //! each UA signature runs once, by the mandate's own lane `UaNonce(ua, lane)` (owner entries, `mtx_revoke` by the
 //! delegate) or by `pay_ref` (`mtx_mandate_pay`). `valid_until` and a bound `relayer` are checked for both.
 //!
-//! The epoch (CTR-ACC-07, owner 2026-10-30): `epoch(token)` rises on every `mtx_set_mandate` and every revoke; the
+//! The epoch (CTR-ACC-0007, owner 2026-10-30): `epoch(token)` rises on every `mtx_set_mandate` and every revoke; the
 //! delegate's `mtx_revoke` and `mtx_mandate_pay` name it in their signed arguments and are refused (`StaleEpoch`)
 //! unless it is the current one, so an unused delegate signature dies when the owner revokes or re-sets the mandate.
 #![no_std]
@@ -48,7 +48,7 @@ pub enum Error {
     BadNonce = 11,
     /// A UA signer and no registry bound at construction.
     UaLedgerOff = 12,
-    /// A delegate's `mtx_revoke` / `mtx_mandate_pay` whose `epoch` is not `epoch(token)` (CTR-ACC-07).
+    /// A delegate's `mtx_revoke` / `mtx_mandate_pay` whose `epoch` is not `epoch(token)` (CTR-ACC-0007).
     StaleEpoch = 13,
 }
 
@@ -164,7 +164,7 @@ fn bump_epoch(env: &Env, token: &Address) {
     write(env, &Key::Epoch(token.clone()), &(epoch(env, token) + 1));
 }
 
-/// A delegate's signed `epoch` must be the current one (CTR-ACC-07).
+/// A delegate's signed `epoch` must be the current one (CTR-ACC-0007).
 fn check_epoch(env: &Env, token: &Address, signed: u64) {
     if signed != epoch(env, token) {
         panic_with_error!(env, Error::StaleEpoch);

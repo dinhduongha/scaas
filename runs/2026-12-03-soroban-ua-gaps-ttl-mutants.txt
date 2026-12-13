@@ -1,0 +1,4 @@
+# ttl mutants at commit ed8fa9c38 (name | outcome | test)
+__check_auth: the instance not extended | killed | ../../scripts/capped cargo test -j 2 -p scaas-smart-key-account -- check_auth_extends_the_instance_ttl
+mandate read: the entry not extended | killed | ../../scripts/capped cargo test -j 2 -p scaas-mandate -- mandate_pay_extends_the_payee_ttl
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

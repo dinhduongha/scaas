@@ -12,7 +12,7 @@ public class WrapOrder {
      */
     private java.lang.String token;
     /**
-     * a wrapper of the profile's list
+     * a wrapper of the chain profile's list
      */
     private java.lang.String wrappedToken;
     private java.lang.String amount;

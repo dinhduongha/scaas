@@ -1,4 +1,4 @@
-/// CTR-MTX-27 on Aptos (spec §7.2): a token fee to the relayer for one fee-less signed entry of this package.
+/// CTR-MTX-0027 on Aptos (spec §7.2): a token fee to the relayer for one fee-less signed entry of this package.
 /// Move has no dynamic call, so each wrapped entry has a static wrapper `relay_<entry>` that runs the entry by name
 /// and then the payer's router payment (`meta::pay_routed`) in the same transaction: any abort of either aborts both.
 /// Wrapped today: `meta::manage_signed`, `mandate::open`, `mandate::revoke_signed`, `dex::cancel_signed`,

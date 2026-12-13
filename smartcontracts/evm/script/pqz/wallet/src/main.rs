@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `pqz-wallet-sim`: the matrix's wallet for opening tokens (spec 2026-11-13-pqz-three-keys §15.2; CLI-SGN-51). One JSON
+//! `pqz-wallet-sim`: the matrix's wallet for opening tokens (spec 2026-11-13-pqz-three-keys §15.2; CLI-SGN-0051). One JSON
 //! object on stdin, one on stdout. UNAUDITED test tool: test wallets only (each record names its BIP-39 `entropy`), through
 //! scaas-ua's release API (`Wallet::from_mnemonic`, `Wallet::pqz_scoped_key`; no `vectors`, owner 2026-11-17).
 //!
@@ -9,7 +9,7 @@
 //!   `vFrom`, the openings; `variant` plants a bad credit (`junk`, `wrongseed`, `craftedv`; with the auditor `junk_oa`,
 //!   `junk_ot`, `oa_coins`).
 //! - `wallet`: the holder side, ALL through ua-rs `pqz3k::PqzKeyHandle` (T21 O5 (b): the handle in a store of its own, the
-//!   release path `Wallet::pqz_scoped_key`): each pending credit checked (`check`: the blob read, K3-7 by pqz-ffi
+//!   release path `Wallet::pqz_scoped_key`): each pending credit checked (`check`: the blob read, K3-0007 by pqz-ffi
 //!   `check_recipient` inside the handle, an acceptance or a skip), the marks a wallet may sign (`PqzKeyHandle::marks`: reads
 //!   at a finalized block in strict-majority mode), and a debit (`open_debit`: the PQZ secret reaches the decryption
 //!   of `T` only when every window entry is accepted, TRIVIAL or marked, and the own part, required when `lastDebit > 0`,
@@ -95,7 +95,7 @@ fn amount(d: &[u8; 16]) -> u64 {
 }
 
 /// One record's inputs: the holder's BIP-39 entropy (the matrix's test wallet; `entropy`, 16 to 32 bytes), its UA, the chain,
-/// the scope and the key version. Owner 2026-11-17 ("ok, as proposed", option (b)): the handle comes through the release path, a
+/// the scope and the key version. Owner 2026-11-17 (option (b)): the handle comes through the release path, a
 /// `Wallet` restored from the entropy's mnemonic and `Wallet::pqz_scoped_key`; this tool builds scaas-ua without `vectors`.
 struct Rec {
     words: String,
@@ -134,7 +134,7 @@ impl Rec {
         w.pqz_scoped_key(&s).expect("the handle")
     }
     /// The auditor tool's opening KEM seed (the auditor tool is pqz-ffi's `check_auditor`, which takes it; no handle entry): the
-    /// BIP-39 seed of the same mnemonic through pqz-ffi's K3-6b, equal to the wallet's (`auditor_kem_seed_is_the_wallets`).
+    /// BIP-39 seed of the same mnemonic through pqz-ffi's K3-0006b, equal to the wallet's (`auditor_kem_seed_is_the_wallets`).
     fn open_kem_seed(&self) -> [u8; 96] {
         op::open_kem_seed(
             &self.bip39_seed,
@@ -424,7 +424,11 @@ fn audit(r: &Value) -> Value {
             to,
             auditor: Some(a),
         };
-        let o = op::check_auditor(&kem, &fc);
+        // a check that did not run is no outcome (early audit 2026-12-02, PQH-1)
+        let Ok(o) = op::check_auditor(&kem, &fc) else {
+            out.push(json!({"index": index, "outcome": "not checked (a local fault)"}));
+            continue;
+        };
         let marked = k3::slot_marked(&slot);
         let mut s = match o {
             AuditorOutcome::Read(d) => {

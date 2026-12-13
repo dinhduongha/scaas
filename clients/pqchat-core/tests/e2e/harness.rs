@@ -4,7 +4,7 @@
 //! (`mldsa65`, the registry's cached expanded key) and C (`fndsa512`), each with a KEM key; the home H and the replicas R1,
 //! R2 listed through the factory; U, the home's code at an address the factory never made (`anvil_setCode`: unlisted); the
 //! SDK's port with every read and prepared write recorded, and a read rewritten when a fixture asks (a named endpoint
-//! serving another answer, mutants 10 and 11). Two more profiles of the same chain: [`FINAL`] reads two blocks below the
+//! serving another answer, mutants 10 and 11). Two more chain profiles of the same chain: [`FINAL`] reads two blocks below the
 //! latest (mutant 13's reorg), [`DISC`] lists a discovered endpoint first, a JSON-RPC [`Proxy`] that serves `kemKeyAt` of
 //! B as C's (mutant 15), the named anvil second.
 use crate::common::chain::*;
@@ -22,11 +22,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// The profile whose final block is two below the latest (mutant 13).
+/// The chain profile whose final block is two below the latest (mutant 13).
 pub const FINAL: &str = "anvil-final";
 /// The depth of [`FINAL`]'s final block.
 pub const DEPTH: u64 = 2;
-/// The profile whose first endpoint is a discovered one, the [`Proxy`] (mutant 15).
+/// The chain profile whose first endpoint is a discovered one, the [`Proxy`] (mutant 15).
 pub const DISC: &str = "anvil-disc";
 
 /// A discovered endpoint in front of the anvil: every JSON-RPC request forwarded, an `eth_call` whose calldata starts with
@@ -97,7 +97,7 @@ async fn serve(
     };
     rewrite(&mut v, &swap.lock().unwrap().clone(), &n);
     let url = target.lock().unwrap().clone();
-    let Ok(r) = reqwest::Client::new().post(url).json(&v).send().await else {
+    let Ok(r) = scaas_rpc::tls::client().post(url).json(&v).send().await else {
         return;
     };
     let body = r.bytes().await.unwrap_or_default();
@@ -164,12 +164,15 @@ impl Net for Rec {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         self.prepared
             .lock()
             .unwrap()
             .push((contract.to_ascii_lowercase(), item));
-        self.inner.prepare(chain, contract, item, args, payer).await
+        self.inner
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.inner.submit(call).await
@@ -280,7 +283,7 @@ impl World {
         PqChat::with_net(self.app.clone(), self.net.clone(), store, self.l.conf())
     }
 
-    /// A device over a fresh store serving only the profile `chain` of the same chain (its contracts the same).
+    /// A device over a fresh store serving only the chain profile `chain` of the same chain (its contracts the same).
     pub fn device_on(&self, chain: &str) -> Arc<PqChat> {
         let mut conf = self.l.conf();
         conf.chains[0].chain = chain.into();
@@ -317,13 +320,15 @@ impl World {
         }
     }
 
-    /// `call` landed (nothing above 2^24 gas is sent).
+    /// `call` landed (nothing whose regular gas is quoted above 2^24 is sent: EIP-7825 under EIP-8037, ARCH-POS-0033).
     pub async fn land(&self, call: AppCall) {
-        let gas = call.quote.quote.gas_limit;
+        let regular = call.quote.quote.regular_gas;
         assert!(
-            gas <= TX_CAP,
-            "the harness sends nothing above 2^24 gas ({gas})"
+            regular <= TX_CAP,
+            "the harness sends no regular gas above 2^24 ({regular})"
         );
+        let quote = call.quote.quote.clone();
+        let (selector, from) = call_key(&call);
         let op = self
             .l
             .sdk
@@ -331,7 +336,15 @@ impl World {
             .submit_native_send(call.quote)
             .await
             .unwrap();
-        self.follow_landed(op).await;
+        let s = follow(&self.l.sdk, op).await;
+        match s {
+            OpState::Landed { block, hash } => {
+                self.txs.lock().unwrap().push(hash);
+                // review X-2: the receipt held to the quote
+                receipt_within(&self.l.rpc, block, &from, &selector, &quote);
+            }
+            s => panic!("{s:?}"),
+        }
     }
 
     pub async fn delivered(&self, d: &Delivery) {

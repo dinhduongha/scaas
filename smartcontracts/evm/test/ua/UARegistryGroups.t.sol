@@ -26,7 +26,7 @@ contract BurnVerify {
     }
 }
 
-/// UA-2c: the registry's stored kinds 0x0110–0x0113 (accounts.md §1.6.1, CTR-UA-17, §1.8 steps 6/8,
+/// UA-2c: the registry's stored kinds 0x0110–0x0113 (accounts.md §1.6.1, CTR-UA-0017, §1.8 steps 6/8,
 /// generations, `msig` members) with the real MuSig2 and FROST verifiers on groups.json (context A = `REG_A`), and
 /// T-GAS for every groups.json group (`-vv`; `--isolate` for the cold numbers).
 contract UARegistryGroupsTest is UARegistryBase, GroupFixtures {
@@ -86,7 +86,7 @@ contract UARegistryGroupsTest is UARegistryBase, GroupFixtures {
         return UACall.register(r, g.kind, g.keyData, _none(), g.pop, "");
     }
 
-    /// `auth = abi.encode(bytes(""), sig)` (CTR-UA-17: stored kinds carry only the signature).
+    /// `auth = abi.encode(bytes(""), sig)` (CTR-UA-0017: stored kinds carry only the signature).
     function _gauth(Group memory g, bytes32 purpose, bytes32 digest) internal returns (bytes memory) {
         return abi.encode(bytes(""), _gsign(g.kind, g.secret, g.vk, UAKinds.uaMessage(g.kind, purpose, digest)));
     }
@@ -132,7 +132,7 @@ contract UARegistryGroupsTest is UARegistryBase, GroupFixtures {
             assertEq(r.registeredAt, 5_000 + i);
             assertEq(pqzKey, address(0));
             assertEq(r.keyPtr.code, bytes.concat(hex"00", g.vk), "keyPtr = SSTORE2(vk)");
-            (, bytes memory kd,, bytes memory p,) = reg.registrationOf(g.ua);
+            (, bytes memory kd,, bytes memory p,) = UACall.registrationOf(address(reg), g.ua);
             assertEq(kd, g.keyData, "registrationOf: the whole key data");
             assertEq(p, g.pop);
             assertEq(reg.keyOwner(g.keyHash), g.ua);
@@ -199,7 +199,7 @@ contract UARegistryGroupsTest is UARegistryBase, GroupFixtures {
         UACall.register(reg, FB, b.keyData, _none(), b.pop, "");
     }
 
-    // ----- requireAuthorized (CTR-UA-17) -----
+    // ----- requireAuthorized (CTR-UA-0017) -----
 
     /// The main groups' `sigs` rows (metatx, member) authorize with empty `keyData`; non-empty key data (the vk, the
     /// full key data), another purpose, a mutated signature ⇒ `UAUnauthorized`.

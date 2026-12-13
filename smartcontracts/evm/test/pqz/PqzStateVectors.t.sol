@@ -24,7 +24,7 @@ import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 ///         account states (`acc` never debited, a reference to the last debit's blob, materialised by a rollover; TRIVIAL and
 ///         credit entries; op 1 and op 7 entries, with and without the auditor copies, BUNDLE and HASH), then per account the
 ///         raw words a reading layer reads (the account struct's slots, the pending slots of `[rolled, p)`, the `acc` slots,
-///         every SSTORE2 code, the registry's key record) with the contract's own `T` at the facade's `p` (CTR-PQZ-06), from its
+///         every SSTORE2 code, the registry's key record) with the contract's own `T` at the facade's `p` (CTR-PQZ-0006), from its
 ///         burn statement view, and per entry leg its `u ‖ v` (and the auditor copy) from the disclosure statement view, and the
 ///         op 1 / op 7 / burn `memoHash` words of the statement views. Proofs mocked (no proof is in a row). `STATE_VECTORS=1`
 ///         writes `smartcontracts/vectors/pqz/[<set>/]state.json` (the commit in `CONTRACT_COMMIT`); ua-rs reproduces every
@@ -280,7 +280,7 @@ contract PqzStateVectorsTest is PqzSlots {
         _w(string.concat(first ? "" : ",", "{\"address\": ", _hxa(a), ", \"code\": ", _hx(a.code), "}"));
     }
 
-    /// The facade's `p` (CTR-PQZ-06): `pendingCount` or the largest `p` the inline window and `K_MAX` allow.
+    /// The facade's `p` (CTR-PQZ-0006): `pendingCount` or the largest `p` the inline window and `K_MAX` allow.
     function _p(IPqzToken.AccountState memory a) internal pure returns (uint64 p) {
         p = a.pendingCount;
         uint256 lim = a.rolled + PqzCore.INLINE_MAX;
@@ -1218,7 +1218,7 @@ contract PqzStateVectorsTest is PqzSlots {
         );
     }
 
-    /// `envelopeBinding` of a relayed row from its envelope (CTR-PQZ-21, R36: `SCAAS-PQZ-UA-ENVELOPE-V1`, every field but `data`,
+    /// `envelopeBinding` of a relayed row from its envelope (CTR-PQZ-0021, R36: `SCAAS-PQZ-UA-ENVELOPE-V1`, every field but `data`,
     /// an unbound relayer or fee recipient as 0); a direct row's is 0.
     function _envelopeBindingOf(string memory j, string memory k, Hdr memory h) internal view returns (bytes32 eb) {
         eb = _jw(j, k, "envelopeBinding");

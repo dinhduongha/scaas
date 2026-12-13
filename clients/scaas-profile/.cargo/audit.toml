@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# cargo-audit of scaas-profile: the vulnerabilities deny.toml ignores, with the same reasons.
+[advisories]
+ignore = [
+  "RUSTSEC-2026-0620", # curve25519-dalek 4.1.3: the AVX-512 backend only on a nightly compiler; every build here is stable; remove when off 4.x; review by 2026-12-13 (deny.toml)
+]

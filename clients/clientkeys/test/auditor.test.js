@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Set-auditor (spec 2026-11-17-set-auditor.md §5.2, §8; plan A7; CTR-GOV-31): the router's `UASetAuditorKey` and `UASetAuditorUA`
+// Set-auditor (spec 2026-11-17-set-auditor.md §5.2, §8; plan A7; CTR-GOV-0031): the router's `UASetAuditorKey` and `UASetAuditorUA`
 // (the struct signs `keccak256(newKey)` or the new UA, the epoch and the target's chain word; the new auditor's consent rides
 // unsigned beside it, forwarded as given) and the new auditor's `AuditorConsent`, typed under the token's own domain, its PQZ
 // signature under `PURPOSE_AUDITOR_CONSENT`. Type strings read from the contract sources; digests and calldata from

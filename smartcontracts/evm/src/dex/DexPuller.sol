@@ -6,8 +6,8 @@ import {TokenCall} from "./TokenCall.sol";
 import {RescueLib} from "../governance/RescueLib.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
-/// @title `DexPuller` (CTR-DEX-22): the only holder of user allowances for outside tokens. Deployed by its DEX's
-///        `initialize` (a clone has no constructor, CTR-DEX-24); only that DEX may call `pull`, which moves exactly
+/// @title `DexPuller` (CTR-DEX-0022): the only holder of user allowances for outside tokens. Deployed by its DEX's
+///        `initialize` (a clone has no constructor, CTR-DEX-0024); only that DEX may call `pull`, which moves exactly
 ///        `amount` from `from` to the DEX.
 /// @notice Holders of an outside token approve the puller, never the DEX: an exchange-path interaction runs as the DEX,
 ///         so an allowance held by the DEX could be spent by a crafted `transferFrom`.
@@ -15,8 +15,8 @@ contract DexPuller {
     using SafeERC20 for IERC20;
 
     address public immutable dex;
-    /// @notice `DexConfig.rescueTo` (spec §6.2, CTR-GOV-06), immutable; 0 stores `RescueLib.SCAAS_DEV_RESCUE`
-    ///         (CTR-GOV-25).
+    /// @notice `DexConfig.rescueTo` (spec §6.2, CTR-GOV-0006), immutable; 0 stores `RescueLib.SCAAS_DEV_RESCUE`
+    ///         (CTR-GOV-0025).
     address public immutable rescueTo;
 
     event Rescued(address indexed asset, address indexed to, uint256 amount);

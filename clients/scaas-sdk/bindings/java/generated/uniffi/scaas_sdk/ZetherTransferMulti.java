@@ -2,7 +2,7 @@ package uniffi.scaas_sdk;
 
 /**
  * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
- * the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+ * the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
  * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
  * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
  * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -21,6 +21,10 @@ public class ZetherTransferMulti {
     private Envelope envelope;
     private java.lang.Integer tableBits;
     private java.lang.Integer boundBits;
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    private ZetherAuditorChoice auditor;
 
     public ZetherTransferMulti(
         java.lang.String seed, 
@@ -35,7 +39,8 @@ public class ZetherTransferMulti {
         long validUntilBlock, 
         Envelope envelope, 
         java.lang.Integer tableBits, 
-        java.lang.Integer boundBits
+        java.lang.Integer boundBits, 
+        ZetherAuditorChoice auditor
     ) {
         
         this.seed = seed;
@@ -63,6 +68,8 @@ public class ZetherTransferMulti {
         this.tableBits = tableBits;
         
         this.boundBits = boundBits;
+        
+        this.auditor = auditor;
     }
     
     public java.lang.String seed() {
@@ -116,6 +123,10 @@ public class ZetherTransferMulti {
     public java.lang.Integer boundBits() {
         return this.boundBits;
     }
+    
+    public ZetherAuditorChoice auditor() {
+        return this.auditor;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -155,6 +166,9 @@ public class ZetherTransferMulti {
     public void setBoundBits(java.lang.Integer boundBits) {
         this.boundBits = boundBits;
     }
+    public void setAuditor(ZetherAuditorChoice auditor) {
+        this.auditor = auditor;
+    }
 
     
 
@@ -188,7 +202,9 @@ public class ZetherTransferMulti {
               
               java.util.Objects.equals(tableBits, t.tableBits) && 
               
-              java.util.Objects.equals(boundBits, t.boundBits)
+              java.util.Objects.equals(boundBits, t.boundBits) && 
+              
+              java.util.Objects.equals(auditor, t.auditor)
               
             );
         };
@@ -210,6 +226,7 @@ public class ZetherTransferMulti {
         result = 31 * result + java.util.Objects.hashCode(envelope);
         result = 31 * result + java.util.Objects.hashCode(tableBits);
         result = 31 * result + java.util.Objects.hashCode(boundBits);
+        result = 31 * result + java.util.Objects.hashCode(auditor);
         return result;
     }
 

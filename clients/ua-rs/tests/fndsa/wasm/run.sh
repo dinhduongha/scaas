@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# CLI-UAL-66: the Falcon gate in wasm32, from this directory: builds this crate (ua-rs, `vectors`, falcon-rs) for
+# CLI-UAL-0066: the Falcon gate in wasm32, from this directory: builds this crate (ua-rs, `vectors`, falcon-rs) for
 # wasm32-unknown-unknown in release, runs the wasm-bindgen CLI (WASM_BINDGEN, else `wasm-bindgen` on PATH; the pin 0.2.130
 # exactly) into git-ignored pkg/ for Node and runs run.cjs: every FN-DSA row and the wallet's Falcon keys and signatures,
 # against PQClean's digest. Through scripts/capped, in the foreground (on CI, which sets `CI`, directly).

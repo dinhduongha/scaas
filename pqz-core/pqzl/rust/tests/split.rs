@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! R_TXS / R_TXS0 (three-key spec K3-4, CTR-PQZ-04's split randomness; UNAUDITED): op 1 under PQZL_SPLIT_ID, built as
+//! R_TXS / R_TXS0 (three-key spec K3-0004, CTR-PQZ-0004's split randomness; UNAUDITED): op 1 under PQZL_SPLIT_ID, built as
 //! a wallet builds it (the leg from `enc_leg_seed`'s seed to pk_t [, pk_a], the sender's own u_f, v_f from seed_enc),
 //! proved and verified by the generic and the specialised verifier (and, with feature `c-oracle`, by the C core:
 //! same proof bytes, same verdicts). The cheating statements of §14 item 8 (u_f not from (r_f, e1_f), v_f under the
@@ -99,7 +99,7 @@ fn split_honest_accepted() {
 }
 
 /// the statements of one change each: u_f not from (r_f, e1_f) (another sender randomness's u_f: R_TXS's u_f rows
-/// alone false), v_f under the leg's r (R_TX's v_f, CTR-PQZ-04's shared randomness; u_f honest: the v_f rows alone
+/// alone false), v_f under the leg's r (R_TX's v_f, CTR-PQZ-0004's shared randomness; u_f honest: the v_f rows alone
 /// false), u and u_f swapped (both groups' u rows false)
 fn cheats(x: &Tx, aud: bool) -> [(&'static str, Vec<u8>); 3] {
     let other = enc_seed(&[&x.kf.pk], &[digits(x.bp)], &[8; 32]).unwrap();

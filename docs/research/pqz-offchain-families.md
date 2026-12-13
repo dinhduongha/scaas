@@ -9,7 +9,7 @@ knowledge, not measured; each family round measures them.
 OFFCHAIN removes the precompile need: the contract checks one verifier-UA signature (ed25519 / secp256k1 everywhere; a PQ
 verifier kind only where the chain verifies it: Soroban CAP-0087, NEAR ml_dsa_verify, Algorand falcon after AVM v14).
 Still required: the proof stays in the tx (a PQZL transfer ≈ 77 KB: proof 42.7 KB + ciphertexts), ciphertexts stay in state
-(16.5–22.5 KB per slot, kept forever, CTR-PQZ-07 / never lose ciphertext), and keccak256(ct) binds the verdict to the bytes.
+(16.5–22.5 KB per slot, kept forever, CTR-PQZ-0007 / never lose ciphertext), and keccak256(ct) binds the verdict to the bytes.
 
 | Family | Tx size | Ciphertext storage | keccak | First look |
 |---|---|---|---|---|

@@ -1,29 +1,40 @@
 #!/usr/bin/env bash
-# Classical Zether e2e (UA-3, CTR-ZTH-52; UA-6: BLS12-381 only, no `authRef`), script/ZetherE2E.s.sol through --ffi:
+# Classical Zether e2e (UA-3, CTR-ZTH-0052; UA-6: BLS12-381 only, no `authRef`), script/ZetherE2E.s.sol through --ffi:
 #   run()   (broadcast) six `zether-bls12381` UAs registered with clientkeys PoPs (UA-8: portable, relayed by the
 #           deployer), a NORMAL_ZETHER token: shield, roll-over, a single transfer, a multi-recipient Compact M = 4 and a
 #           BUNDLE M = 2 transfer with decoys, roll-over, unshield, the disclosure view; three relayed proofs through the
 #           merged mtxExecute(UAMetaTransaction, UASig) and three on the named merged entries (zether-cli namedCall, ua-mtx-merge
 #           T12) (single, Compact M = 2, unshield each; a payer EOA signs with its own key, the deployer submits; the UA binding
 #           computed in the script, checked against zether-cli uaEnvelope and the token's view); a WRAPPED_ZETHER token over a
-#           test ERC-20 (MockERC20): wrap-shield, roll-over; every step checked by decryption (zether-cli) in the simulation;
+#           test ERC-20 (MockERC20): wrap-shield, roll-over; a pool token (zether-pool L2 Task 31): one hidden deposit, one
+#           public deposit, one withdraw and one ragequit, each proved in the run under the release keys (zether-cli
+#           pool-entries, zether-pool-vectors release <entry>), the withdraw's test-key proof refused BadProof first;
+#           every step checked by decryption (zether-cli) in the simulation;
 #   check() (no broadcast) the final balances by decryption and the disclosure view against the chain;
 #   then one row per transaction of the broadcast: gasUsed from its receipt, calldata bytes; and gasSplit(): each call
 #   re-run isolated on a fork just before it for the regular / EIP-8037 state split (receipts carry only the sum).
 # usage: scripts/e2e-zether.sh                         a fresh anvil (chain 31337, amsterdam, 64 KiB code, 200 M gas
-#                                                      (the WRAPPED_ZETHER release needs ~110 M, NET-EVM-06), PORT default
+#                                                      (the WRAPPED_ZETHER release needs ~110 M, NET-EVM-0006), PORT default
 #                                                      18545) and `deploy.sh evm` with DEPLOY_ZETHER=1 first
-#                                                      (DEPLOY_NAME=local-31337-testnet, NET-EVM-13)
+#                                                      (DEPLOY_NAME=local-31337-testnet, NET-EVM-0013)
 #        RPC=<url> PRIVATE_KEY=… scripts/e2e-zether.sh on a chain deployed with DEPLOY_ZETHER=1 (deployments/<key>.json;
 #                                                      the SCaaS testnet: the deployer of that json; its releases must
 #                                                      be past the factory's notice period)
 # Needs forge, cast, jq, node (clients/clientkeys with its node_modules), anvil (local run), zether-cli
-# (`cargo build --release --features hazmat --bin zether-cli` in clients/zether-prover; ZETHER_CLI overrides the path).
+# (`cargo build --release --features hazmat --bin zether-cli` in clients/zether-prover; ZETHER_CLI overrides the path),
+# zether-pool-vectors (`cargo build --release --locked --features test-hooks --bin zether-pool-vectors` in
+# clients/zether-prover/pool; ZETHER_POOL_VECTORS overrides the path).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export ZETHER_CLI="${ZETHER_CLI:-$ROOT/clients/zether-prover/target/release/zether-cli}"
 [ -x "$ZETHER_CLI" ] || {
     echo "no $ZETHER_CLI: cargo build --release --features hazmat --bin zether-cli (clients/zether-prover)" >&2
+    exit 2
+}
+# zether-pool L2 Task 31 Steps 2-4: the pool entries' release-key proofs (ZetherPoolProofs: `release <entry>`)
+export ZETHER_POOL_VECTORS="${ZETHER_POOL_VECTORS:-$ROOT/clients/zether-prover/pool/target/release/zether-pool-vectors}"
+[ -x "$ZETHER_POOL_VECTORS" ] || {
+    echo "no $ZETHER_POOL_VECTORS: cargo build --release --locked --features test-hooks --bin zether-pool-vectors (clients/zether-prover/pool)" >&2
     exit 2
 }
 if [ -z "${RPC:-}" ]; then
@@ -37,7 +48,8 @@ if [ -z "${RPC:-}" ]; then
         sleep 0.2
     done
     export PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 # anvil's dev account 0
-    export DEPLOY_NAME=local-31337-testnet                                                # NET-EVM-13: the anvil is not in chain-uids.json; its books by this name
+    export DEPLOY_NAME=local-31337-testnet                                                # NET-EVM-0013: the anvil is not in chain-uids.json; its books by this name
+    export TX_GAS_CAP="${TX_GAS_CAP:-16777216}"                                           # owner X1: anvil takes any gas up to the block limit; the book's owner-set cap (EIP-7825's 2^24), as scaas-node's e2e
     DEPLOY_ZETHER=1 "$ROOT/smartcontracts/scripts/deploy.sh" evm "$RPC" --silent >/dev/null
 fi
 : "${PRIVATE_KEY:?PRIVATE_KEY (the deployer of deployments/<key>.json)}"

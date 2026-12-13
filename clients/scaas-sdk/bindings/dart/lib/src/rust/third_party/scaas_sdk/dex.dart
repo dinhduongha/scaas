@@ -7,6 +7,7 @@ import '../../frb_generated.dart';
 import 'account/smart.dart';
 import 'error.dart';
 import 'op.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Read`
@@ -36,13 +37,13 @@ abstract class Dex implements RustOpaqueInterface {
   Future<String> orders({required String chain, required String maker});
 
   /// Signs a prepared trade order and places it (`POST /v1/dex/orders`) at the first gateway that answers, every gateway's
-  /// `chain_uid` checked first (`ProfileMismatch`); a refusal is final (`Rpc` with the node's code). Returns the order hash.
+  /// `chain_uid` checked first (`ChainProfileMismatch`); a refusal is final (`Rpc` with the node's code). Returns the order hash.
   /// A liquidity order is not placed here (`Argument`): its job is the planner's.
   Future<String> place({required ArcPreparedOrder order});
 
   /// Prepares the cancel of one order (an operation of spec §13): a 32-byte `from` is a SCaaS sell token's `UATradeOrder`,
-  /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-16); an
-  /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the profile's list.
+  /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-0016); an
+  /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the chain profile's list.
   /// The signer must be the order's `from` (`Argument`).
   Future<ArcPrepared> prepareCancelOrder({required CancelOrder req});
 
@@ -50,17 +51,19 @@ abstract class Dex implements RustOpaqueInterface {
   Future<ArcPrepared> prepareCancelWrapOrder({required CancelWrapOrder req});
 
   /// Prepares a liquidity order (`LiquidityOrder` in its DEX's domain, `liquidity_order_typed_data`): `DexNotListed` for a
-  /// DEX off the profile's list or without its liquidity mark; the plan tokens' forms from the DEX's factory; checked under
+  /// DEX off the chain profile's list or without its liquidity mark; the plan tokens' forms from the DEX's factory; checked under
   /// `Expect::LiquidityOrder` when signed (`sign_order`). Its `mtxLiquidity` job is the planner's (not placed here).
   Future<ArcPreparedOrder> prepareLiquidityOrder({required LiquidityOrder req});
 
-  /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the profile's list, before any read; the sell token's
+  /// Prepares a trade order (CLI-SGN-0035): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
   /// form from the DEX's factory (a SCaaS token: a `UATradeOrder` in its domain, `from` the signer's id; an outside token: a
   /// `DexOrder` in the DEX's, `from` an EVM key's address); the review lists every signed field, `minFill` as signed.
   Future<ArcPreparedOrder> prepareTradeOrder({required TradeOrder req});
 
   /// Prepares a wrap order (`UAWrapOrder`, an operation of spec §13): signed in the underlying's domain under
-  /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the profile's list.
+  /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the chain profile's list.
+  /// Its `amount` (and a `minFill` equal to it) is the wrapper's `previewWrap` `used`, the asked amount rounded down to a
+  /// multiple of the wrap unit (core-l0 C-1); `Argument` below one unit.
   Future<ArcPrepared> prepareWrapOrder({required WrapOrder req});
 
   /// Signs a prepared order under its check (the user confirmed its review): its hash, the order and the signature. The
@@ -80,7 +83,7 @@ class CancelAll {
   final String chain;
   final String sellToken;
 
-  /// the DEX whose factory names the sell token's form; on the profile's list
+  /// the DEX whose factory names the sell token's form; on the chain profile's list
   final String dex;
   final String batch;
 
@@ -176,12 +179,12 @@ class CancelWrapOrder {
           order == other.order;
 }
 
-/// A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+/// A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
 class LiquidityOrder {
   final KeyRef signer;
   final String chain;
 
-  /// a DEX of the profile's list with its liquidity mark
+  /// a DEX of the chain profile's list with its liquidity mark
   final String dex;
   final List<LiquidityToken> inputs;
   final List<LiquidityToken> outputs;
@@ -402,14 +405,14 @@ class SignedOrder {
           signature == other.signature;
 }
 
-/// A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+/// A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
 /// `receive_token`, each settlement at least `min_fill` unless it closes the order.
 class TradeOrder {
   final KeyRef signer;
   final String chain;
   final String sellToken;
 
-  /// a DEX of the profile's list (CLI-SGN-35)
+  /// a DEX of the chain profile's list (CLI-SGN-0035)
   final String dex;
   final String receiveToken;
   final String amount;
@@ -502,7 +505,7 @@ class WrapOrder {
   /// the underlying: the order's domain
   final String token;
 
-  /// a wrapper of the profile's list
+  /// a wrapper of the chain profile's list
   final String wrappedToken;
   final String amount;
   final String minMinted;

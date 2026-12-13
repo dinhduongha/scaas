@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Feature `pqz` (ua-rs-sign T16a; owner 2026-11-06, option (A) of `pq-mpc-threshold.md` §6, spec 3g §7.2): the k-of-n backup
-//! of an `msig` holder's PQZ key. For an `msig` the PQZ key is one view / prove key held by an operator (CTR-PQZ-12); if the
+//! of an `msig` holder's PQZ key. For an `msig` the PQZ key is one view / prove key held by an operator (CTR-PQZ-0012); if the
 //! operator loses it or leaves, every debit is stuck. The operator deals Shamir shares of the PQZ **`seed32` only** (never its
 //! wallet entropy) to the `msig`'s members; any k of them rebuild it and the one who rebuilds becomes the new operator.
 //!
@@ -53,7 +53,7 @@ pub const PURPOSE_PQZ_SHARE: &str = "scaas/pqz-share/v1";
 /// What [`seed_backup_warning`] says.
 pub const SEED_BACKUP_MISSING: &str = "PqzSeedBackupMissing";
 const MSIG: u16 = 0x0120;
-/// An `msig` has at most 16 members (CTR-UA-09).
+/// An `msig` has at most 16 members (CTR-UA-0009).
 const N_MAX: usize = 16;
 /// A share payload: eight short fields.
 const SHARE_JSON: usize = 1024;
@@ -317,7 +317,7 @@ fn os_coeffs(k: u8) -> Result<Zeroizing<Vec<[u8; 32]>>> {
 }
 
 impl PqzKey {
-    /// The k-of-n backup of this key's `seed32` as the PQZ key of record `version` of the `msig` `msig_key_data` (CTR-UA-09
+    /// The k-of-n backup of this key's `seed32` as the PQZ key of record `version` of the `msig` `msig_key_data` (CTR-UA-0009
     /// key data): one share container per recipient, in order (share `i + 1` to `recipients[i]`), each to a direct member's
     /// own single-key UA KEM key ([`Recipient::ua`]; distinct members), signed by `sender` (a UA key of a kind that signs
     /// containers). `k` the `msig` threshold when `None`; `1 ≤ k ≤ n`. `Argument` otherwise (a recipient that is no member, an

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T4 (CLI-PQC-07): every check of a record read, each negative beside its positive control, changing one thing, its drop
+//! Plan T4 (CLI-PQC-0007): every check of a record read, each negative beside its positive control, changing one thing, its drop
 //! reason asserted and no write caused (the recording port). Real keys, signatures and ciphertexts: the SDK on its fake chain.
 #![allow(
     clippy::unwrap_used,
@@ -68,7 +68,7 @@ async fn envelope_a_flipped_byte() {
     let n = bad.len() - 1;
     bad[n] ^= 1;
     assert_eq!(
-        w.pq.receive(&ep, bad).await.err(),
+        w.pq.receive(&ep, bad).await.err().and_then(|e| e.dropped()),
         Some(DropReason::Envelope)
     );
     assert_eq!(w.pq.dropped(&o.e.session_id), only(DropReason::Envelope));
@@ -90,7 +90,10 @@ async fn signature_of_another_key() {
     let m = sealed(&w, &w.carol, &o.e, &o.k, 0, r#"{"body":"c","type":"text"}"#).await;
     register(&w.chain, &w.carol, &w.bob);
     assert_eq!(
-        w.pq.receive(&ep, m.env.clone()).await.err(),
+        w.pq.receive(&ep, m.env.clone())
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Signature)
     );
     assert_eq!(w.pq.dropped(&o.e.session_id), only(DropReason::Signature));
@@ -112,7 +115,10 @@ async fn member_a_sender_outside_the_epoch() {
             .unwrap();
     let c = sealed(&w, &w.carol, &o.e, &o.k, 0, r#"{"body":"c","type":"text"}"#).await;
     assert_eq!(
-        w.pq.receive(&ep, c.env).await.err(),
+        w.pq.receive(&ep, c.env)
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Member)
     );
     // twin: a member's message
@@ -153,7 +159,10 @@ async fn counter_two_records_one_counter() {
     assert_ne!(a.message_id, b.message_id);
     assert!(w.pq.receive(&ep, a.env).await.is_ok());
     assert_eq!(
-        w.pq.receive(&ep, b.env).await.err(),
+        w.pq.receive(&ep, b.env)
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Counter)
     );
     // twin: the next counter
@@ -191,7 +200,10 @@ async fn duplicate_one_record_twice() {
     .await;
     assert!(w.pq.receive(&ep, a.env.clone()).await.is_ok());
     assert_eq!(
-        w.pq.receive(&ep, a.env).await.err(),
+        w.pq.receive(&ep, a.env)
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Duplicate)
     );
     assert_eq!(w.pq.dropped(&o.e.session_id), only(DropReason::Duplicate));
@@ -243,7 +255,10 @@ async fn member_read_at_home_not_at_the_replica() {
             .unwrap();
     let c = sealed(&w, &w.carol, &o.e, &o.k, 0, r#"{"body":"c","type":"text"}"#).await;
     assert_eq!(
-        w.pq.receive(&ep, c.env).await.err(),
+        w.pq.receive(&ep, c.env)
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Member)
     );
     // named, the differing replica is refused, and still nothing of carol's counts
@@ -425,14 +440,20 @@ async fn posted_message_from_a_listed_instance() {
     list(&w.net, REPLICA, 3, 1);
     put(0, &c, REPLICA);
     assert_eq!(
-        w.pq.posted(REPLICA, 0, &ep).await.err(),
+        w.pq.posted(REPLICA, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Member)
     );
     // an unlisted instance's
     put(0, &a, UNLISTED);
     list(&w.net, UNLISTED, 3, 0);
     assert_eq!(
-        w.pq.posted(UNLISTED, 0, &ep).await.err(),
+        w.pq.posted(UNLISTED, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Unlisted)
     );
     assert_eq!(w.net.reads_of("IPqChat.messageAt"), 2);
@@ -455,7 +476,7 @@ async fn plain_is_the_contracts_keeps() {
     // bob drops carol who left: plain
     let drops = child_of(&p, &w.bob.ua, without_carol.clone(), p.admins.clone());
     assert_eq!(check::child(&drops, &p, carol, &[]), Ok(()));
-    // (b) bob drops carol who was removed: plain (CTR-CHAT-20); twin: carol not flagged, a membership change by a non-admin
+    // (b) bob drops carol who was removed: plain (CTR-CHAT-0020); twin: carol not flagged, a membership change by a non-admin
     assert_eq!(check::child(&drops, &p, &[], carol), Ok(()));
     assert_eq!(check::child(&drops, &p, &[], &[]), Err(DropReason::Control));
     // a removed carol kept: refused (`_noneRemoved`)

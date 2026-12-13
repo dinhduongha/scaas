@@ -3,13 +3,13 @@
 # Format the repository with the pinned tools (code-format plan, F9), or check it as CI does.
 #   scripts/format.sh            format in place (every language below)
 #   scripts/format.sh --check    change nothing; exit 1 if any file differs (the CI `format` job runs exactly this)
-#   scripts/format.sh [--check] <part>...   only these parts: rust sol js yaml py go cs dart c move tact sh toml lint
+#   scripts/format.sh [--check] <part>...   only these parts: rust sol js yaml py go cs dart c move sh toml lint
 # Settings live in the committed configs (rustfmt.toml, foundry.toml [fmt], .prettierrc, pyproject.toml, .editorconfig,
-# analysis_options.yaml, .clang-format, taplo.toml), never here. Pins: rustfmt by rust-toolchain.toml, forge 1.8.5,
-# Prettier 3.3.3 (clients/clientkeys/package.json), ruff 0.16.4 (pyproject.toml), clang-format 19.1.7, movefmt 1.5.3,
-# tact-fmt of @tact-lang/compiler 1.6.13 (smartcontracts/ton/package.json), shfmt 3.10.0, taplo 0.9.3,
-# actionlint 1.7.12, hadolint 2.15.1; the CI job installs each at that version. Locally the tools come from PATH, then
-# from the git-ignored scratchpad/tools/bin.
+# analysis_options.yaml, .clang-format, taplo.toml), never here. Pins: rustfmt by rust-toolchain.toml, forge 1.9.0,
+# Prettier 3.10.1 (clients/clientkeys/package.json), ruff 0.17.6 (pyproject.toml), clang-format 23.1.5, movefmt 1.5.4,
+# shfmt 3.14.1, taplo 0.10.0,
+# actionlint 1.7.12 with shellcheck 0.11.0, hadolint 2.15.1; the CI job installs each at that version. Locally the tools
+# come from PATH, then from the git-ignored scratchpad/tools/bin.
 # Scope: the components formatted so far. Left out: generated, vendored (vendor/) and legacy/ files (.rustfmt-ignore,
 # .clang-format-ignore, .prettierignore, foundry.toml [fmt] ignore, taplo.toml exclude), and runs/ except its shell,
 # YAML and TOML. Not covered yet: Python and JavaScript under docs/ (research and history notes). Left out by owner
@@ -23,7 +23,7 @@ check=0
     check=1
     shift
 }
-parts=${*:-rust sol js yaml py go cs dart c move tact sh toml lint}
+parts=${*:-rust sol js yaml py go cs dart c move sh toml lint}
 bad=0
 say() { echo "[format] $*"; }
 fail() {
@@ -47,6 +47,7 @@ ls_files() { ls_all "$@" | grep -v -E '(^|/)runs/'; }
 # it reaches is kept as it was (format) or not reported (check).
 RUST_CRATES="scaas-node scaas-pqz-verifier clients/ua-rs clients/ua-c clients/zether-prover clients/scaas-rpc
   clients/scaas-ct clients/ua-cxx clients/ua-qt clients/ua-dart-frb/rust clients/scaas-sdk clients/scaas-cli clients/pqvault-core clients/pqchat-core
+  clients/scaas-profile clients/pqchat-transport clients/scaas-matrix
   pqz-core
   smartcontracts/evm/script/pqz/wallet
   smartcontracts/soroban smartcontracts/cosmos smartcontracts/solana smartcontracts/near"
@@ -151,13 +152,9 @@ if want move && need movefmt move; then
     else movefmt -q $fs >/dev/null && say "move ok" || fail move; fi
 fi
 
-# Tact (TON): tact-fmt of the pinned compiler (@tact-lang/compiler 1.6.13 in smartcontracts/ton/package-lock.json, `npm ci`
-# there); it takes no settings (no width option)
-if want tact; then
-    tf=smartcontracts/ton/node_modules/.bin/tact-fmt
-    $tf $([ $check = 1 ] && echo -c || echo -w) $(ls_files 'smartcontracts/ton/*.tact') >/dev/null &&
-        say "tact ok" || fail tact
-fi
+# TON contracts (Tolk, smartcontracts/ton/contracts/*.tolk): no format check, a written exception (owner 2026-11-29): no Tolk
+# formatter ships on npm (tact-fmt left with the Tact compiler); re-enable as a
+# `tolk` part, at a pinned version, when one does.
 
 # Shell: shfmt reads .editorconfig ([*.sh]); the variant (POSIX sh or bash) comes from each shebang
 if want sh && need shfmt sh; then
@@ -173,9 +170,12 @@ if want toml; then
     taplo fmt $([ $check = 1 ] && echo --check) $(ls_all '*.toml') 2>/dev/null && say "toml ok" || fail toml
 fi
 
-# Lints (no formatter exists): the workflows (actionlint), the Dockerfiles (hadolint: fails on errors, shows warnings)
+# Lints (no formatter exists): the workflows (actionlint with shellcheck over every `run:` script), the Dockerfiles
+# (hadolint: fails on errors, shows warnings). actionlint without a shellcheck skips those rules silently, so a missing
+# one fails here (SHELLCHECK names another binary; scripts/test_format_lint.py is the control)
 if want lint; then
-    actionlint && say "actionlint ok" || fail actionlint
+    sc=${SHELLCHECK:-shellcheck}
+    need "$sc" actionlint && { actionlint -shellcheck "$sc" && say "actionlint ok" || fail actionlint; }
     hadolint --failure-threshold error $(ls_all '*Dockerfile') && say "hadolint ok" ||
         fail hadolint
 fi

@@ -54,7 +54,14 @@ mod t {
         struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee;
             uint8 disclosureMode; uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA;
             bool pqzVerifierFixed; uint8 proofStore; uint64 verifierFee; uint64 verifierFeeMax;
-            bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-37)
+            bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037)
+            PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off (all zero)
+        #[derive(Default)]
+        struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
+            bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
+        #[derive(Default)]
+        struct ZetherPoolConfig { uint8 mode; uint64[] denominations; uint8 ragequitMode; bool auditorLink; uint8 associationMode;
+            bytes32 aspUA; uint8 depositProofSystem; }
         #[derive(Default)]
         struct RegulatedParams { address complianceRegistry; uint64 requiredFlags; uint64 deniedFlags; bytes32 termsHash;
             bytes32 taxRecipient; }
@@ -76,7 +83,8 @@ mod t {
 
         struct KemKeyT { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
         function register(uint16 kind, bytes keyData, UAAttrsT attrs, bytes pop, bytes pqzPop) external returns (bytes32 ua);
-        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; }
+        struct UAPaymentKemAttrT { uint8 family; uint64 version; KemKeyT kem; UASig sig; }
+        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; UAPaymentKemAttrT[] paymentKems; }
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function keyHashOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function registrationDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash, bytes32 pqzPopHash)
@@ -91,7 +99,7 @@ mod t {
         struct InnerSig { uint16 index; bytes sig; }
         struct MemberSig { uint16 index; InnerSig[] members; bytes sig; }
         struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
-        // K3-3 (CTR-UA-43): a scoped key record and its stored proof
+        // K3-0003 (CTR-UA-0043): a scoped key record and its stored proof
         function setPqzScopedKey(bytes32 ua, address scope, uint64 version, bytes pqzKey, bytes32 pqzPopHash, KemKeyT openKem,
             uint64 validUntilBlock, UASig sig) external;
         function storePqzScopedPop(bytes32 ua, address scope, uint64 version, bytes pqzPop) external;
@@ -122,6 +130,12 @@ fn sc() -> &'static str {
 
 fn read_json(p: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{p}: {e}")))
+        .unwrap()
+}
+
+/// The service's verdict key from the test's alloy signer (the same secret bytes, CTR-PQZ-0028 Change).
+fn verdict_key(s: &PrivateKeySigner) -> scaas_pqz_verifier::VerdictKey {
+    scaas_pqz_verifier::VerdictKey::from_secret(zeroize::Zeroizing::new(s.to_bytes().to_vec()))
         .unwrap()
 }
 
@@ -159,7 +173,7 @@ async fn start_anvil() -> (Anvil, String) {
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
-            .connect_http(rpc.parse().unwrap())
+            .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
             .get_chain_id()
             .await
             .is_ok()
@@ -171,7 +185,7 @@ async fn start_anvil() -> (Anvil, String) {
 }
 
 async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     C::abi_decode_returns(
         &p.call(
             TransactionRequest::default()
@@ -187,7 +201,7 @@ async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {
 async fn send(rpc: &str, to: Address, data: Vec<u8>) -> alloy::rpc::types::TransactionReceipt {
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(deployer()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let r = p
         .send_transaction(TransactionRequest::default().to(to).input(data.into()))
         .await
@@ -201,7 +215,7 @@ async fn send(rpc: &str, to: Address, data: Vec<u8>) -> alloy::rpc::types::Trans
 
 /// `eth_call` then send: the return value of a state-changing call.
 async fn create(rpc: &str, to: Address, data: Vec<u8>) -> Address {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let out = p
         .call(
             TransactionRequest::default()
@@ -218,7 +232,7 @@ async fn create(rpc: &str, to: Address, data: Vec<u8>) -> Address {
 async fn deploy_code(rpc: &str, code: Vec<u8>) -> Address {
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(deployer()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let r = p
         .send_transaction(TransactionRequest::default().with_deploy_code(code))
         .await
@@ -409,6 +423,7 @@ impl Holder {
                     pqzPopHash: ph,
                     kem: no_kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: sig.into(),
                 pqzPop: pop.into(),
@@ -419,7 +434,7 @@ impl Holder {
         me
     }
 
-    /// K3-3: its scoped version 0 of `token` (class 3, the opening off: no KEM key), signed under `PURPOSE_PQZ_SCOPED_KEY`,
+    /// K3-0003: its scoped version 0 of `token` (class 3, the opening off: no KEM key), signed under `PURPOSE_PQZ_SCOPED_KEY`,
     /// then the proof bytes stored (unchecked here).
     async fn register_scoped(
         &self,
@@ -511,11 +526,12 @@ impl Holder {
     }
 }
 
-/// The typed `PqzAuth` digest of a debit statement (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
-fn pqz_auth_digest(op: u8, stmt: &[u8]) -> B256 {
+/// The typed `PqzAuth` digest of a debit statement and its proof (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
+fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8]) -> B256 {
     const T: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
-bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)";
+bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,\
+bytes32 proofHash)";
     let d = keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
     let domain = keccak256(
         [
@@ -536,6 +552,7 @@ bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,by
             &o[..],
             &stmt[..640],
             &keccak256(&stmt[640..])[..],
+            &keccak256(proof)[..],
         ]
         .concat(),
     );
@@ -626,7 +643,7 @@ async fn verdict_lands_on_anvil() {
         );
     }
     libs.extend(modules.iter().copied());
-    let pr = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let mut hashes = Vec::new();
     for l in &libs {
         hashes.push(keccak256(pr.get_code_at(*l).await.unwrap()));
@@ -642,20 +659,15 @@ async fn verdict_lands_on_anvil() {
     .await;
     (env.deps, env.libs, env.libCodeHashes) = (vec![Address::ZERO], libs, hashes);
     let ev = view(&rpc, factory, t::latestTokenEnvVersionCall { kind: 4 }).await + 1;
-    let genesis = pr
-        .get_block_by_number(0.into())
-        .await
-        .unwrap()
-        .unwrap()
-        .header
-        .hash; // the factory's chainUid
+    // the factory's chainUid: the chain's word (NET-ALL-0022), the deploy's, which the registry holds too
+    let uid0 = view(&rpc, registry, IUARegistry::chainUidCall {}).await;
     send(
         &rpc,
         factory,
         t::publishTokenEnvCall {
             kind: 4,
             envVersion: ev,
-            chainUid: genesis,
+            chainUid: uid0,
             env,
         }
         .abi_encode(),
@@ -671,7 +683,7 @@ async fn verdict_lands_on_anvil() {
             envVersion: ev,
             initcode: code.into(),
             implArgs: t::ImplArgs { modules }.abi_encode().into(),
-            chainUid: genesis,
+            chainUid: uid0,
         }
         .abi_encode(),
     )
@@ -682,7 +694,7 @@ async fn verdict_lands_on_anvil() {
         t::setTokenKindEnabledCall {
             kind: 4,
             on: true,
-            chainUid: genesis,
+            chainUid: uid0,
         }
         .abi_encode(),
     )
@@ -690,13 +702,7 @@ async fn verdict_lands_on_anvil() {
 
     // the service: its own key, the chain pinned (an operator reads chainUid and the registry's generation once)
     let signer = PrivateKeySigner::random();
-    let uid = pr
-        .get_block_by_number(0.into())
-        .await
-        .unwrap()
-        .unwrap()
-        .header
-        .hash;
+    let uid = view(&rpc, registry, IUARegistry::chainUidCall {}).await; // the derived word (NET-ALL-0022)
     let generation = view(&rpc, registry, t::generationCall {}).await;
     let release = view(
         &rpc,
@@ -743,7 +749,12 @@ rate_per_minute = 1000
     check_pins(&rpc_nodes, &cfg)
         .await
         .expect("the registry's generation() and chainUid() are the pinned ones (Fable R-4)");
-    let svc = Arc::new(Service::new(Arc::new(rpc_nodes), pqz, signer.clone(), &cfg));
+    let svc = Arc::new(Service::new(
+        Arc::new(rpc_nodes),
+        pqz,
+        verdict_key(&signer),
+        &cfg,
+    ));
     let app = http::router(svc.clone(), &cfg);
 
     // the OFFCHAIN token naming the service's UA
@@ -894,7 +905,7 @@ rate_per_minute = 1000
             "openingAuditor": {"mlkemCt": "0x", "x25519Eph": B256::ZERO, "sealedSeed": "0x"}}}});
     let (status, signed) = post(&app, "/v1/pqz-verdict", req.to_string()).await;
     assert_eq!(status, 200, "verdict: {signed}");
-    // plan T9 (CLI-RPC-12): the same request under rpc_policy = "strict_majority" over three anvils of this one state
+    // plan T9 (CLI-RPC-0012): the same request under rpc_policy = "strict_majority" over three anvils of this one state
     strict_majority_on_three_anvils(&rpc, &cfg, &signer, registry, token, to.ua, &req).await;
     let pv = &signed["pqzVerdict"];
     let verdict = t::PqzSignedVerdict {
@@ -924,7 +935,7 @@ rate_per_minute = 1000
                 &rpc,
                 registry,
                 b"scaas.ua.purpose.zether-auth.v1",
-                pqz_auth_digest(1, &stmt),
+                pqz_auth_digest(1, &stmt, &proof),
             )
             .await
             .into(),
@@ -1007,7 +1018,7 @@ alloy::sol! {
 
 /// A JSON-RPC call by hand (the anvil_* methods).
 async fn raw(url: &str, method: &str, params: Value) -> Value {
-    let p = ProviderBuilder::new().connect_http(url.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), url.parse().unwrap());
     p.raw_request::<Value, Value>(method.to_string().into(), params)
         .await
         .unwrap_or_else(|e| panic!("{method}: {e}"))
@@ -1044,7 +1055,7 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
-            .connect_http(rpc.parse().unwrap())
+            .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
             .get_chain_id()
             .await
             .is_ok()
@@ -1055,7 +1066,7 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
     (Anvil(child), rpc)
 }
 
-/// CLI-RPC-12 on real chains: A's state loaded into B and C (the positive control: the three heads' hashes are equal). The reads
+/// CLI-RPC-0012 on real chains: A's state loaded into B and C (the positive control: the three heads' hashes are equal). The reads
 /// of an agreed request are at `Depth(1)`, so each step mines two blocks on every node at the same timestamps (equal states give
 /// equal block hashes). One node's key record altered (the receiver's scoped key pointer's code; its blocks then differ) is
 /// outvoted and the verdict signed; two altered differently is `RPC_NO_MAJORITY`, nothing signed.
@@ -1110,7 +1121,7 @@ async fn strict_majority_on_three_anvils(
         let nodes = Rpc::connect(&cfg.rpc_urls, CHAIN_ID).await.unwrap();
         let pqz: Pqz = Arc::new(|_: &[u8]| Ok(VALID));
         http::router(
-            Arc::new(Service::new(Arc::new(nodes), pqz, signer.clone(), cfg)),
+            Arc::new(Service::new(Arc::new(nodes), pqz, verdict_key(signer), cfg)),
             cfg,
         )
     }

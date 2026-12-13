@@ -12,7 +12,7 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {OrderJson} from "../helpers/OrderJson.sol";
 
-/// The sell token's side of an order (CTR-DEX-15, -14, -04, -05, -02). This test contract plays the DEX: it is
+/// The sell token's side of an order (CTR-DEX-0015, -0014, -0004, -0005, -0002). This test contract plays the DEX: it is
 /// a contract and it is `o.dex`. ua-mtx-merge T6 (R12, R38): the token takes one order form, `UATradeOrder`; these
 /// suites write the native signer's order address-shaped (`_order`) and hand the token its `UATradeOrder`
 /// (`DexLegs.ua`: the address zero-padded, the signature over that digest as a native `UASig`); the token's events are
@@ -248,7 +248,7 @@ contract TradeTest is V2Fixture {
         assertEq(t.balanceOf(address(this)), 600);
     }
 
-    // ------------------------------------------------------------------ cancel (CTR-DEX-02)
+    // ------------------------------------------------------------------ cancel (CTR-DEX-0002)
 
     function test_cancel_closesForever_replayIsANoOp() public {
         ITradeToken.TradeOrder memory o = _order(1000, 2000);
@@ -328,7 +328,7 @@ contract TradeTest is V2Fixture {
         return keccak256(abi.encodePacked(hex"1901", _domainSep(), structHash));
     }
 
-    /// The three type strings of CTR-DEX-25 / CTR-DEX-02 a token signs, hashed here, are what the library and the token
+    /// The three type strings of CTR-DEX-0025 / CTR-DEX-0002 a token signs, hashed here, are what the library and the token
     /// digests use. ua-mtx-merge T6 (R12), meaning: was the address `TradeOrder` / `CancelOrder` / `InvalidateNonces`
     /// (`TradeOrder` 0xffe35090… stays pinned for the DEX's outside legs; `CancelOrder` 0x29879342… is in
     /// legacy/ua-mtx-merge/); now the `UATradeOrder` / `CancelUAOrder` / `UAInvalidateNonces` the token takes.

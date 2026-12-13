@@ -31,7 +31,7 @@ contract BindingProbe is MtxRegistryMock {
     }
 }
 
-/// CTR-MTX-11: `mtxBatch` is atomic, runs items in order, a fresh ticket per item.
+/// CTR-MTX-0011: `mtxBatch` is atomic, runs items in order, a fresh ticket per item.
 contract MetaTxBaseBatchTest is MtxFixture {
     function _batch(MetaTxLib.MetaTransaction[] memory ms, bytes[] memory sigs) internal {
         vm.prank(relayer);

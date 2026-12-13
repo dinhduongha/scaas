@@ -1,0 +1,3 @@
+# d mutants at commit 008d9ed41 (name | outcome | test)
+node chain_kind: 0x0134 dropped | killed | ../scripts/capped cargo test -j 2 --lib chain_kind
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

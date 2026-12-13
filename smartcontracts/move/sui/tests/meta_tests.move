@@ -14,9 +14,24 @@ fun ref(b: u8): vector<u8> { vector::tabulate!(32, |_| b) }
 
 /// `relay_pay` với tham số đúng như `gen_vectors.py` đã ký (to 0xbeef, hạn 1000 s).
 fun pay<T>(sc: &mut Scenario, owner: address, amount: u128, r: u8, lane: u8, nonce: u64, relayer: address, a: Auth, now: u64) {
+    pay_until<T>(sc, owner, amount, r, lane, nonce, 1000, relayer, a, now)
+}
+
+fun pay_until<T>(
+    sc: &mut Scenario,
+    owner: address,
+    amount: u128,
+    r: u8,
+    lane: u8,
+    nonce: u64,
+    valid_until: u64,
+    relayer: address,
+    a: Auth,
+    now: u64,
+) {
     let mut acct = fx::acct<T>(sc, owner);
     let clock = fx::clock_at(sc, now);
-    meta::relay_pay(&mut acct, BEEF, amount, ref(r), ref(lane), nonce, 1000, relayer, ref(0), a, &clock, sc.ctx());
+    meta::relay_pay(&mut acct, BEEF, amount, ref(r), ref(lane), nonce, valid_until, relayer, ref(0), a, &clock, sc.ctx());
     clock.destroy_for_testing();
     ts::return_shared(acct);
     let s = sc.ctx().sender();
@@ -322,7 +337,8 @@ fun guardian_recovers_after_the_delay() {
     manage(&mut sc, v::alice(), 4, 0, vector[], vector[], GUARDIAN, v::k_a_guardian());
     as_guardian(&mut sc, true, 0);
     as_guardian(&mut sc, false, 172_800);
-    pay<SUI>(&mut sc, v::alice(), 100, 1, 0xa1, 0, @0x0, v::a3_pay_sui(), 0);
+    // valid until RECOVERED_UNTIL of gen_vectors.py: the test Clock cannot go back to 0 (Sui 1.85)
+    pay_until<SUI>(&mut sc, v::alice(), 100, 1, 0xa1, 0, 173_800, @0x0, v::a3_pay_sui(), 172_800);
     sc.end();
 }
 
@@ -370,7 +386,7 @@ fun coins_sent_to_the_account_id_are_not_stuck() {
     sc.end();
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 pay-meta (spec §6.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 pay-meta (spec §6.2)
 
 /// `relay_pay_meta` with the parameters `gen_vectors.py` signed (`pm_a_note`: Alice pays 0xbeef 100, valid 1000 s).
 fun pay_meta(sc: &mut Scenario, owner: address, amount: u128, salt: vector<u8>, meta: vector<u8>, relayer: address, a: Auth) {

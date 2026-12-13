@@ -1,0 +1,43 @@
+# The SelfTest library pins after the pool L1 final review's fixes and their re-review (Codex areas X, Y, 2026-12-13).
+# Branch pqz-anonymity-build. The library is UNAUDITED. No image pushed; no testnet container, port or genesis touched.
+# No calibration, no timing run.
+#
+# 1. Tree. Since the last pins (116b93511, runs/2026-12-12-pins-pool-merkle-p1b-p2.txt) five commits change library
+#    inputs: 0c1c097e0 (F-1), 52a1701b7 (B-1, B-3, A-1..A-4, E-3, B-2, F-2, F-3), f56d06f86 (A-5, A-6, B-5, B-6),
+#    3362a5ad8 (X-2: preload records the row counts; pqzh/ligero/src/pool/{rel,circuit_cache}.rs) and e46043bd8 (X-4:
+#    pqz_ffi::pool::CIRCUIT_CACHE_MODE). b9120ae4d moves the rust stage to rust:1.100.1-trixie by digest (byte-neutral:
+#    n2048, n2304 and n2816 equal across the two images, pin round step 1); abdf74387 (scripts/vendor.sh mkdir) moves
+#    no installed tree. Libraries built from 49aae719b's archive (the same library inputs as this commit).
+#
+# 2. The four hashes: NC=1 OUT=<own dir> ffi-hashes.sh 49aae719b, all four sets, no build cache for the rust and ffi
+#    stages, two runs (OUT bin/pinround2-a, bin/pinround2-b), each set's two libraries byte-identical (cmp) and equal to
+#    the printed value. Third column: the then-pinned value, moved old -> new in SelfTest.cs here; n2816-kmax65536 has
+#    no PQZH and its library does not move ("yes").
+# vendor core installed and checked: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85) falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40) 
+# ffi-hashes commit 49aae719b10613012e8bdd0c9b50fb636bef2391, no build cache for rust,ffi, 2026-12-12T19:37:18Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | 6733407f43c3fe99476a2fcfc7f6b8514670e345a338046694372be01aa69c90 | 826516cb581c9fc1e3661395e6644790f64a96cf8a66444d7aefe645de5fac15 | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2304-kmax4096 | 3bf139cbbf4a19492d4c5b6b8635ff79226764a8cf5ae2d515666051aae1502d | a0ccab7955b38f3a648b89456663b4b154533c9f7f59552ef5443a93beeca04b | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2560-kmax16384 | cd3cd7a91a07845a3370c5d63f5347a2f450413ee3021373bdf48e69d31c92f8 | 9112c1efccc1afa6dce9da085867aa5d3f9f9284aa72f3ea4a3f20971a2e3af8 | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2816-kmax65536 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | yes | rustc 1.100.1 (20ddd0171 2026-11-25)
+# ffi-hashes commit 49aae719b10613012e8bdd0c9b50fb636bef2391, no build cache for rust,ffi, 2026-12-12T19:39:34Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | 6733407f43c3fe99476a2fcfc7f6b8514670e345a338046694372be01aa69c90 | 826516cb581c9fc1e3661395e6644790f64a96cf8a66444d7aefe645de5fac15 | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2304-kmax4096 | 3bf139cbbf4a19492d4c5b6b8635ff79226764a8cf5ae2d515666051aae1502d | a0ccab7955b38f3a648b89456663b4b154533c9f7f59552ef5443a93beeca04b | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2560-kmax16384 | cd3cd7a91a07845a3370c5d63f5347a2f450413ee3021373bdf48e69d31c92f8 | 9112c1efccc1afa6dce9da085867aa5d3f9f9284aa72f3ea4a3f20971a2e3af8 | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2816-kmax65536 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | yes | rustc 1.100.1 (20ddd0171 2026-11-25)
+#    cmp bin/pinround2-a/<set>/libpqz_ffi.so bin/pinround2-b/<set>/libpqz_ffi.so: identical at n2048-kmax1024,
+#    n2304-kmax4096, n2560-kmax16384, n2816-kmax65536. SelfTest.ExpectedHash (OP_SELFTEST) does not move.
+#    Red before the move (n2304-kmax4096, PQZ_EXPECT_PINNED=1, run 1's library): Library_sha256_is_compared_with_the_
+#    reviewed_value "PQZ_EXPECT_PINNED=1: …/libpqz_ffi.so sha256 3bf139cb… is not the set's pinned library".
+#
+# 3. The plugin suite against each moved pin (run 1's library): run-tests.sh (SDK image 10.0.404, Ubuntu 26.04.1, OpenSSL
+#    3.5.5) with PQZ_EXPECT_PINNED=1, PQZ_SET=<set>, PQZ_FFI_DIR = that library, PQZ_CORPUS / PQZ_POOL_CORPUS = corpus.py
+#    and corpus.py --pool at the set, PQZ_HOOKS_DIR = fault-hooks, all rebuilt at this tree and set; unfiltered. Each run
+#    printed "sha256 loaded <the new pin>, <set> pinned <the same>: equal". n2816-kmax65536 not rerun: its library and
+#    pin did not move.
+set | total | passed | skipped | failed | corpus through PqzPrecompile.Run | merkle-op.json
+n2048-kmax1024 | 140 | 138 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/37c45f 1 | 2202 rows, 0 wrong
+n2304-kmax4096 | 140 | 140 | 0 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 859, negative/revert 4, selftest/d6c01f 1 | 2202 rows, 0 wrong
+n2560-kmax16384 | 140 | 138 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/fb1424 1 | 2202 rows, 0 wrong
+# skipped: the two engine-pqz.json tests at the sets other than the default (the default set's file).

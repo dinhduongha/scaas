@@ -280,7 +280,7 @@ impl Reader<'_> {
 /// Single-root BOC (`b5ee9c72`), no index, no CRC.
 pub fn boc_serialize(root: &Arc<Cell>) -> Vec<u8> {
     // Order: DFS pre-order (de-duplicated), then stable-sorted by the longest distance from the root so every
-    // cell comes after all its parents — the same order @ton/core and fam_ton.py produce for these trees.
+    // cell comes after all its parents — the same order @ton/core produces for these trees.
     let mut seen: Vec<Arc<Cell>> = Vec::new();
     let mut level: HashMap<[u8; 32], usize> = HashMap::new();
     fn walk(
@@ -532,7 +532,7 @@ fn b32(hex: &str) -> Result<[u8; 32]> {
     v.try_into().map_err(|_| anyhow!("expected 32 bytes"))
 }
 
-// ====================================================================== protocol (§2, common.tact)
+// ====================================================================== protocol (§2, common.tolk)
 
 pub const SIGN_DATA_PREFIX: u128 = 0x75569022;
 pub const SCHEMA_CRC: u128 = 0x45ba8d70;
@@ -540,7 +540,7 @@ pub const OP_SIGNED: u128 = 0x5b0a1d01;
 pub const OP_MANDATE_PAY: u128 = 0x5b0a1d10;
 pub const EV_MTE: u128 = 0x9b1c0d01;
 pub const EV_PAID: u128 = 0x9b1c0d02;
-/// Floors the wallet adds under the signed ones (jetton.tact `MIN_LEG_TON`, `CANCEL_TON`).
+/// Floors the wallet adds under the signed ones (common.tolk `MIN_LEG_TON`, `CANCEL_TON`).
 const MIN_LEG_TON: u128 = 100_000_000;
 const CANCEL_TON: u128 = 100_000_000;
 const E_NONCE: i64 = 706;
@@ -615,7 +615,7 @@ pub fn parse_metaop(c: &Arc<Cell>) -> Result<MetaOp> {
     })
 }
 
-/// `TradeParams.forwardTon` (common.tact): the forward TON floor the payer signed for a DEX leg.
+/// `TradeParams.forwardTon` (common.tolk): the forward TON floor the payer signed for a DEX leg.
 pub fn trade_forward_floor(params: &Arc<Cell>) -> Result<u128> {
     let mut s = params.parser();
     s.addr()?;
@@ -628,22 +628,22 @@ pub fn trade_forward_floor(params: &Arc<Cell>) -> Result<u128> {
     Ok(f)
 }
 
-/// Jetton wallet of `owner` for `master` without RPC — `walletInit` of jetton.tact, same as ExternalPull's
-/// `fam_ton.jetton_wallet_address` (R20). The wallet code is known by hash and depth only.
+/// Jetton wallet of `owner` for `master` without RPC — `walletData` of smartcontracts/ton/contracts/common.tolk, the
+/// derivation the transitional ERP connector (R20) uses too. The wallet code is known by hash and depth only. The data is
+/// one cell (flattened in round ton-tolk; Tact had put the last five fields in a ref cell).
 pub fn jetton_wallet_address(
     owner: &Addr,
     master: &Addr,
     code_hash: &[u8; 32],
     code_depth: u16,
 ) -> Result<Addr> {
-    let tail = Builder::new().uint(0, 2 + 3 * 32).end()?; // lanes oldLanes rotatedAt laneCount oldCount
     let data = Builder::new()
         .addr(Some(owner))
         .addr(Some(master))
-        .uint(0, 4)
-        .bytes(&[0; 32])
-        .bit(false)
-        .reference(tail)
+        .uint(0, 4) // balance: coins 0
+        .bytes(&[0; 32]) // pubkey: none bound
+        .bit(false) // passkey: none
+        .uint(0, 2 + 3 * 32) // lanes oldLanes (empty) rotatedAt laneCount oldCount
         .end()?;
     // StateInit `00110 ^code ^data`: 2 refs, 5 bits + completion tag.
     let mut h = Sha256::new();
@@ -703,7 +703,7 @@ pub fn envelope_hash(
         .hash())
 }
 
-/// Owner key from the owner's wallet StateInit (same rule as `pubkeyFromStateInit` in common.tact).
+/// Owner key from the owner's wallet StateInit (same rule as `pubkeyFromStateInit` in common.tolk).
 pub fn pubkey_from_state_init(si: &Arc<Cell>, owner: &Addr) -> Result<[u8; 32]> {
     if owner.wc != 0 || si.hash() != owner.hash {
         bail!("StateInit does not belong to {}", owner.raw());
@@ -729,7 +729,7 @@ pub fn pubkey_from_state_init(si: &Arc<Cell>, owner: &Addr) -> Result<[u8; 32]> 
     d.b256()
 }
 
-/// The connector's signature JSON (`ton.js` / ExternalPull `fam_ton.parse_signature`).
+/// The connector's signature JSON (`ton.js` / the ExternalPull connector's parser).
 #[derive(Debug, Clone)]
 pub enum Auth {
     TonConnect {
@@ -789,7 +789,7 @@ pub fn parse_auth(sig: &str) -> Result<Auth> {
 
 const CDJ_PREFIX: &str = "{\"type\":\"webauthn.get\",\"challenge\":\"";
 
-/// `auth` cell of common.tact (kind 0 / kind 1).
+/// `auth` cell of common.tolk (kind 0 / kind 1).
 pub fn auth_cell(auth: &Auth) -> Result<Arc<Cell>> {
     match auth {
         Auth::TonConnect {
@@ -835,7 +835,7 @@ pub fn auth_cell(auth: &Auth) -> Result<Arc<Cell>> {
     }
 }
 
-// ---------------------------------------------------------------------- CTR-MTX-26 (spec §6.2, §9)
+// ---------------------------------------------------------------------- CTR-MTX-0026 (spec §6.2, §9)
 
 /// The default `max_pay_meta_bytes` (spec §9, `params.max_pay_meta_bytes`): far below what a lane can carry on TON
 /// (measured, `jetton.spec.ts` › meta size limit: 38,100 B = 300 snake cells settle in @ton/sandbox 0.45.0; config
@@ -847,12 +847,12 @@ fn keccak(parts: &[&[u8]]) -> [u8; 32] {
     alloy::primitives::keccak256(parts.concat()).0
 }
 
-/// `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (common.tact `metaPayId`).
+/// `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (common.tolk `metaPayId`).
 pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
 
-/// `keccak256("scaas.pay.lane" ‖ p)` (common.tact `payLane`).
+/// `keccak256("scaas.pay.lane" ‖ p)` (common.tolk `payLane`).
 pub fn pay_lane(p: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.lane", p])
 }
@@ -904,7 +904,7 @@ pub fn pay_params(m: &MetaOp, o: &Value, max_meta: usize) -> Result<Option<Arc<C
     }
 }
 
-/// `SignedOp` body exactly as Tact lays it out (trailing fields in a ref cell).
+/// `SignedOp` body exactly as the contract lays it out (Tact's split, kept by the Tolk port: trailing fields in a ref cell).
 pub fn signed_op_body(
     op: &Arc<Cell>,
     auth: &Arc<Cell>,
@@ -942,7 +942,7 @@ pub fn mandate_pay_body(
         .end()
 }
 
-// ---------------------------------------------------------------------- CTR-MTX-27 (spec §7.2 TON row, §9)
+// ---------------------------------------------------------------------- CTR-MTX-0027 (spec §7.2 TON row, §9)
 
 pub const OP_RELAY_CALL: u128 = 0x5b0a1d30;
 pub const OP_RELAY_REFUND: u128 = 0x5b0a1d31;
@@ -951,17 +951,35 @@ pub const OP_RELAY_REFUND: u128 = 0x5b0a1d31;
 // row reached ExternalPull (T17, recorded).
 pub const EV_RELAY_FEE_PAID: u128 = 0x9b1c0d05;
 pub const EV_RELAY_FEE_REFUNDED: u128 = 0x9b1c0d06;
-/// The served fee-less entries (relayfee.tact `servedCall`): the wallet's `revoke` / `set_key`, the Mandate's `revoke`.
+/// The served fee-less entries (relayfee.tolk `servedCall`): the wallet's `revoke` / `set_key`, the Mandate's `revoke`.
 const SERVED_OPS: [u8; 2] = [4, 5];
+/// The router's `MAX_CALL_CELLS` (relayfee.tolk): the largest relayed call in distinct cells. Above it the router
+/// refuses the RelayCall (`E_RELAY_SHAPE`); the node refuses the job first, so a lane never pays that refusal.
+const MAX_CALL_CELLS: usize = 64;
+
+/// Whether `c` has at most `max` distinct cells, counted as TVM's `CDATASIZE` counts them (one per distinct hash).
+fn cells_at_most(c: &Arc<Cell>, max: usize) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![c];
+    while let Some(x) = todo.pop() {
+        if seen.insert(x.hash()) {
+            if seen.len() > max {
+                return false;
+            }
+            todo.extend(x.refs());
+        }
+    }
+    true
+}
 /// The `deadline` the node sets on a `RelayCall`: inside the router's `RELAY_TIMEOUT` (3,600 s).
 const RELAY_DEADLINE_S: u64 = 600;
 /// A sent `RelayRefund` that has not settled the escrow after this long is sent again.
 const RELAY_REFUND_RETRY_S: u64 = 120;
 
-/// common.tact `LANE_TTL`: the jetton wallet refuses a MetaOp valid further ahead (`E_TTL`).
+/// common.tolk `LANE_TTL`: the jetton wallet refuses a MetaOp valid further ahead (`E_TTL`).
 const LANE_TTL_S: u64 = 2_592_000;
 
-/// The `SignedOp` fields (Tact layout, `signed_op_body`): `(op, auth, params, state_init, responseDestination, forwardTon)`.
+/// The `SignedOp` fields (the contract's layout, `signed_op_body`): `(op, auth, params, state_init, responseDestination, forwardTon)`.
 pub type SignedOpFields = (
     Arc<Cell>,
     Arc<Cell>,
@@ -1034,7 +1052,7 @@ pub fn auth_of_cell(c: &Arc<Cell>, state_init: Option<Arc<Cell>>) -> Result<Auth
 }
 
 /// `keccak256("scaas.relayfee" ‖ global id:int32 ‖ target wc:int8 ‖ target hash ‖ cellHash(call) ‖ salt)`
-/// (relayfee.tact `relayRef`): the call by its representation hash, so every ref counts.
+/// (relayfee.tolk `relayRef`): the call by its representation hash, so every ref counts.
 pub fn relay_ref(global_id: i32, target: &Addr, call: &Arc<Cell>, salt: &[u8; 32]) -> [u8; 32] {
     keccak(&[
         b"scaas.relayfee",
@@ -1051,7 +1069,7 @@ pub fn escrow_key(from: &Addr, r: &[u8; 32]) -> Result<[u8; 32]> {
     Ok(Builder::new().addr(Some(from)).bytes(r).end()?.hash())
 }
 
-/// `RelayCall` exactly as Tact lays it out: `op target ^code ^data ^[ ^call salt payWallet ^payOp ^payAuth
+/// `RelayCall` exactly as the contract lays it out (Tact's split, kept): `op target ^code ^data ^[ ^call salt payWallet ^payOp ^payAuth
 /// payStateInit:Maybe ^Cell master deadline:uint32 ]` (`code`, `data` = the target's StateInit).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelayCall {
@@ -1161,21 +1179,21 @@ pub fn relay_refund_body(from: &Addr, r: &[u8; 32]) -> Result<Arc<Cell>> {
 }
 
 /// What the node accepts as a relay-fee job (controller call 2026-10-27/28, owner may override): the configured router,
-/// a registered token (jetton master), a fee of at least `min_amount`, and a fee worth at least the TON the relay
-/// puts at risk (`min_ton_value`: the node's floor price of one base unit of the token, in nanoton; spec §9).
+/// a registered token (jetton master), and, when the token's rule in the fee file sets `convert = true` (NODE-JOB-0037), a
+/// fee worth at its `rate` (nanoton per base unit) at least the TON the relay puts at risk (spec §9).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub router: Option<Addr>,
     pub tokens: Vec<Addr>,
     pub params: crate::config::RelayParams,
-    pub min_ton_value: HashMap<Addr, u128>,
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in nanoton per base unit.
+    pub fees: HashMap<Addr, crate::config::TokenFee>,
 }
 
 impl RelayFeePolicy {
-    /// `params.relay_fee = { router = "<router address>", min_amount = N, min_ton_value = { "<master>" = nanoton } }`
-    /// (`min_amount` default 1; a master without a `min_ton_value` gets no relay-fee job) and the chain's `tokens` (jetton
-    /// masters). A `router`, a token or a `min_ton_value` key that is not a TON address, or an amount that is not a
-    /// non-negative integer, is a startup error, never a silently disabled router.
+    /// `params.relay_fee = { router = "<router address>", relay_bound_payee }`, the fee file's tables (NODE-JOB-0037) and
+    /// the chain's `tokens` (jetton masters). A `router`, a token or a fee table key that is not a TON address is a
+    /// startup error, never a silently disabled router.
     pub fn from_cfg(cfg: &ChainCfg) -> Result<Self> {
         let t = cfg.params.get("relay_fee");
         let router = match t.and_then(|t| t.get("router")) {
@@ -1196,29 +1214,12 @@ impl RelayFeePolicy {
                     .with_context(|| format!("tokens: {} is not a TON address", t.address))
             })
             .collect::<Result<_>>()?;
-        let mut min_ton_value = HashMap::new();
-        if let Some(v) = t.and_then(|t| t.get("min_ton_value")) {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!("params.relay_fee.min_ton_value must be a table of master = nanoton")
-            })?;
-            for (k, n) in table {
-                let master = Addr::parse(k).with_context(|| {
-                    format!("params.relay_fee.min_ton_value: {k} is not a TON address")
-                })?;
-                let n = n
-                    .as_integer()
-                    .and_then(|n| u128::try_from(n).ok())
-                    .ok_or_else(|| {
-                        anyhow!("params.relay_fee.min_ton_value.{k} must be a non-negative integer")
-                    })?;
-                min_ton_value.insert(master, n);
-            }
-        }
+        let fees = params.fee_tokens(|k| Addr::parse(k).context("not a TON address"))?;
         Ok(Self {
             router,
             tokens,
             params,
-            min_ton_value,
+            fees,
         })
     }
 }
@@ -1226,7 +1227,7 @@ impl RelayFeePolicy {
 /// A relay-fee job, checked before any getter (fail closed). `op.contract` = the router, `op.payload` = the payer's
 /// router-bound `OP_PAY` MetaOp, `op.extra` = `{ target, target_code, target_data (the target's StateInit, BOC hex),
 /// call (BOC hex), salt (32 bytes hex), master }`, optional `op.ref`: the policy (router, registered master with a
-/// `min_ton_value`, minimum fee), the StateInit derives the target, the call is a served entry's `SignedOp` (the router
+/// the fee file's rule), the StateInit derives the target, the call is a served entry's `SignedOp` (the router
 /// also checks the code set and the executor), and the payment commits to exactly this call: `pay_ref == relay_ref(global
 /// id, target, call, salt)`, `lane == payLane(ref)`, `nonce == 0`, `relayer == to == router`.
 pub fn relay_fee_job(
@@ -1254,17 +1255,11 @@ pub fn relay_fee_job(
     if !policy.tokens.contains(&master) {
         bail!("token {} is not registered on this chain", master.raw());
     }
-    if !policy.min_ton_value.contains_key(&master) {
-        bail!(
-            "params.relay_fee.min_ton_value has no price for token {}",
-            master.raw()
-        );
-    }
     if m.op != 1 {
         bail!("the relay-fee payment is not a pay op");
     }
     // always open mode on TON (`to == router`, checked below: the escrow releases to the relaying lane)
-    crate::adapter::relay_fee_ours(true, false, m.amount, &policy.params)?;
+    crate::adapter::relay_fee_ours(true, false, &policy.params)?;
     let target = addr("target")?;
     let boc = |k: &str| {
         hex_field(&x[k], &format!("extra.{k}"))
@@ -1281,6 +1276,9 @@ pub fn relay_fee_job(
         bail!("op.extra.target_code / target_data do not derive op.extra.target");
     }
     let call = boc("call")?;
+    if !cells_at_most(&call, MAX_CALL_CELLS) {
+        bail!("op.extra.call is above {MAX_CALL_CELLS} cells (the router refuses it)");
+    }
     let mut cs = call.parser();
     let inner = (cs.uint(32).ok() == Some(OP_SIGNED))
         .then(|| call.refs().first().cloned())
@@ -1456,7 +1454,7 @@ pub enum TonEvent {
         amount: u128,
         pay_ref: [u8; 32],
     },
-    /// CTR-MTX-26 (`EV_META`): no `from`; the payer is the same transaction's `Executed` (`meta_payer`).
+    /// CTR-MTX-0026 (`EV_META`): no `from`; the payer is the same transaction's `Executed` (`meta_payer`).
     Meta {
         master: Addr,
         pay_id: [u8; 32],
@@ -1465,7 +1463,7 @@ pub enum TonEvent {
 }
 
 /// The bytes of a snake chain (each cell whole bytes, at most one ref). A cell with more than one ref is refused:
-/// Tact's `keccak256(Slice)` (the `payId` commitment) follows only the first ref, so further refs would be unsigned
+/// The contract's `keccakSnake` (Tact's `keccak256(Slice)`; the `payId` commitment) follows only the first ref, so further refs would be unsigned
 /// bytes the event shows (T15).
 pub fn snake_bytes(c: &Arc<Cell>) -> Result<Vec<u8>> {
     let mut out = Vec::new();
@@ -1618,8 +1616,8 @@ impl Api {
         self.failover(path, |i| self.net.post(i, path, &body)).await
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T22b): endpoint 0, then each next endpoint of the list (the profile constant names
-    /// the network, NET-ALL-22) not behind the masterchain seqno endpoint 0 last showed. A status other than 2xx is endpoint
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T22b): endpoint 0, then each next endpoint of the list (the profile constant names
+    /// the network, NET-ALL-0022) not behind the masterchain seqno endpoint 0 last showed. A status other than 2xx is endpoint
     /// 0's as before (`"{what}: HTTP {status}: {text}"`), a later endpoint's no verdict (the next is asked); every endpoint
     /// failing after a later endpoint's refusal is a transport error without its text; what a failover endpoint's answer
     /// refuses `build` requeues. A later endpoint gets no key but its own (none: the key is the first endpoint's).
@@ -1846,7 +1844,7 @@ pub struct TonAdapter {
     attach: u128,
     forward: u128,
     /// master ⇒ its jetton wallet code (hash, depth), `None` = not a jetton master; immutable, one call per master.
-    codes: RwLock<HashMap<Addr, Option<WalletCode>>>,
+    codes: RwLock<HashMap<Addr, WalletCode>>,
     relay_fee: RelayFeePolicy,
     /// escrow key ⇒ when this node last sent its `RelayRefund` (one in flight per escrow).
     refunds: RwLock<HashMap<[u8; 32], u64>>,
@@ -1933,10 +1931,11 @@ impl TonAdapter {
     }
 
     /// Wallet code of a registered master (`get_jetton_data`, cached). A contract that answers with a non-zero
-    /// exit code is not a jetton master (e.g. a Mandate ExternalPull registered): `None`, never a stall.
+    /// exit code is not a jetton master (e.g. a Mandate ExternalPull registered): `None`, never a stall. Only a code is
+    /// cached: `None` is asked again, so a master not yet deployed or one wrong answer does not disable it (review E-4).
     async fn wallet_code(&self, master: &Addr) -> Result<Option<WalletCode>> {
         if let Some(c) = self.codes.read().ok().and_then(|m| m.get(master).copied()) {
-            return Ok(c);
+            return Ok(Some(c));
         }
         let v = self
             .api
@@ -1955,8 +1954,8 @@ impl TonAdapter {
             }
             _ => None,
         };
-        if let Ok(mut m) = self.codes.write() {
-            m.insert(*master, code);
+        if let (Some(c), Ok(mut m)) = (code, self.codes.write()) {
+            m.insert(*master, c);
         }
         Ok(code)
     }
@@ -2261,7 +2260,7 @@ impl TonAdapter {
         Ok(())
     }
 
-    /// CTR-MTX-27 (spec §7.2 TON row, §9): the router's `RelayCall`. The job's own checks (`relay_fee_job`) run before
+    /// CTR-MTX-0027 (spec §7.2 TON row, §9): the router's `RelayCall`. The job's own checks (`relay_fee_job`) run before
     /// any getter; then the payment's wallet is the payer's of the master, the payment simulates like a plain pay, the
     /// relayed call must run on its target (`check_relayed_call`, final review I1), the lane attaches what the router
     /// asks for (`get_relay_value` on this very body: every hop priced from the config), and the fee must be worth that
@@ -2354,14 +2353,16 @@ impl TonAdapter {
             .map_err(transport)?
             .ok_or_else(|| SimError::Transport("get_relay_value: empty".into()))?;
         let value = self.attach.max(value);
-        let price = self
-            .relay_fee
-            .min_ton_value
-            .get(&rc.master)
-            .copied()
-            .unwrap_or(0);
-        if m.amount.saturating_mul(price) < value {
-            return Err(SimError::Revert(format!("fee {} × min_ton_value {price} is below the {value} nanoton the relay puts at risk", m.amount)));
+        let rate = crate::config::conversion(
+            &self.relay_fee.fees,
+            self.relay_fee.params.default.as_ref(),
+            &rc.master,
+        );
+        if let Some(rate) = rate.filter(|r| !r.covers(m.amount, value)) {
+            return Err(SimError::Revert(format!(
+                "fee {} × rate {}/{} is below the {value} nanoton the relay puts at risk",
+                m.amount, rate.units, rate.per
+            )));
         }
         // The lane tx expires before the RelayCall's deadline would (the router refuses a past deadline).
         Ok(Built {
@@ -2600,7 +2601,7 @@ impl TonAdapter {
         let pay_meta =
             pay_params(&m, op, self.relay_fee.params.max_pay_meta_bytes).map_err(revert)?;
         if m.op == 1 && self.relay_fee.router == Some(m.to) {
-            // CTR-MTX-27: never pay the router outside a relay (a transfer without a notification would stay there).
+            // CTR-MTX-0027: never pay the router outside a relay (a transfer without a notification would stay there).
             return Err(SimError::Revert(format!(
                 "a plain pay to the relay-fee router {} is refused",
                 m.to.raw()
@@ -3098,7 +3099,7 @@ impl ChainAdapter for TonAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.api.saw(*height);
         }
@@ -3395,7 +3396,7 @@ mod tests {
         let Auth::TonConnect { state_init, .. } = &auth else {
             panic!()
         };
-        // SignedOp body (Tact layout) equals the @ton/core one
+        // SignedOp body (the contract's layout) equals the @ton/core one
         let lane = Addr::parse(s(&v, "/lane_w5/address")).unwrap();
         let body = signed_op_body(
             &op,
@@ -4214,7 +4215,7 @@ mod tests {
         assert!(matches!(r, TxStatus::Reverted { .. }), "{r:?}");
     }
 
-    // ---------------------------------------------------------------- CTR-MTX-26 (spec §6.2, §9)
+    // ---------------------------------------------------------------- CTR-MTX-0026 (spec §6.2, §9)
 
     fn hexv(v: &Value) -> Vec<u8> {
         alloy::hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
@@ -4487,7 +4488,7 @@ mod tests {
         assert!(e.contains("plain pay carries no params"), "{e}");
     }
 
-    // ---------------------------------------------------------------- CTR-MTX-27 (spec §7.2 TON row, §9)
+    // ---------------------------------------------------------------- CTR-MTX-0027 (spec §7.2 TON row, §9)
 
     const ROUTER: Addr = Addr {
         wc: 0,
@@ -4503,11 +4504,11 @@ mod tests {
         RelayFeePolicy {
             router: Some(ROUTER),
             tokens: vec![MASTER],
-            params: crate::config::RelayParams {
-                min_amount: 5,
-                ..Default::default()
-            },
-            min_ton_value: HashMap::from([(MASTER, 100_000_000)]),
+            params: Default::default(),
+            fees: HashMap::from([(
+                MASTER,
+                crate::config::TokenFee::of(crate::config::FeeRule::at(100_000_000)),
+            )]),
         }
     }
 
@@ -4515,13 +4516,13 @@ mod tests {
         let mut p = toml::Table::new();
         let mut t = toml::Table::new();
         t.insert("router".into(), ROUTER_RAW.into());
-        t.insert("min_amount".into(), 5.into());
         t.insert(
-            "min_ton_value".into(),
-            toml::Value::Table(toml::Table::from_iter([(
-                MASTER.raw(),
-                toml::Value::Integer(price as i64),
-            )])),
+            MASTER.raw(),
+            toml::Value::Table(toml::Table::from_iter([
+                ("charge".to_string(), true.into()),
+                ("convert".to_string(), true.into()),
+                ("rate".to_string(), toml::Value::Integer(price as i64)),
+            ])),
         );
         p.insert("relay_fee".into(), toml::Value::Table(t));
         p
@@ -4538,7 +4539,7 @@ mod tests {
         (key, w5)
     }
 
-    /// A target of `code` owned by the payer (data `owner master …`, the owner first as Tact lays it out), at the
+    /// A target of `code` owned by the payer (data `owner master …`, the owner first as the contracts lay it out), at the
     /// address its StateInit derives.
     fn target_of(code: Arc<Cell>) -> (Arc<Cell>, Arc<Cell>, Addr) {
         let data = Builder::new()
@@ -4661,6 +4662,22 @@ mod tests {
         .unwrap()
     }
 
+    /// Review E-4: "not a jetton master" is never cached; a code is (one getter run for two reads).
+    #[tokio::test]
+    async fn ton_wallet_code_caches_only_a_code() {
+        let (url, shared) = fake_api_shared(Fake::default()).await;
+        let ad = adapter(&url);
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), None);
+        let code = wallet_code(&vectors());
+        shared.lock().unwrap().getters = relay_getters();
+        let want = Some((code.hash(), code.depth()));
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), want);
+        shared.lock().unwrap().getters.clear();
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), want);
+        let ran = shared.lock().unwrap().ran.clone();
+        assert_eq!(ran, ["get_jetton_data", "get_jetton_data"]);
+    }
+
     /// The Mandate target: a code other than the jetton wallet's, owned by the payer.
     fn mandate_init() -> (Arc<Cell>, Arc<Cell>, Addr) {
         target_of(Builder::new().uint(0x3a4d, 16).end().unwrap())
@@ -4707,6 +4724,11 @@ mod tests {
 
     /// A served call: a `SignedOp` whose MetaOp is `op` (5 = set_key) with `relayer`.
     fn served_call(op: u8, relayer: Option<&Addr>) -> Arc<Cell> {
+        served_call_params(op, relayer, None)
+    }
+
+    /// `served_call` with `params` (a revoke or a `set_key` clear ignores them).
+    fn served_call_params(op: u8, relayer: Option<&Addr>, params: Option<Arc<Cell>>) -> Arc<Cell> {
         let a = Addr {
             wc: 0,
             hash: [0x61; 32],
@@ -4740,7 +4762,7 @@ mod tests {
         signed_op_body(
             &m,
             &Builder::new().uint(0, 8).end().unwrap(),
-            None,
+            params,
             None,
             &a,
             0,
@@ -4829,7 +4851,30 @@ mod tests {
         }
     }
 
-    /// Rule 2: the router's `ref`, escrow key and message bodies, byte for byte the Tact contract's (@ton/core vectors).
+    /// Review X-4: the node's `MandatePay` is the frozen layout golden (`ton-layouts.json`, inputs of `tests/layouts.ts`:
+    /// op = an 8-bit cell 5, signature 64 × 0x5e, response 0:88…88), byte for byte.
+    #[test]
+    fn ton_mandate_pay_layout_golden() {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../smartcontracts/ton/vectors/ton-layouts.json"
+        );
+        let v: Value =
+            serde_json::from_str(&std::fs::read_to_string(p).expect("layouts")).expect("json");
+        let golden = cell(&v, "/messages/MandatePay");
+        let body = mandate_pay_body(
+            &Builder::new().uint(5, 8).end().unwrap(),
+            &[0x5e; 64],
+            &Addr {
+                wc: 0,
+                hash: [0x88; 32],
+            },
+        )
+        .unwrap();
+        assert_eq!(body.hash(), golden.hash());
+    }
+
+    /// Rule 2: the router's `ref`, escrow key and message bodies, byte for byte the contract's (@ton/core vectors).
     #[test]
     fn ton_relay_fee_vectors() {
         let v = vectors();
@@ -4853,7 +4898,7 @@ mod tests {
         assert_eq!(
             hex0x(&rc.body().unwrap().hash()),
             rf["relay_call_hash"].as_str().unwrap(),
-            "our RelayCall layout = Tact's"
+            "our RelayCall layout = the contract's"
         );
         assert_eq!(parse_metaop(&rc.pay_op).unwrap().pay_ref, r);
         assert_eq!(
@@ -4920,23 +4965,14 @@ mod tests {
             ),
             format!("token {} is not registered on this chain", MASTER.raw())
         );
-        assert_eq!(
-            err(
-                &o,
-                &RelayFeePolicy {
-                    min_ton_value: HashMap::new(),
-                    ..policy()
-                }
-            ),
-            format!(
-                "params.relay_fee.min_ton_value has no price for token {}",
-                MASTER.raw()
-            )
-        );
-        assert_eq!(
-            err(&relay_job(4, |_| {}).0, &policy()),
-            "fee 4 is below relay_fee.min_amount 5"
-        );
+        // NODE-JOB-0037: no fee table = no conversion, accepted; `min_amount` is not enforced (PLANNED)
+        let no_table = RelayFeePolicy {
+            fees: HashMap::new(),
+            ..policy()
+        };
+        assert!(relay_fee_job(&no_table, -239, &cell0, &o).is_ok());
+        let (low, _, low_cell, _) = relay_job(4, |_| {});
+        assert!(relay_fee_job(&policy(), -239, &low_cell, &low).is_ok());
         const BOUND: &str = "the payment is not bound to this call (ref, payLane(ref), nonce 0, relayer = to = router)";
         assert_eq!(
             err(&relay_job(25, |m| m.lane = [1; 32]).0, &policy()),
@@ -4982,6 +5018,37 @@ mod tests {
             &relay_job_with(25, served_call(4, None), |_| {}).0
         )
         .is_ok());
+        // review T-1: a call above the router's MAX_CALL_CELLS distinct cells (unused params) is refused first
+        let padded = |n: usize| {
+            let base = served_call(5, None);
+            let mut seen = std::collections::HashSet::new();
+            let mut todo = vec![base.clone()];
+            while let Some(x) = todo.pop() {
+                if seen.insert(x.hash()) {
+                    todo.extend(x.refs().iter().cloned());
+                }
+            }
+            let mut p: Option<Arc<Cell>> = None;
+            for i in 0..n - seen.len() {
+                let b = Builder::new().uint(0x7a11 + i as u128, 32);
+                p = Some(match p {
+                    Some(c) => b.reference(c).end().unwrap(),
+                    None => b.end().unwrap(),
+                });
+            }
+            served_call_params(5, None, p)
+        };
+        assert!(cells_at_most(&padded(MAX_CALL_CELLS), MAX_CALL_CELLS));
+        assert!(!cells_at_most(&padded(MAX_CALL_CELLS + 1), MAX_CALL_CELLS));
+        let at = relay_job_with(25, padded(MAX_CALL_CELLS), |_| {});
+        assert!(relay_fee_job(&policy(), -239, &at.2, &at.0).is_ok());
+        assert_eq!(
+            err(
+                &relay_job_with(25, padded(MAX_CALL_CELLS + 1), |_| {}).0,
+                &policy()
+            ),
+            "op.extra.call is above 64 cells (the router refuses it)"
+        );
         let with = |k: &str, val: Value| {
             let mut x = o.clone();
             x["extra"][k] = val;
@@ -5044,9 +5111,6 @@ mod tests {
                 }
             }
         };
-        assert!(refused(relay_job(4, |_| {}).0)
-            .await
-            .contains("below relay_fee.min_amount"));
         assert!(refused(relay_job(25, |m| m.lane = [1; 32]).0)
             .await
             .contains("not bound"));
@@ -5081,8 +5145,8 @@ mod tests {
         }
     }
 
-    /// Rule 8: a configured but unparsable `params.relay_fee.router` / `min_amount` / `min_ton_value` / token fails at
-    /// startup.
+    /// Rule 8: a configured but unparsable `params.relay_fee.router` / fee table / token fails at startup; the old keys
+    /// are refused by name.
     #[test]
     fn ton_relay_fee_policy_config() {
         let cfg = |t: toml::Table, tokens: Vec<&str>| {
@@ -5114,27 +5178,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            (
-                ok.relay_fee.router,
-                ok.relay_fee.params.min_amount,
-                ok.relay_fee.tokens.clone()
-            ),
-            (Some(ROUTER), 5, vec![MASTER])
+            (ok.relay_fee.router, ok.relay_fee.tokens.clone()),
+            (Some(ROUTER), vec![MASTER])
         );
-        assert_eq!(ok.relay_fee.min_ton_value.get(&MASTER), Some(&7));
+        assert_eq!(
+            ok.relay_fee.fees.get(&MASTER).map(|f| f.rule),
+            Some(crate::config::FeeRule::at(7))
+        );
         for (t, what) in [
             (toml::toml! { router = "0:zz" }, "router"),
             (toml::toml! { router = 7 }, "router"),
-            (toml::toml! { min_amount = "9" }, "min_amount"),
-            (toml::toml! { min_amount = -1 }, "min_amount"),
+            (toml::toml! { min_amount = 9 }, "min_amount"),
             (toml::toml! { min_ton_value = 5 }, "min_ton_value"),
+            (toml::toml! { nope = { convert = false } }, "nope"),
             (
-                toml::toml! { min_ton_value = { nope = 5 } },
-                "min_ton_value",
-            ),
-            (
-                toml::toml! { min_ton_value = { "0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" = -5 } },
-                "min_ton_value",
+                toml::toml! { "0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" = { charge = true, convert = true, rate = -5 } },
+                "\"0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\".rate",
             ),
         ] {
             let e = cfg(t, vec![])
@@ -5182,7 +5241,7 @@ mod tests {
             .unwrap()
     }
 
-    /// The router's event layouts, byte for byte the Tact contract's (@ton/core vectors).
+    /// The router's event layouts, byte for byte the contract's (@ton/core vectors).
     #[test]
     fn ton_relay_fee_event_vectors() {
         let v = vectors();
@@ -5522,7 +5581,7 @@ mod tests {
             wc: 0,
             hash: [0x99; 32],
         };
-        // a passkey record: pubkey:264 rpIdHash:256 ^origin (jetton.tact set_key)
+        // a passkey record: pubkey:264 rpIdHash:256 ^origin (jetton-wallet.tolk set_key)
         let record = Builder::new()
             .bytes(&[2; 33])
             .bytes(&[3; 32])
@@ -5951,7 +6010,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T22b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T22b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -6056,7 +6115,7 @@ mod tests {
         assert_eq!(a.sequence(0).await.unwrap(), 3);
     }
 
-    /// ARCH-POS-15: `build`'s getters fail over: endpoint 0 down, endpoint 1 builds (and gets no key but its own: none). A
+    /// ARCH-POS-0015: `build`'s getters fail over: endpoint 0 down, endpoint 1 builds (and gets no key but its own: none). A
     /// refusal read while a failover endpoint answered is no verdict (FAILOVER_ANSWER, requeued); the same on endpoint 0 is
     /// the job's.
     #[tokio::test]
@@ -6112,7 +6171,7 @@ mod tests {
         assert!(a.api.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at masterchain seqno 6 (or its head there), endpoint 1, at seqno 1, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn ton_a_mined_status_and_the_head_raise_the_floor() {

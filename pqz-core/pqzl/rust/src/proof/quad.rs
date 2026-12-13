@@ -234,6 +234,14 @@ fn coeffvec(v: &PolyVec) -> Result<IntVec, Error> {
     Ok(r)
 }
 
+/// a bound cheat's ||v||^2 (coefficient domain; test hook only)
+#[cfg(feature = "test-hooks")]
+fn l2_i128(v: &PolyVec) -> i128 {
+    v.iter()
+        .flat_map(|p| (0..64).map(move |j| (p.c(j).get_i64() as i128).pow(2)))
+        .sum()
+}
+
 /// `lnp_quad_prove`: masks y1, y2 (Gaussian), w = A1 y1 + A2' y21 + y22 = w1 gamma + w0, the garbage terms (t, v), the
 /// challenge from (t, v, w1), z = y + c s rejection-sampled (capped: `Error::Reject`), then the hint for w1
 #[allow(clippy::too_many_arguments)]
@@ -294,13 +302,36 @@ fn prove(
     st.urandom(&mut *yseed)?;
     let mut dom = 0u32;
     let mut tries = 0;
+    // the z1 bound cheats (early audit 2026-12-02, Fable PQL-1 (c); `set_cheat` 9 / 10, test hook only): ||z1||^2 just
+    // below / above the verifiers' bound (`verify`: 2 m1 d 962 2^(2 log2stdev1) / 400), ground through this loop
+    // without rejection sampling; the window is the bound / 2^10 (`tests/bound_cheat.rs`)
+    #[cfg(feature = "test-hooks")]
+    let bc = match crate::cheat() {
+        m @ 9..=10 => m,
+        _ => 0,
+    };
+    #[cfg(not(feature = "test-hooks"))]
+    let bc = 0u32;
+    #[cfg(feature = "test-hooks")]
+    let b1 = ((2 * m1 as i128 * 64 * 962) << (2 * p.log2stdev1)) / 400;
+    #[cfg(feature = "test-hooks")]
+    let wn = b1 >> super::tbox::CHEAT_WINDOW_LOG2;
+    #[cfg(feature = "test-hooks")]
+    let mut est1 = 0i128; // the last try's ||z1||^2 - ||y1||^2
     let cseed = loop {
-        if tries >= REJ_MAX {
+        if tries >= if bc == 0 { REJ_MAX } else { 1 << 22 } {
             return Err(Error::Reject);
         }
         tries += 1;
         polyvec_grandom(&mut *y1, p.log2stdev1, &yseed, dom)?;
         dom += 1;
+        #[cfg(feature = "test-hooks")]
+        if bc != 0 {
+            let t = if bc == 9 { b1 - wn / 2 } else { b1 + wn / 2 } - est1;
+            super::tbox::cheat_scale(&mut y1, i64::try_from(t).map_err(|_| Error::Internal)?)?;
+        }
+        #[cfg(feature = "test-hooks")]
+        let ny1 = if bc != 0 { l2_i128(&y1) } else { 0 };
         polyvec_grandom(&mut *y2, p.log2stdev2, &yseed, dom)?;
         dom += 1;
 
@@ -384,7 +415,21 @@ fn prove(
         polyvec::add_assign(&mut *y1, &mut *cs1, false);
         polyvec::add_assign(&mut *y2, &mut *cs2, false);
 
-        if p.rej1 != 0 {
+        #[cfg(feature = "test-hooks")]
+        if bc != 0 {
+            polyvec::fromcrt(&mut *y1);
+            let n1 = l2_i128(&y1);
+            est1 = n1 - ny1;
+            let hit = if bc == 9 {
+                n1 <= b1 && n1 >= b1 - wn
+            } else {
+                n1 > b1 && n1 <= b1 + wn
+            };
+            if !hit {
+                continue;
+            }
+        }
+        if p.rej1 != 0 && bc == 0 {
             polyvec::fromcrt(&mut *y1);
             polyvec::fromcrt(&mut *cs1);
             let (zc, cc) = (Wiped(coeffvec(&y1)?), Wiped(coeffvec(&cs1)?));

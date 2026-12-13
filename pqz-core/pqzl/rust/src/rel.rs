@@ -1,7 +1,7 @@
 //! `pqz_rel.c`: the relation table (the one table of the crate), statement parsing and the relation builders
 //! (R_REG, R_TX / R_TX0 / R_TXS / R_TXS0 / R_BURN / R_TXM, R_DS, R_DR as toolbox statements), the ABDLOP keys per relation, the
 //! statement digest, `pqz_verify`'s and `pqz_prove`'s dispatch (op, statement length, the R_TXM header words M /
-//! auditorOn), the witness parsers and the hedged prover seeds (CTR-PQZ-19).
+//! auditorOn), the witness parsers and the hedged prover seeds (CTR-PQZ-0019).
 //!
 //! What C keeps in static storage (A, the keys of each relation, built at first use) lives in the caller's [`Ctx`].
 use crate::arith::int::Int;
@@ -80,12 +80,12 @@ const fn txm(p: &'static Tbox, m: usize, lg: u8, a: usize, name: &'static str) -
 }
 
 pub(crate) const NREL: usize = if cfg!(feature = "oversize") { 18 } else { 16 };
-/// the split transfer's code bit (three-key spec K3-4: R_TXS 0x41, R_TXS0 0xc1); among op 1's codes no other has it
+/// the split transfer's code bit (three-key spec K3-0004: R_TXS 0x41, R_TXS0 0xc1); among op 1's codes no other has it
 /// (R_TXM's 0x70 | .. have it too: test it with the op)
 pub(crate) const CODE_SPLIT: u8 = 0x40;
 
 /// REG, TX, TX0, BURN, DS, DR, TXS, TXS0 (PQZL_SPLIT_ID's op 1: the leg's (r, e1) and the sender's own (r_f, e1_f),
-/// two randomness groups; K3-4), then the R_TXM shapes (M = 1 on R_TX's / R_TX0's parameters), as `pqz_rel.c`
+/// two randomness groups; K3-0004), then the R_TXM shapes (M = 1 on R_TX's / R_TX0's parameters), as `pqz_rel.c`
 pub(crate) static RELS: [Rel; NREL] = [
     rel(&params::reg::pqz_reg, crate::OP_REGISTER, 3, 0, 0, "reg"),
     rel(&params::tx::pqz_tx, crate::OP_TRANSFER, 1, 1, 1, "tx"),
@@ -153,7 +153,7 @@ pub(crate) fn tbox_by_code(code: u8) -> Option<&'static Tbox> {
 pub(crate) const REG_STMT: usize = PREFIX_BYTES + 32 + PV;
 pub(crate) const TX_STMT: usize = HEADER_BYTES + 3 * PV + (PV + V_BYTES) + (PV + 3 * V_BYTES);
 pub(crate) const TX0_STMT: usize = HEADER_BYTES + 2 * PV + (PV + V_BYTES) + (PV + 2 * V_BYTES);
-/// R_TXS / R_TXS0: R_TX / R_TX0 with u_f appended (K3-4); no length of op 1 equals another's
+/// R_TXS / R_TXS0: R_TX / R_TX0 with u_f appended (K3-0004); no length of op 1 equals another's
 pub(crate) const TXS_STMT: usize = TX_STMT + PV;
 pub(crate) const TXS0_STMT: usize = TX0_STMT + PV;
 const _: () = assert!(TXS0_STMT != TX_STMT && TXS_STMT != TX0_STMT && TXS0_STMT != TX0_STMT);
@@ -241,8 +241,8 @@ pub(crate) fn rel_of(op: u8, stmt: &[u8]) -> Option<usize> {
     (stmt.len() == stmt_bytes(&RELS[ri])).then_some(ri)
 }
 
-/// `pqz_stmt_hash`: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be32(len) || stmt); `Error::Input` for a length that
-/// does not fit be32 (unreachable after `rel_of`'s exact length, but never truncated)
+/// `pqz_stmt_hash`: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be4(len) || stmt); `Error::Input` for a length that
+/// does not fit be4 (unreachable after `rel_of`'s exact length, but never truncated)
 pub(crate) fn stmt_hash(op: u8, stmt: &[u8]) -> Result<[u8; 32], Error> {
     let len = u32::try_from(stmt.len()).map_err(|_| Error::Input)?;
     let mut h = [0u8; 32];
@@ -659,7 +659,7 @@ fn parse_debit(stmt: &[u8], h: &Shape) -> Result<(Debit, bool), Error> {
 
 /// `build_debit` (R_TX, R_TX0, R_TXS, R_TXS0, R_BURN, R_TXM): rows 1, 2 (R_q-linear), then per coefficient i rows 3-7
 /// as evaluation equations (pq-zero-knowledge.md §7.4 with M legs; R_TXS: row 2 per group, u = A^T r + e1 and u_f =
-/// A^T r_f + e1_f, and row 4's v_f under (r_f, e1_f), CTR-PQZ-04's rows 2' / 4')
+/// A^T r_f + e1_f, and row 4's v_f under (r_f, e1_f), CTR-PQZ-0004's rows 2' / 4')
 fn build_debit(a: &mut PolyMat, stmt: &[u8], r: &Rel) -> Result<Built, Error> {
     let h = shape_of(r)?;
     if !shape_ok(r, &h) {
@@ -1019,7 +1019,7 @@ fn debit_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec, r: &Rel) -> Result<boo
         }
     }
     let bad = crate::ct::verdict(bad);
-    if bad {
+    if bad && !cheat_skips_checks() {
         return Ok(false);
     }
     for i in 0..16 {
@@ -1060,7 +1060,18 @@ fn dr_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec) -> bool {
         }
     }
     let bad = crate::ct::verdict(bad); // review E: the verdict is public (prove fails)
-    !bad // bad: not an encryption of amount under this key
+    !bad || cheat_skips_checks() // bad: not an encryption of amount under this key
+}
+
+/// cheat mode 5 (test hook, `set_cheat`; M8, core L0 review 2026-12-02): besides the toolbox's own relation checks the
+/// prover skips the witness's consistency with the statement (the carries of row 7, R_DR's `e'` range), so a statement
+/// whose evaluation rows are false at the witness is proved anyway and reaches the verifiers. Always false without
+/// `test-hooks`.
+fn cheat_skips_checks() -> bool {
+    #[cfg(feature = "test-hooks")]
+    return crate::cheat() == 5;
+    #[cfg(not(feature = "test-hooks"))]
+    false
 }
 
 /// `set_upsilon`: the slack polys upsilon_z = binexp(B_z^2 - ||x_z||^2) of the exact-l2 blocks (s1 slots [st, st +
@@ -1085,7 +1096,9 @@ fn set_upsilon(p: &Tbox, s1: &mut PolyVec, blocks: &[(usize, usize)]) -> bool {
         crate::wipe(&mut d.l);
         crate::wipe(&mut n2i.l);
         crate::wipe(core::slice::from_mut(&mut n2));
-        if above {
+        // mode 5 (test hook): a block above its bound is proved anyway with upsilon_z = 0, so its exact-l2 equation
+        // alone is false (early audit 2026-12-02, Fable PQL-1 (b), `tests/bound_cheat.rs`)
+        if above && !cheat_skips_checks() {
             return false; // witness above its norm bound
         }
     }
@@ -1149,7 +1162,7 @@ fn witness(t: &mut Pub, r: &Rel, wit: &[u8], s1: &mut PolyVec) -> Result<bool, E
     Ok(set_upsilon(r.p, s1, blocks))
 }
 
-/// `pqz_prover_seeds` (CTR-PQZ-19, P6e D6): ex[0..32) seeds s2, ex[32..64) every mask of the toolbox proof; each =
+/// `pqz_prover_seeds` (CTR-PQZ-0019, P6e D6): ex[0..32) seeds s2, ex[32..64) every mask of the toolbox proof; each =
 /// SHAKE128(tag || rnd32 || wh || hash0), tags "SCAAS-PQZ-PROVER-RND-V2" / "...-SUB-V2", wh = SHAKE128(
 /// "SCAAS-PQZ-PROVER-WIT-V2" || wit)[0..32)
 fn prover_seeds(
@@ -1391,7 +1404,7 @@ mod tests {
             (3, HEADER_BYTES, Some(HDR_AMOUNT)),
             (4, DISC_PK, Some(DISC_AMOUNT)),
             (5, DISC_PK + PV, Some(DISC_AMOUNT)),
-            // R_TXS / R_TXS0: a coefficient of u_f, the last vector (K3-4)
+            // R_TXS / R_TXS0: a coefficient of u_f, the last vector (K3-0004)
             (6, TXS_STMT - PV, Some(HDR_AUDITOR_ON)),
             (7, TXS0_STMT - PV, Some(HDR_FEE)),
             (TXM0 + 1, HEADER_BYTES, Some(HDR_LEGS)),

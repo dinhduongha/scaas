@@ -4,9 +4,9 @@
 //! (`PqzKey::call`): every decryption runs there, over words this layer read at one final block. Zether is separate
 //! ([`super::read`]).
 //!
-//! - **R1** every request is `Purpose::FeedsDecryption` through the profile's list; **R2** the session's pool is pinned to the
-//!   profile's `(chain_id, chain_uid)` and the token's `ChainEnv.chainUid` must be the profile's; **R3** one final block
-//!   (`Finalized` or the profile's `Depth(d)`), every request by number and hash.
+//! - **R1** every request is `Purpose::FeedsDecryption` through the chain profile's list; **R2** the session's pool is pinned to the
+//!   chain profile's `(chain_id, chain_uid)` and the token's `ChainEnv.chainUid` must be the chain profile's; **R3** one final block
+//!   (`Finalized` or the chain profile's `Depth(d)`), every request by number and hash.
 //! - **R4** storage (`eth_getStorageAt`) and code (`eth_getCode`) only, except the line's two address reads: this file makes no
 //!   `eth_call` (a test reads it); the `eth_call`s reached are `words.rs`'s `holderOf` (`held_at`) and `kindHome`
 //!   (`kind_home`) on the bound registry, at the same block under the same purpose, which choose the address the key records
@@ -20,7 +20,7 @@
 //!   handle's (`LegKeyMismatch` otherwise).
 //! - **R7** the word set is fixed by the token, the UA, the key version and the operation's form (op 7 or not): the account's
 //!   four slots, `sendCounter[ua]`, `pqzKey[ua][v]`, `pqzVersions[ua]`, `accWords` when the account is materialised, the
-//!   pending window `[rolled, p)` with `p` the facade's (CTR-PQZ-06), and the code of each pointer used (the key, `accBlob`,
+//!   pending window `[rolled, p)` with `p` the facade's (CTR-PQZ-0006), and the code of each pointer used (the key, `accBlob`,
 //!   each pending credit's blob). The window and the pointers come from public counters and pointers, never from a decryption.
 //!   Every check and the decryption run after the pool returned: a failure never makes the pool ask another endpoint, and a
 //!   failed decryption goes back to the holder only.
@@ -46,11 +46,11 @@ const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
 /// held to `test/ua/UAStoreLayout.t.sol` by `pqz-read`.
 const REG_PQZ_KEY_SLOT: u64 = 2;
 const REG_PQZ_VERSIONS_SLOT: u64 = 17;
-/// The registry's scoped keys (CTR-PQZ-37; `UAStore.Layout` 20, 24): `scopedKey[ua][scope][v]`, `scopedVersions[ua][scope]`,
+/// The registry's scoped keys (CTR-PQZ-0037; `UAStore.Layout` 20, 24): `scopedKey[ua][scope][v]`, `scopedVersions[ua][scope]`,
 /// the records an `OFFCHAIN` token reads (`PqzCore._keyOf`).
 const REG_SCOPED_KEY_SLOT: u64 = 20;
 const REG_SCOPED_VERSIONS_SLOT: u64 = 24;
-/// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's window (CTR-PQZ-06).
+/// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's window (CTR-PQZ-0006).
 const INLINE_MAX: u64 = 16;
 const INLINE_MAX_PQZH: u64 = 10;
 /// The account's `flags` bit: `acc` materialised in `accWords`.
@@ -105,7 +105,7 @@ fn acct_base(ua: &W, v: u64) -> W {
     map_slot(&be(v), &map_slot(ua, &ns("acct[U][7].pendingCount")))
 }
 
-/// The facade's window end `p` (CTR-PQZ-06): `min(pendingCount, rolled + min(inline, K_MAX − 1 − accUnits))` (saturating:
+/// The facade's window end `p` (CTR-PQZ-0006): `min(pendingCount, rolled + min(inline, K_MAX − 1 − accUnits))` (saturating:
 /// the facade refuses an account past `K_MAX` itself).
 fn window_end(s0: &W, s1: &W, op7_pqzh: bool) -> (u64, u64) {
     let (count, rolled) = (
@@ -238,7 +238,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     let reg = Address::from(env.registry);
     let slot0 = tok(ns("disclosureMode")).await?;
     let (keys_of, versions_of) = key_maps(&slot0, &p.token, &p.ua);
-    // CTR-UA-70 (review F2): the key records at the UA's PQZ home on the bound registry's line, never the bound registry alone
+    // CTR-UA-0070 (review F2): the key records at the UA's PQZ home on the bound registry's line, never the bound registry alone
     let (_, home) = held_at(pool, at, reg, &p.ua).await?;
     let key_record = word(pool, at, home, &map_slot(&be(p.version), &keys_of)).await?;
     let key_versions = word(pool, at, home, &versions_of).await?;
@@ -336,14 +336,14 @@ fn check(
     op7: bool,
     others: usize,
 ) -> Result<PqzRead, SdkError> {
-    // R5: catalogued by the profile's factory as a PQZ token, a clone of a chain-neutral release; R2: of the profile's chain
+    // R5: catalogued by the chain profile's factory as a PQZ token, a clone of a chain-neutral release; R2: of the chain profile's chain
     let (class, kind) = class_kind(&r.rec);
     if class != CLASS_TOKEN || !PQZ_KINDS.contains(&kind) {
         return Err(SdkError::TokenUncatalogued);
     }
     let (_, env) = scaas_ua::factory::clone_env(&r.code).ok_or(SdkError::TokenUncatalogued)?;
     if env.chain_uid != *chain_uid {
-        return Err(SdkError::ProfileMismatch);
+        return Err(SdkError::ChainProfileMismatch);
     }
     // the set (spec §9.2), before any account word is parsed; a token with the sealed opening is the `pqz3k` handles'
     // (P-T16-4)
@@ -355,6 +355,13 @@ fn check(
         return Err(scaas_ua::wallet::Error::PqzSetMismatch.into());
     }
     let x = r.rest.ok_or(SdkError::Internal)?;
+    // XPQZ2-2 (core-l0): an `OFFCHAIN` token of the shared scope, or one with the opening, is the handles' too, whatever its
+    // id says (CTR-PQZ-0037: the shared key goes with the opening)
+    if (field(&x.slot0, "pqzVerifyMode") == 1 && field(&x.slot0, "pqzOwnKey") == 0)
+        || field(&x.slot0, "pqzOpening") == 1
+    {
+        return Err(SdkError::PqzOpeningUnsupported);
+    }
     // R5 (T16-b): a release of 3h or later stores `proofStore` NONE or LOG
     if field(&x.slot0, "proofStore") > 1 {
         return Err(SdkError::TokenUncatalogued);
@@ -408,9 +415,9 @@ fn check(
     })
 }
 
-/// The words of `ua`'s account of key version `version` on PQZ token `token`, at the profile's final block (R1 to R7), the
+/// The words of `ua`'s account of key version `version` on PQZ token `token`, at the chain profile's final block (R1 to R7), the
 /// handle's key `pk` checked against the registry's; with `others`, each one's current key and the auditor's (a debit's
-/// second set). `ChainUnknown`; `Argument`: no factory in the profile; `TokenUncatalogued`, `ProfileMismatch`,
+/// second set). `ChainUnknown`; `Argument`: no factory in the chain profile; `TokenUncatalogued`, `ChainProfileMismatch`,
 /// `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`, `ReceiverUnregistered`; the pool's codes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read(
@@ -441,7 +448,31 @@ pub(crate) async fn read(
     )
 }
 
-/// The profile's final block, pool, `chain_uid` and the token of a read, and its plan.
+/// The token's auditor UA when its `auditorMode` is not `NONE` (the transfer then carries the auditor's copies), public
+/// words at the chain profile's final block. core-l0 F-2 (CZT-8's PQZ twin): an op 7 never draws it as a decoy
+/// (`PqzCore._noAuditorParty`: `AuditorAsParty`; the facade's `KeyReused` first).
+pub(crate) async fn auditor_party(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+) -> Result<Option<W>, SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let t = Address::from(addr20(&token.to_ascii_lowercase())?);
+    let pool = &pool;
+    let a = pool
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
+            let slot0 = word(pool, &at, t, &ns("disclosureMode")).await?;
+            Ok(if field(&slot0, "auditorMode") != 0 {
+                Some(word(pool, &at, t, &ns("auditorUA")).await?)
+            } else {
+                None
+            })
+        })
+        .await?;
+    Ok(a.value)
+}
+
+/// The chain profile's final block, pool, `chain_uid` and the token of a read, and its plan.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn setup(
     sdk: &Sdk,
@@ -461,16 +492,16 @@ fn setup(
     ),
     SdkError,
 > {
-    let (profile, _, pool) = evm(sdk, chain)?;
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
     let factory = addr20(
-        &profile
+        &chain_profile
             .factory
             .clone()
             .ok_or(SdkError::Argument)?
             .to_ascii_lowercase(),
     )?;
     let t = addr20(&token.to_ascii_lowercase())?;
-    let uid: W = unhex(&profile.chain_uid)?
+    let uid: W = unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
     let plan = Plan {
@@ -481,7 +512,7 @@ fn setup(
         op7,
         others: others.to_vec(),
     };
-    Ok((final_block(&profile), pool, uid, t, plan))
+    Ok((final_block(&chain_profile), pool, uid, t, plan))
 }
 
 /// The latest key version a `pqzVersions` word names.
@@ -612,9 +643,9 @@ pub(crate) async fn call(
 }
 
 impl super::Confidential {
-    /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the profile's final block under R1 to R7, then
+    /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
     /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
-    /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
+    /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
     /// the pool's codes.
     pub async fn pqz_balance(&self, r: PqzBalanceRequest) -> Result<PqzBalance, SdkError> {
         Ok(self.balance_of(r).await?.0)
@@ -781,7 +812,7 @@ impl super::Confidential {
         Ok(p)
     }
 
-    /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ProfileMismatch`, `Argument` (not a PQZ token).
+    /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
     pub async fn prepare_pqz_shield(
         &self,
         r: PqzShield,

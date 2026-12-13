@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title PQ signing kinds: tags, the PQ message and the precompile probe (accounts.md CTR-UA-23).
+/// @title PQ signing kinds: tags, the PQ message and the precompile probe (accounts.md CTR-UA-0023).
 /// @notice ML-DSA and SLH-DSA sign `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204 / FIPS 205
 ///         context, so the signed message is `M' = 0x00 ‖ 0x00 ‖ pq_msg`; FN-DSA (Falcon) signs `ua_msg` itself,
 ///         the 32-byte message of EIP-8052. A precompile is used only when it answers a known vector exactly:
@@ -20,7 +20,7 @@ library PqUA {
 
     error PqUAUnknownKind(uint16 kind);
 
-    /// The parts of an ML-DSA kind's expanded-key cache (owner 2026-11-15, CTR-UA-23 / CTR-UA-39 Q1): `mldsa44` 1 (20,544 B),
+    /// The parts of an ML-DSA kind's expanded-key cache (owner 2026-11-15, CTR-UA-0023 / CTR-UA-0039 Q1): `mldsa44` 1 (20,544 B),
     /// `mldsa65` 2 (`Â` rows 0–2 | rows 3–5 ‖ tr ‖ t̂1: 15,360 / 21,568 B), `mldsa87` 3 (rows 0–2 | 3–5 | 6–7 ‖ tr ‖ t̂1:
     /// 21,504 / 21,504 / 22,592 B), each one SSTORE2 blob under EIP-170 and one transaction under 2^24; 0 for every other
     /// kind (no cache). The one source of the count: `MldsaVerifier.expandedKeyParts`, the registry's `cacheExpandedKey` and
@@ -40,12 +40,12 @@ library PqUA {
         revert PqUAUnknownKind(kind);
     }
 
-    /// `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)` (CTR-UA-12).
+    /// `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)` (CTR-UA-0012).
     function uaMessage(bytes32 kindTag, bytes32 purposeTag, bytes32 digest) internal pure returns (bytes32) {
         return keccak256(abi.encodePacked(MSG_TAG, kindTag, purposeTag, digest));
     }
 
-    /// `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (CTR-UA-23).
+    /// `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (CTR-UA-0023).
     function pqMessage(bytes32 kindTag, bytes32 uaMsg) internal pure returns (bytes32) {
         return keccak256(abi.encodePacked(kindTag, uaMsg));
     }

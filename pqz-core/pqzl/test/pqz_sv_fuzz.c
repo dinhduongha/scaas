@@ -37,7 +37,7 @@ static void setup_txm(int k, unsigned m, unsigned a, const uint8_t *pk, const in
     const unsigned G = PQZ_TXM_GROUPS(m, a), lpg = PQZ_TXM_LPG(a);
     uint8_t *p = (uint8_t *)STM[k];
     /* T, every u and v (window 0); the auditor copies at their windows j mod lpg (R0-1) */
-    pqz_encrypt_win(pks, 4, win, (const uint8_t(*)[16])mz, r, e1, (const int16_t(*)[16])e2, uT, v);
+    pqz_encrypt_win(pks, 4, win, (const uint8_t (*)[16])mz, r, e1, (const int16_t (*)[16])e2, uT, v);
     memset(p, 0x5A, PQZ_HEADER_BYTES);
     memset(p + PQZ_HDR_FEE, 0, 64), memset(p + PQZ_HDR_SALT, 0, 16);
     memset(p + PQZ_HDR_LEGS, 0, 32), p[PQZ_HDR_LEGS + 31] = (uint8_t)m;
@@ -90,8 +90,8 @@ static void setup(void) {
     /* R_TX: zero balance moved from and to the same key (amounts 0, fee 0), as an honest relation instance */
     const uint8_t *pks[3] = {pk, pk, pk};
     static uint8_t uT[PQZ_POLYVEC_BYTES], vT[1][PQZ_V_BYTES];
-    pqz_encrypt(pks, 1, (const uint8_t(*)[16])m, r, e1, (const int16_t(*)[16])e2, uT, vT);
-    pqz_encrypt(pks, 3, (const uint8_t(*)[16])m, r, e1, (const int16_t(*)[16])e2, u, vs);
+    pqz_encrypt(pks, 1, (const uint8_t (*)[16])m, r, e1, (const int16_t (*)[16])e2, uT, vT);
+    pqz_encrypt(pks, 3, (const uint8_t (*)[16])m, r, e1, (const int16_t (*)[16])e2, u, vs);
     uint8_t *p = tx_stmt;
     memset(p, 0x5A,
            PQZ_HEADER_BYTES); /* pq-zero-knowledge.md §7.7 header; fee and amount words 0, auditorOn 1 (P6e R6) */

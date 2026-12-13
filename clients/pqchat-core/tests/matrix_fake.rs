@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T8 on the SDK's fake chain and the fake Matrix server (CLI-PQC-05, spec §6, Fable K8): the event's bounds; rooms
+//! Plan T8 on the SDK's fake chain and the fake Matrix server (CLI-PQC-0005, spec §6, Fable K8): the event's bounds; rooms
 //! created without Matrix encryption and bound by the creator's `create`; events of a room no session binds ignored; a room
 //! the account had joined before, or that another session holds, not used (shown with the reason); invites only to Matrix
 //! ids bound to their UA and only once the epoch is complete at home; removals only by an admin of the parent by the
@@ -13,6 +13,7 @@
     clippy::indexing_slicing
 )]
 mod common;
+use common::confirmed;
 
 use base64::engine::general_purpose::{STANDARD, URL_SAFE};
 use base64::Engine as _;
@@ -62,8 +63,8 @@ async fn ev_of(w: &World, from: &Acc, s: &Signed, counter: u64, mxid: &str) -> R
 /// `s` in use on alice's crate with its stores confirmed and their spend consented.
 async fn in_use(w: &World, s: &Signed) -> Arc<OpenEpoch> {
     let ep = w.pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
-    w.pq.confirm_stores(&ep).unwrap();
-    w.pq.accept(&sref(&s.e), true).unwrap();
+    w.pq.confirm_stores(&ep).await.unwrap();
+    w.pq.accept(&sref(&s.e), true).await.unwrap();
     ep
 }
 
@@ -115,8 +116,10 @@ fn event_bounds() {
     }
 }
 
-/// A room alice's client creates has no Matrix encryption and is bound to the session her `create` names it in; a room it
-/// did not create is refused there (`MatrixRoom`) before anything is signed or written.
+/// A room alice's client creates has no Matrix encryption and is bound to the session her `create` names it in, at the
+/// confirm after the signature; a room it did not create is refused there (`MatrixRoom`) before anything is written. A
+/// creation whose first write cannot be prepared releases its room for the next session (review A-1, E-7), and accepts no
+/// session.
 #[tokio::test(flavor = "multi_thread")]
 async fn created_room_unencrypted_and_bound_by_create() {
     let _one = ONE.lock().await;
@@ -140,15 +143,71 @@ async fn created_room_unencrypted_and_bound_by_create() {
         payer: payer(&w),
     };
     let other = server.ordinary(ALICE, &[], false);
-    assert_eq!(code(w.pq.create(req(&other, 1)).await), "MatrixRoom");
-    assert_eq!(w.net.writes(), 0);
-    let b = w.pq.create(req(&room, 2)).await.unwrap();
     assert_eq!(
-        w.pq.room_session(&room).unwrap(),
+        code(confirmed(&w.pq, w.pq.create(req(&other, 1)).await).await),
+        "MatrixRoom"
+    );
+    assert_eq!(w.net.writes(), 0);
+    let b = confirmed(&w.pq, w.pq.create(req(&room, 2)).await)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.pq.room_session(&room).await.unwrap(),
         Some(b.session_id.clone())
     );
     // the room serves that session only
-    assert_eq!(code(w.pq.create(req(&room, 3)).await), "MatrixRoom");
+    assert_eq!(
+        code(confirmed(&w.pq, w.pq.create(req(&room, 3)).await).await),
+        "MatrixRoom"
+    );
+    // a creation whose call is refused: its room released, its session not accepted; the next creation binds the room
+    let free = w.pq.create_room().await.unwrap();
+    let p = w.pq.create(req(&free, 4)).await.unwrap();
+    let sid = p.facts().session_id.clone();
+    w.net
+        .accept
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    assert!(w.pq.confirm(p).await.is_err());
+    assert_eq!(w.pq.room_session(&free).await.unwrap(), None, "released");
+    assert_eq!(w.pq.consent(&sid).await.unwrap(), None, "not accepted");
+    w.net
+        .accept
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let b = confirmed(&w.pq, w.pq.create(req(&free, 5)).await)
+        .await
+        .unwrap();
+    assert_eq!(w.pq.room_session(&free).await.unwrap(), Some(b.session_id));
+}
+
+/// Every `Bound` answer is told to the transport (`bound`), the first bind and each later use alike: a fresh device or a new
+/// Matrix login learns the binding the crate's store holds (scaas-matrix marks the room PqChat on it).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bound_room_is_told_to_the_transport() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (server, c) = attach(&w);
+    let room = invited_room(&server, BOB);
+    let s = signed(
+        &w,
+        &w.bob,
+        None,
+        1,
+        &[&w.alice, &w.bob],
+        &[&w.bob],
+        info(vec![room_entry(&room)], &[]),
+    )
+    .await;
+    let ep = in_use(&w, &s).await;
+    assert!(c.calls_of("bound").is_empty());
+    assert_eq!(w.pq.join_room(&ep).await.unwrap(), RoomUse::Bound);
+    assert_eq!(c.calls_of("bound"), vec![room.clone()]);
+    assert_eq!(w.pq.join_room(&ep).await.unwrap(), RoomUse::Bound);
+    assert_eq!(c.calls_of("bound"), vec![room.clone(), room.clone()]);
+    // a Matrix client that knows nothing (a new login) learns every bound room at once, before any session is opened
+    let fresh = Client::new(&server, ALICE);
+    w.pq.attach_matrix(fresh.clone());
+    assert_eq!(w.pq.tell_bound_rooms().await.unwrap(), 1);
+    assert_eq!(fresh.calls_of("bound"), vec![room]);
 }
 
 /// An event of a room no session binds is ignored (nothing counted, nothing read); the same kind of event in the bound room
@@ -286,7 +345,7 @@ async fn room_named_by_two_sessions() {
     let e = ev_of(&w, &w.carol, &s2, 0, CAROL).await;
     w.pq.matrix_event(&room, e).await.unwrap();
     assert!(w.pq.timeline(&s2.e.session_id).is_empty());
-    assert_eq!(w.pq.pending(&s1.e.session_id).unwrap(), 1);
+    assert_eq!(w.pq.pending(&s1.e.session_id).await.unwrap(), 1);
 }
 
 /// alice's session over a room her client created, `members` and the `sealedInfo` map `matrix`, created by her crate, the
@@ -298,7 +357,8 @@ async fn alice_creates(
     nonce: u64,
 ) -> (String, OpenEpoch) {
     let room = w.pq.create_room().await.unwrap();
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.create(CreateSession {
             me: me(&w.alice),
             chain: CHAIN.into(),
@@ -317,8 +377,10 @@ async fn alice_creates(
             },
             payer: payer(w),
         })
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     let ep = OpenEpoch {
         chain: CHAIN.into(),
         epoch: b.epoch.clone(),
@@ -371,7 +433,7 @@ async fn invites_only_bound_ids_once_complete() {
         w.pq.matrix_event(&r0, e).await.unwrap(),
         MatrixIn::Read(Incoming::Shown(_))
     ));
-    assert_eq!(w.pq.matrix_ids_of(&w.carol.ua).unwrap(), [CAROL]);
+    assert_eq!(w.pq.matrix_ids_of(&w.carol.ua).await.unwrap(), [CAROL]);
     let r = w.pq.sync_room(&s, &ep, None, &me(&w.alice)).await.unwrap();
     assert_eq!(
         (r.invited, r.unbound, r.failed),
@@ -440,7 +502,8 @@ async fn room_id_in_no_chain_write() {
         StoreEntry::Matrix { room: room.clone() },
         serde_json::from_value(chain_entry(HOME)).unwrap(),
     ];
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.create(CreateSession {
             me: me(&w.alice),
             chain: CHAIN.into(),
@@ -456,8 +519,10 @@ async fn room_id_in_no_chain_write() {
             },
             payer: payer(&w),
         })
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     put_record(&w.net, HOME, &b.epoch);
     let s = sref(&b.epoch);
     let ep =
@@ -471,8 +536,8 @@ async fn room_id_in_no_chain_write() {
         )
         .await
         .unwrap();
-    w.pq.confirm_stores(&ep).unwrap();
-    w.pq.consent_chain_spend(&s.session_id, true).unwrap();
+    w.pq.confirm_stores(&ep).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
     child(&w.net, HOME, &b.epoch_id, pqchat_core::model::ZERO32);
     let mut o = opts(&w);
     o.post = true;
@@ -496,22 +561,26 @@ async fn room_id_in_no_chain_write() {
             );
         }
     }
-    w.pq.rekey(
-        &s,
-        &ep,
-        Rekey {
-            me: me(&w.alice),
-            nonce: 2,
-            members: vec![w.alice.ua.clone(), w.bob.ua.clone()],
-            admins: vec![w.alice.ua.clone()],
-            info: Info {
-                stores: st,
-                name: "t8".into(),
-                topic: String::new(),
-                matrix: Default::default(),
+    confirmed(
+        &w.pq,
+        w.pq.rekey(
+            &s,
+            &ep,
+            Rekey {
+                me: me(&w.alice),
+                nonce: 2,
+                members: vec![w.alice.ua.clone(), w.bob.ua.clone()],
+                admins: vec![w.alice.ua.clone()],
+                info: Info {
+                    stores: st,
+                    name: "t8".into(),
+                    topic: String::new(),
+                    matrix: Default::default(),
+                },
+                payer: payer(&w),
             },
-            payer: payer(&w),
-        },
+        )
+        .await,
     )
     .await
     .unwrap();
@@ -566,7 +635,7 @@ async fn new_room_of_a_rekey_joined_once_confirmed() {
     let ep1 = w.pq.use_epoch(&sref(&s0.e), s1.open()).await.unwrap();
     assert_eq!(w.pq.join_room(&ep1).await.unwrap(), RoomUse::Unconfirmed);
     assert_eq!(c.acting(), 0);
-    w.pq.confirm_stores(&ep1).unwrap();
+    w.pq.confirm_stores(&ep1).await.unwrap();
     assert_eq!(w.pq.join_room(&ep1).await.unwrap(), RoomUse::Bound);
     assert_eq!(c.calls_of("join"), [room]);
 }
@@ -663,7 +732,7 @@ async fn card_binds_its_matrix_id() {
     };
     let b = card(&w.bob, BOB).await.unwrap();
     assert!(w.pq.add_card(CHAIN, &b.card, &b.sig).await.unwrap());
-    assert_eq!(w.pq.matrix_ids_of(&w.bob.ua).unwrap(), [BOB]);
+    assert_eq!(w.pq.matrix_ids_of(&w.bob.ua).await.unwrap(), [BOB]);
     let none = card(&w.alice, "").await.unwrap();
     assert!(!w.pq.add_card(CHAIN, &none.card, &none.sig).await.unwrap());
     // carol's card, signed by bob's key
@@ -676,7 +745,7 @@ async fn card_binds_its_matrix_id() {
         code(w.pq.add_card(CHAIN, &forged, &by_bob.sig).await),
         "CardRefused"
     );
-    assert!(w.pq.matrix_ids_of(&w.carol.ua).unwrap().is_empty());
+    assert!(w.pq.matrix_ids_of(&w.carol.ua).await.unwrap().is_empty());
     let (room, ep) = alice_creates(
         &w,
         &[&w.bob, &w.carol],
@@ -789,7 +858,7 @@ async fn room_joined_before_used_when_its_members_check() {
             RoomUse::Refused(RoomRefusal::JoinedBefore),
             "nonce {nonce}"
         );
-        assert_eq!(w.pq.room_session(&room).unwrap(), None);
+        assert_eq!(w.pq.room_session(&room).await.unwrap(), None);
     }
     assert!(c.calls_of("join").is_empty());
 }

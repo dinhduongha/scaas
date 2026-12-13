@@ -62,7 +62,7 @@ STEPS=(
     "node-e2e-algorand|other|scaas-node|D=../smartcontracts/scripts/devnet.sh; \$D algorand down >/dev/null 2>&1; trap '\$D algorand down >/dev/null 2>&1' EXIT; $cap \$D algorand up && $N cargo test $C --test e2e_algorand -- --ignored --test-threads=1"
     "node-e2e-aptos|other|scaas-node|D=../smartcontracts/move/aptos/scripts/devnet.sh; \$D down >/dev/null 2>&1; trap '\$D down >/dev/null 2>&1' EXIT; systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=1G -- \$D up && $cap \$D publish && docker update --memory 2g --memory-swap 2g \$(docker ps -q --filter name=local-testnet) >/dev/null && $N cargo test $C --test e2e_aptos -- --ignored --test-threads=1"
     "node-e2e-sui|other|scaas-node|$N cargo test $C --test e2e_sui -- --ignored --test-threads=1"
-    "node-e2e-ton|other|scaas-node|TD=../smartcontracts/ton; { [ -d \$TD/node_modules ] || (cd \$TD && $cap npm ci); } && (cd \$TD && $cap npx tact --config tact.config.json) && $N cargo test $C --test e2e_ton -- --ignored --test-threads=1"
+    "node-e2e-ton|other|scaas-node|TD=../smartcontracts/ton; { [ -d \$TD/node_modules ] || (cd \$TD && $cap npm ci); } && (cd \$TD && $cap npm run build) && $N cargo test $C --test e2e_ton -- --ignored --test-threads=1"
     "node-e2e-cosmos|other|scaas-node|(cd ../smartcontracts/cosmos && $cap sh build-wasm.sh) && $N cargo test $C --test e2e_cosmos -- --ignored --test-threads=1"
     "rpc-test|other|clients/scaas-rpc|$cap cargo test $C --all-features"
     "rpc-clippy|other|clients/scaas-rpc|$cap cargo clippy $C --all-targets --all-features -- -D warnings"

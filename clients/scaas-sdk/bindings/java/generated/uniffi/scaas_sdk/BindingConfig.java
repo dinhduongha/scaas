@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+ * A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
  * SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
  * (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
  * library with `AbiMismatch`.
@@ -9,7 +9,7 @@ package uniffi.scaas_sdk;
 public class BindingConfig {
     private int expectApi;
     private long needFeatures;
-    private java.util.List<ChainProfile> profiles;
+    private java.util.List<ChainProfile> chainProfiles;
     private java.lang.String rpId;
     private Limits limits;
     private java.util.List<GasTable> gasTables;
@@ -17,7 +17,7 @@ public class BindingConfig {
     public BindingConfig(
         int expectApi, 
         long needFeatures, 
-        java.util.List<ChainProfile> profiles, 
+        java.util.List<ChainProfile> chainProfiles, 
         java.lang.String rpId, 
         Limits limits, 
         java.util.List<GasTable> gasTables
@@ -27,7 +27,7 @@ public class BindingConfig {
         
         this.needFeatures = needFeatures;
         
-        this.profiles = profiles;
+        this.chainProfiles = chainProfiles;
         
         this.rpId = rpId;
         
@@ -44,8 +44,8 @@ public class BindingConfig {
         return this.needFeatures;
     }
     
-    public java.util.List<ChainProfile> profiles() {
-        return this.profiles;
+    public java.util.List<ChainProfile> chainProfiles() {
+        return this.chainProfiles;
     }
     
     public java.lang.String rpId() {
@@ -65,8 +65,8 @@ public class BindingConfig {
     public void setNeedFeatures(long needFeatures) {
         this.needFeatures = needFeatures;
     }
-    public void setProfiles(java.util.List<ChainProfile> profiles) {
-        this.profiles = profiles;
+    public void setChainProfiles(java.util.List<ChainProfile> chainProfiles) {
+        this.chainProfiles = chainProfiles;
     }
     public void setRpId(java.lang.String rpId) {
         this.rpId = rpId;
@@ -90,7 +90,7 @@ public class BindingConfig {
               
               needFeatures == t.needFeatures && 
               
-              java.util.Objects.equals(profiles, t.profiles) && 
+              java.util.Objects.equals(chainProfiles, t.chainProfiles) && 
               
               java.util.Objects.equals(rpId, t.rpId) && 
               
@@ -107,7 +107,7 @@ public class BindingConfig {
         int result = 17;
         result = 31 * result + java.lang.Integer.hashCode(expectApi);
         result = 31 * result + java.lang.Long.hashCode(needFeatures);
-        result = 31 * result + java.util.Objects.hashCode(profiles);
+        result = 31 * result + java.util.Objects.hashCode(chainProfiles);
         result = 31 * result + java.util.Objects.hashCode(rpId);
         result = 31 * result + java.util.Objects.hashCode(limits);
         result = 31 * result + java.util.Objects.hashCode(gasTables);

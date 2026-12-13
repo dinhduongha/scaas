@@ -142,7 +142,7 @@ int main(void) {
     size_t zpt_len = sizeof zpt;
     CHECK(scaas_ua_zether_open_balance_cache(zk, zout, zpt, &zpt_len) == SCAAS_UA_OK && zpt_len == 2 &&
           memcmp(zpt, "{}", 2) == 0);
-    // ARCH-POS-13 (T15g): a words command without its words is refused before the key; this release build has no raw form
+    // ARCH-POS-0013 (T15g): a words command without its words is refused before the key; this release build has no raw form
     static const char *const zraw[] = {"decrypt", "decryptPending", "rawCheckBalance", "rawOpenMemo",
                                        "rawOpenDisclosure"};
     for (size_t i = 0; i < sizeof zraw / sizeof zraw[0]; i++) {
@@ -168,7 +168,7 @@ int main(void) {
     CHECK(scaas_ua_pqz_public(qk, qpk, &qpk_len) == SCAAS_UA_OK && qpk_len == 18432);
     char qreq[256];
     snprintf(qreq, sizeof qreq, "{\"proofSystemId\":\"0x%s\",\"kind\":305,\"ua\":\"0x%064d\"}",
-             "41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc", 1);
+             "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2", 1);
     len = sizeof qout;
     CHECK(scaas_ua_pqz_call(qk, "proveRegister", qreq, qout, &len) == SCAAS_UA_OK && strstr(qout, "\"proof\"") &&
           strstr(qout, "\"message\""));

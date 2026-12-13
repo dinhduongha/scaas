@@ -5,7 +5,7 @@ import {IAdmin} from "./IAdmin.sol";
 import {IGovernanceRouter} from "./IGovernanceRouter.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 
-/// @title One UA admin for a contract outside the governed kinds (CTR-GOV-23; spec 2026-11-10-admin-not-owner.md §5.1):
+/// @title One UA admin for a contract outside the governed kinds (CTR-GOV-0023; spec 2026-11-10-admin-not-owner.md §5.1):
 ///        `OpenFactory` and `ComplianceRegistry`. The admin is a UA id (`bytes32`): a native id acts directly
 ///        (`pad(msg.sender)`, never an EIP-7702 designator, D2), a derived one (`msig`, a PQ key) through the contract's
 ///        router, whose `subject()` names it. The semantics are `GovernanceLib`'s: a two-step transfer with acceptance,
@@ -63,11 +63,11 @@ abstract contract UAAdmin is IAdmin {
         return _adminStorage().pendingAdmin;
     }
 
-    /// @dev This contract's chain word check (CTR-GOV-27): `ChainUidMismatch` unless `chainUid_` is its word.
+    /// @dev This contract's chain word check (CTR-GOV-0027): `ChainUidMismatch` unless `chainUid_` is its word.
     function _requireChainWord(bytes32 chainUid_) internal view virtual;
 
     /// @notice The admin names its successor (0 cancels a pending); the successor's `acceptAdmin` completes it. The admin
-    ///         first (`NotAdmin`), then `chainUid_` this contract's word (`ChainUidMismatch`), before any write (CTR-GOV-27).
+    ///         first (`NotAdmin`), then `chainUid_` this contract's word (`ChainUidMismatch`), before any write (CTR-GOV-0027).
     function transferAdmin(bytes32 newAdmin, bytes32 chainUid_) public onlyAdmin {
         _requireChainWord(chainUid_);
         AdminStorage storage s = _adminStorage();

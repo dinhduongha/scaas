@@ -157,9 +157,11 @@ fn typed_ops_json_rows() {
     }
     // the seventh sync (ua-mtx-merge 44cd27d2e): + 27 ops (the three-key `PqzRollOver`, the admin ops for UA*Ownership, the
     // verifier fee, wrap limits, supply caps, lists, catalogue and chain entries ops of the router); 3h T61: + UASetProofStore;
-    // set-auditor: + UASetAuditorKey, UASetAuditorUA (router) and AuditorConsent (Zether and PQZ domains); CTR-GOV-33's Change:
-    // (114, 149) -> (115, 150), the router's UACancelNonceFor
-    assert_eq!((ops, rows), (115, 150));
+    // set-auditor: + UASetAuditorKey, UASetAuditorUA (router) and AuditorConsent (Zether and PQZ domains); CTR-GOV-0033's Change:
+    // (114, 149) -> (115, 150), the router's UACancelNonceFor; CTR-GOV-0034: -> (117, 152), the router's two pool exclusions;
+    // zether-pool L2 Task 17 (ZAP-0084): -> (118, 153), `ZetherPoolDepositPublic`; Task 18: -> (119, 154), `ZetherPoolDepositHidden`;
+    // Task 20: -> (120, 155), `ZetherPoolRagequit`; Task 23: -> (121, 156), `ZetherPoolAspRoot`
+    assert_eq!((ops, rows), (121, 156));
 }
 
 /// `ua/portable.json` and `ua/nested.json`: the typed data of every registration, KEM record, PQZ key record and acceptance hashes
@@ -195,7 +197,7 @@ fn portable_json_typed_rows() {
         assert_eq!(digest(&r["td"]).unwrap(), b32(&r["digest"]));
         n += 1;
     }
-    // portable 61, nested 25 (T66a, CTR-UA-32: no msig KEM record, so 12 portable KEM records and none nested), chainSeparation 1
+    // portable 61, nested 25 (T66a, CTR-UA-0032: no msig KEM record, so 12 portable KEM records and none nested), chainSeparation 1
     assert_eq!(n, 27 + 12 + 16 + 6 + 16 + 1 + 4 + 4 + 1);
 }
 
@@ -540,7 +542,7 @@ fn nested_metatransfer_zeroed() {
             "UAPayeeFee",
             Some("SCaaS MetaToken"),
             &[0x5c; 20],
-            7622,
+            22779,
             &[1; 32],
             m,
         )
@@ -615,7 +617,7 @@ fn sign_json_policy_rows() {
     assert_eq!((signed, refused), (10, 14));
 }
 
-/// CLI-SGN-34 / CLI-SGN-36 (clientkeys `NEVER_CALLED`, T83): moving funds is never a call, even with the selector on the
+/// CLI-SGN-0034 / CLI-SGN-0036 (clientkeys `NEVER_CALLED`, T83): moving funds is never a call, even with the selector on the
 /// contract's allowlist: every pay entry in each `PayMeta` form, v2 and v3. Positive control: the row's own allowlisted call.
 #[test]
 fn never_called_pay_entries() {
@@ -807,7 +809,7 @@ fn expect_bounds_and_forms() {
 }
 
 /// `chainSeparation.typed` (owner 2026-11-05): the same `UAMetaTransfer` in a token domain hashes per chain to the row's digest,
-/// 7622 and 22776 apart.
+/// 22779 and 22777 apart.
 #[test]
 fn chain_separation_typed_digests() {
     let s = load("ua/sign.json");
@@ -820,7 +822,7 @@ fn chain_separation_typed_digests() {
     assert_ne!(ds[0], ds[1]);
 }
 
-/// A payment on its request lane, nonce 0, with a near deadline (`now < validUntil ≤ now + maxWindow`, CLI-SGN-05); another lane,
+/// A payment on its request lane, nonce 0, with a near deadline (`now < validUntil ≤ now + maxWindow`, CLI-SGN-0005); another lane,
 /// another nonce, a past or a far deadline is refused (the row as generated passes: positive control).
 #[test]
 fn payment_lane_nonce_and_deadline() {
@@ -1023,7 +1025,7 @@ fn trade_order_takes_the_ua_struct() {
     );
 }
 
-/// `PayMeta` v3 (CTR-MTX-26, T83; clientkeys `payMeta`, `decodeMetaBody`): the server's payment carries `metaPayId(meta)` on its
+/// `PayMeta` v3 (CTR-MTX-0026, T83; clientkeys `payMeta`, `decodeMetaBody`): the server's payment carries `metaPayId(meta)` on its
 /// lane, and each schema's body is read strictly before anything is signed: 1 a UTF-8 note, 2 `abi.encode(string, uint64)` in
 /// canonical form, 3 exactly 96 bytes, an unknown schema opaque; the salt, `schema == 0` iff no body and `save` only with a
 /// `payNo` are `metaPayId`'s; `payNo` is 32 bytes, never text. Each case changes one thing of the row's metadata and re-points the
@@ -1279,8 +1281,8 @@ fn evm_address_of(a: &str) -> Vec<u8> {
 /// the ranges and the fields of the struct; the verdict is in no other SCaaS builder (`scaas_typed_data`).
 #[test]
 fn pqz_verdict_builder_rules() {
-    let (contract, chain, uid) = ([0x7a; 20], 7622, [0xc1; 32]);
-    let m = json!({"token": format!("0x{}", "7a".repeat(20)), "chainId": 7622, "proofSystemId": format!("0x{}", "5e".repeat(32)),
+    let (contract, chain, uid) = ([0x7a; 20], 22779, [0xc1; 32]);
+    let m = json!({"token": format!("0x{}", "7a".repeat(20)), "chainId": 22779, "proofSystemId": format!("0x{}", "5e".repeat(32)),
         "statementHash": format!("0x{}", "51".repeat(32)), "proofHash": format!("0x{}", "9f".repeat(32)), "pqzVerifierEpoch": 3,
         "validUntil": 1800000900u64});
     let digest =
@@ -1290,7 +1292,7 @@ fn pqz_verdict_builder_rules() {
     assert_eq!(td.primary_type(), "PqzVerdict");
     assert_eq!(
         td.to_value()["domain"],
-        json!({"name": "SCaaS PqzToken", "version": "1", "chainId": "7622",
+        json!({"name": "SCaaS PqzToken", "version": "1", "chainId": "22779",
         "verifyingContract": format!("0x{}", "7a".repeat(20)), "salt": format!("0x{}", "c1".repeat(32))})
     );
     let with = |k: &str, v: Value| {
@@ -1322,7 +1324,7 @@ fn pqz_verdict_builder_rules() {
         "the address in any case"
     );
     assert_eq!(
-        digest(&with("chainId", json!("7622"))).unwrap(),
+        digest(&with("chainId", json!("22779"))).unwrap(),
         base,
         "a decimal string"
     );
@@ -1474,7 +1476,7 @@ fn proof_path_rows_canon() {
     ];
     for name in debits.iter().chain(&["UASetProofStore"]) {
         let r = &t["ops"][*name];
-        // the three-key round (CTR-PQZ-38) moved `PqzTransferArgs` (`uFrom`, the openings): op 1's two rows carry its tag
+        // the three-key round (CTR-PQZ-0038) moved `PqzTransferArgs` (`uFrom`, the openings): op 1's two rows carry its tag
         if *name != "UASetProofStore" {
             let release = if name.starts_with("UAPqzTransferSingle") {
                 "three-keys"
@@ -1568,7 +1570,7 @@ fn max_fee_null_is_absent() {
         .is_ok());
 }
 
-/// T21 O6 (owner 2026-11-16, "ok, as proposed"): clientkeys `erc7739TypedData` / `erc7739Signature` ported, against forge's KAT
+/// T21 O6 (owner 2026-11-16): clientkeys `erc7739TypedData` / `erc7739Signature` ported, against forge's KAT
 /// `evm/test/vectors/erc7739_kat.json` (AccountKat.t.sol): implicit mode (a token's `UAMetaTransfer` for a `SmartKeyAccount`)
 /// and explicit mode (`Order` nesting `Asset` for a `MandateWallet`); the contents names the wallet refuses; `Expect::Erc7739`
 /// signs the nest of the confirmed app typed data and nothing else (the app digest itself, another wallet: `PolicyRefused`).

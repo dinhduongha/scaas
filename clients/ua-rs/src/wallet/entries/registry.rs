@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! scaas-sdk T13: the `UARegistry` writes as named entries (no typed struct of their own: a registration signs its portable
-//! record, CTR-UA-07). A copy of the registry rows of `scaas-node/src/typed.rs` `PLAIN`, held equal by `tests/entries.rs`; the
+//! record, CTR-UA-0007). A copy of the registry rows of `scaas-node/src/typed.rs` `PLAIN`, held equal by `tests/entries.rs`; the
 //! calldata built from named JSON by the same strict parse as the typed rows (every field present, no other, lists and bytes
 //! bounded). UNAUDITED.
 use super::{abi_type, fields_of, seq, take, Error, Result};
@@ -16,6 +16,8 @@ const ROWS: &[(&str, &str)] = &[
     ("registerFrost", "uint16 kind,FrostKey key,UAAttrs attrs,bytes pop,bytes pqzPop"),
     ("registerBlsMulti", "BlsMultiKey key,UAAttrs attrs,bytes pop,bytes pqzPop"),
     ("setKemKey", "bytes32 ua,uint64 version,KemKey kem,UASig sig"),
+    ("setPaymentKemKey", "bytes32 ua,uint8 family,uint64 version,KemKey kem,UASig sig"),
+    ("setPaymentRequest", "bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,uint32 k,bytes aK,UASig sig"),
     ("storePqzPop", "bytes32 ua,uint64 version,bytes pqzPop"),
     ("setPqzKey", "bytes32 ua,uint64 version,bytes pqzKey,bytes32 pqzPopHash,UASig sig"),
     ("setPqzScopedKey", "bytes32 ua,address scope,uint64 version,bytes pqzKey,bytes32 pqzPopHash,KemKey openKem,uint64 validUntilBlock,UASig sig"),

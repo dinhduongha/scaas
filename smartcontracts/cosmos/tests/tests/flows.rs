@@ -28,7 +28,7 @@ impl K1 {
     fn pk(&self) -> Vec<u8> {
         self.0
             .verifying_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec()
     }
@@ -39,7 +39,7 @@ impl K1 {
     }
     fn sign_hash(&self, h: &[u8; 32]) -> Vec<u8> {
         let s: k256::ecdsa::Signature = self.0.sign_prehash(h).unwrap();
-        s.normalize_s().unwrap_or(s).to_bytes().to_vec()
+        s.normalize_s().to_bytes().to_vec()
     }
     fn auth(&self, payload: &[u8], from: &str) -> Auth {
         Auth {
@@ -304,12 +304,12 @@ fn passkey_auth(sk: &p256::ecdsa::SigningKey, payload: &[u8]) -> Auth {
     let mut msg = ad.clone();
     msg.extend_from_slice(&sha256(cdj.as_bytes()));
     let sig: p256::ecdsa::Signature = sk.sign_prehash(&sha256(&msg)).unwrap();
-    let sig = sig.normalize_s().unwrap_or(sig);
+    let sig = sig.normalize_s();
     Auth {
         scheme: "passkey".into(),
         pubkey: sk
             .verifying_key()
-            .to_encoded_point(false)
+            .to_sec1_point(false)
             .as_bytes()
             .to_vec()
             .into(),
@@ -323,11 +323,7 @@ fn passkey_auth(sk: &p256::ecdsa::SigningKey, payload: &[u8]) -> Auth {
 fn passkey_scheme_pays_from_its_derived_address() {
     let mut w = world();
     let sk = p256::ecdsa::SigningKey::from_bytes(&[3u8; 32].into()).unwrap();
-    let pk = sk
-        .verifying_key()
-        .to_encoded_point(false)
-        .as_bytes()
-        .to_vec();
+    let pk = sk.verifying_key().to_sec1_point(false).as_bytes().to_vec();
     let from = w
         .app
         .api()
@@ -354,7 +350,7 @@ fn passkey_scheme_pays_from_its_derived_address() {
     let mut compressed = auth.clone();
     compressed.pubkey = sk
         .verifying_key()
-        .to_encoded_point(true)
+        .to_sec1_point(true)
         .as_bytes()
         .to_vec()
         .into();
@@ -737,7 +733,7 @@ fn cross_implementation_vector() {
     assert!(api
         .secp256k1_verify(&sha256(&doc), &sig, &key.pk())
         .unwrap());
-    // CTR-MTX-27 `ref` of a call on `contract` (canonical 0x44 × 32), read by `adapters/cosmos.rs` too.
+    // CTR-MTX-0027 `ref` of a call on `contract` (canonical 0x44 × 32), read by `adapters/cosmos.rs` too.
     let relay = br#"{"record":{"note":"hello"}}"#;
     let got = format!(
         "from={from}\nto={to}\ncontract={contract}\npayload={}\ndigest={}\ndoc_sha256={}\nsig={}\nrelay_chain=scaas-1\nrelay_msg={}\nrelay_ref={}",
@@ -752,7 +748,7 @@ fn cross_implementation_vector() {
     assert_eq!(got, include_str!("vector.txt").trim_end());
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26: RelayPayMeta
+// ------------------------------------------------------------------ CTR-MTX-0026: RelayPayMeta
 
 fn paymeta_rows() -> Vec<serde_json::Value> {
     serde_json::from_str(include_str!(
@@ -929,7 +925,7 @@ fn cosmos_pay_meta_mismatch_and_replay() {
     assert_eq!(balance(&w.app, &w.t1, &payee), 25);
 }
 
-// ------------------------------------------------------------------ CTR-MTX-27: relayfee + relayexec
+// ------------------------------------------------------------------ CTR-MTX-0027: relayfee + relayexec
 
 /// Test-only target: `{"record":{…}}` stores the sender it sees, `{"fail":{}}` errors, `{"call":{contract, msg}}`
 /// forwards `msg` (base64) to `contract`.
@@ -1513,7 +1509,7 @@ fn relay_fee_attacker_cannot_pre_burn_ref() {
     assert_eq!(balance(&w.app, &t1, relayer.as_str()), 30);
 }
 
-/// CTR-MTX-27 conformance: re-entry into the router (a target calling `Relay` back) is refused.
+/// CTR-MTX-0027 conformance: re-entry into the router (a target calling `Relay` back) is refused.
 #[test]
 fn relay_fee_reentry_refused() {
     let mut w = world();
@@ -1553,7 +1549,7 @@ fn relay_fee_reentry_refused() {
     relay_fee(&mut w, &r, &relayer, &r.probe.clone(), RECORD, &inner, &bob).unwrap();
 }
 
-/// Fix 1 (CTR-MTX-13): a router with an admin could be migrated into code that settles its bound payments without
+/// Fix 1 (CTR-MTX-0013): a router with an admin could be migrated into code that settles its bound payments without
 /// the call, so `Relay` refuses while the router's own `ContractInfo.admin` is set.
 #[test]
 fn relay_fee_router_with_admin_refused() {
@@ -1654,17 +1650,13 @@ fn relay_fee_target_is_router_refused() {
     assert_eq!(seen(&w, &r.probe), None);
 }
 
-/// CTR-MTX-27 conformance "a UA payer works": a passkey (secp256r1, derived address) payer through the router.
+/// CTR-MTX-0027 conformance "a UA payer works": a passkey (secp256r1, derived address) payer through the router.
 #[test]
 fn relay_fee_passkey_payer() {
     let mut w = world();
     let r = rf(&mut w);
     let sk = p256::ecdsa::SigningKey::from_bytes(&[5u8; 32].into()).unwrap();
-    let pk = sk
-        .verifying_key()
-        .to_encoded_point(false)
-        .as_bytes()
-        .to_vec();
+    let pk = sk.verifying_key().to_sec1_point(false).as_bytes().to_vec();
     let from = w
         .app
         .api()

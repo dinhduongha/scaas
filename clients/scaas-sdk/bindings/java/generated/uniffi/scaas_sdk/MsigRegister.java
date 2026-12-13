@@ -2,7 +2,7 @@ package uniffi.scaas_sdk;
 
 /**
  * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
- * minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ * minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
  */
 public class MsigRegister {
     private java.lang.String chain;

@@ -29,7 +29,7 @@ pub fn unpack(packed: &[u8]) -> Option<Vec<u8>> {
     }
     let mask = (1u128 << B) - 1;
     let mut out = Vec::with_capacity(packed.len() / GROUP * 32);
-    for g in packed.chunks_exact(GROUP) {
+    for g in packed.as_chunks::<GROUP>().0 {
         // 4·B bits, big-endian: shift each byte in, emit a field whenever B bits are held (at most B + 7 < 128 bits held)
         let (mut acc, mut held) = (0u128, 0usize);
         for &b in g {
@@ -53,8 +53,8 @@ pub fn pack(lanes: &[u8]) -> Option<Vec<u8>> {
     }
     let mut out = Vec::with_capacity(lanes.len() / 32 * GROUP);
     let (mut acc, mut held) = (0u128, 0usize);
-    for c in lanes.chunks_exact(8) {
-        let x = u64::from_be_bytes(c.try_into().ok()?);
+    for c in lanes.as_chunks::<8>().0 {
+        let x = u64::from_be_bytes(*c);
         if x >> B != 0 {
             return None;
         }

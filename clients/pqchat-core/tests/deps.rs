@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CLI-PQC-01's dependency rule (plan T2, gate `pqc-tree`): the crate depends on `scaas-sdk` and on nothing else that touches a
+//! CLI-PQC-0001's dependency rule (plan T2, gate `pqc-tree`): the crate depends on `scaas-sdk` and on nothing else that touches a
 //! key, a node or Matrix (no direct `scaas-ua`, `scaas-rpc`, Matrix SDK), and its feature graph holds at most one PQZ set. Each
 //! check runs on `cargo tree`'s real output and, as its positive control, on that output with one forbidden line added.
 #![allow(
@@ -10,7 +10,7 @@
 )]
 use std::process::Command;
 
-/// Crates the crate may not depend on directly (CLI-PQC-01).
+/// Crates the crate may not depend on directly (CLI-PQC-0001).
 const FORBIDDEN: &[&str] = &[
     "scaas-ua",
     "scaas-rpc",

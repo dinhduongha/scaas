@@ -43,7 +43,7 @@ library MlDsa {
     }
 
     /// FIPS 204 Table 1, ML-DSA-87: k 8, l 7, η 2, τ 60, β 120, γ1 2^19, γ2 (q − 1)/32, ω 75, λ 256 ⇒ c~ 64 B. The UA kind
-    /// `mldsa87` (CTR-UA-39): the precompile where one is probed, else the registry's expanded-key cache (owner 2026-11-15).
+    /// `mldsa87` (CTR-UA-0039): the precompile where one is probed, else the registry's expanded-key cache (owner 2026-11-15).
     function params87() internal pure returns (Params memory) {
         return Params(8, 7, 60, 120, 1 << 19, (Q - 1) / 32, 75, 64, 20, 4, 2592, 4627);
     }
@@ -488,13 +488,13 @@ library MlDsa {
     }
 }
 
-/// @title `mldsa44` / `mldsa65` / `mldsa87` UA verifier (accounts.md CTR-UA-23, CTR-UA-39, kinds 0x0130 / 0x0131 / 0x0134): FIPS 204
+/// @title `mldsa44` / `mldsa65` / `mldsa87` UA verifier (accounts.md CTR-UA-0023, CTR-UA-0039, kinds 0x0130 / 0x0131 / 0x0134): FIPS 204
 ///        ML-DSA over `pq_msg` with the empty context, on the FIPS 204 public key (`keyData`). An EIP-8355 precompile is used
 ///        when the constructor's probe of `candidate` passes (`pk ‖ sig ‖ pq_msg` ⇒ exactly the word 1, a flipped
-///        signature ⇒ exactly 0), else pure Solidity. Two paths only (owner 2026-11-15, CTR-UA-23): the precompile, or, without
+///        signature ⇒ exactly 0), else pure Solidity. Two paths only (owner 2026-11-15, CTR-UA-0023): the precompile, or, without
 ///        one, the EIP-8051 expanded key the UA registry derived itself and stored in parts (`expandedKeyPart`, `verifyCached`;
 ///        P6c), the registry's only path there: the uncached FIPS-key verify of ML-DSA-65 / -87 is over EIP-7825's 2^24.
-///        `mldsa87` too (CTR-UA-39 Q1 as rewritten 2026-11-15; before it, the constructor refused it without a precompile,
+///        `mldsa87` too (CTR-UA-0039 Q1 as rewritten 2026-11-15; before it, the constructor refused it without a precompile,
 ///        `legacy/3zh-mldsa/`). `verify` stays the precompile path for outside callers. **UNAUDITED.**
 contract MldsaVerifier is IUAPopVerifier {
     uint16 public immutable KIND;

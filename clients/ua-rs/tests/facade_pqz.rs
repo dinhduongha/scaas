@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! ua-rs-sign T15: the PQZ facade (spec §10.2, §8.2, §8.4; feature `pqz`). The PQZ key is the UA PQ rule with
-//! `utf8("scaas.ua.pqz-mlwe.v1")` (CTR-PQZ-13); `seed32` lives in the wallet's arena, so `lock()` revokes the handle; command
+//! `utf8("scaas.ua.pqz-mlwe.v1")` (CTR-PQZ-0013); `seed32` lives in the wallet's arena, so `lock()` revokes the handle; command
 //! JSON is read through the bounded reader (1 MiB, depth 8) and an allow-list of fields per command, so no key field reaches
 //! pqz-core; every proof made here verifies through pqz-ffi's precompile, and two proofs of one statement differ (`rnd32` from
 //! the OS RNG); a `proofSystemId` or deployed set of another build is `PqzSetMismatch`. Under feature `vectors` the vector
@@ -68,8 +68,8 @@ fn refused_before_the_prover<T: std::fmt::Debug>(what: &str, f: impl FnOnce() ->
 }
 /// A debit header as a caller gives it (counter `ctr`, fee 7).
 fn header(ctr: u64) -> Value {
-    json!({"chainId": 7622, "token": hx(&[0x11; 20]), "registry": hx(&[0x22; 20]), "fromUA": hx(&[0xA1; 32]),
-        "beneficiaryUA": hx(&[0xA3; 32]), "fee": 7, "sendCounter": ctr, "p": 5, "validUntilBlock": 1_000_000, "plainUsed": 0,
+    json!({"chainId": 22779, "token": hx(&[0x11; 20]), "registry": hx(&[0x22; 20]), "fromUA": hx(&[0xA1; 32]),
+        "beneficiaryUA": hx(&[0xA3; 32]), "fee": 7, "sendCounter": ctr, "p": 5, "validUntilBlock": 1_000_000, "shieldIn": 0,
         "chainUid": hx(&[0xC1; 32]), "envelopeBinding": hx(&[0xE1; 32])})
 }
 /// `T` = Enc(`k`'s pk, `value`) through the facade's `enc`.
@@ -92,7 +92,7 @@ fn disclosure(
     v: &[u8],
 ) -> Vec<u8> {
     let mut w = Disclose::words(form, id);
-    w[2] = st::u64_word(7622);
+    w[2] = st::u64_word(22779);
     w[3] = [0xC1; 32];
     w[4] = {
         let mut a = [0u8; 32];
@@ -120,14 +120,14 @@ fn disclosure(
 /// Another set's PQZL id (a live one, not this build's).
 fn foreign_id() -> Word {
     let other = if st::SET == "n2048-kmax1024" {
-        "41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc"
+        "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"
     } else {
-        "a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee"
+        "ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e"
     };
     hex::decode(other).unwrap().try_into().unwrap()
 }
 
-/// CTR-PQZ-13 / spec §10.2: `seed32 = HKDF-SHA256(seed, "scaas.ua.pq.v1", utf8("scaas.ua.pqz-mlwe.v1") ‖ be32(account) ‖
+/// CTR-PQZ-0013 / spec §10.2: `seed32 = HKDF-SHA256(seed, "scaas.ua.pq.v1", utf8("scaas.ua.pqz-mlwe.v1") ‖ be32(account) ‖
 /// be32(index))`, recomputed here with the tag spelled out; `pk = pqzl::keygen(seed32).pk`.
 #[test]
 fn pqz_key_is_the_ua_pq_rule() {
@@ -324,6 +324,18 @@ fn set_mismatch_refused() {
             Some(Error::PqzSetMismatch),
             "{cmd}: call"
         );
+    }
+    // CTR-UA-0043 (core-l0 CPZ-5): an `R_REG` proof (the registry key's record, a key version's record) is made under the
+    // build's PQZL id only; the PQZH id, this build's too, is refused (the positive control above is PQZL)
+    if pqz_ffi::PQZH {
+        for (cmd, base) in &cmds[..2] {
+            let pqzh = merge(base.clone(), json!({"proofSystemId": hx(&PQZH_ID)}));
+            assert_eq!(
+                PqzCmd::from_json(cmd, pqzh.to_string().as_bytes()).err(),
+                Some(Error::PqzSetMismatch),
+                "{cmd}: the PQZH id"
+            );
+        }
     }
     // a disclosure statement of another id (the raw forms; the words forms' `psid`: facade_pqz_state.rs)
     #[cfg(feature = "vectors")]
@@ -571,7 +583,7 @@ fn words_request(k: &PqzKey, cmd: &str) -> Value {
     }
 }
 
-/// The raw commands ARCH-POS-13 keeps out of a release build (T15c): each decrypts or opens a ciphertext, statement or `T`
+/// The raw commands ARCH-POS-0013 keeps out of a release build (T15c): each decrypts or opens a ciphertext, statement or `T`
 /// its caller chose.
 const RAW: [&str; 8] = [
     "dec",
@@ -584,7 +596,7 @@ const RAW: [&str; 8] = [
     "rawProveDiscloseSender",
 ];
 
-/// ARCH-POS-13 (T15c, F1 / F2 / F3 / F8): a release build lists none of the raw commands and refuses each, with a well-formed
+/// ARCH-POS-0013 (T15c, F1 / F2 / F3 / F8): a release build lists none of the raw commands and refuses each, with a well-formed
 /// request, as `Argument` (an unknown command, before the key); under `vectors` they are there (the vector files' hooks).
 #[test]
 fn release_has_no_raw_decrypt() {
@@ -970,7 +982,7 @@ fn command_json_is_bounded_and_typed() {
 }
 
 /// Op 1 end to end: Alice pays Bob 300 with fee 7 from a balance of 1,000, the auditor Carol copied; the proof verifies,
-/// Bob, Alice and Carol each decrypt their part; the encryption seed is CTR-PQZ-19's (recomputed here from the exported leaf
+/// Bob, Alice and Carol each decrypt their part; the encryption seed is CTR-PQZ-0019's (recomputed here from the exported leaf
 /// and the statement's salt); `SENDER_S`, `RECEIVER_X` and `AUDITOR` disclosures verify; an overdraft is refused.
 #[cfg(feature = "vectors")]
 #[test]
@@ -984,7 +996,7 @@ fn transfer_and_disclosures_verify() {
     );
     let t = balance(&a, 1000);
     let req = merge(
-        header(3),
+        header((1 << 32) + 3), // owner 2026-12-02 (final): a counter above 2^32, the 32-byte word in seed_enc
         json!({"proofSystemId": hx(&PQZL_ID), "toUA": hx(&[0xB0; 32]), "pkT": hx(&b.pk()), "pkA": hx(&c.pk()),
         "T": hx(&t), "amount": 300, "memoHash": hx(&[0xD1; 32])}),
     );
@@ -1002,14 +1014,14 @@ fn transfer_and_disclosures_verify() {
     assert_eq!(dec(&b, &ct(d.v_t.unwrap()), 0), Ok(300));
     assert_eq!(dec(&a, &ct(d.v_f), 0), Ok(693));
     assert_eq!(dec(&c, &ct(d.v_a.unwrap()), 0), Ok(300));
-    // CTR-PQZ-19
+    // CTR-PQZ-0019
     let salt: [u8; 16] = d.header[st::H_SALT][16..].try_into().unwrap();
     let leaf = w.export_pqz_leaf_raw(0, 0, AllowSecretExport).unwrap();
     let info = [
         &[0xC1; 32][..],
         &[0x11; 20],
         &[0xA1; 32],
-        &3u32.to_be_bytes(),
+        &[[0u8; 24].as_slice(), &((1u64 << 32) + 3).to_be_bytes()].concat(),
         &salt,
     ]
     .concat();
@@ -1047,10 +1059,10 @@ fn transfer_and_disclosures_verify() {
         d.u,
         d.v_t.unwrap(),
     );
-    let origin = json!({"stmt": hx(&ss), "fromUA": hx(&[0xA1; 32]), "sendCounter": 3, "salt": hx(&salt), "auditorOn": true});
+    let origin = json!({"stmt": hx(&ss), "fromUA": hx(&[0xA1; 32]), "sendCounter": (1u64 << 32) + 3, "salt": hx(&salt), "auditorOn": true});
     let s = call(&a, "rawProveDiscloseSender", &origin).unwrap();
     assert!(verify(4, &ss, &h(&s["proof"])));
-    let wrong = merge(origin.clone(), json!({"sendCounter": 4}));
+    let wrong = merge(origin.clone(), json!({"sendCounter": 3})); // the low 32 bits alone: another seed
     refused_before_the_prover("another counter: another seed", || {
         call(&a, "rawProveDiscloseSender", &wrong)
     });
@@ -1113,7 +1125,7 @@ fn burn_and_refresh_verify() {
         (Form::Burn, 100, [3; 32])
     );
     assert_eq!(dec(&k, &[d.u, d.v_f].concat(), 0), Ok(893));
-    // CTR-PQZ-19: a burn's randomness is fresh on every build (never fixed by the counter)
+    // CTR-PQZ-0019: a burn's randomness is fresh on every build (never fixed by the counter)
     let again = h(&call(&k, "rawProveBurn", &burn).unwrap()["stmt"]);
     let Stmt::Debit(d2) = st::parse(2, &again).unwrap() else {
         panic!()
@@ -1478,7 +1490,7 @@ mod vectors {
             "sendCounter",
             "p",
             "validUntilBlock",
-            "plainUsed",
+            "shieldIn",
         ] {
             o[k] = f[k].clone();
         }
@@ -1618,9 +1630,10 @@ mod vectors {
             );
             let memo = h(&hash["memo"]);
             assert_eq!(memo, h(&st_row["memo"]["memo"]), "{case}: HASH memo");
+            // the contract's `_memoHash`: keccak256(memo ‖ ownTag), the row's own_tag (early audit 2026-12-02, Codex PQH-4)
             assert_eq!(
                 m.header[st::H_MEMO_HASH],
-                scaas_ua::keccak256(&memo),
+                scaas_ua::keccak256(&[&memo[..], &h(&st_row["memo"]["own_tag"])[..]].concat()),
                 "{case}: the row's memoHash (pqz-core's word)"
             );
             let bundle = run("BUNDLE");
@@ -1827,7 +1840,7 @@ mod vectors {
     }
 }
 
-/// T15n (CTR-UA-29, owner 2026-11-07): `pickDecoys` through the PQZ facade, op 7's decoys from the reading layer's candidates
+/// T15n (CTR-UA-0029, owner 2026-11-07): `pickDecoys` through the PQZ facade, op 7's decoys from the reading layer's candidates
 /// (the `0x0142` list up to the sync point): `count` distinct candidates, never an excluded UA, uniform by default and weighted
 /// by the optional activity filter's `weights`; too few is `Argument`; no key (a revoked handle still answers). The
 /// distribution is `facade::decoys`'s unit tests (chi-square at a fixed seed).
@@ -1933,8 +1946,9 @@ fn pick_decoys() {
     );
 }
 
-/// Plan T16 part 3: `pqz_auth_message` of each debit statement row gives, typed in the token's domain, the row's `auth_digest`
-/// (`PqzCore.authDigest`, pqz-core `pqz-vectors`); a refused `op` and a statement shorter than its header are `Argument`.
+/// Plan T16 part 3: `pqz_auth_message` of each debit statement row and its `auth_proof` (the bytes `proofHash` binds,
+/// ARCH-POS-0033) gives, typed in the token's domain, the row's `auth_digest` (`PqzCore.authDigest`, pqz-core `pqz-vectors`);
+/// another proof gives another digest; a refused `op` and a statement shorter than its header are `Argument`.
 #[test]
 fn pqz_auth_message_rows() {
     use scaas_ua::facade::pqz::pqz_auth_message;
@@ -1962,7 +1976,8 @@ fn pqz_auth_message_rows() {
                 r["stmt_keccak"]["pqzl"].as_str().unwrap(),
                 "{file}"
             );
-            let m = pqz_auth_message(op, &stmt).unwrap();
+            let proof = hex::decode(r["auth_proof"].as_str().unwrap()).unwrap();
+            let m = pqz_auth_message(op, &stmt, &proof).unwrap();
             let w = |i: usize| &stmt[i * 32..i * 32 + 32];
             let chain_id = u64::from_be_bytes(w(2)[24..].try_into().unwrap());
             let td = scaas_ua::wallet::scaas_typed_data(
@@ -1979,13 +1994,21 @@ fn pqz_auth_message_rows() {
                 r["auth_digest"]["pqzl"].as_str().unwrap(),
                 "{file}"
             );
+            let other = pqz_auth_message(op, &stmt, &proof[1..]).unwrap();
+            assert_ne!(
+                m["proofHash"], other["proofHash"],
+                "{file}: the proof is bound"
+            );
         }
     }
     let stmt = vec![0u8; 700];
-    assert!(pqz_auth_message(1, &stmt).is_ok(), "control");
-    assert_eq!(pqz_auth_message(3, &stmt).unwrap_err(), Error::Argument);
+    assert!(pqz_auth_message(1, &stmt, b"p").is_ok(), "control");
     assert_eq!(
-        pqz_auth_message(1, &stmt[..639]).unwrap_err(),
+        pqz_auth_message(3, &stmt, b"p").unwrap_err(),
+        Error::Argument
+    );
+    assert_eq!(
+        pqz_auth_message(1, &stmt[..639], b"p").unwrap_err(),
         Error::Argument
     );
 }

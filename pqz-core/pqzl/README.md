@@ -12,7 +12,7 @@ MIT) with six layers rewritten so that it runs without GMP, MPFR, HEXL, floating
 natively, in the node, and as freestanding wasm32 in a browser wallet. For the big picture (what PQZ proves, both
 systems, the precompile, the measurements) read the parent [pqz-core/README.md](../README.md) first.
 
-> **The production core is the Rust crate** `pqzl` in `rust/` (owner 2026-10-18, decisions CTR-PQZ-09; branch
+> **The production core is the Rust crate** `pqzl` in `rust/` (owner 2026-10-18, decisions CTR-PQZ-0009; branch
 > `pqzl-rust` merged into `main` 2026-10-19, `5952951a`): a byte-for-byte port of this C core. `pqz-ffi` builds it by
 > default, and the SCaaS testnet's node image (`2.2.0-pqz5`, `../nethermind/README.md`) loads that library. This C core
 > stays as the reference the Rust crate is checked against and as `pqz-ffi`'s opt-in backend (feature `pqzl-c`).
@@ -37,8 +37,8 @@ flowchart TB
   `pqz_verify` (the generic reference verifier) and `pqz_verify_fast` (the specialised verifier, SV) take
   `op ‖ statement ‖ proof`; `pqz_keygen`, `pqz_enc_seed`, `pqz_dec` and their raw forms handle keys and ciphertexts,
   all deterministic from seeds.
-- **The relations** (`src/pqz_rel.c`): `R_REG`, `R_TX`, `R_TX0`, `R_BURN`, `R_DS`, `R_DR` and the multi-recipient
-  transfer `R_TXM` (op 7). Each turns a statement into the equations LaZer proves. The prover mixes the secret
+- **The relations** (`src/pqz_rel.c`): `R_REG`, `R_TX`, `R_TX0`, `R_BURN`, `R_DS`, `R_DR`, the split transfer
+  `R_TXS` / `R_TXS0` of opening tokens (`PQZL_SPLIT_ID` only) and the multi-recipient transfer `R_TXM` (op 7). Each turns a statement into the equations LaZer proves. The prover mixes the secret
   witness into its random masks ("hedged"), so a weak random number generator cannot leak keys.
 - **The specialised verifier** (`src/pqz_sv.c`): checks the same proofs as `pqz_verify`, but with precomputed tables
   per relation, much faster (history, run `d6`, 2026-10-18, PQZL v2 at the `n2048-kmax1024` parameters: `R_TX`
@@ -53,7 +53,8 @@ flowchart TB
   (the z21 norm check, verifier only) and [#28](https://github.com/lazer-crypto/lazer/issues/28) (the Fiat–Shamir
   transcript, PQZL v3: v2 was forgeable and is retired, 2026-10-19). Later transcript fixes of our own reviews (B-1 /
   A-2, plan 5h Task 8a; the R0 review fix 2026-10-25) bumped the id again; today each parameter set has its own PQZL id
-  `…/v5` (`../params/sets/README.md`, "proofSystemIds per set"; v2, v3 and v4 retired). `check_tbox_fixes.sh` fails if
+  `…/v7` and, for opening tokens, a `PQZL_SPLIT_ID` `…/split-v2` (the header regeneration, 2026-12-02;
+  `../params/sets/README.md`, "proofSystemIds per set"; v2 to v6 and `split-v1` retired). `check_tbox_fixes.sh` fails if
   #24, #25, #26, #28 or A-2 is gone ([sz/README.md](sz/README.md)).
 
 ## What is in each folder

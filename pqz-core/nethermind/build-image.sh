@@ -41,14 +41,66 @@ echo "set $SET"
 CTX=
 if [ -n "${FFI_REV:-}" ]; then
     rm -rf bin/ffi-src && mkdir -p bin/ffi-src
-    git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz | tar -x -C bin/ffi-src
+    # op 15's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and its RAGEQUIT-PUB proofs, none at a commit
+    # before the pool (L0 review V-1)
+    POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- smartcontracts/vectors/pqz-pool |
+        grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)
+    # falcon-rs (fndsa-precompile FP-15): the archive holds no vendor/ tree; scripts/vendor.sh comes with it and installs
+    # the core group into it, checked, before any build (the Dockerfile's rust stage checks it again before cargo)
+    # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
+    git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST \
+        $(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json) |
+        tar -x -C bin/ffi-src
+    if [ -f bin/ffi-src/scripts/vendor.sh ]; then
+        run sh bin/ffi-src/scripts/vendor.sh install core
+        sh bin/ffi-src/scripts/vendor.sh check core || {
+            echo "FAIL the archive's vendor core group fails its check (scripts/vendor.sh check core)"
+            exit 1
+        }
+    fi
+    # the Dockerfile copies this directory: present, empty, at a commit before the pool (L0+L1 review cx V-4)
+    mkdir -p bin/ffi-src/smartcontracts/vectors/pqz-pool
     CTX="--build-context ffisrc=bin/ffi-src"
     COMMIT="$COMMIT+ffi@$(git -C "$ROOT" rev-parse "$FFI_REV")"
     echo "library sources: $FFI_REV = $(git -C "$ROOT" rev-parse "$FFI_REV")"
+elif [ -n "$(find "$ROOT/vendor" -maxdepth 1 -type l)" ]; then
+    # a worktree whose vendor/ holds links into another checkout (scripts/vendor.sh link), which no build stage can follow
+    # (final L0 + L1 review C-6): the library's sources as they stand here, uncommitted ones included, with each package
+    # copied; install writes the forge links inside the copy and fetches nothing that passes its pin
+    rm -rf bin/ffi-src && mkdir -p bin/ffi-src/vendor
+    (cd "$ROOT" && git ls-files -coz --exclude-standard -- LICENSE scripts/vendor.sh pqz-core smartcontracts/vectors/pqz \
+        smartcontracts/vectors/pqz-pool smartcontracts/vectors/fndsa/verify.json ':(exclude)pqz-core/nethermind/runs' \
+        ':(exclude)pqz-core/research' | tar -c --null -T -) | tar -x -C bin/ffi-src
+    for P in $(sed -n 's/^core|\([^|]*\)|.*/\1/p' "$ROOT/scripts/vendor.sh"); do
+        cp -RL "$ROOT/vendor/$P" bin/ffi-src/vendor/
+    done
+    run sh bin/ffi-src/scripts/vendor.sh install core
+    sh bin/ffi-src/scripts/vendor.sh check core || {
+        echo "FAIL the copied vendor core group fails its check (scripts/vendor.sh check core)"
+        exit 1
+    }
+    CTX="--build-context ffisrc=bin/ffi-src"
+    echo "library sources: the work tree, its vendor links copied"
 fi
 run ./ref.sh
-# the set's corpus (the calib target copies bin/corpus.jsonl: the default set's only)
-if [ "$SET" = n2304-kmax4096 ]; then run python3 -I corpus.py bin/corpus.jsonl; else run python3 -I corpus.py bin/corpus-$SET.jsonl; fi
+# the set's corpus
+C=bin/corpus.jsonl
+[ "$SET" = n2304-kmax4096 ] || C=bin/corpus-$SET.jsonl
+run python3 -I corpus.py "$C"
+# the calib target's inputs at the set (L1 plan Task 29 / 30): bin/calib-<set>/ corpus.jsonl and corpus-pool.jsonl; a set
+# without a pool (no smartcontracts/vectors/pqz-pool/<set>/, e.g. n2816-kmax65536) gets the target calib-nopool: no pool
+# input, the pool ops absent (owner 2026-12-09); a set with the directory and incomplete vectors is still refused
+CT=calib
+if [ "${CALIB:-0}" = 1 ]; then
+    rm -rf "bin/calib-$SET" && mkdir -p "bin/calib-$SET"
+    cp "$C" "bin/calib-$SET/corpus.jsonl"
+    if [ -d "$ROOT/smartcontracts/vectors/pqz-pool/$SET" ]; then
+        run python3 -I corpus.py --pool "bin/calib-$SET/corpus-pool.jsonl"
+    else
+        CT=calib-nopool
+        echo "no pool at $SET: the calib image without pool inputs (target $CT)"
+    fi
+fi
 export DOCKER_BUILDKIT=1
 B="docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=$SET" # BuildKit runs outside scripts/capped: cap it (oomd)
 rm -rf bin/ffi-out
@@ -62,7 +114,7 @@ echo "libpqz_ffi.so sha256 $FFI, reviewed $EXP"
 }
 run $B $CTX --target node --build-arg COMMIT="$COMMIT" --build-arg FFI_SHA256="$EXP" --build-arg SELFTEST="$SELF" -t "$TAG" "$ROOT"
 if [ "${CALIB:-0}" = 1 ]; then
-    run $B $CTX --target calib --build-arg COMMIT="$COMMIT" --build-arg FFI_SHA256="$EXP" --build-arg SELFTEST="$SELF" -t "$TAG-calib" "$ROOT"
+    run $B $CTX --target "$CT" --build-arg COMMIT="$COMMIT" --build-arg FFI_SHA256="$EXP" --build-arg SELFTEST="$SELF" -t "$TAG-calib" "$ROOT"
 fi
 
 echo "## checks"
@@ -93,5 +145,52 @@ echo "\$ readelf -d $SO | grep NEEDED"
 readelf -d $SO | grep NEEDED
 echo "\$ nm -D --defined-only $SO | grep ' T '"
 nm -D --defined-only $SO | grep ' T '
+# the image check (fndsa-precompile FP-15): the licence notices and the library at the pin, in the node image and (CALIB=1)
+# the calib image; then the node image's PQZ-START line carries FnDsaKat's pinned digest (below).
+for I in "$TAG" $([ "${CALIB:-0}" = 1 ] && echo "$TAG-calib"); do
+    Y=bin/image-check-files
+    rm -rf $Y && mkdir -p $Y
+    C=$(docker create "$I")
+    docker cp -q "$C":/nethermind/plugins/. $Y/
+    docker rm "$C" >/dev/null
+    for n in NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt; do
+        [ -s "$Y/$n" ] || {
+            echo "FAIL $I: no /nethermind/plugins/$n"
+            exit 1
+        }
+    done
+    cmp -s "$Y/LICENSE-falcon-rs.txt" "$ROOT/vendor/falcon-rs-0.4.0/LICENSE" || {
+        echo "FAIL $I: LICENSE-falcon-rs.txt is not vendor/falcon-rs-0.4.0/LICENSE"
+        exit 1
+    }
+    G=$(sha256sum $Y/libpqz_ffi.so | cut -d' ' -f1)
+    [ "$G" = "$EXP" ] || {
+        echo "FAIL $I: libpqz_ffi.so sha256 $G, pin $EXP"
+        exit 1
+    }
+    echo "image check $I: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt, library = pin $EXP"
+done
+# FnDsaKat's pinned digest in the node image's PQZ-START line (fndsa-precompile FP-5, FP-15; the Merkle hash plan's Task
+# 9a): a throwaway node (no network; the test chainspec with the set's provisional schedule from genesis) up to its
+# start-up checks, then removed (the container goes once the line is read, which ends the log stream; at most 300 s)
+FK=$(sed -n 's/.*ExpectedHash = "\([0-9a-f]\{64\}\)";.*/\1/p' Nethermind.Pqz/FnDsaKat.cs)
+S=bin/image-start
+rm -rf $S && mkdir -p $S
+run python3 -I chain/patch-chainspec.py Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json "chain/engine-pqz-provisional-${SET%%-*}.json" 0 $S/genesis.json --testnet-reset
+N=pqz-image-start-$$
+docker run -d --name "$N" --memory 2g --cpus 2 --network none -v "$(pwd)/$S:/c:ro" "$TAG" --config none \
+    --Init.ChainSpecPath /c/genesis.json --data-dir /nethermind/image-start-data >/dev/null
+LINE=$(timeout 300 docker logs -f "$N" 2>&1 | {
+    grep -m1 -E '^PQZ-(START|REFUSE)'
+    docker rm -f "$N" >/dev/null
+}) || :
+echo "$LINE"
+case "$LINE" in
+    "PQZ-START "*" fndsa_kat=$FK "*) echo "image check $TAG: PQZ-START carries FnDsaKat's digest $FK" ;;
+    *)
+        echo "FAIL $TAG: no PQZ-START line with fndsa_kat=$FK"
+        exit 1
+        ;;
+esac
 run docker run --rm "$TAG" --version
 echo "build-image: ok"

@@ -3,10 +3,15 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import 'api/user_profile.dart';
+
 import 'dart:convert';
+
 import 'frb_generated.dart';
 import 'lib.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'third_party/scaas_sdk/account.dart';
 import 'third_party/scaas_sdk/account/smart.dart';
 import 'third_party/scaas_sdk/admin.dart';
@@ -17,7 +22,6 @@ import 'third_party/scaas_sdk/error.dart';
 import 'third_party/scaas_sdk/events.dart';
 import 'third_party/scaas_sdk/op.dart';
 import 'third_party/scaas_sdk/platform.dart';
-import 'third_party/scaas_sdk/vault/prf.dart';
 import 'third_party/scaas_sdk/vault/seeds.dart';
 import 'third_party/scaas_sdk/vault/store.dart';
 import 'third_party/scaas_sdk/wallet.dart';
@@ -50,7 +54,7 @@ int secretLen({required ArcSecretBytes s}) =>
 EndpointAuth endpointAuthBearer({required String token}) =>
     ScaasSdk.instance.api.crateApiEndpointAuthBearer(token: token);
 
-/// An endpoint credential: a gateway's HMAC secret (NODE-GW-02).
+/// An endpoint credential: a gateway's HMAC secret (NODE-GW-0002).
 EndpointAuth endpointAuthHmac({required String secret}) =>
     ScaasSdk.instance.api.crateApiEndpointAuthHmac(secret: secret);
 
@@ -95,7 +99,7 @@ Limits limitsDefault() => ScaasSdk.instance.api.crateApiLimitsDefault();
 Future<SdkHandle> sdkOpen({
   required int expectApi,
   required BigInt needFeatures,
-  required List<ChainProfile> profiles,
+  required List<ChainProfile> chainProfiles,
   String? rpId,
   required Limits limits,
   required List<GasTable> gasTables,
@@ -128,7 +132,7 @@ Future<SdkHandle> sdkOpen({
 }) => ScaasSdk.instance.api.crateApiSdkOpen(
   expectApi: expectApi,
   needFeatures: needFeatures,
-  profiles: profiles,
+  chainProfiles: chainProfiles,
   rpId: rpId,
   limits: limits,
   gasTables: gasTables,
@@ -162,7 +166,7 @@ PreparedOrderView preparedOrderView({required ArcPreparedOrder p}) =>
 RegistryWriteView registryWriteView({required ArcRegistryWrite w}) =>
     ScaasSdk.instance.api.crateApiRegistryWriteView(w: w);
 
-/// The words of a seed made here, once, as a secret (CLI-SGN-11).
+/// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 ArcSecretBytes backupReveal({required ArcSeedBackup b}) =>
     ScaasSdk.instance.api.crateApiBackupReveal(b: b);
 

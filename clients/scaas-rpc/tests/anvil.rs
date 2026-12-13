@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T6 / T7 against real chains: three `anvil` processes of equal genesis (`--chain-id 31337 --timestamp 1700000000`), each on
-//! a port bound free first (F28), killed on drop. `ANVIL` names the binary, else `anvil` on `PATH`. Opt-in:
+//! the port it binds itself (`--port 0`, F28), killed on drop. `ANVIL` names the binary, else `anvil` on `PATH`. Opt-in:
 //!   cargo test --features evm --test anvil -- --ignored        (the gate step `rpc-anvil`, through scripts/capped)
 use alloy::primitives::{address, Address, Bytes, B256, U256};
 use scaas_rpc::evm::EvmPool;
@@ -21,40 +21,38 @@ impl Drop for Anvil {
     }
 }
 
-fn free_port() -> u16 {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    l.local_addr().unwrap().port()
-}
-
+/// Starts `anvil --port 0` and reads the port it bound from its `Listening on 127.0.0.1:<port>` line. A port picked free by
+/// the test and released before anvil binds it can be taken by a parallel test's anvil (the second one then exits and the
+/// first one's port answers for it, until that test ends): anvil binding its own port leaves no such window.
 fn anvil_with(extra: &[&str]) -> Anvil {
-    let port = free_port();
+    use std::io::BufRead;
     let bin = std::env::var("ANVIL").unwrap_or_else(|_| "anvil".into());
-    let child = Command::new(bin)
+    let mut child = Command::new(bin)
         .args([
             "--port",
-            &port.to_string(),
+            "0",
             "--chain-id",
             "31337",
             "--timestamp",
             "1700000000",
-            "--silent",
         ])
         .args(extra)
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .expect("anvil (ANVIL or PATH)");
-    let a = Anvil {
+    let mut lines = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
+    let addr = lines
+        .by_ref()
+        .map_while(Result::ok)
+        .find_map(|l| l.strip_prefix("Listening on ").map(str::to_string))
+        .expect("anvil printed no `Listening on` line");
+    // anvil logs every call to stdout: keep draining it so a full pipe never blocks it
+    std::thread::spawn(move || lines.for_each(drop));
+    Anvil {
         child,
-        url: format!("http://127.0.0.1:{port}"),
-    };
-    for _ in 0..200 {
-        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            return a;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        url: format!("http://{}", addr.trim()),
     }
-    panic!("anvil did not listen on {port}");
 }
 
 fn anvil() -> Anvil {
@@ -62,7 +60,7 @@ fn anvil() -> Anvil {
 }
 
 async fn rpc(url: &str, method: &str, params: Value) -> Value {
-    let r: Value = reqwest::Client::new()
+    let r: Value = scaas_rpc::tls::client()
         .post(url)
         .json(&json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
         .send()
@@ -82,6 +80,11 @@ async fn genesis(url: &str) -> B256 {
         .unwrap()
 }
 
+/// The anvil chain's `chain_uid` (NET-ALL-0022): the word derived from `url`'s block 0 and chain id 31337, what a pool pins.
+async fn uid(url: &str) -> B256 {
+    B256::from(scaas_ua::chain_uid(&genesis(url).await.0, 31337))
+}
+
 fn list(urls: &[(&str, Class)], policy: Policy) -> NodeList {
     let e = urls
         .iter()
@@ -95,12 +98,7 @@ async fn pool(anvils: &[&Anvil], policy: Policy) -> EvmPool {
         .iter()
         .map(|a| (a.url.as_str(), Class::Named))
         .collect();
-    EvmPool::connect(
-        list(&urls, policy),
-        31337,
-        Some(genesis(&anvils[0].url).await),
-    )
-    .unwrap()
+    EvmPool::connect(list(&urls, policy), 31337, Some(uid(&anvils[0].url).await)).unwrap()
 }
 
 const WHO: Address = address!("00000000000000000000000000000000000c0de1");
@@ -235,7 +233,7 @@ async fn a_read_feeding_a_decryption_skips_a_discovered_endpoint() {
     let p = EvmPool::connect(
         list(&urls, Policy::Failover),
         31337,
-        Some(genesis(&b.url).await),
+        Some(uid(&b.url).await),
     )
     .unwrap();
     let r = storage(&p, Purpose::FeedsDecryption, BlockChoice::default())
@@ -287,7 +285,7 @@ const DEV0: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4
 
 async fn transfer(nonce: u64) -> (Vec<u8>, Address) {
     use alloy::eips::eip2718::Encodable2718;
-    use alloy::network::{EthereumWallet, TransactionBuilder};
+    use alloy::network::{EthereumWallet, NetworkTransactionBuilder, TransactionBuilder};
     let signer: alloy::signers::local::PrivateKeySigner = DEV0.parse().unwrap();
     let from = signer.address();
     let tx = alloy::rpc::types::TransactionRequest::default()

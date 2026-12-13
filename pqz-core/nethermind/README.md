@@ -3,14 +3,23 @@
 This folder holds the code that lets a blockchain node check PQZ proofs. It is a **plugin** for the Nethermind 2.2.0
 Ethereum client (no change to Nethermind itself) that adds three **precompiles**: built-in contracts at fixed
 addresses that run native code instead of EVM bytecode. One of them, `PQZ`, hands each proof to the PQZ library
-`libpqz_ffi.so`; the other two check ML-DSA signatures. It runs today on the SCaaS testnet (chain id 7622), which runs
+`libpqz_ffi.so`; the other two check ML-DSA signatures. It runs today on the SCaaS testnet (chain id 22779), which runs
 Amsterdam (Glamsterdam) since its reset on 2026-10-21. The SCaaS testnet is a test chain whose data may be reset; the
 code is unaudited. What PQZ is and how the library works: the parent [pqz-core README](../README.md), §3
 ["Two proof systems, one precompile"](../README.md#3-two-proof-systems-one-precompile).
 
-- **Image:** the plugin ships in the local Docker image `scaas/nethermind-pqz:2.2.0-pqz7` (built locally, never
-  pushed; live on the SCaaS testnet since reset 1 of 2026-11-04, `sha256:c31ce7e1…dcd`, `runs/2026-11-04-image-pqz7.txt`):
-  pqz6 below plus `MLDSA87` at `0x…5caa0014` (CTR-UA-39; its `mldsa87Gas` 102,000 is PROVISIONAL, not calibrated; the
+- **Image:** the plugin ships in the local Docker image `scaas/nethermind-pqz:2.2.0-pqz11` (built locally, never
+  pushed), live on the SCaaS testnet since reset 5 of 2026-11-16: library `f397d9c1…0f31` (the reviewed `n2304-kmax4096`
+  pin), the three-key ids PQZL `…/v6` and PQZH `…/v4` (`PQZL_SPLIT_ID` `…/split-v1` is off chain only, never served by
+  the precompile), the prices of [§ Prices (calibrated 2026-11-15)](#prices-calibrated-2026-11-15)
+  (`chain/RUNBOOK.md` "Reset 5", `smartcontracts/evm/runs/2026-11-16-reset5.txt`). These ids are retired in the tree
+  since 2026-12-02 (PQZL `…/v7` and `…/split-v2`, [params/sets/README.md](../params/sets/README.md)); a plugin built
+  from this tree serves only the tree's ids and does not run against the live image's chain until its next reset.
+  Before it, `2.2.0-pqz9` (reset 4,
+  2026-11-15 to 2026-11-16: library `29c351ec…`, the three-key ids with provisional rows). The images below carry
+  the retired ids PQZL v5 / PQZH v3 or older and are history: `2.2.0-pqz7` (live from reset 1 of 2026-11-04 to reset 4,
+  `sha256:c31ce7e1…dcd`, `runs/2026-11-04-image-pqz7.txt`):
+  pqz6 below plus `MLDSA87` at `0x…5caa0014` (CTR-UA-0039; its `mldsa87Gas` 102,000 is PROVISIONAL, not calibrated; the
   RUNBOOK section "Code size 128 KiB" and "`MLDSA87`"), the same library `dd0e7668…e5601`. Before it, `2.2.0-pqz6` (live
   2026-10-31 to 2026-11-04, `sha256:656d91d6…3e83`): Nethermind 2.2.0 + the reviewed library
   `dd0e7668…e5601` (byte-identical to pqz5's; set `n2304-kmax4096`, PQZL v5 `0xef1ffbcb…` / PQZH v3 `0x046859a8…`,
@@ -29,7 +38,7 @@ code is unaudited. What PQZ is and how the library works: the parent [pqz-core R
   the precompile gas): [§ Nethermind 2.2.0 and Amsterdam](#nethermind-220-and-amsterdam-2026-10-21) and
   [`runs/2026-10-21-glamsterdam-gas-impact.md`](runs/2026-10-21-glamsterdam-gas-impact.md).
 - **Plan:** [P6f](../../docs/superpowers/plans/2026-10-14-p6f-precompiles.md). **Spec:**
-  [pq-zero-knowledge.md](../../docs/contracts/pq-zero-knowledge.md) CTR-PQZ-10 / CTR-PQZ-11, §9.1–§9.3, §10.
+  [pq-zero-knowledge.md](../../docs/contracts/pq-zero-knowledge.md) CTR-PQZ-0010 / CTR-PQZ-0011, §9.1–§9.3, §10.
 - **Operating the chain** (roll-out, rollback, health checks): [chain/RUNBOOK.md](chain/RUNBOOK.md).
 
 **Words used here**
@@ -55,10 +64,12 @@ was the literal 393,216 of `n2048-kmax1024`).
 
 | Address | Name | What it checks | Gas |
 |---|---|---|---|
-| `0x000000000000000000000000000000005caa0f01` | `PQZ` | a proof of either proof system (PQZL or PQZH), through `pqz-ffi`'s C function `pqz_precompile` (P/Invoke into `libpqz_ffi.so`) | the active schedule's row `(op, id, stmtLen)` — the multi-recipient transfer (op 7) also `(M, auditorOn)` from header words 320 / 448 — + 3·⌈len/32⌉; a miss = the smallest row (and `…00`, no FFI call); op 6 = `selftestGas` |
-| `0x000000000000000000000000000000005caa0012` | `MLDSA44` | an ML-DSA-44 signature; EIP-8355 input layout `pk ‖ sig ‖ msg`, empty context; .NET 10 `MLDsa` (OpenSSL 3.5 of the base image); never reverts: a short input or a `CryptographicException` from .NET is `…00` (review W-R); any other exception in the call is `PQZ-NODE-FAULT` and exit 120, as a managed exception in a `PQZ` call (D4, review 3w T-16) | `mldsa44Gas` (≥ 6,500; calibrated 59,000 on 2026-11-15, `MlDsa.Calibrated44Gas`; was 49,000) + 6·⌈max(0, L − 3,732)/32⌉ |
-| `0x000000000000000000000000000000005caa0013` | `MLDSA65` | the same for ML-DSA-65 | `mldsa65Gas` (≥ 9,000; calibrated 100,000 on 2026-11-15, `MlDsa.Calibrated65Gas`, TODO 3zg; was 68,000) + 6·⌈max(0, L − 5,261)/32⌉ |
-| `0x000000000000000000000000000000005caa0014` | `MLDSA87` | the same for ML-DSA-87 (CTR-UA-39, owner 2026-11-04); active only under a schedule that carries `mldsa87Gas` | `mldsa87Gas` (optional per schedule, ≥ 13,500; **135,000**, `MlDsa.Calibrated87Gas`, calibrated 2026-11-15, `runs/2026-11-15-mldsa87-calib.txt`; reset 1's schedule 1 carries the provisional 102,000) + 6·⌈max(0, L − 7,219)/32⌉ |
+| `0x000000000000000000000000000000005caa0f01` | `PQZ` | a proof of either proof system (PQZL or PQZH), through `pqz-ffi`'s C function `pqz_precompile` (P/Invoke into `libpqz_ffi.so`) | the active schedule's row `(op, id, stmtLen)` — the multi-recipient transfer (op 7) also `(M, auditorOn)` from header words 320 / 448 — + 3·⌈len/32⌉; a miss = the smallest row (and `…00`, no FFI call); op 6 = `selftestGas`; op 15 (the pool self-test) = `poolSelftestGas` and op 13 (the Merkle hash, PQP-0054) = one of `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas` by its bytes 1 (`hashMatrix`) and 2 (`mode`), charged once with no length term, both only under a schedule with the complete pool set (every pool row of the library, `poolSelftestGas` and the four op 13 prices; otherwise a miss) |
+| `0x000000000000000000000000000000005caa0012` | `MLDSA44` | an ML-DSA-44 signature; EIP-8355 input layout `pk ‖ sig ‖ msg`, empty context; .NET 10 `MLDsa` (OpenSSL 3.5 of the base image); never reverts: a short input or a `CryptographicException` from .NET is `…00` (review W-R); any other exception in the call is `PQZ-NODE-FAULT` and exit 120, as a managed exception in a `PQZ` call (D4, review 3w T-16) | `mldsa44Gas` (≥ 6,500; 111,712, `MlDsa.Calibrated44Gas`, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; calibrated 59,000 on 2026-11-15; was 49,000) + 6·⌈max(0, L − 3,732)/32⌉ |
+| `0x000000000000000000000000000000005caa0013` | `MLDSA65` | the same for ML-DSA-65 | `mldsa65Gas` (≥ 9,000; 151,712, `MlDsa.Calibrated65Gas`, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; calibrated 100,000 on 2026-11-15, TODO 3zg; was 68,000) + 6·⌈max(0, L − 5,261)/32⌉ |
+| `0x000000000000000000000000000000005caa0014` | `MLDSA87` | the same for ML-DSA-87 (CTR-UA-0039, owner 2026-11-04); active only under a schedule that carries `mldsa87Gas` | `mldsa87Gas` (optional per schedule, ≥ 13,500; **203,712**, `MlDsa.Calibrated87Gas`, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 135,000 calibrated 2026-11-15, `runs/2026-11-15-mldsa87-calib.txt`; reset 1's schedule 1 carries the provisional 102,000) + 6·⌈max(0, L − 7,219)/32⌉ |
+| `0x000000000000000000000000000000005caa0015` | `FNDSA512` | a Falcon-512 signature (fndsa-precompile FP-2): input `pk ‖ sig ‖ msg` split at 897 and 666 bytes (the round-3 padded signature), the verdict computed in `libpqz_ffi.so`'s export `pqz_fndsa_verify` (the vendored falcon-rs, FP-3); output always 32 bytes, the word 1 iff verdict 1, else 0 (a short input is 0); never reverts; the export's fault status, an illegal status or any exception in the shell is `PQZ-NODE-FAULT`, no word, exit 120 or the exit watchdog's abort (FP-5); active only under a schedule that carries `fndsa512Gas` | `fndsa512Gas` (optional per schedule, positive; **18,000**, calibrated 2026-12-13 by `pq_price.py` over the run's passes, `runs/2026-12-13-t30-pq-prices.json`, first active in schedule 1 of `chain/engine-pqz.json`) + 64·⌈max(0, L − 1,563)/32⌉ (Falcon's own charge per message word, fndsa-precompile FP-2 revision 10, owner 2026-12-09; ML-DSA keeps 6) |
+| `0x000000000000000000000000000000005caa0016` | `FNDSA1024` | the same for Falcon-1024 (1,793 and 1,280 bytes); active only under a schedule that carries `fndsa1024Gas` | `fndsa1024Gas` (likewise; **21,904**) + 64·⌈max(0, L − 3,073)/32⌉ |
 
 How to read the gas column: `id` is the statement's `proofSystemId`, `stmtLen` its length in bytes and `len` the
 length of the whole input, so `PQZ` adds 3 gas per 32-byte input word to the row price. For ML-DSA, `L` is the input
@@ -83,6 +94,11 @@ flowchart LR
   FFI -->|"status 2 (bad arguments) or 4 (fault in the node)"| X["log PQZ-NODE-FAULT,<br/>node exits with code 120"]
 ```
 
+The library is called through its counted entry `pqz_precompile_bytes`, and the call returns exactly the bytes the
+library reports written: 32 for a word or any refusal, 64 or 128 for an op 13 `APPEND`, 2,048 for an op 13 `PATH` (a
+refused `PATH` is 32 bytes, never the 2,048-byte buffer behind it; PQP-0054). A capacity below the result (status 5)
+would be the plugin's own error: a node fault, no partial result.
+
 A node fault never becomes a verdict: the node stops before it seals the block, and a restart re-processes that block
 (see the health checks in the [runbook](chain/RUNBOOK.md)).
 
@@ -97,13 +113,21 @@ transition never drops the precompiles (review W-D, 2026-10-19: refuted, the tes
 took effect, that .NET supports ML-DSA and gives the compiled-in known answers (`MlDsaKat`: 8 cases per level through
 the precompile path, the verdicts' SHA-256 against a constant; review R4-C4), that the library's SHA-256 equals the
 reviewed value of its set compiled into the plugin (`SelfTest.ExpectedLibrarySha256`, review W-G; one per set since the
-R0 review fix part b), that the library's self-test (op 6) returns the expected hash and that the schedule in force at
+R0 review fix part b), that the library's self-test (op 6) returns the expected hash, that the set's `R_REG` vector run
+as op 3 under `PqzSetIds`' ids gives `…01` and `…00` with its proof flipped (the R_REG probe, core-l0 CPZ-1: so the
+plugin's ids are the library's; a failure is `PQZ-REFUSE … R_REG probe under the plugin's PQZL id …`), that the library's
+Falcon export, called only after that pin check, gives the compiled-in known answers (`FnDsaKat`, fndsa-precompile FP-5:
+per degree a valid row, a late refusal, the norm-equality and bound + 1 rows, a header and a decoder refusal from
+`smartcontracts/vectors/fndsa/verify.json`, compiled in by the csproj; the 12 words' SHA-256 against a constant), that no
+genesis allocation sits at a PQ precompile address (`PQ_ALLOC_RESERVED`) and that no schedule of the whole list, whatever
+the head, drops an optional key an earlier one carries (`PQ_KEY_DROPPED`, `mldsa87Gas` / `fndsa512Gas` / `fndsa1024Gas`) or
+raises one of the five ML-DSA / Falcon prices (`PQ_PRICE_RAISED`; fndsa-precompile FP-4, [RUNBOOK](chain/RUNBOOK.md)), and that the schedule in force at
 the next block (block-tree head timestamp + 1, the genesis on an empty database) and every later one carry only the
 set's proofSystemIds (`PqzSetIds`, generated by `gen_set.py`; review R4-C3, owner 2026-10-26: so after an id switch at
 T a new-library node starts once its head reaches T − 1 — in practice after T, see §9.1 — and a fresh node needs a
 data copy past T,
 `pq-zero-knowledge.md` §9.1); it then logs
-`PQZ-START` (library SHA-256, self-test, `max_input`, the OpenSSL version, the ML-DSA KAT hash, the set, addresses,
+`PQZ-START` (library SHA-256, self-test, `max_input`, the OpenSSL version, the ML-DSA KAT hash, the Falcon KAT hash `fndsa_kat`, the set, addresses,
 schedules; since plan 5h Task 8d part 2b, live since `2.2.0-pqz6` (2026-10-31), also the head the id check read:
 `id_check_head=<timestamp> (block <n>)`, or `(genesis, empty database)`, `runs/2026-10-26-t8d2b-startup-n2304-kmax4096.txt`;
 with a non-zero genesis timestamp 16 both paths log `id_check_head=16`, `runs/2026-10-26-t8d2b-fix-startup-ts16-n2304-kmax4096.txt`.
@@ -111,6 +135,9 @@ The runs show the field on an empty database and on one whose head is block 0 on
 blocks, which these throwaway runs do not have; that branch is covered by the `IdCheckHead` unit test). Any failure logs `PQZ-REFUSE` and the node
 exits with code 120 instead of running without the precompiles. On Nethermind 2.x these checks are the init step
 `PqzStartupCheck` (after `InitializeBlockTree`, before `LoadGenesisBlock`): 2.x no longer calls a plugin's `Init`.
+The plugin loads the library from the bytes it hashed, through an anonymous file (`memfd_create` without `MFD_EXEC`,
+opened as `/proc/self/fd/<n>`; review F-10, S2-2): the node needs `/proc` mounted and `vm.memfd_noexec` below 2 in its
+pid namespace, else it stops with `PQZ-REFUSE` and the loader's error (fail closed).
 
 ```mermaid
 flowchart LR
@@ -131,16 +158,16 @@ The labels in brackets (R1, D1–D6, Task 1–6) point to the decisions and task
 | Path | What |
 |---|---|
 | `ref.sh` | extracts `/nethermind` of the pinned base image into `ref/` (git-ignored); every project compiles against it (R1) |
-| `Nethermind.Pqz/` | the plugin: `PqzPlugin` (enabled only when `engine.Pqz` is present) and its init step `PqzStartupCheck` (start-up checks R3, log tag `PQZ-START`), `PqzChainSpecEngineParameters` (D2), `PqzReleaseSpec`, `PqzChainSpecBasedSpecProvider`, `PqzPrecompileProvider` (D1), `PqzPrecompile` + `Native` (D4, D6), `MlDsaPrecompile` (D5), `MlDsaKat` (R4-C4), `SelfTest` (per-set hashes), `PqzSetIds` (generated by `gen_set.py`, R4-C3), `Addresses` (D3) |
+| `Nethermind.Pqz/` | the plugin: `PqzPlugin` (enabled only when `engine.Pqz` is present) and its init step `PqzStartupCheck` (start-up checks R3, log tag `PQZ-START`), `PqzChainSpecEngineParameters` (D2), `PqzReleaseSpec`, `PqzChainSpecBasedSpecProvider`, `PqzPrecompileProvider` (D1), `PqzPrecompile` + `Native` (D4, D6), `MlDsaPrecompile` (D5), `MlDsaKat` (R4-C4), `FnDsaPrecompile` and `FnDsaKat` (fndsa-precompile FP-2 to FP-5), `SelfTest` (per-set hashes), `PqzSetIds` (generated by `gen_set.py`, R4-C3), `Addresses` (D3) |
 | `Nethermind.Pqz.Test/` | NUnit tests: spec / chainspec (Task 1), every PQZ vector through the C# class and the child processes for status 4 (node fault, Task 2) and status 3 (input panic, review R4-C6), ML-DSA (Task 3) |
 | `Harness/` | the harness that stresses the P/Invoke boundary (Task 4) and the child processes of the fault and panic tests |
 | `fault-hooks/` | test-only shared library: `pqz-ffi` with `test-hooks` + `pqz_test_fail_worker` and `pqz_test_panic` (never in the image) |
 | `fresh-proofs/` | N fresh honest proofs per form (used for calibration only) |
 | `Calibrate/` | the gas calibration (Task 6), run inside the image's `calib` target |
-| `corpus.py` | builds the flat input corpus from the parameter set's vectors (`PQZ_SET`, default `n2304-kmax4096` = `pqz-ffi`'s default build: `smartcontracts/vectors/pqz/n2304-kmax4096/`) into `bin/corpus.jsonl` for every consumer (`e2e.py`, `probe.sh`, `provisional-rows.py`, the C# tests, the harness, the calibration). `bin/` is git-ignored, so the file is generated: **regenerate it after every parameter-set or library change** (`PQZ_SET=n2304-kmax4096 python3 -I pqz-core/nethermind/corpus.py pqz-core/nethermind/bin/corpus.jsonl` from the repo root; `n2304-kmax4096` today: 877 inputs, 51 valid = 43 honest + 8 fee0, self-test `d6c01fbc…`, PQZL `ef1ffbcb…`, PQZH `046859a8…`). A stale corpus carries retired proof-system ids and the old self-test hash: `e2e.py probe` / `burst` then fail against the live node (regenerated 2026-10-31; the 2026-10-15 file of 414 rows is kept as `bin/corpus.jsonl.bak-20261015` in the main checkout) |
+| `corpus.py` | builds the flat input corpus from the parameter set's vectors (`PQZ_SET`, default `n2304-kmax4096` = `pqz-ffi`'s default build: `smartcontracts/vectors/pqz/n2304-kmax4096/`) into `bin/corpus.jsonl` for every consumer (`e2e.py`, `probe.sh`, `provisional-rows.py`, the C# tests, the harness, the calibration). `bin/` is git-ignored, so the file is generated: **regenerate it after every parameter-set or library change** (`PQZ_SET=n2304-kmax4096 python3 -I pqz-core/nethermind/corpus.py pqz-core/nethermind/bin/corpus.jsonl` from the repo root; `n2304-kmax4096` on 2026-10-31, under its ids of that day, now retired: 877 inputs, 51 valid = 43 honest + 8 fee0, self-test `d6c01fbc…`, PQZL `ef1ffbcb…` (`…/v5`), PQZH `046859a8…` (`…/v3`); a corpus from today's tree carries the set's current ids, PQZL `…/v7` `9c2af7b3…`, PQZH `…/v4` `13c3adfc…`). A stale corpus carries retired proof-system ids and the old self-test hash: `e2e.py probe` / `burst` then fail against the live node (regenerated 2026-10-31; the 2026-10-15 file of 414 rows is kept as `bin/corpus.jsonl.bak-20261015` in the main checkout) |
 | `Directory.Build.props`, `run-tests.sh`, `harness.sh`, `calibrate.sh` | the `PqzSet` MSBuild property (default `n2304-kmax4096`), the test, harness and calibration runs |
 | `Dockerfile`, `Dockerfile.dockerignore`, `build-image.sh`, `NOTICE-pqz.txt` | the image (Task 5) |
-| `chain/` | the copy and the live runbook: `copy.sh`, `docker-compose.copy.yml`, `config.{signer,follower}.json`, `nginx-rpc.conf`, `patch-chainspec.py`, `add-schedule.py`, `probe.sh`, `e2e.py`, `eth.py`, `watch.sh`; `engine-pqz-provisional-<n>.json` (provisional rows per set, made by `provisional-rows.py`) and `engine-pqz.json` (the retired calibration of 2026-10-15 / 17, PQZL v3 / PQZH v1 ids, refused at start-up by today's plugin) |
+| `chain/` | the copy and the live runbook: `copy.sh`, `docker-compose.copy.yml`, `config.{signer,follower}.json`, `nginx-rpc.conf`, `patch-chainspec.py`, `add-schedule.py`, `probe.sh`, `e2e.py`, `eth.py`, `watch.sh`; `engine-pqz-provisional-<n>.json` (provisional rows per set, made by `provisional-rows.py`) and `engine-pqz.json` (the `n2304-kmax4096` schedule of the tree: the calibration of 2026-11-15, `61948b250`, rekeyed on 2026-12-03, `aa7311fba`, to the set's current ids PQZL `…/v7` `9c2af7b3…` and PQZH `…/v4` `13c3adfc…`, the ids a plugin built from this tree checks; the live reset-5 image serves the retired `…/v6` rows of its own genesis, above) |
 | `runs/` | every run's output (text) |
 
 ## Build and test
@@ -152,6 +179,7 @@ otherwise keep holding the lock.
 ```sh
 # 1. Extract the pinned Nethermind reference and build the input corpus
 scripts/capped sh -c 'pqz-core/nethermind/ref.sh && python3 -I pqz-core/nethermind/corpus.py pqz-core/nethermind/bin/corpus.jsonl'
+python3 -I pqz-core/nethermind/corpus.py --pool pqz-core/nethermind/bin/corpus-pool.jsonl   # the set's pool inputs
 # 2. Build the pqz-ffi shared library the tests load (default features: the set n2304-kmax4096, the corpus' set)
 scripts/capped sh -c 'cd pqz-core/ffi && cargo build --release --offline'                     # cdylib for the tests
 # 3. Build the test-only fault-hook library
@@ -168,8 +196,20 @@ CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh pqz1                  
 CALIB=1 scripts/capped pqz-core/nethermind/build-image.sh pqz6   # 2.2.0-pqz6 + -calib (runs/2026-10-30-image-pqz6.txt)
 # 7. Calibrate the gas prices on the chain host (2026-10-31: two runs in slices, runs/2026-10-30-fs3-t13-calib-step.sh, then
 #    runs/2026-10-31-fs3-t13-rows-one-baseline.py: the rows of chain/engine-pqz.json; see § Prices)
-scripts/capped pqz-core/nethermind/calibrate.sh pqz1                                       # ONE run: runs/<date>-calib.txt, chain/engine-pqz.json
+PASS=1 scripts/capped pqz-core/nethermind/calibrate.sh pqz1                                # ONE pass: runs/<date>-calib-pqz1-pass1{.txt,-engine-pqz.json,-pq.json}
 ```
+
+**The pool group (the Merkle hash plan's Task 11, PQP-0054).** Op 13 (the Merkle hash) and the pool proof ops 8 to 12,
+14 and 15 are one selection: `--ops` naming a pool op and not 13, or 13 and no pool op, prints the missing group and
+writes nothing, before any clock read. The pool corpus (`corpus.py --pool`) holds op 13's inputs from the set's
+`merkle-op.json` (the calib image carries that file): per matrix the `APPEND` inputs at 32 and 31 set bits, the `PATH`
+inputs and the refusals as controls; `--dry` answers the four mode and matrix cases (every output's bytes and length).
+A priced run takes each `APPEND` price from the larger p99 of its two shapes and reports the controls apart, those of
+an unknown mode or matrix in their own group. A proof key shared by several variants is priced from the dearest group's
+own p99. A pass without ops 1 to 7 writes no `selftestGas`, and `add-schedule.py --selftest` refuses one.
+`pool_ceilings.py` writes `pool-ceilings.json` per shape (calldata, floor, kind; a figure only where every execution
+input is known, else `unresolved`); the calibration checks one scheduled price per key against each shape. The output
+label holds the image label (`runs/<date>-calib-<label>*`), so each set's run writes its own files.
 
 **Another parameter set (plan 5h Task 8d part 1b).** The plugin is built for the set of the library it loads: the
 MSBuild property `PqzSet` (`Directory.Build.props`, default `n2304-kmax4096`) selects `SelfTest.ExpectedHash` (the
@@ -177,8 +217,10 @@ set's `selftest.json` hash) and an unknown set does not compile. The tests of an
 (PQZL only): build its library (`cd pqz-core/ffi && CARGO_TARGET_DIR=target/neth-<set> cargo build --release --offline
 --no-default-features --features pqzl-rust,set-<set>`), its fault-hook library (`cd fault-hooks && cargo build --release
 --offline --no-default-features --features pqz-ffi/set-<set>`, copied to a directory of its own as `libpqz_ffi.so`) and
-its corpus (`PQZ_SET=<set> corpus.py bin/corpus-<set>.jsonl`), then `PQZ_SET=<set> PQZ_FFI_DIR=<abs dir> PQZ_CORPUS=<abs
-file> PQZ_HOOKS_DIR=<abs dir> scripts/capped pqz-core/nethermind/run-tests.sh` (log `runs/<date>-test-<set>.txt`; the
+its corpus (`PQZ_SET=<set> corpus.py bin/corpus-<set>.jsonl`; at a set with a pool also `PQZ_SET=<set> corpus.py --pool
+bin/corpus-pool-<set>.jsonl`: each command its own `PQZ_SET`, else the design set's inputs land under the other set's
+name), then `PQZ_SET=<set> PQZ_FFI_DIR=<abs dir> PQZ_CORPUS=<abs file> [PQZ_POOL_CORPUS=<abs
+file>] PQZ_HOOKS_DIR=<abs dir> scripts/capped pqz-core/nethermind/run-tests.sh` (log `runs/<date>-test-<set>.txt`; the
 script passes `-p:PqzSet=$PQZ_SET`). `SelfTest.ExpectedLibrarySha256` holds each set's reviewed library (the
 Dockerfile's `ffi` stage with `--build-arg PQZ_SET=<set>`, logs `runs/2026-10-26-r01b-ffi-<set>.txt`; R0 review fix part
 b), and `PQZ_SET=<set> build-image.sh <label>` builds that set's library, plugin and image (the `calib` target and
@@ -191,13 +233,26 @@ b), and `PQZ_SET=<set> build-image.sh <label>` builds that set's library, plugin
 not the reviewed one` unless the two hashes are equal; the Dockerfile checks the library in the image against the same
 value and the plugin refuses to start with any other library. A change to the library is therefore: build, review the
 new hash (the failure line prints it), set it in `SelfTest.cs`, commit, build again (the `ffi` stage comes from the
-cache). Since the R0 review fix part b `SelfTest.cs` holds one reviewed hash per set; at `n2304-kmax4096` it is
-`dd0e7668…e5601`, the library of `2.2.0-pqz5` and `2.2.0-pqz6`. `clang` in the Dockerfile is pinned to exact Debian 12 package versions.
+cache). Since the R0 review fix part b `SelfTest.cs` holds one reviewed hash per set: compare a node's `PQZ-START sha256=`
+line with `SelfTest.cs` and the newest `runs/*-pins.txt`, not with a value quoted here (review S-4). The hash follows the
+sources, the base image (by digest: its link environment) and the Rust toolchain (the `rust:1.100.1-trixie` image by
+digest, its `rustc --version` checked before any build); no C compiler takes part (the node's library has no C backend).
+`ffi-hashes.sh` rebuilds the four libraries from a commit's tree and prints their hashes (review S-1).
 
-The commands show the first image label, `pqz1`; the live image is `pqz6` (above). History: the multi-recipient
+The commands show the first image label, `pqz1`; the live image is `pqz11` (above). History: the multi-recipient
 calibration of 2026-10-17 was `calibrate.sh pqz2 --ops 7`: it writes only the op 7 rows
 (`runs/2026-10-17-calib-ops7*`) and leaves `chain/engine-pqz.json` unchanged, because those rows join the live rows in
-a second schedule.
+a second schedule. Since the Merkle hash plan's Task 11a (fndsa-precompile FP-10) no pass writes `chain/engine-pqz.json`: a pass writes
+only its run directory, its outputs named with its pass id (`PASS=<n>`, never overwritten on the same day), and the file
+changes only through the reset step or `chain/add-schedule.py`. The Falcon prices come from every pass's `-pq.json`
+(two or more, `pq_price.py <pass-1-pq.json> <pass-2-pq.json> [...] <prices.json>`; FP-10, revision 10): per kind the
+largest `gas − w · words` over every row of every pass, rounded up, `w` 64 for a Falcon degree and 6 for an ML-DSA
+level; the whole input is refused for fewer than two passes, different kinds, an unreadable file, a duplicate or
+missing `pass` id, or an output path that exists (each run writes its table to a new path, and `add-schedule.py` reads
+it only after `pq_price.py` exited 0, the plan's Task 13); a kind without its 65,536-byte row in each class in every
+pass, or with a non-finite figure, is withheld (printed with its rows, for the owner) and the others are priced. The table holds the priced kinds only;
+`add-schedule.py` refuses a kind it lacks. The ML-DSA figures go to the owner, never into a schedule
+(`mldsa_rows.mjs` writes the ML-DSA rows, `mldsa-rows.json`).
 
 **`FFI_REV` (2026-10-21; `2.2.0-pqz5` was built the same way, `FFI_REV=349b96b8`).** On main the library sources moved on after the reviewed build (pqzl-fs3 Task 5: the PQZL
 `proofSystemId` v3 and regenerated vectors; A-3 secret wiping), so a build from the work tree gives `ee2f7096…`, not
@@ -212,7 +267,8 @@ bin/corpus-ffi-<rev>.jsonl` and `e2e.py … --corpus bin/corpus-ffi-<rev>.jsonl`
 
 **Port** (commits on branch `nethermind-2.2`): base `nethermind/nethermind:2.2.0@sha256:5cc0061e…`, SDK
 `10.0.402-resolute@sha256:6924c5c6…` (2.2.0's build SDK; its runtime is .NET 10.0.13 with OpenSSL 3.5.5, as the base
-image). Changes Nethermind 2.x forced:
+image; since 2026-11-29 `10.0.404-resolute@sha256:2d64f50b…`, runtime 10.0.15, the owner's floor: the base image stays
+2.2.0 until a stable Nethermind image ships >= 10.0.15, see the Dockerfile). Changes Nethermind 2.x forced:
 
 | Nethermind 2.x | Plugin change |
 |---|---|
@@ -341,7 +397,7 @@ ML-DSA-44 / -65: 49,000 / 68,000 + 6 per message word (unchanged).
   provisional rows. Executed on 2026-10-26, log `runs/2026-10-26-pqz5-live.txt`.
 - **Image `2.2.0-pqz6`** (fs3 Task 13 + plan 5h Task 9): reset (path B, backed up) with the calibrated rows, the CREATE2
   deployer in the genesis alloc and EIP-7702 off; the contracts redeployed; the node hardened; Blockscout on. Executed on
-  2026-10-31, log `runs/2026-10-31-pqz6-live.txt`; layout and access in RUNBOOK § 7622 node layout and access.
+  2026-10-31, log `runs/2026-10-31-pqz6-live.txt`; layout and access in RUNBOOK § SCaaS testnet node layout and access.
 
 ## Results (2026-10-15 to 2026-10-31)
 

@@ -2,7 +2,7 @@
 //! Plan T12's e2e pay on `anvil` (gate `sdk-e2e`, ignored by default: needs `anvil`, `forge` and `cast` in PATH and
 //! `smartcontracts/evm/lib`): the contracts' own `script/Deploy.s.sol` deploys the factory and a demo `NormalToken` holding
 //! half its supply for the seed's EVM key; the SDK prepares a `mtxPay` with `PayMeta` v3, quotes a self-relay by that key
-//! (a profile gas row: the table has no native-key row yet), submits it (sign → write → simulate → send), and follows it to
+//! (a chain profile gas row: the table has no native-key row yet), submits it (sign → write → simulate → send), and follows it to
 //! `Landed` by the token's executed event. Local only; nothing leaves the machine.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -43,11 +43,11 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-/// An SDK over one `anvil` profile (`Depth(0)`: anvil mines a block per transaction) with the repository seed imported; the
+/// An SDK over one `anvil` chain profile (`Depth(0)`: anvil mines a block per transaction) with the repository seed imported; the
 /// seed id.
-async fn sdk_on(profile: ChainProfile) -> (Arc<Sdk>, String) {
+async fn sdk_on(chain_profile: ChainProfile) -> (Arc<Sdk>, String) {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -105,8 +105,8 @@ async fn e2e_pay_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
-    let profile = ChainProfile {
+    let uid = chain_uid_at(rpc);
+    let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -127,6 +127,7 @@ async fn e2e_pay_on_anvil() {
         // a measured figure for this chain (ruling B: the table has no native-key `mtxPay` row yet), rounded up
         gas: with_tx(GasRows {
             base: vec![GasBase {
+                per_item_also: None,
                 entry: "mtxPay".into(),
                 kind: "token".into(),
                 fresh: true,
@@ -158,7 +159,7 @@ async fn e2e_pay_on_anvil() {
         disabled_kinds: vec![],
         family_params: None,
     };
-    let (sdk, seed) = sdk_on(profile).await;
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let key = KeyRef::Native {
         seed: seed.clone(),
         network: "evm".into(),
@@ -310,7 +311,7 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         .unwrap()
         .to_ascii_lowercase();
     let token = zether_token(rpc, &factory, &holder);
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let (sdk, seed) = sdk_on(ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
@@ -325,7 +326,9 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         finality: Finality::Depth(0),
         tx_gas_cap: Some(1 << 24),
         tokens: vec![],
-        gas: GasRows::default(),
+        // T26 B2-1: no transaction row, no figure (an app's figure included): the test's chain carries Ethereum's
+        // (the wave-2 fix round's root cause of this test's `GasUnquoted`, red since 1d5490233)
+        gas: with_tx(GasRows::default()),
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
@@ -433,6 +436,7 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
             envelope: env(),
             table_bits: None,
             bound_bits: None,
+            auditor: None,
         })
         .await
         .unwrap();
@@ -484,13 +488,13 @@ async fn e2e_register_pq_kind_on_anvil() {
     assert!(r.registered && r.kem_stored, "{r:?}");
 }
 
-/// The profile of `anvil` at `rpc` with `registry` and the per-transaction cap `cap`.
+/// The chain profile of `anvil` at `rpc` with `registry` and the per-transaction cap `cap`.
 fn registry_profile(rpc: &str, registry: &str, cap: Option<u64>) -> ChainProfile {
     ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]),
+        chain_uid: chain_uid_at(rpc),
         rpc: vec![endpoint(rpc)],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -514,7 +518,7 @@ fn registry_profile(rpc: &str, registry: &str, cap: Option<u64>) -> ChainProfile
     }
 }
 
-/// Owner 2026-11-19, S2 (spec §7): an `fndsa512` UA with its PQZ key on a profile whose per-transaction cap is under the full
+/// Owner 2026-11-19, S2 (spec §7): an `fndsa512` UA with its PQZ key on a chain profile whose per-transaction cap is under the full
 /// registration's estimate (`cast estimate`) splits into the registration without `pqzPop`, then `storePqzPop`; each lands by
 /// its record, and the registry then shows the proof stored (`pqz_pop_stored`), whether a PoP verifier proved it or not. The
 /// cap is the estimate − 100,000, not − 1: each preparation makes a new PoP and `R_REG` proof, whose estimates differ by a few
@@ -549,7 +553,7 @@ async fn e2e_pqz_pop_split_stored_on_anvil() {
             index: 0,
         },
     };
-    // the full call, unsplit under no cap of the profile, and its estimate
+    // the full call, unsplit under no cap of the chain profile, and its estimate
     let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, None)).await;
     let full = sdk.account().prepare_register(req(&seed)).await.unwrap();
     assert_eq!(full.len(), 1, "no cap: one call");
@@ -605,8 +609,8 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
-    let profile = ChainProfile {
+    let uid = chain_uid_at(rpc);
+    let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -626,6 +630,7 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         }],
         gas: with_tx(GasRows {
             base: vec![GasBase {
+                per_item_also: None,
                 entry: "mtxPay".into(),
                 kind: "token".into(),
                 fresh: true,
@@ -658,8 +663,8 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         family_params: None,
     };
     // the receiver's app and the sender's app: two SDKs (the same test seed, roles apart)
-    let (receiver, rseed) = sdk_on(profile.clone()).await;
-    let (sender, sseed) = sdk_on(profile).await;
+    let (receiver, rseed) = sdk_on(chain_profile.clone()).await;
+    let (sender, sseed) = sdk_on(chain_profile).await;
     let blob = receiver
         .account()
         .registration_blob(
@@ -737,10 +742,11 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
 
 // --- plan T13: SmartKeyAccount and guardian recovery ---
 
-/// The profile of `anvil` at `rpc` with measured gas figures of the account's entries (the table has no `account` rows),
+/// The chain profile of `anvil` at `rpc` with measured gas figures of the account's entries (the table has no `account` rows),
 /// rounded up.
 fn account_profile(rpc: &str) -> ChainProfile {
     let row = |entry: &str, fresh: bool| GasBase {
+        per_item_also: None,
         entry: entry.into(),
         kind: "account".into(),
         fresh,
@@ -756,7 +762,7 @@ fn account_profile(rpc: &str) -> ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]),
+        chain_uid: chain_uid_at(rpc),
         rpc: vec![endpoint(rpc)],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -1077,7 +1083,7 @@ async fn land_write(sdk: &Arc<Sdk>, w: Arc<scaas_sdk::account::RegistryWrite>) {
     assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
 }
 
-/// Plan T13 `msig` on `anvil` (CTR-UA-37, CTR-UA-44): three ed25519 UAs of the seed registered, then a 2-of-3 `msig` over
+/// Plan T13 `msig` on `anvil` (CTR-UA-0037, CTR-UA-0044): three ed25519 UAs of the seed registered, then a 2-of-3 `msig` over
 /// them (`registerMsig`, classical: an empty `pop`), not active until two slots accept (`acceptMembership`, each landed by its
 /// bit); the holder pays the `msig` 1000 of the demo token, the `msig` transfers 100 signed by its two accepted slots
 /// (`KeyRef::Msig`, self-relayed by the seed's EVM key, landed by the token's event), then `updateMsig` disables the third slot
@@ -1103,14 +1109,15 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
-    let mut profile = registry_profile(rpc, &registry, Some(1 << 24));
-    profile.tokens = vec![ListedToken {
+    let mut chain_profile = registry_profile(rpc, &registry, Some(1 << 24));
+    chain_profile.tokens = vec![ListedToken {
         address: token.clone(),
         symbol: "DEMO".into(),
         decimals: 0,
     }];
     // measured figures of this chain, rounded up (the table has no `msig` rows)
     let base = |entry: &str, fresh: bool| GasBase {
+        per_item_also: None,
         entry: entry.into(),
         kind: "token".into(),
         fresh,
@@ -1122,7 +1129,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
         per_item: None,
         regular: None,
     };
-    profile.gas = with_tx(GasRows {
+    chain_profile.gas = with_tx(GasRows {
         base: [true, false]
             .iter()
             .flat_map(|&f| [base("mtxPay", f), base("mtxExecuteTransfer", f)])
@@ -1146,7 +1153,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
             },
         ],
     });
-    let (sdk, seed) = sdk_on(profile).await;
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let mut uas = vec![];
     for account in 20..23 {
         uas.push(register_with_sdk(&sdk, &seed, ED25519, account, false).await);
@@ -1335,7 +1342,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
     );
 }
 
-/// Owner 2026-11-19, T1 (CTR-UA-23 MD-3): on `anvil` the ML-DSA verifiers have no precompile, so the registry caches the
+/// Owner 2026-11-19, T1 (CTR-UA-0023 MD-3): on `anvil` the ML-DSA verifiers have no precompile, so the registry caches the
 /// expanded key: the SDK's registration of the seed's mldsa65 UA is its two `cacheExpandedKey` parts, then `register`, each
 /// landed by its record (`expandedKeyOf(ua)[p]`, `isRegistered`); a second preparation has nothing left to write.
 #[cfg(feature = "account")]
@@ -1362,7 +1369,12 @@ async fn e2e_register_mldsa_cached_on_anvil() {
         "true",
         "mldsa65 enabled on this registry"
     );
-    let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, Some(1 << 24))).await;
+    // ARCH-POS-0033: the reference table's rows split the expanded-key parts' regular gas from their state gas (measured on the
+    // registry's cached path, this chain's); without them the whole estimate is held as regular (`GasAboveTxCap` on anvil
+    // 1.9.0, whose estimate counts EIP-8037's state gas)
+    let mut chain_profile = registry_profile(rpc, &registry, Some(1 << 24));
+    chain_profile.gas_opt_in = vec!["reference".into()];
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let acc = sdk.account();
     let req = || Register {
         key: KeyRef::Ua {
@@ -1517,7 +1529,7 @@ async fn e2e_register_passkey_row_on_anvil() {
     let dep = deploy(rpc, &format!("local-31337-{port}-testnet"), &[]);
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![registry_profile(rpc, &registry, Some(1 << 24))],
+        chain_profiles: vec![registry_profile(rpc, &registry, Some(1 << 24))],
         store: MemoryStore::new(),
         authenticator: Some(Arc::new(Passkey::new())),
         rp_id: Some("scaas.example".into()),
@@ -1603,8 +1615,9 @@ async fn e2e_dex_cancel_order_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let row = |entry: &str, fresh: bool| GasBase {
+        per_item_also: None,
         entry: entry.into(),
         kind: "token".into(),
         fresh,
@@ -1616,7 +1629,7 @@ async fn e2e_dex_cancel_order_on_anvil() {
         per_item: None,
         regular: None,
     };
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -1653,7 +1666,7 @@ async fn e2e_dex_cancel_order_on_anvil() {
         disabled_kinds: vec![],
         family_params: None,
     };
-    let (sdk, seed) = sdk_on(profile).await;
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let key = KeyRef::Native {
         seed,
         network: "evm".into(),
@@ -1749,7 +1762,7 @@ async fn deployed() -> (Anvil, String, serde_json::Value, String, String) {
         &name,
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", &rpc]);
+    let uid = chain_uid_at(&rpc);
     (a, rpc, dep, uid, holder)
 }
 
@@ -1777,7 +1790,7 @@ async fn e2e_bls_multi_on_anvil() {
     let (_anvil, rpc, dep, uid, _) = deployed().await;
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -1812,7 +1825,7 @@ async fn e2e_bls_multi_on_anvil() {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -1957,8 +1970,8 @@ async fn e2e_bls_multi_on_anvil() {
 
 /// The largest `bls12381-multi` group (unweighted, threshold `n / 2 + 1`) whose registration fitted one transaction in every
 /// run on the local Nethermind copy, a chain capping the regular gas at 2^24 (`SCAAS_M20_BLS_FIND=1` measures it again):
-/// `register_bls_multi` counts the whole raise above the table's quote as regular gas (owner 2026-11-22, "keep it as it
-/// is"; decisions CLI-SDK-32's Change), so a larger group is refused `GasAboveTxCap` and must be split. 46 sits on the
+/// `register_bls_multi` counts the whole raise above the table's quote as regular gas (owner 2026-11-22, kept as it
+/// is; decisions CLI-SDK-0032's Change), so a larger group is refused `GasAboveTxCap` and must be split. 46 sits on the
 /// edge (refused in one run, sent in another: the node's estimate moves with the chain's state); 47 and 48 were refused.
 const BLS_MULTI_MAX_FIT: u32 = 45;
 /// The smallest group refused in every run (the twin above the edge).
@@ -2032,8 +2045,8 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         .parse()
         .unwrap();
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", &rpc]);
-    let profile = ChainProfile {
+    let uid = chain_uid_at(&rpc);
+    let chain_profile = ChainProfile {
         key: "copy".into(),
         family: Family::Evm,
         chain_id: Some(chain_id),
@@ -2062,15 +2075,15 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         disabled_kinds: vec![],
         family_params: None,
     };
-    // the app raises `max_gas` for this run: the default 2^24 holds the whole gas limit
+    // the app's total cap for this run (ARCH-POS-0033: the default is the block gas limit)
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         limits: Limits {
-            max_gas: 1 << 27,
+            max_gas: Some(1 << 27),
             ..Limits::default()
         },
         clock: None,
@@ -2205,29 +2218,32 @@ async fn e2e_pqz_debit_on_a_node() {
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
     let factory = dep["token_factory"].as_str().unwrap().to_ascii_lowercase();
     let profile_with = |cap: Option<u64>| {
-        let mut profile = registry_profile(&rpc, &registry, cap);
-        (profile.key, profile.chain_id, profile.finality) =
-            ("copy".into(), Some(chain_id), Finality::Depth(1));
-        profile.factory = Some(factory.clone());
-        profile.gas_opt_in = vec!["reference".into()];
-        profile.tokens = vec![ListedToken {
+        let mut chain_profile = registry_profile(&rpc, &registry, cap);
+        (
+            chain_profile.key,
+            chain_profile.chain_id,
+            chain_profile.finality,
+        ) = ("copy".into(), Some(chain_id), Finality::Depth(1));
+        chain_profile.factory = Some(factory.clone());
+        chain_profile.gas_opt_in = vec!["reference".into()];
+        chain_profile.tokens = vec![ListedToken {
             address: token.clone(),
             symbol: "m20PQ".into(),
             decimals: 6,
         }];
-        profile
+        chain_profile
     };
     let open = |cap: Option<u64>| {
-        let profile = profile_with(cap);
+        let chain_profile = profile_with(cap);
         async move {
             let sdk = Sdk::open(SdkConfig {
-                profiles: vec![profile],
+                chain_profiles: vec![chain_profile],
                 store: MemoryStore::new(),
                 authenticator: None,
                 rp_id: None,
                 runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
                 limits: Limits {
-                    max_gas: 1 << 27,
+                    max_gas: Some(1 << 27),
                     ..Limits::default()
                 },
                 clock: None,
@@ -2248,8 +2264,8 @@ async fn e2e_pqz_debit_on_a_node() {
             (sdk, seed)
         }
     };
-    // the registrations on the capped profile (owner ruling 2026-11-20): quoted from the gas table's rows, one transaction
-    // when it fits (whole <= 50 % of the block gas limit, regular <= the cap), else `register` then `storePqzPop`
+    // the registrations on the capped chain profile (owner ruling 2026-11-20): quoted from the gas table's rows, one transaction
+    // when it fits (whole <= 66 % of the block gas limit, regular <= the cap), else `register` then `storePqzPop`
     let (sdk, seed) = open(Some(1 << 24)).await;
     let payer = KeyRef::Native {
         seed: seed.clone(),
@@ -2680,8 +2696,9 @@ async fn e2e_hand_off_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let row = |fresh| GasBase {
+        per_item_also: None,
         entry: "mtxPay".into(),
         kind: "token".into(),
         fresh,
@@ -2693,7 +2710,7 @@ async fn e2e_hand_off_on_anvil() {
         per_item: None,
         regular: None,
     };
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -2733,8 +2750,8 @@ async fn e2e_hand_off_on_anvil() {
         disabled_kinds: vec![],
         family_params: None,
     };
-    let (sa, seed_a) = sdk_on(profile.clone()).await;
-    let (sb, seed_b) = sdk_on(profile).await;
+    let (sa, seed_a) = sdk_on(chain_profile.clone()).await;
+    let (sb, seed_b) = sdk_on(chain_profile).await;
     let key = |seed: &str, index| KeyRef::Native {
         seed: seed.into(),
         network: "evm".into(),
@@ -2826,6 +2843,7 @@ async fn e2e_hand_off_on_anvil() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         fresh: false,

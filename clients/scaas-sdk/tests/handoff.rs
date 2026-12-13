@@ -86,6 +86,7 @@ fn gas_rows() -> GasRows {
         .chain(["mtxExecuteTransfer".to_string()])
         .flat_map(|entry| {
             [true, false].map(|fresh| GasBase {
+                per_item_also: None,
                 entry: entry.clone(),
                 kind: "token".into(),
                 fresh,
@@ -114,7 +115,7 @@ fn gas_rows() -> GasRows {
 
 /// One party: an SDK over the shared fake chain with the repository seed imported, and its seed id.
 async fn party(url: &str, uid: &str, disabled: Vec<String>) -> (Arc<Sdk>, String) {
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -144,16 +145,19 @@ async fn party(url: &str, uid: &str, disabled: Vec<String>) -> (Arc<Sdk>, String
         disabled_kinds: disabled,
         family_params: None,
     };
-    let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
-        store: MemoryStore::new(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(Arc::new(|| NOW)),
-        gas_tables: vec![],
-    })
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(Arc::new(|| NOW)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[url]),
+    )
     .await
     .unwrap();
     let seed = sdk
@@ -192,7 +196,9 @@ async fn setup() -> T {
         let mut c = chain.lock().unwrap();
         c.domains
             .insert(VND.into(), ("SCaaS MetaToken".into(), salt.clone()));
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint (Sdk::open_with_checkpoints)
+        c.no_block_0 = true;
         let sel = fake_chain::keccak_hex(b"isRegistered(bytes32)")[..10].to_string();
         c.answers
             .push((REGISTRY.into(), sel, format!("0x{}1", "0".repeat(63))));
@@ -379,12 +385,12 @@ async fn import_refusals_in_order() {
     };
     // 1. the chain
     let b = with(&|b| b.chain_uid = format!("0x{}", "61".repeat(32)));
-    assert_eq!(code(import(&t, &b).await), "ProfileMismatch");
+    assert_eq!(code(import(&t, &b).await), "ChainProfileMismatch");
     let b = with(&|b| b.family = "near".into());
-    assert_eq!(code(import(&t, &b).await), "ProfileMismatch");
+    assert_eq!(code(import(&t, &b).await), "ChainProfileMismatch");
     // 2. a listed token
     let b = with(&|b| b.contract = "0x5ca00000000000000000000000000000000000a9".into());
-    assert_eq!(code(import(&t, &b).await), "ProfileMismatch");
+    assert_eq!(code(import(&t, &b).await), "ChainProfileMismatch");
     // 3. the kind: confidential, or a struct the token rows do not hold
     let b = with(&|b| b.kind = "zether".into());
     assert_eq!(code(import(&t, &b).await), "ImportKindRefused");
@@ -421,7 +427,7 @@ async fn import_refusals_in_order() {
         "Ok",
         "control: the same blob again"
     );
-    // a signer kind the importer's profile disables (owner 2026-11-22), as its own operations; a blob naming it falsely
+    // a signer kind the importer's chain profile disables (owner 2026-11-22), as its own operations; a blob naming it falsely
     let kind = scaas_ua::KINDS.iter().find(|k| k.kind == 0x0101).unwrap();
     let (d, d_seed) = party(&t.url, &t.uid, vec![kind.name.to_string()]).await;
     let mut e = expect(&t);
@@ -432,7 +438,7 @@ async fn import_refusals_in_order() {
     };
     // review A2-7 and T26 B-15: the kind is the signer's own (a native id's, else its registry record's) and the one its
     // signature's key data derives the signer from, never the blob's word: a native signature stated as an ML-DSA one is
-    // refused before the kind gate, on any profile
+    // refused before the kind gate, on any chain profile
     let b = with(&|b| b.signer_kind = 0x0101);
     assert_eq!(
         code(d.op().import_signed(b.clone(), e.clone()).await),
@@ -441,7 +447,7 @@ async fn import_refusals_in_order() {
     assert_eq!(
         code(import(&t, &b).await),
         "ImportKindRefused",
-        "a profile that disables no kind"
+        "a chain profile that disables no kind"
     );
     assert_eq!(
         code(d.op().import_signed(good.clone(), e).await),
@@ -608,10 +614,14 @@ async fn blob_bounds_and_the_cap() {
     v["extra"]["pad"] = json!("0".repeat(HANDOFF_MAX));
     assert_eq!(code(SignedOpBlob::from_json(&v.to_string())), "Argument");
     // review A2-7: the same bounds on a blob built as a struct (a binding's record, serde), not by `from_json`; checked
-    // first, so a blob of another chain that is also too large or too deep is `Argument`, not `ProfileMismatch` (its control)
+    // first, so a blob of another chain that is also too large or too deep is `Argument`, not `ChainProfileMismatch` (its control)
     let mut other = blob.clone();
     other.chain_uid = format!("0x{}", "00".repeat(32));
-    assert_eq!(code(import(&t, &other).await), "ProfileMismatch", "control");
+    assert_eq!(
+        code(import(&t, &other).await),
+        "ChainProfileMismatch",
+        "control"
+    );
     let mut big = other.clone();
     big.extra["pad"] = json!("0".repeat(HANDOFF_MAX));
     assert_eq!(code(import(&t, &big).await), "Argument");
@@ -646,6 +656,7 @@ async fn blob_bounds_and_the_cap() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         fresh: false,

@@ -32,6 +32,7 @@ import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {PqzArgs} from "../../test/pqz/helpers/PqzArgs.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
+import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
@@ -49,7 +50,7 @@ import {MockV2Factory, MockV2LiquidityPair} from "../../test/liquidity/Liquidity
 /// @notice Group `pqzkeys` (spec 2026-11-13-pqz-three-keys §15.2, step 7c): the PQZ kinds 4, 5, 12, 13 on the local chain in
 ///         the `OFFCHAIN` verify mode (no PQZ precompile on anvil: the releases on deps `[0]`, a verifier EOA signs each
 ///         `PqzVerdict`), released by this group's own factory (notice 0). Holders are ML-DSA-65 UAs (keys and signatures
-///         by script/pqz/mldsa.mjs through `vm.ffi`: run with `--ffi`), each with scoped PQZ key records (K3-3). Two runs
+///         by script/pqz/mldsa.mjs through `vm.ffi`: run with `--ffi`), each with scoped PQZ key records (K3-0003). Two runs
 ///         (`pqzkeys.sh`): `PqzKeysSetup.setup()` the factory, the holders and their records, the public layer of every
 ///         PQZ kind (`Tokens`' sweep, the 212 entries the pq groups left uncalled), the confidential layer per class
 ///         (class 2 `offchain-shared`, class 3 with and without the sealed opening) and their negatives; then, after the
@@ -64,6 +65,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
     uint64 internal constant WIN = 10_000; // validUntilBlock windows: the simulation lags the chain by the run's sends
 
     OpenFactory internal fp; // this group's factory
+    address internal cp; // this group's ComplianceRegistry (its router fp's: ComplianceRegistryRouterMismatch otherwise)
     uint256 internal vk; // the verifier EOA's key (derived from test key 1; it signs only, no funds)
     bytes32 internal vA; // its native id
     bytes32 internal bobSeed;
@@ -121,7 +123,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
     }
 
     /// The msig's `UASig`: slot `_bobSlot()` (bob, an accepted member) under `member` over `memberDigest(mu, uaMessage(msig,
-    /// purpose, digest))` (CTR-UA-37).
+    /// purpose, digest))` (CTR-UA-0037).
     function _msigSig(bytes32 purpose, bytes32 digest) internal returns (IUARegistry.UASig memory s) {
         bytes32 md = UAKinds.memberDigest(mu, UAKinds.uaMessage(UAKinds.MSIG, purpose, digest));
         s.members = new IUARegistry.MemberSig[](1);
@@ -207,7 +209,11 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         for (uint256 i; i < body.length; ++i) {
             body[i] = st[640 + i];
         }
-        return _digest(t, keccak256(abi.encodePacked(PqzCore.AUTH_TYPEHASH, uint256(op), head, keccak256(body))));
+        // gas-8037 T3 (dec1576c0, 2026-11-30): PqzAuth's last field `proofHash`, keccak256 of the calldata proof (every debit
+        // here sends VPROOF)
+        return _digest(
+            t, keccak256(abi.encodePacked(PqzCore.AUTH_TYPEHASH, uint256(op), head, keccak256(body), keccak256(VPROOF)))
+        );
     }
 
     function _auth(address t, bytes32 from, uint8 op, bytes memory st) internal returns (IUARegistry.UASig memory) {
@@ -400,7 +406,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         internal
         returns (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s)
     {
-        address gr = _dep("governance_router");
+        address gr = fp.govRouter();
         (e.from, e.nonce, e.validUntil) = (_pad(a1), GovernanceRouter(gr).mtxNonce(_pad(a1), 0), vu);
         s = _sig(k1, _named(gr, _typ(op), bytes.concat(abi.encode(target), words), e));
     }
@@ -429,7 +435,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
     }
 
     function _routerOps(address t, bytes32 uid) internal {
-        GovernanceRouter gr = GovernanceRouter(_dep("governance_router"));
+        GovernanceRouter gr = GovernanceRouter(fp.govRouter());
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) =
             _routerAuth("UAPqzSetVerifier", t, abi.encode(_pad(a3), uid));
         vm.broadcast(k2);
@@ -448,7 +454,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         gr.mtxPqzRevokeVerifier(e, t, uid, s);
     }
 
-    // ------------------------------------------------------------------ the signed rollover (CTR-PQZ-41)
+    // ------------------------------------------------------------------ the signed rollover (CTR-PQZ-0041)
 
     bytes32 internal constant ROLL_TH = keccak256(
         "PqzRollOver(bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid)"
@@ -520,8 +526,25 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
 
     /// A PQZ kind: `OFFCHAIN`, class 3 without the opening (the verifier `vA`, transferable).
     function _conf(bool own, bool open) internal view returns (IFactoryToken.ConfidentialConfig memory) {
-        return
-            IFactoryToken.ConfidentialConfig("", 10_000, uint256(1) << 40, 0, 0, 0, 0, 1, vA, false, 0, 0, 3, own, open);
+        return IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 10_000,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 1,
+            pqzVerifierUA: vA,
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 3,
+            pqzOwnKey: own,
+            pqzOpening: open,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
     }
 
     function _base(uint8 kind, string memory sym) internal view override returns (IFactoryToken.TokenConfig memory c) {
@@ -535,6 +558,7 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
         returns (address x)
     {
         if (!_pqzKind(kind)) return super._create(kind, c, what);
+        if (c.reg.complianceRegistry == compliance) c.reg.complianceRegistry = cp; // fp's tokens: fp's router's registry
         vm.broadcast(k1);
         x = fp.createToken(IOpenFactory.TokenKind(kind), 1, abi.encode(c), _salt(what));
         _book(x, _label(kind));
@@ -548,6 +572,7 @@ contract PqzKeysSetup is PqzKeysKit {
         _deps();
         string memory j = vm.readFile(_state()); // PqzKeysPublic's run: its factory and leg
         (fp, leg) = (OpenFactory(vm.parseJsonAddress(j, ".fp")), MockERC20(vm.parseJsonAddress(j, ".leg")));
+        cp = vm.parseJsonAddress(j, ".cp");
         _fixtures();
         _registerMl();
         (bobSeed, bob) = _holder("bob");
@@ -587,7 +612,7 @@ contract PqzKeysSetup is PqzKeysKit {
     }
 
     /// A PQ-eligible msig (two ML-DSA-65 members, bob and carol, ids ascending, threshold 1, no classical weight): its PoP
-    /// bob's member signature over the registration digest (CTR-UA-37), then bob's membership accepted (the slot it signs with).
+    /// bob's member signature over the registration digest (CTR-UA-0037), then bob's membership accepted (the slot it signs with).
     function _msig() internal {
         (bytes32 m0, bytes32 m1) = uint256(bob) < uint256(carol) ? (bob, carol) : (carol, bob);
         IUARegistry.MsigStructure memory st;
@@ -618,9 +643,19 @@ contract PqzKeysSetup is PqzKeysKit {
         fp = new OpenFactory(_pad(a1));
         _book(address(fp), "OpenFactory");
         bytes32 uid = vm.parseJsonBytes32(dj, ".chain_uid");
-        address gr = _dep("governance_router");
-        vm.broadcast(k1);
+        // G-3 (CTR-GOV-0033, 2026-11-25): configureChain refuses a router whose factory() is another factory
+        // (RouterFactoryMismatch), so fp takes a GovernanceRouter of its own, naming it, on the deploy router's registry and
+        // Hedera flag; a regulated token takes only a ComplianceRegistry whose router is its own
+        // (ComplianceRegistryRouterMismatch), so fp's kinds 12 and 13 take one of fp's router (same runtime code, F-11)
+        GovernanceRouter g0 = GovernanceRouter(_dep("governance_router"));
+        (address r0, address ska, bool h0) = (g0.registry(), _dep("smart_key_account_implementation"), g0.IS_HEDERA());
+        vm.startBroadcast(k1);
+        address gr = address(new GovernanceRouter(uid, r0, ska, h0, address(fp)));
+        cp = address(new ComplianceRegistry(_pad(a1), gr, uid));
         fp.configureChain(uid, 0, gr, gr.codehash, 0, bytes32(0));
+        vm.stopBroadcast();
+        _book(gr, "GovernanceRouter");
+        _book(cp, "ComplianceRegistry");
         IFactoryToken.Env memory e = f.tokenEnvOf(IOpenFactory.TokenKind.WRAPPED, 1);
         uint8[4] memory ks = [uint8(4), 5, 12, 13];
         for (uint256 i; i < 4; ++i) {
@@ -807,7 +842,7 @@ contract PqzKeysSetup is PqzKeysKit {
     function _c2(bytes memory init, string memory what) internal returns (address a) {
         bytes32 sl = _salt(what);
         a = vm.computeCreate2Address(sl, keccak256(init), CREATE2_FACTORY);
-        // reset 5: the SCaaS testnet's release gas rule (NET-EVM-06: code x 1,530 + 2^24, the init code bounding the
+        // reset 5: the SCaaS testnet's release gas rule (NET-EVM-0006: code x 1,530 + 2^24, the init code bounding the
         // runtime) within the block; a fixed 30 M fell short of SCaaSDexLiquidityModule's code-deposit state gas (EIP-8037:
         // 29.85 M at the deploy), which forge's EVM and anvil do not price
         uint256 gl = init.length * 1_530 + (1 << 24);
@@ -824,9 +859,25 @@ contract PqzKeysSetup is PqzKeysKit {
         (c.name, c.symbol, c.decimals, c.admin) = ("Onchain PQZ K", string.concat("oPK", vm.toString(n)), 6, _pad(a1));
         c.features = 1 << GovernanceBits.PAYABLE;
         if (n == 2 || n == 3 || n == 10 || n == 11) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 1,
+                maxShielded: 1 << 40,
+                confidentialFee: 0,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 0,
+                pqzVerifierUA: bytes32(0),
+                pqzVerifierFixed: false,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: false,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
         if (_pqzKind(n)) c.conf = _conf(true, false);
         if (n % 2 == 1) {
@@ -973,7 +1024,7 @@ contract PqzKeysSetup is PqzKeysKit {
         }
     }
 
-    /// K3-3: `ua`'s scoped record of `scope` at version `v` (fresh key bytes; `kem`: the opening KEM key), signed by its
+    /// K3-0003: `ua`'s scoped record of `scope` at version `v` (fresh key bytes; `kem`: the opening KEM key), signed by its
     /// ML-DSA key, then its proof bytes stored (unchecked: no 0x0142 verifier on anvil).
     function _scoped(bytes32 ua, address scope, uint64 v, bool kem) internal {
         (bytes memory key, IUARegistry.KemKey memory k, bytes memory pop) = _record(ua, scope, v, kem);
@@ -1127,7 +1178,7 @@ contract PqzKeysSetup is PqzKeysKit {
         vm.stopBroadcast();
     }
 
-    // ------------------------------------------------------------------ AUDITOR (set-auditor: CTR-GOV-31, CTR-PQZ-43)
+    // ------------------------------------------------------------------ AUDITOR (set-auditor: CTR-GOV-0031, CTR-PQZ-0043)
 
     /// Bit 32 on a kind-4 token of class 2 with the opening (the scope-0 records of `_confidential`; anvil's registry has no
     /// 0x0142 verifier, so no proven check, spec §5.2), OPTIONAL auditor carol, admin test key 1's native id, grantDelay 0 and
@@ -1191,7 +1242,7 @@ contract PqzKeysSetup is PqzKeysKit {
     /// `holder` (bob, or the msig with bob's member signature) names `next` at `epoch` through the router, with `next`'s consent
     /// (its ML-DSA signature under `PURPOSE_AUDITOR_CONSENT` over the token's `AuditorConsent` digest); test key 2 relays.
     function _setAuditorUA(address t, bytes32 holder, bytes32 next, uint32 epoch, bytes32 uid) internal {
-        GovernanceRouter gr = GovernanceRouter(_dep("governance_router"));
+        GovernanceRouter gr = GovernanceRouter(fp.govRouter());
         bytes32 cd = _digest(
             t,
             keccak256(
@@ -1214,7 +1265,7 @@ contract PqzKeysSetup is PqzKeysKit {
         gr.mtxSetAuditorUA(e, t, next, epoch, consent, uid, s);
     }
 
-    /// Round 3zb (CTR-GOV-29, O1): a Normal PQZ token of `kind` with bit 30 (`BURNABLE` off), the seat test key 1's native
+    /// Round 3zb (CTR-GOV-0029, O1): a Normal PQZ token of `kind` with bit 30 (`BURNABLE` off), the seat test key 1's native
     /// id, class 2 with the opening (bob's scope-0 record from `_confidential`). bob (no role) is shielded 50 and unshields 5
     /// to test key 3, sent by test key 2 (no role either): not gated, `totalSupply()` unchanged; the seat's `burn(10)` lowers
     /// it by 10; test key 2's `burn` (a balance, no role) is the negative `MissingRole(30, id)`.
@@ -1622,6 +1673,7 @@ contract PqzKeysPublic is PqzKeysSetup {
         }
         _factoryNegatives();
         vm.serializeAddress("pk0", "fp", address(fp));
+        vm.serializeAddress("pk0", "cp", cp);
         vm.writeJson(vm.serializeAddress("pk0", "leg", address(leg)), _state());
         _writeBook();
     }
@@ -1638,6 +1690,7 @@ contract PqzKeysRoll is PqzKeysKit {
         _vInit();
         registry = _dep("ua_registry");
         string memory j = vm.readFile(_state());
+        fp = OpenFactory(vm.parseJsonAddress(j, ".fp")); // the router ops: fp's router
         (c2, c3o, c3) = (vm.parseJsonAddress(j, ".c2"), vm.parseJsonAddress(j, ".c3o"), vm.parseJsonAddress(j, ".c3"));
         (t5, t12, t13) = (vm.parseJsonAddress(j, ".t5"), vm.parseJsonAddress(j, ".t12"), vm.parseJsonAddress(j, ".t13"));
         (uaM, mlSeed) = (vm.parseJsonBytes32(j, ".uaM"), vm.parseJsonBytes32(j, ".mlSeed"));

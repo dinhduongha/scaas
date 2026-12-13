@@ -26,7 +26,7 @@ async fn open_with(store: Arc<dyn SecureStore>) -> Arc<Sdk> {
 
 async fn open_limits(store: Arc<dyn SecureStore>, limits: Limits) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store,
         authenticator: None,
         rp_id: None,
@@ -487,6 +487,33 @@ async fn hidden_set_writes_and_emits_nothing() {
     );
 }
 
+/// `lock_all` locks a hidden set opened on a seed that is itself locked (its seed is in no open main set): the hidden set is
+/// taken out of the session (`HiddenOpsAbandoned` once, a later `lock` of its seed finds nothing), and the answer is `lock`'s.
+#[tokio::test]
+async fn lock_all_locks_hidden_sets_of_a_locked_seed() {
+    let (s, _) = sdk().await;
+    let id = import(&s, "Main", REPO).await.unwrap();
+    s.vault().lock(id.clone()).await;
+    assert!(!s.vault().seed(id.clone()).await.unwrap().unlocked);
+    s.vault()
+        .open_hidden(id.clone(), Unlock::Passphrase(sec(PASS)), sec("h"))
+        .await
+        .unwrap();
+    let ev = s.subscribe();
+    assert_eq!(
+        s.vault().lock_all().await,
+        Vec::<String>::new(),
+        "lock's answer"
+    );
+    assert_eq!(
+        ev.next(1000).await,
+        Some(Event::HiddenOpsAbandoned { count: 0 }),
+        "the hidden set is locked"
+    );
+    assert_eq!(s.vault().lock(id).await, Vec::<String>::new());
+    assert_eq!(ev.next(200).await, None, "nothing left to lock");
+}
+
 #[tokio::test]
 async fn hidden_set_wrong_passphrase_is_another_set() {
     let (s, _) = sdk().await;
@@ -585,6 +612,7 @@ fn key_req(seed: &str, network: &str, secret: &[u8], pass: &str) -> ImportKey {
         network: network.into(),
         secret: Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(secret.to_vec())).unwrap()),
         vault_passphrase: sec(pass),
+        key_passphrase: None,
     }
 }
 
@@ -905,7 +933,7 @@ async fn memory_protection_is_readable() {
     assert_eq!(code(s.vault().memory_protection(id)), "WalletLocked");
 }
 
-/// Review T26 A-1, A-2 (spec §6.2, CLI-SDK-03): an entry changed behind the SDK while its seed is unlocked is never trusted
+/// Review T26 A-1, A-2 (spec §6.2, CLI-SDK-0003): an entry changed behind the SDK while its seed is unlocked is never trusted
 /// and never signed again. Its rows and its info read `verified: false` (with `KeystoreMismatch`); a write of the entry is
 /// `KeystoreMismatch` and locks the seed, and since nothing re-signed the tampered entry the next unlock still refuses it.
 /// The twin: the untouched entry reads verified and takes the write.

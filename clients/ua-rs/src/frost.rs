@@ -5,7 +5,7 @@
 //! (labels `rho`, `nonce`, `msg`, `com`, `dkg`; `H4`/`H5` output that scalar's 32 bytes), `H2` = the scaas Schnorr
 //! challenge, so a signature verifies as `schnorr-bn254`. No `HID` (identifiers are the scalars 1..n). Plus
 //! `dkg` / `Dkg::sign`: every participant simulated in one process with the caller's RNG, for groups.json: test-only
-//! (feature `vectors`, CLI-UAL-02). The bn254 group's element is [`Bn254Element`], whose `* Scalar` is `scaas_ct::secret_mul`
+//! (feature `vectors`, CLI-UAL-0002). The bn254 group's element is [`Bn254Element`], whose `* Scalar` is `scaas_ct::secret_mul`
 //! (spec §12). Feature `signers`. UNAUDITED.
 #![cfg_attr(
     not(feature = "vectors"),
@@ -201,7 +201,7 @@ impl<C: Ciphersuite> Dkg<C> {
     }
 }
 
-/// Test-only (feature `vectors`, never in a release build; CLI-UAL-02): the all-participant DKG and signer of groups.json.
+/// Test-only (feature `vectors`, never in a release build; CLI-UAL-0002): the all-participant DKG and signer of groups.json.
 #[cfg(feature = "vectors")]
 mod fixture {
     use super::*;

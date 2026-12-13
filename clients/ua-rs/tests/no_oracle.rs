@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T15i (ARCH-POS-13 "never a decryption oracle"; spec no-decryption-oracle §1, §4.12, §5): the oracle harness.
+//! ua-rs-sign T15i (ARCH-POS-0013 "never a decryption oracle"; spec no-decryption-oracle §1, §4.12, §5): the oracle harness.
 //! PQZ encryption is IND-CPA, not CCA: a query with `u` the unit polynomial at polynomial `j` and `v_i = ⌈Δ/2⌉ + off` decrypts
 //! at window `w` to `M_i = [s_j[16w + i] ≤ off]`, so 8·K queries (off 0 and −1, four windows, K polynomials) recover `s`
 //! exactly (research `pqz-threshold-decrypt-prove` §12.1, N3b; the Python reference `pqz_threshold_c1.py` on `ua-mtx-merge`).
@@ -765,12 +765,14 @@ fn proof_path_negatives() {
 fn unpack_lanes(stored: &[u8]) -> Vec<u64> {
     scaas_ua::facade::pqz_pack::unpack(stored)
         .unwrap()
-        .chunks_exact(8)
-        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| u64::from_be_bytes(*c))
         .collect()
 }
 
-/// T21 O5 (b) (ARCH-POS-13 on the three-key handle, spec §14.18): the 2·K crafted queries, laid out wherever a ciphertext enters
+/// T21 O5 (b) (ARCH-POS-0013 on the three-key handle, spec §14.18): the 2·K crafted queries, laid out wherever a ciphertext enters
 /// `pqz3k::PqzKeyHandle` (a class-2 handle of the holder's wallet): as the debit's own part with a tag that is not the holder's,
 /// as an unaccepted window entry, and as a credit through `check` (an opening op 1 blob holding the query as `u ‖ v_t` at the op 1
 /// offsets, a junk opening). Each is refused (`OwnTag`, `Window`) or a skip, and the PQZ seed is never used. A release build has
@@ -877,7 +879,8 @@ fn three_key_handle_refuses_the_crafted_query() {
     {
         use scaas_ua::wallet::{hkdf_sha256, hmac_sha256};
         let seed32 = h.with_secret_keygen(|s| *s).unwrap();
-        let tag = |pu: &[u8], pvf: &[u8], ctr: u32| {
+        // the counter as the 32-byte statement word (owner 2026-12-02)
+        let tag = |pu: &[u8], pvf: &[u8], ctr: u64| {
             let k = hkdf_sha256(&seed32, &[], b"PQZ/owntag/v1", 32).unwrap();
             hmac_sha256(
                 &k,
@@ -885,7 +888,7 @@ fn three_key_handle_refuses_the_crafted_query() {
                     &cu[..],
                     &token,
                     &A,
-                    &ctr.to_be_bytes(),
+                    &[[0u8; 24].as_slice(), &ctr.to_be_bytes()].concat(),
                     &scaas_ua::keccak256(&[pu, pvf].concat()),
                 ]
                 .concat(),

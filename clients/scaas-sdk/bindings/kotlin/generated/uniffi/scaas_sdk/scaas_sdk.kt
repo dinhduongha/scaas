@@ -650,6 +650,15 @@ internal interface UniffiCallbackInterfaceForeignStoreMethod3 : com.sun.jna.Call
 internal interface UniffiCallbackInterfaceForeignStoreMethod4 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`token`: Long,`uniffiFutureCallback`: UniffiForeignFutureCompleteVoid,`uniffiCallbackData`: Long,`uniffiOutDroppedCallback`: UniffiForeignFutureDroppedCallbackStruct,)
 }
+internal interface UniffiCallbackInterfaceProfileKeychainMethod0 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceProfileKeychainMethod1 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceProfileKeychainMethod2 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
 @Structure.FieldOrder("uniffiFree", "uniffiClone", "createPasskey", "getAssertion", "platformSecret", "p256Generate", "p256Sign")
 internal open class UniffiVTableCallbackInterfaceForeignAuthenticator(
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
@@ -712,6 +721,31 @@ internal open class UniffiVTableCallbackInterfaceForeignStore(
     }
 
 }
+@Structure.FieldOrder("uniffiFree", "uniffiClone", "get", "put", "remove")
+internal open class UniffiVTableCallbackInterfaceProfileKeychain(
+    @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+    @JvmField internal var `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+    @JvmField internal var `get`: UniffiCallbackInterfaceProfileKeychainMethod0? = null,
+    @JvmField internal var `put`: UniffiCallbackInterfaceProfileKeychainMethod1? = null,
+    @JvmField internal var `remove`: UniffiCallbackInterfaceProfileKeychainMethod2? = null,
+) : Structure() {
+    class UniffiByValue(
+        `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+        `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+        `get`: UniffiCallbackInterfaceProfileKeychainMethod0? = null,
+        `put`: UniffiCallbackInterfaceProfileKeychainMethod1? = null,
+        `remove`: UniffiCallbackInterfaceProfileKeychainMethod2? = null,
+    ): UniffiVTableCallbackInterfaceProfileKeychain(`uniffiFree`,`uniffiClone`,`get`,`put`,`remove`,), Structure.ByValue
+
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceProfileKeychain) {
+        `uniffiFree` = other.`uniffiFree`
+        `uniffiClone` = other.`uniffiClone`
+        `get` = other.`get`
+        `put` = other.`put`
+        `remove` = other.`remove`
+    }
+
+}
 
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
@@ -736,569 +770,659 @@ internal object IntegrityCheckingUniffiLib {
         uniffiCheckApiChecksums(this)
     }
     external fun uniffi_scaas_sdk_checksum_func_accounts_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_api_version(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_features(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_gas_rows_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_gas_table_parse(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_is_uuid4(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_label_ok(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_limits_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_msig_structure(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_msig_structure_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_new_label_ok(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_op_state_is_terminal(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_open(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_register_attrs_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_registration_blob_from_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_registration_blob_to_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_rev_of(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_secret_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_secret_len(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_secret_new(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_signed_op_blob_from_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_signed_op_blob_to_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_smart_account_address(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_store_policy_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_subject_key_args_secp256k1(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_ua_line_key_target(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_ua_line_pqz_target(
-): Short
+): Int
+external fun uniffi_scaas_sdk_checksum_func_user_profiles_new(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_calldata(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_chain(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_entry(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_payer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_registration_gas(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_review(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_accounts(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_add_native(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_add_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_add_watch(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_create_passkey_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_create_se_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_marks(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_msig_state(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_next_account(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_initiate_recovery(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_kem_repair(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_msig_register(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_register(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_add_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_nonce(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_recovery(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_deploy(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_execute(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_remove_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_rotate_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_set_guardian(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_submit_registration(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_update_msig(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_quote_registry_write(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_register_target(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_registration_blob(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_registration_of(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_restore(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_signs(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_submit_registry_write(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_ua_line(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_accept_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_dex_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_token_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_grant(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce_for(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_dex(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_instance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_token(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_dex(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_token(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_wrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_execute_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_force_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_freeze(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_grant_role(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint_to_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_operator_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pause(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_cancel_verifier(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_revoke_verifier(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_set_verifier(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_propose_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_class_env(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_dex_env(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_token_env(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_record_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_role(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_role(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_allowed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_chain_entries(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_class_kind_enabled(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_denied(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_exchange_target(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_fee_split(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_grant(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_listed_only(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_market(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_supply(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_wrap_supply(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_recipient(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_verifier_fee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_limits(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_member(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_transfer_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_unfreeze(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_unpause(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_create3_address(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_governance_delay(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_balance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield_unwrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_wrap_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_roll_over(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_set_mode(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_batch(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_signed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_set_roll_over_mode(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_unwrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_wrap_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_request_verdict(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_balance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_cancel_all(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_depth(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_markets(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_orders(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_place(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_wrap_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_liquidity_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_trade_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_wrap_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_sign_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_ticker(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_trades(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_create_passkey(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_get_assertion(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_platform_secret(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_generate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_sign(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_get(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_put_if(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_delete(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_lock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_part(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(
-): Short
+): Int
+external fun uniffi_scaas_sdk_checksum_method_op_drop_unsent(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_op_follow_imported(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_hand_off(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_import_signed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_member_sign(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote_with_gas(
-): Short
+): Int
+external fun uniffi_scaas_sdk_checksum_method_op_refusal(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_register_bls_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_resend(
-): Short
+): Int
+external fun uniffi_scaas_sdk_checksum_method_op_resend_imported(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_resume(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_state(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_submit(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_submit_bls_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_account(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_confidential(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_dex(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_limits(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_op(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_state_rev(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_subscribe(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_vault(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_wallet(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_watch(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_subscription_next(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_accept_rollback(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_change_passphrase(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_confirm_backup(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_derive_child(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_derive_from_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_derive_from_signature(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_disable_prf_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_enable_passkey_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_enable_platform_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_generate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_import_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_import_words(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_key_derivation_typed_data(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_keystore_rollback(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_lock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_lock_all(
-): Short
+): Int
+external fun uniffi_scaas_sdk_checksum_method_vault_lock_key(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_vault_lock_key_separately(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_memory_protection(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_open_hidden(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_remove(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_rename(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_seed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_seeds(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_signature_from_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_unlock(
-): Short
+): Int
+external fun uniffi_scaas_sdk_checksum_method_vault_unlock_key(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_word_in_list(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_balances(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_history(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_native_address(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_burn(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_cancel_nonce(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_delegate_revoke(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_execute(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_native_send(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_pay(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_under_mandate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_with_tax(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_payee_fee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_relay_fee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_revoke_mandate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_set_mandate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_set_payee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_leg(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_to_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_submit_native_send(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_tokens(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_chain(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_review(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_signer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_chain(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_entry(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_expires_at(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_opaque(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_review(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_signer(
-): Short
+): Int
+external fun uniffi_scaas_sdk_checksum_method_profilekeychain_get(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_profilekeychain_put(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_profilekeychain_remove(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_delete(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_delete_preview(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_export(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_hide(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_lock(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_rename(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_sdk(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_set_settings(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_settings(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_show(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_create(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_events(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_import(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_import_preview(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_list(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_open(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_accounts(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_hidden(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_name(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_seeds(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_settings(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_challenge(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_reveal(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_verify(
-): Short
+): Int
 external fun ffi_scaas_sdk_uniffi_contract_version(
 ): Int
 
@@ -1317,6 +1441,7 @@ internal object UniffiLib {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "scaas_sdk"))
         uniffiCallbackInterfaceForeignAuthenticator.register(this)
         uniffiCallbackInterfaceForeignStore.register(this)
+        uniffiCallbackInterfaceProfileKeychain.register(this)
         
     }
     external fun uniffi_scaas_sdk_fn_clone_registrywrite(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1687,6 +1812,10 @@ external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part(`ptr`: Long,`membe
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(`ptr`: Long,`keyData`: RustBuffer.ByValue,`part`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_scaas_sdk_fn_method_op_drop_unsent(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_op_follow_imported(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_op_hand_off(`ptr`: Long,`prepared`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_import_signed(`ptr`: Long,`blob`: RustBuffer.ByValue,`expect`: RustBuffer.ByValue,
@@ -1699,9 +1828,13 @@ external fun uniffi_scaas_sdk_fn_method_op_quote_register_bls_multi(`ptr`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_quote_with_gas(`ptr`: Long,`prepared`: Long,`path`: RustBuffer.ByValue,`gas`: Long,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_op_refusal(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_op_register_bls_multi(`ptr`: Long,`chain`: RustBuffer.ByValue,`keyData`: RustBuffer.ByValue,`parts`: RustBuffer.ByValue,`quote`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_resend(`ptr`: Long,`op`: RustBuffer.ByValue,`quote`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_op_resend_imported(`ptr`: Long,`op`: RustBuffer.ByValue,`quote`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_resume(`ptr`: Long,
 ): Long
@@ -1783,6 +1916,10 @@ external fun uniffi_scaas_sdk_fn_method_vault_lock(`ptr`: Long,`seed`: RustBuffe
 ): Long
 external fun uniffi_scaas_sdk_fn_method_vault_lock_all(`ptr`: Long,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_vault_lock_key(`ptr`: Long,`seed`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_vault_lock_key_separately(`ptr`: Long,`seed`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,`keyPassphrase`: Long,
+): Long
 external fun uniffi_scaas_sdk_fn_method_vault_memory_protection(`ptr`: Long,`seed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_vault_open_hidden(`ptr`: Long,`seed`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,`bip39Passphrase`: Long,
@@ -1798,6 +1935,8 @@ external fun uniffi_scaas_sdk_fn_method_vault_seeds(`ptr`: Long,
 external fun uniffi_scaas_sdk_fn_method_vault_signature_from_compact(`ptr`: Long,`sig`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
 external fun uniffi_scaas_sdk_fn_method_vault_unlock(`ptr`: Long,`seed`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_vault_unlock_key(`ptr`: Long,`seed`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_vault_word_in_list(`ptr`: Long,`word`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -1887,6 +2026,98 @@ external fun uniffi_scaas_sdk_fn_method_prepared_review(`ptr`: Long,uniffi_out_e
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_prepared_signer(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_clone_profilekeychain(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_profilekeychain(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(`vtable`: UniffiVTableCallbackInterfaceProfileKeychain,
+): Unit
+external fun uniffi_scaas_sdk_fn_method_profilekeychain_get(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_profilekeychain_put(`ptr`: Long,`name`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_profilekeychain_remove(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_clone_userprofile(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_userprofile(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(`ptr`: Long,`part`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(`ptr`: Long,`old`: Long,`new`: Long,`kdf`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_delete(`ptr`: Long,`confirm`: RustBuffer.ByValue,`unbacked`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_delete_preview(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(`ptr`: Long,`passphrase`: Long,`policy`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_export(`ptr`: Long,`confirm`: RustBuffer.ByValue,`profilePassphrase`: Long,`exportPassphrase`: Long,`kdf`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_hide(`ptr`: Long,`passphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_lock(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_rename(`ptr`: Long,`name`: Long,`passphrase`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_sdk(`ptr`: Long,`config`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(`ptr`: Long,`passphrase`: Long,`kdf`: RustBuffer.ByValue,`keepSettings`: RustBuffer.ByValue,`migrated`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_set_settings(`ptr`: Long,`settings`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_settings(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_show(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_clone_userprofiles(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_userprofiles(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_userprofiles_create(`ptr`: Long,`name`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(`ptr`: Long,`name`: Long,`passphrase`: Long,`kdf`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(`ptr`: Long,`id`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,`unreadable`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_events(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(`ptr`: Long,`name`: Long,`passphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_import(`ptr`: Long,`review`: Long,`choices`: RustBuffer.ByValue,`profilePassphrase`: Long,`name`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_import_preview(`ptr`: Long,`source`: RustBuffer.ByValue,`exportPassphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_list(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_open(`ptr`: Long,`id`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(`ptr`: Long,`name`: Long,`passphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(`ptr`: Long,`name`: Long,`passphrase`: Long,`choice`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(`ptr`: Long,`confirm`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(`ptr`: Long,`confirm`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_clone_importreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_importreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_importreview_accounts(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun uniffi_scaas_sdk_fn_method_importreview_hidden(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+external fun uniffi_scaas_sdk_fn_method_importreview_name(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_importreview_seeds(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun uniffi_scaas_sdk_fn_method_importreview_settings(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_clone_seedbackup(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
 external fun uniffi_scaas_sdk_fn_free_seedbackup(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1951,6 +2182,8 @@ external fun uniffi_scaas_sdk_fn_func_ua_line_key_target(`line`: RustBuffer.ByVa
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_func_ua_line_pqz_target(`line`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_func_user_profiles_new(`config`: RustBuffer.ByValue,`keychain`: RustBuffer.ByValue,`authenticator`: RustBuffer.ByValue,
+): Long
 external fun ffi_scaas_sdk_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun ffi_scaas_sdk_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1966,7 +2199,7 @@ external fun ffi_scaas_sdk_rust_future_cancel_u8(`handle`: Long,
 external fun ffi_scaas_sdk_rust_future_free_u8(`handle`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-): Byte
+): Int
 external fun ffi_scaas_sdk_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_cancel_i8(`handle`: Long,
@@ -1982,7 +2215,7 @@ external fun ffi_scaas_sdk_rust_future_cancel_u16(`handle`: Long,
 external fun ffi_scaas_sdk_rust_future_free_u16(`handle`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-): Short
+): Int
 external fun ffi_scaas_sdk_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_cancel_i16(`handle`: Long,
@@ -2070,850 +2303,985 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if (lib.uniffi_scaas_sdk_checksum_func_accounts_json() != 19917.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_accounts_json() != 19917) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_api_version() != 34391.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_api_version() != 34391) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_features() != 2727.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_features() != 2727) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_gas_rows_default() != 10931.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_gas_rows_default() != 10931) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_gas_table_parse() != 32837.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_gas_table_parse() != 32837) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_is_uuid4() != 36740.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_is_uuid4() != 36740) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_label_ok() != 33971.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_label_ok() != 33971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_limits_default() != 40089.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_limits_default() != 40089) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure() != 10986.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure() != 10986) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure_ua() != 56327.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure_ua() != 56327) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_new_label_ok() != 42888.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_new_label_ok() != 42888) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_op_state_is_terminal() != 39308.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_op_state_is_terminal() != 39308) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_open() != 20993.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_open() != 20993) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_register_attrs_default() != 65161.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_register_attrs_default() != 65161) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_from_json() != 22501.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_from_json() != 22501) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_to_json() != 5195.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_to_json() != 5195) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_rev_of() != 58940.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_rev_of() != 58940) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_secret_id() != 27399.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_secret_id() != 27399) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_secret_len() != 20677.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_secret_len() != 20677) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_secret_new() != 26347.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_secret_new() != 26347) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_from_json() != 43577.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_from_json() != 43577) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_to_json() != 49602.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_to_json() != 49602) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_smart_account_address() != 22486.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_smart_account_address() != 22486) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_store_policy_default() != 49095.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_store_policy_default() != 49095) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_subject_key_args_secp256k1() != 20622.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_subject_key_args_secp256k1() != 20622) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_key_target() != 60856.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_key_target() != 60856) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_user_profiles_new() != 51703) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_chain() != 41334.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_entry() != 40467.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_chain() != 41334) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_id() != 10055.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_entry() != 40467) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_payer() != 40740.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_id() != 10055) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_registration_gas() != 6697.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_payer() != 40740) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_review() != 57538.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_registration_gas() != 6697) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_ua() != 49442.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_review() != 57538) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_accounts() != 44679.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_ua() != 49442) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_add_native() != 12150.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_accounts() != 44679) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_add_ua() != 52581.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_add_native() != 12150) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_add_watch() != 34206.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_add_ua() != 52581) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_create_passkey_key() != 59069.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_add_watch() != 34206) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_create_se_key() != 56282.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_create_passkey_key() != 59069) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_marks() != 5356.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_create_se_key() != 56282) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_msig_state() != 50219.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_marks() != 5356) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_next_account() != 28699.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_msig_state() != 50219) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates() != 49782.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_next_account() != 28699) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership() != 50844.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates() != 49782) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery() != 42468.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership() != 50844) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_initiate_recovery() != 13971.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery() != 42468) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_kem_repair() != 27628.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_initiate_recovery() != 13971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_msig_register() != 28431.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_kem_repair() != 27628) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_register() != 55685.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_msig_register() != 28431) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key() != 57031.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_register() != 55685) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_add_key() != 63709.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key() != 57031) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_nonce() != 45340.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_add_key() != 63709) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_recovery() != 60438.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_nonce() != 45340) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_deploy() != 49247.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_recovery() != 60438) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_execute() != 30602.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_deploy() != 49247) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_remove_key() != 21776.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_execute() != 30602) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_rotate_key() != 39777.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_remove_key() != 21776) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_set_guardian() != 63662.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_rotate_key() != 39777) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_submit_registration() != 8777.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_set_guardian() != 63662) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_update_msig() != 56707.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_submit_registration() != 8777) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 20576.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_update_msig() != 56707) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_register_target() != 38916.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 20576) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_blob() != 44041.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_register_target() != 38916) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_of() != 3989.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_blob() != 44041) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_restore() != 54884.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_of() != 3989) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_signs() != 33018.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_restore() != 54884) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_submit_registry_write() != 40795.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_signs() != 33018) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_ua_line() != 3220.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_submit_registry_write() != 40795) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_accept_admin() != 54249.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_ua_line() != 3220) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_dex_release() != 10230.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_accept_admin() != 54249) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_release() != 39167.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_dex_release() != 10230) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_token_release() != 8898.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_release() != 39167) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_grant() != 48751.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_token_release() != 8898) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce() != 48105.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_grant() != 48751) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce_for() != 20110.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce() != 48105) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_rate() != 38309.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce_for() != 20110) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_dex() != 41403.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_rate() != 38309) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_instance() != 46504.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_dex() != 41403) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_token() != 5350.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_instance() != 46504) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_dex() != 1043.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_token() != 5350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_release() != 22212.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_dex() != 1043) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_token() != 18802.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_release() != 22212) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature() != 61764.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_token() != 18802) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_wrap() != 10593.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature() != 61764) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature() != 57431.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_wrap() != 10593) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_execute_rate() != 9664.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature() != 57431) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_force_transfer() != 40247.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_execute_rate() != 9664) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_freeze() != 58766.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_force_transfer() != 40247) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_grant_role() != 2079.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_freeze() != 58766) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint() != 51979.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_grant_role() != 2079) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint_to_ua() != 62178.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint() != 51979) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_operator_transfer() != 16398.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint_to_ua() != 62178) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pause() != 2042.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_operator_transfer() != 16398) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_cancel_verifier() != 62967.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pause() != 2042) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_revoke_verifier() != 58285.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_cancel_verifier() != 62967) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_set_verifier() != 51198.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_revoke_verifier() != 58285) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_propose_rate() != 41845.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_set_verifier() != 51198) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_class_env() != 38595.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_propose_rate() != 41845) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_dex_env() != 17034.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_class_env() != 38595) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_token_env() != 12922.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_dex_env() != 17034) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_record_order() != 51417.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_token_env() != 12922) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_admin() != 31034.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_record_order() != 51417) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_role() != 28231.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_admin() != 31034) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval() != 10694.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_role() != 28231) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_order() != 53962.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval() != 10694) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_role() != 33162.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_order() != 53962) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_allowed() != 24815.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_role() != 33162) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_key() != 45885.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_allowed() != 24815) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_ua() != 11024.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_key() != 45885) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_chain_entries() != 12947.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_ua() != 11024) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_class_kind_enabled() != 32245.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_chain_entries() != 12947) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance() != 30905.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_class_kind_enabled() != 32245) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_denied() != 25199.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance() != 30905) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_exchange_target() != 19396.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_denied() != 25199) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_fee_split() != 3481.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_exchange_target() != 19396) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_grant() != 49207.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_fee_split() != 3481) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider() != 55021.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_grant() != 49207) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_listed_only() != 45056.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider() != 55021) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_market() != 24100.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_listed_only() != 45056) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_supply() != 54643.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_market() != 24100) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_wrap_supply() != 23392.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_supply() != 54643) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store() != 31913.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_wrap_supply() != 23392) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_rate() != 64833.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store() != 31913) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_recipient() != 30913.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_rate() != 64833) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled() != 56306.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_recipient() != 30913) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_verifier_fee() != 34067.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled() != 56306) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_limits() != 40520.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_verifier_fee() != 34067) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_member() != 37505.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_limits() != 40520) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_transfer_admin() != 13036.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_member() != 37505) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unfreeze() != 24740.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_transfer_admin() != 13036) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unpause() != 15496.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unfreeze() != 24740) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_create3_address() != 27184.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unpause() != 15496) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_governance_delay() != 64722.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_create3_address() != 27184) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent() != 60535.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_governance_delay() != 64722) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault() != 43593.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent() != 60535) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent() != 37655.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault() != 43593) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent() != 37655) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all() != 48493.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all() != 48493) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over() != 48040.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield() != 32576.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over() != 48040) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer() != 50550.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield() != 32576) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_compact() != 21553.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer() != 50550) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi() != 24534.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_compact() != 21553) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi_compact() != 17661.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi() != 24534) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield() != 50012.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi_compact() != 17661) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield_unwrap() != 49206.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield() != 50012) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_wrap_shield() != 9875.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield_unwrap() != 49206) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_roll_over() != 57236.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_wrap_shield() != 9875) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_set_mode() != 22389.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_roll_over() != 57236) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over() != 6527.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_set_mode() != 22389) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_batch() != 19372.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over() != 6527) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_signed() != 58259.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_batch() != 19372) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_set_roll_over_mode() != 62087.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_signed() != 58259) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield() != 26147.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_set_roll_over_mode() != 62087) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer() != 37591.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield() != 26147) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_compact() != 37693.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer() != 37591) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_multi() != 52426.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_compact() != 37693) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield() != 62213.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_multi() != 52426) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_unwrap() != 13879.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield() != 62213) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_wrap_shield() != 22002.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_unwrap() != 13879) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_request_verdict() != 36043.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_wrap_shield() != 22002) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_balance() != 55337.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_request_verdict() != 36043) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_balance() != 55337) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_depth() != 39012.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_markets() != 22708.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_depth() != 39012) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_orders() != 27424.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_markets() != 22708) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_place() != 49277.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_orders() != 27424) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_order() != 39441.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_place() != 49277) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_wrap_order() != 12323.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_order() != 39441) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_liquidity_order() != 53973.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_wrap_order() != 12323) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_trade_order() != 2804.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_liquidity_order() != 53973) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_wrap_order() != 63215.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_trade_order() != 2804) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_sign_order() != 4336.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_wrap_order() != 63215) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_ticker() != 3090.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_sign_order() != 4336) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_trades() != 31897.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_ticker() != 3090) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_create_passkey() != 14769.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_trades() != 31897) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_get_assertion() != 16153.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_create_passkey() != 14769) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_platform_secret() != 25032.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_get_assertion() != 16153) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_generate() != 21302.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_platform_secret() != 25032) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_sign() != 45943.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_generate() != 21302) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_get() != 59252.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_sign() != 45943) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_put_if() != 32664.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_get() != 59252) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_delete() != 12174.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_put_if() != 32664) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_lock() != 58987.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_delete() != 12174) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_unlock() != 44840.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_lock() != 58987) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part() != 62133.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_unlock() != 44840) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok() != 62102.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part() != 62133) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part() != 56760.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok() != 62102) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part() != 56760) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_import_signed() != 37279.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_member_sign() != 30667.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_quote() != 16358.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi() != 14540.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_import_signed() != 37279) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_member_sign() != 30667) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_quote() != 16358) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_resend() != 18971.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi() != 14540) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_resume() != 6435.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_state() != 3893.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_refusal() != 33165) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_submit() != 38006.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi() != 27762.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_resend() != 18971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_account() != 4122.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_resend_imported() != 41129) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_admin() != 6895.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_resume() != 6435) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_confidential() != 20051.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_state() != 3893) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_dex() != 11988.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_submit() != 38006) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_limits() != 28914.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi() != 27762) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_op() != 23915.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_account() != 4122) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_state_rev() != 41622.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_admin() != 6895) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_subscribe() != 50230.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_confidential() != 20051) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_vault() != 47802.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_dex() != 11988) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_wallet() != 61223.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_limits() != 28914) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_watch() != 24897.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_op() != 23915) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_subscription_next() != 46941.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_state_rev() != 41622) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_accept_rollback() != 51021.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_subscribe() != 50230) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_change_passphrase() != 63580.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_vault() != 47802) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_confirm_backup() != 1424.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_wallet() != 61223) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_child() != 2120.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_watch() != 24897) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_key() != 59484.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_subscription_next() != 46941) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_signature() != 23563.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_accept_rollback() != 51021) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_disable_prf_unlock() != 57962.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_change_passphrase() != 63580) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_passkey_unlock() != 25572.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_confirm_backup() != 1424) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_platform_unlock() != 20819.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_child() != 2120) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_generate() != 48629.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_key() != 59484) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_key() != 51962.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_signature() != 23563) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_words() != 55937.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_disable_prf_unlock() != 57962) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_key_derivation_typed_data() != 65074.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_passkey_unlock() != 25572) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_keystore_rollback() != 2571.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_platform_unlock() != 20819) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock() != 6366.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_generate() != 48629) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_key() != 51962) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_words() != 55937) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_open_hidden() != 52823.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_key_derivation_typed_data() != 65074) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_remove() != 29815.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_keystore_rollback() != 2571) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_rename() != 57815.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock() != 6366) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_seed() != 398.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_seeds() != 24242.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_key() != 42227) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_signature_from_compact() != 23931.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately() != 31050) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_open_hidden() != 52823) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_balances() != 21473.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_remove() != 29815) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_history() != 49308.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_rename() != 57815) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_seed() != 398) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve() != 12179.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_seeds() != 24242) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_burn() != 67.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_signature_from_compact() != 23931) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_cancel_nonce() != 49272.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_delegate_revoke() != 23531.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_unlock_key() != 62648) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_execute() != 52236.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_native_send() != 45223.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_balances() != 21473) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay() != 42397.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_history() != 49308) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_under_mandate() != 10015.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_with_tax() != 29249.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve() != 12179) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_payee_fee() != 46083.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_burn() != 67) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_relay_fee() != 20519.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_cancel_nonce() != 49272) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_revoke_mandate() != 48384.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_delegate_revoke() != 23531) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_mandate() != 36323.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_execute() != 52236) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_payee() != 13925.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_native_send() != 45223) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_transfer() != 45946.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay() != 42397) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap() != 57827.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_under_mandate() != 10015) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_leg() != 40563.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_with_tax() != 29249) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_to_ua() != 59872.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_payee_fee() != 46083) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap() != 32644.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_relay_fee() != 20519) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg() != 39046.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_revoke_mandate() != 48384) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua() != 61311.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_mandate() != 36323) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send() != 10412.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_payee() != 13925) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_tokens() != 2224.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_transfer() != 45946) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_chain() != 63561.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap() != 57827) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_id() != 29042.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_leg() != 40563) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_review() != 34494.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_to_ua() != 59872) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_signer() != 48042.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap() != 32644) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_chain() != 53667.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg() != 39046) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_entry() != 41890.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua() != 61311) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_expires_at() != 37608.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send() != 10412) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_id() != 41875.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_tokens() != 2224) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_opaque() != 22691.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_chain() != 63561) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_review() != 44659.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_id() != 29042) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_signer() != 9876.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_review() != 34494) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_signer() != 48042) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_reveal() != 3344.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_chain() != 53667) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_verify() != 53176.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_entry() != 41890) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_expires_at() != 37608) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_id() != 41875) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_opaque() != 22691) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_review() != 44659) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_signer() != 9876) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_profilekeychain_get() != 44074) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_profilekeychain_put() != 54247) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_profilekeychain_remove() != 1151) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback() != 44087) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase() != 29854) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_delete() != 36105) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview() != 12961) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock() != 61836) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock() != 45856) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_export() != 45086) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_hide() != 39313) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_lock() != 46659) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds() != 54109) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_rename() != 29051) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_sdk() != 26233) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase() != 4087) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_set_settings() != 56186) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_settings() != 27400) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_show() != 45403) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_create() != 42851) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden() != 20466) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked() != 48167) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_events() != 27539) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches() != 54752) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_import() != 55644) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview() != 59885) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_list() != 46714) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_open() != 59008) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden() != 52379) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match() != 53328) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones() != 59884) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index() != 54828) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_accounts() != 1362) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_name() != 40581) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_settings() != 33723) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_reveal() != 3344) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_verify() != 53176) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -3241,6 +3609,10 @@ public object FfiConverterUByte: FfiConverter<UByte, Byte> {
         return value.toUByte()
     }
 
+    fun lift(value: Int): UByte {
+        return value.toUByte()
+    }
+
     override fun read(buf: ByteBuffer): UByte {
         return lift(buf.get())
     }
@@ -3261,6 +3633,10 @@ public object FfiConverterUByte: FfiConverter<UByte, Byte> {
  */
 public object FfiConverterUShort: FfiConverter<UShort, Short> {
     override fun lift(value: Short): UShort {
+        return value.toUShort()
+    }
+
+    fun lift(value: Int): UShort {
         return value.toUShort()
     }
 
@@ -9011,6 +9387,358 @@ public object FfiConverterTypeForeignStore: FfiConverter<ForeignStore, Long> {
 
 
 /**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+public interface ImportReviewInterface {
+    
+    /**
+     * The accounts of its keystore.
+     */
+    fun `accounts`(): kotlin.UInt
+    
+    /**
+     * Whether the exported profile was hidden.
+     */
+    fun `hidden`(): kotlin.Boolean
+    
+    /**
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
+     */
+    fun `name`(): kotlin.String
+    
+    /**
+     * The seeds of its keystore.
+     */
+    fun `seeds`(): kotlin.UInt
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */
+    fun `settings`(): List<ReviewItem>
+    
+    companion object
+}
+
+/**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+open class ImportReview: Disposable, AutoCloseable, ImportReviewInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_importreview(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_importreview(handle, status)
+        }
+    }
+
+    
+    /**
+     * The accounts of its keystore.
+     */override fun `accounts`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_accounts(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Whether the exported profile was hidden.
+     */override fun `hidden`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_hidden(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
+     */override fun `name`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_name(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The seeds of its keystore.
+     */override fun `seeds`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_seeds(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */override fun `settings`(): List<ReviewItem> {
+            return FfiConverterSequenceTypeReviewItem.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_settings(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImportReview: FfiConverter<ImportReview, Long> {
+    override fun lower(value: ImportReview): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): ImportReview {
+        return ImportReview(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): ImportReview {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ImportReview) = 8UL
+
+    override fun write(value: ImportReview, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * Operations: quote, submit, follow (spec §13).
  */
 public interface OpInterface {
@@ -9032,6 +9760,10 @@ public interface OpInterface {
      */
     fun `blsMultiPopPartOk`(`keyData`: kotlin.String, `part`: BlsMultiPart): kotlin.Boolean
     
+    suspend fun `dropUnsent`(`op`: kotlin.String)
+    
+    suspend fun `followImported`(`op`: kotlin.String)
+    
     suspend fun `handOff`(`prepared`: Prepared): SignedOpBlob
     
     suspend fun `importSigned`(`blob`: SignedOpBlob, `expect`: ImportExpect): Prepared
@@ -9044,9 +9776,13 @@ public interface OpInterface {
     
     suspend fun `quoteWithGas`(`prepared`: Prepared, `path`: SubmitPath, `gas`: kotlin.ULong): SubmitQuote
     
+    suspend fun `refusal`(`op`: kotlin.String): kotlin.String?
+    
     suspend fun `registerBlsMulti`(`chain`: kotlin.String, `keyData`: kotlin.String, `parts`: List<BlsMultiPart>, `quote`: SubmitQuote): kotlin.String
     
     suspend fun `resend`(`op`: kotlin.String, `quote`: SubmitQuote)
+    
+    suspend fun `resendImported`(`op`: kotlin.String, `quote`: SubmitQuote, `confirm`: ConfirmImportedResign)
     
     suspend fun `resume`(): kotlin.UInt
     
@@ -9231,6 +9967,50 @@ open class Op: Disposable, AutoCloseable, OpInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `dropUnsent`(`op`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `followImported`(`op`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `handOff`(`prepared`: Prepared) : SignedOpBlob {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -9357,6 +10137,27 @@ open class Op: Disposable, AutoCloseable, OpInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `refusal`(`op`: kotlin.String) : kotlin.String? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_refusal(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `registerBlsMulti`(`chain`: kotlin.String, `keyData`: kotlin.String, `parts`: List<BlsMultiPart>, `quote`: SubmitQuote) : kotlin.String {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -9384,6 +10185,28 @@ open class Op: Disposable, AutoCloseable, OpInterface
             UniffiLib.uniffi_scaas_sdk_fn_method_op_resend(
                 uniffiHandle,
                 FfiConverterString.lower(`op`),FfiConverterTypeSubmitQuote.lower(`quote`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `resendImported`(`op`: kotlin.String, `quote`: SubmitQuote, `confirm`: ConfirmImportedResign) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_resend_imported(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),FfiConverterTypeSubmitQuote.lower(`quote`),FfiConverterTypeConfirmImportedResign.lower(`confirm`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
@@ -10293,8 +11116,401 @@ public object FfiConverterTypePreparedOrder: FfiConverter<PreparedOrder, Long> {
 
 
 /**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+public interface ProfileKeychain {
+    
+    fun `get`(`name`: kotlin.String): kotlin.ByteArray?
+    
+    fun `put`(`name`: kotlin.String, `bytes`: kotlin.ByteArray)
+    
+    fun `remove`(`name`: kotlin.String)
+    
+    companion object
+}
+
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+open class ProfileKeychainImpl: Disposable, AutoCloseable, ProfileKeychain
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_profilekeychain(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_profilekeychain(handle, status)
+        }
+    }
+
+    
+    @Throws(StoreException::class)override fun `get`(`name`: kotlin.String): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StoreException) { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_get(
+        it,
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(StoreException::class)override fun `put`(`name`: kotlin.String, `bytes`: kotlin.ByteArray)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(StoreException) { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_put(
+        it,
+        FfiConverterString.lower(`name`),FfiConverterByteArray.lower(`bytes`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(StoreException::class)override fun `remove`(`name`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(StoreException) { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_remove(
+        it,
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+
+// Put the implementation in an object so we don't pollute the top-level namespace
+internal object uniffiCallbackInterfaceProfileKeychain {
+    internal object `get`: UniffiCallbackInterfaceProfileKeychainMethod0 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeProfileKeychain.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`get`(
+                    FfiConverterString.lift(`name`),
+                )
+            }
+            val writeReturn = { value: kotlin.ByteArray? -> uniffiOutReturn.setValue(FfiConverterOptionalByteArray.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: StoreException -> FfiConverterTypeStoreError.lower(e) }
+            )
+        }
+    }
+    internal object `put`: UniffiCallbackInterfaceProfileKeychainMethod1 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeProfileKeychain.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`put`(
+                    FfiConverterString.lift(`name`),
+                    FfiConverterByteArray.lift(`bytes`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: StoreException -> FfiConverterTypeStoreError.lower(e) }
+            )
+        }
+    }
+    internal object `remove`: UniffiCallbackInterfaceProfileKeychainMethod2 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeProfileKeychain.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`remove`(
+                    FfiConverterString.lift(`name`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: StoreException -> FfiConverterTypeStoreError.lower(e) }
+            )
+        }
+    }
+
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeProfileKeychain.handleMap.remove(handle)
+        }
+    }
+
+    internal object uniffiClone: UniffiCallbackInterfaceClone {
+        override fun callback(handle: Long): Long {
+            return FfiConverterTypeProfileKeychain.handleMap.clone(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceProfileKeychain.UniffiByValue(
+        uniffiFree,
+        uniffiClone,
+        `get`,
+        `put`,
+        `remove`,
+    )
+
+    // Registers the foreign callback with the Rust side.
+    // This method is generated for each callback interface.
+    internal fun register(lib: UniffiLib) {
+        lib.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(vtable)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileKeychain: FfiConverter<ProfileKeychain, Long> {
+    internal val handleMap = UniffiHandleMap<ProfileKeychain>()
+
+    override fun lower(value: ProfileKeychain): Long {
+        if (value is ProfileKeychainImpl) {
+             // Rust-implemented object.  Clone the handle and return it
+            return value.uniffiCloneHandle()
+         } else {
+            // Kotlin object, generate a new vtable handle and return that.
+            return handleMap.insert(value)
+         }
+    }
+
+    override fun lift(value: Long): ProfileKeychain {
+        if ((value and 1.toLong()) == 0.toLong()) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return ProfileKeychainImpl(UniffiWithHandle, value)
+        } else {
+            // Kotlin-generated handle, get the object from the handle map
+            return handleMap.remove(value)
+        }
+    }
+
+    override fun read(buf: ByteBuffer): ProfileKeychain {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ProfileKeychain) = 8UL
+
+    override fun write(value: ProfileKeychain, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 public interface RegistryWriteInterface {
     
@@ -10322,7 +11538,7 @@ public interface RegistryWriteInterface {
 
 /**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 open class RegistryWrite: Disposable, AutoCloseable, RegistryWriteInterface
 {
@@ -11374,7 +12590,7 @@ public object FfiConverterTypeSecretBytes: FfiConverter<SecretBytes, Long> {
 
 
 /**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
 public interface SeedBackupInterface {
     
@@ -11397,7 +12613,7 @@ public interface SeedBackupInterface {
 }
 
 /**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
 open class SeedBackup: Disposable, AutoCloseable, SeedBackupInterface
 {
@@ -11951,6 +13167,1183 @@ public object FfiConverterTypeSubscription: FfiConverter<Subscription, Long> {
 
 
 /**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+ * garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+ * is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+ * call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+ * review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+ * passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+ * `open` with each passphrase, tells which (review D-4).
+ */
+public interface UserProfileInterface {
+    
+    suspend fun `acceptRollback`(`part`: ProfilePart, `name`: kotlin.String)
+    
+    suspend fun `changePassphrase`(`old`: SecretBytes, `new`: SecretBytes, `kdf`: KdfParams?)
+    
+    suspend fun `delete`(`confirm`: ConfirmDeleteProfile, `unbacked`: ConfirmDeleteUnbacked?)
+    
+    suspend fun `deletePreview`(): DeletePreview
+    
+    suspend fun `disablePlatformUnlock`()
+    
+    suspend fun `enablePlatformUnlock`(`passphrase`: SecretBytes, `policy`: KeyPolicy)
+    
+    suspend fun `export`(`confirm`: ConfirmExportProfile, `profilePassphrase`: SecretBytes, `exportPassphrase`: SecretBytes, `kdf`: KdfParams?, `target`: ExportTarget)
+    
+    suspend fun `hide`(`passphrase`: SecretBytes)
+    
+    suspend fun `lock`(): List<kotlin.String>
+    
+    suspend fun `migratedSeeds`(): MigratedSeeds?
+    
+    suspend fun `rename`(`name`: SecretBytes, `passphrase`: SecretBytes?)
+    
+    suspend fun `sdk`(`config`: ProfileSdkConfig): Sdk
+    
+    suspend fun `setPassphrase`(`passphrase`: SecretBytes, `kdf`: KdfParams?, `keepSettings`: kotlin.ByteArray?, `migrated`: ConfirmMigratedSeeds?)
+    
+    suspend fun `setSettings`(`settings`: ProfileSettings, `passphrase`: SecretBytes?)
+    
+    suspend fun `settings`(): ProfileSettings
+    
+    suspend fun `show`()
+    
+    companion object
+}
+
+/**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+ * garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+ * is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+ * call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+ * review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+ * passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+ * `open` with each passphrase, tells which (review D-4).
+ */
+open class UserProfile: Disposable, AutoCloseable, UserProfileInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_userprofile(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_userprofile(handle, status)
+        }
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `acceptRollback`(`part`: ProfilePart, `name`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(
+                uniffiHandle,
+                FfiConverterTypeProfilePart.lower(`part`),FfiConverterString.lower(`name`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `changePassphrase`(`old`: SecretBytes, `new`: SecretBytes, `kdf`: KdfParams?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`old`),FfiConverterTypeSecretBytes.lower(`new`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `delete`(`confirm`: ConfirmDeleteProfile, `unbacked`: ConfirmDeleteUnbacked?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete(
+                uniffiHandle,
+                FfiConverterTypeConfirmDeleteProfile.lower(`confirm`),FfiConverterOptionalTypeConfirmDeleteUnbacked.lower(`unbacked`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deletePreview`() : DeletePreview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete_preview(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeDeletePreview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `disablePlatformUnlock`() {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `enablePlatformUnlock`(`passphrase`: SecretBytes, `policy`: KeyPolicy) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterTypeKeyPolicy.lower(`policy`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `export`(`confirm`: ConfirmExportProfile, `profilePassphrase`: SecretBytes, `exportPassphrase`: SecretBytes, `kdf`: KdfParams?, `target`: ExportTarget) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_export(
+                uniffiHandle,
+                FfiConverterTypeConfirmExportProfile.lower(`confirm`),FfiConverterTypeSecretBytes.lower(`profilePassphrase`),FfiConverterTypeSecretBytes.lower(`exportPassphrase`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),FfiConverterTypeExportTarget.lower(`target`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `hide`(`passphrase`: SecretBytes) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_hide(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `lock`() : List<kotlin.String> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_lock(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `migratedSeeds`() : MigratedSeeds? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeMigratedSeeds.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `rename`(`name`: SecretBytes, `passphrase`: SecretBytes?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_rename(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterOptionalTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sdk`(`config`: ProfileSdkConfig) : Sdk {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_sdk(
+                uniffiHandle,
+                FfiConverterTypeProfileSdkConfig.lower(`config`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeSdk.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setPassphrase`(`passphrase`: SecretBytes, `kdf`: KdfParams?, `keepSettings`: kotlin.ByteArray?, `migrated`: ConfirmMigratedSeeds?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),FfiConverterOptionalByteArray.lower(`keepSettings`),FfiConverterOptionalTypeConfirmMigratedSeeds.lower(`migrated`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setSettings`(`settings`: ProfileSettings, `passphrase`: SecretBytes?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_settings(
+                uniffiHandle,
+                FfiConverterTypeProfileSettings.lower(`settings`),FfiConverterOptionalTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `settings`() : ProfileSettings {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_settings(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeProfileSettings.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `show`() {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_show(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUserProfile: FfiConverter<UserProfile, Long> {
+    override fun lower(value: UserProfile): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): UserProfile {
+        return UserProfile(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): UserProfile {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: UserProfile) = 8UL
+
+    override fun write(value: UserProfile, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+ */
+public interface UserProfilesInterface {
+    
+    suspend fun `create`(`name`: kotlin.String): UserProfileInfo
+    
+    suspend fun `createHidden`(`name`: SecretBytes, `passphrase`: SecretBytes, `kdf`: KdfParams?): UserProfile
+    
+    suspend fun `deleteLocked`(`id`: kotlin.String, `confirm`: ConfirmDeleteProfile, `unreadable`: ConfirmDeleteUnreadable)
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */
+    fun `events`(): List<Event>
+    
+    suspend fun `hiddenMatches`(`name`: SecretBytes, `passphrase`: SecretBytes): List<HiddenMatch>
+    
+    suspend fun `import`(`review`: ImportReview, `choices`: ImportChoices, `profilePassphrase`: SecretBytes, `name`: kotlin.String?): UserProfileInfo
+    
+    suspend fun `importPreview`(`source`: ImportSource, `exportPassphrase`: SecretBytes): ImportReview
+    
+    suspend fun `list`(): List<UserProfileInfo>
+    
+    suspend fun `open`(`id`: kotlin.String, `unlock`: ProfileUnlock?): UserProfile
+    
+    suspend fun `openHidden`(`name`: SecretBytes, `passphrase`: SecretBytes): UserProfile
+    
+    suspend fun `openHiddenMatch`(`name`: SecretBytes, `passphrase`: SecretBytes, `choice`: HiddenMatch): UserProfile
+    
+    suspend fun `purgeTombstones`(`confirm`: ConfirmPurgeTombstones)
+    
+    suspend fun `rebuildIndex`(`confirm`: ConfirmRebuildIndex)
+    
+    companion object
+}
+
+/**
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+ */
+open class UserProfiles: Disposable, AutoCloseable, UserProfilesInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_userprofiles(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_userprofiles(handle, status)
+        }
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `create`(`name`: kotlin.String) : UserProfileInfo {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create(
+                uniffiHandle,
+                FfiConverterString.lower(`name`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeUserProfileInfo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `createHidden`(`name`: SecretBytes, `passphrase`: SecretBytes, `kdf`: KdfParams?) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deleteLocked`(`id`: kotlin.String, `confirm`: ConfirmDeleteProfile, `unreadable`: ConfirmDeleteUnreadable) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(
+                uniffiHandle,
+                FfiConverterString.lower(`id`),FfiConverterTypeConfirmDeleteProfile.lower(`confirm`),FfiConverterTypeConfirmDeleteUnreadable.lower(`unreadable`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */override fun `events`(): List<Event> {
+            return FfiConverterSequenceTypeEvent.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_events(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `hiddenMatches`(`name`: SecretBytes, `passphrase`: SecretBytes) : List<HiddenMatch> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeHiddenMatch.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `import`(`review`: ImportReview, `choices`: ImportChoices, `profilePassphrase`: SecretBytes, `name`: kotlin.String?) : UserProfileInfo {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import(
+                uniffiHandle,
+                FfiConverterTypeImportReview.lower(`review`),FfiConverterTypeImportChoices.lower(`choices`),FfiConverterTypeSecretBytes.lower(`profilePassphrase`),FfiConverterOptionalString.lower(`name`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeUserProfileInfo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `importPreview`(`source`: ImportSource, `exportPassphrase`: SecretBytes) : ImportReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import_preview(
+                uniffiHandle,
+                FfiConverterTypeImportSource.lower(`source`),FfiConverterTypeSecretBytes.lower(`exportPassphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeImportReview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `list`() : List<UserProfileInfo> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_list(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeUserProfileInfo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `open`(`id`: kotlin.String, `unlock`: ProfileUnlock?) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open(
+                uniffiHandle,
+                FfiConverterString.lower(`id`),FfiConverterOptionalTypeProfileUnlock.lower(`unlock`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `openHidden`(`name`: SecretBytes, `passphrase`: SecretBytes) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `openHiddenMatch`(`name`: SecretBytes, `passphrase`: SecretBytes, `choice`: HiddenMatch) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterTypeHiddenMatch.lower(`choice`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `purgeTombstones`(`confirm`: ConfirmPurgeTombstones) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(
+                uniffiHandle,
+                FfiConverterTypeConfirmPurgeTombstones.lower(`confirm`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `rebuildIndex`(`confirm`: ConfirmRebuildIndex) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(
+                uniffiHandle,
+                FfiConverterTypeConfirmRebuildIndex.lower(`confirm`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUserProfiles: FfiConverter<UserProfiles, Long> {
+    override fun lower(value: UserProfiles): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): UserProfiles {
+        return UserProfiles(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): UserProfiles {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: UserProfiles) = 8UL
+
+    override fun write(value: UserProfiles, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * Seeds (spec §6).
  */
 public interface VaultInterface {
@@ -11997,6 +14390,10 @@ public interface VaultInterface {
      */
     suspend fun `lockAll`(): List<kotlin.String>
     
+    suspend fun `lockKey`(`seed`: kotlin.String, `key`: ImportedKey)
+    
+    suspend fun `lockKeySeparately`(`seed`: kotlin.String, `key`: ImportedKey, `keyPassphrase`: SecretBytes)
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -12018,6 +14415,8 @@ public interface VaultInterface {
     fun `signatureFromCompact`(`sig`: SecretBytes): SecretBytes
     
     suspend fun `unlock`(`seed`: kotlin.String, `unlock`: Unlock)
+    
+    suspend fun `unlockKey`(`seed`: kotlin.String, `key`: ImportedKey, `unlock`: Unlock)
     
     /**
      * Whether a word (a secret) is on the BIP-39 list.
@@ -12472,6 +14871,50 @@ open class Vault: Disposable, AutoCloseable, VaultInterface
     }
 
     
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `lockKey`(`seed`: kotlin.String, `key`: ImportedKey) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key(
+                uniffiHandle,
+                FfiConverterString.lower(`seed`),FfiConverterTypeImportedKey.lower(`key`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `lockKeySeparately`(`seed`: kotlin.String, `key`: ImportedKey, `keyPassphrase`: SecretBytes) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately(
+                uniffiHandle,
+                FfiConverterString.lower(`seed`),FfiConverterTypeImportedKey.lower(`key`),FfiConverterTypeSecretBytes.lower(`keyPassphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -12621,6 +15064,28 @@ open class Vault: Disposable, AutoCloseable, VaultInterface
             UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock(
                 uniffiHandle,
                 FfiConverterString.lower(`seed`),FfiConverterTypeUnlock.lower(`unlock`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `unlockKey`(`seed`: kotlin.String, `key`: ImportedKey, `unlock`: Unlock) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock_key(
+                uniffiHandle,
+                FfiConverterString.lower(`seed`),FfiConverterTypeImportedKey.lower(`key`),FfiConverterTypeUnlock.lower(`unlock`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
@@ -13530,7 +15995,7 @@ public object FfiConverterTypeWallet: FfiConverter<Wallet, Long> {
 
 
 /**
- * `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+ * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
  */
 data class AcceptMembership (
     var `chain`: kotlin.String
@@ -13618,7 +16083,7 @@ data class AccountInfo (
     , 
     /**
      * An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-     * transaction, so it cannot offer to clear it (CLI-SDK-31).
+     * transaction, so it cannot offer to clear it (CLI-SDK-0031).
      */
     var `delegated`: kotlin.Boolean
     
@@ -14167,7 +16632,7 @@ public object FfiConverterTypeBalances: FfiConverterRustBuffer<Balances> {
 
 
 /**
- * A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+ * A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
  * SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
  * (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
  * library with `AbiMismatch`.
@@ -14177,7 +16642,7 @@ data class BindingConfig (
     , 
     var `needFeatures`: kotlin.ULong
     , 
-    var `profiles`: List<ChainProfile>
+    var `chainProfiles`: List<ChainProfile>
     , 
     var `rpId`: kotlin.String?
     , 
@@ -14212,7 +16677,7 @@ public object FfiConverterTypeBindingConfig: FfiConverterRustBuffer<BindingConfi
     override fun allocationSize(value: BindingConfig) = (
             FfiConverterUInt.allocationSize(value.`expectApi`) +
             FfiConverterULong.allocationSize(value.`needFeatures`) +
-            FfiConverterSequenceTypeChainProfile.allocationSize(value.`profiles`) +
+            FfiConverterSequenceTypeChainProfile.allocationSize(value.`chainProfiles`) +
             FfiConverterOptionalString.allocationSize(value.`rpId`) +
             FfiConverterTypeLimits.allocationSize(value.`limits`) +
             FfiConverterSequenceTypeGasTable.allocationSize(value.`gasTables`)
@@ -14221,7 +16686,7 @@ public object FfiConverterTypeBindingConfig: FfiConverterRustBuffer<BindingConfi
     override fun write(value: BindingConfig, buf: ByteBuffer) {
             FfiConverterUInt.write(value.`expectApi`, buf)
             FfiConverterULong.write(value.`needFeatures`, buf)
-            FfiConverterSequenceTypeChainProfile.write(value.`profiles`, buf)
+            FfiConverterSequenceTypeChainProfile.write(value.`chainProfiles`, buf)
             FfiConverterOptionalString.write(value.`rpId`, buf)
             FfiConverterTypeLimits.write(value.`limits`, buf)
             FfiConverterSequenceTypeGasTable.write(value.`gasTables`, buf)
@@ -14347,7 +16812,7 @@ data class CancelAll (
     var `sellToken`: kotlin.String
     , 
     /**
-     * the DEX whose factory names the sell token's form; on the profile's list
+     * the DEX whose factory names the sell token's form; on the chain profile's list
      */
     var `dex`: kotlin.String
     , 
@@ -14572,6 +17037,49 @@ public object FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrap
 
 
 
+data class Caps (
+    var `maxFeePerGas`: kotlin.String?
+    , 
+    var `maxGas`: kotlin.ULong?
+    , 
+    var `maxCost`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
+    override fun read(buf: ByteBuffer): Caps {
+        return Caps(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Caps) = (
+            FfiConverterOptionalString.allocationSize(value.`maxFeePerGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalString.allocationSize(value.`maxCost`)
+    )
+
+    override fun write(value: Caps, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`maxFeePerGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalString.write(value.`maxCost`, buf)
+    }
+}
+
+
+
 /**
  * A chain as the app's release pins it (spec §4).
  */
@@ -14589,7 +17097,9 @@ data class ChainProfile (
     var `chainId`: kotlin.ULong?
     , 
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+     * the identity `family_params` names, checked at `Sdk::open`
      */
     var `chainUid`: kotlin.String
     , 
@@ -14643,7 +17153,7 @@ data class ChainProfile (
     , 
     /**
      * the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-     * `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+     * `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
      * empty: no verdict on this chain (`VerdictRefused`)
      */
     var `verifiers`: List<EndpointConfig>
@@ -14651,8 +17161,8 @@ data class ChainProfile (
     var `verifierPolicy`: Policy
     , 
     /**
-     * the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-     * signed (CLI-SGN-35, `DexNotListed`)
+     * the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+     * signed (CLI-SGN-0035, `DexNotListed`)
      */
     var `dexes`: List<ListedDex>
     , 
@@ -14662,22 +17172,22 @@ data class ChainProfile (
     var `wrappers`: List<kotlin.String>
     , 
     /**
-     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-     * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-     * `Sdk::open`
+     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+     * chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+     * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
      */
     var `familyParams`: FamilyParams?
     , 
     /**
      * the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
      * (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
      * `Sdk::open` on another family)
      */
     var `l1Fee`: L1Fee?
     , 
     /**
-     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
      * and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
      * attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
      * `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
@@ -14685,10 +17195,10 @@ data class ChainProfile (
     var `disabledKinds`: List<kotlin.String>
     , 
     /**
-     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-     * profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-     * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-     * `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
+     * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+     * hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
+     * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     var `pinnedReads`: kotlin.Boolean = true 
     
@@ -14786,6 +17296,210 @@ public object FfiConverterTypeChainProfile: FfiConverterRustBuffer<ChainProfile>
             FfiConverterOptionalTypeL1Fee.write(value.`l1Fee`, buf)
             FfiConverterSequenceString.write(value.`disabledKinds`, buf)
             FfiConverterBoolean.write(value.`pinnedReads`, buf)
+    }
+}
+
+
+
+data class ChainSettings (
+    var `endpoints`: List<Endpoint>
+    , 
+    var `strictMajority`: kotlin.Boolean
+    , 
+    var `caps`: Caps
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeChainSettings: FfiConverterRustBuffer<ChainSettings> {
+    override fun read(buf: ByteBuffer): ChainSettings {
+        return ChainSettings(
+            FfiConverterSequenceTypeEndpoint.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeCaps.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ChainSettings) = (
+            FfiConverterSequenceTypeEndpoint.allocationSize(value.`endpoints`) +
+            FfiConverterBoolean.allocationSize(value.`strictMajority`) +
+            FfiConverterTypeCaps.allocationSize(value.`caps`)
+    )
+
+    override fun write(value: ChainSettings, buf: ByteBuffer) {
+            FfiConverterSequenceTypeEndpoint.write(value.`endpoints`, buf)
+            FfiConverterBoolean.write(value.`strictMajority`, buf)
+            FfiConverterTypeCaps.write(value.`caps`, buf)
+    }
+}
+
+
+
+/**
+ * `delete`'s name typed again (spec §10), compared by `name_key`.
+ */
+data class ConfirmDeleteProfile (
+    var `name`: SecretBytes
+    
+): Disposable{
+    
+
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        
+    Disposable.destroy(
+        this.`name`
+    )
+    }
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmDeleteProfile: FfiConverterRustBuffer<ConfirmDeleteProfile> {
+    override fun read(buf: ByteBuffer): ConfirmDeleteProfile {
+        return ConfirmDeleteProfile(
+            FfiConverterTypeSecretBytes.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmDeleteProfile) = (
+            FfiConverterTypeSecretBytes.allocationSize(value.`name`)
+    )
+
+    override fun write(value: ConfirmDeleteProfile, buf: ByteBuffer) {
+            FfiConverterTypeSecretBytes.write(value.`name`, buf)
+    }
+}
+
+
+
+/**
+ * `export`'s name typed again (spec §10.1), compared by `name_key`.
+ */
+data class ConfirmExportProfile (
+    var `name`: SecretBytes
+    
+): Disposable{
+    
+
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        
+    Disposable.destroy(
+        this.`name`
+    )
+    }
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmExportProfile: FfiConverterRustBuffer<ConfirmExportProfile> {
+    override fun read(buf: ByteBuffer): ConfirmExportProfile {
+        return ConfirmExportProfile(
+            FfiConverterTypeSecretBytes.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmExportProfile) = (
+            FfiConverterTypeSecretBytes.allocationSize(value.`name`)
+    )
+
+    override fun write(value: ConfirmExportProfile, buf: ByteBuffer) {
+            FfiConverterTypeSecretBytes.write(value.`name`, buf)
+    }
+}
+
+
+
+/**
+ * [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+ * calldata of the import (its origin "imported"), shown to the user.
+ */
+data class ConfirmImportedResign (
+    var `contract`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmImportedResign: FfiConverterRustBuffer<ConfirmImportedResign> {
+    override fun read(buf: ByteBuffer): ConfirmImportedResign {
+        return ConfirmImportedResign(
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmImportedResign) = (
+            FfiConverterString.allocationSize(value.`contract`)
+    )
+
+    override fun write(value: ConfirmImportedResign, buf: ByteBuffer) {
+            FfiConverterString.write(value.`contract`, buf)
+    }
+}
+
+
+
+/**
+ * `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+ */
+data class ConfirmMigratedSeeds (
+    var `seeds`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds> {
+    override fun read(buf: ByteBuffer): ConfirmMigratedSeeds {
+        return ConfirmMigratedSeeds(
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmMigratedSeeds) = (
+            FfiConverterUInt.allocationSize(value.`seeds`)
+    )
+
+    override fun write(value: ConfirmMigratedSeeds, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seeds`, buf)
     }
 }
 
@@ -14986,6 +17700,64 @@ public object FfiConverterTypeCreateSeKey: FfiConverterRustBuffer<CreateSeKey> {
 
 
 
+data class CredentialRef (
+    var `chainProfile`: kotlin.String
+    , 
+    var `list`: EndpointList
+    , 
+    var `label`: kotlin.String
+    , 
+    var `kind`: CredentialKind
+    , 
+    var `file`: kotlin.String?
+    , 
+    var `env`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCredentialRef: FfiConverterRustBuffer<CredentialRef> {
+    override fun read(buf: ByteBuffer): CredentialRef {
+        return CredentialRef(
+            FfiConverterString.read(buf),
+            FfiConverterTypeEndpointList.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeCredentialKind.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CredentialRef) = (
+            FfiConverterString.allocationSize(value.`chainProfile`) +
+            FfiConverterTypeEndpointList.allocationSize(value.`list`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterTypeCredentialKind.allocationSize(value.`kind`) +
+            FfiConverterOptionalString.allocationSize(value.`file`) +
+            FfiConverterOptionalString.allocationSize(value.`env`)
+    )
+
+    override fun write(value: CredentialRef, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chainProfile`, buf)
+            FfiConverterTypeEndpointList.write(value.`list`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterTypeCredentialKind.write(value.`kind`, buf)
+            FfiConverterOptionalString.write(value.`file`, buf)
+            FfiConverterOptionalString.write(value.`env`, buf)
+    }
+}
+
+
+
 /**
  * A position in a chain's logs: a page holds items strictly older than it.
  */
@@ -15091,6 +17863,47 @@ public object FfiConverterTypeDelegateRevoke: FfiConverterRustBuffer<DelegateRev
             FfiConverterString.write(value.`token`, buf)
             FfiConverterString.write(value.`epoch`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+ */
+data class DeletePreview (
+    var `seeds`: kotlin.UInt
+    , 
+    var `unbacked`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeletePreview: FfiConverterRustBuffer<DeletePreview> {
+    override fun read(buf: ByteBuffer): DeletePreview {
+        return DeletePreview(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DeletePreview) = (
+            FfiConverterUInt.allocationSize(value.`seeds`) +
+            FfiConverterUInt.allocationSize(value.`unbacked`)
+    )
+
+    override fun write(value: DeletePreview, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seeds`, buf)
+            FfiConverterUInt.write(value.`unbacked`, buf)
     }
 }
 
@@ -15313,8 +18126,56 @@ public object FfiConverterTypeDeriveFromSignature: FfiConverterRustBuffer<Derive
 
 
 
+data class Endpoint (
+    var `list`: EndpointList
+    , 
+    var `label`: kotlin.String
+    , 
+    var `url`: kotlin.String
+    , 
+    var `first`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
 /**
- * One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * @suppress
+ */
+public object FfiConverterTypeEndpoint: FfiConverterRustBuffer<Endpoint> {
+    override fun read(buf: ByteBuffer): Endpoint {
+        return Endpoint(
+            FfiConverterTypeEndpointList.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Endpoint) = (
+            FfiConverterTypeEndpointList.allocationSize(value.`list`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterBoolean.allocationSize(value.`first`)
+    )
+
+    override fun write(value: Endpoint, buf: ByteBuffer) {
+            FfiConverterTypeEndpointList.write(value.`list`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterBoolean.write(value.`first`, buf)
+    }
+}
+
+
+
+/**
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
  * only and is built by the app from its own secret source.
  */
 data class EndpointConfig (
@@ -15533,6 +18394,12 @@ data class GasBase (
     var `perItem`: GasPerItem?
     , 
     /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    var `perItemAlso`: GasPerItem?
+    , 
+    /**
      * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
      * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
      * figure is held to the cap
@@ -15563,6 +18430,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalTypeGasPerItem.read(buf),
+            FfiConverterOptionalTypeGasPerItem.read(buf),
             FfiConverterOptionalULong.read(buf),
         )
     }
@@ -15577,6 +18445,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.allocationSize(value.`feeExtra`) +
             FfiConverterOptionalULong.allocationSize(value.`uaExtra`) +
             FfiConverterOptionalTypeGasPerItem.allocationSize(value.`perItem`) +
+            FfiConverterOptionalTypeGasPerItem.allocationSize(value.`perItemAlso`) +
             FfiConverterOptionalULong.allocationSize(value.`regular`)
     )
 
@@ -15590,6 +18459,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.write(value.`feeExtra`, buf)
             FfiConverterOptionalULong.write(value.`uaExtra`, buf)
             FfiConverterOptionalTypeGasPerItem.write(value.`perItem`, buf)
+            FfiConverterOptionalTypeGasPerItem.write(value.`perItemAlso`, buf)
             FfiConverterOptionalULong.write(value.`regular`, buf)
     }
 }
@@ -15597,7 +18467,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
 
 
 /**
- * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+ * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
  * keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
  * columns. Within one table no two verify rows share signer, registry, path, depth and write.
  */
@@ -15936,7 +18806,7 @@ data class GasVerify (
     var `perItem`: GasPerItem?
     , 
     /**
-     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
      * check on any registry (every row before the line)
      */
     var `line`: GasLine
@@ -16031,6 +18901,44 @@ public object FfiConverterTypeGenerate: FfiConverterRustBuffer<Generate> {
     override fun write(value: Generate, buf: ByteBuffer) {
             FfiConverterString.write(value.`label`, buf)
             FfiConverterTypeSecretBytes.write(value.`vaultPassphrase`, buf)
+    }
+}
+
+
+
+data class HiddenMatch (
+    var `index`: kotlin.UInt
+    , 
+    var `createdMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHiddenMatch: FfiConverterRustBuffer<HiddenMatch> {
+    override fun read(buf: ByteBuffer): HiddenMatch {
+        return HiddenMatch(
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HiddenMatch) = (
+            FfiConverterUInt.allocationSize(value.`index`) +
+            FfiConverterULong.allocationSize(value.`createdMs`)
+    )
+
+    override fun write(value: HiddenMatch, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`index`, buf)
+            FfiConverterULong.write(value.`createdMs`, buf)
     }
 }
 
@@ -16161,6 +19069,48 @@ public object FfiConverterTypeHistoryPage: FfiConverterRustBuffer<HistoryPage> {
 
 
 /**
+ * What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+ * parameters (`None`: 64 MiB / 3).
+ */
+data class ImportChoices (
+    var `confirm`: List<kotlin.UInt>
+    , 
+    var `kdf`: KdfParams?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImportChoices: FfiConverterRustBuffer<ImportChoices> {
+    override fun read(buf: ByteBuffer): ImportChoices {
+        return ImportChoices(
+            FfiConverterSequenceUInt.read(buf),
+            FfiConverterOptionalTypeKdfParams.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImportChoices) = (
+            FfiConverterSequenceUInt.allocationSize(value.`confirm`) +
+            FfiConverterOptionalTypeKdfParams.allocationSize(value.`kdf`)
+    )
+
+    override fun write(value: ImportChoices, buf: ByteBuffer) {
+            FfiConverterSequenceUInt.write(value.`confirm`, buf)
+            FfiConverterOptionalTypeKdfParams.write(value.`kdf`, buf)
+    }
+}
+
+
+
+/**
  * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
  * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
  */
@@ -16222,6 +19172,12 @@ data class ImportKey (
     var `secret`: SecretBytes
     , 
     var `vaultPassphrase`: SecretBytes
+    , 
+    /**
+     * user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+     */
+    var `keyPassphrase`: SecretBytes?
     
 ): Disposable{
     
@@ -16236,7 +19192,8 @@ data class ImportKey (
         this.`seed`,
         this.`network`,
         this.`secret`,
-        this.`vaultPassphrase`
+        this.`vaultPassphrase`,
+        this.`keyPassphrase`
     )
     }
     
@@ -16253,6 +19210,7 @@ public object FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.read(buf),
             FfiConverterTypeSecretBytes.read(buf),
             FfiConverterTypeSecretBytes.read(buf),
+            FfiConverterOptionalTypeSecretBytes.read(buf),
         )
     }
 
@@ -16260,7 +19218,8 @@ public object FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.allocationSize(value.`seed`) +
             FfiConverterString.allocationSize(value.`network`) +
             FfiConverterTypeSecretBytes.allocationSize(value.`secret`) +
-            FfiConverterTypeSecretBytes.allocationSize(value.`vaultPassphrase`)
+            FfiConverterTypeSecretBytes.allocationSize(value.`vaultPassphrase`) +
+            FfiConverterOptionalTypeSecretBytes.allocationSize(value.`keyPassphrase`)
     )
 
     override fun write(value: ImportKey, buf: ByteBuffer) {
@@ -16268,6 +19227,7 @@ public object FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.write(value.`network`, buf)
             FfiConverterTypeSecretBytes.write(value.`secret`, buf)
             FfiConverterTypeSecretBytes.write(value.`vaultPassphrase`, buf)
+            FfiConverterOptionalTypeSecretBytes.write(value.`keyPassphrase`, buf)
     }
 }
 
@@ -16365,6 +19325,44 @@ public object FfiConverterTypeImportedKey: FfiConverterRustBuffer<ImportedKey> {
     override fun write(value: ImportedKey, buf: ByteBuffer) {
             FfiConverterString.write(value.`network`, buf)
             FfiConverterUInt.write(value.`index`, buf)
+    }
+}
+
+
+
+data class KdfParams (
+    var `mKib`: kotlin.UInt
+    , 
+    var `t`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeKdfParams: FfiConverterRustBuffer<KdfParams> {
+    override fun read(buf: ByteBuffer): KdfParams {
+        return KdfParams(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: KdfParams) = (
+            FfiConverterUInt.allocationSize(value.`mKib`) +
+            FfiConverterUInt.allocationSize(value.`t`)
+    )
+
+    override fun write(value: KdfParams, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`mKib`, buf)
+            FfiConverterUInt.write(value.`t`, buf)
     }
 }
 
@@ -16511,7 +19509,17 @@ data class Limits (
      */
     var `maxFeePerGas`: kotlin.String
     , 
-    var `maxGas`: kotlin.ULong
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+     * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+     */
+    var `maxGas`: kotlin.ULong?
+    , 
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    var `maxRegularGas`: kotlin.ULong?
     , 
     /**
      * decimal wei
@@ -16532,7 +19540,7 @@ data class Limits (
     , 
     /**
      * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-     * a profile names none
+     * a chain profile names none
      */
     var `maxValidSecs`: kotlin.ULong
     , 
@@ -16567,7 +19575,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
     override fun read(buf: ByteBuffer): Limits {
         return Limits(
             FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterUInt.read(buf),
@@ -16581,7 +19590,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     override fun allocationSize(value: Limits) = (
             FfiConverterString.allocationSize(value.`maxFeePerGas`) +
-            FfiConverterULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxRegularGas`) +
             FfiConverterString.allocationSize(value.`maxCost`) +
             FfiConverterULong.allocationSize(value.`watchPollMs`) +
             FfiConverterUInt.allocationSize(value.`maxWatch`) +
@@ -16594,7 +19604,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     override fun write(value: Limits, buf: ByteBuffer) {
             FfiConverterString.write(value.`maxFeePerGas`, buf)
-            FfiConverterULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxRegularGas`, buf)
             FfiConverterString.write(value.`maxCost`, buf)
             FfiConverterULong.write(value.`watchPollMs`, buf)
             FfiConverterUInt.write(value.`maxWatch`, buf)
@@ -16609,7 +19620,7 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
 
 /**
- * A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+ * A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
  */
 data class LiquidityOrder (
     var `signer`: KeyRef
@@ -16617,7 +19628,7 @@ data class LiquidityOrder (
     var `chain`: kotlin.String
     , 
     /**
-     * a DEX of the profile's list with its liquidity mark
+     * a DEX of the chain profile's list with its liquidity mark
      */
     var `dex`: kotlin.String
     , 
@@ -16804,8 +19815,8 @@ public object FfiConverterTypeLiquidityToken: FfiConverterRustBuffer<LiquidityTo
 
 
 /**
- * A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
- * CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+ * A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+ * CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
  */
 data class ListedDex (
     /**
@@ -16854,7 +19865,7 @@ public object FfiConverterTypeListedDex: FfiConverterRustBuffer<ListedDex> {
 
 
 /**
- * A token of a profile's reviewed list (spec §8.2).
+ * A token of a chain profile's reviewed list (spec §8.2).
  */
 data class ListedToken (
     /**
@@ -16958,6 +19969,48 @@ public object FfiConverterTypeMemoryProtection: FfiConverterRustBuffer<MemoryPro
 
 
 /**
+ * The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+ * public fields: their count and labels, shown to the user before sealing.
+ */
+data class MigratedSeeds (
+    var `seeds`: kotlin.UInt
+    , 
+    var `labels`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds> {
+    override fun read(buf: ByteBuffer): MigratedSeeds {
+        return MigratedSeeds(
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MigratedSeeds) = (
+            FfiConverterUInt.allocationSize(value.`seeds`) +
+            FfiConverterSequenceString.allocationSize(value.`labels`)
+    )
+
+    override fun write(value: MigratedSeeds, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seeds`, buf)
+            FfiConverterSequenceString.write(value.`labels`, buf)
+    }
+}
+
+
+
+/**
  * A slot of an inner `msig`: its index there and its key.
  */
 data class MsigLeafValue (
@@ -16999,7 +20052,7 @@ public object FfiConverterTypeMsigLeafValue: FfiConverterRustBuffer<MsigLeafValu
 
 
 /**
- * One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+ * One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
  */
 data class MsigMemberArgs (
     var `kind`: kotlin.UShort
@@ -17046,7 +20099,7 @@ public object FfiConverterTypeMsigMemberArgs: FfiConverterRustBuffer<MsigMemberA
 
 /**
  * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
- * minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ * minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
  */
 data class MsigRegister (
     var `chain`: kotlin.String
@@ -17109,7 +20162,7 @@ data class MsigSlotState (
     var `enabled`: kotlin.Boolean
     , 
     /**
-     * accepted (CTR-UA-37; never cleared, whether enabled or not)
+     * accepted (CTR-UA-0037; never cleared, whether enabled or not)
      */
     var `accepted`: kotlin.Boolean
     , 
@@ -17164,7 +20217,7 @@ public object FfiConverterTypeMsigSlotState: FfiConverterRustBuffer<MsigSlotStat
 
 
 /**
- * An `msig` on the profile's registry (`msig_state`).
+ * An `msig` on the chain profile's registry (`msig_state`).
  */
 data class MsigState (
     var `ua`: kotlin.String
@@ -17195,7 +20248,7 @@ data class MsigState (
     var `activeWeight`: kotlin.UInt
     , 
     /**
-     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
      */
     var `active`: kotlin.Boolean
     
@@ -17416,7 +20469,7 @@ public object FfiConverterTypeNativeAddress: FfiConverterRustBuffer<NativeAddres
  */
 data class NativeCap (
     /**
-     * the profile's key
+     * the chain profile's key
      */
     var `chain`: kotlin.String
     , 
@@ -18027,7 +21080,7 @@ public object FfiConverterTypePay: FfiConverterRustBuffer<Pay> {
 
 
 /**
- * A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+ * A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
  */
 data class PayMeta (
     /**
@@ -18245,7 +21298,7 @@ public object FfiConverterTypePayWithTax: FfiConverterRustBuffer<PayWithTax> {
 
 
 /**
- * `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+ * `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
  */
 data class PayeeFee (
     var `signer`: KeyRef
@@ -18887,7 +21940,7 @@ public object FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
 
 /**
  * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
- * line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+ * line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
  * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
  */
 data class PqzTransferMulti (
@@ -19260,6 +22313,183 @@ public object FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShiel
 
 
 /**
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+ * profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+ * `BindingConfig`).
+ */
+data class ProfileSdkConfig (
+    var `chainProfiles`: List<ChainProfile>
+    , 
+    var `rpId`: kotlin.String?
+    , 
+    var `gasTables`: List<GasTable>
+    , 
+    var `limits`: Limits?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer<ProfileSdkConfig> {
+    override fun read(buf: ByteBuffer): ProfileSdkConfig {
+        return ProfileSdkConfig(
+            FfiConverterSequenceTypeChainProfile.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceTypeGasTable.read(buf),
+            FfiConverterOptionalTypeLimits.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProfileSdkConfig) = (
+            FfiConverterSequenceTypeChainProfile.allocationSize(value.`chainProfiles`) +
+            FfiConverterOptionalString.allocationSize(value.`rpId`) +
+            FfiConverterSequenceTypeGasTable.allocationSize(value.`gasTables`) +
+            FfiConverterOptionalTypeLimits.allocationSize(value.`limits`)
+    )
+
+    override fun write(value: ProfileSdkConfig, buf: ByteBuffer) {
+            FfiConverterSequenceTypeChainProfile.write(value.`chainProfiles`, buf)
+            FfiConverterOptionalString.write(value.`rpId`, buf)
+            FfiConverterSequenceTypeGasTable.write(value.`gasTables`, buf)
+            FfiConverterOptionalTypeLimits.write(value.`limits`, buf)
+    }
+}
+
+
+
+data class ProfileSettings (
+    var `rev`: kotlin.ULong
+    , 
+    var `chains`: ChainSettingsMap
+    , 
+    var `caps`: Caps
+    , 
+    var `defaultChain`: kotlin.String?
+    , 
+    var `idleLockS`: kotlin.ULong?
+    , 
+    var `clipboard`: kotlin.Boolean
+    , 
+    var `credentials`: List<CredentialRef>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileSettings: FfiConverterRustBuffer<ProfileSettings> {
+    override fun read(buf: ByteBuffer): ProfileSettings {
+        return ProfileSettings(
+            FfiConverterULong.read(buf),
+            FfiConverterTypeChainSettingsMap.read(buf),
+            FfiConverterTypeCaps.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeCredentialRef.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProfileSettings) = (
+            FfiConverterULong.allocationSize(value.`rev`) +
+            FfiConverterTypeChainSettingsMap.allocationSize(value.`chains`) +
+            FfiConverterTypeCaps.allocationSize(value.`caps`) +
+            FfiConverterOptionalString.allocationSize(value.`defaultChain`) +
+            FfiConverterOptionalULong.allocationSize(value.`idleLockS`) +
+            FfiConverterBoolean.allocationSize(value.`clipboard`) +
+            FfiConverterSequenceTypeCredentialRef.allocationSize(value.`credentials`)
+    )
+
+    override fun write(value: ProfileSettings, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`rev`, buf)
+            FfiConverterTypeChainSettingsMap.write(value.`chains`, buf)
+            FfiConverterTypeCaps.write(value.`caps`, buf)
+            FfiConverterOptionalString.write(value.`defaultChain`, buf)
+            FfiConverterOptionalULong.write(value.`idleLockS`, buf)
+            FfiConverterBoolean.write(value.`clipboard`, buf)
+            FfiConverterSequenceTypeCredentialRef.write(value.`credentials`, buf)
+    }
+}
+
+
+
+/**
+ * What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+ * (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+ */
+data class ProfilesConfig (
+    var `expectApi`: kotlin.UInt
+    , 
+    var `needFeatures`: kotlin.ULong
+    , 
+    var `root`: kotlin.String
+    , 
+    var `limits`: Limits
+    , 
+    /**
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     */
+    var `kdfMaxKib`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfilesConfig: FfiConverterRustBuffer<ProfilesConfig> {
+    override fun read(buf: ByteBuffer): ProfilesConfig {
+        return ProfilesConfig(
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeLimits.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProfilesConfig) = (
+            FfiConverterUInt.allocationSize(value.`expectApi`) +
+            FfiConverterULong.allocationSize(value.`needFeatures`) +
+            FfiConverterString.allocationSize(value.`root`) +
+            FfiConverterTypeLimits.allocationSize(value.`limits`) +
+            FfiConverterUInt.allocationSize(value.`kdfMaxKib`)
+    )
+
+    override fun write(value: ProfilesConfig, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`expectApi`, buf)
+            FfiConverterULong.write(value.`needFeatures`, buf)
+            FfiConverterString.write(value.`root`, buf)
+            FfiConverterTypeLimits.write(value.`limits`, buf)
+            FfiConverterUInt.write(value.`kdfMaxKib`, buf)
+    }
+}
+
+
+
+/**
  * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
  * native `evm` key).
  */
@@ -19478,8 +22708,9 @@ public object FfiConverterTypeRegistrationBlob: FfiConverterRustBuffer<Registrat
 
 /**
  * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
- * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
- * the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+ * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+ * of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+ * step's gas and the total.
  */
 data class RegistrationGas (
     /**
@@ -19602,7 +22833,7 @@ public object FfiConverterTypeRegistrationState: FfiConverterRustBuffer<Registra
 
 
 /**
- * `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+ * `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
  * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
  */
 data class RelayFee (
@@ -19775,7 +23006,7 @@ public object FfiConverterTypeRescueVault: FfiConverterRustBuffer<RescueVault> {
 
 
 /**
- * `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+ * `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
  * usual 20) past the last registered index.
  */
 data class Restore (
@@ -19877,6 +23108,49 @@ public object FfiConverterTypeReviewField: FfiConverterRustBuffer<ReviewField> {
             FfiConverterString.write(value.`value`, buf)
             FfiConverterString.write(value.`display`, buf)
             FfiConverterTypeSource.write(value.`source`, buf)
+    }
+}
+
+
+
+data class ReviewItem (
+    var `id`: kotlin.UInt
+    , 
+    var `kept`: kotlin.Boolean
+    , 
+    var `setting`: Setting
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeReviewItem: FfiConverterRustBuffer<ReviewItem> {
+    override fun read(buf: ByteBuffer): ReviewItem {
+        return ReviewItem(
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeSetting.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ReviewItem) = (
+            FfiConverterUInt.allocationSize(value.`id`) +
+            FfiConverterBoolean.allocationSize(value.`kept`) +
+            FfiConverterTypeSetting.allocationSize(value.`setting`)
+    )
+
+    override fun write(value: ReviewItem, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`id`, buf)
+            FfiConverterBoolean.write(value.`kept`, buf)
+            FfiConverterTypeSetting.write(value.`setting`, buf)
     }
 }
 
@@ -20276,7 +23550,7 @@ data class SignedOpBlob (
     var `v`: kotlin.UInt
     , 
     /**
-     * the profile's `chain_uid` (`0x` + 64 hex)
+     * the chain profile's `chain_uid` (`0x` + 64 hex)
      */
     var `chainUid`: kotlin.String
     , 
@@ -20568,7 +23842,8 @@ data class StepGas (
     var `gas`: kotlin.ULong?
     , 
     /**
-     * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
      */
     var `regularGas`: kotlin.ULong?
     
@@ -20772,9 +24047,10 @@ data class SubmitQuote (
     var `gasLimit`: kotlin.ULong
     , 
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-     * known (a native send's estimate, an app's figure); 0 on the gateway path
+     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
+     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * as the base; 0 on the gateway path
      */
     var `regularGas`: kotlin.ULong
     , 
@@ -20802,7 +24078,7 @@ data class SubmitQuote (
     var `feeToRelayer`: kotlin.String
     , 
     /**
-     * the gateways the body goes to, by index in the profile's list
+     * the gateways the body goes to, by index in the chain profile's list
      */
     var `gateways`: List<kotlin.UInt>
     , 
@@ -20961,7 +24237,7 @@ data class TokenInfo (
     var `decimals`: kotlin.UByte
     , 
     /**
-     * on the profile's reviewed list
+     * on the chain profile's reviewed list
      */
     var `listed`: kotlin.Boolean
     , 
@@ -21016,7 +24292,7 @@ public object FfiConverterTypeTokenInfo: FfiConverterRustBuffer<TokenInfo> {
 
 
 /**
- * A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+ * A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
  * `receive_token`, each settlement at least `min_fill` unless it closes the order.
  */
 data class TradeOrder (
@@ -21027,7 +24303,7 @@ data class TradeOrder (
     var `sellToken`: kotlin.String
     , 
     /**
-     * a DEX of the profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-0035)
      */
     var `dex`: kotlin.String
     , 
@@ -21218,7 +24494,7 @@ public object FfiConverterTypeTransfer: FfiConverterRustBuffer<Transfer> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAAcceptAdmin
  */
 data class UaAcceptAdmin (
@@ -21234,7 +24510,7 @@ data class UaAcceptAdmin (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21286,7 +24562,7 @@ public object FfiConverterTypeUaAcceptAdmin: FfiConverterRustBuffer<UaAcceptAdmi
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveDexRelease
  */
 data class UaApproveDexRelease (
@@ -21316,7 +24592,7 @@ data class UaApproveDexRelease (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21389,7 +24665,7 @@ public object FfiConverterTypeUaApproveDexRelease: FfiConverterRustBuffer<UaAppr
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveRelease
  */
 data class UaApproveRelease (
@@ -21427,7 +24703,7 @@ data class UaApproveRelease (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21512,7 +24788,7 @@ public object FfiConverterTypeUaApproveRelease: FfiConverterRustBuffer<UaApprove
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveTokenRelease
  */
 data class UaApproveTokenRelease (
@@ -21544,7 +24820,7 @@ data class UaApproveTokenRelease (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21620,7 +24896,7 @@ public object FfiConverterTypeUaApproveTokenRelease: FfiConverterRustBuffer<UaAp
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelGrant
  */
 data class UaCancelGrant (
@@ -21640,7 +24916,7 @@ data class UaCancelGrant (
     var `account`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21698,7 +24974,7 @@ public object FfiConverterTypeUaCancelGrant: FfiConverterRustBuffer<UaCancelGran
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonce
  */
 data class UaCancelNonce (
@@ -21714,7 +24990,7 @@ data class UaCancelNonce (
     var `lane`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21766,7 +25042,7 @@ public object FfiConverterTypeUaCancelNonce: FfiConverterRustBuffer<UaCancelNonc
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonceFor
  */
 data class UaCancelNonceFor (
@@ -21784,7 +25060,7 @@ data class UaCancelNonceFor (
     var `lane`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21839,7 +25115,7 @@ public object FfiConverterTypeUaCancelNonceFor: FfiConverterRustBuffer<UaCancelN
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelRate
  */
 data class UaCancelRate (
@@ -21855,7 +25131,7 @@ data class UaCancelRate (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21907,7 +25183,7 @@ public object FfiConverterTypeUaCancelRate: FfiConverterRustBuffer<UaCancelRate>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateDex
  */
 data class UaCreateDex (
@@ -21929,7 +25205,7 @@ data class UaCreateDex (
     var `config`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21990,7 +25266,7 @@ public object FfiConverterTypeUaCreateDex: FfiConverterRustBuffer<UaCreateDex> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateInstance
  */
 data class UaCreateInstance (
@@ -22016,7 +25292,7 @@ data class UaCreateInstance (
     var `initCall`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22083,7 +25359,7 @@ public object FfiConverterTypeUaCreateInstance: FfiConverterRustBuffer<UaCreateI
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateToken
  */
 data class UaCreateToken (
@@ -22107,7 +25383,7 @@ data class UaCreateToken (
     var `config`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22171,7 +25447,7 @@ public object FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToke
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateDex
  */
 data class UaDeprecateDex (
@@ -22191,7 +25467,7 @@ data class UaDeprecateDex (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22249,7 +25525,7 @@ public object FfiConverterTypeUaDeprecateDex: FfiConverterRustBuffer<UaDeprecate
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateRelease
  */
 data class UaDeprecateRelease (
@@ -22273,7 +25549,7 @@ data class UaDeprecateRelease (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22337,7 +25613,7 @@ public object FfiConverterTypeUaDeprecateRelease: FfiConverterRustBuffer<UaDepre
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateToken
  */
 data class UaDeprecateToken (
@@ -22359,7 +25635,7 @@ data class UaDeprecateToken (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22420,7 +25696,7 @@ public object FfiConverterTypeUaDeprecateToken: FfiConverterRustBuffer<UaDepreca
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableFeature
  */
 data class UaDisableFeature (
@@ -22438,7 +25714,7 @@ data class UaDisableFeature (
     var `bit`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22493,7 +25769,7 @@ public object FfiConverterTypeUaDisableFeature: FfiConverterRustBuffer<UaDisable
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableWrap
  */
 data class UaDisableWrap (
@@ -22513,7 +25789,7 @@ data class UaDisableWrap (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22571,7 +25847,7 @@ public object FfiConverterTypeUaDisableWrap: FfiConverterRustBuffer<UaDisableWra
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAEnableFeature
  */
 data class UaEnableFeature (
@@ -22589,7 +25865,7 @@ data class UaEnableFeature (
     var `bit`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22644,7 +25920,7 @@ public object FfiConverterTypeUaEnableFeature: FfiConverterRustBuffer<UaEnableFe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAExecuteRate
  */
 data class UaExecuteRate (
@@ -22660,7 +25936,7 @@ data class UaExecuteRate (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22712,7 +25988,7 @@ public object FfiConverterTypeUaExecuteRate: FfiConverterRustBuffer<UaExecuteRat
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAForceTransfer
  */
 data class UaForceTransfer (
@@ -22732,7 +26008,7 @@ data class UaForceTransfer (
     var `amount`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22790,7 +26066,7 @@ public object FfiConverterTypeUaForceTransfer: FfiConverterRustBuffer<UaForceTra
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAFreeze
  */
 data class UaFreeze (
@@ -22812,7 +26088,7 @@ data class UaFreeze (
     var `recordId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22873,7 +26149,7 @@ public object FfiConverterTypeUaFreeze: FfiConverterRustBuffer<UaFreeze> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAGrantRole
  */
 data class UaGrantRole (
@@ -22893,7 +26169,7 @@ data class UaGrantRole (
     var `account`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23003,7 +26279,7 @@ public object FfiConverterTypeUaLine: FfiConverterRustBuffer<UaLine> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMint
  */
 data class UaMint (
@@ -23023,7 +26299,7 @@ data class UaMint (
     var `amount`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23081,7 +26357,7 @@ public object FfiConverterTypeUaMint: FfiConverterRustBuffer<UaMint> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMintToUA
  */
 data class UaMintToUa (
@@ -23101,7 +26377,7 @@ data class UaMintToUa (
     var `amount`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23159,7 +26435,7 @@ public object FfiConverterTypeUaMintToUA: FfiConverterRustBuffer<UaMintToUa> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAOperatorTransfer
  */
 data class UaOperatorTransfer (
@@ -23183,7 +26459,7 @@ data class UaOperatorTransfer (
     var `refId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23247,7 +26523,7 @@ public object FfiConverterTypeUaOperatorTransfer: FfiConverterRustBuffer<UaOpera
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPause
  */
 data class UaPause (
@@ -23267,7 +26543,7 @@ data class UaPause (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23325,7 +26601,7 @@ public object FfiConverterTypeUaPause: FfiConverterRustBuffer<UaPause> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzCancelVerifier
  */
 data class UaPqzCancelVerifier (
@@ -23341,7 +26617,7 @@ data class UaPqzCancelVerifier (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23393,7 +26669,7 @@ public object FfiConverterTypeUaPqzCancelVerifier: FfiConverterRustBuffer<UaPqzC
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzRevokeVerifier
  */
 data class UaPqzRevokeVerifier (
@@ -23409,7 +26685,7 @@ data class UaPqzRevokeVerifier (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23461,7 +26737,7 @@ public object FfiConverterTypeUaPqzRevokeVerifier: FfiConverterRustBuffer<UaPqzR
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzSetVerifier
  */
 data class UaPqzSetVerifier (
@@ -23479,7 +26755,7 @@ data class UaPqzSetVerifier (
     var `next`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23534,7 +26810,7 @@ public object FfiConverterTypeUaPqzSetVerifier: FfiConverterRustBuffer<UaPqzSetV
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAProposeRate
  */
 data class UaProposeRate (
@@ -23556,7 +26832,7 @@ data class UaProposeRate (
     var `den`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23617,7 +26893,7 @@ public object FfiConverterTypeUaProposeRate: FfiConverterRustBuffer<UaProposeRat
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishClassEnv
  */
 data class UaPublishClassEnv (
@@ -23641,7 +26917,7 @@ data class UaPublishClassEnv (
     var `env`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23705,7 +26981,7 @@ public object FfiConverterTypeUaPublishClassEnv: FfiConverterRustBuffer<UaPublis
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishDexEnv
  */
 data class UaPublishDexEnv (
@@ -23725,7 +27001,7 @@ data class UaPublishDexEnv (
     var `env`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23783,7 +27059,7 @@ public object FfiConverterTypeUaPublishDexEnv: FfiConverterRustBuffer<UaPublishD
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishTokenEnv
  */
 data class UaPublishTokenEnv (
@@ -23805,7 +27081,7 @@ data class UaPublishTokenEnv (
     var `env`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23866,7 +27142,7 @@ public object FfiConverterTypeUaPublishTokenEnv: FfiConverterRustBuffer<UaPublis
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARecordOrder
  */
 data class UaRecordOrder (
@@ -23894,7 +27170,7 @@ data class UaRecordOrder (
     var `freezeUntil`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23964,7 +27240,7 @@ public object FfiConverterTypeUaRecordOrder: FfiConverterRustBuffer<UaRecordOrde
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceAdmin
  */
 data class UaRenounceAdmin (
@@ -23980,7 +27256,7 @@ data class UaRenounceAdmin (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24032,7 +27308,7 @@ public object FfiConverterTypeUaRenounceAdmin: FfiConverterRustBuffer<UaRenounce
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceRole
  */
 data class UaRenounceRole (
@@ -24050,7 +27326,7 @@ data class UaRenounceRole (
     var `bit`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24105,7 +27381,7 @@ public object FfiConverterTypeUaRenounceRole: FfiConverterRustBuffer<UaRenounceR
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeApproval
  */
 data class UaRevokeApproval (
@@ -24123,7 +27399,7 @@ data class UaRevokeApproval (
     var `key`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24178,7 +27454,7 @@ public object FfiConverterTypeUaRevokeApproval: FfiConverterRustBuffer<UaRevokeA
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeOrder
  */
 data class UaRevokeOrder (
@@ -24198,7 +27474,7 @@ data class UaRevokeOrder (
     var `reasonRef`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24256,7 +27532,7 @@ public object FfiConverterTypeUaRevokeOrder: FfiConverterRustBuffer<UaRevokeOrde
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeRole
  */
 data class UaRevokeRole (
@@ -24276,7 +27552,7 @@ data class UaRevokeRole (
     var `account`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24334,7 +27610,7 @@ public object FfiConverterTypeUaRevokeRole: FfiConverterRustBuffer<UaRevokeRole>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAllowed
  */
 data class UaSetAllowed (
@@ -24354,7 +27630,7 @@ data class UaSetAllowed (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24412,7 +27688,7 @@ public object FfiConverterTypeUaSetAllowed: FfiConverterRustBuffer<UaSetAllowed>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorKey
  */
 data class UaSetAuditorKey (
@@ -24434,7 +27710,7 @@ data class UaSetAuditorKey (
     var `pop`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24495,7 +27771,7 @@ public object FfiConverterTypeUaSetAuditorKey: FfiConverterRustBuffer<UaSetAudit
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorUA
  */
 data class UaSetAuditorUa (
@@ -24517,7 +27793,7 @@ data class UaSetAuditorUa (
     var `consent`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24578,7 +27854,7 @@ public object FfiConverterTypeUaSetAuditorUA: FfiConverterRustBuffer<UaSetAudito
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetChainEntries
  */
 data class UaSetChainEntries (
@@ -24596,7 +27872,7 @@ data class UaSetChainEntries (
     var `entries`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24651,7 +27927,7 @@ public object FfiConverterTypeUaSetChainEntries: FfiConverterRustBuffer<UaSetCha
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetClassKindEnabled
  */
 data class UaSetClassKindEnabled (
@@ -24673,7 +27949,7 @@ data class UaSetClassKindEnabled (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24734,7 +28010,7 @@ public object FfiConverterTypeUaSetClassKindEnabled: FfiConverterRustBuffer<UaSe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetCompliance
  */
 data class UaSetCompliance (
@@ -24756,7 +28032,7 @@ data class UaSetCompliance (
     var `until`: List<kotlin.String>
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24817,7 +28093,7 @@ public object FfiConverterTypeUaSetCompliance: FfiConverterRustBuffer<UaSetCompl
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetDenied
  */
 data class UaSetDenied (
@@ -24837,7 +28113,7 @@ data class UaSetDenied (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24895,7 +28171,7 @@ public object FfiConverterTypeUaSetDenied: FfiConverterRustBuffer<UaSetDenied> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetExchangeTarget
  */
 data class UaSetExchangeTarget (
@@ -24915,7 +28191,7 @@ data class UaSetExchangeTarget (
     var `listed`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24973,7 +28249,7 @@ public object FfiConverterTypeUaSetExchangeTarget: FfiConverterRustBuffer<UaSetE
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetFeeSplit
  */
 data class UaSetFeeSplit (
@@ -24993,7 +28269,7 @@ data class UaSetFeeSplit (
     var `treasury`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25051,7 +28327,7 @@ public object FfiConverterTypeUaSetFeeSplit: FfiConverterRustBuffer<UaSetFeeSpli
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetGrant
  */
 data class UaSetGrant (
@@ -25073,7 +28349,7 @@ data class UaSetGrant (
     var `terms`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25134,7 +28410,7 @@ public object FfiConverterTypeUaSetGrant: FfiConverterRustBuffer<UaSetGrant> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetKycProvider
  */
 data class UaSetKycProvider (
@@ -25154,7 +28430,7 @@ data class UaSetKycProvider (
     var `enabled`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25212,7 +28488,7 @@ public object FfiConverterTypeUaSetKycProvider: FfiConverterRustBuffer<UaSetKycP
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetListedOnly
  */
 data class UaSetListedOnly (
@@ -25230,7 +28506,7 @@ data class UaSetListedOnly (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25285,7 +28561,7 @@ public object FfiConverterTypeUaSetListedOnly: FfiConverterRustBuffer<UaSetListe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMarket
  */
 data class UaSetMarket (
@@ -25307,7 +28583,7 @@ data class UaSetMarket (
     var `listed`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25368,7 +28644,7 @@ public object FfiConverterTypeUaSetMarket: FfiConverterRustBuffer<UaSetMarket> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxSupply
  */
 data class UaSetMaxSupply (
@@ -25386,7 +28662,7 @@ data class UaSetMaxSupply (
     var `maxSupply`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25441,7 +28717,7 @@ public object FfiConverterTypeUaSetMaxSupply: FfiConverterRustBuffer<UaSetMaxSup
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxWrapSupply
  */
 data class UaSetMaxWrapSupply (
@@ -25459,7 +28735,7 @@ data class UaSetMaxWrapSupply (
     var `maxWrapSupply`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25514,7 +28790,7 @@ public object FfiConverterTypeUaSetMaxWrapSupply: FfiConverterRustBuffer<UaSetMa
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetProofStore
  */
 data class UaSetProofStore (
@@ -25532,7 +28808,7 @@ data class UaSetProofStore (
     var `next`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25587,7 +28863,7 @@ public object FfiConverterTypeUaSetProofStore: FfiConverterRustBuffer<UaSetProof
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRate
  */
 data class UaSetTaxRate (
@@ -25605,7 +28881,7 @@ data class UaSetTaxRate (
     var `ratePpm`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25660,7 +28936,7 @@ public object FfiConverterTypeUaSetTaxRate: FfiConverterRustBuffer<UaSetTaxRate>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRecipient
  */
 data class UaSetTaxRecipient (
@@ -25678,7 +28954,7 @@ data class UaSetTaxRecipient (
     var `taxRecipient`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25733,7 +29009,7 @@ public object FfiConverterTypeUaSetTaxRecipient: FfiConverterRustBuffer<UaSetTax
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTokenKindEnabled
  */
 data class UaSetTokenKindEnabled (
@@ -25753,7 +29029,7 @@ data class UaSetTokenKindEnabled (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25811,7 +29087,7 @@ public object FfiConverterTypeUaSetTokenKindEnabled: FfiConverterRustBuffer<UaSe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetVerifierFee
  */
 data class UaSetVerifierFee (
@@ -25829,7 +29105,7 @@ data class UaSetVerifierFee (
     var `next`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25884,7 +29160,7 @@ public object FfiConverterTypeUaSetVerifierFee: FfiConverterRustBuffer<UaSetVeri
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapLimits
  */
 data class UaSetWrapLimits (
@@ -25908,7 +29184,7 @@ data class UaSetWrapLimits (
     var `unwrapList`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25972,7 +29248,7 @@ public object FfiConverterTypeUaSetWrapLimits: FfiConverterRustBuffer<UaSetWrapL
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapMember
  */
 data class UaSetWrapMember (
@@ -25994,7 +29270,7 @@ data class UaSetWrapMember (
     var `canUnwrap`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26055,7 +29331,7 @@ public object FfiConverterTypeUaSetWrapMember: FfiConverterRustBuffer<UaSetWrapM
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UATransferAdmin
  */
 data class UaTransferAdmin (
@@ -26073,7 +29349,7 @@ data class UaTransferAdmin (
     var `newAdmin`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26128,7 +29404,7 @@ public object FfiConverterTypeUaTransferAdmin: FfiConverterRustBuffer<UaTransfer
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnfreeze
  */
 data class UaUnfreeze (
@@ -26148,7 +29424,7 @@ data class UaUnfreeze (
     var `refId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26206,7 +29482,7 @@ public object FfiConverterTypeUaUnfreeze: FfiConverterRustBuffer<UaUnfreeze> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnpause
  */
 data class UaUnpause (
@@ -26224,7 +29500,7 @@ data class UaUnpause (
     var `refId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26511,7 +29787,7 @@ public object FfiConverterTypeUnwrapToUa: FfiConverterRustBuffer<UnwrapToUa> {
 
 
 /**
- * `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+ * `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
  * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
  * **stored** structure, sent by `payer`.
  */
@@ -26587,6 +29863,54 @@ public object FfiConverterTypeUpdateMsig: FfiConverterRustBuffer<UpdateMsig> {
             FfiConverterTypeKeyRef.write(value.`payer`, buf)
             FfiConverterBoolean.write(value.`verifier`, buf)
             FfiConverterBoolean.write(value.`familyWithoutUpdate`, buf)
+    }
+}
+
+
+
+data class UserProfileInfo (
+    var `id`: kotlin.String
+    , 
+    var `name`: kotlin.String
+    , 
+    var `protected`: kotlin.Boolean
+    , 
+    var `hidden`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUserProfileInfo: FfiConverterRustBuffer<UserProfileInfo> {
+    override fun read(buf: ByteBuffer): UserProfileInfo {
+        return UserProfileInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UserProfileInfo) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterBoolean.allocationSize(value.`protected`) +
+            FfiConverterBoolean.allocationSize(value.`hidden`)
+    )
+
+    override fun write(value: UserProfileInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterBoolean.write(value.`protected`, buf)
+            FfiConverterBoolean.write(value.`hidden`, buf)
     }
 }
 
@@ -26786,7 +30110,7 @@ data class WrapOrder (
     var `token`: kotlin.String
     , 
     /**
-     * a wrapper of the profile's list
+     * a wrapper of the chain profile's list
      */
     var `wrappedToken`: kotlin.String
     , 
@@ -27606,6 +30930,11 @@ data class ZetherTransfer (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    var `auditor`: ZetherAuditorChoice? = null 
     
 ){
     
@@ -27633,6 +30962,7 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
         )
     }
 
@@ -27647,7 +30977,8 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`)
     )
 
     override fun write(value: ZetherTransfer, buf: ByteBuffer) {
@@ -27662,6 +30993,7 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
     }
 }
 
@@ -27669,7 +31001,7 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
 
 /**
  * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
- * the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+ * the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
  * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
  * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
  * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -27700,6 +31032,11 @@ data class ZetherTransferMulti (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    var `auditor`: ZetherAuditorChoice? = null 
     
 ){
     
@@ -27729,6 +31066,7 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
         )
     }
 
@@ -27745,7 +31083,8 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`)
     )
 
     override fun write(value: ZetherTransferMulti, buf: ByteBuffer) {
@@ -27762,6 +31101,7 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
     }
 }
 
@@ -28346,7 +31686,7 @@ public object FfiConverterTypeAuthError : FfiConverterRustBuffer<AuthException> 
 
 
 /**
- * What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+ * What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
  * read at the `finalized` block, or endpoint 0's alone under `failover`.
  */
 
@@ -28411,6 +31751,93 @@ public object FfiConverterTypeClass: FfiConverterRustBuffer<Class> {
 
     override fun write(value: Class, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+sealed class CredentialKind {
+    
+    object Bearer : CredentialKind()
+    
+    
+    object Hmac : CredentialKind()
+    
+    
+    data class Header(
+        val v1: kotlin.String) : CredentialKind()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCredentialKind : FfiConverterRustBuffer<CredentialKind>{
+    override fun read(buf: ByteBuffer): CredentialKind {
+        return when(buf.getInt()) {
+            1 -> CredentialKind.Bearer
+            2 -> CredentialKind.Hmac
+            3 -> CredentialKind.Header(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CredentialKind) = when(value) {
+        is CredentialKind.Bearer -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is CredentialKind.Hmac -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is CredentialKind.Header -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: CredentialKind, buf: ByteBuffer) {
+        when(value) {
+            is CredentialKind.Bearer -> {
+                buf.putInt(1)
+                Unit
+            }
+            is CredentialKind.Hmac -> {
+                buf.putInt(2)
+                Unit
+            }
+            is CredentialKind.Header -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 }
 
@@ -28679,6 +32106,41 @@ public object FfiConverterTypeEndpointAuth : FfiConverterRustBuffer<EndpointAuth
 
 
 
+
+enum class EndpointList {
+    
+    RPC,
+    GATEWAYS,
+    VERIFIERS;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEndpointList: FfiConverterRustBuffer<EndpointList> {
+    override fun read(buf: ByteBuffer) = try {
+        EndpointList.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: EndpointList) = 4UL
+
+    override fun write(value: EndpointList, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 /**
  * An SDK event (appended only).
  */
@@ -28758,7 +32220,7 @@ sealed class Event {
     }
     
     /**
-     * A watched token's balance moved at the profile's final block (spec §14).
+     * A watched token's balance moved at the chain profile's final block (spec §14).
      */
     data class BalanceChanged(
         val `account`: kotlin.String, 
@@ -28796,6 +32258,27 @@ sealed class Event {
 
         companion object
     }
+    
+    /**
+     * user-profiles spec §6, §7.2, §11: an index row or name hint that differs from the profile's envelope; an item, a
+     * manifest, an envelope or a generation below its manifest or anchor; an item its manifest lists but whose file is
+     * missing. No field: no id, name or path.
+     */
+    object ProfileIndexMismatch : Event()
+    
+    
+    object ProfileRollback : Event()
+    
+    
+    object ProfileDamaged : Event()
+    
+    
+    /**
+     * A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+     * protected open removes it (review A-7, plan W7). No field.
+     */
+    object ProfileKeychainStale : Event()
+    
     
 
     
@@ -28849,6 +32332,10 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             11 -> Event.StateChanged(
                 FfiConverterULong.read(buf),
                 )
+            12 -> Event.ProfileIndexMismatch
+            13 -> Event.ProfileRollback
+            14 -> Event.ProfileDamaged
+            15 -> Event.ProfileKeychainStale
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -28935,6 +32422,30 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 + FfiConverterULong.allocationSize(value.`rev`)
             )
         }
+        is Event.ProfileIndexMismatch -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is Event.ProfileRollback -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is Event.ProfileDamaged -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is Event.ProfileKeychainStale -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
     }
 
     override fun write(value: Event, buf: ByteBuffer) {
@@ -28996,6 +32507,22 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             is Event.StateChanged -> {
                 buf.putInt(11)
                 FfiConverterULong.write(value.`rev`, buf)
+                Unit
+            }
+            is Event.ProfileIndexMismatch -> {
+                buf.putInt(12)
+                Unit
+            }
+            is Event.ProfileRollback -> {
+                buf.putInt(13)
+                Unit
+            }
+            is Event.ProfileDamaged -> {
+                buf.putInt(14)
+                Unit
+            }
+            is Event.ProfileKeychainStale -> {
+                buf.putInt(15)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -29119,6 +32646,68 @@ public object FfiConverterTypeExecuteCall : FfiConverterRustBuffer<ExecuteCall>{
 
 
 /**
+ * Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+ */
+sealed class ExportTarget {
+    
+    data class Path(
+        val v1: kotlin.String) : ExportTarget()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeExportTarget : FfiConverterRustBuffer<ExportTarget>{
+    override fun read(buf: ByteBuffer): ExportTarget {
+        return when(buf.getInt()) {
+            1 -> ExportTarget.Path(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ExportTarget) = when(value) {
+        is ExportTarget.Path -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: ExportTarget, buf: ByteBuffer) {
+        when(value) {
+            is ExportTarget.Path -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * A chain family (the `scaas-rpc` readers'). Hedera is `Evm` with its chain id.
  */
 
@@ -29163,21 +32752,25 @@ public object FfiConverterTypeFamily: FfiConverterRustBuffer<Family> {
 
 
 /**
- * A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+ * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
  */
 sealed class FamilyParams {
     
     /**
-     * Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-     * profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
-     * the native denom and the bech32 prefix of the chain's addresses
+     * Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+     * are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+     * hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+     * more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
+     * `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
      */
     data class Cosmos(
         val `chainId`: kotlin.String, 
         val `rest`: List<uniffi.scaas_sdk.EndpointConfig>, 
         val `restPolicy`: uniffi.scaas_sdk.Policy, 
         val `denom`: kotlin.String, 
-        val `prefix`: kotlin.String) : FamilyParams()
+        val `prefix`: kotlin.String, 
+        val `genesis`: kotlin.String, 
+        val `initialHeight`: kotlin.ULong) : FamilyParams()
         
     {
         
@@ -29186,9 +32779,10 @@ sealed class FamilyParams {
     }
     
     /**
-     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-     * and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-     * (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+     * its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+     * address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
+     * lowercase hex (AIP-40's long form)
      */
     data class Aptos(
         val `chainId`: kotlin.UByte, 
@@ -29202,10 +32796,12 @@ sealed class FamilyParams {
     
     /**
      * Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-     * program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+     * program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+     * 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
      */
     data class Solana(
-        val `program`: kotlin.String) : FamilyParams()
+        val `program`: kotlin.String, 
+        val `genesis`: kotlin.String) : FamilyParams()
         
     {
         
@@ -29214,8 +32810,9 @@ sealed class FamilyParams {
     }
     
     /**
-     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-     * and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+     * `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+     * entry is a `C…` holder's native XLM (never derived here)
      */
     data class Soroban(
         val `passphrase`: kotlin.String, 
@@ -29228,13 +32825,11 @@ sealed class FamilyParams {
     }
     
     /**
-     * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-     * §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-     * 32 bytes in base58 `chainIdentifier` must answer
+     * NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+     * `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
      */
-    data class Sui(
-        val `graphql`: List<uniffi.scaas_sdk.EndpointConfig>, 
-        val `graphqlPolicy`: uniffi.scaas_sdk.Policy) : FamilyParams()
+    data class Near(
+        val `genesis`: kotlin.String) : FamilyParams()
         
     {
         
@@ -29243,7 +32838,53 @@ sealed class FamilyParams {
     }
     
     /**
-     * Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+     * Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+     * endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
+     */
+    data class Algorand(
+        val `genesis`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
+     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+     * (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+     * `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
+     */
+    data class Sui(
+        val `graphql`: List<uniffi.scaas_sdk.EndpointConfig>, 
+        val `graphqlPolicy`: uniffi.scaas_sdk.Policy, 
+        val `genesisCheckpoint`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+     * `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+     * write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
+     * read must answer
+     */
+    data class Ton(
+        val `zeroStateRoot`: kotlin.String, 
+        val `zeroStateFile`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
      * Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
      * SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
      * there. The same params serve the relay chain's Substrate side
@@ -29282,6 +32923,8 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 FfiConverterTypePolicy.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterULong.read(buf),
                 )
             2 -> FamilyParams.Aptos(
                 FfiConverterUByte.read(buf),
@@ -29289,16 +32932,28 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 )
             3 -> FamilyParams.Solana(
                 FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
                 )
             4 -> FamilyParams.Soroban(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            5 -> FamilyParams.Sui(
+            5 -> FamilyParams.Near(
+                FfiConverterString.read(buf),
+                )
+            6 -> FamilyParams.Algorand(
+                FfiConverterString.read(buf),
+                )
+            7 -> FamilyParams.Sui(
                 FfiConverterSequenceTypeEndpointConfig.read(buf),
                 FfiConverterTypePolicy.read(buf),
+                FfiConverterString.read(buf),
                 )
-            6 -> FamilyParams.Substrate(
+            8 -> FamilyParams.Ton(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            9 -> FamilyParams.Substrate(
                 FfiConverterSequenceTypeEndpointConfig.read(buf),
                 FfiConverterTypePolicy.read(buf),
                 FfiConverterString.read(buf),
@@ -29318,6 +32973,8 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 + FfiConverterTypePolicy.allocationSize(value.`restPolicy`)
                 + FfiConverterString.allocationSize(value.`denom`)
                 + FfiConverterString.allocationSize(value.`prefix`)
+                + FfiConverterString.allocationSize(value.`genesis`)
+                + FfiConverterULong.allocationSize(value.`initialHeight`)
             )
         }
         is FamilyParams.Aptos -> {
@@ -29333,6 +32990,7 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
             (
                 4UL
                 + FfiConverterString.allocationSize(value.`program`)
+                + FfiConverterString.allocationSize(value.`genesis`)
             )
         }
         is FamilyParams.Soroban -> {
@@ -29343,12 +33001,35 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 + FfiConverterString.allocationSize(value.`xlmSac`)
             )
         }
+        is FamilyParams.Near -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`genesis`)
+            )
+        }
+        is FamilyParams.Algorand -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`genesis`)
+            )
+        }
         is FamilyParams.Sui -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
                 + FfiConverterSequenceTypeEndpointConfig.allocationSize(value.`graphql`)
                 + FfiConverterTypePolicy.allocationSize(value.`graphqlPolicy`)
+                + FfiConverterString.allocationSize(value.`genesisCheckpoint`)
+            )
+        }
+        is FamilyParams.Ton -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`zeroStateRoot`)
+                + FfiConverterString.allocationSize(value.`zeroStateFile`)
             )
         }
         is FamilyParams.Substrate -> {
@@ -29372,6 +33053,8 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 FfiConverterTypePolicy.write(value.`restPolicy`, buf)
                 FfiConverterString.write(value.`denom`, buf)
                 FfiConverterString.write(value.`prefix`, buf)
+                FfiConverterString.write(value.`genesis`, buf)
+                FfiConverterULong.write(value.`initialHeight`, buf)
                 Unit
             }
             is FamilyParams.Aptos -> {
@@ -29383,6 +33066,7 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
             is FamilyParams.Solana -> {
                 buf.putInt(3)
                 FfiConverterString.write(value.`program`, buf)
+                FfiConverterString.write(value.`genesis`, buf)
                 Unit
             }
             is FamilyParams.Soroban -> {
@@ -29391,14 +33075,31 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 FfiConverterString.write(value.`xlmSac`, buf)
                 Unit
             }
-            is FamilyParams.Sui -> {
+            is FamilyParams.Near -> {
                 buf.putInt(5)
+                FfiConverterString.write(value.`genesis`, buf)
+                Unit
+            }
+            is FamilyParams.Algorand -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`genesis`, buf)
+                Unit
+            }
+            is FamilyParams.Sui -> {
+                buf.putInt(7)
                 FfiConverterSequenceTypeEndpointConfig.write(value.`graphql`, buf)
                 FfiConverterTypePolicy.write(value.`graphqlPolicy`, buf)
+                FfiConverterString.write(value.`genesisCheckpoint`, buf)
+                Unit
+            }
+            is FamilyParams.Ton -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`zeroStateRoot`, buf)
+                FfiConverterString.write(value.`zeroStateFile`, buf)
                 Unit
             }
             is FamilyParams.Substrate -> {
-                buf.putInt(6)
+                buf.putInt(9)
                 FfiConverterSequenceTypeEndpointConfig.write(value.`rpc`, buf)
                 FfiConverterTypePolicy.write(value.`rpcPolicy`, buf)
                 FfiConverterString.write(value.`genesis`, buf)
@@ -29502,7 +33203,7 @@ sealed class GasFrom {
     
     
     /**
-     * a row of the named module table, the profile having opted in
+     * a row of the named module table, the chain profile having opted in
      */
     data class Module(
         val v1: kotlin.String) : GasFrom()
@@ -29514,7 +33215,7 @@ sealed class GasFrom {
     }
     
     /**
-     * a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+     * a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
      */
     object Reference : GasFrom()
     
@@ -29671,6 +33372,92 @@ public object FfiConverterTypeHolderKind: FfiConverterRustBuffer<HolderKind> {
 
 
 /**
+ * An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+ */
+sealed class ImportSource {
+    
+    data class Path(
+        val v1: kotlin.String) : ImportSource()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Bytes(
+        val v1: kotlin.ByteArray) : ImportSource()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImportSource : FfiConverterRustBuffer<ImportSource>{
+    override fun read(buf: ByteBuffer): ImportSource {
+        return when(buf.getInt()) {
+            1 -> ImportSource.Path(
+                FfiConverterString.read(buf),
+                )
+            2 -> ImportSource.Bytes(
+                FfiConverterByteArray.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ImportSource) = when(value) {
+        is ImportSource.Path -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+        is ImportSource.Bytes -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: ImportSource, buf: ByteBuffer) {
+        when(value) {
+            is ImportSource.Path -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+            is ImportSource.Bytes -> {
+                buf.putInt(2)
+                FfiConverterByteArray.write(value.v1, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * What is known of an operation in flight (spec §13.5): none of it ends the operation.
  */
 
@@ -29713,7 +33500,18 @@ enum class InFlight {
      * by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
      * `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
      */
-    SIM_REFUSED;
+    SIM_REFUSED,
+    /**
+     * imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
+     * until the user's word, `Op::follow_imported`
+     */
+    IMPORTED,
+    /**
+     * an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+     * transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+     * `resend` asks again, `Op::drop_unsent` ends it
+     */
+    VERDICT_PENDING;
 
     
 
@@ -29804,9 +33602,9 @@ sealed class KeyRef {
     }
     
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-     * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+     * CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
      */
     data class Msig(
         val `ua`: kotlin.String, 
@@ -30033,12 +33831,12 @@ enum class L1Fee {
      */
     OP_STACK,
     /**
-     * the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
      * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
      */
     IN_ESTIMATE,
     /**
-     * the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
      * transaction, never below the chain's own
      */
     LINEA;
@@ -30203,7 +34001,7 @@ public object FfiConverterTypeMsigSlotValue : FfiConverterRustBuffer<MsigSlotVal
 
 
 /**
- * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+ * An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
 sealed class OpState {
@@ -30615,8 +34413,135 @@ public object FfiConverterTypePresence: FfiConverterRustBuffer<Presence> {
 
 
 
+
+enum class ProfilePart {
+    
+    SDK,
+    PQ_CHAT,
+    PQ_VAULT;
+
+    
+
+
+    companion object
+}
+
+
 /**
- * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+ * @suppress
+ */
+public object FfiConverterTypeProfilePart: FfiConverterRustBuffer<ProfilePart> {
+    override fun read(buf: ByteBuffer) = try {
+        ProfilePart.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ProfilePart) = 4UL
+
+    override fun write(value: ProfilePart, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+ * authenticator's platform secret (plan W3b, spec §7.6).
+ */
+sealed class ProfileUnlock: Disposable  {
+    
+    data class Passphrase(
+        val v1: uniffi.scaas_sdk.SecretBytes) : ProfileUnlock()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object Platform : ProfileUnlock()
+    
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        when(this) {
+            is ProfileUnlock.Passphrase -> {
+                
+    Disposable.destroy(
+        this.v1
+    )
+                
+            }
+            is ProfileUnlock.Platform -> {// Nothing to destroy
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileUnlock : FfiConverterRustBuffer<ProfileUnlock>{
+    override fun read(buf: ByteBuffer): ProfileUnlock {
+        return when(buf.getInt()) {
+            1 -> ProfileUnlock.Passphrase(
+                FfiConverterTypeSecretBytes.read(buf),
+                )
+            2 -> ProfileUnlock.Platform
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ProfileUnlock) = when(value) {
+        is ProfileUnlock.Passphrase -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeSecretBytes.allocationSize(value.v1)
+            )
+        }
+        is ProfileUnlock.Platform -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: ProfileUnlock, buf: ByteBuffer) {
+        when(value) {
+            is ProfileUnlock.Passphrase -> {
+                buf.putInt(1)
+                FfiConverterTypeSecretBytes.write(value.v1, buf)
+                Unit
+            }
+            is ProfileUnlock.Platform -> {
+                buf.putInt(2)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
  */
 sealed class RescueOp {
     
@@ -30764,7 +34689,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
         class ChainUnknown(message: String) : SdkException(message)
         
-        class ProfileMismatch(message: String) : SdkException(message)
+        class ChainProfileMismatch(message: String) : SdkException(message)
         
         class FeatureMissing(message: String) : SdkException(message)
         
@@ -30835,13 +34760,13 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class GasUnquoted(message: String) : SdkException(message)
         
     /**
-     * An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-     * T13b ruling 1).
+     * An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+     * the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
      */
         class ValidUntilRefused(message: String) : SdkException(message)
         
     /**
-     * A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+     * A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
      * factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
      */
         class TokenUncatalogued(message: String) : SdkException(message)
@@ -30858,7 +34783,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class SignerNotAccountKey(message: String) : SdkException(message)
         
     /**
-     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
      * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
      */
         class PqzOpeningUnsupported(message: String) : SdkException(message)
@@ -30908,7 +34833,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
     /**
      * A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
      */
         class RegistrationVerifyOnly(message: String) : SdkException(message)
         
@@ -30924,20 +34849,20 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
     /**
      * An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-     * wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+     * wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
      */
         class DexNotListed(message: String) : SdkException(message)
         
     /**
      * A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-     * holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+     * holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
      */
         class PqzAuditorNative(message: String) : SdkException(message)
         
     /**
-     * A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-     * registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-     * sent.
+     * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+     * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+     * refused, nothing sent.
      */
         class GasAboveBlockShare(message: String) : SdkException(message)
         
@@ -30981,7 +34906,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
     /**
      * An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-     * off (NODE-SPN-05; CLI-SDK-21).
+     * off (NODE-SPN-0005; CLI-SDK-0021).
      */
         class PayerUnavailable(message: String) : SdkException(message)
         
@@ -31002,17 +34927,17 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
     /**
      * A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-     * tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+     * tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
      */
         class ArweaveItem(message: String) : SdkException(message)
         
     /**
-     * A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+     * A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
      */
         class FileTooLarge(message: String) : SdkException(message)
         
     /**
-     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
      */
         class FileHashMismatch(message: String) : SdkException(message)
         
@@ -31021,13 +34946,84 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
      */
         class Cancelled(message: String) : SdkException(message)
         
+        class ProfileInUse(message: String) : SdkException(message)
+        
+        class ProfileOpen(message: String) : SdkException(message)
+        
+    /**
+     * a `--profile` name or id with no visible profile
+     */
+        class ProfileUnknown(message: String) : SdkException(message)
+        
+        class ProfileNameTaken(message: String) : SdkException(message)
+        
+        class ProfileNameInvalid(message: String) : SdkException(message)
+        
+        class ProfileLimit(message: String) : SdkException(message)
+        
+        class ProfileHiddenLimit(message: String) : SdkException(message)
+        
+        class ProfilePartFull(message: String) : SdkException(message)
+        
+        class ProfileRootUnsafe(message: String) : SdkException(message)
+        
+        class ProfilePassphraseRequired(message: String) : SdkException(message)
+        
+        class ProfilePassphraseWeak(message: String) : SdkException(message)
+        
+        class ProfileFormat(message: String) : SdkException(message)
+        
+        class ProfileVersion(message: String) : SdkException(message)
+        
+        class ProfileKdfTooLarge(message: String) : SdkException(message)
+        
+        class ProfileKdfOutOfMemory(message: String) : SdkException(message)
+        
+        class ProfileSearchTooLarge(message: String) : SdkException(message)
+        
+        class ProfileImportOpen(message: String) : SdkException(message)
+        
+        class ProfileExportTooLarge(message: String) : SdkException(message)
+        
+        class ProfileLocked(message: String) : SdkException(message)
+        
+    /**
+     * a writer that waited 120 s on a re-seal
+     */
+        class ProfileBusy(message: String) : SdkException(message)
+        
+        class KeyLocked(message: String) : SdkException(message)
+        
+    /**
+     * user-profiles spec §7.2 "Errors": the store codes `StoreError::ProfileRollback` and `ProfileDamaged`, by name
+     */
+        class ProfileRollback(message: String) : SdkException(message)
+        
+        class ProfileDamaged(message: String) : SdkException(message)
+        
+    /**
+     * a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
+     */
+        class ProfileHiddenAmbiguous(message: String) : SdkException(message)
+        
+    /**
+     * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+     */
+        class CredentialMissing(message: String) : SdkException(message)
+        
+    /**
+     * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+     * world-readable (review B-3, plan W7)
+     */
+        class CredentialFileReadable(message: String) : SdkException(message)
+        
     /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
         
     /**
-     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
      */
         class Rpc(message: String) : SdkException(message)
         
@@ -31062,7 +35058,7 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             16 -> SdkException.OriginSignature(FfiConverterString.read(buf))
             17 -> SdkException.AuthenticatorRefused(FfiConverterString.read(buf))
             18 -> SdkException.ChainUnknown(FfiConverterString.read(buf))
-            19 -> SdkException.ProfileMismatch(FfiConverterString.read(buf))
+            19 -> SdkException.ChainProfileMismatch(FfiConverterString.read(buf))
             20 -> SdkException.FeatureMissing(FfiConverterString.read(buf))
             21 -> SdkException.PreparedStale(FfiConverterString.read(buf))
             22 -> SdkException.PreparedUnknown(FfiConverterString.read(buf))
@@ -31126,8 +35122,34 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             80 -> SdkException.FileTooLarge(FfiConverterString.read(buf))
             81 -> SdkException.FileHashMismatch(FfiConverterString.read(buf))
             82 -> SdkException.Cancelled(FfiConverterString.read(buf))
-            83 -> SdkException.Ua(FfiConverterString.read(buf))
-            84 -> SdkException.Rpc(FfiConverterString.read(buf))
+            83 -> SdkException.ProfileInUse(FfiConverterString.read(buf))
+            84 -> SdkException.ProfileOpen(FfiConverterString.read(buf))
+            85 -> SdkException.ProfileUnknown(FfiConverterString.read(buf))
+            86 -> SdkException.ProfileNameTaken(FfiConverterString.read(buf))
+            87 -> SdkException.ProfileNameInvalid(FfiConverterString.read(buf))
+            88 -> SdkException.ProfileLimit(FfiConverterString.read(buf))
+            89 -> SdkException.ProfileHiddenLimit(FfiConverterString.read(buf))
+            90 -> SdkException.ProfilePartFull(FfiConverterString.read(buf))
+            91 -> SdkException.ProfileRootUnsafe(FfiConverterString.read(buf))
+            92 -> SdkException.ProfilePassphraseRequired(FfiConverterString.read(buf))
+            93 -> SdkException.ProfilePassphraseWeak(FfiConverterString.read(buf))
+            94 -> SdkException.ProfileFormat(FfiConverterString.read(buf))
+            95 -> SdkException.ProfileVersion(FfiConverterString.read(buf))
+            96 -> SdkException.ProfileKdfTooLarge(FfiConverterString.read(buf))
+            97 -> SdkException.ProfileKdfOutOfMemory(FfiConverterString.read(buf))
+            98 -> SdkException.ProfileSearchTooLarge(FfiConverterString.read(buf))
+            99 -> SdkException.ProfileImportOpen(FfiConverterString.read(buf))
+            100 -> SdkException.ProfileExportTooLarge(FfiConverterString.read(buf))
+            101 -> SdkException.ProfileLocked(FfiConverterString.read(buf))
+            102 -> SdkException.ProfileBusy(FfiConverterString.read(buf))
+            103 -> SdkException.KeyLocked(FfiConverterString.read(buf))
+            104 -> SdkException.ProfileRollback(FfiConverterString.read(buf))
+            105 -> SdkException.ProfileDamaged(FfiConverterString.read(buf))
+            106 -> SdkException.ProfileHiddenAmbiguous(FfiConverterString.read(buf))
+            107 -> SdkException.CredentialMissing(FfiConverterString.read(buf))
+            108 -> SdkException.CredentialFileReadable(FfiConverterString.read(buf))
+            109 -> SdkException.Ua(FfiConverterString.read(buf))
+            110 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -31211,7 +35233,7 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(18)
                 Unit
             }
-            is SdkException.ProfileMismatch -> {
+            is SdkException.ChainProfileMismatch -> {
                 buf.putInt(19)
                 Unit
             }
@@ -31467,18 +35489,339 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(82)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.ProfileInUse -> {
                 buf.putInt(83)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.ProfileOpen -> {
                 buf.putInt(84)
+                Unit
+            }
+            is SdkException.ProfileUnknown -> {
+                buf.putInt(85)
+                Unit
+            }
+            is SdkException.ProfileNameTaken -> {
+                buf.putInt(86)
+                Unit
+            }
+            is SdkException.ProfileNameInvalid -> {
+                buf.putInt(87)
+                Unit
+            }
+            is SdkException.ProfileLimit -> {
+                buf.putInt(88)
+                Unit
+            }
+            is SdkException.ProfileHiddenLimit -> {
+                buf.putInt(89)
+                Unit
+            }
+            is SdkException.ProfilePartFull -> {
+                buf.putInt(90)
+                Unit
+            }
+            is SdkException.ProfileRootUnsafe -> {
+                buf.putInt(91)
+                Unit
+            }
+            is SdkException.ProfilePassphraseRequired -> {
+                buf.putInt(92)
+                Unit
+            }
+            is SdkException.ProfilePassphraseWeak -> {
+                buf.putInt(93)
+                Unit
+            }
+            is SdkException.ProfileFormat -> {
+                buf.putInt(94)
+                Unit
+            }
+            is SdkException.ProfileVersion -> {
+                buf.putInt(95)
+                Unit
+            }
+            is SdkException.ProfileKdfTooLarge -> {
+                buf.putInt(96)
+                Unit
+            }
+            is SdkException.ProfileKdfOutOfMemory -> {
+                buf.putInt(97)
+                Unit
+            }
+            is SdkException.ProfileSearchTooLarge -> {
+                buf.putInt(98)
+                Unit
+            }
+            is SdkException.ProfileImportOpen -> {
+                buf.putInt(99)
+                Unit
+            }
+            is SdkException.ProfileExportTooLarge -> {
+                buf.putInt(100)
+                Unit
+            }
+            is SdkException.ProfileLocked -> {
+                buf.putInt(101)
+                Unit
+            }
+            is SdkException.ProfileBusy -> {
+                buf.putInt(102)
+                Unit
+            }
+            is SdkException.KeyLocked -> {
+                buf.putInt(103)
+                Unit
+            }
+            is SdkException.ProfileRollback -> {
+                buf.putInt(104)
+                Unit
+            }
+            is SdkException.ProfileDamaged -> {
+                buf.putInt(105)
+                Unit
+            }
+            is SdkException.ProfileHiddenAmbiguous -> {
+                buf.putInt(106)
+                Unit
+            }
+            is SdkException.CredentialMissing -> {
+                buf.putInt(107)
+                Unit
+            }
+            is SdkException.CredentialFileReadable -> {
+                buf.putInt(108)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(109)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(110)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
 }
+
+
+
+sealed class Setting {
+    
+    data class Caps(
+        val `chain`: kotlin.String?, 
+        val `caps`: uniffi.scaas_sdk.Caps) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class DefaultChain(
+        val v1: kotlin.String) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class StrictMajority(
+        val v1: kotlin.String) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Endpoint(
+        val `chain`: kotlin.String, 
+        val `list`: uniffi.scaas_sdk.EndpointList, 
+        val `label`: kotlin.String, 
+        val `host`: kotlin.String?) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class First(
+        val `chain`: kotlin.String, 
+        val `list`: uniffi.scaas_sdk.EndpointList, 
+        val `label`: kotlin.String) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class IdleLock(
+        val v1: kotlin.ULong) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object Clipboard : Setting()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSetting : FfiConverterRustBuffer<Setting>{
+    override fun read(buf: ByteBuffer): Setting {
+        return when(buf.getInt()) {
+            1 -> Setting.Caps(
+                FfiConverterOptionalString.read(buf),
+                FfiConverterTypeCaps.read(buf),
+                )
+            2 -> Setting.DefaultChain(
+                FfiConverterString.read(buf),
+                )
+            3 -> Setting.StrictMajority(
+                FfiConverterString.read(buf),
+                )
+            4 -> Setting.Endpoint(
+                FfiConverterString.read(buf),
+                FfiConverterTypeEndpointList.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            5 -> Setting.First(
+                FfiConverterString.read(buf),
+                FfiConverterTypeEndpointList.read(buf),
+                FfiConverterString.read(buf),
+                )
+            6 -> Setting.IdleLock(
+                FfiConverterULong.read(buf),
+                )
+            7 -> Setting.Clipboard
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: Setting) = when(value) {
+        is Setting.Caps -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterOptionalString.allocationSize(value.`chain`)
+                + FfiConverterTypeCaps.allocationSize(value.`caps`)
+            )
+        }
+        is Setting.DefaultChain -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+        is Setting.StrictMajority -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+        is Setting.Endpoint -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chain`)
+                + FfiConverterTypeEndpointList.allocationSize(value.`list`)
+                + FfiConverterString.allocationSize(value.`label`)
+                + FfiConverterOptionalString.allocationSize(value.`host`)
+            )
+        }
+        is Setting.First -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chain`)
+                + FfiConverterTypeEndpointList.allocationSize(value.`list`)
+                + FfiConverterString.allocationSize(value.`label`)
+            )
+        }
+        is Setting.IdleLock -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.v1)
+            )
+        }
+        is Setting.Clipboard -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: Setting, buf: ByteBuffer) {
+        when(value) {
+            is Setting.Caps -> {
+                buf.putInt(1)
+                FfiConverterOptionalString.write(value.`chain`, buf)
+                FfiConverterTypeCaps.write(value.`caps`, buf)
+                Unit
+            }
+            is Setting.DefaultChain -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+            is Setting.StrictMajority -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+            is Setting.Endpoint -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`chain`, buf)
+                FfiConverterTypeEndpointList.write(value.`list`, buf)
+                FfiConverterString.write(value.`label`, buf)
+                FfiConverterOptionalString.write(value.`host`, buf)
+                Unit
+            }
+            is Setting.First -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`chain`, buf)
+                FfiConverterTypeEndpointList.write(value.`list`, buf)
+                FfiConverterString.write(value.`label`, buf)
+                Unit
+            }
+            is Setting.IdleLock -> {
+                buf.putInt(6)
+                FfiConverterULong.write(value.v1, buf)
+                Unit
+            }
+            is Setting.Clipboard -> {
+                buf.putInt(7)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
 
 
 
@@ -31761,7 +36104,7 @@ sealed class SmartCall {
     }
     
     /**
-     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
      */
     data class InitiateRecovery(
         val `account`: kotlin.String, 
@@ -31965,6 +36308,55 @@ sealed class StoreException: kotlin.Exception() {
             get() = ""
     }
     
+    /**
+     * user-profiles spec §7.2 "Errors" (each the `SdkError` of its name): a sealed item that does not open, or a plain item in
+     * a protected profile
+     */
+    class VaultFormat(
+        ) : StoreException() {
+        override val message
+            get() = ""
+    }
+    
+    class ProfileLocked(
+        ) : StoreException() {
+        override val message
+            get() = ""
+    }
+    
+    class ProfilePassphraseRequired(
+        ) : StoreException() {
+        override val message
+            get() = ""
+    }
+    
+    class ProfileRollback(
+        ) : StoreException() {
+        override val message
+            get() = ""
+    }
+    
+    class ProfileDamaged(
+        ) : StoreException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+     */
+    class ProfileBusy(
+        ) : StoreException() {
+        override val message
+            get() = ""
+    }
+    
+    class ProfilePartFull(
+        ) : StoreException() {
+        override val message
+            get() = ""
+    }
+    
 
     
 
@@ -31988,6 +36380,13 @@ public object FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException
             2 -> StoreException.Io()
             3 -> StoreException.Unavailable()
             4 -> StoreException.Unexpected()
+            5 -> StoreException.VaultFormat()
+            6 -> StoreException.ProfileLocked()
+            7 -> StoreException.ProfilePassphraseRequired()
+            8 -> StoreException.ProfileRollback()
+            9 -> StoreException.ProfileDamaged()
+            10 -> StoreException.ProfileBusy()
+            11 -> StoreException.ProfilePartFull()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -32007,6 +36406,34 @@ public object FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException
                 4UL
             )
             is StoreException.Unexpected -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StoreException.VaultFormat -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StoreException.ProfileLocked -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StoreException.ProfilePassphraseRequired -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StoreException.ProfileRollback -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StoreException.ProfileDamaged -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StoreException.ProfileBusy -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is StoreException.ProfilePartFull -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
@@ -32031,6 +36458,34 @@ public object FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException
                 buf.putInt(4)
                 Unit
             }
+            is StoreException.VaultFormat -> {
+                buf.putInt(5)
+                Unit
+            }
+            is StoreException.ProfileLocked -> {
+                buf.putInt(6)
+                Unit
+            }
+            is StoreException.ProfilePassphraseRequired -> {
+                buf.putInt(7)
+                Unit
+            }
+            is StoreException.ProfileRollback -> {
+                buf.putInt(8)
+                Unit
+            }
+            is StoreException.ProfileDamaged -> {
+                buf.putInt(9)
+                Unit
+            }
+            is StoreException.ProfileBusy -> {
+                buf.putInt(10)
+                Unit
+            }
+            is StoreException.ProfilePartFull -> {
+                buf.putInt(11)
+                Unit
+            }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
@@ -32044,7 +36499,7 @@ public object FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException
 sealed class SubmitPath {
     
     /**
-     * a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+     * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
      * given, else `SubmitPathNone`
      */
     data class Auto(
@@ -32057,7 +36512,7 @@ sealed class SubmitPath {
     }
     
     /**
-     * the profile's gateways, the same body to each
+     * the chain profile's gateways, the same body to each
      */
     object Gateway : SubmitPath()
     
@@ -32248,6 +36703,46 @@ public object FfiConverterTypeUnlock : FfiConverterRustBuffer<Unlock>{
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+ * or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+ * field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+ * NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+ */
+
+enum class ZetherAuditorChoice {
+    
+    INCLUDE,
+    OMIT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice> {
+    override fun read(buf: ByteBuffer) = try {
+        ZetherAuditorChoice.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ZetherAuditorChoice) = 4UL
+
+    override fun write(value: ZetherAuditorChoice, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 
@@ -32483,6 +36978,38 @@ public object FfiConverterOptionalTypeForeignAuthenticator: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeProfileKeychain: FfiConverterRustBuffer<ProfileKeychain?> {
+    override fun read(buf: ByteBuffer): ProfileKeychain? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeProfileKeychain.read(buf)
+    }
+
+    override fun allocationSize(value: ProfileKeychain?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeProfileKeychain.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ProfileKeychain?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeProfileKeychain.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<RegistryWrite?> {
     override fun read(buf: ByteBuffer): RegistryWrite? {
         if (buf.get().toInt() == 0) {
@@ -32505,6 +37032,70 @@ public object FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<Regi
         } else {
             buf.put(1)
             FfiConverterTypeRegistryWrite.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeSecretBytes: FfiConverterRustBuffer<SecretBytes?> {
+    override fun read(buf: ByteBuffer): SecretBytes? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeSecretBytes.read(buf)
+    }
+
+    override fun allocationSize(value: SecretBytes?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeSecretBytes.allocationSize(value)
+        }
+    }
+
+    override fun write(value: SecretBytes?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeSecretBytes.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds?> {
+    override fun read(buf: ByteBuffer): ConfirmMigratedSeeds? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeConfirmMigratedSeeds.read(buf)
+    }
+
+    override fun allocationSize(value: ConfirmMigratedSeeds?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeConfirmMigratedSeeds.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ConfirmMigratedSeeds?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeConfirmMigratedSeeds.write(value, buf)
         }
     }
 }
@@ -32675,6 +37266,38 @@ public object FfiConverterOptionalTypeGasSources: FfiConverterRustBuffer<GasSour
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeKdfParams: FfiConverterRustBuffer<KdfParams?> {
+    override fun read(buf: ByteBuffer): KdfParams? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeKdfParams.read(buf)
+    }
+
+    override fun allocationSize(value: KdfParams?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeKdfParams.allocationSize(value)
+        }
+    }
+
+    override fun write(value: KdfParams?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeKdfParams.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeKemRecord: FfiConverterRustBuffer<KemRecord?> {
     override fun read(buf: ByteBuffer): KemRecord? {
         if (buf.get().toInt() == 0) {
@@ -32729,6 +37352,70 @@ public object FfiConverterOptionalTypeKeyPolicy: FfiConverterRustBuffer<KeyPolic
         } else {
             buf.put(1)
             FfiConverterTypeKeyPolicy.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeLimits: FfiConverterRustBuffer<Limits?> {
+    override fun read(buf: ByteBuffer): Limits? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeLimits.read(buf)
+    }
+
+    override fun allocationSize(value: Limits?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeLimits.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Limits?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeLimits.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds?> {
+    override fun read(buf: ByteBuffer): MigratedSeeds? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeMigratedSeeds.read(buf)
+    }
+
+    override fun allocationSize(value: MigratedSeeds?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeMigratedSeeds.allocationSize(value)
+        }
+    }
+
+    override fun write(value: MigratedSeeds?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeMigratedSeeds.write(value, buf)
         }
     }
 }
@@ -33027,6 +37714,70 @@ public object FfiConverterOptionalTypeL1Fee: FfiConverterRustBuffer<L1Fee?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<ProfileUnlock?> {
+    override fun read(buf: ByteBuffer): ProfileUnlock? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeProfileUnlock.read(buf)
+    }
+
+    override fun allocationSize(value: ProfileUnlock?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeProfileUnlock.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ProfileUnlock?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeProfileUnlock.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice?> {
+    override fun read(buf: ByteBuffer): ZetherAuditorChoice? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeZetherAuditorChoice.read(buf)
+    }
+
+    override fun allocationSize(value: ZetherAuditorChoice?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeZetherAuditorChoice.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ZetherAuditorChoice?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeZetherAuditorChoice.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<AllowOpaqueCall?> {
     override fun read(buf: ByteBuffer): AllowOpaqueCall? {
         if (buf.get().toInt() == 0) {
@@ -33049,6 +37800,38 @@ public object FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<Al
         } else {
             buf.put(1)
             FfiConverterTypeAllowOpaqueCall.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeConfirmDeleteUnbacked: FfiConverterRustBuffer<ConfirmDeleteUnbacked?> {
+    override fun read(buf: ByteBuffer): ConfirmDeleteUnbacked? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeConfirmDeleteUnbacked.read(buf)
+    }
+
+    override fun allocationSize(value: ConfirmDeleteUnbacked?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeConfirmDeleteUnbacked.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ConfirmDeleteUnbacked?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeConfirmDeleteUnbacked.write(value, buf)
         }
     }
 }
@@ -33283,6 +38066,62 @@ public object FfiConverterSequenceTypeChainProfile: FfiConverterRustBuffer<List<
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeCredentialRef: FfiConverterRustBuffer<List<CredentialRef>> {
+    override fun read(buf: ByteBuffer): List<CredentialRef> {
+        val len = buf.getInt()
+        return List<CredentialRef>(len) {
+            FfiConverterTypeCredentialRef.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CredentialRef>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCredentialRef.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CredentialRef>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCredentialRef.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeEndpoint: FfiConverterRustBuffer<List<Endpoint>> {
+    override fun read(buf: ByteBuffer): List<Endpoint> {
+        val len = buf.getInt()
+        return List<Endpoint>(len) {
+            FfiConverterTypeEndpoint.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<Endpoint>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEndpoint.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<Endpoint>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEndpoint.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeEndpointConfig: FfiConverterRustBuffer<List<EndpointConfig>> {
     override fun read(buf: ByteBuffer): List<EndpointConfig> {
         val len = buf.getInt()
@@ -33385,6 +38224,34 @@ public object FfiConverterSequenceTypeGasVerify: FfiConverterRustBuffer<List<Gas
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeGasVerify.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeHiddenMatch: FfiConverterRustBuffer<List<HiddenMatch>> {
+    override fun read(buf: ByteBuffer): List<HiddenMatch> {
+        val len = buf.getInt()
+        return List<HiddenMatch>(len) {
+            FfiConverterTypeHiddenMatch.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<HiddenMatch>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeHiddenMatch.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<HiddenMatch>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeHiddenMatch.write(it, buf)
         }
     }
 }
@@ -33759,6 +38626,34 @@ public object FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer<List<R
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeReviewItem: FfiConverterRustBuffer<List<ReviewItem>> {
+    override fun read(buf: ByteBuffer): List<ReviewItem> {
+        val len = buf.getInt()
+        return List<ReviewItem>(len) {
+            FfiConverterTypeReviewItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ReviewItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeReviewItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ReviewItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeReviewItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeSeedInfo: FfiConverterRustBuffer<List<SeedInfo>> {
     override fun read(buf: ByteBuffer): List<SeedInfo> {
         val len = buf.getInt()
@@ -33871,6 +38766,34 @@ public object FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer<List<Tok
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuffer<List<UserProfileInfo>> {
+    override fun read(buf: ByteBuffer): List<UserProfileInfo> {
+        val len = buf.getInt()
+        return List<UserProfileInfo>(len) {
+            FfiConverterTypeUserProfileInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<UserProfileInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeUserProfileInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<UserProfileInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeUserProfileInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer<List<ZetherLeg>> {
     override fun read(buf: ByteBuffer): List<ZetherLeg> {
         val len = buf.getInt()
@@ -33955,6 +38878,34 @@ public object FfiConverterSequenceTypeDelaySentence: FfiConverterRustBuffer<List
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<List<Event>> {
+    override fun read(buf: ByteBuffer): List<Event> {
+        val len = buf.getInt()
+        return List<Event>(len) {
+            FfiConverterTypeEvent.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<Event>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEvent.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<Event>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<List<MsigSlot>> {
     override fun read(buf: ByteBuffer): List<MsigSlot> {
         val len = buf.getInt()
@@ -33979,6 +38930,45 @@ public object FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<List<Msig
 
 
 
+
+/**
+ * @suppress
+ */
+public object FfiConverterMapStringTypeChainSettings: FfiConverterRustBuffer<Map<kotlin.String, ChainSettings>> {
+    override fun read(buf: ByteBuffer): Map<kotlin.String, ChainSettings> {
+        val len = buf.getInt()
+        return buildMap<kotlin.String, ChainSettings>(len) {
+            repeat(len) {
+                val k = FfiConverterString.read(buf)
+                val v = FfiConverterTypeChainSettings.read(buf)
+                this[k] = v
+            }
+        }
+    }
+
+    override fun allocationSize(value: Map<kotlin.String, ChainSettings>): ULong {
+        val spaceForMapSize = 4UL
+        val spaceForChildren = value.map { (k, v) ->
+            FfiConverterString.allocationSize(k) +
+            FfiConverterTypeChainSettings.allocationSize(v)
+        }.sum()
+        return spaceForMapSize + spaceForChildren
+    }
+
+    override fun write(value: Map<kotlin.String, ChainSettings>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        // The parens on `(k, v)` here ensure we're calling the right method,
+        // which is important for compatibility with older android devices.
+        // Ref https://blog.danlew.net/2017/03/16/kotlin-puzzler-whose-line-is-it-anyways/
+        value.forEach { (k, v) ->
+            FfiConverterString.write(k, buf)
+            FfiConverterTypeChainSettings.write(v, buf)
+        }
+    }
+}
+
+
+
 /**
  * Typealias from the type name used in the UDL file to the builtin type.  This
  * is needed because the UDL type name is used in function/method signatures.
@@ -33986,6 +38976,56 @@ public object FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<List<Msig
  */
 public typealias AllowOpaqueCall = kotlin.Boolean
 public typealias FfiConverterTypeAllowOpaqueCall = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ChainSettingsMap = Map<kotlin.String, ChainSettings>
+public typealias FfiConverterTypeChainSettingsMap = FfiConverterMapStringTypeChainSettings
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmDeleteUnbacked = kotlin.Boolean
+public typealias FfiConverterTypeConfirmDeleteUnbacked = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmDeleteUnreadable = kotlin.Boolean
+public typealias FfiConverterTypeConfirmDeleteUnreadable = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmPurgeTombstones = kotlin.Boolean
+public typealias FfiConverterTypeConfirmPurgeTombstones = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmRebuildIndex = kotlin.Boolean
+public typealias FfiConverterTypeConfirmRebuildIndex = FfiConverterBoolean
 
 
 
@@ -34391,5 +39431,25 @@ public typealias FfiConverterTypeValue = FfiConverterString
     )
     }
     
+
+        /**
+         * Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+         * keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+         * `AbiMismatch` is the load check (spec §16.3), run first.
+         */
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+     suspend fun `userProfilesNew`(`config`: ProfilesConfig, `keychain`: ProfileKeychain?, `authenticator`: ForeignAuthenticator?) : UserProfiles {
+        return uniffiRustCallAsync(
+        UniffiLib.uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterTypeProfilesConfig.lower(`config`),FfiConverterOptionalTypeProfileKeychain.lower(`keychain`),FfiConverterOptionalTypeForeignAuthenticator.lower(`authenticator`),),
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfiles.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
 
 

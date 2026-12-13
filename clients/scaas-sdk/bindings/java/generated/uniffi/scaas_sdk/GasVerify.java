@@ -23,7 +23,7 @@ public class GasVerify {
      */
     private GasPerItem perItem;
     /**
-     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
      * check on any registry (every row before the line)
      */
     private GasLine line;

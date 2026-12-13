@@ -6,7 +6,7 @@
 // (statement, proof, witness) tuples are the API shape; a type alias per curve adds nothing.
 #![allow(clippy::type_complexity)]
 
-/// ARCH-POS-13 (ua-rs-sign T15c2, Codex C3; spec no-decryption-oracle §4.7): a helper that decrypts or opens a ciphertext,
+/// ARCH-POS-0013 (ua-rs-sign T15c2, Codex C3; spec no-decryption-oracle §4.7): a helper that decrypts or opens a ciphertext,
 /// entry or memo the caller hands over is `pub` only under feature `hazmat`, `pub(crate)` otherwise (the crate's own code,
 /// the dispatcher behind [`api::HAZMAT`] and the vector generator keep it), so no in-process caller bypasses the gate.
 macro_rules! hazmat_pub {
@@ -29,6 +29,7 @@ pub mod elgamal;
 pub mod envelope;
 pub mod keys;
 pub mod nonce;
+pub mod pool;
 pub mod schnorr;
 pub mod state;
 pub mod transcript;
@@ -38,6 +39,14 @@ pub mod vectors;
 pub mod wasm;
 pub mod zether;
 
+/// Fable F-3 / cx D-12 (ZP-CZT-4): `parts` concatenated into one buffer allocated at its final size before the first byte
+/// is copied, wiped on drop: a secret never sits in a block that grows (a grown `Vec` frees its old block unwiped).
+pub(crate) fn secret_cat(parts: &[&[u8]]) -> zeroize::Zeroizing<Vec<u8>> {
+    let mut v = zeroize::Zeroizing::new(Vec::with_capacity(parts.iter().map(|p| p.len()).sum()));
+    parts.iter().for_each(|p| v.extend_from_slice(p));
+    v
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ZError {
     #[error("bad point: {0}")]
@@ -46,7 +55,7 @@ pub enum ZError {
     BadScalar,
     #[error("bad seed: {0}")]
     BadSeed(&'static str),
-    #[error("plaintext outside [0, 2^bound_bits): negative, or larger than this device's BSGS bound (use zether-read-balance)")]
+    #[error("plaintext outside [0, 2^bound_bits]: negative, or larger than this device's BSGS bound (use zether-read-balance)")]
     DecryptBound,
     #[error("bsgs: {0}")]
     Bsgs(&'static str),

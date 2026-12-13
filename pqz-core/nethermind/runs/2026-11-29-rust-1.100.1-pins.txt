@@ -1,0 +1,11 @@
+# libpqz_ffi.so per set, Dockerfile target ffi-export (build-image.sh's command), deps round 2026-11-29
+# image rust:1.100.0-trixie@sha256:e8406800...8ea254 + rustup 1.100.1, clang 19.1.7 (Debian 13); source tree dev 45bd7d47c
+# build 1 = with the layer cache; build 2 = --no-cache-filter rust,ffi (apt, rustup and cargo again)
+set | old (3zh-core tree, rust 1.97.1 bookworm) | build 1 | build 2
+n2048-kmax1024 | 16b4b0cb054fbca3845e47d174c47452f140993f4e20555f662904494b80e0ef | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | same
+n2304-kmax4096 | f397d9c172fb4c4381b360fb094c7b0e105a6d2f86ffbc0993c5e5c9453f0f31 | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | same
+n2560-kmax16384 | a5c1a70601c02995dcd5b05de33a970d298fad7eaa4887f80bbe35101ee953ff | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | same
+n2816-kmax65536 | 911818ecab322607145c55f81142ef7936a8ed7dedd84024a82fb6f26500e904 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | same
+# controls, n2304-kmax4096, the same tree 45bd7d47c: rust:1.97.1-bookworm (the old Dockerfile) b6ff9c8c6101bc9c01c80018069345ddc58e56addc60852173315cb32e56e53f
+#   (already not the pinned f397d9c1...: pqz-core moved after the 3zh-core pins); rust:1.100.0-bookworm + rustup 1.100.1, clang 14
+#   52980b993cfcc28e24c7525dcc4a12265181ffd24bb859cc0dc539d594d1d1da

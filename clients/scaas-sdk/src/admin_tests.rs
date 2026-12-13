@@ -42,7 +42,7 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-/// An SDK whose profile's router is the rows' router (and a token of the rows' token domain), with the rows' key imported.
+/// An SDK whose chain profile's router is the rows' router (and a token of the rows' token domain), with the rows' key imported.
 /// structures.json context A's registry (the typed_ops rows' `UAAuth` domain).
 const REGISTRY: &str = "0x5ca0000000000000000000000000000000000001";
 
@@ -71,7 +71,9 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
             text(&v["ops"]["AuditorConsent"]["domains"]["zether"]["domain"]["verifyingContract"]);
         c.domains
             .insert(zether, ("SCaaS ZetherToken".into(), salt.clone()));
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint
+        c.no_block_0 = true;
         // structures.json context A's registry, generation 1 (`predecessor() == 0`): a native auditor's consent domain
         c.answers.push((
             REGISTRY.into(),
@@ -80,7 +82,7 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         ));
     }
     let url = serve(chain).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -106,16 +108,19 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         disabled_kinds: vec![],
         family_params: None,
     };
-    let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
-        store: MemoryStore::new(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(Arc::new(|| 1_800_000_000)),
-        gas_tables: vec![],
-    })
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(Arc::new(|| 1_800_000_000)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[&url]),
+    )
     .await
     .unwrap();
     let seed = sdk
@@ -136,6 +141,7 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
             network: "evm".into(),
             secret: sec(&private),
             vault_passphrase: sec(PASS.as_bytes()),
+            key_passphrase: None,
         })
         .await
         .unwrap();
@@ -168,6 +174,10 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
+        // CTR-GOV-0034: the two pool exclusions have no SDK entry point yet (`surface::PLANNED`, layer L4)
+        if crate::surface::PLANNED.contains(&(name.as_str(), "gov_router")) {
+            continue;
+        }
         let m = &row["message"];
         let mut x = r.get("extra").cloned().unwrap_or(json!({}));
         if let Some(c) = x.get("initCall").cloned() {
@@ -205,7 +215,7 @@ async fn every_router_row_is_its_digest() {
         }
         n += 1;
     }
-    // CTR-GOV-33 Change: 62 -> 63, `UACancelNonceFor`
+    // CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`
     assert_eq!(
         n, 63,
         "every router pair, UACancelNonce and UACancelNonceFor among them"
@@ -396,7 +406,7 @@ async fn pqz_auditor_consent_of_a_derived_ua() {
     assert!(!verifies("metatx", &digest_of(&t20)));
     assert!(!verifies("auditor-consent", &digest_of(&[9; 20])));
     // a native (address) auditor: refused up front by name (controller call, owner auto-run 2026-11-19): a native id holds
-    // no PQZ key (CTR-UA-32), so the token refuses it at `_keyOf` before the consent is read; nothing signed
+    // no PQZ key (CTR-UA-0032), so the token refuses it at `_keyOf` before the consent is read; nothing signed
     assert_eq!(
         a.sign_pqz_auditor_consent(req(token.clone()))
             .await
@@ -433,7 +443,7 @@ async fn pqz_auditor_consent_of_a_derived_ua() {
     let _ = (other, salt);
 }
 
-/// The Zether consent (`AuditorConsent` in the Zether token's domain, CTR-ZTH-95) of the seed's Zether UA, against the vector
+/// The Zether consent (`AuditorConsent` in the Zether token's domain, CTR-ZTH-0095) of the seed's Zether UA, against the vector
 /// rows: `scaas-ua`'s typed builder gives the typed_ops row's digest for the row's auditor (the builder the SDK names its own
 /// UA with), the SDK's `pop` verifies under the key's `Y` over the digest naming that UA (`verify_auditor_pop`, the rule
 /// vectors/zether/auditor_pop.json pins for zether-prover and `ZetherAuditor.t.sol`), and not over the row's digest (another

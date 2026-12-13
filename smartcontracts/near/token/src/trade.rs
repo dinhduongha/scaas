@@ -1,4 +1,4 @@
-//! Trade legs, cancel, invalidate (spec §3.4, §3.6; CTR-DEX-09 / -10; README §11). Orders are keyed `(holder, lane,
+//! Trade legs, cancel, invalidate (spec §3.4, §3.6; CTR-DEX-0009 / -0010; README §11). Orders are keyed `(holder, lane,
 //! nonce)` on order lanes of their own (never the meta-tx lanes, dex.md §10); each closes once, filled or cancelled, and
 //! the record is permanent. `min_nonce` per `(holder, lane)` voids every order below it.
 //!
@@ -25,7 +25,7 @@ use scaas_near_common::metaop::*;
 /// 40-byte record overhead); a `min_nonce` record = this + Borsh(holder) (key `n` ‖ holder ‖ lane 32, value u64 8).
 /// `new` measures one of each.
 pub const TRADE_RECORD_OVERHEAD: u64 = 81;
-/// CTR-DEX-10: `min_nonce < 2^(w−1)`, `w` = 64.
+/// CTR-DEX-0010: `min_nonce < 2^(w−1)`, `w` = 64.
 pub const MIN_NONCE_CAP: u64 = 1 << 63;
 
 type R<T> = Result<T, &'static str>;
@@ -301,7 +301,7 @@ impl Token {
         let digest = op.digest();
         // Ruling T8-I1 (controller call): the order closes here, for good. When the counter-leg fails, the DEX refunds
         // this leg's amount, but the order stays `Filled` (it never re-opens): the maker re-signs. Clients bind orders to
-        // a relayer (`Order.relayer = Some`, CTR-DEX-09) by default so only the chosen relayer can pair them.
+        // a relayer (`Order.relayer = Some`, CTR-DEX-0009) by default so only the chosen relayer can pair them.
         self.storage_due += order_bytes(&op.from, &OrderClose::Filled(digest));
         self.orders.insert(
             (op.from.clone(), op.lane, op.nonce),

@@ -1,0 +1,5 @@
+# zether-pool release transcript: extract --check against the published EIP-4844 transcript.json (review R6-3)
+# tool: zether-pool-setup built from 70c9b736a (release profile); input downloaded by
+# clients/zether-prover/pool/scripts/fetch-eip4844-transcript.sh into a mktemp directory, removed afterwards
+step | upstream sha256 | upstream bytes | committed file | committed sha256 | committed bytes | G1 (declared/listed) | G2 (declared/listed) | output | rc
+extract --check | 8ed1c73857e77ae98ea23e36cdcf828ccbf32b423fddc7480de658f9d116c848 | 253714449 | smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json | fcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706 | 3552323 | 32768/32768 | 65/65 | extraction current | 0

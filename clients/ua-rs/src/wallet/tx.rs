@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! EVM transactions (spec §5.5; T5): [`EvmTx`] with named fields per EIP-2718 type, 0 (legacy, EIP-155: `chainId` required),
 //! 1 (EIP-2930), 2 (EIP-1559), 3 (EIP-4844: the signed fields only, never the sidecar). **No type 4**: there is no variant,
-//! so an EIP-7702 transaction cannot be built (CLI-SGN-40); chain id 0 is refused. RLP by `alloy-rlp`; the sighash is
+//! so an EIP-7702 transaction cannot be built (CLI-SGN-0040); chain id 0 is refused. RLP by `alloy-rlp`; the sighash is
 //! `keccak256(rlp([nonce, gasPrice, gasLimit, to, value, data, chainId, 0, 0]))` for type 0 and `keccak256(type ‖ rlp(fields))`
 //! otherwise; [`NativeKey::sign_transaction`] signs it with a secp256k1 native key (RFC 6979, low-s) and returns the envelope
 //! and `(r, s, yParity)`, byte for byte as clientkeys `signTransaction`. The JSON form (clientkeys `evmTransaction`'s input:

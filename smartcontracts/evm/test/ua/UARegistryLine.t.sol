@@ -506,8 +506,8 @@ contract UARegistryLineTest is UARegistryBase {
         assertEq(g[2].popOf(p), g[0].popOf(p));
         assertEq(g[2].uaIndex(p), g[0].uaIndex(p));
         assertEq(keccak256(abi.encode(g[2].webAuthnKeyOf(p))), keccak256(abi.encode(g[0].webAuthnKeyOf(p))));
-        (uint16 k1, bytes memory d1,,,) = g[2].registrationOf(p);
-        (uint16 k0, bytes memory d0,,,) = g[0].registrationOf(p);
+        (uint16 k1, bytes memory d1,,,) = UACall.registrationOf(address(g[2]), p);
+        (uint16 k0, bytes memory d0,,,) = UACall.registrationOf(address(g[0]), p);
         assertEq(k1, k0);
         assertEq(d1, d0);
         (uint64 v2, uint256 e2, uint256 a2) = g[2].msigStateOf(m);
@@ -582,7 +582,7 @@ contract UARegistryLineTest is UARegistryBase {
         g1.cacheExpandedKey(UAKinds.MLDSA44, pk, 0); // the control: in the holding generation
     }
 
-    /// CTR-UA-29: a verify-only kind's list is its home's.
+    /// CTR-UA-0029: a verify-only kind's list is its home's.
     function test_lists_verifyOnly_forwardToHome() public {
         bytes32 id = _register(reg, 0x0101, _key(0x0101));
         UARegistry g2 = _new(address(reg), _one(_vo(0x0101, _standIn(PC, 0), CAP_VO, 0)));
@@ -625,7 +625,7 @@ contract UARegistryLineTest is UARegistryBase {
             IUARegistry.checkedOf.selector,
             IUARegistry.memberSigHashOf.selector,
             IUARegistry.msigStateOf.selector,
-            IUARegistry.msigAt.selector // CTR-UA-74
+            IUARegistry.msigAt.selector // CTR-UA-0074
         ];
         for (uint256 i; i < sel.length; ++i) {
             FakeRegistry f = new FakeRegistry(chainUidA, 1, address(0));

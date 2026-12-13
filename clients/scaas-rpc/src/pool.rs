@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The read rules over endpoint indices, without a transport (spec §4.3–§4.5): failover (CLI-RPC-04), strict majority
-//! (CLI-RPC-05) and the decryption rule (CLI-RPC-06). The transport is the caller's [`Probe`] and read closures; the pool keeps the
+//! The read rules over endpoint indices, without a transport (spec §4.3–§4.5): failover (CLI-RPC-0004), strict majority
+//! (CLI-RPC-0005) and the decryption rule (CLI-RPC-0006). The transport is the caller's [`Probe`] and read closures; the pool keeps the
 //! classes, each endpoint's identity, the highest block seen from the first endpoint, the highest block agreed, and the failover
 //! counters. It never sleeps or arms a timer: a whole read's deadline is computed from one clock (`web-time`) and handed to every
 //! request, whose transport bounds it (F18).
@@ -32,7 +32,7 @@ pub trait MaybeSync {}
 #[cfg(target_arch = "wasm32")]
 impl<T: ?Sized> MaybeSync for T {}
 
-/// Which block an endpoint names for an agreed read (CLI-RPC-05 step 1): its head minus a depth (the default `Depth(1)`, F6),
+/// Which block an endpoint names for an agreed read (CLI-RPC-0005 step 1): its head minus a depth (the default `Depth(1)`, F6),
 /// its head, or its `finalized` block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BlockChoice {
@@ -91,7 +91,7 @@ impl From<EndpointFailure> for ReadError {
     }
 }
 
-/// A failover answer: the value and the index of the endpoint that gave it (CLI-RPC-04).
+/// A failover answer: the value and the index of the endpoint that gave it (CLI-RPC-0004).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer<T> {
     pub value: T,
@@ -107,7 +107,7 @@ pub struct ReadAt<H> {
     pub deadline: Option<Instant>,
 }
 
-/// An agreed read (CLI-RPC-05): the value, the block, the endpoints that agreed, and the highest number any endpoint named.
+/// An agreed read (CLI-RPC-0005): the value, the block, the endpoints that agreed, and the highest number any endpoint named.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agreed<T, H> {
     pub value: T,
@@ -125,7 +125,7 @@ pub struct Pool {
     read_timeout: Duration,
     /// an agreed read's freshness ([`crate::endpoint::MAX_LAG`], T13 S1)
     max_lag: u64,
-    /// a `chain_uid` is pinned: required by strict majority and by a read that feeds a decryption (CLI-RPC-03)
+    /// a `chain_uid` is pinned: required by strict majority and by a read that feeds a decryption (CLI-RPC-0003)
     pinned: bool,
     identity: Arc<Vec<OnceLock<bool>>>,
     /// set beside a `false` identity when the endpoint was refused by name (T13 S16)
@@ -338,11 +338,11 @@ impl Pool {
         }
     }
 
-    /// CLI-RPC-04: one endpoint answers the whole read, in list order. The next starts from scratch when the current fails,
+    /// CLI-RPC-0004: one endpoint answers the whole read, in list order. The next starts from scratch when the current fails,
     /// is another chain, or (after the first used) is below the highest block seen; a revert is final from the first endpoint
     /// used only (a later one's is kept and moves on). One pass, no retry.
     ///
-    /// `a_read_without_a_purpose_cannot_feed_a_decryption` (CLI-RPC-06): every read names its [`Purpose`]; one without does not
+    /// `a_read_without_a_purpose_cannot_feed_a_decryption` (CLI-RPC-0006): every read names its [`Purpose`]; one without does not
     /// compile (the control beside it does):
     ///
     /// ```compile_fail
@@ -441,10 +441,10 @@ impl Pool {
         Instant::now() + self.read_timeout
     }
 
-    /// CLI-RPC-05: the same complete answer at the same block from ⌊n/2⌋ + 1 endpoints of the list (spec §4.4). `f` runs on every
+    /// CLI-RPC-0005: the same complete answer at the same block from ⌊n/2⌋ + 1 endpoints of the list (spec §4.4). `f` runs on every
     /// endpoint, concurrently, pinned to `ReadAt`; a revert is a value compared by its data. Decides as soon as `need` equal
     /// answers have passed the re-check (the rest dropped); one fallback round at the next lower named number; one deadline.
-    /// CLI-RPC-06 under strict majority: a `discovered` endpoint serves a decryption read only when `n ≥ 3`, and the agreeing
+    /// CLI-RPC-0006 under strict majority: a `discovered` endpoint serves a decryption read only when `n ≥ 3`, and the agreeing
     /// group holds a `named` or `default` member (owner, Q6 (b)).
     pub async fn agree<T, P, F, Fut>(
         &self,
@@ -459,7 +459,48 @@ impl Pool {
         F: Fn(ReadAt<P::Hash>) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
+        self.agree_among(probe, choice, purpose, false, f).await
+    }
+
+    /// [`Pool::agree`] over the list's `named` endpoints only (R13 of the TreeKEM spec, ARCH-POS-0015: a strict majority over at
+    /// least 3 named endpoints, discovered and default nodes do not count): `need` is ⌊m/2⌋ + 1 of the `m` named ones, the
+    /// others are not asked; fewer than 3 named is `AgreementNeedsThree`.
+    pub async fn agree_named<T, P, F, Fut>(
+        &self,
+        probe: &P,
+        choice: BlockChoice,
+        purpose: Purpose,
+        f: F,
+    ) -> Result<Agreed<T, P::Hash>, RpcError>
+    where
+        T: Clone + PartialEq,
+        P: Probe,
+        F: Fn(ReadAt<P::Hash>) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
+        self.agree_among(probe, choice, purpose, true, f).await
+    }
+
+    async fn agree_among<T, P, F, Fut>(
+        &self,
+        probe: &P,
+        choice: BlockChoice,
+        purpose: Purpose,
+        only_named: bool,
+        f: F,
+    ) -> Result<Agreed<T, P::Hash>, RpcError>
+    where
+        T: Clone + PartialEq,
+        P: Probe,
+        F: Fn(ReadAt<P::Hash>) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
         let n = self.len();
+        let member = |i: usize| !only_named || self.classes[i] == Class::Named;
+        let m = (0..n).filter(|&i| member(i)).count();
+        if only_named && m < 3 {
+            return Err(RpcError::AgreementNeedsThree);
+        }
         if n < 2 {
             return Err(RpcError::argument(
                 "strict_majority needs two endpoints or more",
@@ -470,7 +511,7 @@ impl Pool {
                 "strict_majority needs a pinned chain_uid",
             ));
         }
-        let need = n / 2 + 1;
+        let need = m / 2 + 1;
         let trusted = |i: usize| self.classes[i] != Class::Discovered;
         if purpose == Purpose::FeedsDecryption {
             if !(0..n).any(trusted) {
@@ -486,18 +527,26 @@ impl Pool {
         // (1) identity and the block each endpoint names, concurrently; every name is waited for (each one request, under its
         // timeout and the deadline): the need-th highest needs them all
         let names: Vec<Option<u64>> = futures::future::join_all((0..n).map(|i| async move {
-            self.identity_ok(probe, i, deadline).await?;
-            probe.named(i, choice, deadline).await
+            if !member(i) {
+                return None;
+            }
+            Some(
+                async {
+                    self.identity_ok(probe, i, deadline).await?;
+                    probe.named(i, choice, deadline).await
+                }
+                .await,
+            )
         }))
         .await
         .into_iter()
-        .map(|r| r.map_err(|e| failures.push(self.label(e))).ok())
+        .map(|r| r?.map_err(|e| failures.push(self.label(e))).ok())
         .collect();
         let mut sorted: Vec<u64> = names.iter().flatten().copied().collect();
         sorted.sort_unstable_by(|a, b| b.cmp(a));
         let highest_named = sorted.first().copied().unwrap_or(0);
         let no = |largest: usize, failures: Vec<EndpointFailure>| RpcError::EndpointNoMajority {
-            n,
+            n: m,
             need,
             largest,
             failures,
@@ -698,7 +747,7 @@ impl Pool {
     }
 }
 
-/// The indexers' event-set quorum (NODE-IDX-01, moved from the node's `finality.rs`): the first endpoint always counts; `others`
+/// The indexers' event-set quorum (NODE-IDX-0001, moved from the node's `finality.rs`): the first endpoint always counts; `others`
 /// are the remaining independent endpoints.
 pub fn quorum_ok<H: PartialEq>(primary: H, others: &[Option<H>], quorum: usize) -> bool {
     1 + others

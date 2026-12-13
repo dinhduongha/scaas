@@ -8,8 +8,8 @@ import {UARegistryBase} from "./UARegistryBase.sol";
 import {VerifyOnlyStandIn} from "./UARegistryLine.t.sol";
 import {UACall} from "./UACall.sol";
 
-/// The consumer path (spec 2026-11-19-registry-verify-only-kinds §4, CTR-UA-60; plan Task 5) and the three-state call with its
-/// fallback (§5, CTR-UA-68; Task 6). Gen 1 holds `p256` 0x0101 and `fndsa512` 0x0132 records (stand-in verifiers: the
+/// The consumer path (spec 2026-11-19-registry-verify-only-kinds §4, CTR-UA-0060; plan Task 5) and the three-state call with its
+/// fallback (§5, CTR-UA-0068; Task 6). Gen 1 holds `p256` 0x0101 and `fndsa512` 0x0132 records (stand-in verifiers: the
 /// `MockVerifier` rule); a later generation carries them verify-only with a `VerifyOnlyStandIn` of a chosen mode (0 the same rule
 /// as the holder, 1 accept all, 2 refuse all, 3 – 8 no answer of each form).
 contract UARegistryVerifyOnlyTest is UARegistryBase {
@@ -380,7 +380,7 @@ contract UARegistryVerifyOnlyTest is UARegistryBase {
         s[0] = IUARegistry.MemberSig(0, l, "");
     }
 
-    // ----- Task 6: the three-state call and the fallback (§5, CTR-UA-68) -----
+    // ----- Task 6: the three-state call and the fallback (§5, CTR-UA-0068) -----
 
     /// Every stand-in answer: 1 accepts (even a bad signature: this generation's verdict), 0 refuses with no fallback (even a good
     /// one), every "no answer" (revert `PqNoAnswer`, revert empty, out of gas at the cap, empty return, two words, `abi.encode(2)`,

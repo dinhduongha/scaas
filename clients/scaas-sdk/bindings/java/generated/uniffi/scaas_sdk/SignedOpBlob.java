@@ -10,7 +10,7 @@ public class SignedOpBlob {
      */
     private int v;
     /**
-     * the profile's `chain_uid` (`0x` + 64 hex)
+     * the chain profile's `chain_uid` (`0x` + 64 hex)
      */
     private java.lang.String chainUid;
     /**

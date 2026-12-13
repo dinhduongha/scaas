@@ -35,7 +35,7 @@ pub enum Event {
         op: String,
         state: OpState,
     },
-    /// A watched token's balance moved at the profile's final block (spec §14).
+    /// A watched token's balance moved at the chain profile's final block (spec §14).
     BalanceChanged {
         account: String,
         chain: String,
@@ -52,9 +52,18 @@ pub enum Event {
     StateChanged {
         rev: u64,
     },
+    /// user-profiles spec §6, §7.2, §11: an index row or name hint that differs from the profile's envelope; an item, a
+    /// manifest, an envelope or a generation below its manifest or anchor; an item its manifest lists but whose file is
+    /// missing. No field: no id, name or path.
+    ProfileIndexMismatch,
+    ProfileRollback,
+    ProfileDamaged,
+    /// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+    /// protected open removes it (review A-7, plan W7). No field.
+    ProfileKeychainStale,
 }
 
-/// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+/// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
 /// block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -72,7 +81,7 @@ pub enum OpState {
     InFlight { detail: InFlight },
 }
 
-/// What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+/// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
 /// read at the `finalized` block, or endpoint 0's alone under `failover`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -141,6 +150,13 @@ pub enum InFlight {
     /// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
     /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
     SimRefused,
+    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
+    /// until the user's word, `Op::follow_imported`
+    Imported,
+    /// an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+    /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+    /// `resend` asks again, `Op::drop_unsent` ends it
+    VerdictPending,
 }
 
 /// One subscriber's queue.

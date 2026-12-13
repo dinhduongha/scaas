@@ -126,7 +126,7 @@ mod harness {
         #[cfg(feature = "oversize")]
         (16, 0, 4),
     ];
-    /// R_TXS, then R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-4; pqz_bench's order)
+    /// R_TXS, then R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-0004; pqz_bench's order)
     const TXS_REL: usize = 6 + TXD.len();
     pub const NREL: usize = 8 + TXD.len();
 

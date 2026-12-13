@@ -220,7 +220,10 @@ keyop("k_d_add_android", dave, dave, ADD_ORIGIN, 0, origin=ANDROID)
 keyop("k_d_rm_origin", dave, dave, REMOVE_ORIGIN, 0, origin=ORIGIN)
 # Cùng payload với a_pay_sui_0 / d_pay_sui, ký bằng khoá mới / từ app Android.
 pay("a2_pay_sui", alice2, REG_SUI, 100, 1, 0xA1, 0, owner=alice.address)
-pay("a3_pay_sui", alice3, REG_SUI, 100, 1, 0xA1, 0, owner=alice.address)
+# The recovered key signs after the 2-day recovery delay: the test Clock only moves forward (Sui 1.85), so this payment is
+# valid until RECOVERED_UNTIL, past the delay.
+RECOVERED_UNTIL = 172_800 + 1000
+pay("a3_pay_sui", alice3, REG_SUI, 100, 1, 0xA1, 0, valid_until=RECOVERED_UNTIL, owner=alice.address)
 pay("d_pay_sui_android", dave, REG_SUI, 100, 7, 0xD1, 0, origin=ANDROID)
 
 # Mandate (delegate ký; from = alice, contract = mandate).
@@ -286,7 +289,7 @@ def keccak(b):
     return _keccak.new(digest_bits=256, data=b).digest()
 
 
-# ------------------------------------------------------------------ CTR-MTX-26 pay-meta (spec §6.2)
+# ------------------------------------------------------------------ CTR-MTX-0026 pay-meta (spec §6.2)
 def meta_pay_id(salt, meta):
     return keccak(b"scaas.pay.meta" + salt + keccak(meta))
 
@@ -320,7 +323,7 @@ pay("pm_a_note", alice, REG_SUI, 100, note_id, pay_lane(note_id), 0)
 pay("pm_b_note", bob, REG_SUI, 1, note_id, pay_lane(note_id), 0)
 
 
-# ------------------------------------------------------------------ CTR-MTX-27 relayfee (spec §7.2)
+# ------------------------------------------------------------------ CTR-MTX-0027 relayfee (spec §7.2)
 def bcs_auth(ser):
     """BCS of `auth::Auth` from the serialized signature `auth_const` returned."""
     raw = base64.b64decode(ser)

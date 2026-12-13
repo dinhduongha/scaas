@@ -20,7 +20,7 @@ is the node-owned store and job API (push), switched per chain and then removed 
 ## Build and test
 
 ```bash
-cargo build --release          # rustc 1.97.1 (root rust-toolchain.toml); alloy held at 1.6 by `~1.6` in Cargo.toml
+cargo build --release          # rustc 1.100.1 (root rust-toolchain.toml); alloy 2.6 by `~2.6` in Cargo.toml
 cargo test                     # unit
 cargo test --test e2e -- --ignored --nocapture   # needs anvil + forge on PATH
 ```
@@ -29,6 +29,6 @@ Heavy builds go through `../scripts/capped` (one at a time per machine).
 
 ## Configuration
 
-See [`node.example.toml`](node.example.toml) and [store.md](../docs/node/store.md#NODE-STO-03). The file holds no
+See [`node.example.toml`](node.example.toml) and [store.md](../docs/node/store.md#NODE-STO-0003). The file holds no
 secrets, only the names of environment variables, files or keystores that do; RPC endpoints live only there and must
 number at least `finality.quorum`. Lane keys: [submit-lanes.md#lane-keys](../docs/node/submit-lanes.md#lane-keys).

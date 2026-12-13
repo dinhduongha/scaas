@@ -71,7 +71,7 @@ const pq = (name, index = 0) => {
 const native = { kind: 0x0001, ua: nativeUa };
 
 /** An msig over `members` ({ kind, ua, sign? } with a weight): sorted by id; `signMembers(md, typedDigest, indices)` =
- *  abi.encode(MemberSig[]), derived members over uaMessage(kind, member, md) (a slot carries no key data, CTR-UA-33), a native
+ *  abi.encode(MemberSig[]), derived members over uaMessage(kind, member, md) (a slot carries no key data, CTR-UA-0033), a native
  *  member by ECDSA over the record's typed digest itself (TS-D4: eth_signTypedData_v4, chain-free, no UAAuth domain),
  *  an `msig` member by its own list over `innerDigest(id, md)`, its first `threshold` slots or `signers`, `sig` empty;
  *  `nativeSig(md)` replaces the native member's signature (the negatives); only a minimal slot set (owner 2026-10-31: every
@@ -117,7 +117,7 @@ const ml = pq("mldsa65");
 const fn = pq("fndsa512");
 const ml1 = pq("mldsa65", 1);
 const ml2 = pq("mldsa65", 2);
-// the level-V holders (CTR-UA-39 / -40 Q2), after every older row so no row index moves: fndsa512's rows each (a KEM register key,
+// the level-V holders (CTR-UA-0039 / -0040 Q2), after every older row so no row index moves: fndsa512's rows each (a KEM register key,
 // KEM records v1-v3, PQZ key records at every set)
 const LEVEL5 = [pq("mldsa87"), pq("fndsa1024")];
 const classicalMsig = (() => {
@@ -237,7 +237,7 @@ const registrations = [
   registration(fn, { kem: true }),
   registration(pq("slhdsa128s")),
   registration(classicalMsig),
-  // CTR-UA-32 (owner 2026-11-05, T66a): an `msig` holds no KEM key; its refusal rows are `msig-with-kem/<set>`, `msig-kem-record`
+  // CTR-UA-0032 (owner 2026-11-05, T66a): an `msig` holds no KEM key; its refusal rows are `msig-with-kem/<set>`, `msig-kem-record`
   ...SETS.map((set) => registration(pqMsig, { set })),
   registration(nativeMsig),
   ...LEVEL5.map((s) => registration(s, { kem: true })),
@@ -310,7 +310,7 @@ const kemRecord = (s, name) => (kemPk, i) => {
 const kemRecords = [[ml, "mldsa65"], [fn, "fndsa512"], ...LEVEL5.map((s) => [s, s.name])].flatMap(([s, name]) =>
   KEM[name].slice(1).map(kemRecord(s, name)),
 );
-/** CTR-UA-32 (T66a): the m-of-n signature an `msig` would give its KEM record `{ua, version, kemPk}` (what a builder before T66a signed),
+/** CTR-UA-0032 (T66a): the m-of-n signature an `msig` would give its KEM record `{ua, version, kemPk}` (what a builder before T66a signed),
  *  abi.encode(MemberSig[]); the registry refuses the record by its holder check (`UAKemHolder`) before any signature. */
 const msigKemSig = (s, version, kemPk) => {
   const digest = ua.kemRecordDigest({ ua: s.ua, version, kemPk });
@@ -408,7 +408,7 @@ const pqzKeyVersion = (s, set, v) => {
 const pqzKeyVersions = [fn, nativeMsig].flatMap((s) =>
   SETS.flatMap((set) => [1, 2].map((v) => pqzKeyVersion(s, set, v))),
 );
-// --- acceptMembership(ua, MemberSig{index, [], sig}) (CTR-UA-37): each member of two structures; digest = typed(UAMembership{ua,
+// --- acceptMembership(ua, MemberSig{index, [], sig}) (CTR-UA-0037): each member of two structures; digest = typed(UAMembership{ua,
 // member}), a native member over it, a derived member over uaMessage(memberKind, member, memberDigest) ---
 const membership = (s, m) => {
   const r = ua.membershipMessage({ ua: s.ua, member: m.ua });
@@ -572,7 +572,7 @@ const negatives = [
         { "attrs.pqzKey": hex(pqzKeyOf(set)), "attrs.pqzPopHash": hex(keccak_256(pqzPopOf(set))) },
         "UAPqzHolder",
       ),
-      // CTR-UA-32 (T66a): a PQ-eligible msig with a KEM key is refused by the holder check, before the PoP
+      // CTR-UA-0032 (T66a): a PQ-eligible msig with a KEM key is refused by the holder check, before the PoP
       neg(
         `msig-with-kem/${set}`,
         "register",
@@ -620,7 +620,7 @@ const negatives = [
     { "attrs.kemPk": hex(KEM.fndsa512[0].subarray(0, 1599)) },
     "UAKemKeyLength",
   ),
-  // the KEM scheme byte (CTR-UA-32): the pre-scheme 1,600-byte key (no scheme byte: its first byte read as one), the
+  // the KEM scheme byte (CTR-UA-0032): the pre-scheme 1,600-byte key (no scheme byte: its first byte read as one), the
   // reserved scheme 2 (ML-KEM-1024 + HQC + X25519) and an unknown one are UAKemScheme, a scheme-1 key of 1,600 bytes UAKemKeyLength
   neg(
     "kem-pk-without-scheme",
@@ -682,7 +682,7 @@ const negatives = [
     "UAUnauthorized",
   ),
   neg("kem-record-of-other-ua", "setKemKey", "fndsa512/v2", { ua: hex(ml.ua) }, "UAUnauthorized"),
-  // CTR-UA-32 (T66a): an msig's KEM record (its m-of-n signature over it) on the registered msig-pq/<set>: UAKemHolder, no signature reached
+  // CTR-UA-0032 (T66a): an msig's KEM record (its m-of-n signature over it) on the registered msig-pq/<set>: UAKemHolder, no signature reached
   neg(
     "msig-kem-record",
     "setKemKey",
@@ -692,7 +692,7 @@ const negatives = [
     { kind: pqMsig.kind },
   ),
   // TS-D4 (C7, ruling A1-I2): a native member's portable signature framed as UAAuth is refused; personal_sign outside the
-  // portable purposes is refused (UAAuth there, CTR-MTX-14)
+  // portable purposes is refused (UAAuth there, CTR-MTX-0014)
   neg(
     "native-uaauth-in-portable-pop",
     "register",
@@ -877,7 +877,7 @@ const afterMsig = msig("msig-nested-after-acceptance", 2, [
   [f2, 1],
 ]);
 const afterAcceptance = [registration(afterMsig)];
-// CTR-UA-32 (T66a): an msig holds no KEM key, so nested.json has no KEM record (the refusal: portable.json `msig-kem-record`)
+// CTR-UA-0032 (T66a): an msig holds no KEM key, so nested.json has no KEM record (the refusal: portable.json `msig-kem-record`)
 const nestedKem = [];
 const nestedPqzKey = SETS.map((set) => pqzKeyRecord(nestedNative, set));
 /** An inner slot's acceptance: a threshold of its own accepted slots signs for it (spec §4); a leaf's as `membership`. */
@@ -1052,7 +1052,7 @@ const nestedNegatives = [
     }),
   ),
   nestedNeg("outer-not-minimal", heavyOuter, good(heavyOuter)),
-  // CTR-UA-37 one level down: afterAcceptance's own pop before the memberships rows run. A pop accepts the slots of its own record only, so the
+  // CTR-UA-0037 one level down: afterAcceptance's own pop before the memberships rows run. A pop accepts the slots of its own record only, so the
   // slot of msig-inner-classical it uses is not accepted yet
   nestedNeg(
     "inner-slot-not-accepted",
@@ -1139,7 +1139,7 @@ const nestedBuild = () => ({
   eligibility,
 });
 
-// --- updateMsig (CTR-UA-44, TODO 3ze): one registry per update, version = stored + 1, signed by a quorum of the STORED structure:
+// --- updateMsig (CTR-UA-0044, TODO 3ze): one registry per update, version = stored + 1, signed by a quorum of the STORED structure:
 // a native member over the typed digest itself, a derived member over uaMessage(kind, member, memberDigest), an msig member by its own
 // list over innerDigest(member, memberDigest). The target: every slot (stored ones keep kind and id), enabled bit i = slot i ---
 const updMsig = msig("msig-update", 2, [
@@ -1228,8 +1228,8 @@ const msigUpdates = [
   ),
 ];
 
-// --- the record checks after an update (CTR-UA-44): msig-update after `disable-append` (ml2 disabled, fndsa512 appended and accepted),
-// every record signed by and judged on the CURRENT structure; `current` the CTR-UA-09 bytes msigOf returns, `enabled` msigStateOf's ---
+// --- the record checks after an update (CTR-UA-0044): msig-update after `disable-append` (ml2 disabled, fndsa512 appended and accepted),
+// every record signed by and judged on the CURRENT structure; `current` the CTR-UA-0009 bytes msigOf returns, `enabled` msigStateOf's ---
 const updSlots = [...updMsig.members, { ...fn, weight: 1, index: updMsig.members.length }];
 const updEnabled = (1n << BigInt(updSlots.length)) - 1n - (1n << BigInt(slotOf(updMsig, ml2)));
 const updCurrent = ua.encodeMsig(
@@ -1252,7 +1252,7 @@ const updList = (md, nativeOver, who) =>
 const updNow = [updSlots.find((m) => m.kind === 0x0001), updSlots[updSlots.length - 1]]; // native + the appended fndsa512
 const updOld = [updSlots[slotOf(updMsig, ml1)], updSlots[slotOf(updMsig, ml2)]].sort((x, y) => x.index - y.index); // ml2 disabled
 const sortSlots = (l) => [...l].sort((x, y) => x.index - y.index);
-// CTR-UA-74: the update is version 1; a stored msig signature is `abi.encode(MemberSig[])` followed by that tag, a `UASig.signature` and
+// CTR-UA-0074: the update is version 1; a stored msig signature is `abi.encode(MemberSig[])` followed by that tag, a `UASig.signature` and
 // an msig member slot's `sig` are the tag itself
 const updTag = ua.versionTag(1);
 const updRecord = (name, who, version, tag = updTag) => {
@@ -1342,13 +1342,13 @@ const msigUpdated = {
     updAuth("authorized-by-current-quorum", updNow),
     updAuth("refused-with-disabled-slot", updOld),
     updOuterRow,
-    // CTR-UA-74: the current quorum under the tag of version 0 (none): the first structure, where the appended signer is no slot
+    // CTR-UA-0074: the current quorum under the tag of version 0 (none): the first structure, where the appended signer is no slot
     updRecord("pqz-key-by-current-quorum-without-tag", updNow, 0, new Uint8Array(0)),
     updAuth("authorized-by-current-quorum-without-tag", updNow, new Uint8Array(0)),
   ],
 };
 
-// the scoped PQZ key records (K3-3, CTR-UA-43) of the same updated msig: `setPqzScopedKey` judged and signed by its CURRENT structure
+// the scoped PQZ key records (K3-0003, CTR-UA-0043) of the same updated msig: `setPqzScopedKey` judged and signed by its CURRENT structure
 // (merge note of 3ze with the three-key model); a scoped record names its chain word, so these rows stay out of `msigUpdated`
 const SCOPE = `0x${"5c".repeat(20)}`;
 const updScoped = (name, who, scope, error, openKem = new Uint8Array(0)) => {

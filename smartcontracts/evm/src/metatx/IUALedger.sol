@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title The UA ledger of every SCaaS token (accounts.md CTR-UA-18, CTR-UA-19, CTR-UA-26): balances of derived UAs by
+/// @title The UA ledger of every SCaaS token (accounts.md CTR-UA-0018, CTR-UA-0019, CTR-UA-0026): balances of derived UAs by
 ///        `bytes32` id, shown to ERC-20 observers as the one holder `UA_POOL`, and the `ua*` meta-transactions whose
 ///        `from` (and `to`) is a native id (address zero-padded) or a registered SIGNING UA.
 /// @notice Reported by ERC-165 only while `registry()` is not 0 (a derived side then reverts `UALedgerOff`). The generic
@@ -35,7 +35,7 @@ interface IUALedger {
     error UALedgerOff();
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
     error UAPoolNotPayable();
-    /// @notice D19 (CTR-ZTH-51): `SHIELD_POOL` is neither a payee nor a spender; only a shielding layer moves it.
+    /// @notice D19 (CTR-ZTH-0051): `SHIELD_POOL` is neither a payee nor a spender; only a shielding layer moves it.
     error ShieldPoolNotPayable();
     error UANotRegistered(bytes32 ua);
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
@@ -43,7 +43,7 @@ interface IUALedger {
     /// @notice The unordered `uaCancelNonce` only (legacy/ua-mtx-merge/); no built entry reverts with it.
     error UACancelUsed();
     error MetaTxUnknownOp(bytes4 selector);
-    /// @notice A leg or receive token that is not a SCaaS token with its UA ledger on (accounts.md CTR-UA-27); on
+    /// @notice A leg or receive token that is not a SCaaS token with its UA ledger on (accounts.md CTR-UA-0027); on
     ///         `mtxWrapOrder`, also a leg with no `mtxTrade` for any holder.
     error UALegNotLedger(address token);
 

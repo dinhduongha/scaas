@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * An `msig` on the profile's registry (`msig_state`).
+ * An `msig` on the chain profile's registry (`msig_state`).
  */
 public class MsigState {
     private java.lang.String ua;
@@ -26,7 +26,7 @@ public class MsigState {
      */
     private int activeWeight;
     /**
-     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
      */
     private boolean active;
 

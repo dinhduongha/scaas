@@ -40,7 +40,7 @@ export const NETWORKS = {
   solana: { curve: "ed25519", path: (i) => `m/44'/501'/${i}'/0'` },
 };
 
-/** The native networks of an app's native backend (CLI-SGN-52; spec 2026-11-17-ua-rs-native §4.1): kept apart from NETWORKS
+/** The native networks of an app's native backend (CLI-SGN-0052; spec 2026-11-17-ua-rs-native §4.1): kept apart from NETWORKS
  *  (the nine of keys.json, of importKey and of the imported UA), so none of them has an import, an imported UA or a key proof.
  *  Bitcoin: `k` 0 receive, 1 change; coin type 0 (mainnet) or 1 (testnets) only. NEAR: no coin-type override (it would alias
  *  `stellar` / `ton`). Polkadot: sr25519 from the entropy and the passphrase, `polkadotKey` (deriveKey refuses it). */
@@ -314,7 +314,7 @@ export function signTyped(key, td) {
 }
 
 /** Sign an EVM transaction of type 0–3 (`evmTransaction`: named fields, `chainId` explicit, EIP-155 on type 0; type 4 /
- *  EIP-7702 cannot be built, CLI-SGN-40) with a secp256k1 key: RFC 6979 (`extraEntropy: false`), low-s. Returns
+ *  EIP-7702 cannot be built, CLI-SGN-0040) with a secp256k1 key: RFC 6979 (`extraEntropy: false`), low-s. Returns
  *  {type, sighash, yParity, r, s, v (type 0: chainId·2 + 35 + yParity), raw (the signed envelope)}. */
 export function signTransaction(key, tx) {
   if (native(key.network)) fail("Argument", "no EVM transaction on a native network of NATIVE_NETWORKS");
@@ -346,7 +346,7 @@ export function signKeyProof(key, challenge) {
  *  authorization (`keccak256(0x05 ‖ rlp([chainId, address, nonce]))`), which hands the account to a sweeper, or a
  *  transaction hash. Owner rule 2026-10-30: never sign a 7702 authorization. Refused unless the caller opts in with
  *  `{ allowRawDigest: true }` and itself built the digest: from a checked SCaaS message (a Merkle batch root, a digest a
- *  `check*` function returned), or a native chain's preimage only as CLI-SGN-54 (built in-process from named fields by its own
+ *  `check*` function returned), or a native chain's preimage only as CLI-SGN-0054 (built in-process from named fields by its own
  *  encoder, shown decoded); never an EVM transaction hash or an EIP-7702 authorization raw (EVM transactions: `signTransaction`).
  *  Prefer `signTyped` / `signKeyProof`. secp256k1 ⇒ r‖s‖v (v = 27|28, low-s); ed25519 ⇒ 64 bytes; `bitcoin_p2tr` ⇒ BIP-340
  *  over the tweaked key; sr25519 ⇒ 64 bytes (the digest as the message). `digest`: exactly 32 bytes (Argument otherwise, as
@@ -361,13 +361,13 @@ export function signDigest(key, digest, { allowRawDigest = false, aux } = {}) {
   return sign(key, digest);
 }
 
-/** The raw-message bound (CLI-UAL-44): Aptos's 64 KiB transaction limit plus its prefix, with room. */
+/** The raw-message bound (CLI-UAL-0044): Aptos's 64 KiB transaction limit plus its prefix, with room. */
 export const MAX_RAW_MESSAGE = 131072;
 // the off-chain envelopes SCaaS families verify (Solana OCMS v1, Aptos AIP-62 fullMessage): never through the raw path
 const ENVELOPES = [concatBytes(new Uint8Array([0xff]), utf8ToBytes("solana offchain")), utf8ToBytes("APTOS\n")];
 
 /** Sign a native chain's message (1 to 131,072 bytes) with an Ed25519 or sr25519 native key, behind the same opt-in as
- *  `signDigest` (CLI-SGN-54: a transaction preimage the caller's encoder built; an off-chain text only inside the chain's own
+ *  `signDigest` (CLI-SGN-0054: a transaction preimage the caller's encoder built; an off-chain text only inside the chain's own
  *  envelope). Refused (Argument): no opt-in, an empty or over-long message, a message starting with an envelope a SCaaS family
  *  verifies (`0xff ‖ "solana offchain"`, `"APTOS\n"`), a secp256k1 or Taproot key. ed25519 RFC 8032; sr25519 context
  *  "substrate" (`aux`: the generator's fixed randomness). */
@@ -382,7 +382,7 @@ export function signMessage(key, message, { allowRawDigest = false, aux } = {}) 
   return fail("Argument", "signMessage: Ed25519 and sr25519 keys only");
 }
 
-// The envelope calls (spec 2026-11-17-ua-rs-native §8.1, CLI-UAL-63 (13)): the chain's signing prefix or hash wrapper over the
+// The envelope calls (spec 2026-11-17-ua-rs-native §8.1, CLI-UAL-0063 (13)): the chain's signing prefix or hash wrapper over the
 // bytes the app's encoder made, each on its own network only, behind the same opt-in; ed25519 over the result.
 function envelope(key, network, tx, allowRawDigest, build) {
   if (allowRawDigest !== true) fail("Argument", "refused without { allowRawDigest: true }");

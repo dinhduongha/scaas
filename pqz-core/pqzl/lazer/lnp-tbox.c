@@ -1672,7 +1672,7 @@ _lnp_tbox_compute_z34 (uint8_t hash[32], polyvec_t tB, polyvec_t z3,
   rng_init (rstate_rej, seed_tbox, dom++);
   rng_init (rstate_signs, seed_tbox, dom++);
 
-  /* PQZ: capped rejection loop (pq-zero-knowledge.md CTR-PQZ-10: bounded loops; hitting the cap is an error) */
+  /* PQZ: capped rejection loop (pq-zero-knowledge.md CTR-PQZ-0010: bounded loops; hitting the cap is an error) */
   for (unsigned int pqz_tries = 0;; pqz_tries++)
     {
       if (pqz_tries >= PQZ_REJ_MAX)
@@ -2070,7 +2070,7 @@ ret:
    hash <- SHAKE128(hash || enc), enc = one coder session of grandom3 (z3, log2stdev3) then grandom3 (z4, log2stdev4),
    the proof's own encoding (pqz_rel.c encproof), on centred copies (the callers keep using z3, z4). The buffer is
    sized exactly (coder_grandom3_nbits): LaZer's coder writes without bounds checks. Transcript change:
-   proofSystemId v3 (CTR-PQZ-09). Upstream: https://github.com/lazer-crypto/lazer/issues/28 */
+   proofSystemId v3 (CTR-PQZ-0009). Upstream: https://github.com/lazer-crypto/lazer/issues/28 */
 static void
 _lnp_tbox_hash_z34 (uint8_t hash[32], polyvec_t z3, polyvec_t z4,
                     const lnp_tbox_params_t params)
@@ -2125,7 +2125,7 @@ ret:
 /* PQZ (P6-FS, lazer#28): absorb the prover message h before mu and the final challenge (lnp_quad_many_prove /
    _verify derive both from this hash; upstream passed the tg-round hash, which h does not enter, so a prover could
    pick h after mu): hash <- SHAKE128(hash || urandom3 (h mod q in [0, q), q, log2q)), the proof's own encoding, on
-   a copy. Transcript change: proofSystemId v3 (CTR-PQZ-09). */
+   a copy. Transcript change: proofSystemId v3 (CTR-PQZ-0009). */
 static void
 _lnp_tbox_hash_h (uint8_t hash[32], polyvec_t h, const lnp_tbox_params_t params)
 {
@@ -2560,7 +2560,7 @@ __schwartz_zippel_accumulate2 (spolymat_ptr R2i[], spolyvec_ptr r1i[],
      2 * M challenges and reuses that one (subv1, subv2) pair for every i, so the lambda/2 pairs are identical
      accumulators and the evaluation / beta / upsilon / binary / l2 equations get 2 independent Schwartz-Zippel
      tests instead of lambda (soundness ~ q^-2, not q^-4). We draw the full lambda * M and index per pair. This
-     changes the transcript: proofSystemId v2 (CTR-PQZ-09). Upstream: https://github.com/lazer-crypto/lazer/issues/24 */
+     changes the transcript: proofSystemId v2 (CTR-PQZ-0009). Upstream: https://github.com/lazer-crypto/lazer/issues/24 */
   INTVEC_T (V, lambda * M, Rq->q->nlimbs);
   intvec_t subv1, subv2;
   unsigned int i;
@@ -3302,7 +3302,7 @@ __schwartz_zippel_accumulate_l2 (spolymat_ptr R2i[], spolyvec_ptr r1i[],
          Z equations get identical challenges and the verifier only checks their sum,
          sum_i (||x_i||^2 + <pow2, upsilon_i> - B_i^2) = 0, i.e. sum_i ||x_i||^2 <= sum_i B_i^2 instead of each
          ||x_i|| <= B_i. The callers already reserve Z domains (z4 starts at this dom + Z, under the same seed since B-1), and no
-         other equation uses (seed, dom + i), i > 0. Transcript change: proofSystemId v2 (CTR-PQZ-09).
+         other equation uses (seed, dom + i), i > 0. Transcript change: proofSystemId v2 (CTR-PQZ-0009).
          Upstream: https://github.com/lazer-crypto/lazer/issues/25 */
       __schwartz_zippel_accumulate2 (R2i, r1i, r0i, R2i2, r1i2, r0i2, R2tptr,
                                      r1tptr, r0tptr, 1, seed, dom + i,

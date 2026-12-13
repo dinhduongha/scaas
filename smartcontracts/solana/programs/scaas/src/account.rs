@@ -359,13 +359,13 @@ fn settle(
     Ok(())
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 / -27 (spec §6.2, §7.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
 fn keccak(parts: &[&[u8]]) -> [u8; 32] {
     solana_keccak_hasher::hashv(parts).to_bytes()
 }
 
-/// CTR-MTX-26: `payId = keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`.
+/// CTR-MTX-0026: `payId = keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`.
 pub fn meta_pay_id(salt: &[u8; 32], meta: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
@@ -375,7 +375,7 @@ pub fn pay_lane(p: &[u8; 32]) -> [u8; 32] {
     keccak(&[b"scaas.pay.lane", p])
 }
 
-/// CTR-MTX-27 call bytes: `target ‖ u8 n ‖ (pubkey ‖ is_signer ‖ is_writable)×n ‖ data` (`n ≤ 255`: `target_accounts`).
+/// CTR-MTX-0027 call bytes: `target ‖ u8 n ‖ (pubkey ‖ is_signer ‖ is_writable)×n ‖ data` (`n ≤ 255`: `target_accounts`).
 pub fn relay_call(target: &Pubkey, accounts: &[AccountMeta], data: &[u8]) -> Vec<u8> {
     let mut c = Vec::with_capacity(33 + 34 * accounts.len() + data.len());
     c.extend_from_slice(target.as_ref());
@@ -407,7 +407,7 @@ pub fn relay_fee_marker() -> Pubkey {
     Pubkey::find_program_address(&[b"relayfee"], &crate::ID).0
 }
 
-/// CTR-MTX-26: the same accounts and signed `MetaOp` as `relay_pay`; `pay_ref == metaPayId(salt, meta)`,
+/// CTR-MTX-0026: the same accounts and signed `MetaOp` as `relay_pay`; `pay_ref == metaPayId(salt, meta)`,
 /// `lane == payLane(pay_ref)`, `nonce == 0`, so a `(payer, payId)` pays at most once (the payer's lane PDA).
 pub fn relay_pay_meta(
     mut ctx: Context<RelayPay>,
@@ -432,7 +432,7 @@ pub struct RelayFee<'info> {
     pub pay: RelayPay<'info>,
 }
 
-/// CTR-MTX-27: shape (`pay_ref == ref`, `lane == payLane(ref)`, `nonce == 0`, `relayer == marker`, no target account
+/// CTR-MTX-0027: shape (`pay_ref == ref`, `lane == payLane(ref)`, `nonce == 0`, `relayer == marker`, no target account
 /// is a signer, the target is not `scaas` and is executable), the call (CPI with the accounts' own flags, no PDA signs), then `relay_pay`'s body
 /// with the marker as relayer; open mode (`args.to == marker`) pays the lane signer. Any failure reverts both.
 pub fn relay_fee<'info>(
@@ -452,7 +452,7 @@ pub fn relay_fee<'info>(
         ScaasError::RelayFeeShape
     );
     // `invoke` forwards the outer transaction's signer privileges: a target account flagged signer would let the
-    // payer's call spend with the relayer's (or any co-signer's) signature. The router grants no authority (CTR-MTX-16).
+    // payer's call spend with the relayer's (or any co-signer's) signature. The router grants no authority (CTR-MTX-0016).
     require!(
         accts.iter().all(|a| !a.is_signer),
         ScaasError::RelayFeeShape
@@ -781,7 +781,7 @@ pub struct FinishRecovery<'info> {
     pub subject: Account<'info, SmartKeyAccount>,
 }
 
-/// After the delay the recovery key is ADDED and no key is removed (CTR-ACC-03, owner ruling 2026-10-28; as EVM /
+/// After the delay the recovery key is ADDED and no key is removed (CTR-ACC-0003, owner ruling 2026-10-28; as EVM /
 /// Sui / Aptos): the owner keeps its keys and sees the new one, and removes a lost or leaked key with a KeyOp. No
 /// authority needed — announced 2 days ahead, a current key cancels with KeyOp `cancel_recovery`. A recovery key that is
 /// already a key, or a full key set, aborts (as Aptos `add_key`). The account never grows: the pending `Recovery` it

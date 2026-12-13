@@ -12,7 +12,7 @@ import { Blockchain, SandboxContract, TreasuryContract } from "@ton/sandbox";
 import { Address, beginCell, Cell, loadMessage, storeMessage, toNano, TupleItem, Dictionary } from "@ton/core";
 import { createServer, IncomingMessage, ServerResponse } from "http";
 import { createHash } from "crypto";
-import { ScaasJettonMaster } from "../build/jetton/jetton_ScaasJettonMaster";
+import { ScaasJettonMaster } from "../tests/wrappers";
 
 type Tx = Record<string, unknown>;
 

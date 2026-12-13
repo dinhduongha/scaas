@@ -22,6 +22,7 @@ import "../zether/ITransferDisclosure.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
+import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @title WrappedZetherRegulatedTokenP: the body module P of WrappedZetherRegulatedToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
@@ -1299,5 +1300,202 @@ contract WrappedZetherRegulatedTokenR is WrappedZetherRegulatedTokenCore {
 
     function unpause(bytes32 ref, bytes32 chainUid_) external onlyDelegated {
         _unpauseBody(ref, chainUid_);
+    }
+}
+
+/// @title WrappedZetherRegulatedTokenO: the body module O of WrappedZetherRegulatedToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
+///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
+///        storage only its core's (M6). UNAUDITED.
+contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
+    /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
+    constructor(address factory_, bytes memory args) WrappedZetherRegulatedTokenCore(factory_, args) {}
+
+    function moduleGroup() external pure returns (uint8) {
+        return 13;
+    }
+
+    function mtxPoolDepositHidden(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata transferProof,
+        bytes32 leaf,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositHiddenBody(t, transferProof, leaf, sigma, depositProof, delivery, validUntilBlock, auth);
+    }
+
+    function mtxPoolDepositPublic(
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        bytes16 salt,
+        uint64 nonce,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositPublicBody(
+            depositor, denomination, rightPair, salt, nonce, delivery, validUntilBlock, auth
+        );
+    }
+
+    function mtxPoolRagequit(
+        bytes32 label,
+        uint32 leafIndex,
+        uint64 amount,
+        bytes32 nullifier,
+        uint64 validUntilBlock,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated {
+        _mtxPoolRagequitBody(label, leafIndex, amount, nullifier, validUntilBlock, proof, auth);
+    }
+
+    function mtxPoolSetAspRoot(bytes32 root, uint64 seq, uint64 validUntilBlock, IUARegistry.UASig calldata auth)
+        external
+        onlyDelegated
+    {
+        _mtxPoolSetAspRootBody(root, seq, validUntilBlock, auth);
+    }
+
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolWithdrawBody(w, delivery, link, proof);
+    }
+
+    function mtxPoolWithdrawHidden(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenBody(w, credit, sigma, delivery, link, proof);
+    }
+
+    function poolAspRoots() external view onlyDelegated returns (bytes32[30] memory _p0, uint64 _p1) {
+        return _poolAspRootsBody();
+    }
+
+    function poolAssocRoots() external view onlyDelegated returns (bytes32[30] memory _p0, uint32 _p1, uint32 _p2) {
+        return _poolAssocRootsBody();
+    }
+
+    function poolAuditorLink(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0)
+    {
+        return _poolAuditorLinkBody(nf);
+    }
+
+    function poolConfig() external view onlyDelegated returns (IFactoryToken.ZetherPoolConfig memory _p0) {
+        return _poolConfigBody();
+    }
+
+    function poolCredit(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolCreditRecord memory _p0)
+    {
+        return _poolCreditBody(nf);
+    }
+
+    function poolDeliveries(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0)
+    {
+        return _poolDeliveriesBody(from, n);
+    }
+
+    function poolDeliveryCount() external view onlyDelegated returns (uint64 _p0) {
+        return _poolDeliveryCountBody();
+    }
+
+    function poolDeposit(bytes32 label)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolDepositRecord memory _p0)
+    {
+        return _poolDepositBody(label);
+    }
+
+    function poolDepositCount() external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositCountBody();
+    }
+
+    function poolDeposits(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
+        return _poolDepositsBody(from, n);
+    }
+
+    function poolExclude(bytes32 label, bytes32 ref, bytes32[32] calldata siblings, bytes32 chainUid_)
+        external
+        onlyDelegated
+    {
+        _poolExcludeBody(label, ref, siblings, chainUid_);
+    }
+
+    function poolId() external view onlyDelegated returns (uint256 _p0) {
+        return _poolIdBody();
+    }
+
+    function poolLeaves(uint32 from, uint32 n) external view onlyDelegated returns (bytes32[] memory _p0) {
+        return _poolLeavesBody(from, n);
+    }
+
+    function poolNextIndex() external view onlyDelegated returns (uint64 _p0) {
+        return _poolNextIndexBody();
+    }
+
+    function poolNonce(bytes32 ua) external view onlyDelegated returns (uint64 _p0) {
+        return _poolNonceBody(ua);
+    }
+
+    function poolNullifier(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0)
+    {
+        return _poolNullifierBody(nf);
+    }
+
+    function poolOn() external view onlyDelegated returns (bool _p0) {
+        return _poolOnBody();
+    }
+
+    function poolRoots() external view onlyDelegated returns (bytes32[30] memory _p0, uint64 _p1) {
+        return _poolRootsBody();
+    }
+
+    function poolSink() external view onlyDelegated returns (IZetherToken.G1 memory _p0) {
+        return _poolSinkBody();
+    }
+
+    function poolSpends(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
+    {
+        return _poolSpendsBody(from, n);
     }
 }

@@ -4,7 +4,7 @@
 set -eu
 X=$(cd "$(dirname "$0")" && pwd)
 rm -rf "$X/lazer-prof" && cp -a "$X/lazer-up" "$X/lazer-prof"
-docker run --rm --network none --memory=4g -u "$(id -u):$(id -g)" -v "$X":/w -w /w p6d-lazer-build:ubuntu24.04 sh -euc '
+docker run --rm --network none --memory=4g -u "$(id -u):$(id -g)" -v "$X":/w -w /w p6d-lazer-build:ubuntu26.04 sh -euc '
   cd /w/lazer-prof && rm -f src/lazer_static.o liblazer.a
   make liblazer.a CFLAGS="-Wall -O3 -g -pg -march=native -mtune=native -DFALCON_FPNATIVE -DFALCON_AVX2 -DFALCON_FMA -DNDEBUG -fno-strict-aliasing" >/w/lazer-prof-build.log 2>&1
   F=/w/fork/pqz-core; L=/w/lazer-prof

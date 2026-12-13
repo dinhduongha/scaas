@@ -144,7 +144,12 @@ async fn set_at(
 pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> {
     let near = c.near.as_ref().ok_or(SdkError::Internal)?;
     let who = holder(id)?;
-    let tokens: Vec<String> = c.profile.tokens.iter().map(|t| t.address.clone()).collect();
+    let tokens: Vec<String> = c
+        .chain_profile
+        .tokens
+        .iter()
+        .map(|t| t.address.clone())
+        .collect();
     if !tokens.iter().all(|t| account_id(t)) {
         return Err(SdkError::Argument);
     }
@@ -163,7 +168,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

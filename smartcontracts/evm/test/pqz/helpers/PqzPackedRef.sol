@@ -17,7 +17,7 @@ contract PqzPackedRef {
     uint256 internal constant T_OUT = 208;
     uint256 internal constant M_OUT = 240;
     uint256 internal constant B_OUT = 160;
-    uint256 internal constant MEMO = 16 + PqzCore.SEALED; // op 1's memo, op 7's encoding with M = 1 (CTR-PQZ-23)
+    uint256 internal constant MEMO = 16 + PqzCore.SEALED; // op 1's memo, op 7's encoding with M = 1 (CTR-PQZ-0023)
 
     function single(PqzCore.Env memory e, bytes calldata payload) external view returns (bytes memory) {
         PqzCore._bindMode(e);
@@ -207,11 +207,14 @@ contract PqzPackedRef {
         PqzCore._put(r, d + ls - 32, abi.encode(bytes32(payload[M_OUT + 32 * j:M_OUT + 32 * j + 32])));
     }
 
-    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer.
-    function digest(uint8 op, bytes calldata stmt, bytes32 domainSeparator) external pure returns (bytes32) {
-        return
-            PqzCore.authDigest(
-                bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt), stmt.length, domainSeparator
-            );
+    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer, and its proof.
+    function digest(uint8 op, bytes calldata stmt, bytes calldata proof, bytes32 domainSeparator)
+        external
+        pure
+        returns (bytes32)
+    {
+        return PqzCore.authDigest(
+            bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt), stmt.length, keccak256(proof), domainSeparator
+        );
     }
 }

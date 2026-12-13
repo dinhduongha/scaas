@@ -15,7 +15,7 @@ using Nethermind.Logging;
 using Nethermind.Pqz;
 using Nethermind.Serialization.Json;
 
-// P6f Task 4: the P/Invoke boundary harness (CTR-PQZ-10 "P/Invoke harness under the .NET host"), through
+// P6f Task 4: the P/Invoke boundary harness (CTR-PQZ-0010 "P/Invoke harness under the .NET host"), through
 // PqzPrecompile.Run / MlDsa*Precompile.Run, never the C ABI directly.
 //   Harness run   <ffiDir> <corpus.jsonl> <repoRoot> [--minutes N] [--threads 8] [--seed S]
 //   Harness fault <hooksDir> <corpus.jsonl> [variant] (test child: status 4 through PqzPrecompile.Run ⇒ exit 120;
@@ -25,8 +25,25 @@ using Nethermind.Serialization.Json;
 //   Harness mldsa-fault [variant]                  (test child: a non-crypto exception in MlDsa.Verify ⇒ exit 120;
 //                                                   variants logger | stderr | message | blocking-exit | crypto-logger
 //                                                   | blocking-stderr | blocking-logger, review 3w-delta U3h-2, Fable F-1)
+//   Harness fndsa-fault <status>                   (test child: that status at the Falcon shell's seam ⇒ a node fault,
+//                                                   exit 120 or the watchdog's abort; fndsa-precompile FP-5)
 return args.Length > 0 && args[0] == "fault" ? Fault.Exec(args) : args.Length > 0 && args[0] == "panic" ? Panic.Exec(args)
-    : args.Length > 0 && args[0] == "mldsa-fault" ? MlDsaFault.Exec(args.Length > 1 ? args[1] : "") : Run.Exec(args);
+    : args.Length > 0 && args[0] == "mldsa-fault" ? MlDsaFault.Exec(args.Length > 1 ? args[1] : "")
+    : args.Length > 1 && args[0] == "fndsa-fault" ? FnDsaFault.Exec(int.Parse(args[1])) : Run.Exec(args);
+
+/// <summary>fndsa-precompile FP-3, FP-5: a status other than verdict 0 or 1 at the Falcon shell's seam (the fault status 2,
+/// an illegal one) is <c>PQZ-NODE-FAULT</c> and the node's end, never a word.</summary>
+static class FnDsaFault
+{
+    public static int Exec(int status)
+    {
+        byte[] input = new byte[FnDsa.Pk512 + FnDsa.Sig512 + 32];
+        Console.WriteLine($"fndsa fault child: the seam answers status {status}");
+        byte[] o = FnDsa.Verify(FnDsa.Logn512, input, (_, _) => status);
+        Console.WriteLine($"fndsa fault child: returned {Convert.ToHexStringLower(o)} (must not happen)");
+        return 1;
+    }
+}
 
 /// <summary>Review 3w T-16 (D4): an exception other than <see cref="CryptographicException"/> inside an ML-DSA verify,
 /// raised through the <see cref="MlDsa.VerifyFn"/> seam, is <c>PQZ-NODE-FAULT</c> and exit 120, never a word.</summary>
@@ -178,13 +195,13 @@ static class Fault
             case "stderr": Console.SetError(new ThrowingWriter()); break;
             case "message":
                 Console.WriteLine("fault child (message): the call seam throws MessageThrows");
-                PqzPrecompile.Run(input, s, (_, _) => throw new MessageThrows());
+                PqzPrecompile.Run(input, s, (ReadOnlySpan<byte> _, Span<byte> _, out int _) => throw new MessageThrows());
                 Console.WriteLine("fault child: returned (must not happen)");
                 return 1;
             case "panic-logger": PqzPrecompile.Log = new ILogger(new ThrowingLogger()); break;
             default: Console.WriteLine($"fault child: unknown variant {variant}"); return 2;
         }
-        IntPtr lib = NativeLibrary.Load(PqzNative.LibraryPath);
+        IntPtr lib = PqzNative.LoadImage(); // the copy the resolver loaded (review F-10: the hashed bytes)
         unsafe
         {
             var hook = (delegate* unmanaged<byte, void>)NativeLibrary.GetExport(lib, variant == "panic-logger" ? "pqz_test_panic" : "pqz_test_fail_worker");
@@ -217,7 +234,7 @@ static class Panic
         byte[] input = corpus.First(r => r.kind == "honest" && r.id == "pqzl").input;
         string Call() => Convert.ToHexStringLower(PqzPrecompile.Run(input, s).Data!);
         string before = Call();
-        IntPtr lib = NativeLibrary.Load(PqzNative.LibraryPath);
+        IntPtr lib = PqzNative.LoadImage(); // the copy the resolver loaded (review F-10: the hashed bytes)
         unsafe
         {
             var panic = (delegate* unmanaged<byte, void>)NativeLibrary.GetExport(lib, "pqz_test_panic");
@@ -506,7 +523,7 @@ static class Run
     {
         static bool V(JsonNode? v) => v!.GetValueKind() == System.Text.Json.JsonValueKind.String ? bool.Parse((string)v!) : (bool)v!;
         static byte[] H(string s) => Convert.FromHexString(s.StartsWith("0x") ? s[2..] : s);
-        static int Lvl(int pk) => pk == MlDsa.Pk44 ? 44 : pk == MlDsa.Pk65 ? 65 : 87; // 87: CTR-UA-39
+        static int Lvl(int pk) => pk == MlDsa.Pk44 ? 44 : pk == MlDsa.Pk65 ? 65 : 87; // 87: CTR-UA-0039
         List<(int, byte[], bool)> l = [];
         JsonObject ext = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "smartcontracts/vectors/ua/pq_external.json")))!.AsObject();
         foreach (JsonNode? c in ext["eip8355"]!["cases"]!.AsArray())

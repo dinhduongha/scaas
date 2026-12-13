@@ -4,9 +4,9 @@ pragma solidity ^0.8.24;
 import {IPqChatStore} from "./IPqChatStore.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title `PqChatStore` (CTR-CHAT-22): the store part of `PqChat` alone, for chains whose code-size limit is 24,576 B.
-/// @notice CTR-CHAT-13's behaviour: anyone stores, unsigned; each payload `abi.encode(v, hint, env)` is one SSTORE2 blob in
-///         state (CTR-CHAT-05), appended to the list of its hint. No constructor argument, owner, admin, pause, upgrade,
+/// @title `PqChatStore` (CTR-CHAT-0022): the store part of `PqChat` alone, for chains whose code-size limit is 24,576 B.
+/// @notice CTR-CHAT-0013's behaviour: anyone stores, unsigned; each payload `abi.encode(v, hint, env)` is one SSTORE2 blob in
+///         state (CTR-CHAT-0005), appended to the list of its hint. No constructor argument, owner, admin, pause, upgrade,
 ///         registry, `chainUid` or fee; no `msg.sender` read. State in the ERC-7201 namespace `scaas.pqchatstore`.
 ///         **UNAUDITED.**
 contract PqChatStore is IPqChatStore {

@@ -6,7 +6,7 @@ namespace Nethermind.Pqz;
 /// <summary>Review R4-C4: a start-up known-answer set for ML-DSA-44 / -65 / -87 through <see cref="MlDsa.Verify(MLDsaAlgorithm, int, int, ReadOnlySpan{byte})"/>
 /// (the precompiles' EIP-8355 path, whatever libcrypto .NET loads). Per level, from one valid input <c>pk ‖ sig ‖ msg</c>
 /// (ML-DSA-44: EIP-8355's test vector "wycheproof mldsa_44_verify_test tcId 1", pq_external.json; ML-DSA-65: the
-/// mldsa65 UA proof of possession of pq_signatures.json; ML-DSA-87, CTR-UA-39: the mldsa87 one; all verified by MlDsaTests): the valid input, a bit flip in
+/// mldsa65 UA proof of possession of pq_signatures.json; ML-DSA-87, CTR-UA-0039: the mldsa87 one; all verified by MlDsaTests): the valid input, a bit flip in
 /// c̃, two hint indices of one polynomial out of order, a non-zero hint padding byte, a hint count over ω, z's first
 /// coefficient at γ1 (out of range), t1 at its maximum (every t1 byte 0xff), a bit flip in the message. The verdict bytes
 /// (1, then seven 0) of the three levels hash (SHA-256) to <see cref="ExpectedHash"/>; <see cref="PqzStartupCheck"/> refuses

@@ -10,7 +10,7 @@ import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 
-/// Plan T31 (regulated-kinds spec §4.2, §4.3; CTR-GOV-17, CTR-GOV-18; I9): `DENYLIST` on the PQZ kinds 12 and 13. An
+/// Plan T31 (regulated-kinds spec §4.2, §4.3; CTR-GOV-0017, CTR-GOV-0018; I9): `DENYLIST` on the PQZ kinds 12 and 13. An
 /// unshield's recipient is asked `R` when the amount is not 0; a refresh's zero recipient never is (no registry call); a
 /// denied beneficiary is refused; a denied or frozen leg and a shield's `toUA` still receive (no leg, `toUA` or entry is
 /// read). `ALLOWLIST` (8) is outside both kinds' masks.
@@ -109,7 +109,7 @@ abstract contract PqzReceiverSuite is PqzRegFixture {
     }
 
     /// Round 3s (spec §4.3, M5): the proof's sender (`_regSender(fromUA)`) is checked by the deny list before the proof; the
-    /// registry's check is receiver-only (CTR-AS-07). The `shieldIn` payer too (`_regPayer`). Controls: not denied, it passes.
+    /// registry's check is receiver-only (CTR-AS-0007). The `shieldIn` payer too (`_regPayer`). Controls: not denied, it passes.
     function test_deniedSenderAndShieldInPayer() public {
         bytes32 p = MetaTxLib.pad(PAYER);
         for (uint256 k; k < 5; ++k) {
@@ -132,7 +132,7 @@ abstract contract PqzReceiverSuite is PqzRegFixture {
         }
     }
 
-    /// CTR-GOV-17: `ALLOWLIST` (8) is refused at creation on the confidential kinds (`FeatureInvalidForKind(8)`); the
+    /// CTR-GOV-0017: `ALLOWLIST` (8) is refused at creation on the confidential kinds (`FeatureInvalidForKind(8)`); the
     /// control creates.
     function test_allowlistOutsideMask() public {
         IFactoryToken.TokenConfig memory c = _regCfg();

@@ -10,7 +10,7 @@
 //! - the read accessors of the objects the SDK hands out as `Arc` (`Prepared`, `PreparedOrder`, `RegistryWrite`, `SeedBackup`,
 //!   `Subscription`, `SecretBytes`);
 //! - the error's code (`SdkError::code` returns a `&'static str`), the two `scaas-rpc` enums and the one `scaas-ua` record a
-//!   profile and a seed's info hold (mirrors), and the endpoint credential's constructors.
+//!   chain profile and a seed's info hold (mirrors), and the endpoint credential's constructors.
 //!
 //! Secrets: key material and passphrases are `Arc<SecretBytes>`, an opaque handle on every path; its bytes move only through
 //! the two C copy calls of `lib.rs` (spec §5), never FRB's codec. The one exception: an endpoint's credential (a bearer
@@ -18,6 +18,9 @@
 //! review 2026-11-20; PLANNED: `Arc<SecretBytes>` for them). Rust-only items (`RuntimeChoice::Adopt`, the clock, `MemoryStore`, `FileStore`, `poll`,
 //! `heavy_peak`, `authenticator`) are marked `#[frb(ignore)]` in the SDK (`frb_hint!`).
 use flutter_rust_bridge::{frb, DartFnFuture};
+
+/// The user profiles (plan W7).
+pub mod user_profile;
 pub use scaas_rpc::{Class, EndpointAuth, Policy};
 pub use scaas_sdk::account::{Account, RegistrationGas, RegistryWrite};
 pub use scaas_sdk::admin::Admin;
@@ -101,7 +104,7 @@ pub fn endpoint_auth_bearer(token: String) -> EndpointAuth {
     EndpointAuth::Bearer(scaas_rpc::endpoint::Secret::new(token))
 }
 
-/// An endpoint credential: a gateway's HMAC secret (NODE-GW-02).
+/// An endpoint credential: a gateway's HMAC secret (NODE-GW-0002).
 #[frb(sync)]
 pub fn endpoint_auth_hmac(secret: String) -> EndpointAuth {
     EndpointAuth::Hmac(scaas_rpc::endpoint::Secret::new(secret))
@@ -216,7 +219,7 @@ pub struct SdkHandle(Arc<Sdk>);
 pub async fn sdk_open(
     expect_api: u32,
     need_features: u64,
-    profiles: Vec<ChainProfile>,
+    chain_profiles: Vec<ChainProfile>,
     rp_id: Option<String>,
     limits: Limits,
     gas_tables: Vec<GasTable>,
@@ -311,7 +314,7 @@ pub async fn sdk_open(
         }),
     };
     let config = SdkConfig {
-        profiles,
+        chain_profiles,
         store: Arc::new(store),
         authenticator: Some(Arc::new(auth)),
         rp_id,
@@ -456,7 +459,7 @@ pub fn registry_write_view(w: &Arc<RegistryWrite>) -> RegistryWriteView {
     }
 }
 
-/// The words of a seed made here, once, as a secret (CLI-SGN-11).
+/// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 #[frb(sync)]
 pub fn backup_reveal(b: &Arc<SeedBackup>) -> Result<Arc<SecretBytes>, SdkError> {
     b.reveal()

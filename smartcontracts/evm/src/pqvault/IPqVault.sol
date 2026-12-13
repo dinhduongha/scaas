@@ -4,19 +4,19 @@ pragma solidity ^0.8.24;
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {IPqChat} from "../pqchat/IPqChat.sol";
 
-/// @title `PqVault` (CTR-PQV-01): post-quantum encrypted notes and passwords in contract state, a factory kind (class 4, kind 0,
-///        CTR-PQV-13).
+/// @title `PqVault` (CTR-PQV-0001): post-quantum encrypted notes and passwords in contract state, a factory kind (class 4, kind 0,
+///        CTR-PQV-0013).
 /// @notice Spec `docs/superpowers/specs/2026-11-17-pqvault.md` §5; rules `docs/contracts/pqvault.md`. A vault is a key group
 ///         with PqChat's epochs and KEM wraps (one member or more), its items keep every version. Every record is a typed
 ///         EIP-712 struct in its vault's domain (mode 0: `DS_V`, portable; mode 1: `DS_B`, this instance), signed as a `UASig`
 ///         over `uaMessage(kind, P_V, typed(record))`, `P_V = appPurpose(keccak256("scaas.pqvault.v1"))`, and checked by the
-///         registry's `requirePortableApp` (mode 0) or `requireAuthorized` (mode 1) (CTR-PQV-03, CTR-PQV-17). Anyone submits a
+///         registry's `requirePortableApp` (mode 0) or `requireAuthorized` (mode 1) (CTR-PQV-0003, CTR-PQV-0017). Anyone submits a
 ///         record; none carries a fee, a deadline or a submitter. The group types are PqChat's (`IPqChat.MemberKey`,
 ///         `IPqChat.Wrap`). **UNAUDITED.**
 interface IPqVault {
     // ------------------------------------------------------------------ records (spec §5.2)
 
-    /// @notice Epoch 0 (CTR-PQV-06): `mode` 0 portable, 1 chain-bound (then the home is this instance); `passKdf` 0 means no
+    /// @notice Epoch 0 (CTR-PQV-0006): `mode` 0 portable, 1 chain-bound (then the home is this instance); `passKdf` 0 means no
     ///         passphrase and `passSalt` 0, else `passSalt` != 0.
     struct PqVaultCreate {
         bytes32 creator;
@@ -30,11 +30,11 @@ interface IPqVault {
         uint16 passKdf;
         bytes32 passSalt;
         bytes sealedInfo;
-        /// @notice CTR-PQV-18 (controller call 2026-11-23, PqChat's CTR-CHAT-25): 0 flat wraps, fixed at creation, last; 0 only
+        /// @notice CTR-PQV-0018 (controller call 2026-11-23, PqChat's CTR-CHAT-0025): 0 flat wraps, fixed at creation, last; 0 only
         uint8 groupMode;
     }
 
-    /// @notice An epoch >= 1, authored by an admin of its parent (CTR-PQV-13).
+    /// @notice An epoch >= 1, authored by an admin of its parent (CTR-PQV-0013).
     struct PqVaultEpoch {
         bytes32 vaultId;
         bytes32 author;
@@ -145,7 +145,7 @@ interface IPqVault {
     /// @notice A shape the contract checks: lengths, order, counts, the passphrase flag, the mode and its home, a ciphertext
     ///         outside 32..16,416 B, a batch item naming another vault, epoch or author.
     error PqVaultShape();
-    /// @notice CTR-PQV-18: a vault's `groupMode` this release does not run (it runs 0, flat wraps).
+    /// @notice CTR-PQV-0018: a vault's `groupMode` this release does not run (it runs 0, flat wraps).
     error PqVaultModeUnsupported(uint8 groupMode);
     error PqVaultKemKey(bytes32 member, uint64 keyId);
     /// @notice No vault, epoch or item of that id here, or a record naming a vault other than its stored epoch's.

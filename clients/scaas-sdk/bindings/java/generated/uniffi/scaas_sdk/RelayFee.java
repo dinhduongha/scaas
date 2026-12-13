@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+ * `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
  * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
  */
 public class RelayFee {

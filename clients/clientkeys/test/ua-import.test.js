@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// ua-rs-sign T20c (owner 2026-11-08, CLI-SGN-29 Change): an imported native key registers its own derived kind, secp256k1
+// ua-rs-sign T20c (owner 2026-11-08, CLI-SGN-0029 Change): an imported native key registers its own derived kind, secp256k1
 // (0x0108) for a secp256k1 secret, ed25519 (0x0102) for an ed25519 seed, and no other; read back from
 // smartcontracts/vectors/ua/{keys,sign,seal}.json `imported` (scripts/ua-wallet-vectors.mjs). UNAUDITED.
 import { test } from "node:test";

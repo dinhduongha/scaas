@@ -32,6 +32,11 @@ public class GasBase {
      */
     private GasPerItem perItem;
     /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    private GasPerItem perItemAlso;
+    /**
      * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
      * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
      * figure is held to the cap
@@ -48,6 +53,7 @@ public class GasBase {
         java.lang.Long feeExtra, 
         java.lang.Long uaExtra, 
         GasPerItem perItem, 
+        GasPerItem perItemAlso, 
         java.lang.Long regular
     ) {
         
@@ -68,6 +74,8 @@ public class GasBase {
         this.uaExtra = uaExtra;
         
         this.perItem = perItem;
+        
+        this.perItemAlso = perItemAlso;
         
         this.regular = regular;
     }
@@ -108,6 +116,10 @@ public class GasBase {
         return this.perItem;
     }
     
+    public GasPerItem perItemAlso() {
+        return this.perItemAlso;
+    }
+    
     public java.lang.Long regular() {
         return this.regular;
     }
@@ -137,6 +149,9 @@ public class GasBase {
     }
     public void setPerItem(GasPerItem perItem) {
         this.perItem = perItem;
+    }
+    public void setPerItemAlso(GasPerItem perItemAlso) {
+        this.perItemAlso = perItemAlso;
     }
     public void setRegular(java.lang.Long regular) {
         this.regular = regular;
@@ -168,6 +183,8 @@ public class GasBase {
               
               java.util.Objects.equals(perItem, t.perItem) && 
               
+              java.util.Objects.equals(perItemAlso, t.perItemAlso) && 
+              
               java.util.Objects.equals(regular, t.regular)
               
             );
@@ -186,6 +203,7 @@ public class GasBase {
         result = 31 * result + java.util.Objects.hashCode(feeExtra);
         result = 31 * result + java.util.Objects.hashCode(uaExtra);
         result = 31 * result + java.util.Objects.hashCode(perItem);
+        result = 31 * result + java.util.Objects.hashCode(perItemAlso);
         result = 31 * result + java.util.Objects.hashCode(regular);
         return result;
     }

@@ -4,11 +4,18 @@ lists mutants as (name, [(file, old, new), ...], test command[, expect]); `expec
 hold (the named test's own failure reason), else the outcome is `killed elsewhere` and counts as a survivor; `check` verifies every `old` occurs exactly once (the mutant loads); `run` applies
 one mutant at a time, runs its test command from the worktree root (through scripts/capped, foreground), restores the files
 byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (the test failed), `survived` (it passed),
-`not loaded` (the text is missing or the mutant does not compile). Last line: `N mutants, K killed, S survived, L not loaded`.
+`not loaded` (the text is missing or the mutant does not compile). A run, baseline or mutant, that ran no test
+(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
 differs from HEAD refuses the run (rc 2: a leftover mutation); every mutated file is restored and checked in a `finally`, on
-SIGINT / SIGTERM too (scripts/mutant_guard.py, owner 2026-11-24). Full output in a git-ignored `.log` beside it."""
+SIGINT / SIGTERM too (scripts/mutant_guard.py, owner 2026-11-24). Full output in a git-ignored `.log` beside it.
+`python3 -I runs/mutants_lib.py --list-tasks <runner>` prints a runner's task names, one per line, for the CI sweep
+(.github/workflows/mutants.yml, ARCH-POS-0032): its module-level `TASKS` (name -> mutants, the runner selecting one by an
+environment variable), an aggregate `all` left out when it has others; a runner with no `TASKS` has one task, `one`. The
+runner is imported, not run (its `__main__` block stays out)."""
+import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -29,6 +36,10 @@ def check(mutants):
 
 
 def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
+    unknown = sorted(set(only or ()) - {m[0] for m in mutants})
+    if unknown:  # a stale or misspelled name: refused before the log or the record is opened (review CX56 X-3)
+        print(f"[mutants] {task}: FAIL not in the task's list, nothing written: {' '.join(unknown)}")
+        return 2
     out = Path(__file__).with_name(f"{prefix}-{task}-mutants.txt")
     log = Path(__file__).with_name(f"{prefix}-{task}-mutants.log")
     sha = subprocess.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -44,6 +55,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
             lg.write(f"\n## baseline\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{(p.stdout + p.stderr)[-6000:]}\n")
             if p.returncode != 0:
                 print(f"[mutants] {task}: FAIL baseline red (rc={p.returncode}), nothing written: {cmd}")
+                return 2
+            if G.ran_nothing(p.stdout + p.stderr):
+                print(f"[mutants] {task}: FAIL baseline ran no test, nothing written: {cmd}")
                 return 2
             base[cmd] = p.seconds
         for k, (name, edits, cmd, *ex) in enumerate(mutants, 1):
@@ -64,6 +78,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                     p = G.run(cmd, limit, shell=True, cwd=ROOT, capture_output=True, text=True)
                     text = p.stdout + p.stderr
                     lg.write(f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{text[-6000:]}\n")
+                    if not p.timeout and p.returncode == 0 and G.ran_nothing(text):
+                        print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
+                        return 2
                     if p.timeout:
                         outcome = G.outcome(p, "killed")
                     elif p.returncode == 0:
@@ -97,3 +114,19 @@ def main(task, mutants, prefix="2026-11-21-avax-dot-arweave"):
         sys.exit(run(task, mutants, set(sys.argv[2:]) or None, prefix))
     print("modes: check | run [name…]")
     sys.exit(2)
+
+
+def tasks_of(runner):
+    spec = importlib.util.spec_from_file_location("mutants_runner", runner)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    names = list(getattr(mod, "TASKS", None) or ["one"])
+    return [n for n in names if n != "all"] or names
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] != "--list-tasks":
+        sys.exit("usage: python3 -I runs/mutants_lib.py --list-tasks <runner>")
+    runner = Path(sys.argv[2]).resolve()
+    os.chdir(runner.parents[1])  # a runner reads its targets by paths from its root
+    print("\n".join(tasks_of(runner)))

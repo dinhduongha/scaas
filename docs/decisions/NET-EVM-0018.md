@@ -1,0 +1,10 @@
+### NET-EVM-0018 — A contract deploys before a chain's Amsterdam fork only when its `amsterdam` build fits that chain
+- old: — · status: current · owner: no · date: 2026-11-21 · normative: networks/evm.md#NET-EVM-0018 · superseded-by: —
+
+**Rule.** (Summary; normative [evm.md](../networks/evm.md#NET-EVM-0018).) Five checks before the send: code within the chain's caps; the deploy transaction within its live cap at its pricing; an allow-list opcode scan (immediates walked by the compile target's table, boundaries from the compiler); the tests executed at the chain's fork on the artifact's bytes, with a control that must fail; every precompile called present on the chain. A testnet round trip before a mainnet deploy. One compile target stays (NET-EVM-0006); a contract failing the opcode or precompile check waits for the owner.
+**Status.** SPECIFIED, nothing built. UNAUDITED. Today only `PqChatStore` qualifies.
+**Why.** Owner Q1 (per contract), made concrete without a second compile target (controller call C5 of ARCH-POS-0020).
+**Cost if wrong.** A contract that uses an opcode the chain lacks deploys and fails at run time.
+**Source.** [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) and its [plan](../superpowers/plans/2026-11-21-avax-polkadot-arweave.md); owner rulings and controller calls in [ARCH-POS-0019](ARCH-POS-0019.md) and [ARCH-POS-0020](ARCH-POS-0020.md).
+Change (2026-11-21, the spec's revision 2 after Fable's review; controller call, ARCH-POS-0020 C5; owner: no): old, a linear disassembly against a list of new opcodes and the tests "against `anvil --hardfork`" (forge runs its own EVM at its `evm_version`, so that could pass under Amsterdam rules); new, the allow-list scan, execution at the chain's fork with a control that must fail, check (5) for precompiles, and a testnet round trip (review F7, F8).
+Change (owner 2026-11-30, [ARCH-POS-0033](ARCH-POS-0033.md)): superseded: a chain without the Amsterdam fork is not supported (its code-size limit does not take the contracts); the five checks' code stays as a backup, no deploy relies on it.

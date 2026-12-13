@@ -6,7 +6,7 @@ package uniffi.scaas_sdk;
 public sealed interface SubmitPath {
   
     /**
-     * a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+     * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
      * given, else `SubmitPathNone`
      */
   record Auto(
@@ -18,7 +18,7 @@ public sealed interface SubmitPath {
   }
   
     /**
-     * the profile's gateways, the same body to each
+     * the chain profile's gateways, the same body to each
      */
   record Gateway() implements SubmitPath {
     

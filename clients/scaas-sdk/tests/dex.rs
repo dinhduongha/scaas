@@ -91,7 +91,7 @@ async fn setup(gateways: usize, dead: usize) -> T {
     setup_with(gateways, dead, |_| {}).await
 }
 
-/// [`setup`] with the profile changed by `edit` before `Sdk::open` (T26 B2-8: a profile that disables a kind).
+/// [`setup`] with the chain profile changed by `edit` before `Sdk::open` (T26 B2-8: a chain profile that disables a kind).
 async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainProfile)) -> T {
     let v = load();
     let salt = v["ops"]["UABurn"]["domains"]["token"]["domain"]["salt"]
@@ -134,8 +134,16 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
             sel("versionOf(address)"),
             format!("0x{}{}", word("0"), word("0")),
         ));
+        // the wrapper's `previewWrap(underlying, amount)`: (minted, used) = (1000, 1000), the vectors' wrap order (a multiple)
+        c.answers.push((
+            WRAPPER.into(),
+            sel("previewWrap(address,uint256)"),
+            format!("0x{}{}", word("3e8"), word("3e8")),
+        ));
         c.gw_info["chains"][0]["chain_uid"] = json!(salt);
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint (Sdk::open_with_checkpoints)
+        c.no_block_0 = true;
     }
     let url = serve(chain.clone()).await;
     let mut gws = vec![];
@@ -147,7 +155,7 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
             gws.push(endpoint(&serve(chain.clone()).await));
         }
     }
-    let mut profile = ChainProfile {
+    let mut chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -191,17 +199,20 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
         disabled_kinds: vec![],
         family_params: None,
     };
-    edit(&mut profile);
-    let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
-        store: MemoryStore::new(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(Arc::new(|| 1_800_000_000)),
-        gas_tables: vec![],
-    })
+    edit(&mut chain_profile);
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(Arc::new(|| 1_800_000_000)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[&url]),
+    )
     .await
     .unwrap();
     let seed = sdk
@@ -222,6 +233,7 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
             network: "evm".into(),
             secret: sec(&private),
             vault_passphrase: sec(PASS.as_bytes()),
+            key_passphrase: None,
         })
         .await
         .unwrap();
@@ -437,7 +449,7 @@ async fn place_posts_the_named_order_signed_in_its_form() {
         c.gw_info["chains"][0]["chain_uid"] = json!(fake_chain::hash_of(9));
         (uid, c.bodies.len())
     };
-    assert_eq!(code(dex.place(p).await), "ProfileMismatch");
+    assert_eq!(code(dex.place(p).await), "ChainProfileMismatch");
     {
         let mut c = t.chain.lock().unwrap();
         assert_eq!(c.bodies.len(), n);
@@ -482,6 +494,69 @@ async fn cancel_all_posts_the_lane_floor_plus_one() {
     );
     assert_eq!(b["from"], t.v["key"]["ua"]);
     assert!(b["auth"].is_object() && h.len() == 66);
+}
+
+/// core-l0 C-1: the wrapper fills `previewWrap`'s `used` (a multiple of its unit), and the signers require `minFill == amount`,
+/// so `prepare_wrap_order` rounds `amount` (and a `minFill` equal to it) down to `used` before signing: 1,500 asked, 1,000 used,
+/// the vectors' order of 1,000 signed (its digest); an amount below one unit (`used` 0) is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn wrap_order_amount_rounded_down_to_used() {
+    let t = setup(1, 0).await;
+    let v = &t.v["ops"]["UAWrapOrder"];
+    let token = v["domains"]["token"]["domain"]["verifyingContract"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let m = &v["message"];
+    let s = |x: &Value| x.as_str().unwrap().to_string();
+    {
+        let mut c = t.chain.lock().unwrap();
+        for (amount, used) in [("5dc", "3e8"), ("7", "0")] {
+            c.answers.insert(
+                0,
+                (
+                    WRAPPER.into(),
+                    format!(
+                        "{}{}{}",
+                        sel("previewWrap(address,uint256)"),
+                        word(&token),
+                        word(amount)
+                    ),
+                    format!("0x{}{}", word("2a"), word(used)),
+                ),
+            );
+        }
+    }
+    let req = |amount: &str| WrapOrder {
+        signer: t.signer.clone(),
+        chain: "local".into(),
+        token: token.clone(),
+        wrapped_token: s(&m["wrappedToken"]),
+        amount: amount.into(),
+        min_minted: s(&m["minMinted"]),
+        min_fill: amount.into(),
+        fee: s(&m["fee"]),
+        relayer: s(&m["relayer"]),
+        destination: None,
+        flags: 0,
+        batch: s(&m["batch"]),
+        nonce: Some(s(&m["nonce"])),
+        valid_until: s(&m["validUntil"]).parse().unwrap(),
+    };
+    let p = t.sdk.dex().prepare_wrap_order(req("1500")).await.unwrap();
+    assert_eq!(
+        p.id(),
+        s(&v["domains"]["token"]["digest"]),
+        "1,500 asked: the order of 1,000 (amount = minFill = used) is signed"
+    );
+    // control: a multiple prepares as asked
+    let p = t.sdk.dex().prepare_wrap_order(req("1000")).await.unwrap();
+    assert_eq!(p.id(), s(&v["domains"]["token"]["digest"]), "control");
+    assert_eq!(
+        code(t.sdk.dex().prepare_wrap_order(req("7")).await),
+        "Argument",
+        "below one unit"
+    );
 }
 
 /// Each row's struct prepared from its named fields: the operation's id is the row's digest, on every domain kind.
@@ -576,7 +651,7 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             .review()
             .iter()
             .any(|f| f.name == "target" && f.value == WRAPPER));
-        // a wrapper off the profile's list
+        // a wrapper off the chain profile's list
         let off = WrapOrder {
             wrapped_token: UNLISTED.into(),
             ..req
@@ -684,9 +759,9 @@ async fn a_group_is_no_order_signer() {
     );
 }
 
-/// T26 B2-8: the DEX's own signing path holds `Op::prepare`'s two checks. A UA signer of a kind the profile disables is
+/// T26 B2-8: the DEX's own signing path holds `Op::prepare`'s two checks. A UA signer of a kind the chain profile disables is
 /// `KindDisabled` at the trade and liquidity prepares and at `cancel_all`, before anything is read or signed; `sign_order`
-/// checks the order's window against the head's time when it signs, not the prepare's. Controls: the same signer on a profile
+/// checks the order's window against the head's time when it signs, not the prepare's. Controls: the same signer on a chain profile
 /// that does not disable its kind prepares; an order signed before its window ends signs.
 #[tokio::test(flavor = "multi_thread")]
 async fn dex_signing_holds_the_kind_gate_and_a_fresh_clock() {

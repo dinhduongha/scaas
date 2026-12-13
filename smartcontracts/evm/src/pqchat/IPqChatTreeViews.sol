@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IPqChat} from "./IPqChat.sol";
 
-/// @title The tree views of `PqChat`'s TreeKEM mode (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-27).
+/// @title The tree views of `PqChat`'s TreeKEM mode (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-0027).
 /// @notice Served by the read-only body module `PqChatTreeViews` (owner 2026-11-24): `PqChat` sends every selector it does not
 ///         have to it by `DELEGATECALL`, so a client calls them on the instance (`IPqChatTreeViews(instance)`); the instance
 ///         reports this interface id beside `IPqChat`'s in `supportsInterface`. Every view reads state only. A page caps its
@@ -32,7 +32,8 @@ interface IPqChatTreeViews {
     /// @notice 64 (C36): the most leaves one `treeLeaves` call returns.
     function TREE_LEAF_PAGE_MAX() external view returns (uint256);
 
-    /// @notice The live tree; `owed`: the leaves owed to removals at the head (C21).
+    /// @notice The live tree; `owed`: the leaves owed to removals at the head (C21); `sincePath`: the leaves path-less commits
+    ///         added since the last path commit (the path-less delta §5.3; the bound is `sessionOf`'s `pathRefreshBound`).
     function treeOf(bytes32 sessionId)
         external
         view
@@ -43,7 +44,8 @@ interface IPqChatTreeViews {
             bytes32 treeHash,
             bytes32 genesisTreeHash,
             bytes32 headEpochId,
-            uint32 owed
+            uint32 owed,
+            uint32 sincePath
         );
     /// @notice Leaves `first..` below `used`, at most `TREE_LEAF_PAGE_MAX`.
     function treeLeaves(bytes32 sessionId, uint256 first, uint256 count) external view returns (TreeLeafView[] memory);
@@ -53,7 +55,8 @@ interface IPqChatTreeViews {
     function treeNodeKey(bytes32 sessionId, uint256 node) external view returns (bytes memory);
     /// @notice A tree epoch's record and its `sigHash`; epoch 0 or a flat epoch: `PqChatModeEntry(0)`.
     function commitOf(bytes32 epochId) external view returns (IPqChat.PqChatCommit memory c, bytes32 sigHash);
-    /// @notice A commit's landed list; two empty arrays before it lands or for `ctCount` 0.
+    /// @notice A commit's landed list, its landed pages in order (ARCH-POS-0033); two empty arrays before its first page
+    ///         lands or for `ctCount` 0.
     function pathListOf(bytes32 epochId) external view returns (uint32[] memory ctTargets, bytes32[] memory ctHashes);
     /// @notice A commit's landed node keys, in path order; empty before they land.
     function pathKeys(bytes32 epochId) external view returns (bytes[] memory);

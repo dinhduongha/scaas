@@ -176,7 +176,7 @@ pub struct PqTopicVote {
     pub seq: u64,
 }
 
-/// The signed contact card (UA-7 §14 O7, CLI-PQC-05): `PqChatCard(bytes32 ua, uint64 kemVersion, string matrixId)` in `DS_C`
+/// The signed contact card (UA-7 §14 O7, CLI-PQC-0005): `PqChatCard(bytes32 ua, uint64 kemVersion, string matrixId)` in `DS_C`
 /// under `PURPOSE_PQCHAT`; `matrix_id` empty when the UA has none. Signed off chain and exchanged out of band; no contract
 /// stores it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -212,7 +212,7 @@ pub struct PqChatSigned {
 
 /// A PqChat record prepared for its signature (T26 A-5 part b, decision (135)): the review to show and the typed digest, built
 /// after every refusal; [`Self::sign`] signs exactly that typed data, once (it consumes the value). S5 (`pqchat_seal_message`)
-/// alone signs without a per-signature review (CLI-PQC-04).
+/// alone signs without a per-signature review (CLI-PQC-0004).
 pub struct PqChatPrepared {
     pub record: String,
     pub id: Option<String>,
@@ -320,6 +320,18 @@ fn wrap_hashes(wraps: &[PqWrap]) -> Result<Vec<String>, SdkError> {
         .collect()
 }
 
+fn entry_json(r: &PqTopicEntry) -> Value {
+    let e = &r.entry_ref;
+    json!({"topicId": r.topic_id, "author": r.author, "nonce": r.nonce, "parentId": r.parent_id,
+        "ref": {"chainUid": e.chain_uid, "pqchat": e.pqchat, "entryId": e.entry_id, "contentHash": e.content_hash},
+        "mediaType": r.media_type, "body": hex(&r.body)})
+}
+
+fn edit_json(r: &PqTopicEdit) -> Value {
+    json!({"entryId": r.entry_id, "author": r.author, "nonce": r.nonce, "version": r.version,
+        "mediaType": r.media_type, "body": hex(&r.body)})
+}
+
 /// How a record's id is made.
 enum Id {
     None,
@@ -403,9 +415,54 @@ impl AppCore {
         let wh = wrap_hashes(&r.wraps)?;
         let m = json!({"creator": r.creator, "nonce": r.nonce, "homeChain": r.home_chain,
             "homeChatContract": r.home_chat_contract, "groupMode": 0, "admins": r.admins, "members": members(&r.members),
-            "wrapHashes": wh, "sealedInfo": hex(&r.sealed_info)});
+            "wrapHashes": wh, "sealedInfo": hex(&r.sealed_info),
+            // the path-less delta §3.1: mode 1's option and epoch 0's tag, both 0 in mode 0
+            "pathRefreshBound": 0, "confirmTag": format!("0x{}", "00".repeat(32)), "treeLeaves": 0});
         let id = Id::Of("session", vec![w32(&r.creator)?, w64(r.nonce)]);
         self.prepare_pq(account, "PqChatSession", m, id, wh).await
+    }
+
+    /// A tree session's record (`groupMode` 1, or 2 with path-less Adds: ARCH-POS-0033) as `scaas-ua`'s creation built it
+    /// (`AppCore::pqchat_tree_genesis`: its `wrapHashes` and `sealedInfo`), prepared for the creator's signature; any other
+    /// `groupMode`: `Argument`.
+    pub async fn prepare_pqchat_tree_session(
+        self: &Arc<Self>,
+        account: KeyRef,
+        record: Value,
+    ) -> Result<PqChatPrepared, SdkError> {
+        if !matches!(record.get("groupMode").and_then(Value::as_u64), Some(1 | 2)) {
+            return Err(SdkError::Argument);
+        }
+        let wh: Vec<String> = record
+            .get("wrapHashes")
+            .and_then(Value::as_array)
+            .ok_or(SdkError::Argument)?
+            .iter()
+            .map(|h| h.as_str().map(str::to_string).ok_or(SdkError::Argument))
+            .collect::<Result<_, _>>()?;
+        let creator = record
+            .get("creator")
+            .and_then(Value::as_str)
+            .ok_or(SdkError::Argument)?;
+        let nonce = record
+            .get("nonce")
+            .and_then(Value::as_u64)
+            .ok_or(SdkError::Argument)?;
+        // the path-less delta §3.1 (C46): the creation review names the forced key refresh
+        let bound = record
+            .get("pathRefreshBound")
+            .and_then(Value::as_u64)
+            .ok_or(SdkError::Argument)?;
+        let id = Id::Of("session", vec![w32(creator)?, w64(nonce)]);
+        let mut p = self
+            .prepare_pq(account, "PqChatSession", record, id, wh)
+            .await?;
+        p.review.push(crate::app_core::field(
+            "keyRefresh",
+            crate::pqchat_tree::refresh_line(bound),
+            Source::Derived,
+        ));
+        Ok(p)
     }
 
     /// `PqChatEpoch`, its `wrapHashes` from `r.wraps`.
@@ -470,7 +527,7 @@ impl AppCore {
     }
 
     /// V2: `hashStruct(Wrap)` of a wrap read from state, for pqchat-core's check against the signed record's `wrapHashes[i]`
-    /// before the wrap enters a decapsulation (CLI-PQC-07). No key; a wrap that does not build: `Argument`.
+    /// before the wrap enters a decapsulation (CLI-PQC-0007). No key; a wrap that does not build: `Argument`.
     pub fn pqchat_wrap_hash(&self, wrap: PqWrap) -> Result<String, SdkError> {
         wrap_hashes(std::slice::from_ref(&wrap))?
             .pop()
@@ -546,10 +603,7 @@ impl AppCore {
         account: KeyRef,
         r: PqTopicEntry,
     ) -> Result<PqChatPrepared, SdkError> {
-        let e = &r.entry_ref;
-        let m = json!({"topicId": r.topic_id, "author": r.author, "nonce": r.nonce, "parentId": r.parent_id,
-            "ref": {"chainUid": e.chain_uid, "pqchat": e.pqchat, "entryId": e.entry_id, "contentHash": e.content_hash},
-            "mediaType": r.media_type, "body": hex(&r.body)});
+        let m = entry_json(&r);
         let id = Id::Of(
             "entry",
             vec![w32(&r.topic_id)?, w32(&r.author)?, w64(r.nonce)],
@@ -564,10 +618,22 @@ impl AppCore {
         account: KeyRef,
         r: PqTopicEdit,
     ) -> Result<PqChatPrepared, SdkError> {
-        let m = json!({"entryId": r.entry_id, "author": r.author, "nonce": r.nonce, "version": r.version,
-            "mediaType": r.media_type, "body": hex(&r.body)});
-        self.prepare_pq(account, "PqTopicEdit", m, Id::None, vec![])
+        self.prepare_pq(account, "PqTopicEdit", edit_json(&r), Id::None, vec![])
             .await
+    }
+
+    /// G5 (CTR-CHAT-0031): the `contentHash` a topic `ref` may pin for version 1 of an entry, the typed digest of its
+    /// `PqTopicEntry` rebuilt from state (the place, the version's nonce, media type and body), for a reader to compare. No key;
+    /// a record that does not build: `Argument`.
+    pub fn pqchat_entry_hash(&self, r: PqTopicEntry) -> Result<String, SdkError> {
+        Ok(hex(
+            &pqchat::typed("PqTopicEntry", entry_json(&r))?.digest()?
+        ))
+    }
+
+    /// G5: as [`Self::pqchat_entry_hash`] for a later version, the typed digest of its `PqTopicEdit`.
+    pub fn pqchat_edit_hash(&self, r: PqTopicEdit) -> Result<String, SdkError> {
+        Ok(hex(&pqchat::typed("PqTopicEdit", edit_json(&r))?.digest()?))
     }
 
     /// `PqTopicVote`.
@@ -620,8 +686,8 @@ impl AppCore {
         })
     }
 
-    /// Whether `card` counts for `ua` (CLI-PQC-05): its `ua` is `ua`, its Matrix id well formed, and `sig` is `ua`'s portable
-    /// signature of it as V1 judges a record, on the registry's records read at the profile's final block as a read that
+    /// Whether `card` counts for `ua` (CLI-PQC-0005): its `ua` is `ua`, its Matrix id well formed, and `sig` is `ua`'s portable
+    /// signature of it as V1 judges a record, on the registry's records read at the chain profile's final block as a read that
     /// feeds a decryption. A card whose `ua` is not 32 bytes: `Argument`; any other refusal: `false`, no detail.
     pub async fn verify_pqchat_card(
         self: &Arc<Self>,

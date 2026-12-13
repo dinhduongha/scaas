@@ -12,8 +12,8 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 
 /// Fable review of the three-key round, P2-2: the client rows of `smartcontracts/vectors/ua/pqz3k_kat.json` (clientkeys
 /// `scripts/pqz3k-vectors.mjs`, read by clientkeys and ua-rs) against the contracts, the authority for bytes: the scoped key
-/// record digests and messages (`UAKinds`), `h(i)` and `entriesHash` (CTR-PQZ-41, the code hash taken from the EVM), and the
-/// opening blob's field offsets (CTR-PQZ-40) against a blob the token writes itself. UNAUDITED.
+/// record digests and messages (`UAKinds`), `h(i)` and `entriesHash` (CTR-PQZ-0041, the code hash taken from the EVM), and the
+/// opening blob's field offsets (CTR-PQZ-0040) against a blob the token writes itself. UNAUDITED.
 contract PqzClientRowsTest is PqzOffchainBase {
     using stdJson for string;
 

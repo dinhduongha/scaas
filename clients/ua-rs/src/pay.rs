@@ -46,7 +46,7 @@ fn padded(b: &[u8]) -> Vec<u8> {
 }
 
 /// `metaPayId(m) = keccak256("scaas.pay.meta.v3" ‖ salt ‖ keccak256(abi.encode(bytes32 payNo, bool save, uint16 schema,
-/// bytes body)))` (CTR-MTX-26, T83), after the shape checks of `_payMeta`.
+/// bytes body)))` (CTR-MTX-0026, T83), after the shape checks of `_payMeta`.
 pub fn meta_pay_id_v3(m: &PayMeta) -> Result<[u8; 32], PayError> {
     if m.salt == [0; 32] || (m.schema == 0) != m.body.is_empty() || (m.save && m.pay_no == [0; 32])
     {

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Verify every contract of forge broadcasts (Deploy.s.sol, the Zether e2e) and of the PQZ e2e runs on Blockscout (owner
-# 2026-10-31, SCaaS testnet 7622).
+# 2026-10-31, SCaaS testnet).
 # usage: verify-blockscout.sh [broadcast.json ...] [e2e-run-log ...]  (paths relative to smartcontracts/evm; an argument
-#   ending in .json is a broadcast; default broadcast/Deploy.s.sol/7622/run-latest.json and, when present,
-#   broadcast/ZetherE2E.s.sol/7622/run-latest.json)
+#   ending in .json is a broadcast; default broadcast/Deploy.s.sol/22779/run-latest.json and, when present,
+#   broadcast/ZetherE2E.s.sol/22779/run-latest.json)
 #   env BLOCKSCOUT_API (default http://127.0.0.1:8548/api: the SCaaS testnet's Blockscout API, host port 8548 since owner 2026-11-20), RPC (default http://127.0.0.1:8545; loopback: the host's LAN
 #   address is not fixed),
 #   FOUNDRY_PROFILE (default scaas-testnet)
-# Run after every 7622 reset or deploy. Broadcast: the CREATE / CREATE2 rows and the contracts they create
+# Run after every SCaaS testnet reset or deploy. Broadcast: the CREATE / CREATE2 rows and the contracts they create
 # (additionalContracts: RelayFeeExecutor, the SmartKeyAccount implementation, the token / DEX implementations); the
 # constructor arguments are the tail of each init code after the artifact's creation bytecode. A child forge cannot
 # name: an EIP-1167 clone (a factory token, `createToken`) is checked as below, an SSTORE2 data contract (code starting
@@ -20,9 +20,12 @@
 # OpenFactory release, arguments abi.encode(envVersion, env, implArgs) as OpenFactory._deploy appends them (implArgs
 # empty, as e2e.py passes); "<sym> at 0x…" with no artifact (pqUSD, pqW): an EIP-1167 clone of a release: not verified
 # itself, the row checks that Blockscout links it to its (verified) implementation (proxy_type eip1167).
-# No --libraries: forge links the deployed bytecode after compiling, so its metadata has no libraries; the verifier
-# matches the unlinked placeholders as library transformations (full match), while --libraries changes the metadata
-# hash (partial match only).
+# No --libraries by default: forge links the deployed bytecode after compiling, so its metadata has no libraries; the
+# verifier matches the unlinked placeholders as library transformations. Except the names in VERIFY_LIBRARIES (default
+# PqChat; ARCH-POS-0029, CTR-CHAT-0032: the owner wants the linked library shown on the verified contract): each library the
+# artifact links is declared with --libraries <source>:<name>:<address>, the address from the broadcast's `libraries`, so
+# the explorer records it among the contract's external libraries. With `bytecode_hash = "none"` (owner 2026-11-17) no
+# metadata hash is in the bytecode, so declaring the libraries cannot turn a full match into a partial one.
 # --skip-is-verified-check: forge's own check takes a contract Blockscout shows through a verified twin (same code,
 # `verified_twin_address_hash`, e.g. a second e2e run's verifiers) for verified and skips it; the script checks
 # `is_verified` itself.
@@ -41,8 +44,8 @@ while [ $# -gt 0 ] && [[ "$1" == *.json ]]; do
     shift
 done
 if [ ${#bs[@]} -eq 0 ]; then
-    bs=(broadcast/Deploy.s.sol/7622/run-latest.json)
-    [ -f broadcast/ZetherE2E.s.sol/7622/run-latest.json ] && bs+=(broadcast/ZetherE2E.s.sol/7622/run-latest.json)
+    bs=(broadcast/Deploy.s.sol/22779/run-latest.json)
+    [ -f broadcast/ZetherE2E.s.sol/22779/run-latest.json ] && bs+=(broadcast/ZetherE2E.s.sol/22779/run-latest.json)
 fi
 for B in "${bs[@]}"; do [ -f "$B" ] || {
     echo "no broadcast $B" >&2
@@ -71,6 +74,19 @@ known() { for _ in 1 2 3 4 5; do
     sleep 3
 done; }
 
+# The --libraries values of artifact $1: each linked source:name with its address from the broadcasts' `libraries`
+# ("source:name:address" rows); a linked library no broadcast names is an error.
+libs_of() {
+    jq -r '.deployedBytecode.linkReferences | to_entries[] | .key as $f | .value | keys[] | "\($f):\(.)"' "$1" |
+        while read -r sn; do
+            row=$(jq -r '.libraries[]?' "${bs[@]}" | grep -m1 "^$sn:") || {
+                echo "verify-blockscout: no broadcast places $sn" >&2
+                exit 2
+            }
+            echo "$row"
+        done
+}
+
 # verify <name> <address> <constructor args hex without 0x> [label]
 verify() {
     local name=$1 addr=$2 args=$3 label=${4:-$1} arts art src out opt=()
@@ -89,6 +105,7 @@ verify() {
     sleep 2
     src="$(jq -r '.metadata.settings.compilationTarget | keys[0]' "$art")"
     [ -n "$args" ] && opt=(--constructor-args "0x$args")
+    case " ${VERIFY_LIBRARIES:-PqChat} " in *" $name "*) while read -r l; do opt+=(--libraries "$l"); done < <(libs_of "$art") ;; esac
     out="$("$CAPPED" timeout "${VERIFY_TIMEOUT:-600}" forge verify-contract "$addr" "$src:$name" --verifier blockscout --verifier-url "$API/" \
         --chain-id "$CHAIN" "${opt[@]}" --watch --delay 10 --skip-is-verified-check 2>&1)"
     if [ "$(addr_field "$addr" is_verified)" = true ]; then

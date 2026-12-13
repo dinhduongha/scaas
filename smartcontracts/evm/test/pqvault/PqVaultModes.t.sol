@@ -9,7 +9,7 @@ import {PqVault} from "../../src/pqvault/PqVault.sol";
 import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
-/// PqVault plan V3 / V4 (spec §5.15, CTR-PQV-16, CTR-PQV-17; review r2 R5, R6, R11, R14): the two modes. Every write in mode 0
+/// PqVault plan V3 / V4 (spec §5.15, CTR-PQV-0016, CTR-PQV-0017; review r2 R5, R6, R11, R14): the two modes. Every write in mode 0
 /// and mode 1 (positive controls); a mode-1 vault naming another home, `mode = 2`, a mode-1 record replayed into a second
 /// instance, `mode` flipped after signing: refused; the ids of one creator and nonce differ by mode; an `msig` admin with a
 /// native member in each mode; a native member's signature of one mode refused in the other; a record naming another vault

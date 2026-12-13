@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Group 3f, PQZ verifier mode (spec 2026-11-06-attested-verify §11.1; NODE-JOB-22 draft): the node's side of a PQZ token's
+//! Group 3f, PQZ verifier mode (spec 2026-11-06-attested-verify §11.1; NODE-JOB-0022 draft): the node's side of a PQZ token's
 //! `OFFCHAIN` mode. The node is open and **keyless** here: it relays a verdict, it never signs one.
 //!
 //! Every PQZ debit takes a `PqzSignedVerdict` last. On a `PRECOMPILE` token the node sends the empty one (the token never reads
@@ -59,7 +59,7 @@ async fn offchain_config(
     }
 }
 
-/// CTR-PQZ-37 (NODE-JOB-28): the key class of a PQZ token, as its `_keyOf`: `OFFCHAIN` reads scoped keys, scope `token` with
+/// CTR-PQZ-0037 (NODE-JOB-0028): the key class of a PQZ token, as its `_keyOf`: `OFFCHAIN` reads scoped keys, scope `token` with
 /// `pqzOwnKey` (class 3) else 0 (class 2); `PRECOMPILE`, or a contract without the view, the registry key (`None`). With the
 /// token's `pqzOpening`.
 pub async fn key_scope(
@@ -84,7 +84,7 @@ pub async fn key_scope(
     }
 }
 
-/// Group 3h (NODE-JOB-24): `w` is a PQZ debit (its estimate depends on the token's `proofStore()`).
+/// Group 3h (NODE-JOB-0024): `w` is a PQZ debit (its estimate depends on the token's `proofStore()`).
 pub fn is_debit(w: &Work) -> bool {
     debit_row(w).is_some()
 }
@@ -201,7 +201,7 @@ async fn statement_of(
     }
 }
 
-/// Round 3t (CTR-PQZ-36, Fable P3-4: one source): the job's proved fee word `p` against word 256 of `statement` (the token's
+/// Round 3t (CTR-PQZ-0036, Fable P3-4: one source): the job's proved fee word `p` against word 256 of `statement` (the token's
 /// view). A mismatch is `PQZ_FEE_MISMATCH` with the word's three terms (`txFee` by the header's beneficiary word 224 and the
 /// token's `confidentialFee()`, the verifier fee `vf` in force, `M·d` the rest), zero sends; `Transport`, so the lane keeps the
 /// job in the queue until its deadline (a decrease may restore the word) and never reports it `dead`; the gateway answers 422.
@@ -234,6 +234,10 @@ pub async fn fee_check(
     Err(Refusal::Transport(fee_mismatch(p, e, tx, vf, md)))
 }
 
+/// The end of a fill's refusal on a node with no verdict source (NODE-JOB-0022): back in the queue on the lane until the deadline,
+/// a 400 at the gateway's door (the fill's rule class, as before the wait).
+pub const NO_SOURCE: &str = "no [pqz_verifier] endpoints on this node";
+
 /// The `PQZ_FEE_MISMATCH` reason (spec §10): what was proved, the token's word and its three terms.
 pub fn fee_mismatch(p: u64, e: U256, tx: U256, vf: u64, md: U256) -> String {
     format!("PQZ_FEE_MISMATCH: proved {p}, the token's fee word is {e} (txFee {tx}, verifierFee {vf}, M·d {md}); rebuild the \
@@ -242,7 +246,7 @@ pub fn fee_mismatch(p: u64, e: U256, tx: U256, vf: u64, md: U256) -> String {
 
 impl Verifier {
     pub fn new(cfg: &PqzVerifierCfg) -> anyhow::Result<Self> {
-        let http = reqwest::Client::builder()
+        let http = scaas_rpc::tls::client_builder()
             .timeout(Duration::from_millis(cfg.timeout_ms))
             .build()?;
         let backoff = ENDPOINT_BACKOFF.max(Duration::from_millis(cfg.timeout_ms.saturating_mul(4)));
@@ -268,7 +272,7 @@ impl Verifier {
     }
 
     /// The trailing `PqzSignedVerdict` of a PQZ debit, rebuilt into `w.data` (module doc); any other work unchanged. `Policy`:
-    /// never sendable as named (`dead`); `Transport`: may be later (back in the queue). Round 3t (CTR-PQZ-36, NODE-JOB-22's
+    /// never sendable as named (`dead`); `Transport`: may be later (back in the queue). Round 3t (CTR-PQZ-0036, NODE-JOB-0022's
     /// Change): first the fee pre-check, `args.pqz_fee` against word 256 of the statement the token's view builds
     /// ([`fee_check`]): required on an `OFFCHAIN` token, on a `PRECOMPILE` one checked when named (one view call).
     pub async fn fill(&self, chain: &Chain, w: &mut Work) -> Result<(), Refusal> {
@@ -335,10 +339,15 @@ impl Verifier {
                 ),
                 None => "the job names no pqz_verdict".into(),
             };
+            // NODE-JOB-0022 (owner 2026-12-03): no source, the job waits, zero sends, to its envelope's deadline (`dead` only past
+            // it, the lane's check before the fill); a job whose own verdict ran out waits as `PQZ_VERDICT_EXPIRED`. The gateway
+            // answers it 400 as before ([`NO_SOURCE`])
             if self.cfg.endpoints.is_empty() {
-                return Err(Refusal::Policy(format!(
-                    "PQZ_VERDICT_MISSING: {why}; no [pqz_verifier] endpoints on this node"
-                )));
+                let code = match &v {
+                    Some(x) if x.epoch == c.pqzVerifierEpoch => "PQZ_VERDICT_EXPIRED",
+                    _ => "PQZ_VERDICT_MISSING",
+                };
+                return Err(Refusal::Transport(format!("{code}: {why}; {NO_SOURCE}")));
             }
             if fetches == 0 {
                 return Err(Refusal::Transport(format!(
@@ -538,7 +547,7 @@ mod tests {
 
     /// The views the node rebuilds a verdict from are the contract's: the forge artifact's selectors (`out/`, T45's ABI; group 3h
     /// T59: the three args tuples with `ownTag`, the four statement views moved, 0x3a3bb45a -> 0x931415ee, 0xffdee909 -> 0x8a2161ba,
-    /// 0x23a72649 -> 0xda8c9eed, 0xf4834cb9 -> 0x8e4ccf2e; the three-key model (CTR-PQZ-40): `uFrom` and the two `PqzOpening` in
+    /// 0x23a72649 -> 0xda8c9eed, 0xf4834cb9 -> 0x8e4ccf2e; the three-key model (CTR-PQZ-0040): `uFrom` and the two `PqzOpening` in
     /// `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f).
     #[test]
     fn views_are_the_contracts() {
@@ -649,7 +658,7 @@ mod tests {
             let sig = alloy::hex::decode(&r["signature"].as_str().unwrap()[2..]).unwrap();
             assert!(crate::typed::recovers(ua, &sig, verifier), "{}", r["form"]);
         }
-        assert_eq!(rows.len(), 22);
+        assert_eq!(rows.len(), 23); // T1c (0ccb2770c): + DISCLOSE-AUDITOR, M4-on leg 1 (F-PQP-7)
     }
 
     /// A verifier endpoint: `mode` 0 answers a verdict, 1 answers after a second (past the test's timeout), 2 answers 422; counting

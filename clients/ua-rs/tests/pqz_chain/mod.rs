@@ -14,7 +14,7 @@ use scaas_ua::facade::pqz_pack::{unpack, ACC_WORDS, B, CTP, PKP, VP};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-pub const CHAIN_ID: u64 = 7622;
+pub const CHAIN_ID: u64 = 22779;
 pub const UID: Word = [0xC1; 32];
 pub const TOKEN: [u8; 20] = [0x11; 20];
 pub const REG: [u8; 20] = [0x22; 20];
@@ -35,8 +35,8 @@ pub fn merge(mut a: Value, b: Value) -> Value {
 /// The stored form of 64-bit lanes (`PqzCt.packMem`): each coefficient's `B` bits, big-endian, in order.
 pub fn pack(lanes: &[u8]) -> Vec<u8> {
     let (mut out, mut acc, mut held) = (Vec::new(), 0u128, 0usize);
-    for c in lanes.chunks_exact(8) {
-        acc = acc << B | u128::from(u64::from_be_bytes(c.try_into().unwrap()));
+    for c in lanes.as_chunks::<8>().0 {
+        acc = acc << B | u128::from(u64::from_be_bytes(*c));
         held += B;
         while held >= 8 {
             held -= 8;
@@ -49,8 +49,10 @@ pub fn pack(lanes: &[u8]) -> Vec<u8> {
 }
 
 fn lanes(b: &[u8]) -> Vec<u64> {
-    b.chunks_exact(8)
-        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+    b.as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| u64::from_be_bytes(*c))
         .collect()
 }
 fn bytes(c: &[u64]) -> Vec<u8> {
@@ -151,7 +153,7 @@ pub struct Chain {
     pub proof_store: u8,
     pub block: u64,
     pub auditor: Option<Word>,
-    /// Set-auditor (CTR-PQZ-43): the token's `auditorEpoch`, the earlier epochs' auditors (`auditorUAs`), each audited entry's
+    /// Set-auditor (CTR-PQZ-0043): the token's `auditorEpoch`, the earlier epochs' auditors (`auditorUAs`), each audited entry's
     /// epoch when not 0 (`entryAuditorEpoch`).
     pub auditor_epoch: u32,
     pub auditor_hist: Vec<Word>,
@@ -362,15 +364,17 @@ impl Chain {
         let mut padded = stream.clone();
         padded.resize(ACC_WORDS * 32, 0);
         let words = padded
-            .chunks_exact(32)
-            .map(|w| <[u8; 32]>::try_from(w).unwrap().map(|b| !b))
+            .as_chunks::<32>()
+            .0
+            .iter()
+            .map(|w| w.map(|b| !b))
             .collect();
         let a = self.acct(ua);
         (a.acc_words, a.acc_hash, a.flags) = (words, scaas_ua::keccak256(&stream), a.flags | 7);
         a.rolled += n;
         a.units += n;
     }
-    /// The facade's `p` rule (CTR-PQZ-06), as a reading layer computes it to know which pending slots to read.
+    /// The facade's `p` rule (CTR-PQZ-0006), as a reading layer computes it to know which pending slots to read.
     pub fn p_of(&self, ua: &Word, v: u64, inline: u64) -> u64 {
         let a = &self.accts[&(*ua, v)];
         a.count
@@ -454,7 +458,7 @@ impl Chain {
             "blobs": self.blobs_json(&[e.ptr, self.key_ptr(holder)]), "keyRecord": hx(&self.key_record(holder))})
     }
     /// The token's `auditorMode` (slot 0: `pqz ‖ disclosureMode ‖ auditorMode ‖ … ‖ auditorEpoch`, `mode`) and the auditor words
-    /// of an entry of the current epoch (CTR-PQZ-43): `entryAuditorEpoch` 0, the current `auditorUA` at slot 7, `keyVersion` 0.
+    /// of an entry of the current epoch (CTR-PQZ-0043): `entryAuditorEpoch` 0, the current `auditorUA` at slot 7, `keyVersion` 0.
     pub fn auditor_words(&self, mode: u8) -> Value {
         let mut w = [0u8; 32];
         w[10] = mode;
@@ -465,7 +469,7 @@ impl Chain {
         json!({"auditorMode": hx(&w), "entryAuditorEpoch": hx(&e), "auditorUASlot": hx(&slot(7)), "auditorUA": hx(&self.auditor.unwrap()),
             "keyVersion": 0})
     }
-    /// The auditor words of entry `er` (CTR-PQZ-43): its epoch's auditor at that epoch's slot (7 when current, else
+    /// The auditor words of entry `er` (CTR-PQZ-0043): its epoch's auditor at that epoch's slot (7 when current, else
     /// `auditorUAs[e]` at 25), `keyVersion` `v`.
     pub fn auditor_words_of(&self, er: &Word, mode: u8, v: u64) -> Value {
         let at = self.entry_epoch.get(er).copied().unwrap_or(0);
@@ -537,7 +541,7 @@ impl Chain {
             16,
             len - VP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
         self.credit(&to, ptr, 16, 16 + PKP);
         let er = entry_ref(&from, ctr);
@@ -601,7 +605,7 @@ impl Chain {
             16,
             len - VP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
         let (us, ls) = (16 + PKP * g, 32 + VP * (1 + aud as usize));
         for (j, ua) in uas.iter().enumerate() {
@@ -641,7 +645,7 @@ impl Chain {
             0,
             PKP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
     }
 }

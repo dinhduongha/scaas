@@ -46,7 +46,7 @@ pub fn opts(w: &World) -> SendOpts {
 }
 
 pub fn chain_entry(contract: &str) -> Value {
-    json!({"kind": "chain", "chainId": "31337", "chainUid": hex(&[7; 32]), "contract": contract})
+    json!({"kind": "chain", "chainId": "31337", "chainUid": super::sdk::uid(), "contract": contract})
 }
 
 pub fn room_entry(room: &str) -> Value {
@@ -157,7 +157,7 @@ pub async fn signed(
                 k.clone(),
                 PqSessionNew {
                     nonce,
-                    home_chain: hex(&[7; 32]),
+                    home_chain: super::sdk::uid(),
                     home_chat_contract: HOME.into(),
                     admins: admins.clone(),
                     members: keys,

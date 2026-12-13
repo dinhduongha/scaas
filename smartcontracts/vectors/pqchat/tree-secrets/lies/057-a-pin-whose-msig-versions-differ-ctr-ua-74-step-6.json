@@ -1,0 +1,70 @@
+{
+  "name": "a pin whose msig versions differ (CTR-UA-74 step 6)",
+  "world": "msig-history",
+  "device": "A",
+  "overrides": {},
+  "pin": {
+    "treeId": "0x088cf30f81700d9576fe4fbbc54ddfc73d4f206fb2f51adb1aec7b9b2d1ef541",
+    "epoch": 3,
+    "hash": "0x02e379c544aefb8cbcbe4ca253efbd1fc032d786109cf2b14dc8d6ed9a36f6ee",
+    "tree": {
+      "leaves": 4,
+      "used": 4,
+      "nodes": [
+        {
+          "ua": "0x2cd067ca7db41c86cf1a082c6b03a227f4e5321a3c6e5fbcb801ca133bd8ad3e",
+          "keyId": 1,
+          "kemHash": "0x7124f64c9b74b25b4bf038966f989bac2643b21ef3fd745c0e4231cc45d4009d"
+        },
+        {
+          "keyHash": "0x8c99a962c7a5d869a974e5e4d69998478ab71ba55e080b68c0dd0be081ff1172"
+        },
+        {
+          "ua": "0x8ff8214637d6021729c8f2d88617987eb7946058aaa5dfb2cb4e6ae6dd0cbcd8",
+          "keyId": 1,
+          "kemHash": "0xa64b197ea681c10c1e1c9d9ce91f3b296338f8222ee4e4841022e64931cc4a6c"
+        },
+        null,
+        null,
+        null,
+        null
+      ],
+      "goneUa": [
+        "0xac1e00b0681d2c6b230b6a897caaa08987f84f490a4f2065fcc1d0c9575a63e0",
+        "0xcbac13cea831f0b75cd8c6aeba1243e3ebbdc80c546b2be249f45a532f938737"
+      ],
+      "goneOwnKey": {},
+      "goneKey": [
+        "0xa631e8fe1da0c1278224c3bcab786f32652e7fe1692975dfee98f7ef6d7379aa",
+        "0xc6f7845ff3ac872cf3fca001c0124b4f7c5c76796b151c12523d40a62bf25bc2"
+      ],
+      "sincePath": 0,
+      "pathBound": 20,
+      "pathlessAdds": false,
+      "size": 512
+    },
+    "gone": [
+      [
+        "0xac1e00b0681d2c6b230b6a897caaa08987f84f490a4f2065fcc1d0c9575a63e0",
+        2,
+        1
+      ],
+      [
+        "0xcbac13cea831f0b75cd8c6aeba1243e3ebbdc80c546b2be249f45a532f938737",
+        2,
+        2
+      ]
+    ],
+    "exits": [],
+    "msigVersions": [
+      [
+        "0x57e41ceca02bedec9a50f69d65efbdde8f44411ed00ddc8ecb98bf347ae3010d",
+        2
+      ]
+    ]
+  },
+  "expect": {
+    "replay": "TreeReadCorrupted",
+    "prepare": null
+  }
+}

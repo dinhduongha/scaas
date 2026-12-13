@@ -150,7 +150,7 @@ def schnorr(share, Y, Yi, S, msg32):  # zether.md §13 Schnorr, FROST-style
     z = sum(nonces[i][0] + rho[i] * nonces[i][1] + lagrange(i, S) * e * share[i] for i in S) % r
     return (not is_inf(R)) and e != 0 and is_inf(msum(mul(G, z), neg(R), neg(mul(Y, e))))
 
-def auditor_opening(share, Ya, Yi, S, amount):  # CTR-ZTH-40 AUDITOR, threshold auditor key (CTR-ZTH-41)
+def auditor_opening(share, Ya, Yi, S, amount):  # CTR-ZTH-0040 AUDITOR, threshold auditor key (CTR-ZTH-0041)
     t_j = rnd(); D_aud = mul(G, t_j); C_aud = add(mul(G, amount), mul(Ya, t_j))
     pre = b'SCAAS-ZETHER-DISCLOSE-V2' + be32(7622) + secrets.token_bytes(32) + secrets.token_bytes(20) + secrets.token_bytes(32) + be32(0) + be32(amount) + b'\x02'
     pts = enc(G) + enc(Ya) + enc(D_aud) + enc(C_aud)

@@ -17,8 +17,9 @@ use std::sync::{Arc, Mutex};
 
 type R<T> = Result<T, UAError>;
 
-/// The surface generation of this binding, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1).
-const ABI_VERSION: u32 = 7;
+/// The surface generation of this binding, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1; 8,
+/// ICP T1).
+const ABI_VERSION: u32 = 8;
 const _: () = assert!(
     !scaas_ua::build::VECTORS,
     "ua-dart-frb must not build scaas-ua with feature `vectors`"
@@ -436,7 +437,7 @@ fn restore(
     Ok(w.map(|w| UaWallet(w, Live::new())))
 }
 /// The wallet of a backup container (`None`: an equal generation installed nothing). `members_json` / `accepted_json` /
-/// `current_json` (`{"<msig id>": {msig, enabled}}`, an updated `msig`'s current structure, CTR-UA-44) null = none.
+/// `current_json` (`{"<msig id>": {msig, enabled}}`, an updated `msig`'s current structure, CTR-UA-0044) null = none.
 pub fn wallet_restore_backup(
     kk: &UaKemKey,
     container_json: String,
@@ -845,7 +846,7 @@ pub fn wallet_pqz_key_version(w: &UaWallet, account: i64, index: i64, version: u
         Live::new(),
     ))
 }
-/// P6h (3), CLI-SGN-55 (clientkeys `sealPqKey`): the PQZ leaf of `account` / `index` / `version` sealed as a vault v2 JSON of
+/// P6h (3), CLI-SGN-0055 (clientkeys `sealPqKey`): the PQZ leaf of `account` / `index` / `version` sealed as a vault v2 JSON of
 /// label `pqz:registry:<account>:<index>:<version>`; a free function for the same reason.
 pub fn wallet_seal_pq_key(
     w: &UaWallet,
@@ -864,7 +865,7 @@ pub fn wallet_seal_pq_key(
         )?
         .to_json())
 }
-/// P6h (3), CLI-SGN-55 (clientkeys `openPqKey`): the PQZ key of a leaf vault, with no wallet; every refusal of the vault is
+/// P6h (3), CLI-SGN-0055 (clientkeys `openPqKey`): the PQZ key of a leaf vault, with no wallet; every refusal of the vault is
 /// `UAVaultOpen`.
 pub fn pqz_open_leaf(
     vault_json: String,

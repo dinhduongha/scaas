@@ -103,7 +103,7 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 async fn sdk() -> (Arc<Sdk>, Arc<MemoryStore>, Arc<Fake>) {
     let (m, f) = (MemoryStore::new(), Arc::new(Fake::default()));
     let s = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: m.clone(),
         authenticator: Some(f.clone()),
         rp_id: Some("wallet.example".into()),
@@ -469,6 +469,7 @@ async fn new_import_in_a_passkey_session_carries_the_prf_envelope() {
         network: "evm".into(),
         secret: key,
         vault_passphrase: sec(PASS),
+        key_passphrase: None,
     };
     s.vault().import_key(req).await.unwrap();
     let ks = scaas_sdk::vault::Keystore::parse(keystore_text(&m).await.as_bytes()).unwrap();
@@ -503,7 +504,7 @@ async fn new_import_in_a_passkey_session_carries_the_prf_envelope() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn change_passphrase_one_secret_for_both() {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

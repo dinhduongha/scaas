@@ -42,7 +42,9 @@ export const TYPE_STRINGS = Object.freeze({
   Wrap: "Wrap(bytes32 member,uint64 keyId,bytes mlkemCt,bytes32 x25519Eph,bytes sealedKey)",
   PqChatSession:
     "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins," +
-    "MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
+    "MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag," +
+    "uint16 treeLeaves)" +
+    "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   PqChatEpoch:
     "PqChatEpoch(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32[] admins," +
     "MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
@@ -183,11 +185,11 @@ const uaSigValue = (s) => [
 ];
 /** `sigHash = keccak256(abi.encode(UASig))`. */
 export const sigHash = (sig) => keccak_256(abiEncode([UASIG_ABI], [uaSigValue(sig)]));
-/** CTR-CHAT-23 (owner 2026-11-23): an instance's signature-storage setting, fixed at `initialize`; PQZ's numbering (1, log, is
+/** CTR-CHAT-0023 (owner 2026-11-23): an instance's signature-storage setting, fixed at `initialize`; PQZ's numbering (1, log, is
  *  never valid here). */
 export const SIG_STORE = Object.freeze({ none: 0, sstore2: 2 });
 /** A signed record's stored bytes: `abi.encode(record, sigHash)` on a `none` instance, `abi.encode(record, sigHash, UASig)` on
- *  an `sstore2` one (CTR-CHAT-05, CTR-CHAT-23). */
+ *  an `sstore2` one (CTR-CHAT-0005, CTR-CHAT-0023). */
 export function recordBlob(name, s, sig, sigStore = SIG_STORE.none) {
   const r = recordAbi(name, s);
   if (sigStore === SIG_STORE.none) return abiEncode([r.type, "bytes32"], [r.value, sigHash(sig)]);
@@ -306,7 +308,7 @@ const chainStep = (ck) => ({
 /** §6.3 (O6): a receiver keeps skipped message keys for at most 2,000 messages per chain, and no message moves a chain further
  *  than that in one go. `counter` comes from a peer: it costs one HMAC triple per step, so it is bounded before any work. */
 export const MAX_SKIP = 2000;
-/** CLI-PQC-14: a receiver that keeps no skipped key walks from the nearest position it holds (here `ck_0`) at most 2^20 steps. */
+/** CLI-PQC-0014: a receiver that keeps no skipped key walks from the nearest position it holds (here `ck_0`) at most 2^20 steps. */
 export const WALK_MAX = 2 ** 20;
 
 /** A receiver's state for one sender chain `(session, epoch, sender, device)`: the next counter `i`, `ck_i`, and the skipped
@@ -335,18 +337,24 @@ export function unpad(pt) {
 }
 
 /** Canonical JSON: object keys sorted (UTF-16 code units), no whitespace, `JSON.stringify` escapes; a number other than an
- *  integer within ±(2^53 − 1) is refused (`PqChatError('canonical')`), so every reader writes the same digits. */
-export const canonicalJson = (v) =>
-  JSON.stringify(v, (_, x) => {
+ *  integer within ±(2^53 − 1) is refused (`PqChatError('canonical')`), so every reader writes the same digits. Objects are
+ *  written key by key, never rebuilt: a JavaScript object lists integer-like keys first ("10" before " "), which would
+ *  break the UTF-16 order (review C-9 of 2026-11-27). Keys whose value is `undefined` are left out, as `JSON.stringify`
+ *  leaves them. */
+export const canonicalJson = (v) => {
+  const w = (x) => {
     if (typeof x === "number" && !Number.isSafeInteger(x)) throw new PqChatError("canonical");
-    return x && typeof x === "object" && !Array.isArray(x)
-      ? Object.fromEntries(
-          Object.keys(x)
-            .sort()
-            .map((k) => [k, x[k]]),
-        )
-      : x;
-  });
+    if (Array.isArray(x)) return `[${x.map((e) => (e === undefined ? "null" : w(e))).join(",")}]`;
+    if (x && typeof x === "object") {
+      const keys = Object.keys(x)
+        .filter((k) => x[k] !== undefined)
+        .sort();
+      return `{${keys.map((k) => `${JSON.stringify(k)}:${w(x[k])}`).join(",")}}`;
+    }
+    return JSON.stringify(x);
+  };
+  return w(v);
+};
 
 /** §6.4: `abi.encode(sessionId, epochId, sender, bytes16 device, uint64 counter, keccak256(abi.encode(bytes32[] parents)))`. */
 export const parentsHash = (parents) => keccak_256(abiEncode(["bytes32[]"], [parents]));
@@ -448,7 +456,7 @@ export function callKeys({ K, callSecret, sessionId: s, epochId: e, callId, call
   };
 }
 
-// ------------------------------------------------------------------ the signed contact card (§14 O7, CLI-PQC-05)
+// ------------------------------------------------------------------ the signed contact card (§14 O7, CLI-PQC-0005)
 
 /** A Matrix user id's bound (the Matrix spec's 255 bytes). */
 export const MATRIX_ID_MAX = 255;

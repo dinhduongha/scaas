@@ -44,8 +44,8 @@ public class WalletTests : IDisposable
         Kem = Load("smartcontracts/vectors/ua/kem.json"), SealV = Load("smartcontracts/vectors/ua/seal.json"),
         Vault = Load("smartcontracts/vectors/ua/vault.json"), Zj = Load("smartcontracts/vectors/ua/zether.json");
     static readonly HashSet<ushort> Deterministic = [0x0101, 0x0102, 0x0106, 0x0107, 0x0108];
-    const string Pqzl2304 = "0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc";
-    const string Pqzl2048 = "0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee";
+    const string Pqzl2304 = "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2";
+    const string Pqzl2048 = "0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e";
 
     static string FindRoot()
     {
@@ -112,7 +112,7 @@ public class WalletTests : IDisposable
     public void LoadRefusesWrongAbiOrFeatures()
     {
         UaLib.Load();
-        UaLib.AbiVersionHook = _ => 6;
+        UaLib.AbiVersionHook = _ => UaLib.AbiVersionRequired - 1; // an older library
         UaLib.ResetLoad();
         try
         {
@@ -127,18 +127,18 @@ public class WalletTests : IDisposable
         UaLib.Load();
         // ua-rs-native (spec §10.2): a good build carries FeatureNativeNetworks; a library without it is refused
         const ulong good = UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqz | UaLib.FeaturePqzSetN2304Kmax4096 | UaLib.FeatureNativeNetworks;
-        UaLib.CheckBuild(7, good);
-        UaLib.CheckBuild(7, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeatureNativeNetworks);
-        foreach (var (abi, f) in new (uint, ulong)[] { (6, good), (8, good), (7, good & ~UaLib.FeatureWallet), (7, good & ~UaLib.FeaturePq), (7, good | 1UL << 13), (7, good & ~UaLib.FeatureNativeNetworks), (7, good | UaLib.FeatureVectors),
-                     (7, good | UaLib.FeaturePqzSetN2048Kmax1024), (7, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqz),
-                     (7, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqzSetN2304Kmax4096) })
+        UaLib.CheckBuild(UaLib.AbiVersionRequired, good);
+        UaLib.CheckBuild(UaLib.AbiVersionRequired, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeatureNativeNetworks);
+        foreach (var (abi, f) in new (uint, ulong)[] { (UaLib.AbiVersionRequired - 1, good), (UaLib.AbiVersionRequired + 1, good), (UaLib.AbiVersionRequired, good & ~UaLib.FeatureWallet), (UaLib.AbiVersionRequired, good & ~UaLib.FeaturePq), (UaLib.AbiVersionRequired, good | 1UL << 13), (UaLib.AbiVersionRequired, good & ~UaLib.FeatureNativeNetworks), (UaLib.AbiVersionRequired, good | UaLib.FeatureVectors),
+                     (UaLib.AbiVersionRequired, good | UaLib.FeaturePqzSetN2048Kmax1024), (UaLib.AbiVersionRequired, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqz),
+                     (UaLib.AbiVersionRequired, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqzSetN2304Kmax4096) })
             Assert.Throws<LibraryMismatchException>(() => UaLib.CheckBuild(abi, f));
     }
 
     [Fact]
-    public void AbiVersionIs7AndFeatures()
+    public void AbiVersionIs8AndFeatures()
     {
-        Assert.Equal(7u, UaLib.AbiVersion());
+        Assert.Equal(8u, UaLib.AbiVersion());
         var f = UaLib.Features();
         Assert.True((f & UaLib.FeatureWallet) != 0 && (f & UaLib.FeaturePq) != 0 && (f & UaLib.FeatureExternal) == 0 && (f & UaLib.FeatureVectors) == 0);
         Assert.Equal("UAKindUnavailable", Code(() => UaLib.ExternalKeyNew("{\"kind\":257,\"keyData\":\"0x\"}")));
@@ -788,7 +788,7 @@ public class WalletTests : IDisposable
         var req = JsonNode.Parse(tv.GetProperty("request").GetRawText())!.AsObject();
         req.Remove("key");
         req.Remove("includeWitness");
-        // ARCH-POS-13 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
+        // ARCH-POS-0013 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
         Assert.Equal("UAArgument", Code(() => k.Call("checkBalance", new JsonObject { ["acc"] = req["acc"]!.DeepClone(), ["balance"] = req["balance"]!.DeepClone() }.ToJsonString())));
         Assert.Equal("UAArgument", Code(() => k.Call("proveTransfer", req.ToJsonString())));
         Assert.Equal("UAArgument", Code(() => k.Call("pop", "{\"key\":{\"seed\":\"0x11\"}}")));
@@ -831,7 +831,7 @@ public class WalletTests : IDisposable
         return res;
     }
 
-    /// <summary>T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders
+    /// <summary>T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders
     /// are r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
     /// tests/facade_zether_state.rs counts the key's uses); every <c>vectors</c>-only raw form refused by the release library.</summary>
     [Fact]
@@ -861,7 +861,7 @@ public class WalletTests : IDisposable
         foreach (var c in raw) Assert.Equal("UAArgument", Code(() => alice.Call(c, "{}")));
     }
 
-    /// <summary>T15g (ARCH-POS-13): <c>balance</c> on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in
+    /// <summary>T15g (ARCH-POS-0013): <c>balance</c> on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in
     /// COMMANDS; the forge keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's
     /// psid UAPqzSetMismatch, both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every
     /// <c>vectors</c>-only raw form refused.</summary>
@@ -940,7 +940,7 @@ public class WalletTests : IDisposable
         Assert.Contains(Convert.ToHexString(Keep(w.PqzKey(0, 0)).PublicKey()), pks);
     }
 
-    /// <summary>P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is
+    /// <summary>P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is
     /// UAVaultOpen beside its control; <c>SealPqKey</c>'s vault carries the path's label and opens.</summary>
     [Fact]
     public void PqzLeafRows()
@@ -1001,7 +1001,7 @@ public class WalletTests : IDisposable
         Assert.Equal("UAArgument", Code(() => k.Call("proveRegister", req.ToJsonString())));
         req.Remove("seed32");
         var e = JsonDocument.Parse(k.Call("enc", new JsonObject { ["pks"] = new JsonArray(Hx(pk)), ["values"] = new JsonArray(123456) }.ToJsonString())).RootElement;
-        // ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+        // ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
         Assert.Equal("UAArgument", Code(() => k.Call("dec", new JsonObject { ["ct"] = S(e, "u") + e.GetProperty("vs")[0].GetString()![2..] }.ToJsonString())));
         var box = k.SealBalanceCache(Utf8("{\"v\":1}"));
         Assert.Equal(Utf8("{\"v\":1}"), k.OpenBalanceCache(box));

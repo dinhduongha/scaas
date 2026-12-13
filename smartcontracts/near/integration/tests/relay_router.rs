@@ -1,4 +1,4 @@
-//! Task 10 (spec §3.8 "Escrow router", §2 rows 8–14; CTR-MTX-16, CTR-MTX-27; rulings R2, R10, T10 pre-flight a–g): the
+//! Task 10 (spec §3.8 "Escrow router", §2 rows 8–14; CTR-MTX-0016, CTR-MTX-0027; rulings R2, R10, T10 pre-flight a–g): the
 //! NEAR escrow relay-fee router. One `relay(target, method, args, target_gas, target_deposit, token, op, auth)`
 //! transaction: the router records `pending[ref]`, the token holds the payer's router-bound payment
 //! (`relay_hold`), the executor calls the target (the target sees the executor), and `on_call` releases on the target's
@@ -1215,7 +1215,7 @@ async fn near_router_bound_pay_refused_direct() {
     assert_eq!(r.t.balance(&j.op.from).await, FEE * 10);
 }
 
-/// Spec §2 row 11/12, CTR-MTX-27: the router never calls itself or its executor, and never pays the executor.
+/// Spec §2 row 11/12, CTR-MTX-0027: the router never calls itself or its executor, and never pays the executor.
 #[tokio::test]
 async fn target_router_or_executor_refused() {
     let r = setup_router().await;

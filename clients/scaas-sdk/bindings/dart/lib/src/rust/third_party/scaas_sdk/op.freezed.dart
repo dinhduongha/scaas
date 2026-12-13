@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'op.dart';
@@ -9,6 +9,7 @@ part of 'op.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$GasFrom {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'GasFrom()';
+    return 'GasFrom()';
 }
 
 
@@ -203,7 +204,7 @@ class GasFrom_Chain extends GasFrom {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Chain);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Chain);
 }
 
 
@@ -212,7 +213,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'GasFrom.chain()';
+    return 'GasFrom.chain()';
 }
 
 
@@ -240,16 +241,18 @@ $GasFrom_ModuleCopyWith<GasFrom_Module> get copyWith => _$GasFrom_ModuleCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Module&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Module&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'GasFrom.module(field0: $field0)';
+    return 'GasFrom.module(field0: $field0)';
 }
 
 
@@ -301,7 +304,7 @@ class GasFrom_Reference extends GasFrom {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Reference);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Reference);
 }
 
 
@@ -310,7 +313,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'GasFrom.reference()';
+    return 'GasFrom.reference()';
 }
 
 
@@ -333,7 +336,7 @@ class GasFrom_App extends GasFrom {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_App);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_App);
 }
 
 
@@ -342,7 +345,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'GasFrom.app()';
+    return 'GasFrom.app()';
 }
 
 
@@ -365,7 +368,7 @@ class GasFrom_Estimate extends GasFrom {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Estimate);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is GasFrom_Estimate);
 }
 
 
@@ -374,7 +377,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'GasFrom.estimate()';
+    return 'GasFrom.estimate()';
 }
 
 
@@ -392,7 +395,7 @@ mixin _$KeyRef {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef);
 }
 
 
@@ -401,7 +404,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'KeyRef()';
+    return 'KeyRef()';
 }
 
 
@@ -595,16 +598,18 @@ $KeyRef_UaCopyWith<KeyRef_Ua> get copyWith => _$KeyRef_UaCopyWithImpl<KeyRef_Ua>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Ua&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.account, account) || other.account == account)&&(identical(other.index, index) || other.index == index));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Ua&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.account, account) || other.account == account)&&(identical(other.index, index) || other.index == index));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed,kind,account,index);
+int get hashCode {
+    return Object.hash(runtimeType,seed,kind,account,index);
+}
 
 @override
 String toString() {
-  return 'KeyRef.ua(seed: $seed, kind: $kind, account: $account, index: $index)';
+    return 'KeyRef.ua(seed: $seed, kind: $kind, account: $account, index: $index)';
 }
 
 
@@ -667,16 +672,18 @@ $KeyRef_NativeCopyWith<KeyRef_Native> get copyWith => _$KeyRef_NativeCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Native&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.network, network) || other.network == network)&&(identical(other.index, index) || other.index == index));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Native&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.network, network) || other.network == network)&&(identical(other.index, index) || other.index == index));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed,network,index);
+int get hashCode {
+    return Object.hash(runtimeType,seed,network,index);
+}
 
 @override
 String toString() {
-  return 'KeyRef.native(seed: $seed, network: $network, index: $index)';
+    return 'KeyRef.native(seed: $seed, network: $network, index: $index)';
 }
 
 
@@ -737,16 +744,18 @@ $KeyRef_ImportedCopyWith<KeyRef_Imported> get copyWith => _$KeyRef_ImportedCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Imported&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.network, network) || other.network == network)&&(identical(other.index, index) || other.index == index));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Imported&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.network, network) || other.network == network)&&(identical(other.index, index) || other.index == index));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed,network,index);
+int get hashCode {
+    return Object.hash(runtimeType,seed,network,index);
+}
 
 @override
 String toString() {
-  return 'KeyRef.imported(seed: $seed, network: $network, index: $index)';
+    return 'KeyRef.imported(seed: $seed, network: $network, index: $index)';
 }
 
 
@@ -806,16 +815,18 @@ $KeyRef_KeyCopyWith<KeyRef_Key> get copyWith => _$KeyRef_KeyCopyWithImpl<KeyRef_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Key&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.id, id) || other.id == id));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Key&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.id, id) || other.id == id));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed,id);
+int get hashCode {
+    return Object.hash(runtimeType,seed,id);
+}
 
 @override
 String toString() {
-  return 'KeyRef.key(seed: $seed, id: $id)';
+    return 'KeyRef.key(seed: $seed, id: $id)';
 }
 
 
@@ -858,7 +869,7 @@ as String,
 
 
 class KeyRef_Msig extends KeyRef {
-  const KeyRef_Msig({required this.ua, required final  List<MsigSlot> slots}): _slots = slots,super._();
+  const KeyRef_Msig({required this.ua, required  List<MsigSlot> slots}): _slots = slots,super._();
   
 
  final  String ua;
@@ -880,16 +891,18 @@ $KeyRef_MsigCopyWith<KeyRef_Msig> get copyWith => _$KeyRef_MsigCopyWithImpl<KeyR
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Msig&&(identical(other.ua, ua) || other.ua == ua)&&const DeepCollectionEquality().equals(other._slots, _slots));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Msig&&(identical(other.ua, ua) || other.ua == ua)&&const DeepCollectionEquality().equals(other.slots, _slots));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,ua,const DeepCollectionEquality().hash(_slots));
+int get hashCode {
+    return Object.hash(runtimeType,ua,const DeepCollectionEquality().hash(_slots));
+}
 
 @override
 String toString() {
-  return 'KeyRef.msig(ua: $ua, slots: $slots)';
+    return 'KeyRef.msig(ua: $ua, slots: $slots)';
 }
 
 
@@ -950,16 +963,18 @@ $KeyRef_BlsMultiCopyWith<KeyRef_BlsMulti> get copyWith => _$KeyRef_BlsMultiCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_BlsMulti&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.account, account) || other.account == account)&&(identical(other.index, index) || other.index == index)&&(identical(other.keyData, keyData) || other.keyData == keyData));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_BlsMulti&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.account, account) || other.account == account)&&(identical(other.index, index) || other.index == index)&&(identical(other.keyData, keyData) || other.keyData == keyData));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed,account,index,keyData);
+int get hashCode {
+    return Object.hash(runtimeType,seed,account,index,keyData);
+}
 
 @override
 String toString() {
-  return 'KeyRef.blsMulti(seed: $seed, account: $account, index: $index, keyData: $keyData)';
+    return 'KeyRef.blsMulti(seed: $seed, account: $account, index: $index, keyData: $keyData)';
 }
 
 
@@ -1019,16 +1034,18 @@ $KeyRef_SignedCopyWith<KeyRef_Signed> get copyWith => _$KeyRef_SignedCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Signed&&(identical(other.signer, signer) || other.signer == signer));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is KeyRef_Signed&&(identical(other.signer, signer) || other.signer == signer));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,signer);
+int get hashCode {
+    return Object.hash(runtimeType,signer);
+}
 
 @override
 String toString() {
-  return 'KeyRef.signed(signer: $signer)';
+    return 'KeyRef.signed(signer: $signer)';
 }
 
 
@@ -1080,16 +1097,21 @@ $MsigSlotCopyWith<MsigSlot> get copyWith => _$MsigSlotCopyWithImpl<MsigSlot>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot&&(identical(other.index, index) || other.index == index));
+  final _this = this as MsigSlot;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot&&(identical(other.index, _this.index) || other.index == _this.index));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,index);
+int get hashCode {
+  final _this = this as MsigSlot;
+  return Object.hash(runtimeType,_this.index);
+}
 
 @override
 String toString() {
-  return 'MsigSlot(index: $index)';
+  final _this = this as MsigSlot;
+  return 'MsigSlot(index: ${_this.index})';
 }
 
 
@@ -1283,16 +1305,18 @@ $MsigSlot_MemberCopyWith<MsigSlot_Member> get copyWith => _$MsigSlot_MemberCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot_Member&&(identical(other.index, index) || other.index == index)&&(identical(other.key, key) || other.key == key));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot_Member&&(identical(other.index, index) || other.index == index)&&(identical(other.key, key) || other.key == key));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,index,key);
+int get hashCode {
+    return Object.hash(runtimeType,index,key);
+}
 
 @override
 String toString() {
-  return 'MsigSlot.member(index: $index, key: $key)';
+    return 'MsigSlot.member(index: $index, key: $key)';
 }
 
 
@@ -1344,7 +1368,7 @@ $KeyRefCopyWith<$Res> get key {
 
 
 class MsigSlot_Msig extends MsigSlot {
-  const MsigSlot_Msig({required this.index, required final  List<MsigLeaf> members}): _members = members,super._();
+  const MsigSlot_Msig({required this.index, required  List<MsigLeaf> members}): _members = members,super._();
   
 
 @override final  int index;
@@ -1366,16 +1390,18 @@ $MsigSlot_MsigCopyWith<MsigSlot_Msig> get copyWith => _$MsigSlot_MsigCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot_Msig&&(identical(other.index, index) || other.index == index)&&const DeepCollectionEquality().equals(other._members, _members));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot_Msig&&(identical(other.index, index) || other.index == index)&&const DeepCollectionEquality().equals(other.members, _members));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,index,const DeepCollectionEquality().hash(_members));
+int get hashCode {
+    return Object.hash(runtimeType,index,const DeepCollectionEquality().hash(_members));
+}
 
 @override
 String toString() {
-  return 'MsigSlot.msig(index: $index, members: $members)';
+    return 'MsigSlot.msig(index: $index, members: $members)';
 }
 
 
@@ -1434,16 +1460,18 @@ $MsigSlot_SignedCopyWith<MsigSlot_Signed> get copyWith => _$MsigSlot_SignedCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot_Signed&&(identical(other.index, index) || other.index == index)&&(identical(other.member, member) || other.member == member));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MsigSlot_Signed&&(identical(other.index, index) || other.index == index)&&(identical(other.member, member) || other.member == member));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,index,member);
+int get hashCode {
+    return Object.hash(runtimeType,index,member);
+}
 
 @override
 String toString() {
-  return 'MsigSlot.signed(index: $index, member: $member)';
+    return 'MsigSlot.signed(index: $index, member: $member)';
 }
 
 
@@ -1491,7 +1519,7 @@ mixin _$SubmitPath {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath);
 }
 
 
@@ -1500,7 +1528,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'SubmitPath()';
+    return 'SubmitPath()';
 }
 
 
@@ -1667,16 +1695,18 @@ $SubmitPath_AutoCopyWith<SubmitPath_Auto> get copyWith => _$SubmitPath_AutoCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath_Auto&&(identical(other.payer, payer) || other.payer == payer));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath_Auto&&(identical(other.payer, payer) || other.payer == payer));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,payer);
+int get hashCode {
+    return Object.hash(runtimeType,payer);
+}
 
 @override
 String toString() {
-  return 'SubmitPath.auto(payer: $payer)';
+    return 'SubmitPath.auto(payer: $payer)';
 }
 
 
@@ -1740,7 +1770,7 @@ class SubmitPath_Gateway extends SubmitPath {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath_Gateway);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath_Gateway);
 }
 
 
@@ -1749,7 +1779,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'SubmitPath.gateway()';
+    return 'SubmitPath.gateway()';
 }
 
 
@@ -1777,16 +1807,18 @@ $SubmitPath_SelfRelayCopyWith<SubmitPath_SelfRelay> get copyWith => _$SubmitPath
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath_SelfRelay&&(identical(other.payer, payer) || other.payer == payer));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SubmitPath_SelfRelay&&(identical(other.payer, payer) || other.payer == payer));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,payer);
+int get hashCode {
+    return Object.hash(runtimeType,payer);
+}
 
 @override
 String toString() {
-  return 'SubmitPath.selfRelay(payer: $payer)';
+    return 'SubmitPath.selfRelay(payer: $payer)';
 }
 
 

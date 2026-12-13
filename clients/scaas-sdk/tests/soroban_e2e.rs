@@ -212,11 +212,17 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         label: None,
         auth: None,
     };
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: CHAIN.into(),
         family: Family::Soroban,
         chain_id: None,
-        chain_uid: format!("0x{}", hex(&scaas_ua::sha256(passphrase().as_bytes()))),
+        chain_uid: format!(
+            "0x{}",
+            hex(
+                &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(passphrase().as_bytes()))
+                    .unwrap()
+            )
+        ),
         rpc: vec![rpc],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -246,7 +252,7 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         }),
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -352,7 +358,7 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         ],
     );
     assert_eq!(bal.trim_matches('"'), "3000000", "B holds both pays");
-    // 3b. A's self-relay paid by A's own key (owner 2026-11-22, "accept SourceAccount when self-paying"): the transaction's
+    // 3b. A's self-relay paid by A's own key (owner 2026-11-22, SourceAccount accepted when self-paying): the transaction's
     // source is the subject, whose simulation records a `SourceAccount` entry
     let p = w.soroban_prepare(pay(&b, "4000000", 0xC3)).await.unwrap();
     let q = w

@@ -1,7 +1,7 @@
 //! PQZH over Ligero (P6-PQZH, Ligero backend): R_REG, R_TX, R_TX0, R_BURN, R_DS, R_DR and R_TXM (op 7) of PQ Zether proved by
 //! Ligero over F_q itself (q of the parameter set, `set`: n2048-kmax1024 2^42 - 215), challenges in F_q^4, Keccak-256 Merkle tree and transcript, zero knowledge.
 //! See docs/research/pqzh-ligero.md. Statements are decoded by `pqz-stmt` (plan R2, D15); witness bytes as pqz-core
-//! (pqz.h). Depends on `sha3` and `pqz-stmt` only (D11). Feature `bench` (default): the reference presets, the float
+//! (pqz.h). Depends on `sha3`, `shake`, `pqz-stmt` only (D11). Feature `bench` (default): the reference presets, the float
 //! parameter model and soundness accounting, and the test client (`client`: pqz_bench.c's setup, mutations); the
 //! production build (`--no-default-features`) has none of them.
 #![cfg_attr(not(feature = "bench"), deny(clippy::float_arithmetic))]
@@ -21,6 +21,7 @@ pub mod fft;
 pub mod fq;
 pub mod ligero;
 pub mod merkle;
+pub mod pool;
 pub mod ring;
 pub mod set;
 pub mod transcript;
@@ -58,6 +59,10 @@ pub(crate) fn try_vec<T>(n: usize) -> Result<Vec<T>, Oom> {
 /// forbidden here, and `zeroize` would be a third dependency, D11), so the compiler is not bound to keep the stores,
 /// and copies it or the allocator made (by-value arguments such as `rnd32`, moves, register spills, stack temporaries, a
 /// Vec's old buffer after a reallocation, the sha3 hasher state before `finalize_xof`) are never cleared.
+/// The pool prover (L0 review group 1) the same: its witness structs (`pool::rel::Wit` and the types in it), the
+/// builder's rows and its ring forms' values (`pool::cs::B`) wipe themselves when dropped; the values the gadgets'
+/// linear forms carry between them (`pool::cs::V::v`), the hash states, digits and coefficients its arithmetic computes
+/// on the way are such temporaries, never cleared.
 pub(crate) trait Wipe {
     fn wipe(&mut self);
 }
@@ -71,7 +76,7 @@ macro_rules! wipe_leaf {
         }
     )*};
 }
-wipe_leaf!(u8, i64, i128, u128, fq::Fq, fq::F4, fq::Acc4);
+wipe_leaf!(u8, u32, u64, i64, i128, u128, fq::Fq, fq::F4, fq::Acc4);
 
 impl<T: Wipe> Wipe for Vec<T> {
     fn wipe(&mut self) {
@@ -84,6 +89,21 @@ impl<T: Wipe, const N: usize> Wipe for [T; N] {
     fn wipe(&mut self) {
         self.iter_mut().for_each(T::wipe);
         std::hint::black_box(&*self);
+    }
+}
+
+impl<T: Wipe> Wipe for Option<T> {
+    fn wipe(&mut self) {
+        if let Some(x) = self {
+            x.wipe();
+        }
+    }
+}
+
+impl<A: Wipe, B: Wipe> Wipe for (A, B) {
+    fn wipe(&mut self) {
+        self.0.wipe();
+        self.1.wipe();
     }
 }
 

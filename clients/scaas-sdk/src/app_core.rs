@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The generic surface for app cores above the SDK (spec §12; CLI-SDK-19, CLI-SDK-20; feature `app-core`, bit 26). An app core
+//! The generic surface for app cores above the SDK (spec §12; CLI-SDK-0019, CLI-SDK-0020; feature `app-core`, bit 26). An app core
 //! gets an [`AppCore`] scope: key handles ([`AppKey`], held by `scaas-ua` in the seed's arena, one usage each, never bytes),
 //! labels under the prefixes it declared (two live cores never declare prefixes where one starts the other:
-//! `AppLabelRefused`), and app record signing on two paths with the refusals of §12.4 (`scaas-ua`'s lists; here the profile's:
-//! the domain's `chainId` the chain's, its `verifyingContract` none of the profile's registry, factory, router, tokens or DEX).
+//! `AppLabelRefused`), and app record signing on two paths with the refusals of §12.4 (`scaas-ua`'s lists; here the chain profile's:
+//! the domain's `chainId` the chain's, its `verifyingContract` none of the chain profile's registry, factory, router, tokens or DEX).
 //! Scoping avoids collisions; it does not isolate (§12.3: an app holding the user's unlocked seed acts for that UA in every app
 //! namespace). The only bytes that leave are the plaintexts the app core asks to decrypt ([`AppCore::open`], a
 //! `SecretBytes`). UNAUDITED.
@@ -24,7 +24,7 @@ use scaas_ua::wallet::{
 use std::collections::{BTreeMap, HashMap};
 
 /// The secret buffer an app core hands the SDK (a passphrase) and gets back (a plaintext [`AppCore::open`] gives): `scaas-ua`'s,
-/// so an app core above the SDK names it without depending on `scaas-ua` (CLI-PQV-01).
+/// so an app core above the SDK names it without depending on `scaas-ua` (CLI-PQV-0001).
 pub use scaas_ua::wallet::SecretBytes;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -78,7 +78,7 @@ pub enum AppKeyUsage {
     Derive,
     Data,
     KeyWrap,
-    /// a file key (CLI-UAL-65): `open_file` only; `seal_file` draws its own
+    /// a file key (CLI-UAL-0065): `open_file` only; `seal_file` draws its own
     File,
 }
 
@@ -112,7 +112,7 @@ pub struct AppWrap {
     pub sealed_key: Vec<u8>,
 }
 
-/// A sealed file (CLI-UAL-65): the file key's handle and the public parts.
+/// A sealed file (CLI-UAL-0065): the file key's handle and the public parts.
 pub struct AppSealedFile {
     pub key: Arc<AppKey>,
     /// exactly bucket + 16 B
@@ -122,7 +122,7 @@ pub struct AppSealedFile {
     pub size: u64,
 }
 
-/// `seal_for_arweave`'s answer (CLI-SDK-21): the `file` content's fields, the file key's handle, the signed item to keep and
+/// `seal_for_arweave`'s answer (CLI-SDK-0021): the `file` content's fields, the file key's handle, the signed item to keep and
 /// post; the object is the item's data.
 #[cfg(feature = "arweave")]
 pub struct AppArweaveFile {
@@ -134,6 +134,16 @@ pub struct AppArweaveFile {
     pub item: Vec<u8>,
 }
 
+/// A file to seal, in a wiped buffer, refused before any work when [`AppCore::open_file`] could not hand it back
+/// (`SecretBytes` holds at most `SECRET_MAX`, 16 MiB): `FileTooLarge` (pqvault-files review F-1, F-2).
+fn openable(file: Vec<u8>) -> Result<zeroize::Zeroizing<Vec<u8>>, SdkError> {
+    let file = zeroize::Zeroizing::new(file);
+    if file.len() > scaas_ua::wallet::SECRET_MAX {
+        return Err(SdkError::FileTooLarge);
+    }
+    Ok(file)
+}
+
 /// A key handle of one scope: no bytes, no `Clone` of its key; released by [`AppCore::destroy`], its drop, or the seed's lock.
 pub struct AppKey {
     core: u64,
@@ -142,7 +152,8 @@ pub struct AppKey {
 }
 
 impl AppKey {
-    /// The seed whose arena holds the key.
+    /// The seed whose arena holds the key (its callers: the Arweave seal and PqChat's chain positions).
+    #[cfg(any(feature = "arweave", feature = "pqchat-records"))]
     pub(crate) fn seed(&self) -> &str {
         &self.seed
     }
@@ -266,7 +277,7 @@ impl AppPrepared {
                         .await?;
                         Ok(AppSigned {
                             key_data: vec![],
-                            // CTR-UA-74: the `msig`'s version tag
+                            // CTR-UA-0074: the `msig`'s version tag
                             signature: sig.signature.clone(),
                             members: sig.members.iter().map(AppMemberSig::from).collect(),
                             digest,
@@ -306,7 +317,7 @@ pub struct AppInnerSig {
     pub sig: Vec<u8>,
 }
 
-/// CTR-UA-74 step 6: an `msig` (lower-case hex) and the structure version a verified record's signature names for it: the signer's
+/// CTR-UA-0074 step 6: an `msig` (lower-case hex) and the structure version a verified record's signature names for it: the signer's
 /// tag, or a signing `msig` member slot's ([`AppCore::verify_pqvault_record_versions`], `verify_pqchat_record_versions`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MsigVersion {
@@ -314,7 +325,7 @@ pub struct MsigVersion {
     pub version: u64,
 }
 
-/// CTR-UA-74 step 6 along one chain of records read in order (a session's epochs, a vault's epochs): `named`, a record's
+/// CTR-UA-0074 step 6 along one chain of records read in order (a session's epochs, a vault's epochs): `named`, a record's
 /// [`MsigVersion`]s, against `seen`, the highest version per `msig` the chain named before it. One lower: `false` (the record is
 /// refused, `seen` unchanged); else each raised into `seen`.
 pub fn msig_versions_up(seen: &mut BTreeMap<String, u64>, named: &[MsigVersion]) -> bool {
@@ -332,7 +343,7 @@ pub fn msig_versions_up(seen: &mut BTreeMap<String, u64>, named: &[MsigVersion])
 }
 
 impl AppUaSig {
-    /// A-1 (CTR-UA-74): this kept signature with its `msig` version tags emptied, the signer's `signature` when it signs by
+    /// A-1 (CTR-UA-0074): this kept signature with its `msig` version tags emptied, the signer's `signature` when it signs by
     /// `members` (an `msig`) and each slot's `sig` that signs by its own leaves (an `msig` member): what a replica's copy of a
     /// record is compared by with the home's, since a copy carries the tag of the replica registry's current version and
     /// everything else the home kept. For a signature verified first: a verified one's shape gives its kinds (a single key signs
@@ -411,10 +422,121 @@ pub struct AppCall {
     pub quote: crate::wallet::NativeQuote,
 }
 
+/// [`entry_call`]'s parts and the call's review.
+type CallReview = (
+    alloy::json_abi::Function,
+    serde_json::Map<String, serde_json::Value>,
+    Vec<u8>,
+    Vec<ReviewField>,
+);
+
+/// The review of a call of `entry` with `args` at `contract` (`prepare_app_call`'s and `quote_app_call`'s, one place): the
+/// contract, the entry's signature and every named argument, with [`entry_call`]'s function, arguments and calldata.
+fn call_review(entry: &str, args: &str, contract: &str) -> Result<CallReview, SdkError> {
+    let (f, o, data) = entry_call(entry, args)?;
+    let mut review = vec![
+        field("contract", contract.to_ascii_lowercase(), Source::Derived),
+        field("entry", f.signature(), Source::Derived),
+    ];
+    for p in &f.inputs {
+        let v = o.get(&p.name).ok_or(SdkError::Argument)?;
+        flatten(&format!("args.{}", p.name), v, &mut review);
+    }
+    Ok((f, o, data, review))
+}
+
+/// The gas rows' kind of a call to a contract of the factory class `class` (wave-2 review B-3): `app_<class>`.
+pub(crate) fn app_row_kind(class: u16) -> String {
+    format!("app_{class}")
+}
+
+/// The count an app gas row's `per_item` names (one of the gas tables' items, `members`, `legs`, …) in a call's arguments
+/// (review A-1): the length of the one array of that name, a top-level argument or a field of one (`v.members`), the
+/// record's signature `sig` not counted (its `members` are the signer's slots, empty before the signature: re-check R-1);
+/// `None` when there is none or more than one (the row then answers nothing: review C-1).
+fn arg_count(o: &serde_json::Map<String, serde_json::Value>, item: &str) -> Option<u64> {
+    let mut found = o
+        .iter()
+        .filter(|(k, _)| *k != "sig")
+        .flat_map(|(k, v)| {
+            let top = (k == item).then_some(v);
+            let inner = v.as_object().and_then(|x| x.get(item));
+            top.into_iter().chain(inner)
+        })
+        .filter_map(serde_json::Value::as_array);
+    match (found.next(), found.next()) {
+        (Some(a), None) => Some(a.len() as u64),
+        _ => None,
+    }
+}
+
+/// A call of an app's own contract quoted before its record is signed ([`AppCore::quote_app_call`], CLI-SDK-0036): the review
+/// of `prepare_app_call` with the signature empty, and the payer's quote from the gas rows (`None`: unquoted). It is no
+/// `NativeQuote`, so `Wallet::submit_native_send` does not take it; the signed record's call is `prepare_app_call`'s. The
+/// L1 data fee of an OP Stack chain, where it applies, is over the unsigned calldata (the signature's share not in it).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppQuote {
+    pub review: Vec<ReviewField>,
+    pub quote: Option<crate::op::SubmitQuote>,
+}
+
+/// What the gateways did with a relayed call ([`AppCore::relay_app_call`]): whether one queued it (a queue is no landing),
+/// each refusal as `code: detail` (at most 200 characters, a gateway's own words), and how many could not be reached.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AppRelay {
+    pub queued: bool,
+    pub refused: Vec<String>,
+    pub unreachable: u32,
+}
+
+impl AppRelay {
+    fn of(out: scaas_rpc::node::SubmitOutcome) -> Self {
+        use scaas_rpc::node::{NodeOutcome, SubmitOutcome};
+        let said = |e: &scaas_rpc::RpcError| -> String {
+            let t = match e {
+                scaas_rpc::RpcError::NodeRefused { code, detail, .. } => match detail {
+                    Some(d) => format!("{code}: {d}"),
+                    None => code.clone(),
+                },
+                e => e.code().to_string(),
+            };
+            t.chars().filter(|c| !c.is_control()).take(200).collect()
+        };
+        match out {
+            SubmitOutcome::Queued {
+                refused,
+                unreachable,
+                ..
+            } => AppRelay {
+                queued: true,
+                refused: refused.iter().map(|(_, e)| said(e)).collect(),
+                unreachable: u32::try_from(unreachable.len()).unwrap_or(u32::MAX),
+            },
+            SubmitOutcome::NotQueued { outcomes } => {
+                let mut r = AppRelay {
+                    queued: false,
+                    refused: vec![],
+                    unreachable: 0,
+                };
+                for (_, o) in outcomes {
+                    match o {
+                        NodeOutcome::Refused(e) => r.refused.push(said(&e)),
+                        NodeOutcome::Unreachable(_) => r.unreachable += 1,
+                        NodeOutcome::Queued { .. } => r.queued = true,
+                    }
+                }
+                r
+            }
+        }
+    }
+}
+
 /// One registry record as [`AppCore::verify_app_record`] reads it: `(kind, keyData)` of `registrationOf`, an `msig`'s current
 /// structure with its `enabled` word (`None`: never updated) and `version`, the structures of the versions the record's tags
-/// name (`msigAt`, CTR-UA-74: [`tagged_versions`]) and its accepted bits (`msigStateOf.accepted`: acceptance is per slot and
-/// permanent, CTR-UA-37; each check masks them by the `enabled` word of the version it reads, the reader rule's step 4).
+/// name (`msigAt`, CTR-UA-0074: [`tagged_versions`]) and its accepted bits (`msigStateOf.accepted`: acceptance is per slot and
+/// permanent, CTR-UA-0037; each check masks them by the `enabled` word of the version it reads, the reader rule's step 4).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Rec {
     kind: u16,
@@ -540,7 +662,7 @@ async fn records(
             } else {
                 rec.key_data.clone()
             };
-            // CTR-UA-74 step 4: the accepted bits as they are; the version a record names gives its `enabled` word
+            // CTR-UA-0074 step 4: the accepted bits as they are; the version a record names gives its `enabled` word
             rec.active = accepted;
             if depth < 2 {
                 if let Ok(m) = scaas_ua::ua_portable::MsigStructure::from_key_data(&structure) {
@@ -553,7 +675,7 @@ async fn records(
     Ok(out)
 }
 
-/// CTR-UA-74 (the reader rule): `msigAt` of each version the tags of `sig` name, the signer `id`'s (`signature`) and each signing
+/// CTR-UA-0074 (the reader rule): `msigAt` of each version the tags of `sig` name, the signer `id`'s (`signature`) and each signing
 /// `msig` member slot's (`MemberSig.sig`, at most 16), into `recs`: a kept record is judged at the version it names, never the
 /// current one. A tag that does not decode or names version 0 reads nothing (version 0 is the registration's structure); an
 /// answer that does not decode is unread (the verdict false).
@@ -581,7 +703,7 @@ async fn tagged_versions(
             }
         }
     }
-    // a quorum names at most 16 slots (CTR-UA-09): one read for each version named, at most 17
+    // a quorum names at most 16 slots (CTR-UA-0009): one read for each version named, at most 17
     want.sort_unstable();
     want.dedup();
     for (x, v) in want.into_iter().take(17) {
@@ -605,7 +727,7 @@ async fn tagged_versions(
     Ok(())
 }
 
-/// CTR-UA-74 step 6: the `(msig, version)`s `sig` of `id` names on `state` ([`scaas_ua::ua_portable::named_versions`]); none for
+/// CTR-UA-0074 step 6: the `(msig, version)`s `sig` of `id` names on `state` ([`scaas_ua::ua_portable::named_versions`]); none for
 /// a native id (no record); `None` when one does not decode.
 pub(crate) fn named_versions(
     id: &[u8; 32],
@@ -725,6 +847,26 @@ fn entry_call(entry: &str, args: &str) -> Result<EntryCall, SdkError> {
     Ok((f, o, data))
 }
 
+/// Every `int8` of a call's argument `v` of type `ty` as a JSON number (the job API's form of a `PqChat` vote): a decimal
+/// string becomes the number, arrays and tuples by their components; anything else as it is (`entry_call` checked it).
+fn int8_numbers(ty: &str, components: &[alloy::json_abi::Param], v: &mut serde_json::Value) {
+    if let Some(base) = ty.strip_suffix("[]") {
+        for x in v.as_array_mut().into_iter().flatten() {
+            int8_numbers(base, components, x);
+        }
+    } else if ty == "tuple" {
+        for c in components {
+            if let Some(x) = v.get_mut(&c.name) {
+                int8_numbers(&c.ty, &c.components, x);
+            }
+        }
+    } else if ty == "int8" {
+        if let Some(n) = v.as_str().and_then(|s| s.parse::<i8>().ok()) {
+            *v = n.into();
+        }
+    }
+}
+
 /// The deepest a [`AppCore::read_app`] output type nests (each tuple and each array dimension one level).
 const READ_DEPTH: usize = 16;
 /// The most bytes a [`AppCore::read_app`] answer holds.
@@ -813,6 +955,8 @@ impl AppCore {
     /// A new scope: `app_id` 0 or malformed, a name empty, no label prefix or an empty one: `Argument`; a prefix that starts
     /// or is started by another live core's (or another of its own): `AppLabelRefused`.
     pub fn new(sdk: Arc<Sdk>, desc: AppDesc) -> Result<Arc<AppCore>, SdkError> {
+        // an app core's keys and records need a seed and so a protected profile (user-profiles spec §5, §7.6)
+        sdk.secrets_allowed()?;
         let app_id = desc.app_id.as_deref().map(hex32).transpose()?;
         if app_id == Some([0; 32])
             || desc.name.is_empty()
@@ -880,7 +1024,7 @@ impl AppCore {
             .first()
             .map(|k| k.seed.clone())
             .ok_or(SdkError::Argument)?;
-        // one handle twice would wait on its own lock (controller call 2026-11-22, CLI-SDK-33): refused before any lock
+        // one handle twice would wait on its own lock (controller call 2026-11-22, CLI-SDK-0033): refused before any lock
         if ks
             .iter()
             .enumerate()
@@ -1017,6 +1161,8 @@ impl AppCore {
         aad: Vec<u8>,
         pt: Vec<u8>,
     ) -> Result<Vec<u8>, SdkError> {
+        // the plaintext the app core gave is wiped when it is dropped here (CLI-PQV-0016 H1: an item's canonical JSON)
+        let pt = zeroize::Zeroizing::new(pt);
         match &nonce {
             AppNonce::FromHandle(n) => self.with(&[&key, n], |s, hs| {
                 s.seal(
@@ -1208,9 +1354,11 @@ impl AppCore {
         Ok(self.wrap(&seed, h))
     }
 
-    /// The generic file seal (CLI-UAL-65, in every store): `file` framed to its power-of-two bucket and sealed under a fresh
-    /// file key (a `File` handle); the object is exactly bucket + 16 B. Above the platform's cap: `FileTooLarge`.
+    /// The generic file seal (CLI-UAL-0065, in every store): `file` framed to its power-of-two bucket and sealed under a fresh
+    /// file key (a `File` handle); the object is exactly bucket + 16 B. Above the platform's cap, or above what
+    /// [`Self::open_file`] can hand back (`SecretBytes`, 16 MiB): `FileTooLarge`. The file is wiped when sealed.
     pub fn seal_file(&self, seed: &str, file: Vec<u8>) -> Result<AppSealedFile, SdkError> {
+        let file = openable(file)?;
         let s = self.scope(seed)?.seal_file(&file)?;
         Ok(AppSealedFile {
             ct_sha256: s.ct_sha256.to_vec(),
@@ -1241,10 +1389,11 @@ impl AppCore {
         SecretBytes::from_zeroizing(pt).map_err(ua)
     }
 
-    /// `file` sealed for Arweave in one `scaas-ua` call (CLI-SDK-21): a fresh file key, the object, its `ctSha256`, the upload
+    /// `file` sealed for Arweave in one `scaas-ua` call (CLI-SDK-0021): a fresh file key, the object, its `ctSha256`, the upload
     /// key from `account`'s app root key and the file key, the item of `signature_type` (2, 3 or 4) built, signed and verified;
     /// `url` = `ar://<id>` is known before any upload. `max_object`: the bundler profile's largest single request
-    /// (`FileTooLarge` above its bucket, or above the platform's cap).
+    /// (`FileTooLarge` above its bucket, or above the platform's cap, or above what [`Self::open_file`] can hand back:
+    /// `SecretBytes`, 16 MiB; pqvault-files review F-1). The file is wiped when sealed.
     #[cfg(feature = "arweave")]
     pub fn seal_for_arweave(
         &self,
@@ -1253,6 +1402,7 @@ impl AppCore {
         signature_type: u16,
         max_object: u64,
     ) -> Result<AppArweaveFile, SdkError> {
+        let file = openable(file)?;
         let t =
             scaas_ua::arweave::SigType::from_u16(signature_type).map_err(|_| SdkError::Argument)?;
         let cap = max_object.saturating_sub(scaas_ua::file::TAG);
@@ -1311,8 +1461,8 @@ impl AppCore {
     /// `account` (a UA key or a native EVM key; an `msig` or a stored key: `Argument` here) and returns its review and typed
     /// digest; nothing is signed until [`AppPrepared::sign`] (T26 A-5, decision (125): the review is shown before the
     /// signature, from the parsed typed data, never the caller's text). Refused by name (§12.4): a SCaaS purpose, a SCaaS domain
-    /// name, path A's field set or salt (`scaas-ua`); on path B a `chainId` other than the profile's or a `verifyingContract`
-    /// that is the profile's registry, factory or router, a listed token or DEX (`AppDomainRefused`). A scope without `app_id`
+    /// name, path A's field set or salt (`scaas-ua`); on path B a `chainId` other than the chain profile's or a `verifyingContract`
+    /// that is the chain profile's registry, factory or router, a listed token or DEX (`AppDomainRefused`). A scope without `app_id`
     /// signs nothing under an app purpose (`Argument`).
     pub async fn prepare_app_record(
         self: &Arc<Self>,
@@ -1331,11 +1481,11 @@ impl AppCore {
     }
 
     /// Prepares the PqVault record `typed_json` (EIP-712 JSON, never a digest) on `path` for `account`, PqVault's dedicated path
-    /// (owner 2026-11-22, CLI-PQV-12; `scaas-ua` `wallet::pqvault`), signed by [`AppPrepared::sign`] after its review (A-5): a
+    /// (owner 2026-11-22, CLI-PQV-0012; `scaas-ua` `wallet::pqvault`), signed by [`AppPrepared::sign`] after its review (A-5): a
     /// scope of PqVault's `app_id`, a primary type and `encodeType` of PqVault's records (`Argument`), the domain `DS_V` on the
-    /// portable path or `DS_B` on the chain-bound one under `P_V` (`purpose` none or `P_V`; `AppDomainRefused`), the profile's
+    /// portable path or `DS_B` on the chain-bound one under `P_V` (`purpose` none or `P_V`; `AppDomainRefused`), the chain profile's
     /// checks of a chain-bound domain as [`Self::prepare_app_record`]'s. The generic call refuses every PqVault record.
-    /// `records`: the profile whose registry holds an `msig` signer's records on the portable path (controller call
+    /// `records`: the chain profile whose registry holds an `msig` signer's records on the portable path (controller call
     /// 2026-11-22, explicit parameters: required there, `Argument` without); on the chain-bound path the path's chain (`records`
     /// none or that chain); for a single key on the portable path none (`Argument` when given: nothing reads it). A leave or a
     /// removal's review also says that it applies if it lands within 16 epochs of the epoch it names (spec §9, F-4 / D2-3).
@@ -1371,7 +1521,7 @@ impl AppCore {
             _ => return Err(SdkError::Argument),
         };
         if let (KeyRef::Msig { ua: msig_ua, slots }, Some(chain)) = (&account, chain) {
-            // the `msig` `ua`: the chain-bound domain's profile checks here; at the signature its records read as the generic
+            // the `msig` `ua`: the chain-bound domain's chain profile checks here; at the signature its records read as the generic
             // `msig` path reads them (its structures, its `msig` members', their enabled and accepted bits: `MsigSlotInactive`)
             // on `chain`'s registry, the slots' keys opened (local keys only: a slot signed elsewhere or a stored key row
             // `Argument`), the registry generation's domain for a native member, then `scaas-ua`'s `pqvault::sign_msig` (its
@@ -1442,7 +1592,7 @@ impl AppCore {
             })
             .await
     }
-    /// The `scaas-ua` path of `path`, after the profile's checks of a chain-bound domain, and the registry's domain a native
+    /// The `scaas-ua` path of `path`, after the chain profile's checks of a chain-bound domain, and the registry's domain a native
     /// key signs `UAAuth` under.
     async fn ua_path(
         &self,
@@ -1461,7 +1611,7 @@ impl AppCore {
                 scaas_ua::ua_portable::app_purpose(&app_id).map_err(|e| SdkError::Ua(e.into()))?
             }
         };
-        let (profile, chain_id, pool) = crate::op::evm(&self.sdk, chain)?;
+        let (chain_profile, chain_id, pool) = crate::op::evm(&self.sdk, chain)?;
         let v = typed.to_value();
         let d = v
             .get("domain")
@@ -1479,7 +1629,7 @@ impl AppCore {
             .get("verifyingContract")
             .and_then(|c| c.as_str())
             .unwrap_or_default();
-        self.refuse_contract(&profile, &pool, vc).await?;
+        self.refuse_contract(&chain_profile, &pool, vc).await?;
         let registry = match account {
             // F2: a native signer's `UAAuth` is the bound registry's own, at its generation on the line
             KeyRef::Native { .. } => {
@@ -1491,49 +1641,50 @@ impl AppCore {
                     |_, _, _| async { Ok(()) },
                 )
                 .await?;
-                Some(line.domain(None, chain_id, hex32(&profile.chain_uid)?))
+                Some(line.domain(None, chain_id, hex32(&chain_profile.chain_uid)?))
             }
             _ => None,
         };
         Ok((UaPath::ChainBound { purpose }, registry))
     }
 
-    /// `AppDomainRefused` for a contract an app record or call may not name (spec §12.4): the profile's registry, factory or
-    /// router, a listed token or DEX, or a contract the profile's factory made of a class other than `AppDesc.class` (its
-    /// `infoOf` record read at the profile's final block; any class when the scope declares none). `Argument` for a malformed
+    /// `AppDomainRefused` for a contract an app record or call may not name (spec §12.4): the chain profile's registry, factory or
+    /// router, a listed token or DEX, or a contract the chain profile's factory made of a class other than `AppDesc.class` (its
+    /// `infoOf` record read at the chain profile's final block; any class when the scope declares none). `Argument` for a malformed
     /// address. Depth only (T26 A-10): the guard is the purpose refusal below the SDK; a contract the factory did not make
-    /// (class 0) or a profile without a factory passes this layer.
+    /// (class 0) or a chain profile without a factory passes this layer. Returns the contract's class where the factory's
+    /// record names it (the app's own class: the identity an app's gas rows are keyed by, wave-2 review B-3), else `None`.
     async fn refuse_contract(
         &self,
-        profile: &crate::ChainProfile,
+        chain_profile: &crate::ChainProfile,
         pool: &EvmPool,
         contract: &str,
-    ) -> Result<(), SdkError> {
+    ) -> Result<Option<u16>, SdkError> {
         let refused = SdkError::Ua(scaas_ua::wallet::Error::AppDomainRefused);
         let c = addr20(&contract.to_ascii_lowercase())?;
         let listed = [
-            profile.registry.clone(),
-            profile.factory.clone(),
-            profile.router.clone(),
+            chain_profile.registry.clone(),
+            chain_profile.factory.clone(),
+            chain_profile.router.clone(),
         ]
         .into_iter()
         .flatten()
-        .chain(profile.tokens.iter().map(|t| t.address.clone()))
-        .chain(profile.dexes.iter().map(|x| x.address.clone()))
+        .chain(chain_profile.tokens.iter().map(|t| t.address.clone()))
+        .chain(chain_profile.dexes.iter().map(|x| x.address.clone()))
         .any(|a| a.eq_ignore_ascii_case(contract));
         if listed {
             return Err(refused);
         }
-        let Some(f) = profile.factory.as_deref() else {
-            return Ok(());
+        let Some(f) = chain_profile.factory.as_deref() else {
+            return Ok(None);
         };
         let f = Address::from(addr20(&f.to_ascii_lowercase())?);
         let mut arg = [0u8; 32];
         arg[12..].copy_from_slice(&c);
-        // T26 A-10: at the profile's final block, as every other read of this layer
+        // T26 A-10: at the chain profile's final block, as every other read of this layer
         let data = Bytes::from([sel("infoOf(address)"), arg.to_vec()].concat());
         let out = pool
-            .read_at_block(final_block(profile), Purpose::Plain, |at| {
+            .read_at_block(final_block(chain_profile), Purpose::Plain, |at| {
                 let d = data.clone();
                 async move { pool.call_at(&at, f, d).await.map(|b| b.to_vec()) }
             })
@@ -1544,12 +1695,12 @@ impl AppCore {
         if class != 0 && Some(class) != self.class.map(usize::from) {
             return Err(refused);
         }
-        Ok(())
+        Ok(self.class.filter(|_| class != 0))
     }
 
     /// `key` wrapped to `recipient`'s KEM key at `kem_version` (spec §12.2, review K5): `kemKeyAt(recipient, kem_version)` read
-    /// from the profile's registry at the profile's final block as a read that feeds a decryption (`Purpose::FeedsDecryption`,
-    /// ARCH-POS-15: a discovered node only under the majority option with at least three nodes), bounded; scheme 1 only
+    /// from the chain profile's registry at the chain profile's final block as a read that feeds a decryption (`Purpose::FeedsDecryption`,
+    /// ARCH-POS-0015: a discovered node only under the majority option with at least three nodes), bounded; scheme 1 only
     /// (`KemCheck`); the KDF info's scheme byte and `keccak256(kemPk)` built below the SDK from that key, never the caller's.
     pub async fn kem_wrap(
         self: &Arc<Self>,
@@ -1567,7 +1718,7 @@ impl AppCore {
         self.kem_wrap_to_key(kem_pk, key, label, aad)
     }
 
-    /// `kemKeyAt(ua, version)` of the profile's registry on `chain` as the KEM key `scheme ‖ ek ‖ x25519`, read at the final
+    /// `kemKeyAt(ua, version)` of the chain profile's registry on `chain` as the KEM key `scheme ‖ ek ‖ x25519`, read at the final
     /// block as a read that feeds a decryption, bounded; scheme 1 only (`KemCheck`).
     pub(crate) async fn kem_pk_at(
         &self,
@@ -1575,14 +1726,14 @@ impl AppCore {
         ua: [u8; 32],
         version: u64,
     ) -> Result<Vec<u8>, SdkError> {
-        let (profile, _, _) = crate::op::evm(&self.sdk, chain)?;
+        let (chain_profile, _, _) = crate::op::evm(&self.sdk, chain)?;
         let mut v = [0u8; 32];
         v[24..].copy_from_slice(&version.to_be_bytes());
         // F2: read at the generation that holds `ua` (an unregistered one at the bound registry, which answers none)
         let (out, _) = crate::line::read_line(
             &self.sdk,
             chain,
-            final_block(&profile),
+            final_block(&chain_profile),
             Purpose::FeedsDecryption,
             |pool, at, line| async move {
                 let to = line.holder(&pool, &at, ua).await?.unwrap_or(line.bound());
@@ -1612,10 +1763,10 @@ impl AppCore {
             .ok_or(SdkError::Argument)
     }
 
-    /// Whether `sig` is `ua`'s signature of the app record `typed_json` on `path`, as the profile's registry on `chain` judges
+    /// Whether `sig` is `ua`'s signature of the app record `typed_json` on `path`, as the chain profile's registry on `chain` judges
     /// it (spec §12.2, review r2 R7; `scaas-ua` `verify_app_record`): every kind, an `msig` down to its members (two levels),
     /// each key checked against its id; a native signer's `UAAuth` in the registry generation's domain. The records are read
-    /// at the profile's final block as a read that feeds a decryption. A path-B `chain` other than `chain`: `Argument`. Not
+    /// at the chain profile's final block as a read that feeds a decryption. A path-B `chain` other than `chain`: `Argument`. Not
     /// checked here (false): a native id with code (ERC-1271), a native kind other than `evm-eoa`, a record held by an
     /// earlier registry generation.
     pub async fn verify_app_record(
@@ -1654,7 +1805,7 @@ impl AppCore {
             .map(|v| v.is_some())
     }
 
-    /// [`Self::verify_pqvault_record`] with what CTR-UA-74 step 6 holds along a vault's chain: on a pass every `(msig, version)`
+    /// [`Self::verify_pqvault_record`] with what CTR-UA-0074 step 6 holds along a vault's chain: on a pass every `(msig, version)`
     /// the signature names ([`MsigVersion`]: an `msig` signer's tag and each signing `msig` member slot's; none for a single key
     /// or a native id); `None` on a refusal.
     pub async fn verify_pqvault_record_versions(
@@ -1719,9 +1870,9 @@ impl AppCore {
     }
 
     /// `f` over the registry state of `id` on `chain` (its records, its members' and theirs, two levels), read at the
-    /// profile's final block as a read that feeds a decryption; with `chain_bound`, the registry's domain too when `id` is a
+    /// chain profile's final block as a read that feeds a decryption; with `chain_bound`, the registry's domain too when `id` is a
     /// native id or an `msig` (a native member signs `UAAuth` in it); the `msig` structures of the versions `sig`'s tags name
-    /// (CTR-UA-74).
+    /// (CTR-UA-0074).
     pub(crate) async fn with_records<R>(
         &self,
         chain: &str,
@@ -1730,12 +1881,12 @@ impl AppCore {
         sig: &UASig,
         f: impl FnOnce(&AppRecordState) -> R,
     ) -> Result<R, SdkError> {
-        let (profile, chain_id, _) = crate::op::evm(&self.sdk, chain)?;
+        let (chain_profile, chain_id, _) = crate::op::evm(&self.sdk, chain)?;
         // F2: the records and the domain from one line, one endpoint, one block
         let ((recs, holder), line) = crate::line::read_line(
             &self.sdk,
             chain,
-            final_block(&profile),
+            final_block(&chain_profile),
             Purpose::FeedsDecryption,
             |pool, at, line| async move {
                 let mut recs = records(&pool, &at, &line, id).await?;
@@ -1749,11 +1900,11 @@ impl AppCore {
         // a native id's key signs in the bound registry's domain, an `msig`'s native members in its holder's
         let domain = needs_domain
             .then(|| -> Result<_, SdkError> {
-                Ok(line.domain(holder, chain_id, hex32(&profile.chain_uid)?))
+                Ok(line.domain(holder, chain_id, hex32(&chain_profile.chain_uid)?))
             })
             .transpose()?;
         let members = |x: [u8; 32]| recs.get(&x).map(|r| (r.kind, r.key_data.clone()));
-        // CTR-UA-74: `msigAt` of the versions read (`None`: the current one; version 0 the first structure, every slot)
+        // CTR-UA-0074: `msigAt` of the versions read (`None`: the current one; version 0 the first structure, every slot)
         let msig_at = |x: [u8; 32], v: Option<u64>| {
             let r = recs.get(&x)?;
             match v {
@@ -1774,8 +1925,13 @@ impl AppCore {
     /// writes it (its parameters and every tuple component named), `args` a JSON object of exactly those names (a signed record
     /// as its `UASig` fields `keyData`, `signature`, `members`; a tuple as an object of its components' names), paid by `payer` (a native EVM key; fee 0 allowed by the contract: anyone
     /// submits a signed record), quoted and reviewed (the entry, the contract, each argument). `AppDomainRefused` for a
-    /// contract an app may not call (`refuse_contract`: a SCaaS contract of the profile, a factory instance of another
-    /// class); `Argument` for an entry that does not parse or arguments that are not its names and types.
+    /// contract an app may not call (`refuse_contract`: a SCaaS contract of the chain profile, a factory instance of another
+    /// class); `Argument` for an entry that does not parse or arguments that are not its names and types. `signer` is the key
+    /// that signed the record, where the caller holds it (controller call 2026-11-30, owner: no; the EIP-8037 gas ruling):
+    /// where the gas rows have the call's figure ([`Self::quote_app_call`]'s rows), the gas limit is the larger of the
+    /// estimate and the rows' figure and the regular bound the rows' plus the estimate's excess over their figure (wave-2
+    /// review B-1); without them (a contract of no class the factory records, a count above the rows' measured ones), or
+    /// without `signer` (a record another key signed), the estimate, whole (ARCH-POS-0033's safe side).
     pub async fn prepare_app_call(
         self: &Arc<Self>,
         chain: String,
@@ -1783,31 +1939,248 @@ impl AppCore {
         entry: String,
         args: String,
         payer: KeyRef,
+        signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
-        let (f, o, data) = entry_call(&entry, &args)?;
-        let mut review = vec![
-            field("contract", contract.to_ascii_lowercase(), Source::Derived),
-            field("entry", f.signature(), Source::Derived),
-        ];
-        for p in &f.inputs {
-            let v = o.get(&p.name).ok_or(SdkError::Argument)?;
-            flatten(&format!("args.{}", p.name), v, &mut review);
-        }
-        let (profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
-        self.refuse_contract(&profile, &pool, &contract).await?;
-        let quote = self
-            .sdk
-            .wallet()
-            .prepare_native_send(crate::wallet::NativeSend {
+        self.app_call_with(chain, contract, entry, args, payer, signer, None)
+            .await
+    }
+
+    /// [`Self::prepare_app_call`] with the payer's call quoted from a measured figure the caller holds instead of the gas
+    /// table's rows: `regular` and `state` (EIP-8037), the release data's rows of the call (a PqChat tree session's creation
+    /// and its pieces, `PqTreeGas`; owner 2026-12-01, the tree-creation ruling). The gas limit is the larger of the estimate
+    /// and (regular + state) × 1.05 (`PqGas::asked`, as the tree planner sizes it), the regular bound `regular` plus the
+    /// estimate's excess over that figure (wave-2 review B-1: gas the figure does not describe is of unknown kind), held to
+    /// the caps as every quote (ARCH-POS-0033 with a measured row); the figure's source `App`.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn prepare_app_call_measured(
+        self: &Arc<Self>,
+        chain: String,
+        contract: String,
+        entry: String,
+        args: String,
+        payer: KeyRef,
+        regular: u64,
+        state: u64,
+    ) -> Result<AppCall, SdkError> {
+        let fig = crate::op::gas::Figure::measured(regular, state);
+        self.app_call_with(chain, contract, entry, args, payer, None, Some(fig))
+            .await
+    }
+
+    /// The body of [`Self::prepare_app_call`] and [`Self::prepare_app_call_measured`]: the call's review, the contract's
+    /// check, the figure (`measured`, else the rows of `signer`'s call, else none: the estimate, whole), the native quote.
+    #[allow(clippy::too_many_arguments)]
+    async fn app_call_with(
+        self: &Arc<Self>,
+        chain: String,
+        contract: String,
+        entry: String,
+        args: String,
+        payer: KeyRef,
+        signer: Option<KeyRef>,
+        measured: Option<crate::op::gas::Figure>,
+    ) -> Result<AppCall, SdkError> {
+        let (f, o, data, review) = call_review(&entry, &args, &contract)?;
+        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
+        let class = self
+            .refuse_contract(&chain_profile, &pool, &contract)
+            .await?;
+        let rows = match (measured, &signer) {
+            (Some(m), _) => Some(m),
+            (None, Some(k)) => {
+                self.app_figure(&chain_profile, &pool, class, &f.name, &o, &data, k)
+                    .await?
+            }
+            (None, None) => None,
+        };
+        let quote = crate::wallet::native_evm::native_quote(
+            self.sdk.clone(),
+            crate::wallet::NativeSend {
                 key: payer,
                 chain,
                 to: contract,
                 value: "0".into(),
                 data: Some(hex(&data)),
                 tx_type: None,
-            })
-            .await?;
+            },
+            rows,
+        )
+        .await?;
         Ok(AppCall { review, quote })
+    }
+
+    /// The gas rows' figure of a call of `entry` with the arguments `o` and calldata `data` to a contract of the factory class
+    /// `class`, its record signed by `signer` (CLI-SDK-0036): the base row `(entry, "app_<class>", not fresh)` (wave-2 review
+    /// B-3: rows keyed by the contract's class as the factory records it, never by the entry's name alone) and the signer's
+    /// verify row on the chain's verify path (review X-1), the transaction row, in the lookup order chain → module →
+    /// reference, with the margin; `None` without the rows, for a contract of no recorded class, for a count above the rows'
+    /// measured ones (review C-1: no row describes it) or for a signer whose verify gas this entry does not read (an `msig`,
+    /// a group, a stored key).
+    #[allow(clippy::too_many_arguments)]
+    async fn app_figure(
+        &self,
+        chain_profile: &crate::ChainProfile,
+        pool: &EvmPool,
+        class: Option<u16>,
+        entry: &str,
+        o: &serde_json::Map<String, serde_json::Value>,
+        data: &[u8],
+        signer: &KeyRef,
+    ) -> Result<Option<crate::op::gas::Figure>, SdkError> {
+        let Some(class) = class else {
+            return Ok(None);
+        };
+        let kind = match signer {
+            KeyRef::Ua { kind, .. } => *kind,
+            KeyRef::Native { .. } | KeyRef::Imported { .. } => crate::op::gas::NATIVE_EVM,
+            // an `msig`'s, a group's or a stored key's verify gas is not read here: no row answers it (unquoted)
+            _ => u16::MAX,
+        };
+        let cached =
+            crate::line::mldsa_cached(pool, chain_profile.registry.as_deref(), &[kind]).await;
+        let len = data.len();
+        let counted = |path: &str| arg_count(o, path);
+        let op = crate::op::gas::OpGas {
+            len: &|i| (i == "calldata").then_some(len as u64),
+            count: &counted,
+            saves: false,
+            fee: false,
+            attached: None,
+            holder: false,
+            registry: chain_profile.registry.as_deref(),
+            cached,
+        };
+        let app_kind = app_row_kind(class);
+        match crate::op::gas::quoted(
+            &chain_profile.gas,
+            &chain_profile.gas_opt_in,
+            &self.sdk.gas_tables,
+            None,
+            (entry, &app_kind, kind, false),
+            len,
+            &op,
+        ) {
+            // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-0033's estimate, whole
+            Err(SdkError::GasCountUnknown) => Ok(None),
+            r => r,
+        }
+    }
+
+    /// The quote of a call of the app's own contract before its record is signed (CLI-SDK-0036): `entry`, `args` and `payer` as
+    /// [`Self::prepare_app_call`]'s (the payer checked first, `Argument` for one that is no native EVM key), the record's
+    /// `UASig` in `args` empty (`keyData`, `signature` `0x`, no members), `signer` the key that will sign the record. Its gas
+    /// from the gas tables alone, never a simulation (the simulation follows the signature, in `prepare_app_call`): the base
+    /// row `(entry's name, "app_<class>", not fresh)` of the contract's factory class and `signer`'s verify row (its `sig_bytes` at the calldata price), the
+    /// transaction row with the unsigned calldata, in the lookup order chain → module → reference, with the margin; a row's
+    /// `per_byte` input may be `calldata` (the unsigned calldata's length) and its `per_item` item counts the one argument
+    /// array of that name, top level or a field of one (`v.members`: its length); `quote` none (unquoted) without the
+    /// rows, or for a signer whose verify gas this entry does not read (an `msig`, a group, a stored key). The review is `prepare_app_call`'s; the contract
+    /// checks are its (`AppDomainRefused`, `Argument`). Not a transaction: nothing here can be sent.
+    pub async fn quote_app_call(
+        self: &Arc<Self>,
+        chain: String,
+        contract: String,
+        entry: String,
+        args: String,
+        payer: KeyRef,
+        signer: KeyRef,
+    ) -> Result<AppQuote, SdkError> {
+        let (f, o, data, review) = call_review(&entry, &args, &contract)?;
+        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
+        let class = self
+            .refuse_contract(&chain_profile, &pool, &contract)
+            .await?;
+        // the payer checked before anything is reviewed, rows or none (review A-2): `prepare_app_call` takes the same
+        crate::op::quote::payer_address(&self.sdk, &payer)?;
+        let fig = self
+            .app_figure(&chain_profile, &pool, class, &f.name, &o, &data, &signer)
+            .await?;
+        let quote = match fig {
+            Some(fig) => Some(
+                crate::op::quote::self_relay(
+                    &self.sdk,
+                    &chain,
+                    &payer,
+                    addr20(&contract.to_ascii_lowercase())?.into(),
+                    alloy::primitives::U256::ZERO,
+                    Bytes::from(data),
+                    "0".into(),
+                    false,
+                    Some(fig),
+                    None,
+                )
+                .await?,
+            ),
+            None => None,
+        };
+        Ok(AppQuote { review, quote })
+    }
+
+    /// [`Self::quote_app_call`]'s review and contract checks without its gas rows, `quote` none (unquoted): for a call the
+    /// rows do not describe, whose figure would quote and refuse it wrongly (review B-3-open: a PqChat tree session's
+    /// `createSession`, `groupMode` 1, against the flat session's row). `entry`, `args`, `payer` as `quote_app_call`'s, checked
+    /// the same way (`Argument`, `AppDomainRefused`, the payer first). Nothing is read for gas: the payer's call is quoted once
+    /// signed (`prepare_app_call`; a PqChat tree creation from the chain's tree rows, `prepare_app_call_measured`). Not a
+    /// transaction.
+    pub async fn review_app_call(
+        self: &Arc<Self>,
+        chain: String,
+        contract: String,
+        entry: String,
+        args: String,
+        payer: KeyRef,
+    ) -> Result<AppQuote, SdkError> {
+        let (_, _, _, review) = call_review(&entry, &args, &contract)?;
+        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
+        self.refuse_contract(&chain_profile, &pool, &contract)
+            .await?;
+        crate::op::quote::payer_address(&self.sdk, &payer)?;
+        Ok(AppQuote {
+            review,
+            quote: None,
+        })
+    }
+
+    /// A signed record's call of the app's own contract relayed by the chain profile's gateways (CLI-PQC-0018 F3, owner 2026-11-27: the
+    /// default path of a topic write, fee 0 allowed): `POST /v1/op {chain, op: {entry, contract: kind, token: contract, args,
+    /// validUntil}}`, the same bytes to every gateway that announces the chain profile's chain (`kept_gateways`). `entry` and `args`
+    /// as [`Self::prepare_app_call`]'s, checked the same way (`Argument`, `AppDomainRefused`); `kind` the node's contract kind,
+    /// `pqchat` only (the one app kind door A takes, NODE-GW-0009; another: `Argument`); every `int8` sent as a JSON number (the
+    /// job API's form, a `PqChat` vote), every other value as given; `validUntil` now plus the chain profile's validity window, a job
+    /// field the record does not sign. Nothing is simulated here: the gateway simulates before it queues. [`AppRelay`]: whether
+    /// a gateway queued it, each refusal by its code and detail, and how many gateways were unreachable (the same bytes may go
+    /// again, or the payer sends them itself). A queue is no landing. The SDK keeps no row: the signed record is the caller's.
+    pub async fn relay_app_call(
+        self: &Arc<Self>,
+        chain: String,
+        kind: String,
+        contract: String,
+        entry: String,
+        args: String,
+    ) -> Result<AppRelay, SdkError> {
+        // NODE-GW-0009: the one app kind a gateway's door takes
+        if kind != "pqchat" {
+            return Err(SdkError::Argument);
+        }
+        let (f, mut o, _, _) = call_review(&entry, &args, &contract)?;
+        let (chain_profile, chain_id, pool) = crate::op::evm(&self.sdk, &chain)?;
+        self.refuse_contract(&chain_profile, &pool, &contract)
+            .await?;
+        for p in &f.inputs {
+            if let Some(v) = o.get_mut(&p.name) {
+                int8_numbers(&p.ty, &p.components, v);
+            }
+        }
+        let secs = chain_profile
+            .max_valid_secs
+            .unwrap_or(self.sdk.limits.max_valid_secs);
+        let op = serde_json::json!({"entry": f.name, "contract": kind, "token": contract.to_ascii_lowercase(),
+            "args": o, "validUntil": self.sdk.now().saturating_add(secs).to_string()});
+        let node = crate::op::quote::kept_gateways(&self.sdk, &chain).await?;
+        let out = node
+            .submit_op(chain_id, &op, scaas_rpc::node::Fanout::All)
+            .await?;
+        Ok(AppRelay::of(out))
     }
 
     /// Whether `ua`'s single key (`kind`, `key_data`, read by the caller from the UA's record) signs `typed_json` on `path`.
@@ -1841,7 +2214,7 @@ impl AppCore {
     }
 }
 
-/// A PqVault exit's review line (CTR-PQV-06, spec §9: applied at the head whenever it lands within 16 epochs of the epoch it
+/// A PqVault exit's review line (CTR-PQV-0006, spec §9: applied at the head whenever it lands within 16 epochs of the epoch it
 /// names; it cannot be withdrawn): a `PqVaultRemove` names epoch `nextEpoch - 1`, a `PqVaultLeave` its `epochId`. Other records:
 /// none. The typed JSON is parsed again by the call; a shape it refuses gives no line here.
 fn vault_exit_line(typed_json: &str) -> Option<ReviewField> {
@@ -1902,9 +2275,9 @@ pub(crate) fn flatten_as(
 impl AppCore {
     /// A view of an app's contract (or a SCaaS view an app reads, a registry's `kemKeyOf`, a factory listing): `entry` the
     /// function's JSON ABI item (`view` or `pure`, its parameters named; `Argument` otherwise), `args` a JSON object of exactly
-    /// its parameter names (as [`AppCore::prepare_app_call`]), read at the profile's final block. Bounded: the entry 64 KiB,
+    /// its parameter names (as [`AppCore::prepare_app_call`]), read at the chain profile's final block. Bounded: the entry 64 KiB,
     /// the arguments 128 KiB, the answer 1 MiB, an output type nesting at most 16 levels (`Argument`). Always a read that
-    /// feeds a decryption (`Purpose::FeedsDecryption`, ARCH-POS-15: a discovered node only under the majority option with at
+    /// feeds a decryption (`Purpose::FeedsDecryption`, ARCH-POS-0015: a discovered node only under the majority option with at
     /// least three nodes; T26 B-17: the fail-closed default, never a caller's flag); [`Self::read_app_plain`] for a read
     /// that never feeds one. The answer: a JSON object of the outputs by name (an unnamed one by its index), tuples by their
     /// components' names, integers as decimal strings, bytes, addresses and fixed bytes as `0x` hex.
@@ -1939,11 +2312,12 @@ impl AppCore {
         args: String,
         purpose: Purpose,
     ) -> Result<String, SdkError> {
-        self.read_app_by(chain, contract, entry, args, purpose, false)
+        self.read_app_by(chain, contract, entry, args, purpose, By::One)
             .await
     }
 
-    /// [`AppCore::read_app`] at `purpose`, under strict majority when `agreed` ([`AppCore::read_app_agreed`]).
+    /// [`AppCore::read_app`] at `purpose`: from one endpoint (failed over), under strict majority of the list
+    /// ([`AppCore::read_app_agreed`]) or of its named endpoints ([`AppCore::read_app_agreed_named`]).
     async fn read_app_by(
         self: &Arc<Self>,
         chain: String,
@@ -1951,7 +2325,7 @@ impl AppCore {
         entry: String,
         args: String,
         purpose: Purpose,
-        agreed: bool,
+        by: By,
     ) -> Result<String, SdkError> {
         use alloy::dyn_abi::FunctionExt;
         use alloy::json_abi::StateMutability;
@@ -1967,18 +2341,24 @@ impl AppCore {
             return Err(SdkError::Argument);
         }
         let to = Address::from(addr20(&contract.to_ascii_lowercase())?);
-        let (profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
+        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
 
         let (pool, data) = (&pool, Bytes::from(data));
         let call = |at| {
             let d = data.clone();
             async move { pool.call_at(&at, to, d).await.map(|b| b.to_vec()) }
         };
-        let choice = final_block(&profile);
-        let out = if agreed {
-            pool.read_at_block_agreed(choice, purpose, call).await?
-        } else {
-            pool.read_at_block(choice, purpose, call).await?
+        let choice = match by {
+            By::Latest => scaas_rpc::pool::BlockChoice::Latest,
+            _ => final_block(&chain_profile),
+        };
+        let out = match by {
+            By::One | By::Latest => pool.read_at_block(choice, purpose, call).await?,
+            By::Agreed => pool.read_at_block_agreed(choice, purpose, call).await?,
+            By::Named => {
+                pool.read_at_block_agreed_named(choice, purpose, call)
+                    .await?
+            }
         }
         .value;
         if out.len() > READ_MAX {
@@ -1999,6 +2379,15 @@ impl AppCore {
 }
 
 mod agreed;
+
+/// How [`AppCore::read_app_by`] reads.
+#[derive(Clone, Copy)]
+enum By {
+    One,
+    Latest,
+    Agreed,
+    Named,
+}
 
 /// Test-only entry points (feature `vectors`, never in a release build nor a binding): key bytes in and out and fixed
 /// randomness, for the vectors.
@@ -2095,5 +2484,37 @@ impl AppCore {
         self.with(&[&key], |s, hs| {
             s.vectors_seal(at(hs, 0)?, &nonce, &aad, &pt).map_err(ua)
         })
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    /// Review A-1: an app row's per-item count is the length of the one argument array of its name, top level or one level
+    /// down; none or two: no count (`GasCountUnknown`).
+    #[test]
+    fn an_app_rows_count_is_an_arguments_array() {
+        let o: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({
+            "legs": [1, 2, 3], "v": {"members": [1, 2], "legs": "x"}, "e": {"members": 1}, "id": "0x11"
+        }))
+        .unwrap();
+        assert_eq!(super::arg_count(&o, "legs"), Some(3));
+        assert_eq!(super::arg_count(&o, "members"), Some(2));
+        assert_eq!(super::arg_count(&o, "orders"), None);
+        // the record's signature is not counted: a create record's `v.members` beside the empty `sig.members` (R-1)
+        let create: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({
+            "v": {"members": [1, 2, 3]}, "wraps": [1, 2, 3], "sig": {"keyData": "0x", "signature": "0x", "members": []}
+        }))
+        .unwrap();
+        assert_eq!(super::arg_count(&create, "members"), Some(3));
+        let two: serde_json::Map<String, serde_json::Value> = serde_json::from_value(
+            serde_json::json!({"a": {"members": [1]}, "b": {"members": [1, 2]}}),
+        )
+        .unwrap();
+        assert_eq!(
+            super::arg_count(&two, "members"),
+            None,
+            "two arrays of the name"
+        );
     }
 }

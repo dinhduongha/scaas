@@ -8,7 +8,7 @@ const { execFileSync } = require("node:child_process");
 const { zetherCall } = require("../pkg/zether_prover.js");
 
 const call = (cmd, req) => JSON.parse(zetherCall(cmd, JSON.stringify(req)));
-// ARCH-POS-13 (ua-rs-sign T15c): the shipped wasm (no feature `hazmat`) refuses every command that decrypts or opens a
+// ARCH-POS-0013 (ua-rs-sign T15c): the shipped wasm (no feature `hazmat`) refuses every command that decrypts or opens a
 // caller's ciphertext; ZETHER_HAZMAT=1 ../wasm-smoke.sh builds the test-only `hazmat` wasm and runs the prover checks.
 const hazmat = process.env.ZETHER_HAZMAT === "1";
 const HAZMAT = [
@@ -35,6 +35,22 @@ for (const curve of ["bls12381"]) {
   // Same R33 key as the native vectors.
   assert.equal(from.x, r33[curve].keys[0].x);
   assert.equal(from.UA, r33[curve].keys[0].UA);
+  n++;
+
+  // core-l0 ZP-CZT-7: a request above the cap (1 MiB, as ua-rs's Zether facade bounds its command JSON) is refused by name
+  // before it is parsed
+  assert.throws(() => zetherCall("keygen", " ".repeat((1 << 20) + 1)), /above 1048576 bytes/);
+  n++;
+
+  // L0 M23: the multi statement's M is bounded as a u64 before its usize cast (wasm32 read 2^32 + 3 as 3).
+  const mv = JSON.parse(fs.readFileSync(path.join(__dirname, `../vectors/transfer_multi_${curve}.json`), "utf8"));
+  assert.equal(call("verifyTransferMulti", { curve, statement: mv.statement, proof: mv.proof }).ok, true);
+  const at = 2 + 2 * (512 + 6 * 128 + 27); // the byte of 2^32 in the M word (HEADER_LEN + 6P, P = 128)
+  const wide = mv.statement.slice(0, at) + "01" + mv.statement.slice(at + 2);
+  assert.match(
+    call("verifyTransferMulti", { curve, statement: wide, proof: mv.proof }).error,
+    /multi transfer statement length/,
+  );
   n++;
 
   const acc = call("encrypt", { curve, Y: from.Y, amount: 50000 });
@@ -101,7 +117,7 @@ for (const curve of ["bls12381"]) {
   assert.equal(call("verifyTransfer", { curve, statement: vec.statement, proof: vec.proof }).ok, true);
   n++;
 
-  // Storage-only recovery of a commit-reveal transfer (CTR-ZTH-50, review C0-3): entry = transferEntry (R, in state by
+  // Storage-only recovery of a commit-reveal transfer (CTR-ZTH-0050, review C0-3): entry = transferEntry (R, in state by
   // SSTORE2), memo = transferMemo; openMemo names the recipients, recoverTransfer rebuilds R and compares it.
   const chain = { curve, key: k0, chainId: 31337, chainUid: "0x" + "24".repeat(32), token, sendCounter: 0 };
   const mt = call("proveTransferMulti", {
@@ -122,7 +138,7 @@ for (const curve of ["bls12381"]) {
   assert.throws(() => zetherCall("recoverTransfer", JSON.stringify({ ...stored, entry: bad })));
   n++;
 
-  // the UA registry's PoP (CTR-UA-07) equals the vector's (UA-8 P1, portable: same key, no chain context)
+  // the UA registry's PoP (CTR-UA-0007) equals the vector's (UA-8 P1, portable: same key, no chain context)
   const v = r33[curve].keys[0].pop;
   const pop = call("pop", { curve, key: k0 });
   assert.deepEqual(

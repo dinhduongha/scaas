@@ -9,12 +9,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from mutants_lib import main
 
 E = "clients/scaas-rpc/src/evm.rs"
-F = "smartcontracts/evm/src/chains/avalanche-testnet/profile.json"
-TR = "cd clients/scaas-rpc && ../../scripts/capped cargo test --locked --offline -j2 --all-features --test evm_profiles "
+F = "smartcontracts/evm/src/chains/avalanche-testnet/chain-profile.json"
+TR = "cd clients/scaas-rpc && ../../scripts/capped cargo test --locked --offline -j2 --all-features --test evm_chain_profiles "
 TS = (
     "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --features "
     "vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records "
-    "--test evm_profiles a_disabled_kind_is_refused_before_signing"
+    "--test evm_chain_profiles a_disabled_kind_is_refused_before_signing"
 )
 MUTANTS = [
     (

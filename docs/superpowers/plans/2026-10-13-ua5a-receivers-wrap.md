@@ -12,7 +12,7 @@ command and count below was run there. Two ways to land it: merge `ua5a-spike` (
 fresh branch. Rulings R5a-1…R5a-15 are kept; the spike's own choices are the controller rulings C5a-1…C5a-15 below.
 
 **Goal:** the UA-5a row of the UA-5 stream (`TODO.md`; owner 2026-10-13): the receiver axis of UA parity
-([accounts.md](../../contracts/accounts.md) CTR-UA-27, CTR-UA-28) and receiver-pays on the UA path
+([accounts.md](../../contracts/accounts.md) CTR-UA-0027, CTR-UA-0028) and receiver-pays on the UA path
 ([metatx.md](../../contracts/metatx.md) §13, the `uaPayReceiverFee` paragraph): a native caller credits a derived UA in
 one call (`wrapToUA` on any leg, `unwrapToUA` from a SCaaS ledger leg, `mintToUA`, `payWithFeeToUA`), a UA burns and
 unwraps-to-a-UA under `uaExecute`, a payee (native or UA) pays a relayer out of a UA payment it receives, with
@@ -58,12 +58,12 @@ sequenceDiagram
 tree), the UA registry gen 1 (UA-2a…P6c); Node 22 (`clients/clientkeys`, `@noble/*` as pinned, `@noble/post-quantum`
 0.7.1 for the PQ row); no anvil (the deploy scripts do not change).
 
-**Spec:** `docs/contracts/accounts.md` §1.7 — CTR-UA-27 (parity rules: own struct, one lane, receivers, ledger writes,
-funds, events, allowlist vs dedicated function, Q1 unchanged set), CTR-UA-28 (the four receiver functions, `_uaMint`,
-`UnwrappedToUA`, `UALegNotLedger`), CTR-UA-18 (mint events), CTR-UA-26 (UA allowlist), §1.5 purposes (`metatx`,
-`receiver-fee`); `docs/contracts/metatx.md` CTR-MTX-05/06 and the `uaPayReceiverFee` paragraph, CTR-MTX-19 (the two
-new address-allowlist rows; `mintToUA`, `payWithFeeToUA` never allowlisted), CTR-MTX-20 (fee classes);
-`docs/contracts/token-wrappers.md` CTR-TOK-01, CTR-TOK-05 (solvency), CTR-TOK-26 (native leg); design record
+**Spec:** `docs/contracts/accounts.md` §1.7 — CTR-UA-0027 (parity rules: own struct, one lane, receivers, ledger writes,
+funds, events, allowlist vs dedicated function, Q1 unchanged set), CTR-UA-0028 (the four receiver functions, `_uaMint`,
+`UnwrappedToUA`, `UALegNotLedger`), CTR-UA-0018 (mint events), CTR-UA-0026 (UA allowlist), §1.5 purposes (`metatx`,
+`receiver-fee`); `docs/contracts/metatx.md` CTR-MTX-0005/0006 and the `uaPayReceiverFee` paragraph, CTR-MTX-0019 (the two
+new address-allowlist rows; `mintToUA`, `payWithFeeToUA` never allowlisted), CTR-MTX-0020 (fee classes);
+`docs/contracts/token-wrappers.md` CTR-TOK-0001, CTR-TOK-0005 (solvency), CTR-TOK-0026 (native leg); design record
 `docs/history/specs/2026-10-13-ua-parity-design.md` §2 (UP-1…UP-6), §4.1–§4.3, §4.5, §4.8, §4.10, §4.14–§4.17, §7.
 
 **Base (measured at `82d7d7c`, Task 0 Step 1):** forge default 94 suites, 1104 passed / 0 failed / 10 skipped;
@@ -136,7 +136,7 @@ All kept by the spike; where the spike settled a detail the ruling names, the co
   `_uaOn()`; a native id ⇒ `UANotRegistered(to)`; `_checkTo(to)` (`UANotRegistered`, `UAKindNotAccepted`) — factored
   out of `transferToUA` (whose behaviour does not change), and `_uaMint(bytes32 to, uint256 v)` =
   `_requireDerivedReceiver(to); _uaMove(bytes32(0), to, v)`. A native `to` is refused on every `…ToUA` function: the
-  address twin serves it (CTR-UA-28), as `transferToUA` does today.
+  address twin serves it (CTR-UA-0028), as `transferToUA` does today.
 - **R5a-3 `wrapToUA(address u, uint256 amount, bytes32 to) payable returns (uint256 minted)`.** Cheap first:
   `_requireDerivedReceiver(to)`, then `WrappedLib.wrap(WrappedLib.indexOf(u), amount, _msgSender(), msg.value)`
   (every leg check, the native leg's `msg.value` rule and the measured delta unchanged), then
@@ -152,10 +152,10 @@ All kept by the spike; where the spike settled a detail the ruling names, the co
   check); `before = balanceOf(this)`; `IUALedger(u).transferToUA(to, out)`; the balance must drop by exactly `out`
   (`UnderlyingTransferMismatch`). The token burns `burned` from `_msgSender()` between quote and pay-out (CEI, as
   `_unwrap`) and emits `UnwrappedToUA(account, u, to, burned, out)` (`account` = `UA_POOL` under a derived subject;
-  CTR-UA-28, owner 2026-10-13). `to` is checked by the leg's own `transferToUA`. Both allowlists, `AMOUNT(1)`, static
+  CTR-UA-0028, owner 2026-10-13). `to` is checked by the leg's own `transferToUA`. Both allowlists, `AMOUNT(1)`, static
   length 132.
 - **R5a-5 `mintToUA(bytes32 to, uint256 amount)`** on `NormalToken`: `AdminLib.requireRole(MINTABLE,
-  _msgSender())` exactly as `mint`, then `_uaMint(to, amount)`. Never allowlisted (a role function, CTR-MTX-19).
+  _msgSender())` exactly as `mint`, then `_uaMint(to, amount)`. Never allowlisted (a role function, CTR-MTX-0019).
 - **R5a-6 `burn` on the UA allowlist.** `NormalToken._uaAllowed(sel) = sel == this.burn.selector`; no body
   change. `NormalZetherToken` inherits `_uaAllowed` from two paths (`NormalToken`, and `ZetherLayer`
   through `ERC20MetaTx`), so it declares `override(NormalToken, ERC20MetaTx)` returning
@@ -241,7 +241,7 @@ All kept by the spike; where the spike settled a detail the ruling names, the co
 - **C5a-15 Ledger-off wrapper, ledger-on leg** (final review M2). `unwrapToUA` on a wrapper whose own ledger is off
   (registry 0), called directly by a native, pays a UA of a ledger-on leg: the credit lives in the leg's ledger, which
   checks `to`; the wrapper needs its own ledger only for a UA subject (`uaExecute`). Kept as is (owner confirmed 2026-10-13), pinned by
-  `test_unwrapToUA_ledgerOffWrapper_ledgerOnLeg`; one sentence in CTR-UA-28.
+  `test_unwrapToUA_ledgerOffWrapper_ledgerOnLeg`; one sentence in CTR-UA-0028.
 
 ## Spike findings
 
@@ -337,7 +337,7 @@ index 0000000..785aca0
 +import {normalInit} from "../v2/helpers/V2Fixture.sol";
 +import {UALedgerBase} from "./UALedgerBase.sol";
 +
-+/// Exposes `_uaMint` (accounts.md CTR-UA-28).
++/// Exposes `_uaMint` (accounts.md CTR-UA-0028).
 +contract UAMintHarness is NormalToken {
 +    constructor(bytes32 uid, address reg) NormalToken(msg.sender, address(0), uid, reg, false) {}
 +
@@ -346,7 +346,7 @@ index 0000000..785aca0
 +    }
 +}
 +
-+/// accounts.md CTR-UA-28: a native caller credits a derived UA in one call; a mint into a UA is a UA-ledger move from 0.
++/// accounts.md CTR-UA-0028: a native caller credits a derived UA in one call; a mint into a UA is a UA-ledger move from 0.
 +contract UAReceiversTest is UALedgerBase {
 +    UAMintHarness internal hm;
 +
@@ -434,7 +434,7 @@ index 5cbea4f..7d83e86 100644
          if (have < need) revert MetaTxInsufficientForFee(need, have);
      }
  
-+    /// @dev The receiver of every `…ToUA` function (CTR-UA-28): the ledger on and a registered SIGNING derived id; a
++    /// @dev The receiver of every `…ToUA` function (CTR-UA-0028): the ledger on and a registered SIGNING derived id; a
 +    ///      native id belongs to the address twin (`UANotRegistered`).
 +    function _requireDerivedReceiver(bytes32 to) internal view {
 +        _uaOn();
@@ -442,7 +442,7 @@ index 5cbea4f..7d83e86 100644
 +        _checkTo(to);
 +    }
 +
-+    /// @dev A mint into a derived UA (CTR-UA-28): a UA-ledger move from 0, `Transfer(0, UA_POOL)` and `UATransfer(0, to)`.
++    /// @dev A mint into a derived UA (CTR-UA-0028): a UA-ledger move from 0, `Transfer(0, UA_POOL)` and `UATransfer(0, to)`.
 +    function _uaMint(bytes32 to, uint256 v) internal {
 +        _requireDerivedReceiver(to);
 +        _uaMove(bytes32(0), to, v);
@@ -455,11 +455,11 @@ index 5cbea4f..7d83e86 100644
          if (!UAKinds.isSigning(kind)) revert UAKindNotAccepted(to, kind);
      }
  
--    /// @dev Step 2: a native id is checked here over the v3 digest (CTR-UA-24: no code ⇒ ECDSA; an EIP-7702 designator
+-    /// @dev Step 2: a native id is checked here over the v3 digest (CTR-UA-0024: no code ⇒ ECDSA; an EIP-7702 designator
 -    ///      ⇒ ECDSA, else ERC-1271 through the delegate; other code ⇒ ERC-1271; Hedera's HIP-632 as on the address
 -    ///      path); a derived one by the registry under purpose `metatx`.
 -    function _uaAuthorize(bytes32 from, bytes32 digest, bytes calldata auth) private view {
-+    /// @dev Step 2: a native id is checked here over the digest itself (CTR-UA-24: no code ⇒ ECDSA; an EIP-7702
++    /// @dev Step 2: a native id is checked here over the digest itself (CTR-UA-0024: no code ⇒ ECDSA; an EIP-7702
 +    ///      designator ⇒ ECDSA, else ERC-1271 through the delegate; other code ⇒ ERC-1271; Hedera's HIP-632 as on the
 +    ///      address path), whatever the purpose; a derived one by the registry under `purpose` (`metatx`, or
 +    ///      `receiver-fee` for a payee's `ReceiverFee`).
@@ -478,7 +478,7 @@ index 4dc92b8..18d7d24 100644
      error UAInsufficientBalance(bytes32 ua, uint256 balance, uint256 needed);
      error UACancelUsed();
      error MetaTxUnknownOp(bytes4 selector);
-+    /// @notice A leg or receive token that is not a SCaaS token with its UA ledger on (accounts.md CTR-UA-27).
++    /// @notice A leg or receive token that is not a SCaaS token with its UA ledger on (accounts.md CTR-UA-0027).
 +    error UALegNotLedger(address token);
  
      function registry() external view returns (address);
@@ -526,7 +526,7 @@ index 4220d2a..a887445 100644
          IERC20MetaTx(t).mtxExecuteTransfer(x, abi.encodePacked(r, vs));
      }
  
-+    // ------------------------------------------------------------------ UA-5a on Hedera (CTR-UA-28, R5a-14)
++    // ------------------------------------------------------------------ UA-5a on Hedera (CTR-UA-0028, R5a-14)
 +
 +    bytes32 constant UA = keccak256("scaas.hedera.ua"); // a derived id: the stub registry calls it a p256 UA
 +
@@ -583,7 +583,7 @@ index 8665897..bcb5fb4 100644
  
  import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
  
-+/// A UA registry stand-in for fixtures without the real one (accounts.md CTR-UA-19): `chainUid` for `initialize`, and
++/// A UA registry stand-in for fixtures without the real one (accounts.md CTR-UA-0019): `chainUid` for `initialize`, and
 +/// every derived id a registered `p256` UA. It authorizes nothing: only native signers work against it.
 +contract StubUARegistry {
 +    bytes32 public immutable chainUid;
@@ -600,12 +600,12 @@ index e42e746..12362e0 100644
 +++ b/smartcontracts/evm/test/ua/UALedgerBase.sol
 @@ -14,7 +14,9 @@ import {UARegistryBase} from "./UARegistryBase.sol";
  
- /// The UA ledger fixture (accounts.md CTR-UA-18/19/26): a registry at `REG_L` on context A (chain 31337, `chainUidA`)
+ /// The UA ledger fixture (accounts.md CTR-UA-0018/0019/0026): a registry at `REG_L` on context A (chain 31337, `chainUidA`)
  /// with the stand-in verifier for the eight classical kinds and `zether-bn254`; a `NORMAL` clone and a one-leg 1:1
 -/// `WRAPPED` clone bound to it; two registered SIGNING UAs (`p256`, `bip340`) and a registered Zether UA.
 +/// `WRAPPED` clone bound to it; two registered SIGNING UAs (`p256`, `bip340`) and a registered Zether UA. UA-5a
-+/// (CTR-UA-28): `wrpL`, a one-leg 1:1 wrapper of the ledger token `tok` (its reserve wrapped by this fixture, a contract
-+/// that may approve, CTR-TOK-01), and `wrpN`, a one-leg 1:1 wrapper of the native coin.
++/// (CTR-UA-0028): `wrpL`, a one-leg 1:1 wrapper of the ledger token `tok` (its reserve wrapped by this fixture, a contract
++/// that may approve, CTR-TOK-0001), and `wrpN`, a one-leg 1:1 wrapper of the native coin.
  abstract contract UALedgerBase is UARegistryBase {
      using MetaTxLib for MetaTxLib.UAMetaTransfer;
      using MetaTxLib for MetaTxLib.UAMetaTransaction;
@@ -677,7 +677,7 @@ index 785aca0..9bc0ad8 100644
 +import {normalInit, wrappedInit, Rate} from "../v2/helpers/V2Fixture.sol";
  import {UALedgerBase} from "./UALedgerBase.sol";
  
- /// Exposes `_uaMint` (accounts.md CTR-UA-28).
+ /// Exposes `_uaMint` (accounts.md CTR-UA-0028).
 @@ -18,8 +30,32 @@ contract UAMintHarness is NormalToken {
      }
  }
@@ -704,7 +704,7 @@ index 785aca0..9bc0ad8 100644
 +    }
 +}
 +
- /// accounts.md CTR-UA-28: a native caller credits a derived UA in one call; a mint into a UA is a UA-ledger move from 0.
+ /// accounts.md CTR-UA-0028: a native caller credits a derived UA in one call; a mint into a UA is a UA-ledger move from 0.
  contract UAReceiversTest is UALedgerBase {
 +    bytes32 internal constant REF = keccak256("scaas.ua5a.ref");
 +
@@ -1124,7 +1124,7 @@ index 64c2159..32879d6 100644
      WrappedToken internal multi;
      MockERC20 internal u;
      MockERC20 internal u2;
-+    /// UA-5a (CTR-UA-28): the wrappers run the UA ledger on a stub registry (every derived id a `p256` UA); `ledgered`
++    /// UA-5a (CTR-UA-0028): the wrappers run the UA ledger on a stub registry (every derived id a `p256` UA); `ledgered`
 +    /// is a one-leg 1:1 wrapper of `pts`, a SCaaS ledger token, so `unwrapToUA` can pay out.
 +    StubUARegistry internal stub;
 +    NormalToken internal pts;
@@ -1161,7 +1161,7 @@ index 64c2159..32879d6 100644
 +            Clones.clone(address(new WrappedToken(address(this), address(0), UID, address(stub), false))));
 +        one[0] = address(pts);
 +        ledgered.initialize(address(this), 1, wrappedInit(one, r1, r1, 6, cfg, address(0), address(0)));
-+        pts.mint(address(this), 10e6); // this fixture is a contract, so it may approve (CTR-TOK-01)
++        pts.mint(address(this), 10e6); // this fixture is a contract, so it may approve (CTR-TOK-0001)
 +        pts.approve(address(ledgered), 10e6);
 +        ledgered.wrap(10e6);
 +        ledgered.transfer(alice, 10e6);
@@ -1308,7 +1308,7 @@ index b99c462..a8e1ece 100644
          }
      }
  
-+    /// A registered SIGNING UA (`schnorr-bn254`) for `wrapToUA` (CTR-UA-28).
++    /// A registered SIGNING UA (`schnorr-bn254`) for `wrapToUA` (CTR-UA-0028).
 +    function _signingUA() internal returns (bytes32 ua) {
 +        bytes memory y = ZetherKeys.pub(0xA07, false);
 +        ua = UAKinds.uaOf(UAKinds.SCHNORR_BN254, y);
@@ -1382,13 +1382,13 @@ index 67a7a61..f7051fa 100644
  import {MetaTxLib} from "../common/MetaTxLib.sol";
 +import {FeeMode} from "../common/FeePolicy.sol";
  
- /// @title Named functions of every v2 tier (`MetaTokenBase`, metatx.md Interfaces; CTR-MTX-09, CTR-MTX-05), and those of
- ///        the UA ledger (accounts.md CTR-UA-26: each builds its `UAMetaTransfer` / `UAMetaTransaction`).
+ /// @title Named functions of every v2 tier (`MetaTokenBase`, metatx.md Interfaces; CTR-MTX-0009, CTR-MTX-0005), and those of
+ ///        the UA ledger (accounts.md CTR-UA-0026: each builds its `UAMetaTransfer` / `UAMetaTransaction`).
 @@ -42,6 +43,10 @@ interface IMetaTokenV2 is IERC20Payment {
  
      function payLane(bytes32 payId) external pure returns (uint256);
  
-+    /// @notice `payWithFee` to the registered SIGNING UA `to` (accounts.md CTR-UA-28); emits `UAPaymentSettled`.
++    /// @notice `payWithFee` to the registered SIGNING UA `to` (accounts.md CTR-UA-0028); emits `UAPaymentSettled`.
 +    function payWithFeeToUA(bytes32 to, uint256 amount, FeeMode feeMode, uint256 fee, address feeRecipient,
 +                            bytes32 entryRef) external returns (bool);
 +
@@ -1403,7 +1403,7 @@ index 31eb1fc..ef3faa7 100644
      event Wrapped(address indexed account, address indexed underlying, uint256 underlyingIn, uint256 minted);
      event Unwrapped(address indexed account, address indexed underlying, address recipient, uint256 burned,
          uint256 underlyingOut);
-+    /// @notice `unwrapToUA` (accounts.md CTR-UA-28): `account` is `UA_POOL` under a derived subject (its burn's
++    /// @notice `unwrapToUA` (accounts.md CTR-UA-0028): `account` is `UA_POOL` under a derived subject (its burn's
 +    ///         `UATransfer(ua, 0)` names the UA).
 +    event UnwrappedToUA(address indexed account, address indexed underlying, bytes32 indexed to, uint256 burned,
 +        uint256 out);
@@ -1414,7 +1414,7 @@ index 31eb1fc..ef3faa7 100644
      function unwrap(address underlying, uint256 wrapped, address recipient, uint256 minOut)
          external returns (uint256 out, uint256 burned);
      function addReserve(address underlying, uint256 amount) external payable;
-+    /// @notice `wrap(underlying, amount)` minted into the registered SIGNING UA `to` (CTR-UA-28).
++    /// @notice `wrap(underlying, amount)` minted into the registered SIGNING UA `to` (CTR-UA-0028).
 +    function wrapToUA(address underlying, uint256 amount, bytes32 to) external payable returns (uint256 minted);
 +    /// @notice `unwrap(underlying, …)` paid into `to` in the leg's UA ledger; the leg must be a SCaaS ledger token.
 +    function unwrapToUA(address underlying, uint256 wrapped, bytes32 to, uint256 minOut)
@@ -1430,7 +1430,7 @@ index e5e07a8..038ca3a 100644
          return true;
      }
  
-+    /// @notice `payWithFee` to a derived payee (CTR-UA-28): the caller pays `amount` into `to`'s UA balance and the fee
++    /// @notice `payWithFee` to a derived payee (CTR-UA-0028): the caller pays `amount` into `to`'s UA balance and the fee
 +    ///         on top to `feeRecipient` (an address: never the payee; `UA_POOL` and the token are refused by `_update`).
 +    function payWithFeeToUA(
 +        bytes32 to, uint256 amount, FeeMode feeMode, uint256 fee, address feeRecipient, bytes32 entryRef
@@ -1446,7 +1446,7 @@ index e5e07a8..038ca3a 100644
 +        return true;
 +    }
 +
-     /// @dev Hedera (CTR-TOK-23): a 64-byte signature from an account without code is HIP-632; all else is EVM.
+     /// @dev Hedera (CTR-TOK-0023): a 64-byte signature from an account without code is HIP-632; all else is EVM.
      function _requireValidSignature(address from, bytes32 digest, bytes calldata sig) internal view override {
          if (IS_HEDERA && sig.length == 64 && !_isContract(from)) return HederaLib.requireValid(from, digest, sig);
 diff --git a/smartcontracts/evm/src/metatx/NormalToken.sol b/smartcontracts/evm/src/metatx/NormalToken.sol
@@ -1457,13 +1457,13 @@ index bbae93c..1e4b17e 100644
          _mint(to, amount);
      }
  
-+    /// @notice `mint` into the registered SIGNING UA `to` (CTR-UA-28): the same flag and role; never allowlisted.
++    /// @notice `mint` into the registered SIGNING UA `to` (CTR-UA-0028): the same flag and role; never allowlisted.
 +    function mintToUA(bytes32 to, uint256 amount) external {
 +        AdminLib.requireRole(AdminLib.MINTABLE, _msgSender());
 +        _uaMint(to, amount);
 +    }
 +
-     /// @notice Allowlisted `AMOUNT(0)` (CTR-MTX-19): gasless through `mtxExecute`.
+     /// @notice Allowlisted `AMOUNT(0)` (CTR-MTX-0019): gasless through `mtxExecute`.
      function burn(uint256 amount) external nonReentrant {
          AdminLib.requireFeature(AdminLib.BURNABLE);
 diff --git a/smartcontracts/evm/src/metatx/WrappedLib.sol b/smartcontracts/evm/src/metatx/WrappedLib.sol
@@ -1487,7 +1487,7 @@ index ad25658..92af2e4 100644
 +        return _quote(i, wrapped, minOut);
 +    }
 +
-+    /// @notice `unwrapToUA` (CTR-UA-28): the checks of `quoteUnwrap` but the recipient's (the leg's `transferToUA`
++    /// @notice `unwrapToUA` (CTR-UA-0028): the checks of `quoteUnwrap` but the recipient's (the leg's `transferToUA`
 +    ///         checks `to`).
 +    function quoteUnwrapToUA(uint256 i, uint256 wrapped, uint256 minOut) public view returns (uint256 out, uint256 burned) {
 +        return _quote(i, wrapped, minOut);
@@ -1501,7 +1501,7 @@ index ad25658..92af2e4 100644
          if (sent != out) revert IWrappedToken.UnderlyingTransferMismatch(u, out, sent);
      }
  
-+    /// @notice `payOut` into a derived UA (CTR-UA-28): leg `u` pays `to` in its own UA ledger,
++    /// @notice `payOut` into a derived UA (CTR-UA-0028): leg `u` pays `to` in its own UA ledger,
 +    ///         `IUALedger(u).transferToUA(to, out)`, which checks `to`. A leg that does not report `IUALedger` by ERC-165
 +    ///         (the native coin, an outside ERC-20 or HTS token, a SCaaS token with the ledger off) reverts
 +    ///         `UALegNotLedger` before anything moves; the balance must drop by EXACTLY `out`, as in `payOut`.
@@ -1548,7 +1548,7 @@ index cee6318..9105639 100644
 +        return _wrap(WrappedLib.indexOf(u), amount, 0);
 +    }
 +
-+    /// @notice `wrap(u, amount)` minted into the registered SIGNING UA `to` (CTR-UA-28), the receiver checked first.
++    /// @notice `wrap(u, amount)` minted into the registered SIGNING UA `to` (CTR-UA-0028), the receiver checked first.
 +    ///         Address allowlist `ABSOLUTE`: relayed, the native leg reverts (no coin in a self-call).
 +    function wrapToUA(address u, uint256 amount, bytes32 to) external payable nonReentrant returns (uint256) {
 +        _requireDerivedReceiver(to);
@@ -1560,7 +1560,7 @@ index cee6318..9105639 100644
          return _unwrap(WrappedLib.indexOf(u), wrapped, recipient, minOut);
      }
  
-+    /// @notice `unwrap(u, …)` paid into `to` in leg `u`'s UA ledger (CTR-UA-28): burns from the subject (a native, or a
++    /// @notice `unwrap(u, …)` paid into `to` in leg `u`'s UA ledger (CTR-UA-0028): burns from the subject (a native, or a
 +    ///         UA through `UA_POOL` under `uaExecute`) before the one outside call, the leg's `transferToUA`.
 +    function unwrapToUA(address u, uint256 wrapped, bytes32 to, uint256 minOut)
 +        external nonReentrant returns (uint256 out, uint256 burned)
@@ -1596,9 +1596,9 @@ index cee6318..9105639 100644
  
      /// @notice `cancelNonce` (base); `wrap(uint256)`, `wrap(address,uint256)`, `addReserve` `ABSOLUTE` (fee from the
      ///         minted units or the caller's balance); `unwrap(uint256,address,uint256)` `AMOUNT(0)`,
--    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-12). The two-argument
+-    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-0012). The two-argument
 -    ///         `unwrap` is not listed (same intent, second digest, no `minOut`).
-+    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-12); UA-5a (CTR-UA-28)
++    ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-0012); UA-5a (CTR-UA-0028)
 +    ///         `wrapToUA` `ABSOLUTE`, `unwrapToUA` `AMOUNT(1)`. The two-argument `unwrap` is not listed (same intent,
 +    ///         second digest, no `minOut`).
      function mtxSelectors()
@@ -1620,7 +1620,7 @@ index cee6318..9105639 100644
 +        (s[7], c[7], a[7]) = (SEL_UNWRAP_TO_UA, FEE_CLASS_AMOUNT, 1);
      }
  
-     /// @notice The UA allowlist (CTR-UA-26): the two `unwrap`s with `minOut` (a derived signer burns its UA balance).
+     /// @notice The UA allowlist (CTR-UA-0026): the two `unwrap`s with `minOut` (a derived signer burns its UA balance).
 @@ -158,6 +185,8 @@ contract WrappedToken is MetaTokenBase, IWrappedToken {
          if (sel == SEL_WRAP_LEG) return MtxRule(FEE_CLASS_ABSOLUTE, 0, 68);
          if (sel == SEL_UNWRAP_LEG) return MtxRule(FEE_CLASS_AMOUNT, 1, 132);
@@ -1636,11 +1636,11 @@ index cb205b8..2fa3392 100644
 +++ b/smartcontracts/evm/src/zether/WrappedZetherToken.sol
 @@ -122,14 +122,15 @@ contract WrappedZetherToken is WrappedToken, ZetherLayer {
  
-     // ------------------------------------------------------------------ allowlist (CTR-MTX-19, CTR-ZTH-34)
+     // ------------------------------------------------------------------ allowlist (CTR-MTX-0019, CTR-ZTH-0034)
  
 -    /// @notice `WrappedToken`'s six, then the Zether ops and the two underlying paths, each `ABSOLUTE`.
 +    /// @notice `WrappedToken`'s first six, then the Zether ops and the two underlying paths, each `ABSOLUTE`, then
-+    ///         `WrappedToken`'s UA-5a two (`wrapToUA` `ABSOLUTE`, `unwrapToUA` `AMOUNT(1)`, CTR-UA-28).
++    ///         `WrappedToken`'s UA-5a two (`wrapToUA` `ABSOLUTE`, `unwrapToUA` `AMOUNT(1)`, CTR-UA-0028).
      function mtxSelectors()
          public pure override(WrappedToken, IMetaTx, MetaTxBase)
          returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
@@ -1681,13 +1681,13 @@ index 000f1d6..035100b 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,8 +1,8 @@
  {
--  "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger.",
+-  "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger.",
 -  "NormalToken": 31770,
 -  "WrappedToken": 39189,
 -  "NormalZetherToken": 40067,
 -  "WrappedZetherToken": 49778,
 -  "WrappedZetherToken.init": 51473
-+  "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger. UA-5a: + the receivers (wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA), the UA allowlist, uaPayReceiverFee.",
++  "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger. UA-5a: + the receivers (wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA), the UA allowlist, uaPayReceiverFee.",
 +  "NormalToken": 32150,
 +  "WrappedToken": 40815,
 +  "NormalZetherToken": 40383,
@@ -1696,7 +1696,7 @@ index 000f1d6..035100b 100644
  }
 ```
 
-- [ ] **Step 6: Commit** `feat(ua5a): wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA (CTR-UA-28)`.
+- [ ] **Step 6: Commit** `feat(ua5a): wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA (CTR-UA-0028)`.
 
 ### Task 3: The UA allowlist — `burn` and `unwrapToUA` under `uaExecute`
 
@@ -1734,7 +1734,7 @@ index 0000000..0b24f0d
 +import {normalInit} from "../v2/helpers/V2Fixture.sol";
 +import {UALedgerBase} from "./UALedgerBase.sol";
 +
-+/// accounts.md CTR-UA-26 as grown by UA-5a (CTR-UA-27 "allowlist or dedicated function"): `burn` (`NORMAL*`) and
++/// accounts.md CTR-UA-0026 as grown by UA-5a (CTR-UA-0027 "allowlist or dedicated function"): `burn` (`NORMAL*`) and
 +/// `unwrapToUA` (the wrappers) run under `uaExecute` / `uaBatch`; under a derived ticket each debits exactly the subject
 +/// through `UA_POOL`, and the fee (`AMOUNT(i)`) comes from the signer's UA balance after the call. The dedicated
 +/// functions (`wrapToUA`, `mintToUA`, `payWithFeeToUA`), `addReserve`, `approve` and `mtxTrade` stay off it.
@@ -1907,7 +1907,7 @@ index a8e1ece..87d2de3 100644
          reg.register(UAKinds.SCHNORR_BN254, y, ZetherKeys.sign("scaas.ua.schnorr.v1", 0xA07, m, false), 0, "");
      }
  
-+    /// UA-5a (CTR-UA-26): `NORMAL_ZETHER` inherits `burn` on the UA allowlist from `NormalToken`; a derived signer
++    /// UA-5a (CTR-UA-0026): `NORMAL_ZETHER` inherits `burn` on the UA allowlist from `NormalToken`; a derived signer
 +    /// burns its public UA balance through `UA_POOL`.
 +    function test_normalZether_burnUnderUA() public {
 +        signer = _signingUA();
@@ -1947,9 +1947,9 @@ index 7d83e86..a8f21da 100644
          if (!SigCheck.isValid7702(from, digest, sig, _erc1271Gas(from))) revert MetaTxBadSignature();
      }
  
--    /// @notice The UA allowlist (CTR-UA-26): selectors a `UAMetaTransaction` may call; none on the base, the wrapper
+-    /// @notice The UA allowlist (CTR-UA-0026): selectors a `UAMetaTransaction` may call; none on the base, the wrapper
 -    ///         kinds add their `unwrap`s. `approve`, `trade` and transfers are never on it (`MetaTxUnknownOp`).
-+    /// @notice The UA allowlist (CTR-UA-26): selectors a `UAMetaTransaction` may call; none on the base, `NORMAL` adds
++    /// @notice The UA allowlist (CTR-UA-0026): selectors a `UAMetaTransaction` may call; none on the base, `NORMAL` adds
 +    ///         `burn`, the wrapper kinds their `unwrap`s and `unwrapToUA`. `approve`, `trade`, transfers and the dedicated
 +    ///         `…ToUA` functions are never on it (`MetaTxUnknownOp`).
      function _uaAllowed(bytes4) internal view virtual returns (bool) {
@@ -1963,7 +1963,7 @@ index 1e4b17e..a1247e1 100644
          (s[1], c[1]) = (this.burn.selector, FEE_CLASS_AMOUNT);
      }
  
-+    /// @notice The UA allowlist (CTR-UA-26): `burn` (a derived signer burns its UA balance through `UA_POOL`).
++    /// @notice The UA allowlist (CTR-UA-0026): `burn` (a derived signer burns its UA balance through `UA_POOL`).
 +    function _uaAllowed(bytes4 sel) internal view virtual override returns (bool) {
 +        return sel == this.burn.selector;
 +    }
@@ -1979,8 +1979,8 @@ index 9105639..3793348 100644
          (s[7], c[7], a[7]) = (SEL_UNWRAP_TO_UA, FEE_CLASS_AMOUNT, 1);
      }
  
--    /// @notice The UA allowlist (CTR-UA-26): the two `unwrap`s with `minOut` (a derived signer burns its UA balance).
-+    /// @notice The UA allowlist (CTR-UA-26): the two `unwrap`s with `minOut` and `unwrapToUA` (a derived signer burns
+-    /// @notice The UA allowlist (CTR-UA-0026): the two `unwrap`s with `minOut` (a derived signer burns its UA balance).
++    /// @notice The UA allowlist (CTR-UA-0026): the two `unwrap`s with `minOut` and `unwrapToUA` (a derived signer burns
 +    ///         its UA balance).
      function _uaAllowed(bytes4 sel) internal view virtual override returns (bool) {
 -        return sel == SEL_UNWRAP_MIN || sel == SEL_UNWRAP_LEG;
@@ -1997,7 +1997,7 @@ index 1750015..45332b5 100644
          return NormalToken._mtxRule(sel);
      }
 +
-+    /// @notice `NormalToken`'s UA allowlist (`burn`); the Zether ops join it in UA-5c (CTR-ZTH-51).
++    /// @notice `NormalToken`'s UA allowlist (`burn`); the Zether ops join it in UA-5c (CTR-ZTH-0051).
 +    function _uaAllowed(bytes4 sel) internal view override(NormalToken, ERC20MetaTx) returns (bool) {
 +        return NormalToken._uaAllowed(sel);
 +    }
@@ -2016,7 +2016,7 @@ index 035100b..ed0b8c3 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,8 +1,8 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger. UA-5a: + the receivers (wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA), the UA allowlist, uaPayReceiverFee.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger. UA-5a: + the receivers (wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA), the UA allowlist, uaPayReceiverFee.",
 -  "NormalToken": 32150,
 -  "WrappedToken": 40815,
 -  "NormalZetherToken": 40383,
@@ -2030,7 +2030,7 @@ index 035100b..ed0b8c3 100644
  }
 ```
 
-- [ ] **Step 6: Commit** `feat(ua5a): burn and unwrapToUA on the UA allowlist (CTR-UA-26)`.
+- [ ] **Step 6: Commit** `feat(ua5a): burn and unwrapToUA on the UA allowlist (CTR-UA-0026)`.
 
 ### Task 4: Receiver-pays on the UA path — `uaPayReceiverFee`
 
@@ -2123,7 +2123,7 @@ index 0000000..1eba3e8
 +import {MockWallet} from "./UARegistryBase.sol";
 +import {UALedgerBase} from "./UALedgerBase.sol";
 +
-+/// Receiver-pays on the UA path (metatx.md CTR-MTX-05/06, the `uaPayReceiverFee` paragraph): the payer's
++/// Receiver-pays on the UA path (metatx.md CTR-MTX-0005/0006, the `uaPayReceiverFee` paragraph): the payer's
 +/// `UAMetaTransfer` runs untouched through the typed UA pipeline, then the payee — a native id signing the token's
 +/// `ReceiverFee` itself, or a derived UA through `requireAuthorized` under `receiver-fee` — pays `fee` out of what it
 +/// received, in the same transaction. Payers: native (alice), `p256`, `bip340`; payees: native (bob), `ed25519`,
@@ -2404,7 +2404,7 @@ index 0000000..1eba3e8
 +        assertEq(t400.balanceOf(FEE_TO), 2_000);
 +    }
 +
-+    /// An EIP-7702 delegated payee (CTR-UA-24): its own key, or the delegate's ERC-1271.
++    /// An EIP-7702 delegated payee (CTR-UA-0024): its own key, or the delegate's ERC-1271.
 +    function test_uaPayReceiverFee_7702Payee() public {
 +        address carol = vm.addr(0xCA401);
 +        MockWallet delegate = new MockWallet(bob, 0, 0, address(0));
@@ -2481,7 +2481,7 @@ index f7051fa..48a942a 100644
  interface IMetaTokenV2 is IERC20Payment {
      event ReceiverFeePaid(bytes32 indexed paymentDigest, address indexed payee, address indexed feeRecipient,
                            uint256 fee);
-+    /// @notice `uaPayReceiverFee` (CTR-MTX-05 on ids): the payee is an id.
++    /// @notice `uaPayReceiverFee` (CTR-MTX-0005 on ids): the payee is an id.
 +    event UAReceiverFeePaid(bytes32 indexed paymentDigest, bytes32 indexed payee, address indexed feeRecipient,
 +                            uint256 fee);
  
@@ -2499,7 +2499,7 @@ index f7051fa..48a942a 100644
 +
      function payLane(bytes32 payId) external pure returns (uint256);
  
-     /// @notice `payWithFee` to the registered SIGNING UA `to` (accounts.md CTR-UA-28); emits `UAPaymentSettled`.
+     /// @notice `payWithFee` to the registered SIGNING UA `to` (accounts.md CTR-UA-0028); emits `UAPaymentSettled`.
 diff --git a/smartcontracts/evm/src/metatx/MetaTokenBase.sol b/smartcontracts/evm/src/metatx/MetaTokenBase.sol
 index 038ca3a..b41bbb2 100644
 --- a/smartcontracts/evm/src/metatx/MetaTokenBase.sol
@@ -2510,13 +2510,13 @@ index 038ca3a..b41bbb2 100644
  import {FeePolicy, FeeMode} from "../common/FeePolicy.sol";
 +import {UAKinds} from "../ua/UAKinds.sol";
  
- /// @title Common root of the v2 tiers on `ERC20MetaTx` (TW2 §3.3, §7; CTR-MTX-07). EIP-1167 clones.
- /// @notice The named functions (CTR-MTX-09) only build the struct of their kind and run its pipeline; receiver-pays
+ /// @title Common root of the v2 tiers on `ERC20MetaTx` (TW2 §3.3, §7; CTR-MTX-0007). EIP-1167 clones.
+ /// @notice The named functions (CTR-MTX-0009) only build the struct of their kind and run its pipeline; receiver-pays
 @@ -319,6 +320,32 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryToken, IER
          return true;
      }
  
-+    /// @notice The UA twin of `mtxPayReceiverFee` (CTR-MTX-05/06 on ids): the same shape on `t`, then the payer's
++    /// @notice The UA twin of `mtxPayReceiverFee` (CTR-MTX-0005/0006 on ids): the same shape on `t`, then the payer's
 +    ///         `UAMetaTransfer` through the typed UA pipeline; the payee `t.to` co-signs `ReceiverFee` over its digest —
 +    ///         a native id itself (ECDSA, ERC-1271, HIP-632), a derived one through the registry under `receiver-fee` —
 +    ///         and pays `fee` out of what it received. A `UA_POOL` recipient is refused before any move (a move to the
@@ -2560,7 +2560,7 @@ index ed0b8c3..787e7fb 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,8 +1,8 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger. UA-5a: + the receivers (wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA), the UA allowlist, uaPayReceiverFee.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed; `<name>.init` likewise for init code over EIP-3860. Owner 2026-10-11: size optimised later (Glamsterdam); remove an entry once the contract fits. UA-4: + the UA ledger. UA-5a: + the receivers (wrapToUA, unwrapToUA, mintToUA, payWithFeeToUA), the UA allowlist, uaPayReceiverFee.",
 -  "NormalToken": 32169,
 -  "WrappedToken": 40842,
 -  "NormalZetherToken": 40417,
@@ -2574,7 +2574,7 @@ index ed0b8c3..787e7fb 100644
  }
 ```
 
-- [ ] **Step 6: Commit** `feat(ua5a): uaPayReceiverFee (CTR-MTX-05 on ids)`.
+- [ ] **Step 6: Commit** `feat(ua5a): uaPayReceiverFee (CTR-MTX-0005 on ids)`.
 
 ### Task 5: Invariants — the UA ledger replay and the ledger-leg wrapper
 
@@ -2603,7 +2603,7 @@ index 4651ba4..94f045b 100644
  /// clone and on the 1:1 WRAPPED clone `wrp`, plus wrap, wrap→UA and the burn under a derived UA (`unwrap` through
  /// `uaExecute` with a fee after the self-call, or the named `uaUnwrap`), and the `UA_POOL` `transferFrom` refusal.
 -/// After every call the handler replays the token's `Transfer` logs per native holder and `UATransfer` logs per
-+/// UA-5a (CTR-UA-28, CTR-UA-26, CTR-MTX-05): `wrapToUA` on `wrp` and on the native-leg `wrpN`, `mintToUA`,
++/// UA-5a (CTR-UA-0028, CTR-UA-0026, CTR-MTX-0005): `wrapToUA` on `wrp` and on the native-leg `wrpN`, `mintToUA`,
 +/// `payWithFeeToUA`, `burn` under a derived UA, wraps of the ledger-leg `wrpL` (leg `tok`, wrapped by this handler, a
 +/// contract), `unwrapToUA` from `wrpL` (direct by a native, or under `uaExecute` by a UA), `uaPayReceiverFee`.
 +/// After every call the handler replays the tokens' `Transfer` logs per native holder and `UATransfer` logs per
@@ -2839,7 +2839,7 @@ index 4651ba4..94f045b 100644
 +/// `wrpN`): `totalSupply == Σ balanceOf(native incl. UA_POOL)`, `balanceOf(UA_POOL) == Σ balanceOfUA`, replaying
 +/// `Transfer` logs equals `balanceOf` for every native holder (`UA_POOL` included), replaying `UATransfer` logs equals
 +/// `balanceOfUA` for every tracked UA; `UATransfer` iff a side is derived (checked per call by the handler); each
-+/// wrapper backed 1:1 by its leg; `wrpL` solvent (CTR-TOK-05) over `unwrapToUA`'s pay-outs into `tok`'s UA ledger.
++/// wrapper backed 1:1 by its leg; `wrpL` solvent (CTR-TOK-0005) over `unwrapToUA`'s pay-outs into `tok`'s UA ledger.
  contract UALedgerInvariantTest is UALedgerBase {
      UALedgerHandler internal h;
  
@@ -2873,7 +2873,7 @@ index 4651ba4..94f045b 100644
 +        assertEq(wrpN.totalSupply(), address(wrpN).balance, "1:1 backing");
 +    }
 +
-+    /// CTR-TOK-05 on the ledger leg: the leg balance covers the reserve, the reserve covers the supply.
++    /// CTR-TOK-0005 on the ledger leg: the leg balance covers the reserve, the reserve covers the supply.
 +    function invariant_ledgerLegSolvent() public view {
 +        (,, uint256 reserve,,) = wrpL.legOf(address(tok));
 +        assertGe(tok.balanceOf(address(wrpL)), reserve, "leg balance >= reserve");
@@ -3010,12 +3010,12 @@ index 85cdf90..872a225 100644
  
  const dir = new URL('../../../smartcontracts/vectors/ua/', import.meta.url);
  const V = JSON.parse(readFileSync(new URL('metatx3.json', dir)));
-@@ -44,3 +49,78 @@ test('the native rows are ECDSA over the v3 digest itself (CTR-UA-24), not the U
+@@ -44,3 +49,78 @@ test('the native rows are ECDSA over the v3 digest itself (CTR-UA-0024), not the U
      assert.equal(hex(keccak_256(pub.subarray(1)).subarray(12)), S.native.address);
    }
  });
 +
-+// --- UA-5a: burn, unwrapToUA, receiverFee (accounts.md CTR-UA-26/28, metatx.md CTR-MTX-05/06) ---
++// --- UA-5a: burn, unwrapToUA, receiverFee (accounts.md CTR-UA-0026/0028, metatx.md CTR-MTX-0005/0006) ---
 +const recover = (sig, digest) => {
 +  const s = fromHex(sig);
 +  const rec = secp256k1.Signature.fromBytes(s.subarray(0, 64), 'compact').addRecoveryBit(s[64] - 27);
@@ -3072,7 +3072,7 @@ index 85cdf90..872a225 100644
 +    const t = r.transfer.message;
 +    assert.equal(hex(hashTypedData(r.transfer)), r.paymentDigest);
 +    assert.deepEqual(uaMetaTransferTypedData({ ...domain, message: t }), r.transfer);
-+    assert.deepEqual([t.mode, t.fee, t.nonce], [1, '0', '0'], 'CTR-MTX-06 shape: fee NONE, relayer bound, nonce 0');
++    assert.deepEqual([t.mode, t.fee, t.nonce], [1, '0', '0'], 'CTR-MTX-0006 shape: fee NONE, relayer bound, nonce 0');
 +    const rf = r.receiverFee.message;
 +    assert.equal(rf.paymentDigest, r.paymentDigest);
 +    assert.deepEqual(receiverFeeTypedData({ ...domain, ...rf }), r.receiverFee);
@@ -3221,7 +3221,7 @@ index f9c4189..425f161 100644
  /// address on context A with the real UA-2a/UA-2b verifiers. Every row's struct (built from the file's typed data)
  /// hashes to the file's digest here, every auth passes (native: ECDSA over the digest; derived: `requireAuthorized`
  /// under `metatx`), and every `UAMetaTransfer` row really executes. Gas of `uaExecuteTransfer` per signer is logged.
-+/// UA-5a (accounts.md CTR-UA-26/28, metatx.md CTR-MTX-05/06): the `burn` rows execute under `uaExecute`, the
++/// UA-5a (accounts.md CTR-UA-0026/0028, metatx.md CTR-MTX-0005/0006): the `burn` rows execute under `uaExecute`, the
 +/// `unwrapToUA` rows are checked as the `call` rows, every `receiverFee` row executes `uaPayReceiverFee` (gas logged).
  contract UAMetaTx3VectorsTest is UARegistryBase {
      string internal sj;
@@ -3356,7 +3356,7 @@ index d00366e..7b55ced 100644
  // Also writes metatx3.json (UA-4, accounts.md §1.16): the UA ledger's UAMetaTransaction and UAMetaTransfer on context A
  // (typed data from src/evm.js, digest, the auth blob of the native key and of every derived kind above); Foundry
  // (test/ua/UAMetaTx3Vectors.t.sol) recomputes each digest on a token and verifies each auth with the real verifiers.
-+// UA-5a (accounts.md CTR-UA-26/28, metatx.md CTR-MTX-05/06) appends the keys burn and unwrapToUA (UAMetaTransaction rows
++// UA-5a (accounts.md CTR-UA-0026/0028, metatx.md CTR-MTX-0005/0006) appends the keys burn and unwrapToUA (UAMetaTransaction rows
 +// of the newly UA-allowlisted calls) and receiverFee (uaPayReceiverFee: the payer's UAMetaTransfer, the payee's
 +// ReceiverFee co-signature, a derived payee under the purpose receiver-fee); the existing keys stay byte-identical.
  // Also writes ed25519_fuzz.json (UA-2b T-FUZZ, accounts.md §1.16): mutated / crafted ed25519 cases from a fixed seed, each
@@ -3384,7 +3384,7 @@ index d00366e..7b55ced 100644
 +  abiEncode(['uint256'], [1000000n])), 8);
 +const m3UnwrapToUA = m3CallOf(unwrapToUACalldata(M3_UNDERLYING, 1000000n, M3_UA_TO, 990000n), 9);
 +const M3_RF = { fee: 300000, feeRecipient: M3_FEE_TO, validUntil: 1800000060 };
-+/** The payment of receiver-pays: fee NONE, relayer bound (mode 0x01), its own pay lane, nonce 0 (CTR-MTX-06's shape). */
++/** The payment of receiver-pays: fee NONE, relayer bound (mode 0x01), its own pay lane, nonce 0 (CTR-MTX-0006's shape). */
 +const m3Payment = (from, to, ref) => uaMetaTransferTypedData({ ...M3, message: { from, to, value: 100000000,
 +  entryRef: hex(ref), batch: payLane(ref), nonce: 0, validUntil: 1800000300, mode: 0x01, relayer: M3_RELAYER } });
 +/** Native: ECDSA over the digest itself, whatever the purpose; derived: abi.encode(keyData, sig over ua_msg(kind, purpose, digest)). */
@@ -3408,12 +3408,12 @@ index d00366e..7b55ced 100644
 +  rfRow(m3Signer('p256'), m3Signer('bip340'), m3Auth)];
  const m3Out = {
    note: 'Generated by clients/clientkeys/scripts/ua-sig-vectors.mjs (src/evm.js typed data, src/ua.js, @noble/curves 2.4.0); '
-     + 'never edit by hand. accounts.md CTR-UA-19/26: domain ("SCaaS MetaToken", "1", chainId, token, salt = chain_uid) of '
+     + 'never edit by hand. accounts.md CTR-UA-0019/0026: domain ("SCaaS MetaToken", "1", chainId, token, salt = chain_uid) of '
 @@ -529,6 +563,14 @@ const m3Out = {
    domainSeparator: hex(hashStruct(m3Call(nativeUa).types, 'EIP712Domain', m3Call(nativeUa).domain)),
    call: m3Rows(m3Call),
    transfer: m3Rows(m3Transfer),
-+  noteUA5a: 'UA-5a (accounts.md CTR-UA-26/28, metatx.md CTR-MTX-05/06): burn and unwrapToUA are UAMetaTransaction rows '
++  noteUA5a: 'UA-5a (accounts.md CTR-UA-0026/0028, metatx.md CTR-MTX-0005/0006): burn and unwrapToUA are UAMetaTransaction rows '
 +    + 'as call (auth under metatx); receiverFee rows are uaPayReceiverFee(transfer, payerAuth, receiverFee.message.fee, '
 +    + 'feeRecipient, validUntil, payeeAuth): native payer x every derived payee, and p256 x bip340. A native payee signs '
 +    + 'receiverFeeDigest itself; a derived payee abi.encode(bytes keyData, bytes sig over ua_msg(kind, receiver-fee, '
@@ -3461,7 +3461,7 @@ index ba4cd53..ab3d349 100644
 +++ b/clients/clientkeys/src/evm.js
 @@ -151,7 +151,8 @@ const DEX_ORDER_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, DexOrder: fields(['s
  const sel = (sig) => hex(keccak_256(utf8ToBytes(sig)).subarray(0, 4));
- // Never inside a `MetaTransaction` (CLI-SGN-34): moving funds is a `MetaTransfer`, and EOAs never approve (CLI-SGN-36).
+ // Never inside a `MetaTransaction` (CLI-SGN-0034): moving funds is a `MetaTransfer`, and EOAs never approve (CLI-SGN-0036).
  const NEVER_CALLED = new Set(['transfer(address,uint256)', 'transferFrom(address,address,uint256)',
 -  'approve(address,uint256)', 'payWithFee(address,uint256,uint8,uint256,address,bytes32)', 'pay(bytes32)'].map(sel));
 +  'approve(address,uint256)', 'payWithFee(address,uint256,uint8,uint256,address,bytes32)', 'pay(bytes32)',
@@ -3473,7 +3473,7 @@ index ba4cd53..ab3d349 100644
    };
  }
  
-+// The payee's co-signature of receiver-pays (CTR-MTX-05/06), over the payer's payment digest: `MetaTransfer`'s on the
++// The payee's co-signature of receiver-pays (CTR-MTX-0005/0006), over the payer's payment digest: `MetaTransfer`'s on the
 +// address path (`mtxPayReceiverFee`), `UAMetaTransfer`'s on the UA path (`uaPayReceiverFee`). A native payee signs its
 +// digest; a derived one `ua_msg(kind, receiver-fee, digest)` through the registry.
 +const RECEIVER_FEE_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, ReceiverFee: fields(['paymentDigest:bytes32', 'fee:uint256',
@@ -3486,7 +3486,7 @@ index ba4cd53..ab3d349 100644
 +    message: { paymentDigest: hex(bytes32(paymentDigest)), fee: String(fee), feeRecipient, validUntil: String(validUntil) } };
 +}
 +
-+// The UA-5a receivers (accounts.md CTR-UA-28): a native caller credits a derived UA `to` (32 bytes) in one call.
++// The UA-5a receivers (accounts.md CTR-UA-0028): a native caller credits a derived UA `to` (32 bytes) in one call.
 +const abiCall = (sig, types, values) => concatBytes(fromHex(sel(sig)), abiEncode(types, values));
 +/** `wrapToUA(underlying, amount, to)`: direct (payable on the native leg), or inside a `MetaTransaction` (`ABSOLUTE`). */
 +export const wrapToUACalldata = (underlying, amount, to) =>
@@ -3499,7 +3499,7 @@ index ba4cd53..ab3d349 100644
 +  abiCall('payWithFeeToUA(bytes32,uint256,uint8,uint256,address,bytes32)',
 +    ['bytes32', 'uint256', 'uint8', 'uint256', 'address', 'bytes32'], [to, amount, feeMode, fee, feeRecipient, entryRef]);
 +
- /** The lane of a payment request, `keccak256("scaas.pay.lane" ‖ entryRef)` with nonce 0 (CTR-MTX-03; on chain `payLane`). */
+ /** The lane of a payment request, `keccak256("scaas.pay.lane" ‖ entryRef)` with nonce 0 (CTR-MTX-0003; on chain `payLane`). */
  export function payLane(entryRef) {
    return BigInt(hex(keccak_256(concatBytes(utf8ToBytes('scaas.pay.lane'), bytes32(entryRef)))));
 ```
@@ -3519,12 +3519,12 @@ index ba4cd53..ab3d349 100644
 
 Not spiked (Task 0 builds Tasks 1–6). The numbers to write are this plan's measured ones.
 
-**Files:** Modify `docs/contracts/accounts.md` (CTR-UA-28 status → **BUILT (UA-5a)** with the sizes of R5a-15 and the
-gas of **Spike findings**; CTR-UA-26 the built UA allowlist: `unwrap` ×2, `unwrapToUA`, `burn`; the §1.7 table row
-"(SPECIFIED, UA-5a)" → BUILT; CTR-UA-18's mint sentence → BUILT; §1.16 the new `metatx3.json` keys and the PQ
-`receiverFee` row), `docs/contracts/metatx.md` (the two CTR-MTX-19 rows and the `uaPayReceiverFee` paragraph → BUILT
+**Files:** Modify `docs/contracts/accounts.md` (CTR-UA-0028 status → **BUILT (UA-5a)** with the sizes of R5a-15 and the
+gas of **Spike findings**; CTR-UA-0026 the built UA allowlist: `unwrap` ×2, `unwrapToUA`, `burn`; the §1.7 table row
+"(SPECIFIED, UA-5a)" → BUILT; CTR-UA-0018's mint sentence → BUILT; §1.16 the new `metatx3.json` keys and the PQ
+`receiverFee` row), `docs/contracts/metatx.md` (the two CTR-MTX-0019 rows and the `uaPayReceiverFee` paragraph → BUILT
 with 11,874,662 for two `mldsa65`; the status line of §13), `docs/contracts/token-wrappers.md` (the `wrapToUA` /
-`unwrapToUA` pointer), `docs/decisions.md` (a dated line on CTR-UA-28: built as ruled; the controller rulings C5a-1…14
+`unwrapToUA` pointer), `docs/decisions.md` (a dated line on CTR-UA-0028: built as ruled; the controller rulings C5a-1…14
 that touch the spec: none change a rule), `TODO.md` (UA-5a done with the merge commit; open: relaying after UA F5).
 
 - [ ] **Step 1:** Edit the docs; every SPECIFIED tag of a UA-5a item becomes **BUILT (UA-5a)**; UA-5b/5c items stay

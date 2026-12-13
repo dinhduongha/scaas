@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.sui (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui profile,
+//! Plan T24.sui (spec §8.7; decisions CLI-SDK-0015's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui chain profile,
 //! against a fake Sui GraphQL service (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
 //! testnet service on 2026-11-21: `chainIdentifier`, the latest checkpoint, and one query holding the set at one checkpoint
 //! (`address(atCheckpoint) { balance(SUI) { totalBalance } }`, `object(atCheckpoint) { asMoveObject { contents { json } } }`
@@ -27,8 +27,10 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// Sui testnet: its genesis checkpoint digest (`chain_uid`) and the same 32 bytes as `chainIdentifier` names them (recorded).
-const UID: &str = "0x4c78adacf2a2f5ad80f27ed7d54aa69d3a78f1ca67fdef9ecf5754f5b8bb77b0";
+/// Sui testnet: the word derived from its genesis checkpoint digest (`chain_uid`, NET-ALL-0022: the KAT's `sui-testnet` row, the
+/// digest 0x4c78adac…77b0), and that digest in base58 (`FamilyParams::Sui`'s `genesis_checkpoint`), as `chainIdentifier` and
+/// `checkpoint(sequenceNumber: 0) { digest }` name it on `graphql.testnet.sui.io` (recorded 2026-11-21, again 2026-12-03).
+const UID: &str = "0x3c0895a8d9fcd67b924843600cd67baa924849a533db21629df4092bbddaa6e8";
 const TESTNET: &str = "69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD";
 const MAINNET: &str = "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S";
 const H: u64 = 409_048_473;
@@ -182,7 +184,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "sui-testnet".into(),
         family: Family::Sui,
@@ -211,13 +213,14 @@ fn profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         family_params: Some(FamilyParams::Sui {
             graphql: graphql.iter().map(|u| endpoint(u)).collect(),
             graphql_policy: policy,
+            genesis_checkpoint: TESTNET.into(),
         }),
     }
 }
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -238,7 +241,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(urls: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(urls, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -250,7 +253,7 @@ fn amounts(b: &Balances) -> Vec<&str> {
 }
 
 /// The positive control: the holder's SUI and each token's `Account<T>` balance (the rows' derived ids), one query at the
-/// latest checkpoint, every read in it pinned there, which is `block`; the tokens as the profile lists them. Bob has no
+/// latest checkpoint, every read in it pinned there, which is `block`; the tokens as the chain profile lists them. Bob has no
 /// Account of the second token (its object absent): 0.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_balances_at_one_checkpoint() {
@@ -282,7 +285,7 @@ async fn sui_balances_at_one_checkpoint() {
 
 /// The holder and the tokens in Sui's long form (`0x` + 64 lowercase hex; Sui has no UA ledger, so such a value is an
 /// address): uppercase, short, no `0x`: `Argument`, nothing read; a token out of form likewise; params of another family and a
-/// Sui profile without params: `Argument`. Control: the right forms read.
+/// Sui chain profile without params: `Argument`. Control: the right forms read.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_holder_and_token_forms() {
     let f = node();
@@ -296,17 +299,17 @@ async fn sui_holder_and_token_forms() {
         assert_eq!(code(balances(&[&u], &id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().sets.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("0x2::sui::SUI", "X", 0));
     assert_eq!(
         code(read(p, &a).await),
         "Argument",
         "a token not of the form"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family = Family::Aptos;
     assert_eq!(code(open(p).await), "Argument", "params of another family");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = None;
     assert_eq!(code(read(p, &a).await), "Argument", "no params");
     assert_eq!(code(balances(&[&u], &a).await), "Ok", "control");
@@ -450,7 +453,7 @@ async fn sui_oversized_answer_is_refused() {
     );
 }
 
-/// ARCH-POS-15 failover with two services, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two services, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_two_endpoints_one_down() {
     let (a, b) = (node(), node());
@@ -464,7 +467,7 @@ async fn sui_two_endpoints_one_down() {
     assert_eq!(r.native.as_deref(), Some("2500000000"), "endpoint 0 first");
 }
 
-/// `chain_uid` is the identity (its 32 bytes in base58 against `chainIdentifier`): a mainnet service is dropped, endpoint 0
+/// The params' genesis checkpoint is the identity (against `chainIdentifier`): a mainnet service is dropped, endpoint 0
 /// included. Control: the testnet one behind it answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_endpoint_of_another_network_is_dropped() {
@@ -482,7 +485,11 @@ async fn sui_endpoint_of_another_network_is_dropped() {
 }
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::StrictMajority), &alice()).await
+    read(
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
+        &alice(),
+    )
+    .await
 }
 
 /// `strict_majority`: the other services read the set at endpoint 0's checkpoint (their own head further, Alice's SUI moved

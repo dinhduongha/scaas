@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `vault` (spec §6, CLI-SDK-03 … CLI-SDK-06): the keystore container, the store it lives in, and the writers' rules of §6.3:
+//! `vault` (spec §6, CLI-SDK-0003 … CLI-SDK-0006): the keystore container, the store it lives in, and the writers' rules of §6.3:
 //! every read-modify-write under the store's lock and at the expected `rev` (`StoreConflict` after three tries), the replaced
 //! container kept as `keystore.prev`, and the anchor `keystore.head` that detects an older container put back.
 pub mod keystore;
@@ -37,6 +37,9 @@ use std::sync::Arc;
 pub(crate) const KEYSTORE: &str = "keystore";
 pub(crate) const PREV: &str = "keystore.prev";
 pub(crate) const HEAD: &str = "keystore.head";
+/// A key-locked import's vault label prefix (user-profiles spec §7.4, CLI-UPR-0024): only its own passphrase opens it, so every
+/// seed-wide loop skips it.
+pub(crate) const KEY_LOCKED: &str = "native-import-locked:";
 /// The anchor's size contract (spec §6.9): a keychain item.
 pub(crate) const HEAD_MAX: usize = 64;
 /// Tries of a read-modify-write before `StoreConflict` reaches the caller (spec §6.3).
@@ -51,10 +54,19 @@ pub(crate) struct Loaded {
     pub(crate) rollback: bool,
 }
 
-fn io(e: StoreError) -> SdkError {
+/// A store's failure as the SDK's code (spec §6.9; user-profiles spec §7.2 "Errors": the profile codes by name); the one mapping
+/// of the keystore and of `sdk.state`.
+pub(crate) fn io(e: StoreError) -> SdkError {
     match e {
         StoreError::Conflict => SdkError::StoreConflict,
-        _ => SdkError::VaultIo,
+        StoreError::VaultFormat => SdkError::VaultFormat,
+        StoreError::ProfileLocked => SdkError::ProfileLocked,
+        StoreError::ProfilePassphraseRequired => SdkError::ProfilePassphraseRequired,
+        StoreError::ProfileRollback => SdkError::ProfileRollback,
+        StoreError::ProfileDamaged => SdkError::ProfileDamaged,
+        StoreError::ProfileBusy => SdkError::ProfileBusy,
+        StoreError::ProfilePartFull => SdkError::ProfilePartFull,
+        StoreError::Io | StoreError::Unavailable | StoreError::Unexpected => SdkError::VaultIo,
     }
 }
 

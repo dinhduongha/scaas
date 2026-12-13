@@ -408,7 +408,7 @@ contract UARegistryNestedGasTest is UARegistryBase {
         _measure(c, r, d, _registerAt(tight, r, c, d, pop), bound);
     }
 
-    // ----- CTR-PQZ-12: the holder fits 2^24 with its authorization's calldata (review I1) -----
+    // ----- CTR-PQZ-0012: the holder fits 2^24 with its authorization's calldata (review I1) -----
 
     /// `{fndsa512, inner of 16 ml65, inner of n ml65}`, n-of-n at both levels, ready for a PQZ key on a registry of caps 200 k and 2.5 M.
     function _bigHolder(uint256 n)
@@ -510,7 +510,7 @@ contract UARegistryNestedGasTest is UARegistryBase {
         k[0] = UARegistry.KindConfig(0x0131, burn, 4_000_000, false, 0);
         UARegistry g1 = _deploy(_at(), chainUidA, address(0), false, 12_000_000, burn, true, k);
         UARegistry.KindConfig[] memory p = new UARegistry.KindConfig[](1);
-        p[0] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, burn, 400_000, false, 0);
+        p[0] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, _pqzIdOf(burn), 400_000, false, 0);
         UARegistry g2 = _deploy(_at(), chainUidA, address(g1), false, 12_000_000, address(0), true, p);
         bytes32 ml = UACall.register(g1, 0x0131, _pk(0x0131), _none(), hex"01", "");
         bytes memory key = new bytes(PqzSet.PK);

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {IUARegistry, IUARegistrationRead} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 
 /// typed-signing R1 test helpers: the registry's explicit arguments (TS-D10 … TS-D12) built from the byte forms the
-/// vectors and the older tests carry (`kemPk` = scheme ‖ ek ‖ x25519, CTR-UA-09 `msig` key data, `abi.encode(MemberSig[])`
+/// vectors and the older tests carry (`kemPk` = scheme ‖ ek ‖ x25519, CTR-UA-0009 `msig` key data, `abi.encode(MemberSig[])`
 /// pops, `abi.encode(keyData, sig)` auths). Pure conversions: no external call, so `vm.expectRevert` still meets the
 /// registry call.
 library UACall {
@@ -32,6 +32,25 @@ library UACall {
         return abi.encodePacked(k.scheme, k.mlkemEk, k.x25519);
     }
 
+    /// `registrationOf` in `IUARegistry`'s shape, read through `IUARegistrationRead` (Task 25c: `paymentKems` is empty in
+    /// every case; solc's legacy memory decoder of the full `UAPaymentKemAttr[]` is stack-too-deep).
+    function registrationOf(address r, bytes32 ua)
+        internal
+        view
+        returns (
+            uint16 kind,
+            bytes memory keyData,
+            IUARegistry.UAAttrs memory attrs,
+            bytes memory pop,
+            bytes memory pqzPop
+        )
+    {
+        IUARegistrationRead.Attrs memory a;
+        (kind, keyData, a, pop, pqzPop) = IUARegistrationRead(r).registrationOf(ua);
+        require(a.paymentKems.length == 0, "UACall.registrationOf: paymentKems not empty");
+        (attrs.pqzKey, attrs.pqzPopHash, attrs.kem, attrs.kemPkHash) = (a.pqzKey, a.pqzPopHash, a.kem, a.kemPkHash);
+    }
+
     /// Attributes with the full KEM key (or none).
     function attrs(bytes memory pqzKey, bytes32 pqzPopHash, bytes memory kemPk_)
         internal
@@ -53,7 +72,7 @@ library UACall {
         c.kemPkHash = keccak256(kemPk(a.kem));
     }
 
-    /// CTR-UA-09 key data `u16 t ‖ u16 n ‖ n × (u16 kind ‖ id ‖ u16 weight)` as its structure (no validation).
+    /// CTR-UA-0009 key data `u16 t ‖ u16 n ‖ n × (u16 kind ‖ id ‖ u16 weight)` as its structure (no validation).
     function structure(bytes memory d) internal pure returns (IUARegistry.MsigStructure memory s) {
         s.threshold = uint16(_u16(d, 0));
         uint256 n = _u16(d, 2);

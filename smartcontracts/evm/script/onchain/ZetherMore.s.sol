@@ -32,10 +32,10 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 ///         entry's own struct in the token's domain), the account-owner ops `mtxRollOverSigned` / `mtxSetRollOverMode`
 ///         (Schnorr by the Zether key, `zether-cli ownerAuth`), the direct shield of the wrapped kind and its named
 ///         `mtxWrapShield` (address `WrapShield` envelope). The regulated twin (kinds 10, 11) is generated from this file by
-///         zether_reg.py. Set-auditor (CTR-GOV-31, CTR-ZTH-95, plan A9): bit 32 on an OPTIONAL-auditor token of its own
+///         zether_reg.py. Set-auditor (CTR-GOV-0031, CTR-ZTH-0095, plan A9): bit 32 on an OPTIONAL-auditor token of its own
 ///         (`_auditor`): granted to the sender's native id and to an `msig` of the sender and the payer, the new key's proof of
 ///         possession (`zether-cli auditorPop`), propose and apply, an audited transfer at epochs 0 and 1, an `AUDITOR`
-///         disclosure of each by its epoch's key (the other key refused), then the msig's replacement through the router. Writes `deployments/<key>-zether-more.json` (its header first, NET-EVM-13). Needs --ffi, `PRIVATE_KEY` (the sender).
+///         disclosure of each by its epoch's key (the other key refused), then the msig's replacement through the router. Writes `deployments/<key>-zether-more.json` (its header first, NET-EVM-0013). Needs --ffi, `PRIVATE_KEY` (the sender).
 ///         UNAUDITED contracts.
 contract ZetherMore is ZetherE2E {
     using stdJson for string;
@@ -90,7 +90,7 @@ contract ZetherMore is ZetherE2E {
         _writeBook(bookUid, _bookPath(bookUid, "-zether-more.json"), j);
     }
 
-    // ------------------------------------------------------------------ BURNER (round 3zb, CTR-GOV-29, O1)
+    // ------------------------------------------------------------------ BURNER (round 3zb, CTR-GOV-0029, O1)
 
     /// @dev `deployments/onchain-<net>-<script>-neg.txt` (OnchainBase's format: from to data expected what), checked by
     ///      `coverage.py neg` in zether.sh after the broadcast.
@@ -167,7 +167,7 @@ contract ZetherMore is ZetherE2E {
         );
     }
 
-    // ------------------------------------------------------------------ AUDITOR (set-auditor: CTR-GOV-31, CTR-ZTH-95)
+    // ------------------------------------------------------------------ AUDITOR (set-auditor: CTR-GOV-0031, CTR-ZTH-0095)
 
     uint256 internal constant XA0 = uint256(keccak256("scaas.onchain.zether.auditor.0")) >> 8; // test keys, < r
     uint256 internal constant XA1 = uint256(keccak256("scaas.onchain.zether.auditor.1")) >> 8;
@@ -176,7 +176,7 @@ contract ZetherMore is ZetherE2E {
     ///      granted to the sender's native id and to an `msig` of the sender and the payer (threshold 1, both accepted). The
     ///      sender proposes A1 with A1's proof of possession over the token's `AuditorConsent`; the delay is
     ///      `max(noticePeriod, 0)`: 0 on a local chain, where the proposal applies at once (the same call confirms it after a
-    ///      delay, CTR-ZTH-95); on a chain with a notice period the proposal is checked waiting and the rest is reported not run.
+    ///      delay, CTR-ZTH-0095); on a chain with a notice period the proposal is checked waiting and the rest is reported not run.
     ///      An audited transfer at epoch 0 (before) and one at epoch 1 (after): `auditorKeyOf` answers each entry's key, an
     ///      `AUDITOR` opening by that key verifies and one by the other key does not. Then the msig proposes A0 back through
     ///      the router (`mtxSetAuditorKey`, its native member's signature over the router's typed struct, fee 0): epoch 2.

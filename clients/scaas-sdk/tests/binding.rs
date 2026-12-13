@@ -5,7 +5,7 @@
 //! features of the reference library and `uniffi`; with `sync-api` too, the sync surface's own tests (module `sync`).
 use std::collections::BTreeSet;
 
-const MODULES: [&str; 8] = [
+const MODULES: [&str; 10] = [
     "Sdk",
     "Vault",
     "Account",
@@ -14,6 +14,9 @@ const MODULES: [&str; 8] = [
     "Confidential",
     "Dex",
     "Admin",
+    // user-profiles plan W7: the profile objects (src/profile_binding.rs), with feature `user-profile`
+    "UserProfiles",
+    "UserProfile",
 ];
 
 /// `(object, call)` of every `pub async fn` (`asynchronous`) or plain `pub fn` in an `impl <Module>` block of `src/`, the
@@ -38,7 +41,7 @@ fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
                 || name.ends_with("tests.rs")
                 || name.ends_with("binding.rs")
                 || name.contains("/wasm")
-                // decisions CLI-SDK-33 (100): the bindings expose the SDK's default features; the `soroban_*` wallet calls
+                // decisions CLI-SDK-0033 (100): the bindings expose the SDK's default features; the `soroban_*` wallet calls
                 // are feature `soroban`'s, outside them (the reference library builds without it)
                 || name.ends_with("soroban_ops.rs")
             {
@@ -75,13 +78,24 @@ fn entry_points() -> BTreeSet<String> {
 
 /// `(object, call)` of every `pub async fn` in an `impl <Module>` block of `src/` (the Rust-only calls excluded).
 fn exported_async() -> BTreeSet<(String, String)> {
+    // Rust-only here means outside the UniFFI surface: the FRB Dart surface exports every public call by design,
+    // these included (W5's regeneration carried `Op::follow_imported` and the key-lock calls there; review B-2 adds
+    // `Op::resend_imported` the same way)
     let rust_only = [
         ("Sdk", "open"),
         ("Sdk", "spawn"),
         ("Sdk", "poll"),
+        // user-profiles UP6b: the profile layer's (`UserProfile::lock` closes it; plan W7 keeps it Rust-only)
+        ("Sdk", "close"),
         ("Wallet", "native_sign"),
         ("Vault", "lock"),
         ("Vault", "lock_all"),
+        // user-profiles plan W3 / W7: its binding form is `ImportKey.key_passphrase` (`import_key` takes the key lock there)
+        ("Vault", "import_key_locked"),
+        // user-profiles plan W7: bound as the free `user_profiles_new` (its keychain and authenticator foreign)
+        ("UserProfiles", "new"),
+        // chain-uid-derived T6: feature `test-fixtures`, the debug-build tests' checkpoint opener, never a binding call
+        ("Sdk", "open_with_checkpoints"),
     ];
     exported(true)
         .into_iter()
@@ -142,13 +156,26 @@ fn every_typed_entry_point_is_listed() {
 fn every_sync_call_is_exported() {
     // Rust-only (the header of src/binding.rs): the platform authenticator in use, the heavy-job peak of a test; the load
     // check's two values are free functions of the binding (`api_version`, `features`)
+    // user-profiles plan W7: the profile's stores for Rust app cores (`part_store`, `pqchat_part`), the Matrix store's key
+    // (it never crosses a language boundary), the closers (`on_lock`), the test hooks (`core`, `reseal_hook`)
     let rust_only = [
         ("Sdk", "authenticator"),
         ("Sdk", "heavy_peak"),
         ("Sdk", "api_version"),
         ("Sdk", "features"),
+        ("UserProfile", "part_store"),
+        ("UserProfile", "pqchat_part"),
+        ("UserProfile", "matrix_store"),
+        ("UserProfile", "on_lock"),
+        ("UserProfile", "core"),
+        ("UserProfile", "reseal_hook"),
+        // the free test hooks after that block (this reader keeps the last `impl` until the next one)
+        ("UserProfile", "set_sdk_hook"),
+        ("UserProfile", "open_sets"),
     ];
-    let binding = std::fs::read_to_string("src/binding.rs").unwrap();
+    // the user profile objects' exports are src/profile_binding.rs's
+    let binding = std::fs::read_to_string("src/binding.rs").unwrap()
+        + &std::fs::read_to_string("src/profile_binding.rs").unwrap();
     let mut exported_here = BTreeSet::new();
     let mut obj: Option<String> = None;
     for line in binding.lines() {
@@ -431,7 +458,7 @@ mod sync {
         BindingConfig {
             expect_api: 1,
             need_features: scaas_sdk::features(),
-            profiles: vec![],
+            chain_profiles: vec![],
             rp_id: Some("wallet.example".into()),
             limits: Limits::default(),
             gas_tables: vec![],
@@ -669,4 +696,47 @@ mod sync {
         );
         assert_eq!(refused(config()), None);
     }
+}
+
+/// Wave-2 review D-2: the FRB profile surface (`ffi/src/api/user_profile.rs`, written by hand) binds the same calls as the
+/// UniFFI one (`profile_binding.rs`'s rows of `binding::surface()`): the `pub` calls of `impl ProfilesHandle` and
+/// `impl ProfileHandle` equal those of `UserProfiles` and `UserProfile`, FRB's `events` (UniFFI's own call outside the
+/// objects' table) aside.
+#[cfg(feature = "user-profile")]
+#[test]
+fn frb_profile_surface_equals_the_uniffi_one() {
+    let src = std::fs::read_to_string("ffi/src/api/user_profile.rs").unwrap();
+    let mut frb = BTreeSet::new();
+    let mut obj = None;
+    for line in src.lines() {
+        if let Some(rest) = line.strip_prefix("impl ") {
+            obj = match rest.trim_end_matches(" {") {
+                "ProfilesHandle" => Some("UserProfiles"),
+                "ProfileHandle" => Some("UserProfile"),
+                _ => None,
+            };
+        } else if line == "}" {
+            obj = None;
+        } else if let Some(o) = obj {
+            let t = line.trim_start();
+            let f = t
+                .strip_prefix("pub async fn ")
+                .or_else(|| t.strip_prefix("pub fn "));
+            if let Some(f) = f.and_then(|f| f.split(['(', '<']).next()) {
+                if f != "events" {
+                    frb.insert((o.to_string(), f.to_string()));
+                }
+            }
+        }
+    }
+    let uniffi: BTreeSet<_> = scaas_sdk::binding::surface()
+        .into_iter()
+        .filter(|(o, _, _)| *o == "UserProfiles" || *o == "UserProfile")
+        .map(|(o, f, _)| (o.to_string(), f.to_string()))
+        .collect();
+    assert!(uniffi.len() > 20, "control: the UniFFI rows are read");
+    assert_eq!(
+        frb, uniffi,
+        "the FRB user-profile handles against the UniFFI objects"
+    );
 }

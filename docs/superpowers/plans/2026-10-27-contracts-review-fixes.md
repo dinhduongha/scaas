@@ -61,7 +61,7 @@
 - [ ] **Step 1: Failing tests.** `test_register_msigHolderOverBound` (`{fndsa512 ×4, slhdsa128s}, t = 5` with a PQZ key reverts `UAPqzHolder`); `test_register_msigHolderWithinBound` (2-of-2 `mldsa65` accepted at PQZL); C4-2's at-budget PQ msig test; gas rows 2-of-2 / 3-of-3 `mldsa65` holder and an `slhdsa128s` fee UA on both relay paths (assert the PQZH n2048 verdicts of the README row C0-2).
 - [ ] **Step 2:** Run the registry and `PqzStateGas` suites — FAIL.
 - [ ] **Step 3:** Implement the bound of row C0-5 in `_pqzAttr` (worst-case authorization from `_checkMembers`' `worst`); C0-11 as its row.
-- [ ] **Step 4:** Suites pass at all four sets; record the bound in `accounts.md` / CTR-PQZ-12.
+- [ ] **Step 4:** Suites pass at all four sets; record the bound in `accounts.md` / CTR-PQZ-0012.
 - [ ] **Step 5:** Commit.
 
 ### Task 3: Zether `…/v3` — audited multi with independent auditor randomness (C0-1), `validUntilBlock` (C0-9), `Y_a` as party
@@ -70,7 +70,7 @@
 - Modify: `smartcontracts/evm/src/zether/ZetherVerifier.sol` (`_psidLabel` → `"scaas/zether/sigma-bullets/bls12-381/n64-n64/v3"`, `_sigmaTransferMulti`, `_sigmaLegs`, `_sigmaLeg`), `ZetherLib.sol` (`_multiStatement`, `_record`, `_auditorPoint`, header with `validUntilBlock`), `ZetherStatements.sol`, `IZetherToken.sol` (errors `AuditorKeyAsParty()`, `TransferExpired(uint256 validUntilBlock)`)
 - Modify: `clients/zether-prover/src/zether.rs` (multi prover / verifier, `derive_s` plus a per-leg `derive_t(x, h, from_ua, salt, j)`), `clients/zether-prover/src/api.rs`, `clients/zether-prover/src/vectors.rs`
 - Modify: `smartcontracts/evm/test/zether/helpers/ZetherProver.sol`, `ZetherFixture.sol`; vectors `smartcontracts/evm/test/vectors/zether/`
-- Docs: `docs/contracts/zether.md` §7 / §9 / §11 (statement, proof layout, E6_j, E6′_j), CTR-ZTH-30 / -37 / -40, decisions
+- Docs: `docs/contracts/zether.md` §7 / §9 / §11 (statement, proof layout, E6_j, E6′_j), CTR-ZTH-0030 / -0037 / -0040, decisions
 
 **Interfaces:**
 - Produces: multi statement `Y_f Y_a C_acc D_acc D_out C_deb be32(M) (Y_tj C_out_j C_aud_j D_aud_j)_j` (D_aud_j = O when the auditor is off); multi proof adds `A_Daud_j` and `z_tj` per leg; E6_j `[z_vj]G + [z_tj]Y_a − [c]C_aud_j − A_aud_j`, E6′_j `[z_tj]G − [c]D_aud_j − A_Daud_j`; header field `validUntilBlock`, checked `block.number <= validUntilBlock` on every Zether transfer (single and multi), the same rule as the PQZ header's `validUntilBlock`; the `AUDITOR` disclosure of leg `j` uses `D_aud_j`.
@@ -84,7 +84,7 @@
 ### Task 4: Zether disclosure — strong Fiat–Shamir (C0-4)
 
 **Files:**
-- Modify: `smartcontracts/evm/src/zether/ZetherDisclosure.sol` (`pre`, `_chaumPedersen`), `clients/zether-prover/src/schnorr.rs` (`cp_prefix`, `cp_challenge`, `open_*`, `verify_opening`), disclosure vectors, `docs/contracts/zether.md` §14, CTR-ZTH-40
+- Modify: `smartcontracts/evm/src/zether/ZetherDisclosure.sol` (`pre`, `_chaumPedersen`), `clients/zether-prover/src/schnorr.rs` (`cp_prefix`, `cp_challenge`, `open_*`, `verify_opening`), disclosure vectors, `docs/contracts/zether.md` §14, CTR-ZTH-0040
 
 **Interfaces:**
 - Produces: `e = hashToScalar(keccak256(pre ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2))` (points in the curve's encoding), same in Rust.
@@ -100,7 +100,7 @@
 **Files:**
 - Modify: `smartcontracts/evm/src/zether/ZetherLib.sol` (`_storeRecord`: HASH stores `R` by SSTORE2, the slot holds the pointer), `ZetherDisclosure.sol` (read `R` from state; drop the `bundles` argument), `ZetherLayer.sol` / tokens (remove `mtxConfidentialTransferNoBundle`, `OP_MULTI_NONE`; `disclosureMode` NONE refused at `init`), `ITransferDisclosure.sol`, the relay allow-lists, `clients/zether-prover/src/api.rs`
 - Test: `smartcontracts/evm/test/zether/ZetherModes.t.sol`
-- Docs: zether.md §14, CTR-ZTH-38 / -48 / -50
+- Docs: zether.md §14, CTR-ZTH-0038 / -0048 / -0050
 
 **Interfaces:**
 - Produces: `transferEntry(bytes32 entryRef) returns (bytes memory R)`; `verifyTransferAmount(token, entryRef, index, amount, kind, opening)` without `bundles`; error `IZetherToken.TransferEntryDisabled` no longer reachable for NONE (NONE refused at init with `BadDisclosureMode`).
@@ -115,7 +115,7 @@
 
 **Files:** as each README row names (`src/metatx/`, `src/factory/`, `src/common/`, `src/dex/`, `src/trade/`, `script/` deploy gate for C5-1); tests next to the existing ones of each file.
 
-- [ ] **Step 1:** One failing test per row (name `test_<id>_<behaviour>`, e.g. `test_C5_5_bindingClearedAfterSelfCall`, `test_C6_5_nonceAbove2pow128Refused`); C5-1: a deploy-gate check that refuses a release deployment when the chain's block gas limit is below the kind's need (NET-EVM-06 minimum per kind, about 75 M plain / 110 M confidential, regular + state — numbers from the size baseline × 1,530 state gas per byte).
+- [ ] **Step 1:** One failing test per row (name `test_<id>_<behaviour>`, e.g. `test_C5_5_bindingClearedAfterSelfCall`, `test_C6_5_nonceAbove2pow128Refused`); C5-1: a deploy-gate check that refuses a release deployment when the chain's block gas limit is below the kind's need (NET-EVM-0006 minimum per kind, about 75 M plain / 110 M confidential, regular + state — numbers from the size baseline × 1,530 state gas per byte).
 - [ ] **Step 2:** Run — FAIL.
 - [ ] **Step 3:** Implement each row's fix.
 - [ ] **Step 4:** Full forge at `n2304-kmax4096` passes; size gate 0 errors.
@@ -133,7 +133,7 @@
 
 ### Task 8: Spec and doc fixes ((c) list, C0-6, C0-10, C0-18, C2-5)
 
-**Files:** the documents each (c) row names; `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-08 (a), T7, T8, redesign spec §5.6 (C0-6: accept — the attack, its cost, wallets re-prove on `PendingRange`); C0-10 client rule M ≤ 4 where the block limit is 60 M; C0-18 the native-coin `mtxWrapShield` exception (decisions + metatx.md); C2-5 (no outer-fee pre-check; `shieldIn` pull only); `docs/decisions.md` Change lines for every ruling and controller proposal of this plan.
+**Files:** the documents each (c) row names; `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-0008 (a), T7, T8, redesign spec §5.6 (C0-6: accept — the attack, its cost, wallets re-prove on `PendingRange`); C0-10 client rule M ≤ 4 where the block limit is 60 M; C0-18 the native-coin `mtxWrapShield` exception (decisions + metatx.md); C2-5 (no outer-fee pre-check; `shieldIn` pull only); `docs/decisions.md` Change lines for every ruling and controller proposal of this plan.
 
 - [ ] **Step 1:** Edit; `python3 -I scripts/docs_check.py check` 0 errors.
 - [ ] **Step 2:** Commit.

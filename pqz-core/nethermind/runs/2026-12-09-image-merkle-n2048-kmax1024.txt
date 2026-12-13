@@ -1,0 +1,797 @@
+# P6f image scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024, 2026-12-09T03:11Z, commit 2fd71c250
+set n2048-kmax1024
+$ sh bin/ffi-src/scripts/vendor.sh install core
+vendor: falcon-rs 0.3.1: from the cargo cache
+vendor: falcon-rs-0.3.1 installed (tree 315fb462132276c5cdf64dca2ee094f9652c5f85)
+vendor: falcon-rs 0.4.0: from the cargo cache
+vendor: falcon-rs-0.4.0 installed (tree ce1881a943e0072ba67d67e697b23d5ee08daa40)
+vendor: openzeppelin-contracts-5.7.0 installed (tree 81034bc575199aa38658327f1c7643cbb94bd541)
+vendor: forge-std-1.17.0 installed (tree 1b681a9fd4f2eb68670e529082b158903abde81e)
+vendor: smartcontracts/evm/lib/openzeppelin-contracts -> vendor/openzeppelin-contracts-5.7.0
+vendor: smartcontracts/evm/lib/forge-std -> vendor/forge-std-1.17.0
+[rc=0]
+
+vendor: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85)
+vendor: falcon-rs-0.3.1 = the audited tree 57a1aa39f980835a94100cf0b0d81bf8b221752e without its VENDORED.md (blob c0866a60d826f57b50928e65231c55b57d47910e)
+vendor: falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40)
+vendor: openzeppelin-contracts-5.7.0 OK (commit cab19933c33c2ad1d4c7a84864a3601dddfd16f3, sha256 6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9, tree 81034bc575199aa38658327f1c7643cbb94bd541)
+vendor: forge-std-1.17.0 OK (commit f3dae6e6ee381f25eb6a246f7da9b85c91a68219, sha256 4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a, tree 1b681a9fd4f2eb68670e529082b158903abde81e)
+vendor: smartcontracts/evm/lib/openzeppelin-contracts -> vendor/openzeppelin-contracts-5.7.0 OK
+vendor: smartcontracts/evm/lib/forge-std -> vendor/forge-std-1.17.0 OK
+library sources: 3149b56d2 = 3149b56d2ac5335a14a1e2d3804fc4da67c6dda0
+$ ./ref.sh
+ref/ from nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38 (sha256:bb26a86176f3be2336f7a7f13e8c29864c1d89a9697511b1e6c5a176d2295bd3): 185 dlls
+[rc=0]
+
+$ python3 -I corpus.py bin/corpus-n2048-kmax1024.jsonl
+corpus bin/corpus-n2048-kmax1024.jsonl (set n2048-kmax1024): 943 inputs {'honest': 45, 'negative': 859, 'flip': 30, 'fee0': 8, 'selftest': 1}
+[rc=0]
+
+$ python3 -I corpus.py --pool bin/calib-n2048-kmax1024/corpus-pool.jsonl
+pool corpus bin/calib-n2048-kmax1024/corpus-pool.jsonl (set n2048-kmax1024): 445 inputs {'honest': 14, 'negative': 256, 'forced': 4, 'merkle': 112, 'merkle-control': 58, 'selftest': 1}
+[rc=0]
+
+$ docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=n2048-kmax1024 --build-context ffisrc=bin/ffi-src --target ffi-export -o bin/ffi-out <repo>
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 12.47kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 3.7s
+
+#3 docker-image://docker.io/docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
+#4 DONE 0.0s
+
+#5 [context ffisrc] load .dockerignore
+#5 transferring ffisrc: 2B done
+#5 DONE 0.0s
+
+#6 [rust  1/19] FROM docker.io/library/rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
+#6 DONE 0.0s
+
+#7 [context ffisrc] load from client
+#7 transferring ffisrc: 21.36MB 0.3s done
+#7 DONE 0.3s
+
+#8 [rust  7/19] COPY --from=ffisrc /pqz-core/pqzl/lazer pqz-core/pqzl/lazer
+#8 CACHED
+
+#9 [rust  8/19] COPY --from=ffisrc /pqz-core/pqzl/params pqz-core/pqzl/params
+#9 CACHED
+
+#10 [rust 10/19] COPY --from=ffisrc /pqz-core/pqzl/rust pqz-core/pqzl/rust
+#10 CACHED
+
+#11 [rust 14/19] COPY --from=ffisrc /smartcontracts/vectors/pqz smartcontracts/vectors/pqz
+#11 CACHED
+
+#12 [rust  2/19] RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version  && D=$(cd "$(rustc --print sysroot)" && find . -type f ! -path ./lib/rustlib/components -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)  && echo "rust toolchain 1.100.1 sha256 $D" && [ "$D" = "11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a" ]
+#12 CACHED
+
+#13 [rust  6/19] COPY --from=ffisrc /pqz-core/pqzl/src pqz-core/pqzl/src
+#13 CACHED
+
+#14 [rust  3/19] WORKDIR /src
+#14 CACHED
+
+#15 [rust 11/19] COPY --from=ffisrc /pqz-core/stmt pqz-core/stmt
+#15 CACHED
+
+#16 [rust 12/19] COPY --from=ffisrc /pqz-core/pqzh/ligero pqz-core/pqzh/ligero
+#16 CACHED
+
+#17 [rust 13/19] COPY --from=ffisrc /pqz-core/ffi pqz-core/ffi
+#17 CACHED
+
+#18 [rust 15/19] COPY --from=ffisrc /smartcontracts/vectors/pqz-pool smartcontracts/vectors/pqz-pool
+#18 CACHED
+
+#19 [rust  9/19] COPY --from=ffisrc /pqz-core/params/sets pqz-core/params/sets
+#19 CACHED
+
+#20 [rust  5/19] COPY --from=ffisrc /pqz-core/pqzl/check_symbols.sh pqz-core/pqzl/
+#20 CACHED
+
+#21 [rust  4/19] COPY --from=ffisrc /LICENSE ./
+#21 CACHED
+
+#22 [rust 16/19] COPY --from=ffisrc /scripts/vendor.sh scripts/
+#22 CACHED
+
+#23 [rust 17/19] COPY --from=ffisrc /vendor vendor
+#23 DONE 0.3s
+
+#24 [rust 18/19] COPY --from=ffisrc /smartcontracts/evm/lib smartcontracts/evm/lib
+#24 DONE 0.1s
+
+#25 [rust 19/19] RUN sh scripts/vendor.sh check core
+#25 0.301 vendor: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85)
+#25 0.354 vendor: falcon-rs-0.3.1 = the audited tree 57a1aa39f980835a94100cf0b0d81bf8b221752e without its VENDORED.md (blob c0866a60d826f57b50928e65231c55b57d47910e)
+#25 0.421 vendor: falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40)
+#25 1.002 vendor: openzeppelin-contracts-5.7.0 OK (commit cab19933c33c2ad1d4c7a84864a3601dddfd16f3, sha256 6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9, tree 81034bc575199aa38658327f1c7643cbb94bd541)
+#25 1.062 vendor: forge-std-1.17.0 OK (commit f3dae6e6ee381f25eb6a246f7da9b85c91a68219, sha256 4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a, tree 1b681a9fd4f2eb68670e529082b158903abde81e)
+#25 1.071 vendor: smartcontracts/evm/lib/openzeppelin-contracts -> vendor/openzeppelin-contracts-5.7.0 OK
+#25 1.075 vendor: smartcontracts/evm/lib/forge-std -> vendor/forge-std-1.17.0 OK
+#25 DONE 1.1s
+
+#26 [ffi 1/1] RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-n2048-kmax1024  && mkdir /out && cp target/release/libpqz_ffi.so /out/  && cmp /src/vendor/falcon-rs-0.4.0/LICENSE /src/vendor/falcon-rs-0.3.1/LICENSE  && cp /src/vendor/falcon-rs-0.4.0/LICENSE /out/LICENSE-falcon-rs.txt  && sha256sum /out/libpqz_ffi.so
+#26 0.411 warning: `package.homepage` is redundant with `package.repository`
+#26 0.411   --> /src/vendor/falcon-rs-0.4.0/Cargo.toml:33:12
+#26 0.411    |
+#26 0.411 33 | homepage = "https://github.com/lattice-safe/falcon-rs"
+#26 0.411    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+#26 0.411 ...
+#26 0.411 48 | repository = "https://github.com/lattice-safe/falcon-rs"
+#26 0.411    |              -------------------------------------------
+#26 0.411    |
+#26 0.411    = note: `cargo::redundant_homepage` is set to `warn` by default
+#26 0.411 help: consider removing `package.homepage`
+#26 0.411 warning: `falcon-rs` (manifest) generated 1 warning
+#26 0.536     Updating crates.io index
+#26 33.40  Downloading crates ...
+#26 39.27   Downloaded cpufeatures v0.3.1
+#26 39.39   Downloaded cfg-if v1.0.5
+#26 39.39   Downloaded cpubits v0.1.1
+#26 39.43   Downloaded zeroize_derive v1.5.0
+#26 39.44   Downloaded crypto-common v0.2.2
+#26 39.49   Downloaded inout v0.2.6
+#26 39.55   Downloaded sponge-cursor v0.1.0
+#26 39.84   Downloaded digest v0.11.3
+#26 39.84   Downloaded quote v1.0.47
+#26 39.84   Downloaded cipher v0.5.2
+#26 39.85   Downloaded keccak v0.2.2
+#26 39.85   Downloaded zeroize v1.9.1
+#26 39.85   Downloaded hybrid-array v0.4.15
+#26 39.85   Downloaded unicode-ident v1.0.27
+#26 40.44   Downloaded proc-macro2 v1.0.107
+#26 40.54   Downloaded typenum v1.20.1
+#26 40.54   Downloaded aes v0.9.4
+#26 40.86   Downloaded libm v0.2.16
+#26 41.06   Downloaded sha3 v0.12.0
+#26 41.23   Downloaded syn v2.0.119
+#26 41.24   Downloaded shake v0.1.0
+#26 41.29    Compiling typenum v1.20.1
+#26 41.29    Compiling proc-macro2 v1.0.107
+#26 41.86    Compiling unicode-ident v1.0.27
+#26 41.92    Compiling quote v1.0.47
+#26 41.97    Compiling hybrid-array v0.4.15
+#26 42.32    Compiling crypto-common v0.2.2
+#26 42.59    Compiling cfg-if v1.0.5
+#26 42.61    Compiling keccak v0.2.2
+#26 42.67    Compiling syn v2.0.119
+#26 43.14    Compiling digest v0.11.3
+#26 43.22    Compiling libm v0.2.16
+#26 43.40    Compiling sponge-cursor v0.1.0
+#26 43.48    Compiling inout v0.2.6
+#26 43.55    Compiling cipher v0.5.2
+#26 45.04    Compiling shake v0.1.0
+#26 45.09    Compiling pqzl v0.1.0 (/src/pqz-core/pqzl/rust)
+#26 45.15    Compiling cpubits v0.1.1
+#26 45.17    Compiling cpufeatures v0.3.1
+#26 45.20    Compiling aes v0.9.4
+#26 45.86    Compiling sha3 v0.12.0
+#26 46.19    Compiling zeroize_derive v1.5.0
+#26 46.38    Compiling pqz-stmt v0.1.0 (/src/pqz-core/stmt)
+#26 46.59    Compiling zeroize v1.9.1
+#26 46.69    Compiling falcon-rs v0.3.1 (/src/vendor/falcon-rs-0.3.1)
+#26 47.41    Compiling pqz-ffi v0.1.0 (/src/pqz-core/ffi)
+#26 47.69    Compiling falcon-rs v0.4.0 (/src/vendor/falcon-rs-0.4.0)
+#26 51.84    Compiling pqzh-ligero v0.1.0 (/src/pqz-core/pqzh/ligero)
+#26 65.89     Finished `release` profile [optimized + debuginfo] target(s) in 1m 05s
+#26 65.93 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff  /out/libpqz_ffi.so
+#26 DONE 66.1s
+
+#27 [ffi-export 1/1] COPY --from=ffi /out/ /
+#27 DONE 0.0s
+
+#28 exporting to client directory
+#28 copying files 12.33MB 0.0s done
+#28 DONE 0.0s
+[rc=0]
+
+libpqz_ffi.so sha256 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff, reviewed 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff
+$ docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=n2048-kmax1024 --build-context ffisrc=bin/ffi-src --target node --build-arg COMMIT=2fd71c2507f7bdb0dc3650c23b0d95fe3313da7e+ffi@3149b56d2ac5335a14a1e2d3804fc4da67c6dda0 --build-arg FFI_SHA256=95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff --build-arg SELFTEST=37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d -t scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024 <repo>
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 12.47kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.io/nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
+#5 DONE 0.0s
+
+#6 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154d81a219f18f0dc5e71cb6c852199d4022edf4daec9
+#6 DONE 0.0s
+
+#7 [context ffisrc] load .dockerignore
+#7 transferring ffisrc: 2B done
+#7 DONE 0.0s
+
+#8 [base 1/1] FROM docker.io/nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
+#8 DONE 0.0s
+
+#9 [plugin 1/8] FROM mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154d81a219f18f0dc5e71cb6c852199d4022edf4daec9
+#9 DONE 0.0s
+
+#10 [rust  1/19] FROM docker.io/library/rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
+#10 DONE 0.0s
+
+#11 [internal] load build context
+#11 transferring context: 2.87kB 0.1s done
+#11 DONE 0.1s
+
+#12 [plugin 2/8] WORKDIR /src/pqz-core/nethermind
+#12 CACHED
+
+#13 [plugin 3/8] COPY --from=base /nethermind ref
+#13 CACHED
+
+#14 [plugin 4/8] COPY pqz-core/nethermind/Directory.Build.props pqz-core/nethermind/Directory.Build.targets ./
+#14 CACHED
+
+#15 [plugin 5/8] COPY pqz-core/nethermind/Nethermind.Pqz Nethermind.Pqz
+#15 CACHED
+
+#16 [plugin 6/8] COPY smartcontracts/vectors/pqz /src/smartcontracts/vectors/pqz
+#16 CACHED
+
+#17 [plugin 7/8] COPY smartcontracts/vectors/fndsa/verify.json /src/smartcontracts/vectors/fndsa/
+#17 CACHED
+
+#18 [context ffisrc] load from client
+#18 transferring ffisrc: 321.63kB 0.2s done
+#18 DONE 0.2s
+
+#19 [rust 14/19] COPY --from=ffisrc /smartcontracts/vectors/pqz smartcontracts/vectors/pqz
+#19 CACHED
+
+#20 [rust 12/19] COPY --from=ffisrc /pqz-core/pqzh/ligero pqz-core/pqzh/ligero
+#20 CACHED
+
+#21 [rust 18/19] COPY --from=ffisrc /smartcontracts/evm/lib smartcontracts/evm/lib
+#21 CACHED
+
+#22 [rust  7/19] COPY --from=ffisrc /pqz-core/pqzl/lazer pqz-core/pqzl/lazer
+#22 CACHED
+
+#23 [rust  5/19] COPY --from=ffisrc /pqz-core/pqzl/check_symbols.sh pqz-core/pqzl/
+#23 CACHED
+
+#24 [rust 19/19] RUN sh scripts/vendor.sh check core
+#24 CACHED
+
+#25 [rust  2/19] RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version  && D=$(cd "$(rustc --print sysroot)" && find . -type f ! -path ./lib/rustlib/components -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)  && echo "rust toolchain 1.100.1 sha256 $D" && [ "$D" = "11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a" ]
+#25 CACHED
+
+#26 [rust  8/19] COPY --from=ffisrc /pqz-core/pqzl/params pqz-core/pqzl/params
+#26 CACHED
+
+#27 [rust  6/19] COPY --from=ffisrc /pqz-core/pqzl/src pqz-core/pqzl/src
+#27 CACHED
+
+#28 [rust 10/19] COPY --from=ffisrc /pqz-core/pqzl/rust pqz-core/pqzl/rust
+#28 CACHED
+
+#29 [rust 11/19] COPY --from=ffisrc /pqz-core/stmt pqz-core/stmt
+#29 CACHED
+
+#30 [rust  3/19] WORKDIR /src
+#30 CACHED
+
+#31 [rust 16/19] COPY --from=ffisrc /scripts/vendor.sh scripts/
+#31 CACHED
+
+#32 [rust 17/19] COPY --from=ffisrc /vendor vendor
+#32 CACHED
+
+#33 [rust  4/19] COPY --from=ffisrc /LICENSE ./
+#33 CACHED
+
+#34 [rust  9/19] COPY --from=ffisrc /pqz-core/params/sets pqz-core/params/sets
+#34 CACHED
+
+#35 [rust 15/19] COPY --from=ffisrc /smartcontracts/vectors/pqz-pool smartcontracts/vectors/pqz-pool
+#35 CACHED
+
+#36 [rust 13/19] COPY --from=ffisrc /pqz-core/ffi pqz-core/ffi
+#36 CACHED
+
+#37 [ffi 1/1] RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-n2048-kmax1024  && mkdir /out && cp target/release/libpqz_ffi.so /out/  && cmp /src/vendor/falcon-rs-0.4.0/LICENSE /src/vendor/falcon-rs-0.3.1/LICENSE  && cp /src/vendor/falcon-rs-0.4.0/LICENSE /out/LICENSE-falcon-rs.txt  && sha256sum /out/libpqz_ffi.so
+#37 CACHED
+
+#38 [plugin 8/8] RUN dotnet build Nethermind.Pqz/Nethermind.Pqz.csproj -c Release -m:2 -p:PqzSet=n2048-kmax1024 -o /out  && ls -la /out
+#38 1.079   Determining projects to restore...
+#38 1.450   Restored /src/pqz-core/nethermind/Nethermind.Pqz/Nethermind.Pqz.csproj (in 81 ms).
+#38 5.494   Nethermind.Pqz -> /out/Nethermind.Pqz.dll
+#38 5.509 
+#38 5.509 Build succeeded.
+#38 5.509     0 Warning(s)
+#38 5.509     0 Error(s)
+#38 5.509 
+#38 5.509 Time Elapsed 00:00:04.89
+#38 5.562 total 744
+#38 5.562 drwxr-xr-x 2 root root   4096 Dec  9 03:13 .
+#38 5.562 drwxr-xr-x 1 root root   4096 Dec  9 03:13 ..
+#38 5.562 -rw-r--r-- 1 root root    414 Dec  9 03:13 Nethermind.Pqz.deps.json
+#38 5.562 -rw-r--r-- 1 root root 718336 Dec  9 03:13 Nethermind.Pqz.dll
+#38 5.562 -rw-r--r-- 1 root root  24972 Dec  9 03:13 Nethermind.Pqz.pdb
+#38 DONE 5.6s
+
+#8 [base 1/1] FROM docker.io/nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
+#8 CACHED
+
+#39 [node 2/9] COPY --from=plugin /out/Nethermind.Pqz.dll /nethermind/plugins/
+#39 DONE 0.0s
+
+#40 [node 3/9] COPY --from=ffi /out/libpqz_ffi.so /nethermind/plugins/
+#40 DONE 0.1s
+
+#41 [node 4/9] COPY pqz-core/nethermind/NOTICE-pqz.txt /nethermind/plugins/
+#41 DONE 0.0s
+
+#42 [node 5/9] COPY pqz-core/NOTICE /nethermind/plugins/NOTICE-pqz-core.txt
+#42 DONE 0.0s
+
+#43 [node 6/9] COPY pqz-core/pqzl/lazer/LICENSE /nethermind/plugins/LICENSE-lazer.txt
+#43 DONE 0.0s
+
+#44 [node 7/9] COPY --from=ffi /out/LICENSE-falcon-rs.txt /nethermind/plugins/
+#44 DONE 0.0s
+
+#45 [node 8/9] RUN echo "95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff  /nethermind/plugins/libpqz_ffi.so" | sha256sum -c -
+#45 0.180 /nethermind/plugins/libpqz_ffi.so: OK
+#45 DONE 0.2s
+
+#46 [node 9/9] RUN echo "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d" | grep -Eqx '[0-9a-f]{64}' || { echo "SELFTEST build arg missing or not 64 hex digits" >&2; exit 1; }
+#46 DONE 0.2s
+
+#47 exporting to image
+#47 exporting layers 0.1s done
+#47 writing image sha256:ec5d8d946902f2cbe82e00d9e3f2ee092ddd3c81c2f206da72f9dc172e645f0b
+#47 writing image sha256:ec5d8d946902f2cbe82e00d9e3f2ee092ddd3c81c2f206da72f9dc172e645f0b done
+#47 naming to docker.io/scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024 done
+#47 DONE 0.1s
+[rc=0]
+
+$ docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=n2048-kmax1024 --build-context ffisrc=bin/ffi-src --target calib --build-arg COMMIT=2fd71c2507f7bdb0dc3650c23b0d95fe3313da7e+ffi@3149b56d2ac5335a14a1e2d3804fc4da67c6dda0 --build-arg FFI_SHA256=95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff --build-arg SELFTEST=37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d -t scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024-calib <repo>
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 12.47kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.io/nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
+#5 DONE 0.0s
+
+#6 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154d81a219f18f0dc5e71cb6c852199d4022edf4daec9
+#6 DONE 0.0s
+
+#7 [context ffisrc] load .dockerignore
+#7 transferring ffisrc: 2B done
+#7 DONE 0.0s
+
+#8 [plugin 1/8] FROM mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154d81a219f18f0dc5e71cb6c852199d4022edf4daec9
+#8 DONE 0.0s
+
+#9 [base 1/1] FROM docker.io/nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
+#9 DONE 0.0s
+
+#10 [rust  1/19] FROM docker.io/library/rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
+#10 DONE 0.0s
+
+#11 [internal] load build context
+#11 transferring context: 13.38MB 0.1s
+#11 ...
+
+#12 [context ffisrc] load from client
+#12 transferring ffisrc: 321.63kB 0.2s done
+#12 DONE 0.2s
+
+#13 [rust 15/19] COPY --from=ffisrc /smartcontracts/vectors/pqz-pool smartcontracts/vectors/pqz-pool
+#13 CACHED
+
+#14 [rust  9/19] COPY --from=ffisrc /pqz-core/params/sets pqz-core/params/sets
+#14 CACHED
+
+#15 [rust 11/19] COPY --from=ffisrc /pqz-core/stmt pqz-core/stmt
+#15 CACHED
+
+#16 [rust  5/19] COPY --from=ffisrc /pqz-core/pqzl/check_symbols.sh pqz-core/pqzl/
+#16 CACHED
+
+#17 [rust  4/19] COPY --from=ffisrc /LICENSE ./
+#17 CACHED
+
+#18 [rust  6/19] COPY --from=ffisrc /pqz-core/pqzl/src pqz-core/pqzl/src
+#18 CACHED
+
+#19 [rust 12/19] COPY --from=ffisrc /pqz-core/pqzh/ligero pqz-core/pqzh/ligero
+#19 CACHED
+
+#20 [rust  2/19] RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version  && D=$(cd "$(rustc --print sysroot)" && find . -type f ! -path ./lib/rustlib/components -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)  && echo "rust toolchain 1.100.1 sha256 $D" && [ "$D" = "11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a" ]
+#20 CACHED
+
+#21 [rust 16/19] COPY --from=ffisrc /scripts/vendor.sh scripts/
+#21 CACHED
+
+#22 [rust  3/19] WORKDIR /src
+#22 CACHED
+
+#23 [rust 13/19] COPY --from=ffisrc /pqz-core/ffi pqz-core/ffi
+#23 CACHED
+
+#24 [rust 10/19] COPY --from=ffisrc /pqz-core/pqzl/rust pqz-core/pqzl/rust
+#24 CACHED
+
+#25 [rust  7/19] COPY --from=ffisrc /pqz-core/pqzl/lazer pqz-core/pqzl/lazer
+#25 CACHED
+
+#26 [rust 14/19] COPY --from=ffisrc /smartcontracts/vectors/pqz smartcontracts/vectors/pqz
+#26 CACHED
+
+#27 [rust 18/19] COPY --from=ffisrc /smartcontracts/evm/lib smartcontracts/evm/lib
+#27 CACHED
+
+#28 [rust  8/19] COPY --from=ffisrc /pqz-core/pqzl/params pqz-core/pqzl/params
+#28 CACHED
+
+#29 [rust 17/19] COPY --from=ffisrc /vendor vendor
+#29 CACHED
+
+#30 [rust 19/19] RUN sh scripts/vendor.sh check core
+#30 CACHED
+
+#11 [internal] load build context
+#11 transferring context: 524.44MB 1.9s done
+#11 DONE 1.9s
+
+#31 [fresh 1/2] COPY pqz-core/nethermind/fresh-proofs pqz-core/nethermind/fresh-proofs
+#31 ...
+
+#32 [plugin 6/8] COPY smartcontracts/vectors/pqz /src/smartcontracts/vectors/pqz
+#32 CACHED
+
+#33 [plugin 7/8] COPY smartcontracts/vectors/fndsa/verify.json /src/smartcontracts/vectors/fndsa/
+#33 CACHED
+
+#34 [plugin 5/8] COPY pqz-core/nethermind/Nethermind.Pqz Nethermind.Pqz
+#34 CACHED
+
+#35 [plugin 2/8] WORKDIR /src/pqz-core/nethermind
+#35 CACHED
+
+#36 [plugin 4/8] COPY pqz-core/nethermind/Directory.Build.props pqz-core/nethermind/Directory.Build.targets ./
+#36 CACHED
+
+#37 [plugin 3/8] COPY --from=base /nethermind ref
+#37 CACHED
+
+#38 [plugin 8/8] RUN dotnet build Nethermind.Pqz/Nethermind.Pqz.csproj -c Release -m:2 -p:PqzSet=n2048-kmax1024 -o /out  && ls -la /out
+#38 CACHED
+
+#39 [node 4/9] COPY pqz-core/nethermind/NOTICE-pqz.txt /nethermind/plugins/
+#39 CACHED
+
+#40 [ffi 1/1] RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-n2048-kmax1024  && mkdir /out && cp target/release/libpqz_ffi.so /out/  && cmp /src/vendor/falcon-rs-0.4.0/LICENSE /src/vendor/falcon-rs-0.3.1/LICENSE  && cp /src/vendor/falcon-rs-0.4.0/LICENSE /out/LICENSE-falcon-rs.txt  && sha256sum /out/libpqz_ffi.so
+#40 CACHED
+
+#41 [node 8/9] RUN echo "95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff  /nethermind/plugins/libpqz_ffi.so" | sha256sum -c -
+#41 CACHED
+
+#42 [node 3/9] COPY --from=ffi /out/libpqz_ffi.so /nethermind/plugins/
+#42 CACHED
+
+#43 [node 6/9] COPY pqz-core/pqzl/lazer/LICENSE /nethermind/plugins/LICENSE-lazer.txt
+#43 CACHED
+
+#44 [node 7/9] COPY --from=ffi /out/LICENSE-falcon-rs.txt /nethermind/plugins/
+#44 CACHED
+
+#45 [node 2/9] COPY --from=plugin /out/Nethermind.Pqz.dll /nethermind/plugins/
+#45 CACHED
+
+#46 [node 5/9] COPY pqz-core/NOTICE /nethermind/plugins/NOTICE-pqz-core.txt
+#46 CACHED
+
+#47 [node 9/9] RUN echo "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d" | grep -Eqx '[0-9a-f]{64}' || { echo "SELFTEST build arg missing or not 64 hex digits" >&2; exit 1; }
+#47 CACHED
+
+#48 [calibtool 1/2] COPY pqz-core/nethermind/Calibrate Calibrate
+#48 ...
+
+#31 [fresh 1/2] COPY pqz-core/nethermind/fresh-proofs pqz-core/nethermind/fresh-proofs
+#31 DONE 16.6s
+
+#48 [calibtool 1/2] COPY pqz-core/nethermind/Calibrate Calibrate
+#48 DONE 16.6s
+
+#49 [calibtool 2/2] RUN dotnet build Calibrate/Calibrate.csproj -c Release -m:2 -p:PqzSet=n2048-kmax1024 -o /opt/pqz-calibrate
+#49 1.112   Determining projects to restore...
+#49 1.646   Restored /src/pqz-core/nethermind/Calibrate/Calibrate.csproj (in 125 ms).
+#49 1.649   1 of 2 projects are up-to-date for restore.
+#49 2.138   Nethermind.Pqz -> /opt/pqz-calibrate/Nethermind.Pqz.dll
+#49 ...
+
+#50 [fresh 2/2] RUN cd pqz-core/nethermind/fresh-proofs  && cargo build --release --locked -j 2 --no-default-features --features set-n2048-kmax1024  && mkdir /out && ./target/release/pqz-fresh-proofs 20 > /out/fresh.jsonl
+#50 0.442     Updating crates.io index
+#50 4.878  Downloading crates ...
+#50 5.380   Downloaded aead v0.6.1
+#50 5.420   Downloaded block-buffer v0.12.1
+#50 5.442   Downloaded cpufeatures v0.2.17
+#50 5.489   Downloaded inout v0.2.6
+#50 5.572   Downloaded autocfg v1.5.1
+#50 5.574   Downloaded sponge-cursor v0.1.0
+#50 6.443   Downloaded subtle v2.6.1
+#50 6.676   Downloaded zeroize_derive v1.5.0
+#50 6.753   Downloaded cfg-if v1.0.5
+#50 6.810   Downloaded crypto-common v0.2.2
+#50 6.851   Downloaded cpufeatures v0.3.1
+#50 6.897   Downloaded universal-hash v0.6.1
+#50 6.918   Downloaded rustc_version v0.4.1
+#50 6.959   Downloaded curve25519-dalek-derive v0.1.1
+#50 6.961   Downloaded ghash v0.6.0
+#50 6.962   Downloaded cpubits v0.1.1
+#50 7.085   Downloaded kem v0.3.0
+#50 7.125   Downloaded cipher v0.5.2
+#50 7.154   Downloaded keccak v0.2.2
+#50 7.157   Downloaded zeroize v1.9.1
+#50 7.170   Downloaded rand_core v0.10.1
+#50 7.214   Downloaded ctr v0.10.1
+#50 7.218   Downloaded digest v0.11.3
+#50 7.221   Downloaded cmov v0.5.4
+#50 7.331   Downloaded ml-kem v0.3.4
+#50 7.335   Downloaded polyval v0.7.3
+#50 7.347   Downloaded module-lattice v0.2.4
+#50 7.349   Downloaded getrandom v0.2.17
+#50 7.353   Downloaded hybrid-array v0.4.15
+#50 7.356   Downloaded unicode-ident v1.0.27
+#50 7.383   Downloaded sha2 v0.11.1
+#50 7.387   Downloaded ctutils v0.4.8
+#50 7.391   Downloaded quote v1.0.47
+#50 7.425   Downloaded semver v1.0.28
+#50 7.558   Downloaded hmac v0.13.0
+#50 7.561   Downloaded num-traits v0.2.19
+#50 7.565   Downloaded proc-macro2 v1.0.107
+#50 7.746   Downloaded const-oid v0.10.3
+#50 7.869   Downloaded aes v0.9.4
+#50 7.875   Downloaded typenum v1.20.1
+#50 8.028   Downloaded aes-gcm v0.11.1
+#50 8.191   Downloaded hkdf v0.13.0
+#50 8.254   Downloaded libm v0.2.16
+#50 8.269   Downloaded sha3 v0.12.0
+#50 8.525   Downloaded curve25519-dalek v4.1.3
+#50 8.534   Downloaded syn v2.0.119
+#50 8.677   Downloaded shake v0.1.0
+#50 8.851   Downloaded libc v0.2.190
+#50 9.682    Compiling proc-macro2 v1.0.107
+#50 9.682    Compiling quote v1.0.47
+#50 11.13    Compiling unicode-ident v1.0.27
+#50 11.21    Compiling cmov v0.5.4
+#50 12.73    Compiling ctutils v0.4.8
+#50 13.17    Compiling typenum v1.20.1
+#50 ...
+
+#49 [calibtool 2/2] RUN dotnet build Calibrate/Calibrate.csproj -c Release -m:2 -p:PqzSet=n2048-kmax1024 -o /opt/pqz-calibrate
+#49 13.57   Calibrate -> /opt/pqz-calibrate/Calibrate.dll
+#49 13.60 
+#49 13.60 Build succeeded.
+#49 13.61     0 Warning(s)
+#49 13.61     0 Error(s)
+#49 13.61 
+#49 13.61 Time Elapsed 00:00:12.95
+#49 DONE 13.9s
+
+#50 [fresh 2/2] RUN cd pqz-core/nethermind/fresh-proofs  && cargo build --release --locked -j 2 --no-default-features --features set-n2048-kmax1024  && mkdir /out && ./target/release/pqz-fresh-proofs 20 > /out/fresh.jsonl
+#50 13.68    Compiling syn v2.0.119
+#50 14.09    Compiling rand_core v0.10.1
+#50 14.21    Compiling const-oid v0.10.3
+#50 14.50    Compiling cfg-if v1.0.5
+#50 14.53    Compiling cpufeatures v0.3.1
+#50 14.57    Compiling keccak v0.2.2
+#50 14.62    Compiling sponge-cursor v0.1.0
+#50 14.71    Compiling cpubits v0.1.1
+#50 14.75    Compiling autocfg v1.5.1
+#50 17.01    Compiling num-traits v0.2.19
+#50 17.07    Compiling semver v1.0.28
+#50 ...
+
+#51 [calib 1/7] COPY --from=calibtool /opt/pqz-calibrate /opt/pqz-calibrate
+#51 DONE 3.2s
+
+#50 [fresh 2/2] RUN cd pqz-core/nethermind/fresh-proofs  && cargo build --release --locked -j 2 --no-default-features --features set-n2048-kmax1024  && mkdir /out && ./target/release/pqz-fresh-proofs 20 > /out/fresh.jsonl
+#50 17.57    Compiling libm v0.2.16
+#50 17.70    Compiling rustc_version v0.4.1
+#50 17.93    Compiling libc v0.2.190
+#50 18.43    Compiling zeroize_derive v1.5.0
+#50 18.79    Compiling zeroize v1.9.1
+#50 18.91    Compiling hybrid-array v0.4.15
+#50 18.92    Compiling curve25519-dalek v4.1.3
+#50 19.60    Compiling crypto-common v0.2.2
+#50 20.84    Compiling block-buffer v0.12.1
+#50 20.94    Compiling inout v0.2.6
+#50 21.00    Compiling digest v0.11.3
+#50 21.05    Compiling cipher v0.5.2
+#50 21.19    Compiling shake v0.1.0
+#50 21.27    Compiling universal-hash v0.6.1
+#50 21.32    Compiling aes v0.9.4
+#50 21.35    Compiling polyval v0.7.3
+#50 21.54    Compiling sha3 v0.12.0
+#50 21.98    Compiling pqzl v0.1.0 (/src/pqz-core/pqzl/rust)
+#50 22.05    Compiling ghash v0.6.0
+#50 22.07    Compiling ctr v0.10.1
+#50 22.12    Compiling hmac v0.13.0
+#50 22.23    Compiling aead v0.6.1
+#50 22.26    Compiling kem v0.3.0
+#50 22.32    Compiling falcon-rs v0.3.1 (/src/vendor/falcon-rs-0.3.1)
+#50 22.34    Compiling module-lattice v0.2.4
+#50 22.59    Compiling curve25519-dalek-derive v0.1.1
+#50 24.21    Compiling pqz-stmt v0.1.0 (/src/pqz-core/stmt)
+#50 25.57    Compiling cpufeatures v0.2.17
+#50 25.61    Compiling subtle v2.6.1
+#50 25.69    Compiling pqz-ffi v0.1.0 (/src/pqz-core/ffi)
+#50 28.00    Compiling pqzh-ligero v0.1.0 (/src/pqz-core/pqzh/ligero)
+#50 29.47    Compiling getrandom v0.2.17
+#50 29.62    Compiling falcon-rs v0.4.0 (/src/vendor/falcon-rs-0.4.0)
+#50 35.54    Compiling ml-kem v0.3.4
+#50 37.11    Compiling aes-gcm v0.11.1
+#50 37.23    Compiling hkdf v0.13.0
+#50 41.56    Compiling sha2 v0.11.1
+#50 48.34    Compiling pqz-fresh-proofs v0.1.0 (/src/pqz-core/nethermind/fresh-proofs)
+#50 48.59     Finished `release` profile [optimized] target(s) in 48.18s
+#50 65.35 pqzl Transfer: 20 fresh proofs
+#50 86.49 pqzl Transfer0: 20 fresh proofs
+#50 102.5 pqzl Burn: 20 fresh proofs
+#50 119.9 pqzl Refresh: 20 fresh proofs
+#50 126.4 pqzl Register: 20 fresh proofs
+#50 136.3 pqzl DiscloseSender: 20 fresh proofs
+#50 144.8 pqzl DiscloseReceiver: 20 fresh proofs
+#50 158.8 pqzl DiscloseAuditor: 20 fresh proofs
+#50 190.9 pqzl TransferMulti1: 20 fresh proofs
+#50 223.1 pqzl TransferMulti2: 20 fresh proofs
+#50 261.7 pqzl TransferMulti4: 20 fresh proofs
+#50 327.5 pqzl TransferMulti8: 20 fresh proofs
+#50 352.4 pqzl TransferMulti1_0: 20 fresh proofs
+#50 374.7 pqzl TransferMulti2_0: 20 fresh proofs
+#50 401.1 pqzl TransferMulti4_0: 20 fresh proofs
+#50 434.6 pqzl TransferMulti8_0: 20 fresh proofs
+#50 450.5 pqzh Transfer: 20 fresh proofs
+#50 464.9 pqzh Transfer0: 20 fresh proofs
+#50 479.3 pqzh Burn: 20 fresh proofs
+#50 492.5 pqzh Refresh: 20 fresh proofs
+#50 501.8 pqzh Register: 20 fresh proofs
+#50 511.5 pqzh DiscloseSender: 20 fresh proofs
+#50 521.4 pqzh DiscloseReceiver: 20 fresh proofs
+#50 530.6 pqzh DiscloseAuditor: 20 fresh proofs
+#50 545.3 pqzh TransferMulti1: 20 fresh proofs
+#50 559.3 pqzh TransferMulti2: 20 fresh proofs
+#50 581.5 pqzh TransferMulti4: 20 fresh proofs
+#50 595.1 pqzh TransferMulti1_0: 20 fresh proofs
+#50 610.8 pqzh TransferMulti2_0: 20 fresh proofs
+#50 624.7 pqzh TransferMulti4_0: 20 fresh proofs
+#50 DONE 624.8s
+
+#52 [calib 2/7] COPY --from=fresh /out/fresh.jsonl /opt/pqz-calibrate/data/
+#52 DONE 0.4s
+
+#53 [calib 3/7] COPY pqz-core/nethermind/bin/calib-n2048-kmax1024/corpus.jsonl pqz-core/nethermind/bin/calib-n2048-kmax1024/corpus-pool.jsonl      pqz-core/nethermind/pool-ceilings.json /opt/pqz-calibrate/data/
+#53 DONE 44.4s
+
+#54 [calib 4/7] COPY smartcontracts/vectors/pqz-pool/n2048-kmax1024/merkle-op.json /opt/pqz-calibrate/data/
+#54 DONE 0.7s
+
+#55 [calib 5/7] COPY smartcontracts/vectors/fndsa/verify.json pqz-core/nethermind/mldsa-rows.json /opt/pqz-calibrate/data/
+#55 DONE 0.1s
+
+#56 [calib 6/7] COPY smartcontracts/vectors/ua/pq_external.json /opt/pqz-calibrate/data/ua/
+#56 DONE 0.1s
+
+#57 [calib 7/7] RUN cp /nethermind/plugins/libpqz_ffi.so /opt/pqz-calibrate/
+#57 DONE 0.4s
+
+#58 exporting to image
+#58 exporting layers
+#58 exporting layers 0.8s done
+#58 writing image sha256:8bc5b4153e1e3faed8c41bfae1f3e6b905e2efd440c454768f8b236e616b40c8 0.0s done
+#58 naming to docker.io/scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024-calib done
+#58 DONE 0.8s
+[rc=0]
+
+## checks
+$ docker image inspect scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024 --format id {{.Id}} created {{.Created}} size {{.Size}}
+id sha256:ec5d8d946902f2cbe82e00d9e3f2ee092ddd3c81c2f206da72f9dc172e645f0b created 2026-12-09T10:13:58.089434143+07:00 size 466419506
+[rc=0]
+
+$ docker image inspect scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024 --format {{range $k, $v := .Config.Labels}}{{if or (eq (slice $k 0 5) "scaas") (eq $k "org.opencontainers.image.title")}}{{$k}}={{$v}}{{"
+"}}{{end}}{{end}}
+org.opencontainers.image.title=scaas/nethermind-pqz
+scaas.pqz.commit=2fd71c2507f7bdb0dc3650c23b0d95fe3313da7e+ffi@3149b56d2ac5335a14a1e2d3804fc4da67c6dda0
+scaas.pqz.ffi.sha256=95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff
+scaas.pqz.selftest=37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d
+
+[rc=0]
+
+RepoDigests (empty = never pushed): []
+$ ls -la bin/image-check
+total 17540
+drwxrwxr-x  2 ha ha     4096 Dec  9 10:25 .
+drwxrwxr-x 24 ha ha     4096 Dec  9 10:25 ..
+-rwxr-xr-x  1 ha ha 12321424 Dec  9 10:13 libpqz_ffi.so
+-rw-r--r--  1 ha ha     1134 Dec  9 10:13 LICENSE-falcon-rs.txt
+-rw-rw-r--  1 ha ha     1052 Dec  2 00:34 LICENSE-lazer.txt
+-rw-r--r--  1 ha ha    47104 Oct 16 23:15 Nethermind.Api.dll
+-rw-r--r--  1 ha ha    18944 Oct 16 23:15 Nethermind.CensorshipDetector.Plugin.dll
+-rw-r--r--  1 ha ha   575488 Oct 16 23:15 Nethermind.Consensus.AuRa.dll
+-rw-r--r--  1 ha ha   108544 Oct 16 23:15 Nethermind.EthStats.dll
+-rw-r--r--  1 ha ha    76288 Oct 16 23:15 Nethermind.ExternalSigner.Plugin.dll
+-rw-r--r--  1 ha ha   120320 Oct 16 23:15 Nethermind.Flashbots.dll
+-rw-r--r--  1 ha ha    55808 Oct 16 23:15 Nethermind.HealthChecks.dll
+-rw-r--r--  1 ha ha   230912 Oct 16 23:15 Nethermind.Init.dll
+-rw-r--r--  1 ha ha    83456 Oct 16 23:15 Nethermind.Init.Snapshot.dll
+-rw-r--r--  1 ha ha    31232 Oct 16 23:15 Nethermind.JsonRpc.TraceStore.dll
+-rw-r--r--  1 ha ha    25600 Oct 16 23:15 Nethermind.Merge.AuRa.dll
+-rw-r--r--  1 ha ha  1263104 Oct 16 23:15 Nethermind.Merge.Plugin.dll
+-rw-r--r--  1 ha ha   120320 Oct 16 23:15 Nethermind.OpcodeTracing.Plugin.dll
+-rw-r--r--  1 ha ha  1257472 Oct 16 23:15 Nethermind.Optimism.dll
+-rw-r--r--  1 ha ha   718336 Dec  9 10:13 Nethermind.Pqz.dll
+-rw-r--r--  1 ha ha   168448 Oct 16 23:15 Nethermind.Shutter.dll
+-rw-r--r--  1 ha ha    20480 Oct 16 23:13 Nethermind.StateDiff.Core.dll
+-rw-r--r--  1 ha ha    36352 Oct 16 23:15 Nethermind.StateDiffsWriter.dll
+-rw-r--r--  1 ha ha   613376 Oct 16 23:15 Nethermind.Taiko.dll
+-rw-rw-r--  1 ha ha     5410 Dec  2 00:34 NOTICE-pqz-core.txt
+-rw-rw-r--  1 ha ha     1829 Dec  2 00:34 NOTICE-pqz.txt
+[rc=0]
+
+ffi sha256 in the image = label: 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff
+selftest label = n2048-kmax1024's ExpectedHash: 37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d
+test-hook names in the image's library (must be 0): 0 / strings 0
+GMP / MPFR / HEXL (glic/absence.sh's pattern /gmp|mpfr|hexl/i): symbols 0, dynamic 0, strings 1
+$ readelf -d bin/image-check/libpqz_ffi.so | grep NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [ld-linux-x86-64.so.2]
+$ nm -D --defined-only bin/image-check/libpqz_ffi.so | grep ' T '
+00000000000cd170 T pqz_fndsa_verify
+00000000000cd1a8 T pqz_max_input
+00000000000cd1b0 T pqz_pool_rows
+00000000000cd240 T pqz_precompile
+00000000000cd290 T pqz_precompile_bytes
+image check scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt, library = pin 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff
+image check scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024-calib: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt, library = pin 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff
+$ python3 -I chain/patch-chainspec.py Nethermind.Pqz.Test/chainspecs/genesis-scaas-testnet.json chain/engine-pqz-provisional-n2048.json 0 bin/image-start/genesis.json --testnet-reset
+bin/image-start/genesis.json: engine.Pqz added (first timestamp 0 = 0x0, 1 schedule(s), 26 rows); diff: 202 added lines, 3 removed; params changed: eip4895TransitionTimestamp None -> 1, maxCodeSize 0x10000 -> 0x20000, maxCodeSizeTransition 6432 -> 0, maximumExtraDataSize None -> 0xffff; genesis header changed: gasLimit 0x1000000 -> 0xbebc200; alloc added: none
+[rc=0]
+
+PQZ-START sha256=95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff selftest=37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d max_input=524288 pool_rows=46 pool_at_head=off id_check_head=0 (genesis, empty database) openssl=0x30500050 mldsa_kat=605390e5a369ee568b19ead1733af824c7c1d286d7d24b86283238fc44a99334 fndsa_kat=a03849fee03113c8a677a75324ca6b4a4239afb053788ff97509b1bc0587cac2 set=n2048-kmax1024 addresses=PQZ:0x000000000000000000000000000000005caa0f01,MLDSA44:0x000000000000000000000000000000005caa0012,MLDSA65:0x000000000000000000000000000000005caa0013,MLDSA87:0x000000000000000000000000000000005caa0014,FNDSA512:0x000000000000000000000000000000005caa0015,FNDSA1024:0x000000000000000000000000000000005caa0016 mldsa87_at_head=on (135000 gas) fndsa_at_head=512:off,1024:off schedules=[{ts 0, rows 26 [op1/3cf01f83/66560=5227000, op1/3cf01f83/83072=5492000, op1/ef784a3a/66560=6790000, op1/ef784a3a/83072=7032000, op2/3cf01f83/50048=4859000, op2/ef784a3a/50048=4840000, op3/3cf01f83/16480=4319000, op3/ef784a3a/16480=3504000, op4/3cf01f83/33184=4268000, op4/ef784a3a/33184=3381000, op5/3cf01f83/33184=3745000, op5/ef784a3a/33184=3337000, op7/3cf01f83/66560/M1=5608000, op7/3cf01f83/83072/M1a=5023000, op7/3cf01f83/83072/M2=5740000, op7/3cf01f83/99712/M2a=5201000, op7/3cf01f83/116096/M4=6360000, op7/3cf01f83/149376/M4a=6416000, op7/ef784a3a/66560/M1=5139000, op7/ef784a3a/83072/M1a=4712000, op7/ef784a3a/83072/M2=4975000, op7/ef784a3a/99712/M2a=4823000, op7/ef784a3a/116096/M4=5164000, op7/ef784a3a/149376/M4a=5357000, op7/ef784a3a/198528/M8=6941000, op7/ef784a3a/248704/M8a=8030000], selftest 3337000, mldsa44 59000, mldsa65 100000, mldsa87 135000}]
+image check scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024: PQZ-START carries FnDsaKat's digest a03849fee03113c8a677a75324ca6b4a4239afb053788ff97509b1bc0587cac2
+$ docker run --rm scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024 --version
+Version:     2.2.0+1d2aff00
+Commit:      1d2aff00ccee8df1ffabc142ee8ea61b3760754e
+Source date: 2026-10-16 04:28:21Z
+Runtime:     .NET 10.0.13
+Platform:    Linux x64
+[rc=0]
+
+build-image: ok

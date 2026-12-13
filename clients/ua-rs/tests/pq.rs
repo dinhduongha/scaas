@@ -60,7 +60,7 @@ fn pq_kat_verifies() {
             mutations += 1;
         }
     }
-    assert_eq!(mutations, 45); // + mldsa87's 9 (CTR-UA-39), fndsa1024's 6 (CTR-UA-40)
+    assert_eq!(mutations, 45); // + mldsa87's 9 (CTR-UA-0039), fndsa1024's 6 (CTR-UA-0040)
     println!("6 kinds, {mutations} mutations refused");
 }
 
@@ -199,7 +199,7 @@ fn pq_other_kinds_refused() {
     );
 }
 
-/// CTR-UA-39: `mldsa87` (0x0134) in the table (2,592 B, group `mldsa87`), a PQZ holder (Q2) and PQ weight in an `msig` (Q3); the
+/// CTR-UA-0039: `mldsa87` (0x0134) in the table (2,592 B, group `mldsa87`), a PQZ holder (Q2) and PQ weight in an `msig` (Q3); the
 /// verifier takes the pq_kat.json row (the KAT test above) and no other kind's.
 #[test]
 fn mldsa87_kind_holder_and_weight() {
@@ -224,7 +224,7 @@ fn mldsa87_kind_holder_and_weight() {
     assert_eq!(scaas_ua::msig_pqz_eligible(&d), Ok(false));
 }
 
-/// CTR-UA-40: `fndsa1024` (0x0135) in the table (1,793 B, group `fndsa1024`, header `0x0A` and every `h_i < q`), a PQZ holder (Q2)
+/// CTR-UA-0040: `fndsa1024` (0x0135) in the table (1,793 B, group `fndsa1024`, header `0x0A` and every `h_i < q`), a PQZ holder (Q2)
 /// and PQ weight in an `msig` (Q3); it verifies its pq_kat.json row over `ua_msg` itself and refuses a Falcon-512 signature length.
 #[test]
 fn fndsa1024_kind_holder_and_weight() {

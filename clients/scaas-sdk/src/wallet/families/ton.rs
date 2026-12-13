@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! TON's balances (spec §8.7, TON row; docs/networks/ton.md): through the profile's TON Center endpoints (`rpc`). The set's
+//! TON's balances (spec §8.7, TON row; docs/networks/ton.md): through the chain profile's TON Center endpoints (`rpc`). The set's
 //! height is the answering endpoint's last masterchain seqno (`masterchainInfo`; a masterchain block is final), and every read
 //! is pinned to it (`scaas-rpc` `Ton::account_at` / `Ton::run_get_at`, each answer naming that block: pinned in the request, no
 //! retry): the holder's account balance (nanoton); per listed token (a jetton master) the master's `get_wallet_address(owner)`
 //! (the view gives the address: no cell hash here, rule 6), that wallet's account state and, when it is active, its
 //! `get_wallet_data`, whose balance is read only beside the holder as owner and the token as master. A wallet not initialized
-//! at that block holds 0 (the master derives exactly one wallet per owner). Endpoint 0 is this network by the profile constant;
+//! at that block holds 0 (the master derives exactly one wallet per owner). Endpoint 0 is this network by the chain profile constant;
 //! its masterchain block, root hash included, is each later endpoint's identity reference (scaas-rpc T24.6, owner 2026-11-18).
 //! The holder and the tokens are raw `wc:hex` (workchain 0 or -1); TON has no UA ledger, so a `0x` id is `Argument`.
 //! UNAUDITED.
@@ -163,7 +163,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
     let ton = c.ton.as_ref().ok_or(SdkError::Internal)?.as_ref();
     let who = raw_address(id).ok_or(SdkError::Argument)?;
     let tokens = c
-        .profile
+        .chain_profile
         .tokens
         .iter()
         .map(|t| raw_address(&t.address).ok_or(SdkError::Argument))
@@ -183,7 +183,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

@@ -1,0 +1,10 @@
+### CTR-GOV-0005 — A wrapped kind refuses a SCaaS leg with FORCE or MODERATE
+- old: governance:D5 · status: current · owner: yes · date: 2026-11-02 · normative: decisions/CTR-GOV-0005.md#CTR-GOV-0005 · superseded-by: —
+
+**Rule.** `_addLeg` of every wrapped kind refuses a leg that is a SCaaS token (`factory.isToken`) whose `features()` carries bit 6 `FORCE` or bit 21 `MODERATE`; features only lose bits, so a check at init holds. The wizard refuses a `MODERATE` token as a tender, vesting or offer deposit asset. Outside legs cannot be checked: a wrapped unit's value is as good as each leg's issuer, and the disclosure says so.
+**Status.** BUILT on branch `governance` with its Change (plan T8 `233b874b`): `_addLeg` of every wrapped kind reads `isRegisteredToken` and refuses a leg with bit 6 or 21 (`UnderlyingInvalid`); test `GovLeg.t.sol`. The wizard rule binds a later wizard.
+**Why.** A leg's issuer who can move the wrapper's balance empties a wrapper that shows no power of its own. Under wrapped PQZ or Zether that is value gone behind intact ciphertexts, with no record and no proof.
+**Cost if wrong.** A few bytes in `WrappedLib`, one read per leg at init; a legitimate regulated leg cannot be wrapped.
+**Change (owner 2026-11-02).** The check reads `isRegisteredToken`, not `isToken`. An unregistered leg is an outside leg, disclosed as one. Attack B-15.
+**Source.** `research/governance/permission-model.md` §3 A4, §6; `research/governance/permission-model-attack.md` A4, A5.
+Change (2026-11-11, controller call under the owner's leave of 2026-11-10, quoted in [CTR-GOV-0024](CTR-GOV-0024.md)'s Source; group 3s, after Fable's review; status: BUILT (ua-mtx-3s)): the reason "features only lose bits, so a check at init holds" no longer holds for every bit (8, 9 and 28 may be added later); it still holds for 6 `FORCE` and 21 `MODERATE`, which are never enabled after creation, so the check at `_addLeg` stands. A leg's 5, 7, 8, 9 and 28 are disclosed from its live `features()` and `lockedFeatures()`.

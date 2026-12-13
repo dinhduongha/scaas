@@ -6,10 +6,14 @@
 import '../../frb_generated.dart';
 import 'account/msig.dart';
 import 'account/smart.dart';
+
 import 'dart:convert';
+
 import 'error.dart';
 import 'op.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'wallet.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ZetherSigner`
@@ -18,9 +22,9 @@ import 'wallet.dart';
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Confidential>>
 abstract class Confidential implements RustOpaqueInterface {
-  /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the profile's final block under R1 to R7, then
+  /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
   /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
-  /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
+  /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
   /// the pool's codes.
   Future<PqzBalance> pqzBalance({required PqzBalanceRequest r});
 
@@ -34,14 +38,14 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Prepares `UAPqzRollOver` (`value`: the `n` entries rolled over).
   Future<ArcPrepared> preparePqzRollOver({required PqzAccountOp r});
 
-  /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ProfileMismatch`, `Argument` (not a PQZ token).
+  /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
   Future<ArcPrepared> preparePqzShield({required PqzShield r});
 
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
   /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
-  /// `ProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
-  /// `ReceiverUnregistered`, `VerdictRefused` (an `OFFCHAIN` token), `Argument` (a word set the facade refuses, a balance
-  /// below the amount and fee), the pool's codes.
+  /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
+  /// `ReceiverUnregistered`, `Argument` (a word set the facade refuses, a balance below the amount and fee), the pool's codes.
+  /// An `OFFCHAIN` token's verdict is `submit`'s (`VerdictRefused` there).
   Future<ArcPrepared> preparePqzTransfer({required PqzTransfer r});
 
   /// Prepares `UAPqzTransferSingleCompact`: as [`Self::prepare_pqz_transfer`], commit-reveal (`HASH`) on every token.
@@ -97,12 +101,12 @@ abstract class Confidential implements RustOpaqueInterface {
     required OwnerRelay relay,
   });
 
-  /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ProfileMismatch`, `Argument` (not a Zether token).
+  /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ChainProfileMismatch`, `Argument` (not a Zether token).
   Future<ArcPrepared> prepareZetherShield({required ZetherShield r});
 
   /// Prepares `UAZetherTransferSingle` (spec §9.1): the words of the holder and the recipient's registered `Y` read at the
   /// final block (§9.4), the proof by the facade, the typed message by its `namedCall`. `WalletLocked`, `ChainUnknown`,
-  /// `ProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
+  /// `ChainProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
   Future<ArcPrepared> prepareZetherTransfer({required ZetherTransfer r});
 
   /// Prepares `UAZetherTransferCompact` (spec §9.1): as [`Self::prepare_zether_transfer_multi`], commit-reveal always.
@@ -129,14 +133,14 @@ abstract class Confidential implements RustOpaqueInterface {
   Future<ArcPrepared> prepareZetherWrapShield({required ZetherWrapShield r});
 
   /// The checked verdict of a verifier-mode PQZ operation (spec §9.3): the `PqzSignedVerdict` to attach, `{pqzVerdict,
-  /// sig}`. `VerdictRefused` when the token names no verifier, the profile lists none, every verifier refused or was
+  /// sig}`. `VerdictRefused` when the token names no verifier, the chain profile lists none, every verifier refused or was
   /// unreachable, or the answer does not check (another signer, another statement, proof, epoch or token, past its
   /// `validUntil`); nothing is attached then.
   Future<Object?> requestVerdict({required PqzVerdictRequest r});
 
-  /// The holder's Zether balance on `token` (spec §9.4): the words read at the profile's final block under requirements 1 to
+  /// The holder's Zether balance on `token` (spec §9.4): the words read at the chain profile's final block under requirements 1 to
   /// 7, then decrypted by the facade. A word set that does not check or decrypt is refused here (`Argument`) and nothing is
-  /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, the pool's codes.
+  /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, the pool's codes.
   Future<ZetherBalance> zetherBalance({required ZetherBalanceRequest req});
 
   /// The Zether key of `seed` / `account` (spec §9.1): its UA and `Y`. `WalletLocked`.
@@ -444,7 +448,7 @@ class PqzTransfer {
 }
 
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 /// `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 class PqzTransferMulti {
   final KeyRef signer;
@@ -660,6 +664,12 @@ class PqzWrapShield {
           toUa == other.toUa &&
           envelope == other.envelope;
 }
+
+/// The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+/// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+/// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+/// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+enum ZetherAuditorChoice { include, omit }
 
 /// A decrypted balance, for the holder only.
 class ZetherBalance {
@@ -1005,6 +1015,9 @@ class ZetherTransfer {
   final int? tableBits;
   final int? boundBits;
 
+  /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+  final ZetherAuditorChoice? auditor;
+
   const ZetherTransfer({
     required this.seed,
     required this.account,
@@ -1017,6 +1030,7 @@ class ZetherTransfer {
     required this.envelope,
     this.tableBits,
     this.boundBits,
+    this.auditor,
   });
 
   @override
@@ -1031,7 +1045,8 @@ class ZetherTransfer {
       validUntilBlock.hashCode ^
       envelope.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      auditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1048,11 +1063,12 @@ class ZetherTransfer {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          auditor == other.auditor;
 }
 
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-/// the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+/// the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -1071,6 +1087,9 @@ class ZetherTransferMulti {
   final int? tableBits;
   final int? boundBits;
 
+  /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+  final ZetherAuditorChoice? auditor;
+
   const ZetherTransferMulti({
     required this.seed,
     required this.account,
@@ -1085,6 +1104,7 @@ class ZetherTransferMulti {
     required this.envelope,
     this.tableBits,
     this.boundBits,
+    this.auditor,
   });
 
   @override
@@ -1101,7 +1121,8 @@ class ZetherTransferMulti {
       validUntilBlock.hashCode ^
       envelope.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      auditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1120,7 +1141,8 @@ class ZetherTransferMulti {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          auditor == other.auditor;
 }
 
 /// `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).

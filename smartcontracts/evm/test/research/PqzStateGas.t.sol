@@ -12,7 +12,7 @@ import {SSTORE2} from "../../src/common/SSTORE2.sol";
 /// @title Plan Task 5h (design) measurement prototype, **not production code**: the proposed PQZ state layout of
 ///        docs/superpowers/specs/2026-10-20-pqz-state-redesign.md, reduced to its storage and arithmetic hot paths.
 /// @notice One SSTORE2 "op blob" per debit operation holds `u_0 … u_{G−1} ‖ v_0 … v_{M−1} ‖ v_f ‖ [v_a …]` (the shared
-///         `u` of CTR-PQZ-04 stored once); a pending credit is ONE slot `blob(160) | g(8) | G(8) | j(8) | block(64)`;
+///         `u` of CTR-PQZ-0004 stored once); a pending credit is ONE slot `blob(160) | g(8) | G(8) | j(8) | block(64)`;
 ///         `acc` is either a reference to the last debit's blob (`u_0`, `v_f`) or materialised in `CTW` slots, written
 ///         by rollovers. No proof, no statement, no registry: those costs are unchanged by the layout.
 contract PqzStateProto {

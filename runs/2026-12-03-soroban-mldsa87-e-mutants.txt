@@ -1,0 +1,3 @@
+# e mutants at commit b8530034a (name | outcome | test)
+pq_eligible: 0x0135 not PQ weight (review A-3) | killed | ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- pq_eligible_range_is_evm_range
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

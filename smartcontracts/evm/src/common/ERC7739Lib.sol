@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 
-/// @title ERC-7739 nested typed data for the ERC-1271 answer of a wallet (CTR-ACC-02, B P3-2, owner 2026-11-12).
+/// @title ERC-7739 nested typed data for the ERC-1271 answer of a wallet (CTR-ACC-0002, B P3-2, owner 2026-11-12).
 /// @notice The layout and both workflows of EIP-7739 (draft, `TypedDataSign` and `PersonalSign`), as OpenZeppelin
 ///         Contracts v5.4.0 `draft-ERC7739Utils.sol` / `draft-ERC7739.sol` encode them, with the EIP's recommended
 ///         `contentsName` checks:

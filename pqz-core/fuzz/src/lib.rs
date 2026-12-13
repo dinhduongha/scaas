@@ -1,7 +1,7 @@
 //! The oracles of the libFuzzer targets (P6e plan Task 10, D12, D15), called from `targets/<target>.c`.
 //!
 //! Every target runs on the precompile's production configuration: the Rust PQZL core (`pqz-ffi`'s default backend
-//! since CTR-PQZ-09, 2026-10-18) with every form's keys and tables built by a warm-up pass, as in a long-running node.
+//! since CTR-PQZ-0009, 2026-10-18) with every form's keys and tables built by a warm-up pass, as in a long-running node.
 //! Mode `pqzl-diff` (feature, `PQZ_FUZZ_MODE=pqzl-diff build.sh`; pqzl-rust plan Task 11) also links the C core (ASan +
 //! UBSan, on the verify-only arena `pqzl::c::ARENA_SMALL`, 512 MiB) and compares the two cores on every input.
 //! On every input each target asserts (a failed assertion aborts: a libFuzzer crash):
@@ -9,8 +9,21 @@
 //! - the C ABI never returns status 3 (input-caused panic) or 4 (node fault); status 1 (revert) only above
 //!   `MAX_INPUT`;
 //! - the same input twice gives the same status and output;
-//! - the verdict: `…01` exactly for the unmodified honest inputs, the self-test hash for `06 00000000`, `…00` for
-//!   everything else (a modified input that verifies is a wrong accept or a malleable encoding);
+//! - the verdict: `…01` exactly for the unmodified honest inputs (the pool's stored positives among them), the
+//!   self-test hash for `06 00000000`, the pool self-test digest for `0f 00000000` (and for no other input; pqz-pool
+//!   L1 Task 25; op 15 since the owner's numbering of 2026-12-08, op 13 before), `…00` for everything else (a
+//!   modified input that verifies is a wrong accept or a malleable encoding);
+//! - op 13 (`OP_POOL_MERKLE_HASH`, the Merkle hash plan's Task 7, PQP-0111): the expected answer is computed here from
+//!   the reference compression (`pqzh_ligero::pool::hash::compress`, never the op's optimised one) and the tree rules,
+//!   feature `pool` (build.sh sets it at a set with PQZH; without it every op 13 input is a refusal). Target
+//!   `pool_merkle` (the counted entry, a 2,048-byte buffer): `PQZ_FFI_OK` with the 64-, 128- or 2,048-byte result, or
+//!   the 32-byte zero word for a refusal, the rest of the buffer untouched; above `MAX_INPUT` the revert. Target
+//!   `precompile` (32 bytes): a valid op 13 input is `PQZ_FFI_CAPACITY` with nothing written (the sentinel stays), a
+//!   refusal the zero word;
+//! - target `fndsa` (fndsa-precompile spec FP-8, the Merkle hash plan's Task 7c): the Falcon export
+//!   `pqz_fndsa_verify` twice on one frame (the first input byte's low bit selects the degree): a verdict 0 or 1 both
+//!   times, the same one (the fault status or any other value is a finding), and a verdict 1 only on a frame that
+//!   passes the length and header checks; the summary counts per kind the verdicts 1 and the refusals after those checks;
 //! - mode `pqzl-diff`: every input that decodes as PQZL gets the C core's specialised verdict = the precompile's (the
 //!   Rust core's); every `pqz_test_mutate` (mutate mode 1, codec 4) gives the same bytes from both cores (decoded,
 //!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 341 MiB (the
@@ -47,6 +60,12 @@ static HONEST: OnceLock<Vec<Honest>> = OnceLock::new();
 /// target `offchain`: the honest split inputs (PQZL_SPLIT_ID, proof_pqzl_split.json; `$PQZ_FUZZ_SPLIT` from seeds.py)
 static SPLIT: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
 static SELFTEST: OnceLock<Word> = OnceLock::new();
+/// the pool's honest inputs (every stored positive of smartcontracts/vectors/pqz-pool/<set>/stmts.json;
+/// `$PQZ_FUZZ_POOL` from seeds.py; empty at a set without a pool), kept apart from `HONEST` (whose indices the mutate and
+/// codec targets use)
+static POOL_HONEST: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
+/// op 15's answer (PQP-0051): `pqz_ffi::selftest::pool_digest()`, the zero word at a set without a pool
+static POOL_DIGEST: OnceLock<Word> = OnceLock::new();
 static TARGET: OnceLock<String> = OnceLock::new();
 #[cfg(feature = "pqzl-diff")]
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -65,6 +84,15 @@ static PQZL_INPUTS: AtomicU64 = AtomicU64::new(0);
 /// differentials on op 7
 static MULTI: AtomicU64 = AtomicU64::new(0);
 static MULTI_DIFFS: AtomicU64 = AtomicU64::new(0);
+/// op 13 (module doc): valid results by kind (`APPEND` 128 bytes, `APPEND` 64 bytes, `PATH`), refusals, and the
+/// generic target's capacity answers
+static MERKLE_OK: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+static MERKLE_REFUSED: AtomicU64 = AtomicU64::new(0);
+static MERKLE_CAPACITY: AtomicU64 = AtomicU64::new(0);
+/// target `fndsa` (fndsa-precompile spec FP-8; the Merkle hash plan's Task 7c): per kind (`fndsa512`, `fndsa1024`) the
+/// verdict-1 answers and the refusals after the length and header checks (inputs that passed both and answered 0)
+static FNDSA_ONE: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+static FNDSA_LATE: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 
 fn die(msg: &str) -> ! {
     eprintln!(
@@ -76,6 +104,41 @@ fn die(msg: &str) -> ! {
 
 fn honest() -> &'static [Honest] {
     HONEST.get().unwrap_or_else(|| die("not initialised"))
+}
+
+/// whether `inp` is an unmodified honest input: one of `HONEST` or of `POOL_HONEST`
+fn is_honest(inp: &[u8]) -> bool {
+    honest().iter().any(|h| h.input == inp)
+        || POOL_HONEST
+            .get()
+            .is_some_and(|p| p.iter().any(|x| x == inp))
+}
+
+/// the precompile's expected answer on `inp` (module doc): op 6's hash for exactly `06 00000000`, op 15's digest for
+/// exactly `0f 00000000`, `…01` for an honest input, `…00` otherwise
+fn expect(inp: &[u8]) -> Word {
+    if inp == [6, 0, 0, 0, 0] {
+        *SELFTEST.get().unwrap()
+    } else if inp == [15, 0, 0, 0, 0] {
+        *POOL_DIGEST.get().unwrap()
+    } else if is_honest(inp) {
+        VALID
+    } else {
+        INVALID
+    }
+}
+
+/// the `be32(len) ‖ input` records of a seeds.py file
+fn records(path: &str) -> Vec<Vec<u8>> {
+    let mut b =
+        &std::fs::read(path).unwrap_or_else(|e| die(&format!("{path}: {e} (run seeds.py)")))[..];
+    let mut v = Vec::new();
+    while b.len() >= 4 {
+        let n = u32::from_be_bytes(b[..4].try_into().unwrap()) as usize;
+        v.push(b[4..4 + n].to_vec());
+        b = &b[4 + n..];
+    }
+    v
 }
 
 fn record(input: Vec<u8>) -> Honest {
@@ -162,18 +225,28 @@ fn check(inp: &[u8], a: (i32, Word), b: (i32, Word)) -> bool {
         ));
     }
     let over = inp.len() > MAX_INPUT;
+    // op 13 in a 32-byte buffer (targets/precompile.c prefills 0xEE): a valid input's result does not fit
+    if !over && inp.first() == Some(&13) {
+        if let Some(r) = merkle_ref(inp) {
+            if a != (PQZ_FFI_CAPACITY, [0xEE; 32]) {
+                die(&format!(
+                    "op 13: a {}-byte result in 32 bytes answered status {} with {} (capacity, nothing written, expected)",
+                    r.len(),
+                    a.0,
+                    hex(&a.1)
+                ));
+            }
+            MERKLE_CAPACITY.fetch_add(1, Relaxed);
+            return false;
+        }
+        MERKLE_REFUSED.fetch_add(1, Relaxed);
+    }
     match a.0 {
         PQZ_FFI_REVERT if over && a.1 == INVALID => return false,
         PQZ_FFI_OK if !over => {}
         rc => die(&format!("status {rc} (input {} B)", inp.len())),
     }
-    let expect = if inp == [6, 0, 0, 0, 0] {
-        *SELFTEST.get().unwrap()
-    } else if honest().iter().any(|h| h.input == inp) {
-        VALID
-    } else {
-        INVALID
-    };
+    let expect = expect(inp);
     if a.1 != expect {
         die(&format!(
             "verdict {} for an input that should give {} ({} B)",
@@ -242,7 +315,9 @@ extern "C" fn summary() {
     let diff = ", PQZL core: Rust";
     eprintln!(
         "pqz-fuzz summary ({}): {} inputs checked, {} decoded ({} op 7), {} valid (= unmodified honest; mutate skips those), \
-         {} differential SV = generic ({} op 7), {} PQZL proof re-encodings equal{diff}",
+         {} differential SV = generic ({} op 7), {} PQZL proof re-encodings equal; op 13: {} APPEND (128 B), {} APPEND \
+         (64 B), {} PATH results, {} refusals, {} capacity answers; fndsa: fndsa512 {} verdict 1, {} refused after the \
+         header checks, fndsa1024 {} verdict 1, {} refused after the header checks{diff}",
         TARGET.get().map_or("?", |s| s.as_str()),
         INPUTS.load(Relaxed),
         DECODED.load(Relaxed),
@@ -251,6 +326,15 @@ extern "C" fn summary() {
         DIFFS.load(Relaxed),
         MULTI_DIFFS.load(Relaxed),
         CANON.load(Relaxed),
+        MERKLE_OK[0].load(Relaxed),
+        MERKLE_OK[1].load(Relaxed),
+        MERKLE_OK[2].load(Relaxed),
+        MERKLE_REFUSED.load(Relaxed),
+        MERKLE_CAPACITY.load(Relaxed),
+        FNDSA_ONE[0].load(Relaxed),
+        FNDSA_LATE[0].load(Relaxed),
+        FNDSA_ONE[1].load(Relaxed),
+        FNDSA_LATE[1].load(Relaxed),
     );
 }
 
@@ -302,6 +386,27 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
         die("self-test status");
     }
     SELFTEST.set(st.1).ok();
+    // the pool (pqz-pool L1 Task 25): op 15's digest from the library's own computation, its honest inputs valid
+    let pd = pqz_ffi::selftest::pool_digest().unwrap_or_else(|_| die("pool self-test: node fault"));
+    if call(&[15, 0, 0, 0, 0]) != (PQZ_FFI_OK, pd) {
+        die("op 15 does not answer the pool self-test digest");
+    }
+    POOL_DIGEST.set(pd).ok();
+    let path = std::env::var("PQZ_FUZZ_POOL").unwrap_or_else(|_| "pool_honest.bin".into());
+    let pool = records(&path);
+    if pool.is_empty() == pqz_ffi::stmt::pool::HAS_POOL {
+        die(&format!(
+            "{path}: {} pool inputs at a set with{} a pool",
+            pool.len(),
+            if pool.is_empty() { "" } else { "out" }
+        ));
+    }
+    for x in &pool {
+        if call(x) != (PQZ_FFI_OK, VALID) || pqz_offchain::verify_offchain(x) != Ok(true) {
+            die("honest pool input not valid");
+        }
+    }
+    POOL_HONEST.set(pool).ok();
     for h in honest() {
         if call(&h.input) != (PQZ_FFI_OK, VALID) {
             die(&format!(
@@ -328,10 +433,13 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
     #[cfg(not(feature = "pqzl-diff"))]
     let mode = "PQZL core: Rust";
     eprintln!(
-        "pqz-fuzz init ({target}): {} honest inputs valid, {} split inputs, self-test {}, {mode}",
+        "pqz-fuzz init ({target}): {} honest inputs valid, {} pool inputs valid, {} split inputs, self-test {}, pool \
+         self-test {}, {mode}",
         honest().len(),
+        POOL_HONEST.get().map_or(0, |p| p.len()),
         SPLIT.get().map_or(0, |s| s.len()),
-        hex(&st.1)
+        hex(&st.1),
+        hex(&pd)
     );
     atexit(summary);
 }
@@ -355,10 +463,29 @@ pub unsafe extern "C" fn pqz_fuzz_check(
         std::slice::from_raw_parts(data, len)
     };
     let w = |p: *const u8| -> Word { std::slice::from_raw_parts(p, 32).try_into().unwrap() };
+    observe(inp, (rc1, w(out1)), (rc2, w(out2)));
     check(inp, (rc1, w(out1)), (rc2, w(out2)));
 }
 
-/// `offchain` target (three-key spec K3-4; `targets/offchain.c`): pqz-offchain's `verify_offchain` twice on the raw
+/// the runner's replay (run.sh's `pool_op15_seed_digest`, pqz-pool Merkle hash plan Task 0): with `PQZ_FUZZ_OBSERVE`
+/// naming a file, each call appends what the callback saw, `<input hex> <rc1> <rc2> <out1 hex> <out2 hex>`; unset (a
+/// campaign), nothing
+fn observe(inp: &[u8], a: (i32, Word), b: (i32, Word)) {
+    static PATH: OnceLock<Option<std::ffi::OsString>> = OnceLock::new();
+    let Some(path) = PATH.get_or_init(|| std::env::var_os("PQZ_FUZZ_OBSERVE")) else {
+        return;
+    };
+    use std::io::Write;
+    let line = format!("{} {} {} {} {}\n", hex(inp), a.0, b.0, hex(&a.1), hex(&b.1));
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .and_then(|mut f| f.write_all(line.as_bytes()))
+        .unwrap_or_else(|e| die(&format!("PQZ_FUZZ_OBSERVE: {e}")));
+}
+
+/// `offchain` target (three-key spec K3-0004; `targets/offchain.c`): pqz-offchain's `verify_offchain` twice on the raw
 /// input. Oracle: no panic (the hook aborts), no node fault, the same result twice, `true` exactly for an unmodified
 /// honest input (the precompile's honest set) or an honest split input.
 ///
@@ -381,7 +508,7 @@ pub unsafe extern "C" fn pqz_fuzz_offchain(data: *const u8, len: usize) {
     }
     let v = a.unwrap_or_else(|_| die("offchain: node fault"));
     let split = SPLIT.get().is_some_and(|s| s.iter().any(|x| x == inp));
-    let expect = split || honest().iter().any(|h| h.input == inp);
+    let expect = split || is_honest(inp);
     if v != expect {
         die(&format!(
             "offchain verdict {v} for an input that should give {expect} ({} B)",
@@ -506,8 +633,8 @@ fn pqzl_honest(i: usize) -> &'static Honest {
 /// 0 % 5 = codec, the honest input `(byte 0 / 5) << 4 | byte 1 & 15` (mod their number; codec 4: mod the PQZL ones),
 /// an op override (byte 1 bit 4: op = bits 5..7, 0..7), then the edit script over the codec's bytes:
 /// 0 `pqz_stmt::parse(op, stmt)` ⇒ `encode` = the bytes, the form's op and length; 1 `decode_input(input)` ⇒
-/// `input(op, stmt, proof)` = the bytes and `parse` agrees; 2 `parse_bundle(bundle)` ⇒ `encode` = the bytes; 3
-/// `parse_opening(abi.encode(bundle, proof))` ⇒ `opening` = the bytes; 4 the PQZL proof decoder (`pqz_decproof`, via
+/// `input(op, stmt, proof)` = the bytes and `parse` agrees; 2 `legacy_parse_bundle(bundle)` ⇒ `encode` = the bytes; 3
+/// `legacy_parse_opening(abi.encode(bundle, proof))` ⇒ `opening` = the bytes; 4 the PQZL proof decoder (`pqz_decproof`, via
 /// `pqz_test_mutate` with no change) ⇒ the re-encoded proof (`encproof`) = the bytes. Each decoder twice: equal results.
 ///
 /// # Safety
@@ -529,7 +656,7 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
         let Ok(stmt::Stmt::Debit(t)) = stmt::parse(tr.op, &tr.stmt) else {
             die("honest transfer")
         };
-        let b = stmt::Bundle {
+        let b = stmt::LegacyBundle {
             salt: [0xA5; 16],
             u: t.u,
             v_t: t.v_t.unwrap(),
@@ -542,7 +669,7 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
         0 => h.stmt.clone(),
         1 => h.input.clone(),
         2 => bundle(),
-        3 => stmt::opening(&bundle(), &h.proof),
+        3 => stmt::legacy_opening(&bundle(), &h.proof),
         _ => hl.proof.clone(),
     };
     let all = 0..b.len();
@@ -586,9 +713,9 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
             .is_ok()
         }
         2 => {
-            let (r, r2) = (stmt::parse_bundle(&b), stmt::parse_bundle(&b));
+            let (r, r2) = (stmt::legacy_parse_bundle(&b), stmt::legacy_parse_bundle(&b));
             if r != r2 {
-                die("parse_bundle not deterministic");
+                die("legacy_parse_bundle not deterministic");
             }
             r.map(|x| {
                 if x.encode().as_deref() != Ok(&b[..]) {
@@ -598,12 +725,15 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
             .is_ok()
         }
         3 => {
-            let (r, r2) = (stmt::parse_opening(&b), stmt::parse_opening(&b));
+            let (r, r2) = (
+                stmt::legacy_parse_opening(&b),
+                stmt::legacy_parse_opening(&b),
+            );
             if r != r2 {
-                die("parse_opening not deterministic");
+                die("legacy_parse_opening not deterministic");
             }
             r.map(|(x, p)| {
-                if stmt::opening(x, p) != b {
+                if stmt::legacy_opening(x, p) != b {
                     die("opening round trip");
                 }
             })
@@ -632,4 +762,267 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
         MULTI.fetch_add((if codec == 4 { hl.op } else { h.op } == 7) as u64, Relaxed);
     }
     arena_check();
+}
+
+/// op 13's expected answer (module doc; PQP-0054): `Some(result)` or `None`, a refusal. From the reference compression
+/// and the tree rules alone: header `13 ‖ hashMatrix ‖ mode ‖ 25 zero bytes ‖ be4(index)`, digests of 8 `be8` words each
+/// `< q`; `APPEND` (mode 0): the leaf, then the node of each set bit of `index` ascending, `z_i` at each zero bit; the
+/// root, then the running node before the step at the lowest zero bit (none at `2^32 − 1`); `PATH` (mode 1): the leaf
+/// and 32 siblings, the 32 running nodes
+#[cfg(feature = "pool")]
+fn merkle_ref(inp: &[u8]) -> Option<Vec<u8>> {
+    use pqzh_ligero::fq::{Fq, Q};
+    use pqzh_ligero::pool::hash::{compress, zeros, PoolMatrix, D8, DEPTH};
+    static Z: OnceLock<[[D8; DEPTH + 1]; 2]> = OnceLock::new();
+    if inp.len() < 32 || inp[0] != 13 || inp[3..28].iter().any(|&b| b != 0) {
+        return None;
+    }
+    let (mi, m) = match inp[1] {
+        0 => (0, PoolMatrix::Mds),
+        1 => (1, PoolMatrix::P2),
+        _ => return None,
+    };
+    let idx = u32::from_be_bytes(inp[28..32].try_into().unwrap());
+    let nodes = match inp[2] {
+        0 => idx.count_ones() as usize,
+        1 => DEPTH,
+        _ => return None,
+    };
+    if inp.len() != 32 + 64 * (1 + nodes) {
+        return None;
+    }
+    let mut d = Vec::with_capacity(1 + nodes);
+    for c in inp[32..].chunks(64) {
+        let mut x = [Fq(0); 8];
+        for (i, w) in c.chunks(8).enumerate() {
+            let v = u64::from_be_bytes(w.try_into().unwrap());
+            if v >= Q {
+                return None;
+            }
+            x[i] = Fq(v);
+        }
+        d.push(x);
+    }
+    let z = &Z.get_or_init(|| [zeros(PoolMatrix::Mds), zeros(PoolMatrix::P2)])[mi];
+    let enc = |x: &D8| -> Vec<u8> { x.iter().flat_map(|w| w.0.to_be_bytes()).collect() };
+    let mut cur = d[0];
+    if inp[2] == 0 {
+        let low = (!idx).trailing_zeros() as usize;
+        let (mut used, mut node) = (1, None);
+        for (i, zi) in z.iter().enumerate().take(DEPTH) {
+            if i == low {
+                node = Some(cur);
+            }
+            cur = if (idx >> i) & 1 == 1 {
+                used += 1;
+                compress(m, &d[used - 1], &cur)
+            } else {
+                compress(m, &cur, zi)
+            };
+        }
+        Some([enc(&cur), node.map_or(Vec::new(), |n| enc(&n))].concat())
+    } else {
+        let mut out = Vec::with_capacity(64 * DEPTH);
+        for (i, s) in d[1..].iter().enumerate() {
+            cur = if (idx >> i) & 1 == 1 {
+                compress(m, s, &cur)
+            } else {
+                compress(m, &cur, s)
+            };
+            out.extend(enc(&cur));
+        }
+        Some(out)
+    }
+}
+
+/// At a set without PQZH (feature `pool` off): every op 13 input is refused (controller call 6)
+#[cfg(not(feature = "pool"))]
+fn merkle_ref(_inp: &[u8]) -> Option<Vec<u8>> {
+    None
+}
+
+/// `pool_merkle` target (`targets/pool_merkle.c`): the counted entry twice on `13 ‖ data`, each into a `cap`-byte buffer
+/// prefilled with 0xA5. Oracle (module doc): both calls the same status, count and bytes; above `MAX_INPUT` the revert
+/// (the zero word, count 32); else `PQZ_FFI_OK` with [`merkle_ref`]'s result, or the zero word, count 32, for a refusal;
+/// the buffer past the count untouched.
+///
+/// # Safety
+/// `data` points to `len` bytes, `out1` / `out2` to `cap` bytes each.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn pqz_fuzz_merkle(
+    data: *const u8,
+    len: usize,
+    rc1: i32,
+    out1: *const u8,
+    n1: usize,
+    rc2: i32,
+    out2: *const u8,
+    n2: usize,
+    cap: usize,
+) {
+    INPUTS.fetch_add(1, Relaxed);
+    let inp = std::slice::from_raw_parts(data, len);
+    let (o1, o2) = (
+        std::slice::from_raw_parts(out1, cap),
+        std::slice::from_raw_parts(out2, cap),
+    );
+    if (rc1, n1) != (rc2, n2) || n1 > cap || o1 != o2 {
+        die(&format!(
+            "op 13 not deterministic: status {rc1} / {rc2}, count {n1} / {n2} ({} B)",
+            len
+        ));
+    }
+    if o1[n1..].iter().any(|&b| b != 0xA5) {
+        die(&format!("op 13: bytes written past the count {n1}"));
+    }
+    let got = &o1[..n1];
+    if len > MAX_INPUT {
+        if (rc1, got) != (PQZ_FFI_REVERT, &INVALID[..]) {
+            die(&format!("op 13 above MAX_INPUT: status {rc1}, count {n1}"));
+        }
+        return;
+    }
+    let want = merkle_ref(inp);
+    let w = want.as_deref().unwrap_or(&INVALID[..]);
+    if rc1 != PQZ_FFI_OK || got != w {
+        die(&format!(
+            "op 13: status {rc1}, {n1} bytes {}..., expected status 0, {} bytes {}... ({} B input)",
+            hex(&got[..got.len().min(16)]),
+            w.len(),
+            hex(&w[..w.len().min(16)]),
+            len
+        ));
+    }
+    match want.as_ref().map(|r| r.len()) {
+        Some(128) => MERKLE_OK[0].fetch_add(1, Relaxed),
+        Some(64) => MERKLE_OK[1].fetch_add(1, Relaxed),
+        Some(_) => MERKLE_OK[2].fetch_add(1, Relaxed),
+        None => MERKLE_REFUSED.fetch_add(1, Relaxed),
+    };
+    VALIDS.fetch_add(want.is_some() as u64, Relaxed);
+}
+
+/// `fndsa` target (`targets/fndsa.c`): the Falcon export twice on one frame at degree `2^logn`. Oracle (FP-8): both
+/// calls a verdict (0 or 1; the fault status or any other value is a finding), the same one; a verdict 1 only on a frame
+/// of at least `PK + SIG` bytes with both headers right (the export's own checks, with the lengths written here, not
+/// read from the export's table).
+///
+/// # Safety
+/// `frame` points to `len` bytes (or is null with `len == 0`).
+#[no_mangle]
+pub unsafe extern "C" fn pqz_fuzz_fndsa(
+    frame: *const u8,
+    len: usize,
+    logn: u32,
+    rc1: i32,
+    rc2: i32,
+) {
+    INPUTS.fetch_add(1, Relaxed);
+    if rc1 != rc2 {
+        die(&format!(
+            "fndsa not deterministic: status {rc1} / {rc2} (logn {logn}, {len} B)"
+        ));
+    }
+    if rc1 != 0 && rc1 != 1 {
+        die(&format!(
+            "fndsa: status {rc1}, not a verdict (logn {logn}, {len} B)"
+        ));
+    }
+    let f = if len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(frame, len)
+    };
+    let (k, pk, sig) = match logn {
+        9 => (0, 897, 666),
+        10 => (1, 1793, 1280),
+        _ => die(&format!("fndsa: the target passed degree {logn}")),
+    };
+    let checked = f.len() >= pk + sig && u32::from(f[0]) == logn && u32::from(f[pk]) == 0x30 + logn;
+    match (rc1, checked) {
+        (1, false) => die(&format!("fndsa: verdict 1 on a frame its length and header checks refuse (logn {logn}, {len} B)")),
+        (1, true) => FNDSA_ONE[k].fetch_add(1, Relaxed),
+        (_, true) => FNDSA_LATE[k].fetch_add(1, Relaxed),
+        _ => 0,
+    };
+}
+
+/// pqz-pool L1 Task 25: the oracle's expectation on op 15 (the pool self-test; op 13 until the owner's numbering of
+/// 2026-12-08) is the digest for exactly `0f 00000000` and nothing wider, and `…00` for the old probe `0d 00000000`; a
+/// wrong digest there is still a finding (`check` dies when the answer differs from `expect`)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn op15_expectation_exact() {
+        HONEST.set(Vec::new()).ok();
+        SELFTEST.set([6; 32]).ok();
+        let d = [0xd1; 32];
+        POOL_DIGEST.set(d).ok();
+        assert_eq!(expect(&[15, 0, 0, 0, 0]), d);
+        let mut wrong = d;
+        wrong[31] ^= 1;
+        assert_ne!(
+            expect(&[15, 0, 0, 0, 0]),
+            wrong,
+            "a wrong digest is flagged"
+        );
+        assert_ne!(
+            expect(&[15, 0, 0, 0, 0]),
+            INVALID,
+            "…00 for the exact input is flagged"
+        );
+        for x in [
+            &[15, 0, 0, 0, 0, 0][..],
+            &[15, 0, 0, 0, 1],
+            &[15, 0, 0, 0],
+            &[6, 0, 0, 0, 0, 15],
+            &[13, 0, 0, 0, 0],
+        ] {
+            assert_eq!(expect(x), INVALID, "{x:?}");
+        }
+        assert_eq!(expect(&[6, 0, 0, 0, 0]), [6; 32]);
+    }
+
+    /// the Merkle hash plan's Task 7: the oracle's reference answer is every row of the set's merkle-op.json (a 32-byte
+    /// row a refusal, `None`); feature `pool`, a set with PQZH (`PQZ_SET` names it, n2304-kmax4096 by default)
+    #[cfg(feature = "pool")]
+    #[test]
+    fn merkle_ref_reproduces_the_rows() {
+        let set = std::env::var("PQZ_SET").unwrap_or_else(|_| "n2304-kmax4096".into());
+        let p = format!(
+            "{}/../../smartcontracts/vectors/pqz-pool/{set}/merkle-op.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
+        let unhex = |h: &str| -> Vec<u8> {
+            (2..h.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+                .collect()
+        };
+        let field = |line: &str, k: &str| -> Option<String> {
+            let at = line.find(&format!("\"{k}\":\""))? + k.len() + 4;
+            Some(line[at..at + line[at..].find('"')?].to_string())
+        };
+        let (mut rows, mut valid) = (0, 0);
+        for line in text.lines().filter(|l| l.contains("\"input\":\"0x0d")) {
+            let (Some(i), Some(o)) = (field(line, "input"), field(line, "output")) else {
+                continue;
+            };
+            let (i, o) = (unhex(&i), unhex(&o));
+            let want = if o.len() == 32 { None } else { Some(o) };
+            valid += want.is_some() as usize;
+            assert_eq!(
+                merkle_ref(&i),
+                want,
+                "{}",
+                field(line, "name").unwrap_or_default()
+            );
+            rows += 1;
+        }
+        assert!(rows > 2000 && valid > 2000, "{rows} rows, {valid} valid");
+    }
 }

@@ -12,8 +12,8 @@ interface IERC20MetaTx is IERC20, IMetaTx {
     error PayToZero();
     error TransferToSelf();
     error FeeRecipientIsPayee();
-    error SpenderNotContract(address spender); // allowance rule (CTR-TOK-01)
-    error CallerNotContract(address caller); // allowance rule (CTR-TOK-01)
+    error SpenderNotContract(address spender); // allowance rule (CTR-TOK-0001)
+    error CallerNotContract(address caller); // allowance rule (CTR-TOK-0001)
     // Raised only inside `MtxPipelineLib` (metatx split R4), declared here so every kind's ABI decodes them.
     error ModeFeeInvalid(uint32 mode); // MetaTxLib.feeModeOf
     error SigCheckGasStarved(uint256 cap, uint256 gasLeft); // SigCheck: ERC-1271 cap not forwarded
@@ -28,7 +28,7 @@ interface IERC20MetaTx is IERC20, IMetaTx {
     function mtxBatchTransfer(MetaTxLib.UAMetaTransfer[] calldata ts, IUARegistry.UASig[] calldata auths)
         external
         returns (bool);
-    /// @notice The relay-fee payment (CTR-MTX-27, TS-D19; pay-meta-tax spec §4): `from` signed `UARelayFee{…, batch,
+    /// @notice The relay-fee payment (CTR-MTX-0027, TS-D19; pay-meta-tax spec §4): `from` signed `UARelayFee{…, batch,
     ///         nonce, validUntil, relayer}` under `metatx`, `relayer` read as `msg.sender`. Pays `value` to `payee` on the
     ///         payer's lane `(from, batch)` at `nonce`, fee `NONE`, `ref` = `RelayFeeRouter.relayRef`.
     function mtxRelayFee(

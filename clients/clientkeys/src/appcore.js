@@ -26,13 +26,13 @@ export class AppCoreError extends Error {
 }
 
 /** A handle's usage, fixed when it is made (review r2 R2); its byte enters only `sealKey`'s AAD. `File` (4): a file key of
- *  CLI-UAL-65 (src/arweave.js), wrapped into a message or a vault item like any other. */
+ *  CLI-UAL-0065 (src/arweave.js), wrapped into a message or a vault item like any other. */
 export const USAGE = Object.freeze({ Derive: 1, Data: 2, KeyWrap: 3, File: 4 });
 /** The key-wrap constant: `sealKey`'s AAD starts with it, and `seal` refuses an `aad` that does. */
 export const KEYWRAP = utf8ToBytes("scaas/ua/v1/keywrap");
 /** The label of an app's per-account storage root. */
 export const APP_ROOT = utf8ToBytes("scaas/app/v1/root");
-/** The KEM scheme byte of a UA KEM key (CTR-UA-32: `kemPk = 0x01 ‖ ek ‖ pkX`). */
+/** The KEM scheme byte of a UA KEM key (CTR-UA-0032: `kemPk = 0x01 ‖ ek ‖ pkX`). */
 export const SCHEME = 1;
 
 /** HKDF-SHA-256 over the concatenated keys: `len` 32 gives a key, 44 a key and a 12-byte nonce (`okm[32:44]`). */

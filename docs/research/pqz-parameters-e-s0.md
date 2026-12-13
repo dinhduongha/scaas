@@ -6,7 +6,7 @@ Written 2026-10-13 for P6b of the P6 roadmap (`docs/superpowers/plans/2026-10-12
 `53da598` under `RC.ADPS16` (classical and quantum) on the encryption MLWE instances, on the proof's MSIS/MLWE
 instances and on Kyber-512; DDGR20 perfect hints on the shared `(r, e1)`; the soundness of every Fiat–Shamir round.
 Gate: every instance ≥ Kyber-512 under both models, every round ≥ 128 bits. Nothing here changes a rule; the
-parameters are those of `docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-03, CTR-PQZ-04, §5). The recorded run is
+parameters are those of `docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-0003, CTR-PQZ-0004, §5). The recorded run is
 `pqz-core/pqzl/params/estimator.txt` (script `e_s0.py`, rerun with `run.sh`, see that directory's README).
 
 **[unverified]** marks a constant taken from a paper as recalled, not re-read for this note: the spike had no network
@@ -16,20 +16,20 @@ access beyond the Sage image and the lattice-estimator clone, so LNP22 / LaZer /
 ## 1. Result
 
 **Gate met.** Every instance costs more than Kyber-512 under both models, and every Fiat–Shamir round is at least
-128-bit sound. Nothing needs an owner ruling (no CTR-PQZ-03/04 split-randomness fallback).
+128-bit sound. Nothing needs an owner ruling (no CTR-PQZ-0003/0004 split-randomness fallback).
 
 | Instance | Classical (best attack) | Quantum (best attack) | uSVP β |
 |---|---|---|---|
 | Kyber-512 (reference) | 115.5 (dual hybrid); uSVP 118.6 | 106.3 (dual hybrid); uSVP 107.6 | 406 |
 | PQZ key `pk = A·s + e` (n = 2048, q = 2^42 − 215, CBD(1)/CBD(20)) | 136.1 (dual hybrid); uSVP 139.0 | 124.3 (dual hybrid); uSVP 126.1 | 476 |
 | PQZ encryption `(u, v_t, v_f, v_a)` (m = 2048 + 48) | 136.1 (dual hybrid) | 124.3 (dual hybrid) | 476 |
-| PQZ encryption, 32 hints as n − 32 (CTR-PQZ-04's approximation) | 133.5 (dual hybrid) | 121.6 (dual hybrid) | 466 |
+| PQZ encryption, 32 hints as n − 32 (CTR-PQZ-0004's approximation) | 133.5 (dual hybrid) | 121.6 (dual hybrid) | 466 |
 | DDGR20 worst direction: 32 maximal-norm mixed hints | 135.5 (uSVP) | 123.0 (uSVP) | 464 |
 | Proof ABDLOP MLWE (hiding), rank 33 × 33 rows, CBD(1) | 132.7 (dual hybrid) | 121.1 (dual hybrid) | 464 |
 | Proof ABDLOP MSIS (binding), n = 24, ℓ2 bound 2^36.82 | 132.6 (lattice) | 120.3 (lattice) | 454 |
 
 Log2 of the estimator's `rop`. The two proof rows are a sizing, not a check of fixed parameters: the spec leaves the
-ABDLOP ranks to LaZer's codegen, so §4 derives the smallest ranks that reach β ≥ 450 (CTR-PQZ-03's block-size target)
+ABDLOP ranks to LaZer's codegen, so §4 derives the smallest ranks that reach β ≥ 450 (CTR-PQZ-0003's block-size target)
 and P6d must use at least those.
 
 | Fiat–Shamir round | Error | Bits |
@@ -45,7 +45,7 @@ conservative choices of §4 (bimodal rejection lowers both).
 
 ```mermaid
 flowchart LR
-  spec["pq-zero-knowledge.md CTR-PQZ-03/04, §5"] --> enc["Encryption MLWE<br/>key, u ‖ v"]
+  spec["pq-zero-knowledge.md CTR-PQZ-0003/0004, §5"] --> enc["Encryption MLWE<br/>key, u ‖ v"]
   spec --> hints["32 perfect hints on (r, e1)"]
   spec --> proof["R_TX witness and norms"]
   enc --> est["lattice-estimator 53da598<br/>LWE.estimate, ADPS16 classical/quantum"]
@@ -157,7 +157,7 @@ estimate and the 96 KB kill line. A bimodal rejection (as LaZer may use) shrinks
 | binary rows: largest reconstructed integer `e_T + 2^24 < 2^25` | ≪ q | yes |
 | row 7 (digit carry): every term `< 2^15` | ≪ q | yes |
 
-Every norm the spec calls exact is exact under these choices: no extraction slack γ > 1 enters CTR-PQZ-03's noise
+Every norm the spec calls exact is exact under these choices: no extraction slack γ > 1 enters CTR-PQZ-0003's noise
 budget, so `K_MAX` and the 4.1× soundness margin stand. The script also rechecks the spec's arithmetic: q prime,
 `q mod 16 = 9`, `Δ = ⌊q/2^16⌋`, `B_FRESH = 11,872`, `K_MAX·B_FRESH < 2^24 < Δ/2`.
 

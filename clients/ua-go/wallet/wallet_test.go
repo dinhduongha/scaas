@@ -195,7 +195,7 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
-	abiVersionHook = func(uint32) uint32 { return 6 }
+	abiVersionHook = func(uint32) uint32 { return ABIVersion - 1 } // an older library
 	loadMu.Lock()
 	loaded = false
 	loadMu.Unlock()
@@ -204,30 +204,30 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	_, merr := FromMnemonic([]byte("abandon"), nil)
 	abiVersionHook = func(v uint32) uint32 { return v }
 	if !errors.Is(err, ErrLibraryMismatch) || !errors.Is(gerr, ErrLibraryMismatch) || !errors.Is(merr, ErrLibraryMismatch) {
-		t.Fatalf("ABI 6 accepted: %v / %v / %v", err, gerr, merr)
+		t.Fatalf("an older ABI accepted: %v / %v / %v", err, gerr, merr)
 	}
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
 	// ua-rs-native (spec §10.2): a good build carries FeatureNativeNetworks; a library without it is refused
 	good := FeatureWallet | FeaturePq | FeaturePqz | FeaturePqzSetN2304Kmax4096 | FeatureNativeNetworks
-	if CheckBuild(7, good) != nil || CheckBuild(7, FeatureWallet|FeaturePq|FeatureNativeNetworks) != nil {
+	if CheckBuild(ABIVersion, good) != nil || CheckBuild(ABIVersion, FeatureWallet|FeaturePq|FeatureNativeNetworks) != nil {
 		t.Fatal("a good build refused")
 	}
 	for label, c := range map[string]struct {
 		abi uint32
 		f   uint64
-	}{"abi 6": {6, good}, "abi 8": {8, good}, "no wallet": {7, good &^ FeatureWallet}, "no pq": {7, good &^ FeaturePq},
-		"an unknown bit": {7, good | 1<<13}, "no native-networks": {7, good &^ FeatureNativeNetworks}, "a vectors build (C1)": {7, good | FeatureVectors}, "two sets": {7, good | FeaturePqzSetN2048Kmax1024},
-		"pqz without a set": {7, FeatureWallet | FeaturePq | FeaturePqz}, "a set without pqz": {7, FeatureWallet | FeaturePq | FeaturePqzSetN2304Kmax4096}} {
+	}{"an older ABI": {ABIVersion - 1, good}, "a newer ABI": {ABIVersion + 1, good}, "no wallet": {ABIVersion, good &^ FeatureWallet}, "no pq": {ABIVersion, good &^ FeaturePq},
+		"an unknown bit": {ABIVersion, good | 1<<13}, "no native-networks": {ABIVersion, good &^ FeatureNativeNetworks}, "a vectors build (C1)": {ABIVersion, good | FeatureVectors}, "two sets": {ABIVersion, good | FeaturePqzSetN2048Kmax1024},
+		"pqz without a set": {ABIVersion, FeatureWallet | FeaturePq | FeaturePqz}, "a set without pqz": {ABIVersion, FeatureWallet | FeaturePq | FeaturePqzSetN2304Kmax4096}} {
 		if !errors.Is(CheckBuild(c.abi, c.f), ErrLibraryMismatch) {
 			t.Error(label)
 		}
 	}
 }
 
-func TestAbiVersionIs7AndFeatures(t *testing.T) {
-	if ABI() != 7 {
+func TestAbiVersionIs8AndFeatures(t *testing.T) {
+	if ABI() != 8 {
 		t.Fatal(ABI())
 	}
 	f := Features()
@@ -1267,7 +1267,7 @@ func TestZether(t *testing.T) {
 	req := tv["request"].(obj)
 	delete(req, "key")
 	delete(req, "includeWitness")
-	// ARCH-POS-13 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
+	// ARCH-POS-0013 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
 	for cmd, r := range map[string]obj{"checkBalance": {"acc": req["acc"], "balance": req["balance"]}, "proveTransfer": req} {
 		if _, err := k.Call(cmd, js(r)); code(err) != "UAArgument" {
 			t.Fatal(cmd, err)
@@ -1336,7 +1336,7 @@ func in(list []string, s string) bool {
 	return false
 }
 
-// T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
+// T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
 // r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
 // tests/facade_zether_state.rs counts the key's uses); every `vectors`-only raw form refused by the release library.
 func TestZetherWordsOnTheForgeRows(t *testing.T) {
@@ -1383,7 +1383,7 @@ func TestZetherWordsOnTheForgeRows(t *testing.T) {
 	}
 }
 
-// T15g (ARCH-POS-13): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
+// T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
 // keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's psid UAPqzSetMismatch,
 // both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every `vectors`-only raw form refused.
 func TestPqzWordsOnTheForgeRows(t *testing.T) {
@@ -1474,8 +1474,8 @@ func TestPqzWordsOnTheForgeRows(t *testing.T) {
 
 // --- the PQZ facade ---
 
-const pqzl2304 = "0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc"
-const pqzl2048 = "0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee"
+const pqzl2304 = "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"
+const pqzl2048 = "0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e"
 
 func TestPqz(t *testing.T) {
 	f := newFix(t)
@@ -1553,7 +1553,7 @@ func TestPqz(t *testing.T) {
 	delete(req, "seed32")
 	var e obj
 	_ = json.Unmarshal([]byte(must(k.Call("enc", js(obj{"pks": []string{hx(pk)}, "values": []int{123456}})))), &e)
-	// ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+	// ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
 	if _, err := k.Call("dec", js(obj{"ct": e["u"].(string) + e["vs"].([]any)[0].(string)[2:]})); code(err) != "UAArgument" {
 		t.Fatal(err)
 	}
@@ -1823,7 +1823,7 @@ func TestNativeDeterministicRowsAndRefusals(t *testing.T) {
 	}
 }
 
-// P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
+// P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
 // control; SealPqKey's vault carries the path's label and opens.
 func TestPqzLeafRows(t *testing.T) {
 	f := newFix(t)

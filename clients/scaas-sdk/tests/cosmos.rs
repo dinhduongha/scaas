@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.cosmos (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Cosmos profile, against
+//! Plan T24.cosmos (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on a Cosmos chain profile, against
 //! a fake REST gateway (`tests/common/fake_http.rs`, local only) answering in the Cosmos SDK gateway's shapes (`node_info`, the
 //! latest block, `bank/v1beta1/balances/{a}/by_denom`, a CW20 smart query), each balance read at the height its
 //! `x-cosmos-block-height` header names. Every refusal beside its control.
@@ -25,7 +25,12 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-const UID: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// The chain's first block hash, 0x11 × 32 (`FamilyParams::Cosmos`'s `genesis`, CometBFT's hex), at height `INITIAL`, and the
+/// word derived from it (`chain_uid`, NET-ALL-0022: `deploybook.py chain-uid-family cosmos 11…11`; the word is over the hash, not
+/// the height). The fake serves that block at `INITIAL` only (REST `blocks/<INITIAL>`, base64), so a probe of another height
+/// leaves the identity unread (review T1-1: the SDK hands the chain profile's `initial_height`, never 1).
+const UID: &str = "0x95ce1d2398f5f7f04592059ef0145abe21db8c8f1250cca57e61064e1d6820b6";
+const GENESIS: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const CHAIN: &str = "scaas-local-1";
 const DENOM: &str = "uscaas";
 /// bech32 `wasm` of 0x07 × 20 and 0x09 × 20 (accounts), of 0x01 × 32 and 0x02 × 32 (contracts); 0x07 × 20 as `osmo`
@@ -37,6 +42,8 @@ const OSMO_ALICE: &str = "osmo1qurswpc8qurswpc8qurswpc8qurswpc8mg52kn";
 /// 0x01 × 32 with a padding bit set, its checksum right (a decoder refuses it)
 const PADDED: &str = "wasm1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyq3dmzs3f";
 const H: u64 = 7_000;
+/// The chain's `initial_height` (not 1: a chain restarted from an exported genesis)
+const INITIAL: u64 = 4_242;
 
 /// One fake gateway's state.
 #[derive(Clone)]
@@ -53,6 +60,8 @@ struct Node {
     raw: Option<Vec<u8>>,
     /// the heights the balance reads named
     heights: Vec<Option<u64>>,
+    /// the first block: its height and its hash (REST `blocks/<height>`, base64)
+    first: (u64, [u8; 32]),
 }
 
 type Fake = Arc<Mutex<Node>>;
@@ -66,6 +75,7 @@ fn node() -> Fake {
         moved: None,
         raw: None,
         heights: vec![],
+        first: (INITIAL, [0x11; 32]),
     };
     n.native.insert(ALICE.into(), json!("2500000"));
     n.cw.insert((USDC.into(), ALICE.into()), json!("5000000"));
@@ -90,6 +100,10 @@ fn answer(n: &mut Node, path: &str, head: &str) -> (u16, Vec<u8>) {
         }
         ["cosmos", "base", "tendermint", "v1beta1", "blocks", "latest"] => {
             ok(json!({"block": {"header": {"height": n.height.to_string()}}}))
+        }
+        ["cosmos", "base", "tendermint", "v1beta1", "blocks", h] if h == n.first.0.to_string() => {
+            let h = base64::engine::general_purpose::STANDARD.encode(n.first.1);
+            ok(json!({"block_id": {"hash": h}}))
         }
         ["cosmos", "bank", "v1beta1", "balances", a, "by_denom"] => {
             n.heights.push(at);
@@ -159,10 +173,12 @@ fn params(rest: &[&str], policy: scaas_rpc::Policy) -> FamilyParams {
         rest_policy: policy,
         denom: DENOM.into(),
         prefix: "wasm".into(),
+        genesis: GENESIS.into(),
+        initial_height: INITIAL,
     }
 }
 
-fn profile(rest: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rest: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "cosmos-testnet".into(),
         family: Family::Cosmos,
@@ -194,7 +210,7 @@ fn profile(rest: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -215,7 +231,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(rest: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(rest, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(rest, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -227,7 +243,7 @@ fn amounts(b: &Balances) -> Vec<&str> {
 }
 
 /// The positive control: the bank's `uscaas` amount and each CW20's `data.balance`, every read carrying the latest block's
-/// height in `x-cosmos-block-height`, which is `block`; the tokens as the profile lists them; an address the chain does not
+/// height in `x-cosmos-block-height`, which is `block`; the tokens as the chain profile lists them; an address the chain does not
 /// know reads "0" everywhere (the bank's and the CW20's own answer).
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_balances_at_one_height() {
@@ -259,7 +275,7 @@ async fn cosmos_balances_at_one_height() {
 
 /// The holder and the token ids in the chain's form: a `0x` UA id (Cosmos has no UA ledger), another prefix, a wrong checksum,
 /// an uppercase address, a padding bit set, a token that is no address of the prefix: `Argument`, nothing read. Params of another family, a
-/// Cosmos profile without params, a denom or a chain id out of form: `Argument`. Control: the right forms read.
+/// Cosmos chain profile without params, a denom or a chain id out of form: `Argument`. Control: the right forms read.
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_holder_and_token_forms() {
     let f = node();
@@ -277,17 +293,17 @@ async fn cosmos_holder_and_token_forms() {
         assert_eq!(code(balances(&[&u], id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().heights.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("1001", "X", 0));
     assert_eq!(
         code(read(p, ALICE).await),
         "Argument",
         "a token not of the form"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family = Family::Near;
     assert_eq!(code(open(p).await), "Argument", "params of another family");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = None;
     assert_eq!(code(read(p, ALICE).await), "Argument", "no params");
     for (chain_id, denom) in [
@@ -296,13 +312,15 @@ async fn cosmos_holder_and_token_forms() {
         (CHAIN, "1scaas"),
         (CHAIN, "u scaas"),
     ] {
-        let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+        let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
         p.family_params = Some(FamilyParams::Cosmos {
             chain_id: chain_id.into(),
             rest: vec![endpoint(&u)],
             rest_policy: scaas_rpc::Policy::Failover,
             denom: denom.into(),
             prefix: "wasm".into(),
+            genesis: GENESIS.into(),
+            initial_height: INITIAL,
         });
         assert_eq!(code(open(p).await), "Argument", "{chain_id:?} {denom:?}");
     }
@@ -396,7 +414,7 @@ async fn cosmos_oversized_answer_is_refused() {
     );
 }
 
-/// ARCH-POS-15 failover with two gateways, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two gateways, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_two_endpoints_one_down() {
     let (a, b) = (node(), node());
@@ -431,8 +449,28 @@ async fn cosmos_endpoint_of_another_chain_id_is_dropped() {
     assert_eq!(r.native.as_deref(), Some("2500000"));
 }
 
+/// T7b (NET-ALL-0022): the params' first block is the identity too: a gateway with the chain id and another block at the initial
+/// height is dropped, nothing read from it. Control: one serving the chain profile's first block behind it answers.
+#[tokio::test(flavor = "multi_thread")]
+async fn cosmos_endpoint_of_another_first_block_is_dropped() {
+    let (other, good) = (node(), node());
+    other.lock().unwrap().first.1 = [0xab; 32];
+    let (uo, ug) = (up(&other).await, up(&good).await);
+    assert_eq!(code(balances(&[&uo], ALICE).await), "EndpointAllFailed");
+    let r = balances(&[&uo, &ug], ALICE).await.unwrap();
+    assert_eq!(r.native.as_deref(), Some("2500000"));
+    assert!(
+        other.lock().unwrap().heights.is_empty(),
+        "nothing read from another chain"
+    );
+}
+
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::StrictMajority), ALICE).await
+    read(
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
+        ALICE,
+    )
+    .await
 }
 
 /// `strict_majority`: the other gateways read the set at endpoint 0's height (their own head further, Alice's balance moved

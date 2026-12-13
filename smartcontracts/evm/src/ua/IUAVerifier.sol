@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title Per-kind UA verifier (accounts.md CTR-UA-17 "Verifiers").
+/// @title Per-kind UA verifier (accounts.md CTR-UA-0017 "Verifiers").
 /// @notice Stateless. The registry has matched `keyData` against the id (or read the stored key from `keyPtr`);
-///         `message` is the 32-byte `ua_msg` (CTR-UA-12). A malformed input returns false, never true.
+///         `message` is the 32-byte `ua_msg` (CTR-UA-0012). A malformed input returns false, never true.
 interface IUAKindVerifier {
     function verify(bytes calldata keyData, bytes32 message, bytes calldata sig) external view returns (bool);
 }
 
-/// @title Per-kind UA verifier with the proof of possession (accounts.md §1.4, CTR-UA-07).
+/// @title Per-kind UA verifier with the proof of possession (accounts.md §1.4, CTR-UA-0007).
 /// @notice `message` is the portable `uaMessage(kind, PURPOSE_POP_V2, registrationDigest(...))` (UA-8). A kind whose PoP needs its own domain (the BLS
 ///         min-sig kinds: `DST_POP` / the POP label) checks it here; the group kinds (MuSig2/FROST, accounts.md §1.6.1, and
 ///         `bls12381-multi`, which is both: its PoP is the members' distinct-message aggregate under `DST_MULTI_POP` over the full
@@ -20,7 +20,7 @@ interface IUAPopVerifier is IUAKindVerifier {
     function verifyPop(bytes calldata keyData, bytes32 message, bytes calldata sig) external view returns (bool);
 }
 
-/// @title The stored form (CTR-UA-07, spec 2026-11-19-bls12381-multi §5.3): `verify` and every signer necessary.
+/// @title The stored form (CTR-UA-0007, spec 2026-11-19-bls12381-multi §5.3): `verify` and every signer necessary.
 /// @notice Only kinds whose signatures have a surplus form implement it (`UAKinds.hasSurplusForm`, today `0x0121`); the registry
 ///         calls it on the stored paths for those kinds, `verify` on the others. Malformed input returns false and never reverts.
 interface IUAMinimalVerifier is IUAPopVerifier {

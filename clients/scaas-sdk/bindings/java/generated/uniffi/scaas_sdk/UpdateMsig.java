@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+ * `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
  * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
  * **stored** structure, sent by `payer`.
  */

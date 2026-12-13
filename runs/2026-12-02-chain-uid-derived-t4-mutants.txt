@@ -1,0 +1,13 @@
+# t4 mutants at commit 0dbc08687 (name | outcome | test)
+same_chain compares the raw block 0 on the pinned branch | killed | ../../scripts/capped cargo test --locked --all-features --test evm_fakes
+same_chain compares the raw block 0 on the kept-word branch | killed | ../../scripts/capped cargo test --locked --all-features --test evm_fakes
+uid derives with chain id 0 | killed | ../../scripts/capped cargo test --locked --all-features --test evm_fakes
+uid returns the raw block 0 when unpinned | killed | ../../scripts/capped cargo test --locked --all-features --test evm_fakes
+same_chain's third source derived on one side only | killed | ../../scripts/capped cargo test --locked --all-features --test evm_fakes
+check_private compares the raw genesis | killed | ../scripts/capped cargo test --locked --lib -- config:: adapters::evm::tests::an_unpinned_profile_is_checked_at_lane_start
+check_private compares keys | killed | ../scripts/capped cargo test --locked --lib -- config:: adapters::evm::tests::an_unpinned_profile_is_checked_at_lane_start
+private_rows reads chainUid | killed | ../scripts/capped cargo test --locked --lib -- config:: adapters::evm::tests::an_unpinned_profile_is_checked_at_lane_start
+check_resolved_pair without the private check | killed | ../scripts/capped cargo test --locked --lib -- config:: adapters::evm::tests::an_unpinned_profile_is_checked_at_lane_start
+check_chain_pairs keyed on the old pair | killed | ../scripts/capped cargo test --locked --lib -- config:: adapters::evm::tests::an_unpinned_profile_is_checked_at_lane_start
+CHAIN_UID_RAW check dropped | killed | ../scripts/capped cargo test --locked --lib -- config:: adapters::evm::tests::an_unpinned_profile_is_checked_at_lane_start
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

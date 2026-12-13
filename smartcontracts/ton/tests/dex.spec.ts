@@ -1,6 +1,6 @@
 import { Address, Dictionary, toNano } from "@ton/core";
 import "@ton/test-utils";
-import { ScaasDex } from "../build/dex/dex_ScaasDex";
+import { ScaasDex } from "./wrappers";
 import { setup, signedPay, Subject } from "./fixture";
 import { OP, randomU256, subject, tradeParamsCell } from "./helpers";
 
@@ -241,7 +241,7 @@ describe("ScaasDex escrow (R35 on TON, R10-7)", () => {
     const { bc, admin, A, dex } = await dexSetup();
     const { internal } = require("@ton/sandbox");
     const { beginCell } = require("@ton/core");
-    const { storeJettonTransfer } = require("../build/dex/dex_ScaasDex");
+    const { storeJettonTransfer } = require("./wrappers");
     const body = beginCell()
       .storeUint(0xffffffff, 32)
       .store(

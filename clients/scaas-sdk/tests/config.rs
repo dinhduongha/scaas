@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T1: error names, `Sdk::open`'s checks (each with a valid profile as its control), credentials out of `Debug`, the
+//! Plan T1: error names, `Sdk::open`'s checks (each with a valid chain profile as its control), credentials out of `Debug`, the
 //! feature bits, `api_version`.
 
 use scaas_rpc::{Class, EndpointAuth, Policy, Secret};
@@ -11,7 +11,6 @@ use scaas_sdk::{
 use std::collections::BTreeSet;
 use std::path::Path;
 
-const UID: &str = "0x6e7f0a3c7c1f4a4e9c2d1b0a99887766554433221100ffeeddccbbaa00112233";
 const MARK: &str = "s3cr3t-marker-7f1e";
 
 fn endpoint(url: &str) -> EndpointConfig {
@@ -23,15 +22,21 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-/// An EVM profile; a NEAR one in a build without `evm`, which refuses every EVM profile (`tests/evm_feature.rs`): these checks
-/// are the family's own in neither.
-fn profile(key: &str) -> ChainProfile {
+/// An EVM chain profile; a NEAR one in a build without `evm`, which refuses every EVM chain profile (`tests/evm_feature.rs`): these checks
+/// are the family's own in neither. One chain per key: the NEAR genesis is `sha256(key)`, and `chain_uid` the word derived from it
+/// (NET-ALL-0022, the non-EVM rule), so two keys never share a word.
+fn chain_profile(key: &str) -> ChainProfile {
     let evm = cfg!(feature = "evm");
+    let id = scaas_ua::sha256(key.as_bytes());
+    let uid = scaas_ua::chain_uid_family("near", &id).unwrap();
     ChainProfile {
         key: key.into(),
         family: if evm { Family::Evm } else { Family::Near },
-        chain_id: evm.then_some(7622),
-        chain_uid: UID.into(),
+        chain_id: evm.then_some(22779),
+        chain_uid: format!(
+            "0x{}",
+            uid.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        ),
         rpc: vec![
             endpoint("http://127.0.0.1:1/"),
             endpoint("http://127.0.0.1:2/"),
@@ -54,13 +59,15 @@ fn profile(key: &str) -> ChainProfile {
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
-        family_params: None,
+        family_params: (!evm).then(|| scaas_sdk::FamilyParams::Near {
+            genesis: bs58::encode(id).into_string(),
+        }),
     }
 }
 
-fn config(profiles: Vec<ChainProfile>) -> SdkConfig {
+fn config(chain_profiles: Vec<ChainProfile>) -> SdkConfig {
     SdkConfig {
-        profiles,
+        chain_profiles,
         store: scaas_sdk::vault::MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -71,8 +78,8 @@ fn config(profiles: Vec<ChainProfile>) -> SdkConfig {
     }
 }
 
-async fn open(profiles: Vec<ChainProfile>) -> Result<(), SdkError> {
-    Sdk::open(config(profiles)).await.map(|_| ())
+async fn open(chain_profiles: Vec<ChainProfile>) -> Result<(), SdkError> {
+    Sdk::open(config(chain_profiles)).await.map(|_| ())
 }
 
 fn code(r: Result<(), SdkError>) -> &'static str {
@@ -151,6 +158,64 @@ fn error_codes_are_names() {
     );
 }
 
+/// user-profiles spec §11 "New codes", appended in order after the last code before them (`Cancelled`), then the two store
+/// codes §7.2 "Errors" maps by name; `Event`'s three profile events carry no field (no id, name or path).
+#[test]
+fn profile_codes_appended() {
+    let new = [
+        "ProfileInUse",
+        "ProfileOpen",
+        "ProfileUnknown",
+        "ProfileNameTaken",
+        "ProfileNameInvalid",
+        "ProfileLimit",
+        "ProfileHiddenLimit",
+        "ProfilePartFull",
+        "ProfileRootUnsafe",
+        "ProfilePassphraseRequired",
+        "ProfilePassphraseWeak",
+        "ProfileFormat",
+        "ProfileVersion",
+        "ProfileKdfTooLarge",
+        "ProfileKdfOutOfMemory",
+        "ProfileSearchTooLarge",
+        "ProfileImportOpen",
+        "ProfileExportTooLarge",
+        "ProfileLocked",
+        "ProfileBusy",
+        "KeyLocked",
+        "ProfileRollback",
+        "ProfileDamaged",
+        // owner 2026-11-28: two or more hidden matches
+        "ProfileHiddenAmbiguous",
+        // review B-3 (plan W7): a credential reference the settings name that cannot be read
+        "CredentialMissing",
+        "CredentialFileReadable",
+    ];
+    let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
+    assert_eq!(&OWN_CODES[at + 1..], &new[..]);
+    for (e, name) in [
+        (
+            scaas_sdk::Event::ProfileIndexMismatch,
+            "ProfileIndexMismatch",
+        ),
+        (scaas_sdk::Event::ProfileRollback, "ProfileRollback"),
+        (scaas_sdk::Event::ProfileDamaged, "ProfileDamaged"),
+        (
+            scaas_sdk::Event::ProfileKeychainStale,
+            "ProfileKeychainStale",
+        ),
+    ] {
+        assert_eq!(serde_json::to_value(&e).unwrap(), serde_json::json!(name));
+    }
+    assert!(
+        serde_json::to_value(scaas_sdk::Event::KeystoreChanged { rev: 1 })
+            .unwrap()
+            .is_object(),
+        "control: a variant with a field is an object"
+    );
+}
+
 #[test]
 fn broadcast_rejected_is_not_an_error() {
     assert!(!OWN_CODES.contains(&"BroadcastRejected"));
@@ -173,13 +238,13 @@ fn gas_table(name: &str, family: &str) -> GasTable {
     }
 }
 
-/// The gas-table rulings (owner 2026-11-19): a profile opts in only to tables the SDK holds (the reference table, a module
+/// The gas-table rulings (owner 2026-11-19): a chain profile opts in only to tables the SDK holds (the reference table, a module
 /// table of the configuration; the reference table only in a build with `wallet`, which quotes), once each; a module table may not take the reference table's name or another table's, and is
 /// EVM (the only family with a table today). Each refusal beside its control.
 #[tokio::test]
 async fn open_checks_gas_tables_and_opt_ins() {
     let with = |opt: &[&str], tables: Vec<GasTable>| {
-        let mut p = profile("a");
+        let mut p = chain_profile("a");
         p.gas_opt_in = opt.iter().map(|s| s.to_string()).collect();
         let mut c = config(vec![p]);
         c.gas_tables = tables;
@@ -228,24 +293,25 @@ async fn open_checks_gas_tables_and_opt_ins() {
 
 #[tokio::test]
 async fn open_refuses_a_profile_without_chain_uid() {
-    assert_eq!(code(open(vec![profile("a")]).await), "Ok");
-    for bad in ["", "0x", &UID[..65], &format!("{}g", &UID[..65]), &UID[2..]] {
-        let mut p = profile("a");
+    assert_eq!(code(open(vec![chain_profile("a")]).await), "Ok");
+    let uid = chain_profile("a").chain_uid;
+    for bad in ["", "0x", &uid[..65], &format!("{}g", &uid[..65]), &uid[2..]] {
+        let mut p = chain_profile("a");
         p.chain_uid = bad.to_string();
         assert_eq!(code(open(vec![p]).await), "Argument", "{bad:?}");
     }
 }
 
 /// Owner 2026-11-23 (T26 B-22): `Finality::Depth(0)` (the head as final, for decisive and decryption reads) is `Argument` on a
-/// real profile; a local chain (an EVM profile of chain id 31337, anvil's) or a build with `dev-profiles` opens it. Controls:
-/// `Depth(1)` on the real profile, `Depth(0)` on the local one.
+/// real chain profile; a local chain (an EVM chain profile of chain id 31337, anvil's) or a build with `dev-chain-profiles` opens it. Controls:
+/// `Depth(1)` on the real chain profile, `Depth(0)` on the local one.
 #[tokio::test]
 async fn open_refuses_depth_zero_on_a_real_profile() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.finality = Finality::Depth(1);
     assert_eq!(code(open(vec![p.clone()]).await), "Ok", "control: Depth(1)");
     p.finality = Finality::Depth(0);
-    let want = if cfg!(feature = "dev-profiles") {
+    let want = if cfg!(feature = "dev-chain-profiles") {
         "Ok"
     } else {
         "Argument"
@@ -253,7 +319,7 @@ async fn open_refuses_depth_zero_on_a_real_profile() {
     assert_eq!(
         code(open(vec![p.clone()]).await),
         want,
-        "Depth(0) on a real profile"
+        "Depth(0) on a real chain profile"
     );
     if cfg!(feature = "evm") {
         p.chain_id = Some(31337);
@@ -263,16 +329,19 @@ async fn open_refuses_depth_zero_on_a_real_profile() {
 
 #[tokio::test]
 async fn open_refuses_two_profiles_one_key() {
-    assert_eq!(code(open(vec![profile("a"), profile("b")]).await), "Ok");
     assert_eq!(
-        code(open(vec![profile("a"), profile("a")]).await),
+        code(open(vec![chain_profile("a"), chain_profile("b")]).await),
+        "Ok"
+    );
+    assert_eq!(
+        code(open(vec![chain_profile("a"), chain_profile("a")]).await),
         "Argument"
     );
 }
 
 #[tokio::test]
 async fn open_refuses_an_empty_rpc_list() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc.truncate(1);
     assert_eq!(code(open(vec![p.clone()]).await), "Ok");
     p.rpc.clear();
@@ -281,7 +350,7 @@ async fn open_refuses_an_empty_rpc_list() {
 
 #[tokio::test]
 async fn open_refuses_strict_majority_with_one_endpoint() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc_policy = Policy::StrictMajority;
     assert_eq!(code(open(vec![p.clone()]).await), "Ok");
     p.rpc.truncate(1);
@@ -290,7 +359,7 @@ async fn open_refuses_strict_majority_with_one_endpoint() {
 
 #[tokio::test]
 async fn open_refuses_a_gateway_list_that_is_not_http() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.gateways = vec![endpoint("https://127.0.0.1:3/")];
     assert_eq!(code(open(vec![p.clone()]).await), "Ok");
     p.gateways = vec![endpoint("ftp://127.0.0.1:3/")];
@@ -299,7 +368,7 @@ async fn open_refuses_a_gateway_list_that_is_not_http() {
 
 #[tokio::test]
 async fn own_runtime_opens_and_drops_inside_async() {
-    let mut c = config(vec![profile("a")]);
+    let mut c = config(vec![chain_profile("a")]);
     c.runtime = RuntimeChoice::Own;
     let sdk = Sdk::open(c).await.unwrap();
     drop(sdk); // an owned runtime dropped from an async context must not panic
@@ -307,7 +376,7 @@ async fn own_runtime_opens_and_drops_inside_async() {
 
 #[tokio::test]
 async fn credentials_never_in_debug() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc[0].url = format!("http://127.0.0.1:1/{MARK}-path?key={MARK}");
     p.rpc[0].auth = Some(EndpointAuth::Bearer(Secret::new(MARK)));
     p.gateways = vec![EndpointConfig {
@@ -327,10 +396,10 @@ async fn credentials_never_in_debug() {
 
 #[tokio::test]
 async fn errors_carry_no_input() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc[0].url = format!("http://127.0.0.1:1/{MARK}-path?key={MARK}");
     p.rpc[0].auth = Some(EndpointAuth::Bearer(Secret::new(MARK)));
-    // the errors of every refusal on that profile
+    // the errors of every refusal on that chain profile
     let mut errs = vec![];
     let mut q = p.clone();
     q.chain_uid = MARK.into();
@@ -364,7 +433,11 @@ fn features_bits_match_the_build() {
         (cfg!(feature = "file-store"), bits::FILE_STORE),
         (cfg!(feature = "mlock"), bits::MLOCK),
         (cfg!(feature = "classical-roots"), bits::CLASSICAL_ROOTS),
+        (cfg!(feature = "user-profile"), bits::USER_PROFILE),
+        (cfg!(feature = "test-hooks"), bits::TEST_HOOKS),
     ];
+    // user-profiles UP4: the two bits appended after `dev-chain-profiles`' 32
+    assert_eq!([bits::USER_PROFILE, bits::TEST_HOOKS], [1 << 33, 1 << 34]);
     for (on, bit) in expect {
         assert_eq!(f & bit != 0, on, "bit {bit:#x}");
     }
@@ -428,4 +501,29 @@ fn features_bits_match_the_build() {
     {
         assert_eq!(f, bits::VAULT);
     }
+}
+
+/// Wave-2 review E-1: the app's `Limits::max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits (the user profile caps' own rule),
+/// else `Argument` when the `Sdk` opens: `1_000` (which a number parser skipping `_` reads as 1000, but a cap compared with
+/// it as text reads as longer) and an empty or 79-digit string are refused; the control, digits, opens.
+#[tokio::test(flavor = "multi_thread")]
+async fn limits_are_digits_only() {
+    let with = |fee: &str, cost: &str| {
+        let mut c = config(vec![]);
+        c.limits.max_fee_per_gas = fee.into();
+        c.limits.max_cost = cost.into();
+        c
+    };
+    for (fee, cost) in [
+        ("1_000", "1000"),
+        ("1000", "1_000000000000000000"),
+        ("", "1000"),
+        ("1000", &"9".repeat(79)),
+        ("+1000", "1000"),
+    ] {
+        let r = Sdk::open(with(fee, cost)).await.map(|_| ());
+        assert_eq!(code(r), "Argument", "{fee} {cost}");
+    }
+    let r = Sdk::open(with("1000", &"9".repeat(78))).await.map(|_| ());
+    assert_eq!(code(r), "Ok", "the control");
 }

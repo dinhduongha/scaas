@@ -1,0 +1,17 @@
+{
+  "base": [
+    {
+      "entry": "transaction",
+      "kind": "evm",
+      "fresh": false,
+      "gas": 21000,
+      "measured": 21000,
+      "source": "the intrinsic cost of a transaction (21,000) and EIP-7976's calldata floor (64 gas a byte), Ethereum's protocol figures",
+      "per_byte": {
+        "input": "calldata",
+        "gas": 64,
+        "source": "the intrinsic cost of a transaction (21,000) and EIP-7976's calldata floor (64 gas a byte), Ethereum's protocol figures"
+      }
+    }
+  ]
+}

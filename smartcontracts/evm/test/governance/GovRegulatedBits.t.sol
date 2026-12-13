@@ -23,7 +23,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {NormalTokenP, NormalTokenT, NormalTokenA} from "../../src/metatx/NormalTokenModules.sol";
 import {probeModules} from "../helpers/ProbeModules.sol";
 
-/// @notice What lands now for the regulated round (spec §1.2, §4.2; CTR-GOV-03, -17, -18; GD-19): bits 5-9 refused on every
+/// @notice What lands now for the regulated round (spec §1.2, §4.2; CTR-GOV-0003, -0017, -0018; GD-19): bits 5-9 refused on every
 ///         plain kind, `FeatureInvalidForKind` on all six (ua-mtx-merge T24, regulated-kinds spec Q3: `NORMAL` and `WRAPPED`
 ///         refused them `FeatureNotBuilt` before), and none of them in `validBits()`, so a wallet reads the truth.
 abstract contract GovRegulatedRows is Test {
@@ -193,7 +193,7 @@ contract GovRegulatedBitsTest is GovRegulatedRows {
         _refusesEach(true, IGovernance.FeatureInvalidForKind.selector);
     }
 
-    /// CTR-GOV-20 (owner 2026-11-05): bit 22 `OPERATOR_TRANSFER` is on the regulated kinds only; each plain kind refuses it.
+    /// CTR-GOV-0020 (owner 2026-11-05): bit 22 `OPERATOR_TRANSFER` is on the regulated kinds only; each plain kind refuses it.
     function test_plainKindsRefuseOperatorTransfer() public {
         for (uint256 w; w < 2; ++w) {
             IFactoryToken.TokenConfig memory c = _rCfg(w == 1, 1 | (1 << 22));
@@ -222,7 +222,7 @@ contract GovRegulatedBitsTest is GovRegulatedRows {
         }
     }
 
-    /// CTR-GOV-16, spec §4.2: a regulated kind publishes, enables and creates on the same factory with no factory change; its
+    /// CTR-GOV-0016, spec §4.2: a regulated kind publishes, enables and creates on the same factory with no factory change; its
     /// token is registered and `KIND_SCAAS` to the DEX.
     function test_regulatedKindPublishesOnTheSameFactory() public {
         IOpenFactory.TokenKind k8 = IOpenFactory.TokenKind.NORMAL_REGULATED;

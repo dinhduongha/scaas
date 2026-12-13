@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Round 3t (verifier fee spec §15 (9), CTR-PQZ-36): the verifier fee is part of the public `fee` word every debit relation
+//! Round 3t (verifier fee spec §15 (9), CTR-PQZ-0036): the verifier fee is part of the public `fee` word every debit relation
 //! subtracts from the sender's hidden balance (§5.2: no relation, transcript or `proofSystemId` moves). With real proofs of
 //! PQZL and, where the set builds it, PQZH: op 1 (`R_TX0`), op 7 with M = 2 (`R_TXM`, auditor off), a burn and a refresh,
 //! each proved at `fee = txFee + verifierFee`, verify `01`; the same proofs with the fee word at `fee ± 1` verify `00` (a fee

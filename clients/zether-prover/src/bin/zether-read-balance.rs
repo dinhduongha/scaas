@@ -2,7 +2,7 @@
 //! on a big account, zether-limits §4–§5). Native only. UNAUDITED.
 //!
 //!   zether-read-balance --curve bls12381 [--table-bits 24] [--bound-bits 54] [--table-file PATH] [--pending]
-//!                       [--rpc <url> [--rpc <url> … [--rpc-agree]] --chain-id <n> --chain-uid <genesis hash> --factory <address>
+//!                       [--rpc <url> [--rpc <url> … [--rpc-agree]] --chain-id <n> --chain-uid <chain_uid> --factory <address>
 //!                        --token <address> (--depth <n> | --finalized)]
 //!                       [--cache-box <file> --token <address>]
 //!                       (feature `hazmat` only: --ct <C hex>:<D hex>)
@@ -17,19 +17,19 @@
 //! file (`< key.json`); a terminal on stdin is refused so the key is never echoed or left in the
 //! scrollback. It never leaves this process.
 //!
-//! ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7, Fable
+//! ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7, Fable
 //! P3-4): this tool decrypts only a ciphertext it rebuilt from raw storage words it read itself, as a reading layer meeting
 //! R1 to R7, or reads the holder's own balance-cache box:
 //! - **`--rpc`** (R1): every node one the holder names here (their own, or one they configured); this tool takes named nodes
-//!   only, no default list and no discovery (ARCH-POS-15: a reader that adds them applies its rule). Once or more (owner
+//!   only, no default list and no discovery (ARCH-POS-0015: a reader that adds them applies its rule). Once or more (owner
 //!   2026-11-08), each node distinct: by default **failover** in the order given (every word of a result from the first node
 //!   that answers the whole read, R2 to R6 and the R3 re-check; after any failure the next node from scratch, never a mix);
 //!   with **`--rpc-agree`** every node reads the whole at one block number (the smallest the answering nodes choose) and a
 //!   strict majority of the named nodes (⌊n/2⌋ + 1) must return the same complete read, compared whole, never word by word;
-//!   that majority's words are used and its nodes re-checked (R3) after every read; all failing, or no majority: refused. R2: `eth_chainId` and `eth_getBlockByNumber("0x0").hash` must equal
-//!   `--chain-id` and `--chain-uid` (the genesis hash, NET-ALL-22). R3: one block, the chain's `finalized` block
+//!   that majority's words are used and its nodes re-checked (R3) after every read; all failing, or no majority: refused. R2: `eth_chainId` and `eth_getBlockByNumber("0x0").hash` must give
+//!   `--chain-id` and `--chain-uid` (the word derived from block 0's hash and the chain id, NET-ALL-0022). R3: one block, the chain's `finalized` block
 //!   (`--finalized`) or `head − depth` (`--depth`, the holder's confirmation depth on a chain without finality,
-//!   NET-EVM-04); every read names that block by hash (EIP-1898). R4: storage words only (`eth_getStorageAt`), no view.
+//!   NET-EVM-0004); every read names that block by hash (EIP-1898). R4: storage words only (`eth_getStorageAt`), no view.
 //!   R5: the token is catalogued by `--factory` (`OpenFactory._rec[token]`, the factory index's record at slot 8: `contractClass`
 //!   TOKEN, `kind` a Zether kind; slot and packing held to ua-mtx-merge's pin `test/zether/ZetherStateVectors.t.sol`, T20b),
 //!   and its code is a clone of a chain-neutral release with its `ChainEnv` (owner 2026-11-08). R6: the account read is
@@ -48,7 +48,7 @@
 //! generating it. Prints `{"balance": "<decimal>", "accSeq": n|null, "block": n|null, "source": "rpc"|"cache"|"cache+rpc"|"pasted"}`;
 //! `accSeq` is what the wallet cache stores.
 //!
-//! **Decoys** (CTR-UA-29, owner 2026-11-07; ua-rs-sign T15n) of a multi-recipient transfer on `--token`, in two steps around
+//! **Decoys** (CTR-UA-0029, owner 2026-11-07; ua-rs-sign T15n) of a multi-recipient transfer on `--token`, in two steps around
 //! `ua-rs`'s `pickDecoys` (this crate does not link `ua-rs`). The candidates are the registry's classical Zether list
 //! (`uaAt(0x0141, i)`, `i < uaCount(0x0141)`), read from storage (`UAStore.Layout` slots 4 and 5) with R1–R5 as above; the
 //! list's length is read at the sync point (`--sync-block`, at most the read block; default the read block), so a UA
@@ -369,8 +369,17 @@ fn configured(a: &Args, url: &str) -> Result<(), String> {
         return Err("R2: eth_chainId is not the configured chain".into());
     }
     let genesis = rpc(url, "eth_getBlockByNumber", json!(["0x0", false]))?;
-    if unhex(genesis["hash"].as_str().ok_or("R2: no genesis hash")?)? != chain_uid {
-        return Err("R2: the genesis hash is not the configured chain_uid".into());
+    let g: [u8; 32] = unhex(genesis["hash"].as_str().ok_or("R2: no genesis hash")?)?
+        .try_into()
+        .map_err(|_| "R2: the block 0 hash is not 32 bytes")?;
+    // NET-ALL-0022: the chain's word is derived from block 0 and the (already checked) chain id
+    let id = a.chain_id.ok_or("--chain-id")?;
+    let want = zether_prover::zether::chain_uid(&g, id);
+    if want[..] != chain_uid[..] {
+        return Err(format!(
+            "R2: the derived chain_uid of block 0 and chain id {id} ({}) is not the configured --chain-uid",
+            hx(&want)
+        ));
     }
     Ok(())
 }
@@ -439,7 +448,7 @@ fn open<'u>(a: &Args, url: &'u str, at: Option<u64>) -> Result<Reader<'u>, Strin
 
 /// The `registry` of a clone's `ChainEnv` when the code is exactly a clone of a chain-neutral release (chain-neutral spec §2;
 /// ua-rs `factory::clone_env`, this crate does not link ua-rs): the 45-byte EIP-1167 proxy, `chainUid(32) ‖ registry(20) ‖
-/// govRouter(20) ‖ smartKeyAccountImpl(20) ‖ hedera(1, 0 or 1) ‖ nDeps(1, ≤ 4) ‖ deps ‖ nParams(1, ≤ 2) ‖ params`, nothing after;
+/// govRouter(20) ‖ smartKeyAccountImpl(20) ‖ hedera(1, 0 or 1) ‖ nDeps(1, ≤ 5) ‖ deps ‖ nParams(1, ≤ 2) ‖ params`, nothing after;
 /// `None` for any other code. Held to `create3_kat.json` by `clone_registry_is_the_kat_layout`.
 fn clone_registry(code: &[u8]) -> Option<[u8; 20]> {
     const HEAD: [u8; 10] = [0x36, 0x3d, 0x3d, 0x37, 0x3d, 0x3d, 0x3d, 0x36, 0x3d, 0x73];
@@ -450,7 +459,7 @@ fn clone_registry(code: &[u8]) -> Option<[u8; 20]> {
     let deps = usize::from(*code.get(138)?);
     let at = 139 + 20 * deps;
     let params = usize::from(*code.get(at)?);
-    (deps <= 4 && params <= 2 && code.len() == at + 1 + 32 * params).then_some(())?;
+    (deps <= 5 && params <= 2 && code.len() == at + 1 + 32 * params).then_some(())?;
     code.get(77..97)?.try_into().ok()
 }
 
@@ -953,7 +962,8 @@ mod tests {
     }
 
     /// Owner 2026-11-08: the `ChainEnv` layout of `create3_kat.json`: each KAT clone (its init code less the 10-byte prefix) gives
-    /// its env's registry; another proxy byte, a byte short or long, five deps or the proxy alone give none.
+    /// its env's registry; another proxy byte, a byte short or long, six deps or the proxy alone give none
+    /// (five, the `zether-pool` row, since zether-pool L2 Task 13).
     #[test]
     fn clone_registry_is_the_kat_layout() {
         let kat: Value = serde_json::from_str(
@@ -989,10 +999,10 @@ mod tests {
             assert_eq!(clone_registry(&rt[..45]), None, "the proxy alone");
         }
         let rt = &unhex(kat["envs"][0]["cloneInitCode"].as_str().unwrap()).unwrap()[10..];
-        let mut five = rt.to_vec();
-        five[138] = 5;
-        five.splice(139..139, [0u8; 100]);
-        assert_eq!(clone_registry(&five), None, "five deps");
+        let mut six = rt.to_vec();
+        six[138] = 6;
+        six.splice(139..139, [0u8; 120]);
+        assert_eq!(clone_registry(&six), None, "six deps");
         let mut hedera = rt.to_vec();
         hedera[137] = 2;
         assert_eq!(clone_registry(&hedera), None, "hedera 2");

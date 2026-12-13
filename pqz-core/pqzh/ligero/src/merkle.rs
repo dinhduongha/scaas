@@ -1,7 +1,7 @@
 //! Keccak-256 binary Merkle tree over the n column leaves (padded with zero digests to a power of two) and its pruned
 //! multiproof: level by level over the sorted opened indices, a sibling digest is sent only when it is not computable.
 //!
-//! Role tags (three-key round, K3-4b, T-35 / Fable 3w u2-7; PQZH_ID v4): every Keccak-256 input of the protocol starts
+//! Role tags (three-key round, K3-0004b, T-35 / Fable 3w u2-7; PQZH_ID v4): every Keccak-256 input of the protocol starts
 //! with one byte naming its role, so no two roles ever hash the same input: a leaf `TAG_LEAF ‖ salt ‖ column`, a node
 //! `TAG_NODE ‖ left ‖ right`, and in the transcript an absorb `TAG_ABSORB ‖ state ‖ data`, a squeeze `TAG_SQUEEZE ‖
 //! state ‖ be64(counter)`, the PoW `TAG_POW ‖ state ‖ be64(nonce)`. The transcript seed starts with the ASCII label

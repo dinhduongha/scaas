@@ -8,6 +8,7 @@ use sha2::{Digest, Sha512};
 use zeroize::Zeroize;
 
 use crate::curve::{Fr, ZCurve};
+use crate::ZError;
 
 pub struct Nonces {
     seed: [u8; 64],
@@ -15,20 +16,21 @@ pub struct Nonces {
 }
 
 impl Nonces {
-    /// `secrets` = the witness bytes plus anything statement-specific (e.g. transcript state).
-    pub fn new<R: RngCore + CryptoRng>(secrets: &[u8], rng: &mut R) -> Self {
+    /// `secrets` = the witness bytes plus anything statement-specific (e.g. transcript state). `ZError::Rng` if the RNG
+    /// fails (early audit CZT-5: a named error, never a panic).
+    pub fn new<R: RngCore + CryptoRng>(secrets: &[u8], rng: &mut R) -> Result<Self, ZError> {
         let mut r = [0u8; 32];
-        rng.fill_bytes(&mut r);
+        rng.try_fill_bytes(&mut r).map_err(|_| ZError::Rng)?;
         let mut h = Sha512::new();
         h.update(b"ZETHER-NONCE-v1");
         h.update((secrets.len() as u64).to_be_bytes());
         h.update(secrets);
         h.update(r);
         r.zeroize();
-        Self {
+        Ok(Self {
             seed: h.finalize().into(),
             ctr: 0,
-        }
+        })
     }
 
     #[allow(clippy::should_implement_trait)] // generic over the curve per call: not an Iterator

@@ -4,7 +4,7 @@
 //! history cursors (spec §8.4: the last block read per watched `(chain, account, token)`; never for a hidden set).
 // without `evm` only the families' rows are written: the watch's cursors and the split registration's proofs are EVM's
 #![cfg_attr(not(feature = "evm"), allow(dead_code))]
-use crate::vault::{StoreError, StorePolicy};
+use crate::vault::{io, StoreError, StorePolicy};
 use crate::{Sdk, SdkError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -13,6 +13,9 @@ const STATE: &str = "sdk.state";
 /// The item's size contract (spec §6.9).
 const STATE_MAX: usize = 16 << 20;
 const TRIES: usize = 3;
+
+/// The longest refusal text kept on a row.
+pub(crate) const REFUSAL_MAX: usize = 512;
 
 /// One operation as written ahead (spec §13.4). `state`: `signed`, `sent`, or the terminal `landed` / `consumed` / `expired`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -42,7 +45,7 @@ pub(crate) struct Row {
     /// `gateway` or `self`
     pub path: String,
     pub payer: Option<String>,
-    /// the first block a log of the operation may be in: the profile's final block when it was signed (P2-5: never the
+    /// the first block a log of the operation may be in: the chain profile's final block when it was signed (P2-5: never the
     /// head, which an endpoint ahead on a fork may name)
     pub from_block: u64,
     pub state: String,
@@ -52,6 +55,10 @@ pub(crate) struct Row {
     pub landed: Option<(u64, String)>,
     /// the signed `relayer` is bound (mode bit 0): only that relayer may send it
     pub relayer_bound: bool,
+    /// an operation that came with a user profile import and was followed (review B-2): kept by [`super::Op::follow_imported`],
+    /// absent from every other row
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
     /// a self-relay's confirmed gas limit: the signed calldata's simulation above it is `SimRefused`
     #[serde(default)]
     pub gas_limit: Option<u64>,
@@ -74,6 +81,11 @@ pub(crate) struct Row {
     /// self-relay `resend` recomputes the operation's own gas figure from them (PR A review, finding 2)
     #[serde(default)]
     pub extra: serde_json::Value,
+    /// why a self-relay's simulation refused it (`SimRefused`; the wave-2 fix round's EXTRA (i)): the endpoint's revert text
+    /// (the contract's error as the node decodes it, else its data), or the gas it needed above the signed limit; at most
+    /// [`REFUSAL_MAX`] characters. `None` on every other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<String>,
     /// what a `consumed` or `expired` rests on (review T26 B-14): `majority` or `one-endpoint`; none in a row of an older build
     #[serde(default)]
     pub basis: Option<String>,
@@ -81,6 +93,12 @@ pub(crate) struct Row {
     /// (`UAOrderCancelled`, `OrderCancelled`, `UATradeFilled`); `None`: the executed event of the operation's digest
     #[serde(default)]
     pub fact: Option<(String, String, String)>,
+    /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-0081, CLI-SDK-0010): `{request, sig, extra, quote}`, the
+    /// verdict request, the holder's signatures and the quote of the row's path, kept for the row's life (core-l0 E-1: a
+    /// verdict expired or of a past epoch is asked again with no new holder signature); `attached`, the checked verdict the
+    /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<Value>,
 }
 
 impl Row {
@@ -107,11 +125,13 @@ struct State {
     pops: std::collections::BTreeMap<String, String>,
 }
 
-fn io(e: StoreError) -> SdkError {
-    match e {
-        StoreError::Conflict => SdkError::StoreConflict,
-        _ => SdkError::VaultIo,
-    }
+/// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
+/// what no operation call could load.
+#[cfg(feature = "user-profile")]
+pub(crate) fn check(bytes: &[u8]) -> Result<(), SdkError> {
+    serde_json::from_slice::<State>(bytes)
+        .map(drop)
+        .map_err(|_| SdkError::VaultFormat)
 }
 
 async fn load(sdk: &Sdk) -> Result<(Option<u64>, State), SdkError> {
@@ -151,6 +171,11 @@ pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
         None => st.ops.push(row.clone()),
     })
     .await
+}
+
+/// Removes the row of `op` (core-l0 G-1: [`super::Op::drop_unsent`] of a row whose signed bytes never left the SDK).
+pub(crate) async fn remove(sdk: &Sdk, op: &str) -> Result<(), SdkError> {
+    update(sdk, |st| st.ops.retain(|r| r.op != op)).await
 }
 
 /// The watch's cursor `key` (the last block read), if written.

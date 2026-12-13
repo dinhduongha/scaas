@@ -1,0 +1,9 @@
+# merkle-9 mutants at commit 6eb5993aa (name | outcome | test)
+pl-merkle-complete-without-merkle | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Each_merkle_hash_price_missing_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-merkle-mentions-without-merkle | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~One_merkle_hash_price_alone_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-merkle-row-merkle-allowed | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Ordinary_row_naming_merkle_hash_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-merkle-length-term | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_selected_price_good_and_bad_body' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-merkle-miss-calls-native | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_miss_cases_price_and_no_native_call' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-merkle-return-buffer | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MerkleHash_refused_path_returns_32_bytes' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pl-merkle-mingas-takes-merkle | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~MinGas_and_selftest_price_ignore_merkle_hash' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

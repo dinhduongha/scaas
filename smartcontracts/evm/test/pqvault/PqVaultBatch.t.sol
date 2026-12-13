@@ -6,7 +6,7 @@ import {IPqVault} from "../../src/pqvault/IPqVault.sol";
 import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
-/// PqVault plan V4 (spec §5.8, CTR-PQV-09): `createItems`, one signature over the whole list. Field mixing, a nonce reused inside
+/// PqVault plan V4 (spec §5.8, CTR-PQV-0009): `createItems`, one signature over the whole list. Field mixing, a nonce reused inside
 /// a batch, each item nonce marked, the header rebuilt from state equals the signed digest. Every refusal beside its control.
 contract PqVaultBatchTest is PqVaultBase {
     bytes32 internal vid;

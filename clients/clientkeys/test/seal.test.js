@@ -40,7 +40,7 @@ const openerOf = (o) => (o.kem ? kemOf(o.kem) : null);
 const sessionOf = (s, shortCode = s.shortCode) => SL.linkSessionVector(B(s.seed), shortCode, s.start);
 // the opener's lookup of an msig sender's member keys by id (the row's `members`; never trusted, re-derived by openContainer)
 const lookup = (map) => (id) => map?.[id] ?? null;
-// the opener's accepted(id, index) (CTR-UA-37): the row's `accepted` lists each msig's accepted indices; no `accepted`, no lookup
+// the opener's accepted(id, index) (CTR-UA-0037): the row's `accepted` lists each msig's accepted indices; no `accepted`, no lookup
 const acceptedOf = (map) => (map ? (id, i) => map[id]?.includes(i) === true : undefined);
 const senderOf = (r) =>
   r.sender.msig

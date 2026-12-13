@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Sui's balances (spec §8.7, Sui row; docs/networks/sui.md NET-SUI-03): through the params' GraphQL endpoints
-//! (`FamilyParams::Sui`; public fullnodes refuse JSON-RPC), each named by `chain_uid` (the genesis checkpoint's digest) in
-//! base58 against `chainIdentifier`. The set's height is the answering endpoint's latest checkpoint (a certified checkpoint is
+//! Sui's balances (spec §8.7, Sui row; docs/networks/sui.md NET-SUI-0003): through the params' GraphQL endpoints
+//! (`FamilyParams::Sui`; public fullnodes refuse JSON-RPC), each named by the params' `genesis_checkpoint` (base58) against
+//! `chainIdentifier`. The set's height is the answering endpoint's latest checkpoint (a certified checkpoint is
 //! final), and one query reads the whole set at it, every read pinned by `atCheckpoint` (pinned in the request: no retry), the
 //! answer's `checkpoint` naming it: the holder's `0x2::sui::SUI` `totalBalance` (MIST), and per listed token (a `Registry<T>`
 //! id) the object at the owner's `Account<T>` id, which `ua-rs` derives (`families::sui::account_of`, `derive_address`: no hash
 //! here, rule 6), its contents' `balance`. The object must name the token's registry and the holder as `owner`; absent at that
 //! checkpoint, the owner has no Account of that token and holds 0 of it (the id is the only one the chain lets exist,
-//! NET-SUI-03). Sui has no UA ledger: every `0x` + 64 hex holder is an address (rule 1). UNAUDITED.
+//! NET-SUI-0003). Sui has no UA ledger: every `0x` + 64 hex holder is an address (rule 1). UNAUDITED.
 use super::{amount, malformed, read_set};
 use crate::config::is_aptos_address;
 use crate::wallet::{Balances, TokenBalance};
@@ -122,7 +122,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
     let sui = sui.as_ref();
     let owner = bytes32(id)?;
     let tokens = c
-        .profile
+        .chain_profile
         .tokens
         .iter()
         .map(|t| {
@@ -145,7 +145,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

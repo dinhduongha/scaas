@@ -1,0 +1,8 @@
+### CTR-MTX-0004 — Pay-once holds under lane horizon H
+- old: CR-PD-4(issuer) · status: current · owner: no · date: 2026-10-07 · normative: contracts/metatx.md#CTR-MTX-0004 · superseded-by: —
+
+**Why.** Pay-once is a protocol rule only within the lane horizon; stating the horizon makes the guarantee checkable instead of implied.
+**Cost if wrong.** Clients that assume unconditional pay-once could double-pay after the horizon.
+**Source.** `history/specs/2026-10-03-blockchain-payments-design.md:901`
+Change (2026-10-27): **review C0-12 (controller proposal, owner may override)**: `cancelNonce(batch)` advances a lane by one, so it invalidates the one intent signed for the current nonce, not every pending intent: with E5 and E6 signed ahead one cancel kills E5 and makes E6 executable at once (every executed intent is still signed and bounded by `validUntil`). metatx.md is corrected (k pending intents need k cancels). The code option, `cancelNonceTo(batch, newNonce)` with a UA twin (it would also close V3-02), is not built: it adds an entry point to every token and the review rates the harm as bounded. Status: **done** (review2 T8, branch `review2-fix`; documentation only).
+Change (2026-11-10, ua-mtx-merge T19; pay-meta-tax spec §10; status: BUILT on branch `ua-mtx-merge`, UNAUDITED): owner O3, controller call C3 (T37 `3740b85e`): invoice pay-once leaves the protocol; what stays is the nonce lifetime: one signature runs at most once, and on the families that prune lane state the horizon `H` and its obligations stay, keyed on every lane, until each family's round gives a complete replay answer.

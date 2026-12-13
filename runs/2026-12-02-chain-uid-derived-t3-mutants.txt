@@ -1,0 +1,15 @@
+# t3 mutants at commit ae7d0371a (name | outcome | test)
+table() derivation check removed | killed | python3 -I script/test_deploybook.py
+_bookRowsAt derivation check removed | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+table() CHAIN_UID_PRIVATE compares chainUid | killed | python3 -I script/test_deploybook.py
+_bookRowsAt CHAIN_UID_PRIVATE compares chainUid | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+resolve CHAIN_UID_PRIVATE compares chainUid | killed | python3 -I script/test_deploybook.py
+_bookKey CHAIN_UID_PRIVATE compares chainUid | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+resolve matches the raw genesis | killed | python3 -I script/test_deploybook.py
+_chainUid returns block 0 | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+_chainUid's zero guard moved from block 0 to the word | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+_chainUid's RPC chain id check removed | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+set_ctx stores block 0 | killed | python3 -I script/pqz/test_set_ctx.py
+pq_verifiers back to its own row match | killed | python3 -I script/test_pq_verifiers.py
+deploy_pqchatstore header given block 0 | killed | python3 -I script/test_deploy_pqchatstore.py
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded

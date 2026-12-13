@@ -8,7 +8,7 @@ import {LegacyDiff} from "./LegacyDiff.sol";
 contract DiffRegulatedTest is RegFixture, LegacyDiff {
     function setUp() public override {
         super.setUp();
-        vm.etch(address(0xB0B), hex"00"); // the rows' sample address: a contract (the allowance rule, CTR-TOK-01)
+        vm.etch(address(0xB0B), hex"00"); // the rows' sample address: a contract (the allowance rule, CTR-TOK-0001)
     }
 
     function _callers() internal view returns (address[] memory c) {

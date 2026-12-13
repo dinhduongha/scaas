@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T15e (ARCH-POS-13; spec no-decryption-oracle §4.3–§4.6, §5): the PQZ facade on raw storage words. A decrypting
+//! ua-rs-sign T15e (ARCH-POS-0013; spec no-decryption-oracle §4.3–§4.6, §5): the PQZ facade on raw storage words. A decrypting
 //! command takes a named location and the raw words a reading layer read; the facade checks `psid` first, parses the words by
 //! the pinned layout, checks them, binds the selected leg and the role to the handle's registered key, rebuilds `T`, `p`, the
 //! entries and the op 5 statement as `PqzCore` does, and only then uses the key. Here: the stored form against the contract's
@@ -583,7 +583,7 @@ fn disclosures_audit_reads_and_memo_over_rebuilt_words() {
     assert_eq!(wd.balance(&Y), 40);
 }
 
-/// A words command chooses `p` inside (CTR-PQZ-06) and takes no `T`, ciphertext, statement, `p` or parsed field: each such
+/// A words command chooses `p` inside (CTR-PQZ-0006) and takes no `T`, ciphertext, statement, `p` or parsed field: each such
 /// field is refused on every words command, before the key.
 #[test]
 fn requests_carry_words_only() {
@@ -736,9 +736,9 @@ fn word_negatives_refused_before_the_key() {
         refused(what, k, "balance", &r, want);
     };
     let other = if st::SET == "n2048-kmax1024" {
-        "41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc"
+        "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"
     } else {
-        "a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee"
+        "ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e"
     };
     neg(
         "psid of another set",
@@ -1576,8 +1576,9 @@ fn memo_hash_is_the_contracts() {
 }
 
 /// The test's 3h formulas (proof-path spec C3, C4), written from the spec and not from the facade: `memoHash = keccak256(memo ‖
-/// ownTag)`; `ownTag = HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ be32(sendCounter)
-/// ‖ keccak256(P(u) ‖ P(v_f)))`, the location from the statement's header and `P` the test's packer.
+/// ownTag)`; `ownTag = HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ sendCounter
+/// ‖ keccak256(P(u) ‖ P(v_f)))`, `sendCounter` the 32-byte statement word (owner 2026-12-02, final), the location from the
+/// statement's header and `P` the test's packer.
 fn memo_hash(memo: &[u8], own_tag: &Word) -> Word {
     scaas_ua::keccak256(&[memo, &own_tag[..]].concat())
 }
@@ -1585,14 +1586,20 @@ fn tag_message(
     chain_uid: &[u8],
     token: &[u8],
     from_ua: &[u8],
-    counter: u32,
+    counter: &[u8],
     ct_hash: &[u8],
 ) -> Vec<u8> {
     assert_eq!(
-        (chain_uid.len(), token.len(), from_ua.len(), ct_hash.len()),
-        (32, 20, 32, 32)
+        (
+            chain_uid.len(),
+            token.len(),
+            from_ua.len(),
+            counter.len(),
+            ct_hash.len()
+        ),
+        (32, 20, 32, 32, 32)
     );
-    [chain_uid, token, from_ua, &counter.to_be_bytes(), ct_hash].concat()
+    [chain_uid, token, from_ua, counter, ct_hash].concat()
 }
 fn tag_mac(seed32: &[u8], message: &[u8]) -> Word {
     scaas_ua::wallet::hmac_sha256(
@@ -1601,7 +1608,7 @@ fn tag_mac(seed32: &[u8], message: &[u8]) -> Word {
     )
 }
 fn own_tag_of(seed32: &[u8], hd: &[Word; 20], u: &[u8], v_f: &[u8]) -> Word {
-    let counter = u32::try_from(st::word_u64(&hd[st::H_SEND_COUNTER]).unwrap()).unwrap();
+    let counter = &hd[st::H_SEND_COUNTER];
     let ct_hash = scaas_ua::keccak256(&[pack(u), pack(v_f)].concat());
     tag_mac(
         seed32,
@@ -1635,18 +1642,20 @@ fn own_tag_and_memo_hash_kat() {
     );
     let k: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
     let tags = k["ownTag"].as_array().unwrap();
-    assert_eq!(tags.len(), 3);
+    assert_eq!(tags.len(), 4);
+    assert!(
+        tags[3]["sendCounter"].as_u64().unwrap() > 1 << 32,
+        "a row with a counter above 2^32"
+    );
     for r in tags {
         assert_eq!(r["label"], "PQZ/owntag/v1");
-        let (seed, ctr) = (
-            h(&r["seed32"]),
-            u32::try_from(r["sendCounter"].as_u64().unwrap()).unwrap(),
-        );
+        let (seed, ctr) = (h(&r["seed32"]), r["sendCounter"].as_u64().unwrap());
+        let word = [[0u8; 24].as_slice(), &ctr.to_be_bytes()].concat();
         let msg = tag_message(
             &h(&r["chainUid"]),
             &h(&r["token"]),
             &h(&r["fromUA"]),
-            ctr,
+            &word,
             &h(&r["ctHash"]),
         );
         assert_eq!(
@@ -2241,7 +2250,7 @@ fn sender_at(c: &Chain, er: &Word, av: u64, bv: &[u64]) -> Value {
     )
 }
 
-/// Set-auditor A4 (CTR-PQZ-43, spec §9, T11): each entry's auditor is its epoch's. After `AUD` is replaced by `X` (epoch 1),
+/// Set-auditor A4 (CTR-PQZ-0043, spec §9, T11): each entry's auditor is its epoch's. After `AUD` is replaced by `X` (epoch 1),
 /// `AUD`'s handle reads the epoch-0 entry and refuses the epoch-1 one, `X`'s the reverse, each refusal before the key is used,
 /// on `auditRead` and `proveDisclose AUDITOR`; the current auditor's slot named for an epoch-0 entry, an entry epoch past the
 /// token's and a `keyVersion` other than the tail's are refused. First (review I1): at epoch 0 an auditor read of a token whose

@@ -30,14 +30,14 @@ import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IAdmin} from "../../src/governance/IAdmin.sol";
 
-/// accounts.md CTR-UA-18 (the ledger, `UA_POOL`, events), CTR-UA-19 (structs, domain, `initialize` check), CTR-UA-24
-/// (the native path), CTR-UA-26 (pipelines, receivers, allowlist, one nonce map, `uaCancelNonce`); T-V3-1 (the shared
+/// accounts.md CTR-UA-0018 (the ledger, `UA_POOL`, events), CTR-UA-0019 (structs, domain, `initialize` check), CTR-UA-0024
+/// (the native path), CTR-UA-0026 (pipelines, receivers, allowlist, one nonce map, `uaCancelNonce`); T-V3-1 (the shared
 /// nonce map), T-V3-3, T-V3-3b.
 contract UALedgerTest is UALedgerBase {
     bytes32 internal constant TRANSFER_SIG = keccak256("Transfer(address,address,uint256)");
     bytes32 internal constant UATRANSFER_SIG = keccak256("UATransfer(bytes32,bytes32,uint256)");
 
-    // ----- CTR-UA-18: transferToUA, the pool, events -----
+    // ----- CTR-UA-0018: transferToUA, the pool, events -----
 
     function test_transferToUA() public {
         uint256 supply = tok.totalSupply();
@@ -282,7 +282,7 @@ contract UALedgerTest is UALedgerBase {
         assertEq(wrp.balanceOf(sp), 0, "nothing reached the pool");
     }
 
-    /// CTR-MTX-18: a `uaExecute` fee to the token's own address is refused (derived and native `from`).
+    /// CTR-MTX-0018: a `uaExecute` fee to the token's own address is refused (derived and native `from`).
     function test_T_V3_3_feeToTokenRefused() public {
         _wrapFor(alice, 10_000);
         vm.prank(alice);
@@ -301,7 +301,7 @@ contract UALedgerTest is UALedgerBase {
         }
     }
 
-    /// Fable B P3-4 (CTR-MTX-17, cheap checks first): a self-call fee to the token itself or to `SHIELD_POOL` is refused
+    /// Fable B P3-4 (CTR-MTX-0017, cheap checks first): a self-call fee to the token itself or to `SHIELD_POOL` is refused
     /// before the self-call runs. The inner `unwrap` here would fail on its own (more than the balance), yet the fee
     /// recipient's refusal comes first. Control: with a valid recipient the inner call's own failure surfaces.
     function test_feeRecipientRefusedBeforeTheSelfCall() public {
@@ -332,7 +332,7 @@ contract UALedgerTest is UALedgerBase {
 
     // ----- T-V3-3b: Zether receivers, UA_POOL, native cancel -----
 
-    /// UA-6 U8 (CTR-UA-30 (2)): the Zether UA (`zether-bls12381`) is a SIGNING UA: it receives by `transferToUA` and
+    /// UA-6 U8 (CTR-UA-0030 (2)): the Zether UA (`zether-bls12381`) is a SIGNING UA: it receives by `transferToUA` and
     /// by a UA transfer, and signs its own `UAMetaTransfer` (Schnorr by `x` on `Y`, `auth.keyData` empty).
     function test_UA6_zetherReceivesAndSigns() public {
         _fund(uaZ, 50);
@@ -552,7 +552,7 @@ contract UALedgerTest is UALedgerBase {
         tok.mtxBatch(new MetaTxLib.UAMetaTransaction[](1), new IUARegistry.UASig[](0));
     }
 
-    // ----- CTR-UA-24: an EIP-7702 delegated native `from` -----
+    // ----- CTR-UA-0024: an EIP-7702 delegated native `from` -----
 
     /// Owner ruling 2026-10-30 (D1, superseding 2026-10-28): the base key's ECDSA passes; a delegate's ERC-1271 is
     /// refused on the UA path and on the address path.
@@ -568,7 +568,7 @@ contract UALedgerTest is UALedgerBase {
         tok.mtxExecuteTransfer(t, UACall.auth(t.from, bySession));
         assertEq(tok.balanceOfUA(uaP), 5);
         // ua-mtx-merge T2, meaning: the address side is `executeMetaTransaction` (R3), the typed address path having
-        // left; its op is an allowlisted `burn(1)` of alice's own balance (CTR-MTX-19), not a transfer to bob
+        // left; its op is an allowlisted `burn(1)` of alice's own balance (CTR-MTX-0019), not a transfer to bob
         MetaTxLib.MetaTransaction memory v2 = MetaTxLib.MetaTransaction({
             from: alice,
             data: abi.encodeCall(NormalToken.burn, (1)),
@@ -591,7 +591,7 @@ contract UALedgerTest is UALedgerBase {
         assertEq(tok.balanceOf(alice), before - 1);
     }
 
-    // ----- registry binding (CTR-UA-19) -----
+    // ----- registry binding (CTR-UA-0019) -----
 
     function test_registryOff() public {
         NormalToken off = NormalToken(

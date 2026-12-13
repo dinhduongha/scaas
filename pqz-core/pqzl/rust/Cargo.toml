@@ -2,16 +2,17 @@
 name = "pqzl"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 license-file = "../../../LICENSE"
 publish = false                                                                                                    # crates.io only on an owner ruling (plan D7)
 description = "PQZL (the LaZer lattice proof system of SCaaS PQZ) in pure Rust, byte-for-byte equal to the C core"
 
 [dependencies]
 # D1: AES-256 block cipher (fixslice, constant time; AES-NI where detected) for the rng's AES-256-CTR
-aes = "=0.8.4"
-# D1: SHAKE128 / SHAKE256 (Keccak) for the transcript hashes and the keys' streams
-sha3 = { version = "=0.10.8", default-features = false }
+aes = "0.9.4"
+# D1: SHAKE128 / SHAKE256 (Keccak) for the transcript hashes and the keys' streams (`shake`: sha3 0.12 moved them there;
+# the versions ml-kem 0.3.4 takes)
+shake = { version = "0.1.0", default-features = false }
 
 [build-dependencies]
 # feature `c-oracle` only: build.rs compiles the C core; a default build compiles no C
@@ -19,6 +20,8 @@ cc = { version = "1", optional = true }
 
 [dev-dependencies]
 serde_json = "1"
+# the vector tests' SHA3-256 / Keccak-256 of the inputs
+sha3 = { version = "0.12.0", default-features = false }
 
 [features]
 # one parameter set per build (owner 2026-10-21; pqz-core/params/sets/<set>/): exactly one `set-<set>` feature; a
@@ -37,16 +40,24 @@ sv = []
 oversize = []
 # test entry points (test_mutate, the `testkit` module: kat_dump, keys_kat, the oracle tests); with `c-oracle` also
 # the C core's PQZ_TEST_HOOKS (pqz_test_mutate). Not in a production build.
-test-hooks = []
+test-hooks = ["hazmat"]
+# CLI-UAL-0042 (owner 2026-11-06; core L0 review M7): the raw decryption `decrypt_raw`, `decrypt_raw_win`, `dec`,
+# `dec_win` (digits and noise) are `pub` only with it; pqz-ffi enables it for its own backend (the self-test, its
+# `dec`), which is `pub` only under pqz-ffi's own `hazmat`. A test and research feature otherwise.
+hazmat = []
 # pqzl/test/pqz_bench.c's setup and steps (module `bench`: src/bin/bench.rs, wasm/). Not in a production build.
 bench = []
 # wasm32 proves op 7 up to TXM_MAX_LEGS (16 with oversize; 8 without, which is the default since Task 12): the
 # measurements (d6.sh, reproduce.sh --multi-bench). Bench builds only, never in a production build.
 wasm-m8 = ["bench"]
 # dev / test only: the C core (../src, ../lazer, the set's headers) as the oracle, module `c_oracle`
-c-oracle = ["dep:cc"]
+c-oracle = ["dep:cc", "hazmat"]
 # test only (x86-64): valgrind memcheck client requests for the constant-time check (src/bin/ct.rs, review fix E)
-ctgrind = ["bench"]
+ctgrind = ["bench", "hazmat"]
+
+[[test]]
+name = "vectors"
+required-features = ["hazmat"]
 
 [[bin]]
 name = "kat_dump"
@@ -107,6 +118,14 @@ required-features = ["c-oracle", "test-hooks"]
 [[test]]
 name = "wipe"
 required-features = ["test-hooks"]
+
+[[test]]
+name = "eval_cheat"
+required-features = ["test-hooks"]
+
+[[test]]
+name = "bound_cheat"
+required-features = ["test-hooks", "bench"]
 
 [profile.release]
 debug = 1

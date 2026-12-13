@@ -1,0 +1,5 @@
+# 3 mutants at commit 02fed9bcf (name | outcome | test)
+note-owner-no-d | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test note key_chain_two_addresses
+note-nf-no-poolid | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test note pool_id_separates
+note-wmemo-from-nf | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test note wmemo_equal_change_differs_by_fee
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

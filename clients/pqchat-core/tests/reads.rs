@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T4 (CLI-PQC-13): the reads that choose a key or an epoch are trusted reads, through the SDK's port over two fake
+//! Plan T4 (CLI-PQC-0013): the reads that choose a key or an epoch are trusted reads, through the SDK's port over two fake
 //! chains: a discovered endpoint listed first substitutes `kemKeyOf` or serves a stale `latestEpoch`; the named one is honest.
 //! Each refused alone (`NoTrustedEndpoint`), never used beside a named one; a KEM version below the highest kept refused.
 #![allow(

@@ -5,7 +5,7 @@ edition = "2021"
 license-file = "../../LICENSE"
 publish = false
 
-# The one boundary in front of both PQZ verifiers (P6e plan D10, R5; pq-zero-knowledge.md §9.1, CTR-PQZ-10): the precompile
+# The one boundary in front of both PQZ verifiers (P6e plan D10, R5; pq-zero-knowledge.md §9.1, CTR-PQZ-0010): the precompile
 # decoder (pqz-stmt), PQZL = the Rust crate `pqzl` (feature `pqzl-rust`) or the C core (feature `pqzl-c`: libpqz, built
 # here by build.rs from ../pqzl/{src,lazer,params} with build.sh's flags), PQZH = the Ligero crate without its bench
 # feature; the C ABI pqz_precompile (pqz_ffi.h) for P6f; the Rust API for the node; feature `prove` (keygen / enc /
@@ -18,36 +18,56 @@ pqz-stmt = { path = "../stmt", default-features = false }
 # PQZH: Ligero over the set's F_q (plan 5h Task 8c part 2): feature `pqzh`, implied by `set-<set>` for every set whose
 # set.toml says pqzh, which also forwards the set to pqzh-ligero (gen_set.py writes the set lines below)
 pqzh-ligero = { path = "../pqzh/ligero", default-features = false, optional = true }
-sha3 = "=0.10.8"
+sha3 = { version = "0.12.0", default-features = false }
+# the Falcon verify export (fndsa-precompile spec FP-3; the Merkle hash plan's Tasks 7a, 7b): the vendored falcon-rs 0.4.0
+# with exactly the signer's features (clients/ua-rs: `round3`, the re-exported falcon-rs 0.3.1 tree, and `fpemu`; no
+# `std`), so the verify code is the code ua-rs's tests exercise. tests/fndsa_vectors.rs `falcon_rs_features_pinned`
+# reads the resolved set. vendor/falcon-rs-0.4.0.VENDORED.md; scripts/vendor.sh install core, then check
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3", "fpemu"] }
 # feature `pqzl-rust`: the PQZL core in Rust (pqz-core/pqzl/rust), byte-for-byte equal to the C core. Parameter set
 # (owner 2026-10-21: one per build): the feature `set-<set>` below, forwarded to pqz-stmt and pqzl (build.rs compiles
 # the C core with the same set)
-pqzl = { path = "../pqzl/rust", optional = true, default-features = false, features = ["sv"] }
-# feature `prove` only: the op 7 sender memo (P6-ANON §5.4, CTR-PQZ-23 / CTR-ZTH-50: HKDF-SHA256)
-hkdf = { version = "=0.12.4", optional = true }
-sha2 = { version = "=0.10.9", optional = true }
-# feature `prove` only: the sealed opening of opening tokens (spec three-key model K3-6, K3-6b, K3-7): CTR-UA-32's
+pqzl = { path = "../pqzl/rust", optional = true, default-features = false, features = ["sv", "hazmat"] }
+# feature `prove` only: the op 7 sender memo (P6-ANON §5.4, CTR-PQZ-0023 / CTR-ZTH-0050: HKDF-SHA256)
+hkdf = { version = "0.13.0", optional = true }
+sha2 = { version = "0.11", optional = true }
+# feature `prove` only: the sealed opening of opening tokens (spec three-key model K3-0006, K3-0006b, K3-0007): CTR-UA-0032's
 # scheme 1 (ML-KEM-1024 + X25519, the pins of ua-rs `wallet/kem.rs`: X25519 is curve25519-dalek 4's clamped Montgomery
 # ladder) and UA-7's one-shot AES-256-GCM; no RNG (the coins come from the leg seed). ml-kem's `zeroize`: the
 # decapsulation key is cleared on drop (review 3w-delta U2-1)
-ml-kem = { version = "=0.3.4", default-features = false, features = ["zeroize"], optional = true }
+ml-kem = { version = "0.3.4", default-features = false, features = ["zeroize"], optional = true }
+# held at 4 (5.1.0 is out; ARCH-POS-0030 exception): pqz-ffi is in scaas-ua's graph, whose deny.toml allows one
+# curve25519-dalek (ARCH-POS-0025) and whose schnorrkel 0.11.5 (newest) needs ^4.1.3; ends with a schnorrkel release on
+# curve25519-dalek 5, both crates moving together; review 2027-02-28
 curve25519-dalek = { version = "4", default-features = false, features = ["zeroize"], optional = true }
-aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
+# feature `prove` only: SHAKE256 of the sealed opening's coins and the vectors (sha3 0.12 moved SHAKE to `shake`; the
+# version ml-kem 0.3.4 takes)
+shake = { version = "0.1.0", default-features = false, optional = true }
 # 3zh Fable F-5: the KEK's AES key schedule and the GHASH key are cleared on drop (the zeroize features of aes-gcm's own
 # aes / ghash / polyval, the versions aes-gcm resolves; aes is pqzl's pin too); no API is used from these three
-aes = { version = "=0.8.4", default-features = false, features = ["zeroize"], optional = true }
-ghash = { version = "=0.5.1", default-features = false, features = ["zeroize"], optional = true }
-polyval = { version = "=0.6.2", default-features = false, features = ["zeroize"], optional = true }
+aes = { version = "0.9.4", default-features = false, features = ["zeroize"], optional = true }
+ghash = { version = "0.6.0", default-features = false, features = ["zeroize"], optional = true }
+polyval = { version = "0.7.3", default-features = false, features = ["zeroize"], optional = true }
+
+# feature `prove` only, native targets only: Q1's OS randomness of the pool prover (pool::prove; controller call
+# 2026-12-06). No wasm32 backend: getrandom's `js` backend gave the wallet module (wallet-wasm, features prove) wasm-bindgen
+# imports its loader refuses (L0 review group 15, Fable V-2); a wasm32 build has no pool::prove. ARCH-POS-0030 exception
+# (scripts/deps_exceptions.toml): getrandom 0.4.3 is out; held at 0.2.17, the version ua-rs, zether-prover and scaas-sdk
+# take (one getrandom in ua-rs's graph, no --cfg getrandom_backend); review 2027-02-28
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = { version = "0.2.17", optional = true }
 
 [build-dependencies]
 # feature `pqzl-c` only: build.rs compiles the C core
 cc = { version = "1", optional = true }
 
 [features]
-# the PQZL backend (CTR-PQZ-09, owner 2026-10-18): the Rust crate by default, no C compiled; the parameter set
+# the PQZL backend (CTR-PQZ-0009, owner 2026-10-18): the Rust crate by default, no C compiled; the parameter set
 # n2304-kmax4096, the default set on chain (owner 2026-10-21; plan 5h Task 8d)
 default = ["pqzl-rust", "set-n2304-kmax4096"]
-# the parameter set (pqz-core/params/sets/<set>, owner 2026-10-21): exactly one; another set than the default needs
+# the parameter set (pqz-core/params/sets/<set>, owner 2026-10-21): one (pqz-stmt: at most one; none builds
+# n2048-kmax1024, core L0 review C-4); another set than the default needs
 # --no-default-features --features pqzl-rust,set-<set>. Vectors: smartcontracts/vectors/pqz/<set>/
 # (n2048-kmax1024: smartcontracts/vectors/pqz/).
 # BEGIN gen_set.py sets
@@ -90,10 +110,23 @@ prove = [
   "dep:aes",
   "dep:ghash",
   "dep:polyval",
+  "dep:shake",
+  "dep:getrandom",
 ]
 # fault-injection and measurement hooks (pqzl::TEST_*, reinit, arena_bytes): tests and the bench only, never in a
 # production build
-test-hooks = ["pqzl?/test-hooks", "pqzh-ligero?/test-hooks"]
+test-hooks = ["hazmat", "pqzl?/test-hooks", "pqzh-ligero?/test-hooks"]
+# the pool verifier's cached circuits (the pool circuit cache, owner 2026-12-07; pqzh-ligero src/pool/circuit_cache.rs): at most one; no feature named =
+# preload (all built at load, op 15: the node and a verifier service). on-demand: per variant at first use (clients); file:
+# loaded from PQZ_POOL_CIRCUIT_FILE, its keccak256 pinned per set; off: built per verify (the reference)
+pool-circuit-cache-preload = ["pqzh-ligero?/circuit-cache-preload"]
+pool-circuit-cache-on-demand = ["pqzh-ligero?/circuit-cache-on-demand"]
+pool-circuit-cache-file = ["pqzh-ligero?/circuit-cache-file"]
+pool-circuit-cache-off = ["pqzh-ligero?/circuit-cache-off"]
+# CLI-UAL-0042 (owner 2026-11-06; core L0 review M7): `pqzl::dec` and `pqzl::dec_win` (digits and noise) are `pub` only
+# with it (`pub(crate)` otherwise: the self-test keeps them); enabled by the vectors, the tests and ua-rs's private
+# decrypt path only (scripts/check_test_features.py names that one production enabler)
+hazmat = []
 # the libFuzzer build (pqz-core/fuzz, plan Task 10 / D12): `pqzl::test_mutate` (decode a PQZL proof, change a field,
 # re-encode); with `pqzl-c` the C core with ASan + UBSan + sanitizer coverage and pqz_rel.c's test hooks
 # (pqz_test_mutate), no symbol scan (the sanitizer runtime is outside the library). Never in a production build.
@@ -102,7 +135,20 @@ fuzz = ["test-hooks"]
 [[bin]]
 name = "pqz-vectors"
 path = "src/bin/pqz-vectors.rs"
+required-features = ["prove", "hazmat"]
+
+# the Falcon vector file smartcontracts/vectors/fndsa/verify.json (fndsa-precompile FP-7; the Merkle hash plan's Task 7a,
+# controller call 7): falcon-rs keys and signatures from fixed seeds, the synthetic-key rows, sha256 of its inputs
+[[bin]]
+name = "fndsa-vectors"
+path = "src/bin/fndsa-vectors.rs"
 required-features = ["prove"]
+
+# the pool vector stages (pqz-pool L0 Task 18): fixed test secrets and the test-hooks fixtures, a set with PQZH
+[[bin]]
+name = "pqz-pool-vectors"
+path = "src/bin/pqz-pool-vectors.rs"
+required-features = ["prove", "test-hooks", "pqzh"]
 
 [[example]]
 name = "lh2"
@@ -112,12 +158,75 @@ required-features = ["prove"]
 name = "ffi_bench"
 required-features = ["prove", "test-hooks"]
 
+# the Falcon vector file (fndsa-precompile FP-7; the Merkle hash plan's Task 7a): fresh generator output, --check,
+# falcon-rs's resolved features
+[[test]]
+name = "fndsa_vectors"
+required-features = ["prove"]
+
+# the Falcon verify export (fndsa-precompile FP-3; the Merkle hash plan's Task 7b): the wire rows through the C ABI, the
+# test-hooks seam (library calls counted, return codes and a panic forced)
+[[test]]
+name = "fndsa"
+required-features = ["test-hooks"]
+
 [[test]]
 name = "ffi"
 required-features = ["prove", "test-hooks"]
 
+# pqz-pool L0 Task 16: the one pool dispatch, prove and rows
+[[test]]
+name = "pool_vectors"
+required-features = ["prove", "test-hooks", "pqzh"]
+
+[[test]]
+name = "pool"
+required-features = ["prove", "test-hooks"]
+
+# the pool circuit cache (owner 2026-12-07): the circuit-cache verifier against the per-call rebuild, every vector row
+[[test]]
+name = "pool_circuit_cache"
+required-features = ["prove", "test-hooks", "pqzh"]
+
+# the cached circuits' own memory, cold (a process of its own; on-demand: --features pool-circuit-cache-on-demand)
+[[test]]
+name = "pool_oom_cold"
+required-features = ["prove", "test-hooks", "pqzh"]
+
+# spike C's verify options (owner 2026-12-07): the generic PQZH path against the reference, field for field
+[[test]]
+name = "verify_options"
+required-features = ["prove", "test-hooks", "pqzh"]
+
+# the pool circuit cache: a pool input before op 15 is a node fault (a process of its own: the cached circuits are per process)
+[[test]]
+name = "pool_init"
+required-features = ["prove", "test-hooks", "pqzh"]
+
+# review cx L-6 = E-7: the pool precompile's tests use `fixture` (prove); not `pqzh`, so `n2816_pool_ops_zero` still runs
+# at the set without a pool (the one pqzh-ligero use is `#[cfg(feature = "pqzh")]`)
+[[test]]
+name = "pool_precompile"
+required-features = ["prove", "test-hooks"]
+
+# op 13 OP_POOL_MERKLE_HASH (the Merkle hash plan, Task 2): APPEND and PATH, the refusals, the test-hooks count of the
+# optimised compression; at the set without a pool every input refused
+[[test]]
+name = "pool_merkle"
+required-features = ["test-hooks"]
+
 [[test]]
 name = "fault"
+required-features = ["prove", "test-hooks"]
+
+# op 15 under a panic (L0+L1 review cx R-3): a process of its own, so no other test fills the digest's cache first
+[[test]]
+name = "pool_fault"
+required-features = ["prove", "test-hooks"]
+
+# op 15's first calls at once compute the digest once (L0+L1 review cx L-5 = E-4): a process of its own
+[[test]]
+name = "pool_once"
 required-features = ["prove", "test-hooks"]
 
 [[test]]
@@ -131,7 +240,7 @@ required-features = ["prove"]
 
 [[test]]
 name = "recover_versions"
-required-features = ["prove"]
+required-features = ["prove", "hazmat"]
 
 # round 3t (verifier fee spec §15 (9)): real proofs at fee = txFee + verifierFee, fee +- 1, the over-spend
 [[test]]
@@ -141,5 +250,10 @@ required-features = ["prove"]
 [profile.release]
 debug = 1
 panic = "unwind"
+# gap fix A (owner 2026-12-07): the node library at fat LTO and one codegen unit. `cargo test --release` builds under
+# this profile too, so the tests run the code so built. It moves the bytes of libpqz_ffi.so: the pins per set
+# (nethermind/Nethermind.Pqz/SelfTest.cs ExpectedLibrarySha256) are not moved yet (the pqz-pool plan's Task 28)
+lto = "fat"
+codegen-units = 1
 
 [workspace]

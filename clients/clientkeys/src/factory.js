@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The factory's chain-neutral addresses off chain (chain-neutral releases spec §2.1, §4; CTR-TOK-29): the CREATE3 address of
+// The factory's chain-neutral addresses off chain (chain-neutral releases spec §2.1, §4; CTR-TOK-0029): the CREATE3 address of
 // a creation, which depends only on the factory, the creator's UA id, the class, the kind and the salt, and the instance
 // env appended to every clone's code. Against smartcontracts/vectors/factory/create3_kat.json (written by forge,
 // Create3Kat.t.sol). The address says nothing about the version, the code or the configuration on a chain: read
 // `infoOf(addr)` and the instance per chain (spec §4.3). UNAUDITED.
-import { hex, fromHex, keccak_256, concatBytes, abiEncode, utf8ToBytes } from "./bytes.js";
+import { hex, fromHex, keccak_256, concatBytes, abiEncode, utf8ToBytes, intOf } from "./bytes.js";
 
 /** `PUSH8 363d3d37363d34f0 RETURNDATASIZE MSTORE PUSH1 8 PUSH1 24 RETURN`: deposits the proxy's runtime. */
 export const PROXY_INITCODE = "0x67363d3d37363d34f03d5260086018f3";
@@ -47,9 +47,9 @@ export function create3Address({ factory, creatorId, contractClass, kind, salt }
 }
 
 /** The env bytes of a clone: `chainUid ‖ registry ‖ govRouter ‖ smartKeyAccountImpl ‖ hedera ‖ nDeps ‖ deps ‖ nParams ‖
- *  params` (at most 4 deps, 2 params). */
+ *  params` (at most 5 deps, 2 params; zether-pool L2 Task 13, was 4). */
 export function chainEnvBytes({ chainUid, registry, govRouter, smartKeyAccountImpl, hedera, deps = [], params = [] }) {
-  if (deps.length > 4 || params.length > 2) throw new Error("ChainEnv: at most 4 deps and 2 params");
+  if (deps.length > 5 || params.length > 2) throw new Error("ChainEnv: at most 5 deps and 2 params");
   return concatBytes(
     b32(chainUid, "chainUid"),
     addr(registry),
@@ -120,9 +120,9 @@ export function releaseApprovalKey(domain, m) {
   return hex(keccak_256(abiEncode(ts, vs)));
 }
 
-// Fable recheck 3 R3-7 (NODE-JOB-26): a creation's named config as the factory decodes it, field by field in the Solidity
+// Fable recheck 3 R3-7 (NODE-JOB-0026): a creation's named config as the factory decodes it, field by field in the Solidity
 // structs' order (IFactoryToken.TokenConfig, GovernanceLib.Roles, ISCaaSDex.DexConfig); `{ of: T }` is `T[]`.
-// round 3zb (CTR-GOV-29): `burner` the sixth seat; round 3zc (CTR-GOV-30): `maxWrapSupply` after `maxSupply`. A config without
+// round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`. A config without
 // either is refused by name (`config.roles.burner: missing`), never filled with a default.
 const ROLES = [
   ["minter", "bytes32"],
@@ -157,7 +157,34 @@ const CONF = [
   ["verifierFeeMax", "uint64"],
   ["pqzOwnKey", "bool"],
   ["pqzOpening", "bool"],
-]; // the three-key model (CTR-PQZ-37)
+  // PQP-0001, ZAP-0001: the two anonymity designs' pool fields, `pqzPool` then `zetherPool`, every field named (`mode` too)
+  [
+    "pqzPool",
+    [
+      ["mode", "uint8"],
+      ["hashMatrix", "uint8"],
+      ["hashKind", "uint8"],
+      ["ragequitMode", "uint8"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["auditorLink", "bool"],
+      ["denominations", { of: "uint64" }],
+      ["maxFee", "uint64"],
+    ],
+  ],
+  [
+    "zetherPool",
+    [
+      ["mode", "uint8"],
+      ["denominations", { of: "uint64" }],
+      ["ragequitMode", "uint8"],
+      ["auditorLink", "bool"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["depositProofSystem", "uint8"],
+    ],
+  ],
+]; // the three-key model (CTR-PQZ-0037); the pool fields (PQP-0001, ZAP-0001)
 const REG = [
   ["complianceRegistry", "address"],
   ["requiredFlags", "uint64"],
@@ -212,7 +239,9 @@ function valueOf(t, v, path) {
     return t.map(([n, x]) => valueOf(x, v[n], `${path}.${n}`));
   }
   if (t.startsWith("uint")) {
-    const n = BigInt(v);
+    // review R2 E-9: an integer as given (a bigint, a safe integer, decimal digits); `BigInt("")` / `BigInt(false)` are 0,
+    // which would sign a pool's DEFAULT from a malformed mode
+    const n = intOf(v, path);
     if (n < 0n || n >= 1n << BigInt(t.slice(4))) throw new Error(`${path}: out of ${t}`);
     return n;
   }
@@ -232,7 +261,7 @@ export function creationInitArgs(kind, config) {
 
 /** Owner 2026-11-12 (`mtxCreateInstance`, the per-class named form): the initializer call a known generic class takes from its
  *  named config, the bytes a creation sends as `initCall` (`initHash = keccak256(initCall)`). `PqChat` (class 3, kind 0):
- *  `initialize(bytes32 owner, uint8 sigStore)`, `sigStore` absent = 2 (CTR-CHAT-23); `PqVault` (class 4, kind 0, CTR-PQV-02):
+ *  `initialize(bytes32 owner, uint8 sigStore)`, `sigStore` absent = 2 (CTR-CHAT-0023); `PqVault` (class 4, kind 0, CTR-PQV-0002):
  *  `initialize(bytes32 owner)`; `owner` 0 or the creator. Any other class: send its `initCall` bytes. */
 export function instanceInitCall(contractClass, kind, config) {
   if (![3, 4].includes(Number(contractClass)) || Number(kind) !== 0)
@@ -243,7 +272,7 @@ export function instanceInitCall(contractClass, kind, config) {
   if (config.owner === undefined) throw new Error("config.owner: missing");
   const owner = b32(config.owner, "owner");
   if (!pqchat) return hex(concatBytes(keccak_256(utf8ToBytes("initialize(bytes32)")).subarray(0, 4), owner));
-  // CTR-CHAT-23 (owner 2026-11-23): the signature-storage setting, absent = 2 (sstore2, the default), else 0 (none) or 2
+  // CTR-CHAT-0023 (owner 2026-11-23): the signature-storage setting, absent = 2 (sstore2, the default), else 0 (none) or 2
   const v = config.sigStore === undefined ? 2 : Number(config.sigStore);
   if (v !== 0 && v !== 2) throw new Error(`config.sigStore: 0 or 2, not ${config.sigStore}`);
   const w = new Uint8Array(32);

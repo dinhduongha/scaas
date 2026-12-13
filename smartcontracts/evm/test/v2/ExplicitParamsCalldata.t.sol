@@ -107,7 +107,7 @@ contract ExplicitParamsCalldataTest is Test {
         bytes vTo;
         bytes vFrom;
         bytes vAuditor; // empty: auditor off
-        bytes sealedMemo; // commit-reveal only: memo[16:] (2 + 40·1 B, op 7's encoding, CTR-PQZ-23); the token prepends `salt`
+        bytes sealedMemo; // commit-reveal only: memo[16:] (2 + 40·1 B, op 7's encoding, CTR-PQZ-0023); the token prepends `salt`
     }
 
     struct PqzLeg {

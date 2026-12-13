@@ -1,0 +1,7 @@
+### NET-ALL-0028 — mtx names in every family, typed path at parity with EVM
+- old: — · status: current · owner: yes · date: 2026-10-08 · normative: networks/README.md#NET-ALL-0028 · superseded-by: —
+
+**Why.** One naming rule everywhere (owner, 2026-10-08, reversing "non-EVM families keep their op names"): `mtx_` snake case in Move, Soroban and Solana, `Mtx` Pascal case for CosmWasm and GRAM; `mtx_transfer`, `mtx_pay` (lane derived from the reference), `mtx_execute_transfer` and batch as on EVM; native-signer entries and chain standards (SEP-41, CW20) keep their names. Nothing is deployed outside test chains.
+**Cost if wrong.** Signed and direct entry points look alike, and the node, clients and readers cannot tell them apart.
+**Source.** `history/specs/2026-10-08-nonevm-metacall-design.md` §3 NM-2, NM-5, §6 Q1, Q4.
+Change (2026-11-10, the `ua*` / `mtx*` merge, [CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030), spec row R31; status: SPECIFIED, text only): the EVM column of the parity table names the merged entries over `UAMetaTransfer`. One rule: per operation, a contract has its direct entry and at most one contract-verified signed entry, which takes every subject the chain's host cannot authorize for a call someone else submits (on EVM native and derived ids; on Soroban derived ids only, natives by host auth on the direct entry); on EVM a token also keeps the EIP-1776 alias `executeMetaTransaction` beside `mtxExecute` (owner 2026-11-01). NEAR and Algorand state their mechanism in their rounds.

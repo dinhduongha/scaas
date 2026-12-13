@@ -1,4 +1,4 @@
-//! NEAR (near-algorand spec §5 NEAR column; §2 rows 1–17, §3; CTR-MTX-26 / -27; plan Task 16). A `signed_op` job
+//! NEAR (near-algorand spec §5 NEAR column; §2 rows 1–17, §3; CTR-MTX-0026 / -0027; plan Task 16). A `signed_op` job
 //! carries `payload` = the `MetaOp` v1 encoding (`"scaas.metaop.v1"` ‖ Borsh, the shared vectors' `encoding`),
 //! `signature` = Borsh(`Auth`) (common/src/auth.rs), both hex, and `contract` = the token account. Lane = an implicit
 //! account (the 64-hex ed25519 key at `m/44'/397'/0'/0'/i'`), its access-key nonce the sequence, one function-call
@@ -76,7 +76,7 @@ pub const PASSKEY_FIELD_MAX: usize = 1024;
 pub const RELAY_EXPIRY_MARGIN_S: u64 = 120;
 /// The action fees are re-read this often (review m2).
 const FEES_TTL_S: u64 = 3_600;
-/// `params.max_deposit_per_job`'s default, yoctoNEAR (1 NEAR): the most one job attaches (CLI-RPC-05, scaas-rpc T24.4).
+/// `params.max_deposit_per_job`'s default, yoctoNEAR (1 NEAR): the most one job attaches (CLI-RPC-0005, scaas-rpc T24.4).
 const DEFAULT_MAX_DEPOSIT: u128 = 1_000_000_000_000_000_000_000_000;
 /// `relay_timeout(ref)`: its receipt, a token settle and a deposit return (`GAS_RELEASE` 5 each), `on_settle` 3; one
 /// `IMPLICIT_TRANSFER_GAS` each for its own `target_deposit` return, the two settlements and `on_settle` (ruling A).
@@ -515,7 +515,7 @@ impl Auth {
     }
 }
 
-// ------------------------------------------------------------------ CTR-MTX-27 (spec §2 row 8, §3.8)
+// ------------------------------------------------------------------ CTR-MTX-0027 (spec §2 row 8, §3.8)
 
 /// `ref = keccak256("scaas.relayfee" ‖ network ‖ target ‖ keccak256(call) ‖ salt)` (common/src/hash.rs), `target` =
 /// u8 len ‖ account id, `salt` = the payment's `extra`.
@@ -641,16 +641,16 @@ fn parse_wrapper_call(call: &[u8]) -> Result<(String, Vec<u8>)> {
 
 // ------------------------------------------------------------------ policy, entries
 
-/// What the node accepts as a relay-fee job (T17 uniform keys): `params.relay_fee = { router, executor, min_amount,
-/// relay_bound_payee, min_yocto_value }`, `params.max_pay_meta_bytes`, the chain's `tokens`.
+/// What the node accepts as a relay-fee job (T17 uniform keys): `params.relay_fee = { router, executor,
+/// relay_bound_payee, targets }`, the fee file's tables (NODE-JOB-0037), `params.max_pay_meta_bytes`, the chain's `tokens`.
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub router: Option<String>,
     pub executor: Option<String>,
     pub tokens: Vec<String>,
     pub params: crate::config::RelayParams,
-    /// `min_yocto_value = { "<token>" = "<yoctoNEAR per base unit>" }`: the node's floor price of a fee token.
-    pub min_yocto_value: HashMap<String, u128>,
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in yoctoNEAR per base unit.
+    pub fees: HashMap<String, crate::config::TokenFee>,
     /// `params.dex`: the escrow DEX (a router target, its `matched` joins trade legs).
     pub dex: Option<String>,
     /// `params.relay_fee.targets`: third-party router targets beside the configured tokens and the DEX, each with the
@@ -740,30 +740,19 @@ impl RelayFeePolicy {
                 targets.insert(id, methods);
             }
         }
-        let mut min_yocto_value = HashMap::new();
-        if let Some(v) = t.and_then(|t| t.get("min_yocto_value")) {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!("params.relay_fee.min_yocto_value must be a table of token = yoctoNEAR")
-            })?;
-            for (k, n) in table {
-                if !tokens.contains(k) {
-                    bail!("params.relay_fee.min_yocto_value.{k}: not a configured token");
-                }
-                let price = match n {
-                    toml::Value::Integer(i) => u128::try_from(*i).ok(),
-                    toml::Value::String(s) => dec_u128(&json!(s), "").ok(),
-                    _ => None,
-                };
-                let price = price.ok_or_else(|| anyhow!("params.relay_fee.min_yocto_value.{k} must be a non-negative integer, not {n}"))?;
-                min_yocto_value.insert(k.clone(), price);
+        let fees = params.fee_tokens(|k| {
+            let id = near_id(k)?;
+            if !tokens.contains(&id) {
+                bail!("not a configured token");
             }
-        }
+            Ok(id)
+        })?;
         Ok(Self {
             router,
             executor,
             tokens,
             params,
-            min_yocto_value,
+            fees,
             dex,
             targets,
         })
@@ -843,7 +832,7 @@ fn pays(op: &MetaOp, who: Option<&String>) -> bool {
 /// plain pay; `pay_meta`: `pay_ref == metaPayId(salt, meta)`, `lane == payLane(pay_ref)`, `nonce == 0`, `meta` within
 /// `max_pay_meta_bytes`; `relay_fee`: a configured token, `op.extra.route` and the payment bound to exactly this call
 /// (`ref` from the call bytes and the payment's `extra`, the marker as relayer). Never pays the router, its executor or
-/// the token itself (the wrapper marker) outside the route whose open mode it is (CTR-MTX-27 step 2).
+/// the token itself (the wrapper marker) outside the route whose open mode it is (CTR-MTX-0027 step 2).
 pub fn entry(policy: &RelayFeePolicy, op: &MetaOp, o: &Value) -> Result<Entry> {
     let kind = crate::adapter::op_kind(o, &crate::adapter::PAY_KINDS)?;
     if kind != Some("relay_fee")
@@ -1034,23 +1023,22 @@ pub fn relay_payee(policy: &RelayFeePolicy, op: &MetaOp, entry: &Entry, lane: &s
     crate::adapter::relay_fee_ours(
         pays(op, Some(m)),
         op.to == Holder::Near(lane.into()),
-        op.amount,
         &policy.params,
     )
 }
 
-/// Spec §5 / T17 fee-covers-cost: a fee that is the node's must be worth, at `min_yocto_value`, at least `quote` = the
-/// job's prepaid gas × the node's gas price + every deposit the job attaches.
+/// Spec §5 / T17 fee-covers-cost (NODE-JOB-0037): a fee that is the node's, on a token whose rule sets `convert = true`,
+/// must be worth, at its `rate`, at least `quote` = the job's prepaid gas × the node's gas price + every deposit the job
+/// attaches. No conversion: no check.
 fn fee_covers(policy: &RelayFeePolicy, op: &MetaOp, quote: u128) -> Result<()> {
-    let price = policy.min_yocto_value.get(&op.contract).ok_or_else(|| {
-        anyhow!(
-            "params.relay_fee.min_yocto_value has no price for token {}",
-            op.contract
-        )
-    })?;
-    let value = op.amount.saturating_mul(*price);
-    if value < quote {
-        bail!("fee {} × min_yocto_value {price} = {value} yoctoNEAR is below the {quote} yoctoNEAR the job costs (gas at the node's price + deposits)", op.amount);
+    let Some(rate) =
+        crate::config::conversion(&policy.fees, policy.params.default.as_ref(), &op.contract)
+    else {
+        return Ok(());
+    };
+    if !rate.covers(op.amount, quote) {
+        bail!("fee {} × rate {}/{} yoctoNEAR is below the {quote} yoctoNEAR the job costs (gas at the node's price + deposits)",
+            op.amount, rate.units, rate.per);
     }
     Ok(())
 }
@@ -1698,7 +1686,7 @@ fn transfer(token: &str, from: &Value, to: &Value, n: &Value) -> Option<Value> {
 }
 
 /// The events of one final transaction outcome, for `chain_event_ingest`: only receipts that SUCCEEDED (a failed
-/// receipt keeps its logs, NET-NEAR-07) on configured contracts (a copy elsewhere emits identical events). Token:
+/// receipt keeps its logs, NET-NEAR-0007) on configured contracts (a copy elsewhere emits identical events). Token:
 /// `payment_settled` (a mandate pay's `from` = `0x` ‖ mandate id, so keyed by (token, id)), `payment_meta`,
 /// `meta_transaction_executed`, its own wrapper `relay_fee_paid`, and one `Transfer` per holder move (`ft_transfer`,
 /// `ua_transfer`); router: `relay_fee_paid` of a configured token only; then joined (`indexer::join_pay_events`, by
@@ -1916,7 +1904,7 @@ pub struct NearAdapter {
     pks: Vec<[u8; 32]>,
     signers: Vec<LocalSigner>,
     relay_fee: RelayFeePolicy,
-    /// the most a job attaches, yoctoNEAR (CLI-RPC-05, scaas-rpc T24.4)
+    /// the most a job attaches, yoctoNEAR (CLI-RPC-0005, scaas-rpc T24.4)
     max_deposit: u128,
     /// `ref` ⇒ when this node last sent `relay_timeout` for it.
     timeouts: Mutex<HashMap<[u8; 32], u64>>,
@@ -2014,7 +2002,7 @@ impl NearAdapter {
         self.rpc_at(0, method, params).await
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T17b): `build`'s views and price, failed over: endpoint 0, then each next endpoint of
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T17b): `build`'s views and price, failed over: endpoint 0, then each next endpoint of
     /// this network (`status`'s genesis) not behind the final height endpoint 0 last showed. An error answer (a contract's
     /// refusal, an unknown account) is endpoint 0's to classify as before, a later endpoint's no verdict (the next is asked);
     /// a transport failure moves on; what a failover endpoint's answer refuses `build` requeues.
@@ -2225,7 +2213,7 @@ impl NearAdapter {
                     .map_err(|e| SimError::Revert(format!("{}_check: {e}", call.method)))?
             }
         };
-        // CLI-RPC-05 (scaas-rpc T24.4): the lane never attaches more than the configured cap, whichever endpoint's check
+        // CLI-RPC-0005 (scaas-rpc T24.4): the lane never attaches more than the configured cap, whichever endpoint's check
         // (`relay_check`, `relay_hold_check`, an entry's `*_check`) reported it
         if call.deposit > self.max_deposit {
             return Err(SimError::Transport(format!(
@@ -3003,7 +2991,7 @@ impl ChainAdapter for NearAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
@@ -3165,7 +3153,7 @@ impl ChainAdapter for NearAdapter {
         Ok(out)
     }
 
-    /// Spec §5 startup errors (R11, NODE-STO-07): the RPC's genesis is the configured network; every configured id
+    /// Spec §5 startup errors (R11, NODE-STO-0007): the RPC's genesis is the configured network; every configured id
     /// (tokens, router, executor, DEX) exists with code and has NO access key (else halted: the lane never starts, the
     /// runner retries); each token carries this network; the router's `executor()` is the configured executor; every
     /// lane is registered (`storage_deposit`) on every token.
@@ -3419,11 +3407,11 @@ mod tests {
             router: Some(ROUTER.into()),
             executor: Some(EXECUTOR.into()),
             tokens: vec![TOKEN.into()],
-            params: crate::config::RelayParams {
-                min_amount: 1,
-                ..Default::default()
-            },
-            min_yocto_value: HashMap::from([(TOKEN.to_string(), 1_000)]),
+            params: Default::default(),
+            fees: HashMap::from([(
+                TOKEN.to_string(),
+                crate::config::TokenFee::of(crate::config::FeeRule::at(1_000)),
+            )]),
             dex: Some(DEX.into()),
             targets: BTreeMap::new(),
         }
@@ -3693,7 +3681,7 @@ mod tests {
     }
 
     fn fee_cfg(price: &str) -> String {
-        format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_amount = 1, min_yocto_value = {{ \"{TOKEN}\" = \"{price}\" }} }}")
+        format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", \"{TOKEN}\" = {{ charge = true, convert = true, rate = \"{price}\" }} }}")
     }
 
     /// A healthy chain: genesis = the vectors' network, every contract deployed and keyless, lane 0 registered.
@@ -4209,7 +4197,7 @@ mod tests {
         assert!(entry(&pol(), &wop, &j).is_err());
     }
 
-    /// Note 7 / CTR-MTX-27 step 2: never call the router or executor as a target, never `add_key_native` (no key for the
+    /// Note 7 / CTR-MTX-0027 step 2: never call the router or executor as a target, never `add_key_native` (no key for the
     /// executor), never pay the router, executor or marker (token id) outside its relay-fee route.
     #[test]
     fn relay_fee_target_router_or_executor_refused() {
@@ -4384,7 +4372,13 @@ mod tests {
             &k,
         )
         .unwrap();
-        assert_eq!(ok.relay_fee.min_yocto_value[TOKEN], (1u128 << 127) + 1);
+        assert_eq!(
+            ok.relay_fee.fees[TOKEN].rule.rate,
+            Some(crate::config::Rate {
+                units: (1u128 << 127) + 1,
+                per: 1
+            })
+        );
         assert_eq!(
             (
                 ok.relay_fee.router.as_deref(),
@@ -4401,9 +4395,10 @@ mod tests {
             (format!(", relay_fee = {{ executor = \"{EXECUTOR}\" }}"), "router"),
             (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{ROUTER}\" }}"), "executor"),
             (format!(", relay_fee = {{ router = \"{TOKEN}\", executor = \"{EXECUTOR}\" }}"), "token"),
-            (fee_cfg("-1"), "min_yocto_value"),
-            (fee_cfg("1e3"), "min_yocto_value"),
-            (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_yocto_value = {{ \"other.near\" = \"1\" }} }}"), "min_yocto_value"),
+            (fee_cfg("-1"), "rate"),
+            (fee_cfg("1e3"), "rate"),
+            (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", \"other.near\" = {{ charge = true, convert = true, rate = \"1\" }} }}"), "not a configured token"),
+            (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_yocto_value = {{ \"{TOKEN}\" = \"1\" }} }}"), "RELAY_FEE_OLD_KEY"),
             (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_ton_value = 1 }}"), "min_ton_value"),
         ] {
             let e = NearAdapter::new(&cfg("http://r", &t), &k).err().unwrap();
@@ -4765,7 +4760,7 @@ mod tests {
         assert!(format!("{:#}", a.start_check().await.unwrap_err()).contains("executor"));
     }
 
-    /// Spec §3.9 / NODE-STO-07: a SCaaS account (token, router, executor, DEX) with any access key halts the chain;
+    /// Spec §3.9 / NODE-STO-0007: a SCaaS account (token, router, executor, DEX) with any access key halts the chain;
     /// a configured id that does not exist or has no code is a startup error.
     #[tokio::test]
     async fn start_check_access_key_present_halts() {
@@ -5259,7 +5254,7 @@ mod tests {
         )
     }
 
-    /// Note 2 / NET-NEAR-07: only successful receipts (a failed receipt keeps its logs), only configured contracts (a copy
+    /// Note 2 / NET-NEAR-0007: only successful receipts (a failed receipt keeps its logs), only configured contracts (a copy
     /// of the token elsewhere emits identical events); one `Transfer` per holder move (the UA pool / escrow side skipped);
     /// amounts decimal strings; hashes `0x` + hex.
     #[test]
@@ -5394,7 +5389,7 @@ mod tests {
         );
     }
 
-    /// CTR-MTX-26 / -27 joins (`indexer::join_pay_events`): `payment_meta` gives its meta to the settle; the router's
+    /// CTR-MTX-0026 / -0027 joins (`indexer::join_pay_events`): `payment_meta` gives its meta to the settle; the router's
     /// `relay_fee_paid` (note 6, review T10 m5) only for a configured token and joined to that token's `payment_settled`
     /// by (payer, ref); a wrapper's from the token itself; mandate pays keep `from` = the mandate id (note 3).
     #[test]
@@ -7608,7 +7603,7 @@ mod tests {
         a.start_check().await.unwrap();
     }
 
-    // ---- scaas-rpc T17b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T17b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -7656,7 +7651,7 @@ mod tests {
         assert_eq!(a.op_consumed(&job).await.unwrap(), Some(false), "control");
     }
 
-    /// ARCH-POS-15: `build`'s views fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1 of another
+    /// ARCH-POS-0015: `build`'s views fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1 of another
     /// network is asked its `status` only. A check refusal endpoint 1 answers is no verdict: transport (`FAILOVER_ANSWER`); the
     /// same refusal from endpoint 0 is the job's (`Revert`).
     #[tokio::test]
@@ -7733,7 +7728,7 @@ mod tests {
         assert!(a.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at height 120 (or its head there), endpoint 1, at height 100, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn near_a_mined_status_and_the_head_raise_the_floor() {
@@ -7775,7 +7770,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn near_endpoint_0_of_another_network_answers_no_read() {
@@ -7812,7 +7807,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.4 (CLI-RPC-05, owner 2026-11-18): a deposit a check reports above `params.max_deposit_per_job` is no
+    /// scaas-rpc T24.4 (CLI-RPC-0005, owner 2026-11-18): a deposit a check reports above `params.max_deposit_per_job` is no
     /// verdict (`Transport`); at the cap the job is built.
     #[tokio::test]
     async fn near_a_deposit_above_the_cap_is_refused() {

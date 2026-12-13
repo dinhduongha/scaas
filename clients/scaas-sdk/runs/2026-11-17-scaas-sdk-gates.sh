@@ -70,7 +70,7 @@ STEPS=(
     "bind-js|clients/scaas-sdk/bindings/js|WASM_BINDGEN=\${WASM_BINDGEN:-$TOOLS/wasm-bindgen/bin/wasm-bindgen} bash run.sh"
     "bind-java|clients/scaas-sdk/bindings/java|python3 -I test_fix_generated.py && JAVA_HOME=\${JAVA_HOME_25:-$TOOLS/jdk-25} bash run.sh"
     "bind-go|clients/scaas-sdk/bindings/go|python3 -I test_fix_generated.py && bash run.sh"
-    "sdk-uniffi|clients/scaas-sdk|$cap cargo test $C --features $F,uniffi --test binding && $cap cargo test $C --features $F,uniffi --lib binding::tests && $cap cargo test $C --features $F,sync-api --lib sync_cpp::tests && $cap cargo test $C --features $F,sync-api --test binding && $cap cargo clippy $C --all-targets --features $F,uniffi -- -D warnings && $cap cargo clippy $C --all-targets --features $F,sync-api -- -D warnings"
+    "sdk-uniffi|clients/scaas-sdk|$cap cargo test $C --features $F,uniffi,user-profile --test binding && $cap cargo test $C --features $F,uniffi --lib binding::tests && $cap cargo test $C --features $F,sync-api --lib sync_cpp::tests && $cap cargo test $C --features $F,sync-api,user-profile --test binding && $cap cargo clippy $C --all-targets --features $F,uniffi,user-profile -- -D warnings && $cap cargo clippy $C --all-targets --features $F,sync-api,user-profile -- -D warnings"
     "sdk-opaque|clients/scaas-sdk|$cap cargo test $C --features $F,opaque-calls --test wallet_ops"
     "ua-vectors|clients/ua-rs|$cap cargo clippy $C --all-targets --features vectors,roots -- -D warnings && $cap cargo test $C --features vectors,roots"
     "ua-appcore|clients/ua-rs|$cap cargo clippy $C --all-targets --features app-core,vectors -- -D warnings && $cap cargo test $C --features app-core,vectors --test app_core --test tree && python3 -I scripts/gen_app_refusals.py --check"
@@ -98,14 +98,14 @@ STEPS=(
     "features|.|python3 scripts/check_test_features.py && cd clients/scaas-sdk && $cap cargo test $C --test feature_tree"
     "sdk-raw|clients/scaas-sdk|$cap cargo test $C --lib --features $F,native-networks,raw-native && $cap cargo clippy $C --all-targets --features $V,native-networks,raw-native -- -D warnings"
     "mutants-check|.|$MCHECK"
-    # plan T22: the CLI `scaas`, its release build and its dev-profiles build (the CI job scaas-cli)
-    "cli|clients/scaas-cli|$cap cargo test $C && $cap cargo test $C --features dev-profiles && $cap cargo clippy $C --all-targets --features dev-profiles -- -D warnings"
+    # plan T22: the CLI `scaas`, its release build and its dev-chain-profiles build (the CI job scaas-cli)
+    "cli|clients/scaas-cli|$cap cargo test $C && $cap cargo test $C --features dev-chain-profiles && $cap cargo clippy $C --all-targets --features dev-chain-profiles -- -D warnings"
     # plan T28: the node's suite and clippy (6 GB, alone: AGENTS.md), and its e2e (its own anvil, ignored tests, 10 at a
     # time: 25 in parallel passed the 6 GB cap, one at a time is too slow; owner 2026-11-22; CI keeps its own command)
     "node-test|scaas-node|CAPPED_MEM=6G $cap cargo test $C && CAPPED_MEM=6G $cap cargo clippy $C --all-targets -- -D warnings"
     "node-e2e|scaas-node|CAPPED_MEM=6G $cap cargo test $C --test e2e -- --ignored --test-threads=10"
     # plan T22's gap (a): the SDK e2e's chain driven through the CLI (its own anvil, stopped after)
-    "cli-e2e|clients/scaas-cli|$cap cargo test $C --features dev-profiles --test e2e -- --ignored"
+    "cli-e2e|clients/scaas-cli|$cap cargo test $C --features dev-chain-profiles --test e2e -- --ignored"
 )
 
 cmd_of() {

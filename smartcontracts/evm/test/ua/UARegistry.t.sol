@@ -150,7 +150,7 @@ contract UARegistryTest is UARegistryBase {
             bytes32 ua = vm.parseJsonBytes32(j, string.concat(row, ".ua"));
             bytes memory pop = _pop(r, kind, d);
             assertEq(_registerTyped(r, kind, d, pop), ua, vm.toString(i));
-            (uint16 k, bytes memory got,,,) = r.registrationOf(ua);
+            (uint16 k, bytes memory got,,,) = UACall.registrationOf(address(r), ua);
             assertEq(k, kind);
             assertEq(got, d);
             vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAAlreadyRegistered.selector, ua));
@@ -185,7 +185,7 @@ contract UARegistryTest is UARegistryBase {
     /// The packed form of `register` gives the typed entry's id and record.
     function _assertPackedForm(UARegistry r, uint16 kind, bytes memory d, bytes32 ua) internal {
         assertEq(r.register(kind, d, _none(), _pop(r, kind, d), ""), ua, "the packed form, the same id");
-        (uint16 k, bytes memory got,,,) = r.registrationOf(ua);
+        (uint16 k, bytes memory got,,,) = UACall.registrationOf(address(r), ua);
         assertEq(k, kind);
         assertEq(got, d);
         _assertTypedViews(r, kind, ua, d);
@@ -230,7 +230,7 @@ contract UARegistryTest is UARegistryBase {
             if (!reg.kindEnabled(kind) || vm.parseJsonBool(j, string.concat(row, ".hederaNative"))) continue;
             bytes memory k = vm.parseJsonBytes(j, string.concat(row, ".keyData"));
             string memory reason = vm.parseJsonString(j, string.concat(row, ".reason"));
-            // T-MEMBER: a hedera-native member outside a Hedera profile is UAMemberUnknown (§1.8), not UAKeyData.
+            // T-MEMBER: a hedera-native member outside a Hedera chain profile is UAMemberUnknown (§1.8), not UAKeyData.
             if (keccak256(bytes(reason)) == keccak256("hedera-native outside a Hedera profile")) {
                 vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAMemberUnknown.selector, _firstMemberId(k)));
             } else {
@@ -383,7 +383,7 @@ contract UARegistryTest is UARegistryBase {
     }
 
     /// Gen 2 may not enable a kind or keyHash group gen 1 enables unflagged (a flagged one is verify-only: `UARegistryLine.t.sol`),
-    /// nor follow a registry of another chain or profile.
+    /// nor follow a registry of another chain or chain profile.
     function test_T_REG_4_gen2Constructor() public {
         UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](1);
         for (uint256 i; i < KINDS.length; ++i) {
@@ -621,7 +621,7 @@ contract UARegistryTest is UARegistryBase {
         s[1].sig = _sig(_key(0x0100), UAKinds.uaMessage(f.kinds[1], UAKinds.PURPOSE_MEMBER, md));
         _expectUnauthorized(ua, UAKinds.PURPOSE_METATX, DIGEST, _msigAuth(d, s));
         // no MemberSig carries key data: a native member's (R12), and a registered member's — not even its own key, the
-        // registry reads it from the member's record (CTR-UA-33)
+        // registry reads it from the member's record (CTR-UA-0033)
         for (uint256 i; i < 4; ++i) {
             s = _sigs(d, f, md, i == 3 ? 0x9 : 0x7);
             for (uint256 j; j < s.length; ++j) {
@@ -861,7 +861,7 @@ contract UARegistryTest is UARegistryBase {
         _expectUnauthorizedOn(rh, hua, UAKinds.PURPOSE_METATX, DIGEST, sig);
     }
 
-    /// CTR-UA-24 as amended by owner ruling D1 (2026-10-30, "an EOA must really sign, no delegation"): a 7702-delegated
+    /// CTR-UA-0024 as amended by owner ruling D1 (2026-10-30, "an EOA must really sign, no delegation"): a 7702-delegated
     /// EOA signs with its base key only; the delegate's 1271 is never asked, even for a signature it accepts.
     function test_T_AUTH_3_eip7702() public {
         address eoa = vm.addr(PK_A);
@@ -1093,14 +1093,14 @@ contract UARegistryTest is UARegistryBase {
 
     // ----- T-CHAIN, T-MEMBER -----
 
-    /// Contexts B and C of structures.json: chain 7622 twice, same registry address, different chainUid. UA-8 (P1):
+    /// Contexts B and C of structures.json: chain 22779 twice, same registry address, different chainUid. UA-8 (P1):
     /// the PoP made for C registers on B (no chain context); the native UAAuth signature of C stays refused on B
     /// (writes stay chain-bound, P6).
     function test_T_CHAIN() public {
         string memory s = _structures();
         bytes32 uidB = vm.parseJsonBytes32(s, ".contexts.B.chainUid");
         bytes32 uidC = vm.parseJsonBytes32(s, ".contexts.C.chainUid");
-        vm.chainId(7622);
+        vm.chainId(22779);
         bytes memory k = _key(0x0104);
         UARegistry rC = _deploy(REG_A, uidC, address(0), false, BUDGET, address(0), true, _cfgs(address(mock)));
         bytes memory popC = _pop(rC, 0x0104, k);

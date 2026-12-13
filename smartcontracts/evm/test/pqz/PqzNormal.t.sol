@@ -337,7 +337,7 @@ contract PqzNormalTest is PqzFixture {
         assertEq(tok.pqzAccount(alice, 0).rolled, 16);
     }
 
-    // ------------------------------------------------------------------ modes (CTR-PQZ-23 / -24)
+    // ------------------------------------------------------------------ modes (CTR-PQZ-0023 / -0024)
 
     function test_auditorModes() public {
         aMode = uint8(ZetherTypes.AuditorMode.FULL);
@@ -578,10 +578,10 @@ contract PqzNormalTest is PqzFixture {
     }
 
     /// Owner ruling 2026-10-31 (no chain lock; capability only): with the kind enabled, `createToken` works at any chain
-    /// id where the precompile's self-test passes (22776, the mainnet; an arbitrary id) and is refused where it fails.
+    /// id where the precompile's self-test passes (22777, the mainnet; an arbitrary id) and is refused where it fails.
     function test_createToken_anyChainId_selfTestDecides() public {
         assertTrue(factory.tokenKindEnabled(IOpenFactory.TokenKind.NORMAL_PQZ));
-        uint256[2] memory ids = [uint256(22776), 987654321];
+        uint256[2] memory ids = [uint256(22777), 987654321];
         for (uint256 i; i < ids.length; ++i) {
             vm.chainId(ids[i]);
             _mockSelfTest();
@@ -635,7 +635,7 @@ contract PqzNormalTest is PqzFixture {
         assertEq(tok.balanceOf(v), 10 * SCALE);
     }
 
-    /// no7702 review m1: the submitter of a UA-authorised PQZ op is an open role (CTR-UA-24, D3); only a `shieldIn` pull
+    /// no7702 review m1: the submitter of a UA-authorised PQZ op is an open role (CTR-UA-0024, D3); only a `shieldIn` pull
     /// makes it authority (its own public units move). A relayer with an EIP-7702 designator submits a transfer with
     /// `shieldIn = 0`; with a pull it is refused `CallerDelegated`.
     function test_transfer_delegatedSubmitterOnlyRefusedOnAPull() public {
@@ -694,7 +694,7 @@ contract PqzNormalTest is PqzFixture {
         assertTrue(tok.transferCiphertextHash(ref) != 0, "the bundle stored");
     }
 
-    /// W-B / CTR-ZTH-20: the verifier is the release env's (plan 5g-Z2); even an env whose registrar listed a fake
+    /// W-B / CTR-ZTH-0020: the verifier is the release env's (plan 5g-Z2); even an env whose registrar listed a fake
     /// verifier gets tokens whose verdicts come from `PqzSafety.PQZ` only, for PQZL or PQZH only, after the self-test
     /// (the init check is the second line).
     function test_initPinsThePrecompile() public {

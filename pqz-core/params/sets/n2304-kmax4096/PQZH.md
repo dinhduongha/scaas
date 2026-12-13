@@ -4,7 +4,7 @@ PQZH (Ligero over F_q, `pqz-core/pqzh/ligero`) is the **backup** proof system (o
 chain. This file says what a chain needs before it can accept PQZH proofs at this parameter set. Plan 5h Task 8c
 part 1 and 1b (preset B, owner 2026-10-22), part 2 (the preset in `set.toml` `[pqzh_preset]`, `pqzh_set.rs` generated;
 PQZH in pqz-ffi, the vectors `smartcontracts/vectors/pqz/n2304-kmax4096/proof_pqzh.json` and the gate); the PQZH
-`proofSystemId` of this set (Task 8d) is `keccak256("scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3")` = `0x046859a8…944ead` (R0 review fix; v2 `0xe4bc6d17…885730` retired). [`SET.md`](SET.md) is this set's main description.
+`proofSystemId` of this set (Task 8d) is `keccak256("scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3")` = `0x046859a8…944ead` (R0 review fix; v2 `0xe4bc6d17…885730` retired; v3 retired in its turn: the current PQZH id is `set.toml`'s `pqzh_id`, `…/v4`). [`SET.md`](SET.md) is this set's main description.
 
 Sources: `[crate]` = the Rust crate built with `--features set-n2304-kmax4096` (`pqz-core/pqzh/ligero/runs/c8b-a-*`,
 preset B); `[model]` = `python3 -I pqz-core/pqzh/ligero/ligero_params.py --set n2304-kmax4096`
@@ -48,7 +48,7 @@ Honest proofs: seeds 0 and 1 of the crate's test inputs (`runs/c8b-a-kat.jsonl`)
 | R_TXM op 7 M = 1 / 2 / 4, no auditor | 124 / 124 / 125 | 251,608 / 251,608 / 252,328 | 246,792–249,384 | 74,752 / 93,312 / 130,432 | 326,365 / 344,925 / 382,765 |
 | R_TXM op 7 M = 8, auditor / no auditor (not a PQZH shape; with the auditor G = 3 since the R0 review fix, was G = 2: 187 rows, 296,968 / 242,560 / 539,533) | — / 186 | 340,168 / 296,248 [not built; `../README.md` PQZH table] | — | 260,992 / 223,104 | 601,165 / 519,357 |
 
-- `MAX_PROOF_PQZH` = 327,680 (owner 2026-10-25, decisions CTR-PQZ-10: the R0-1 audited R_TXM M = 4 with G = 2 has the
+- `MAX_PROOF_PQZH` = 327,680 (owner 2026-10-25, decisions CTR-PQZ-0010: the R0-1 audited R_TXM M = 4 with G = 2 has the
   bound 296,248, above the 262,144 kept until then): **every built form fits**, the largest bound by 31,432 B. With
   G = 1 preset B kept every debit bound 9,096–10,536 B under 262,144 (THE preset's were 1,640–3,092 B above it; see
   "Fallbacks").
@@ -114,7 +114,7 @@ THE preset [counted, spike B], whose rows are 1.3× `n2048-kmax1024`'s [estimate
 
 ## Fallbacks (owner 2026-10-22)
 
-Production at this set is preset B (above; owner 2026-10-22: "chọn B, A và C là các phương án dự phòng"). Two
+Production at this set is preset B (above; owner 2026-10-22: B chosen, A and C kept as fallbacks). Two
 fallbacks are kept for the case that B is rejected later (e.g. by a review of its domains or a chain that wants no
 set-specific preset); neither is in a production build. Analysis, numbers and the zero-knowledge argument:
 `docs/research/pqzh-set-a-proof-limit.md`.
@@ -133,4 +133,4 @@ set-specific preset); neither is in a production build. Analysis, numbers and th
   ≥ 265,236 (the op 7 M = 4 auditor bound) as a per-set constant (pqz-stmt, the precompile, the node, the docs that
   quote 262,144). Against the owner's 2026-10-21 ruling that the limit stays, so only when neither B nor A is
   acceptable. Since overtaken in part: on 2026-10-25 the owner raised the limit at this set to 327,680 for the R0-1
-  audited R_TXM M = 4, with preset B kept (decisions CTR-PQZ-10). Inputs: op 7 M = 4 auditor 414,617 B (above `n2048-kmax1024`'s `MAX_INPUT` 393,216; fits 512 KiB).
+  audited R_TXM M = 4, with preset B kept (decisions CTR-PQZ-0010). Inputs: op 7 M = 4 auditor 414,617 B (above `n2048-kmax1024`'s `MAX_INPUT` 393,216; fits 512 KiB).

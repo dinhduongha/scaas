@@ -45,9 +45,8 @@ Future<UaWallet> walletOf(String id) =>
     walletFromMnemonic(words: secs(mn[id]!['words'] as String), bip39Passphrase: secs(mn[id]!['passphrase'] as String));
 Future<UaWallet> w(String id) async => _wallets[id] ??= await walletOf(id);
 Future<UaKemKey> kemOf(Map r) async {
-  final k = await (await w(
-    (r['mnemonic'] ?? 'pq_kat') as String,
-  )).uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
+  final k = await (await w((r['mnemonic'] ?? 'pq_kat') as String))
+      .uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
   return keyKemKey(k: k, version: BigInt.parse('${r['version']}'));
 }
 
@@ -81,7 +80,7 @@ void main() {
   test('load_refuses_wrong_abi_or_features', () async {
     load(); // positive control
     expect(features() & kRequiredFeatures, kRequiredFeatures);
-    UaLoadHook.reportedAbiVersion = () => 6; // an older library
+    UaLoadHook.reportedAbiVersion = () => kAbiVersion - 1; // an older library: ABI - 1, so a check loosened to >= fails
     expect(() => load(), throwsA(isA<UAError>().having((e) => e.code, 'code', 'UAAbiMismatch')));
     final words = secs(mn['pq_kat']!['words'] as String);
     expect(await code(() => walletFromMnemonic(words: words, bip39Passphrase: none())), 'UAAbiMismatch');
@@ -91,7 +90,7 @@ void main() {
       await code(() => seal(kemPk: Uint8List(1601)..[0] = 1, purpose: 'scaas/backup/v1', aad: [], pt: none())),
       'UAAbiMismatch',
     );
-    UaLoadHook.reportedAbiVersion = () => 8;
+    UaLoadHook.reportedAbiVersion = () => kAbiVersion + 1;
     expect(await code(() async => load()), 'UAAbiMismatch');
     UaLoadHook.reset();
     UaLoadHook.reportedFeatures = () => kRequiredFeatures & ~BigInt.from(UaFeature.pqz);
@@ -170,9 +169,8 @@ void main() {
     }
     expect(n, greaterThanOrEqualTo(184));
     for (final r in keys['native'] as List) {
-      final k = await (await w(
-        r['mnemonic'],
-      )).nativeKey(networkName: r['network'], index: r['index'], coinType: r['coinType']);
+      final k = await (await w(r['mnemonic']))
+          .nativeKey(networkName: r['network'], index: r['index'], coinType: r['coinType']);
       expect(hx(k.keyData()), '0x${r['publicKey']}', reason: r['network']);
       if (r['address'] == null) {
         expect(await code(() async => k.address()), 'UAArgument');
@@ -382,9 +380,8 @@ void main() {
     var refusals = 0;
     for (final r in k['refusals'] as List) {
       if (r['mnemonic'] == null || '${r['version']}'.length > 19) continue;
-      final key = await (await w(
-        r['mnemonic'],
-      )).uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
+      final key = await (await w(r['mnemonic']))
+          .uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
       expect(
         await code(() => keyKemKey(k: key, version: BigInt.parse('${r['version']}'))),
         'UA${r['error']}',
@@ -856,7 +853,7 @@ void main() {
       await code(() => zk.call(cmd: 'pop', requestJson: '{"key":{"seed":"0x11","coin":60,"account":0}}')),
       'UAArgument',
     );
-    // ARCH-POS-13 (T15c2, Fable P2-5): a release build has no raw decrypt; a well-formed `decrypt` / `checkBalance` of a
+    // ARCH-POS-0013 (T15c2, Fable P2-5): a release build has no raw decrypt; a well-formed `decrypt` / `checkBalance` of a
     // ciphertext is an unknown command
     final ct = jsonDecode(
       await zk.call(cmd: 'encrypt', requestJson: jsonEncode({'curve': 'bls12381', 'Y': hx(zk.y()), 'amount': 5})),
@@ -877,7 +874,7 @@ void main() {
     expect(zk.y().length, 128, reason: 'public data stays readable');
   });
 
-  // T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
+  // T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
   // r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
   // tests/facade_zether_state.rs counts the key's uses); every `vectors`-only raw form refused.
   test('zether_words', () async {
@@ -918,7 +915,7 @@ void main() {
     }
   });
 
-  // T15g (ARCH-POS-13): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
+  // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
   // keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's psid
   // UAPqzSetMismatch, both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every `vectors`-only raw form
   // refused.
@@ -941,7 +938,7 @@ void main() {
     expect(await code(() => k.call(cmd: 'balance', requestJson: jsonEncode(words))), 'UAArgument');
     final other = {
       ...words,
-      'psid': '0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee',
+      'psid': '0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e',
     }; // n2048-kmax1024
     expect(await code(() => k.call(cmd: 'balance', requestJson: jsonEncode(other))), 'UAPqzSetMismatch');
     for (final c in raw) {
@@ -1022,7 +1019,7 @@ void main() {
     expect(pks, contains(hx((await w.pqzKey(account: 0, index: 0)).pk())), reason: 'version 0 is pqzKey');
   });
 
-  // P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
+  // P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
   // control; walletSealPqKey's vault carries the path's label and opens.
   test('pqz_leaf_json', () async {
     final w = await walletOf('pq_kat');
@@ -1151,7 +1148,7 @@ void main() {
         }),
       ),
     );
-    // ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+    // ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
     expect(
       await code(
         () => k.call(cmd: 'dec', requestJson: jsonEncode({'ct': e['u'] + (e['vs'][0] as String).substring(2)})),
@@ -1209,9 +1206,8 @@ void main() {
         if (call == 'polkadot_key') {
           await (await nw(a['mnemonic'])).polkadotKey(path: a['path']);
         } else if (call == 'bitcoin_key') {
-          await (await nw(
-            a['mnemonic'],
-          )).bitcoinKey(networkName: a['network'], coinType: null, change: a['change'], index: 0);
+          await (await nw(a['mnemonic']))
+              .bitcoinKey(networkName: a['network'], coinType: null, change: a['change'], index: 0);
         } else if (call == 'ss58') {
           (await (await nw(a['mnemonic'])).polkadotKey(path: '')).ss58Address(prefix: a['prefix']);
         } else {

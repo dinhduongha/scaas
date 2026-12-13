@@ -1,17 +1,18 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Fixed lanes for the PQZ per-set runs (TODO 8g (4), ARCH-POS-20); at-set.sh calls this. UNAUDITED tooling.
+# Fixed lanes for the PQZ per-set runs (TODO 8g (4), ARCH-POS-0020); at-set.sh calls this. UNAUDITED tooling.
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] <set|others> [sensitive|list|modules|forge args ...]
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] mutants <command ...>
 # A lane is scratchpad/lanes/<set>/ (LANES_DIR overrides): smartcontracts/evm, smartcontracts/vectors, pqz-core/params/sets
 # and pqz-core/nethermind/chain/eth.py copied from this work tree by `rsync --delete --copy-links` (real files, no hardlink,
-# no symlink back), its own out/ and cache/ kept (incremental). <set>'s PqzSet.sol is installed in the lane only: the work tree's
-# src/pqz/PqzSet.sol is never written, so several sets run at once from one work tree. One writer per lane: a run on a
+# no symlink back), its own out/ and cache/ kept (incremental). <set>'s PqzSet.sol and its pool hash libraries
+# (src/pqz/pool/PqzPoolPerm*.sol) are installed in the lane only: the work tree's src/pqz/PqzSet.sol and src/pqz/pool/ are
+# never written, so several sets run at once from one work tree. One writer per lane: a run on a
 # busy lane is refused (flock on scratchpad/lanes/<set>.lock). --clean wipes the lane's out/ and cache/ first: the
 # round's final matrix and every pre-merge gate use it. forge runs through scripts/capped (directly inside one).
 # Scopes (AGENTS.md "Size the per-set run to the change"; default: test/pqz/*) run one forge per test directory, each
 # its own compile set, out/t-<dir>, cache/t-<dir>; plain forge args run once, as given, in out/ and cache/:
-#   sensitive  test/pqz/*, test/pqzh/* and every other *.t.sol that reads the set (PqzSet., a kmax<N> set name,
+#   sensitive  test/pqz/*, test/pqzh/* and every other *.t.sol that reads the set (PqzSet., PqzSafety., a kmax<N> set name,
 #              PQZ_SET) or imports a helper that does. For a non-PQZ contract change.
 #   list       print that list and exit (no lane, no forge).
 #   modules    test/modules/* at the set, its pre-split side built at that set first (runs/2026-11-11-stacked-gate/
@@ -41,10 +42,12 @@ LANES=${LANES_DIR:-$ROOT/scratchpad/lanes}
 REL=${LANES#"$ROOT"/}
 setname() { sed -n 's/.*string internal constant NAME = "\(.*\)";/\1/p' "$1"; }
 dur() { printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); }
-# The set-sensitive test files, computed (not hand-listed, so a new set-reading test is never missed).
+# The set-sensitive test files, computed (not hand-listed, so a new set-reading test is never missed). `PqzSafety.` too: the
+# src library re-exports the set's ids and self-test hash (cx C-9: UARegistryBase.sol's `0x0142` stand-in answers
+# `PqzSafety.PQZL_ID`, so UARegistryPq.t.sol reads the set).
 sensitive() (
     cd "$EVM"
-    pat='PqzSet\.|kmax[0-9]|PQZ_SET'
+    pat='PqzSet\.|PqzSafety\.|kmax[0-9]|PQZ_SET'
     helpers=$(grep -rlE "$pat" test --include='*.sol' | grep -v -E '\.t\.sol$|/legacy/' | sed 's|.*/||; s|\.sol$||' | sort -u)
     {
         grep -rlE "$pat" test --include='*.t.sol' | grep -v /legacy/
@@ -205,10 +208,15 @@ flock -n 9 || {
     echo "lanes.sh: lane $S is busy: another run holds $REL/$S.lock (one writer per lane); wait for it to end" >&2
     exit 3
 }
-# The set lanes keep their installed PqzSet.sol (excluded, so --delete leaves it); mutants take the work tree's.
+# The set lanes keep their installed PqzSet.sol and pool hash libraries (excluded, so --delete leaves them); mutants take
+# the work tree's.
 X=
-[ "$S" = mutants ] || X=--exclude=/src/pqz/PqzSet.sol
-rsync -a --delete --copy-links --exclude=/out/ --exclude=/cache/ --exclude=target/ ${X:+"$X"} "$EVM/" "$LE/"
+XP=
+[ "$S" = mutants ] || {
+    X=--exclude=/src/pqz/PqzSet.sol
+    XP=--exclude=/src/pqz/pool/PqzPoolPerm*.sol
+}
+rsync -a --delete --copy-links --exclude=/out/ --exclude=/cache/ --exclude=target/ ${X:+"$X"} ${XP:+"$XP"} "$EVM/" "$LE/"
 rsync -a --delete --copy-links "$ROOT/smartcontracts/vectors/" "$L/smartcontracts/vectors/"
 rsync -a --delete --copy-links "$SETS/" "$L/pqz-core/params/sets/"
 # `modules` builds the pre-split side with script/modules/legacy_artifacts.py, which imports the chain tools' keccak
@@ -218,6 +226,12 @@ if [ "$S" != mutants ]; then
     # cp only on a change: an unchanged mtime keeps the lane's cache valid
     cmp -s "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol" ||
         cp "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol"
+    # the set's pool hash libraries with it (PQP-0010; gen_pool_hash.py writes them at every set, a stub without the hash)
+    mkdir -p "$LE/src/pqz/pool"
+    for f in PqzPoolPermMds.sol PqzPoolPermP2.sol; do
+        cmp -s "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f" ||
+            cp "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f"
+    done
 fi
 [ -z "$CLEAN" ] || rm -rf "$LE/out" "$LE/cache"
 # test/modules reads out/t66b-legacy (the pre-split releases, legacy_artifacts.py): the work tree's, unless `modules`

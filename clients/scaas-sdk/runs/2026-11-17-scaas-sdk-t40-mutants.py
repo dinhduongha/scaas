@@ -10,10 +10,10 @@ from mutants_lib import main
 P = "clients/scaas-rpc/runs/2026-11-22-evm-probes.py"
 T = "python3 -I clients/scaas-rpc/runs/test_evm_probes.py "
 E = "clients/scaas-rpc/src/evm.rs"
-RT = "cd clients/scaas-rpc && ../../scripts/capped cargo test --locked --offline -j2 --all-features --test evm_profiles -- --exact "
+RT = "cd clients/scaas-rpc && ../../scripts/capped cargo test --locked --offline -j2 --all-features --test evm_chain_profiles -- --exact "
 Q = "clients/scaas-sdk/src/op/quote.rs"
 N = "clients/scaas-sdk/src/wallet/native_evm.rs"
-ST = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --features wallet --test evm_profiles -- --exact "
+ST = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --features wallet --test evm_chain_profiles -- --exact "
 MUTANTS = [
     # the probe runner
     ("H1 without the chain id", [(P, 'ok &= e["chain_id"] == ctx["row"]["chainId"] and ', "ok &= ")], T + "h1_block0_and_chain_id"),
@@ -54,9 +54,9 @@ MUTANTS = [
                                             "    alloy::eips::BlockId::Number(alloy::eips::BlockNumberOrTag::Number(at.number))")],
      RT + "a_finalized_read_is_pinned_by_hash"),
     # the SDK: the owner's disabled kinds (2026-11-22, decisions CLI-SDK-32 (2))
-    ("a disabled kind signed", [("clients/scaas-sdk/src/op/mod.rs", "    if profile.disabled_kinds.iter().any(|k| k == name) {", "    if false {")],
+    ("a disabled kind signed", [("clients/scaas-sdk/src/op/mod.rs", "    if chain_profile.disabled_kinds.iter().any(|k| k == name) {", "    if false {")],
      ST + "a_disabled_kind_is_refused_before_signing"),
-    ("a registration's kind not checked", [("clients/scaas-sdk/src/account/register.rs", "        crate::op::ua_kind_enabled(&profile, k)?;", "        let _ = k;")],
+    ("a registration's kind not checked", [("clients/scaas-sdk/src/account/register.rs", "        crate::op::ua_kind_enabled(&chain_profile, k)?;", "        let _ = k;")],
      ST + "a_disabled_kind_is_refused_before_signing"),
     ("an unknown disabled kind taken", [("clients/scaas-sdk/src/lib.rs", '.any(|k| k != "pqz" && !scaas_ua::KINDS.iter().any(|x| x.name == k))', '.any(|_| false)')],
      ST + "a_disabled_kind_is_refused_before_signing"),

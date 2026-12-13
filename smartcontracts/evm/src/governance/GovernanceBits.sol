@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title The global table of bits 0-127 (owner 2026-11-02, CTR-GOV-10 and its Change of 2026-11-04): one meaning on every
+/// @title The global table of bits 0-127 (owner 2026-11-02, CTR-GOV-0010 and its Change of 2026-11-04): one meaning on every
 ///        SCaaS contract, allocated once, never renumbered. Bits 128-255 belong to each application contract, labelled by
 ///        `bitLabel`; no band is refused.
 library GovernanceBits {
@@ -20,7 +20,7 @@ library GovernanceBits {
     uint8 internal constant FEE_ROUTING = 12;
     uint8 internal constant RESCUABLE = 17;
     uint8 internal constant MODERATE = 21;
-    /// @dev A holder moves units out of an account to another, public balances only, with no record (CTR-GOV-20, owner
+    /// @dev A holder moves units out of an account to another, public balances only, with no record (CTR-GOV-0020, owner
     ///      2026-11-05): any holder (never contract-only), `WHOLE` or `LIMITED`, on the regulated kinds 8-13 only; a plain
     ///      kind refuses it. Its entry is plan T32.
     uint8 internal constant OPERATOR_TRANSFER = 22;
@@ -42,7 +42,7 @@ library GovernanceBits {
     uint8 internal constant WRAP_LIST = 26;
     uint8 internal constant REDEEMER = 27;
     uint256 internal constant WRAP_CONTROLS = (1 << WRAP_LIMIT) | (1 << WRAP_LIST) | (1 << REDEEMER);
-    /// @dev Round 3s (spec 2026-11-10-token-lists.md §3, CTR-GOV-24, owner 2026-11-10): the compliance registry check of the
+    /// @dev Round 3s (spec 2026-11-10-token-lists.md §3, CTR-GOV-0024, owner 2026-11-10): the compliance registry check of the
     ///      regulated kinds 8-13, under one bit (what bits 8 and 9 did before): a capability, no holder; set at creation or
     ///      by `enableFeature`, at once; disabled by `disableFeature` after `grantDelay` (in the regulated delayed set).
     ///      Bits 8 and 9 are the token's own lists (`setAllowed`, `setDenied`): powers, any holder.
@@ -52,17 +52,17 @@ library GovernanceBits {
     ///      default, set and locked at creation only (`DexConfig.features` / `lockedFeatures`), never enabled later; the
     ///      admin's `disableFeature` opens the markets for good unless locked.
     uint8 internal constant CLOSED_MARKETS = 29;
-    /// @dev Round 3zb (spec 2026-11-13-burner-wrap-caps.md §1, CTR-GOV-29, owner 2026-11-13): a power with a scalar (the
+    /// @dev Round 3zb (spec 2026-11-13-burner-wrap-caps.md §1, CTR-GOV-0029, owner 2026-11-13): a power with a scalar (the
     ///      amount burnt), on the Normal kinds 0, 2, 4, 8, 10, 12; any holder. Only a holder burns, only its own balance,
     ///      within its grant (`burn`, `mtxBurn`, the generic `mtxExecute` burn; never the confidential unshield). Exclusive
     ///      with `BURNABLE` at creation (`FeatureConflict(30, 2)`); never enabled later; the admin's `disableFeature` stops
     ///      every burn for good unless locked.
     uint8 internal constant BURNER = 30;
-    /// @dev Round 3zc (spec §3, CTR-GOV-30, owner 2026-11-13): a capability on the wrapped kinds 1, 3, 5, 9, 11, 13: the
+    /// @dev Round 3zc (spec §3, CTR-GOV-0030, owner 2026-11-13): a capability on the wrapped kinds 1, 3, 5, 9, 11, 13: the
     ///      admin may change `maxSupply` (a hybrid's) and `maxWrapSupply`, each after `grantDelay` (`setMaxSupply`,
     ///      `setMaxWrapSupply`); unset, or disabled (one-way), both caps are fixed for good. Never enabled later.
     uint8 internal constant SUPPLY_CAP_ADJUSTABLE = 31;
-    /// @dev The setAuditor round (spec 2026-11-17-set-auditor.md §3, CTR-GOV-31, owner 2026-11-17): a power on the confidential
+    /// @dev The setAuditor round (spec 2026-11-17-set-auditor.md §3, CTR-GOV-0031, owner 2026-11-17): a power on the confidential
     ///      kinds 2, 3, 4, 5, 10, 11, 12, 13 only: a holder replaces the token's auditor (`setAuditorKey` / `setAuditorUA`) after
     ///      `max(noticePeriod(), grantDelay)`, with the new auditor's consent. Any holder (a single key too), never contract-only,
     ///      never delay-relaxed, never delegable (`DelegableRefused`); set at creation only, not on a token without an auditor
@@ -75,7 +75,7 @@ library GovernanceBits {
     uint256 internal constant ENABLEABLE = (1 << ALLOWLIST) | (1 << DENYLIST) | (1 << KYC);
     uint256 internal constant NOT_DISABLEABLE = (1 << ALLOWLIST) | (1 << DENYLIST);
 
-    /// @dev Flags 5–9 and 28 (CTR-AS-17, CTR-GOV-18, CTR-GOV-24): the controls of the regulated kinds 8–13; no plain kind's
+    /// @dev Flags 5–9 and 28 (CTR-AS-0017, CTR-GOV-0018, CTR-GOV-0024): the controls of the regulated kinds 8–13; no plain kind's
     ///      valid mask holds them, so a plain kind refuses each with `FeatureInvalidForKind` (regulated-kinds spec Q3).
     uint256 internal constant REGULATED =
         (1 << FREEZE) | (1 << FORCE) | (1 << PAUSE) | (1 << ALLOWLIST) | (1 << DENYLIST) | (1 << KYC);
@@ -86,19 +86,19 @@ library GovernanceBits {
         | (1 << DENYLIST) | (1 << TAX) | (1 << PQZ_PROOF);
     /// @dev What the PQZ kinds 4, 5, 12, 13 add to their base kind's valid and role masks (bit 24).
     uint256 internal constant PQZ_KIND_BITS = 1 << PQZ_PROOF;
-    /// @dev The contract-only bits a threshold (`msig`) UA may hold as a contract (RK-1, CTR-AS-03 Change, owner
+    /// @dev The contract-only bits a threshold (`msig`) UA may hold as a contract (RK-1, CTR-AS-0003 Change, owner
     ///      2026-11-05); any other contract-only bit (`RATE_ADJUSTABLE`) still takes a native id with code.
     uint256 internal constant REGULATED_ROLES =
         (1 << FREEZE) | (1 << FORCE) | (1 << PAUSE) | (1 << RECORD) | (1 << MODERATE);
     uint256 internal constant ALWAYS_LOCKED = (1 << PAYABLE) | (1 << BURNABLE) | (1 << RESCUABLE);
 
-    // Per kind (CTR-TOK-22, spec §1.2). No plain kind takes a bit of 5-9 or 28: each refuses them as invalid for the kind;
-    // the regulated kinds 8-13 hold them (CTR-AS-17, CTR-GOV-03, CTR-GOV-24), and bit 22 (CTR-GOV-20).
-    /// @dev `RESCUABLE` on every token kind (spec §6.2, CTR-GOV-06): set at creation, always locked;
-    ///      `rescueTo` comes only with it, and 0 there stores `SCAAS_DEV_RESCUE` (CTR-GOV-25).
+    // Per kind (CTR-TOK-0022, spec §1.2). No plain kind takes a bit of 5-9 or 28: each refuses them as invalid for the kind;
+    // the regulated kinds 8-13 hold them (CTR-AS-0017, CTR-GOV-0003, CTR-GOV-0024), and bit 22 (CTR-GOV-0020).
+    /// @dev `RESCUABLE` on every token kind (spec §6.2, CTR-GOV-0006): set at creation, always locked;
+    ///      `rescueTo` comes only with it, and 0 there stores `SCAAS_DEV_RESCUE` (CTR-GOV-0025).
     uint256 internal constant NORMAL_BITS =
         (1 << PAYABLE) | (1 << MINTABLE) | (1 << BURNABLE) | (1 << RESCUABLE) | (1 << BURNER);
-    /// @dev `MINTABLE` makes a hybrid (spec §5.2, CTR-GOV-12): set at creation iff `maxSupply != 0`.
+    /// @dev `MINTABLE` makes a hybrid (spec §5.2, CTR-GOV-0012): set at creation iff `maxSupply != 0`.
     uint256 internal constant WRAPPED_BITS = (1 << PAYABLE) | (1 << MINTABLE) | (1 << RATE_ADJUSTABLE)
         | (1 << WRAP_DISABLEABLE) | (1 << RESCUABLE) | WRAP_CONTROLS | (1 << SUPPLY_CAP_ADJUSTABLE);
     /// @dev The masks of each kind (spec §1.2): the bits with a holder, those whose holder must have code, those whose power

@@ -1,4 +1,4 @@
-// smartcontracts/vectors/ua/uatrade_kat.json (UA-5b, dex.md CTR-DEX-25/26): a UA's order, its cancel and the lane
+// smartcontracts/vectors/ua/uatrade_kat.json (UA-5b, dex.md CTR-DEX-0025/0026): a UA's order, its cancel and the lane
 // invalidation under the purpose trade. Each row's typed data hashes to its digest and the builders rebuild it; the native
 // rows recover the native key; p256, bip340 and ed25519 auths verify with noble under trade and fail under metatx; the
 // mldsa65 rows verify with @noble/post-quantum (the other derived kinds: on chain, test/ua/UATradeVectors.t.sol).

@@ -15,7 +15,7 @@ import * as ua from "../src/ua.js";
 import { encodeMemberSigs } from "../src/ua-verify.js";
 import { seedFromWords } from "../src/seed.js";
 import { PQ_KINDS, pqKeygen, pqMessage } from "../src/pq.js";
-import { schnorrSign as zetherSchnorr } from "../src/zether.js";
+import { schnorrSignVectorNonce as zetherSchnorr } from "./zether-vector-nonce.mjs";
 
 const ZERO32 = new Uint8Array(32);
 export const int = (b) => BigInt(hex(b));
@@ -221,7 +221,7 @@ export const pqzKeyOf = (set, other = "") =>
   shake256(utf8ToBytes(`scaas ua-1 vector pqz-mlwe key${other}`), { dkLen: PQZ_SETS[set].pqzKeyLength });
 export const pqzPopOf = (set, other = "") =>
   shake256(utf8ToBytes(`scaas ua-8 vector pqz-pop ${set}${other}`), { dkLen: PQZ_SETS[set].pqzPopLength });
-/** UA-8 D15: a real KEM key from a fixed label, as the registry stores it (CTR-UA-32 scheme byte): 0x01 ‖ ML-KEM-1024 ek ‖
+/** UA-8 D15: a real KEM key from a fixed label, as the registry stores it (CTR-UA-0032 scheme byte): 0x01 ‖ ML-KEM-1024 ek ‖
  *  X25519 pk (X-Wing order, 1 + 1,568 + 32 bytes). The key material is the pre-scheme vectors' (same seeds). */
 export function kemPublicKey(label) {
   const seed = shake256(utf8ToBytes(`scaas ua-8 vector kem ${label}`), { dkLen: 96 });

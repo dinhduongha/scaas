@@ -1,4 +1,4 @@
-//! Task 6 (spec §2 rows 4–7, 10, 12, 15; §3.4, §3.7; CTR-MTX-26, CTR-MTX-16): the value entries `mtx_pay`,
+//! Task 6 (spec §2 rows 4–7, 10, 12, 15; §3.4, §3.7; CTR-MTX-0026, CTR-MTX-0016): the value entries `mtx_pay`,
 //! `mtx_pay_meta`, `mtx_transfer`, `mtx_execute_transfer` — lanes per payer `(from, lane)`, events, storage paid from
 //! the attached deposit once per call, the passkey-for-value policy (ruling R8). One sandbox per test.
 mod common;
@@ -724,7 +724,7 @@ async fn batch_of_actions_atomic() {
     assert_eq!((t.balance(&h).await, t.balance(&bob).await), (80, 20));
 }
 
-/// Ruling R8 (NET-ALL-23 item 3): with POLICY_PASSKEY_FOR_VALUE set, every value entry needs a passkey signature;
+/// Ruling R8 (NET-ALL-0023 item 3): with POLICY_PASSKEY_FOR_VALUE set, every value entry needs a passkey signature;
 /// wallet keys still authorise key ops.
 #[tokio::test]
 async fn policy_passkey_for_value() {
@@ -818,7 +818,7 @@ async fn pay_meta_size_bound_measured() {
             (last, hi, failed_lane) = (format!("{:?}", out.failures()), mid, op.lane);
         }
     }
-    // a failed pay-meta leaves its lane unused and moves nothing (its logs stay in the failed outcome: NET-NEAR-07)
+    // a failed pay-meta leaves its lane unused and moves nothing (its logs stay in the failed outcome: NET-NEAR-0007)
     assert_eq!(t.lane_nonce(&h, failed_lane).await, 0);
     assert_eq!(
         (t.balance(&h).await, t.balance(&bob).await),

@@ -30,14 +30,17 @@ const STATES = [
 
 test("ownTag: the KAT rows, recomputed here with HKDF-SHA256 then HMAC-SHA256 (label PQZ/owntag/v1, empty salt)", () => {
   const seed = seedFromWords(KAT.mnemonic);
-  assert.equal(KAT.ownTag.length, 3);
+  // owner 2026-12-02 (final): a fourth row with a counter above 2^32, the counter the full 32-byte word
+  assert.equal(KAT.ownTag.length, 4);
+  assert.ok(BigInt(KAT.ownTag[3].sendCounter) > 1n << 32n, "a counter above 2^32");
   for (const r of KAT.ownTag) {
     assert.equal(r.label, "PQZ/owntag/v1");
     assert.equal(r.seed32, hex(pqzKeySeed(seed, 0, 0, r.version)), `the version ${r.version} seed`);
     const key = hkdf(sha256, fromHex(r.seed32), new Uint8Array(0), utf8ToBytes("PQZ/owntag/v1"), 32);
-    const be32 = fromHex(BigInt(r.sendCounter).toString(16).padStart(8, "0"));
-    const msg = concatBytes(fromHex(r.chainUid), fromHex(r.token), fromHex(r.fromUA), be32, fromHex(r.ctHash));
-    assert.equal(msg.length, 32 + 20 + 32 + 4 + 32);
+    // the counter as the statement word H_SEND_COUNTER: 32 bytes, big-endian (owner 2026-12-02, final)
+    const ctr = fromHex(BigInt(r.sendCounter).toString(16).padStart(64, "0"));
+    const msg = concatBytes(fromHex(r.chainUid), fromHex(r.token), fromHex(r.fromUA), ctr, fromHex(r.ctHash));
+    assert.equal(msg.length, 32 + 20 + 32 + 32 + 32);
     assert.deepEqual(
       [r.key, r.message, r.ownTag],
       [hex(key), hex(msg), hex(hmac(sha256, key, msg))],
@@ -53,7 +56,7 @@ test("ownTag: the KAT rows, recomputed here with HKDF-SHA256 then HMAC-SHA256 (l
   assert.notEqual(KAT.ownTag[0].ownTag, KAT.ownTag[1].ownTag);
 });
 
-test("ownTag: from the packed parts, keccak256(P(u) ‖ P(v_f)); every input changes it; be32 counter only", () => {
+test("ownTag: from the packed parts, keccak256(P(u) ‖ P(v_f)); every input changes it; the counter a 32-byte word, no bound", () => {
   const r = KAT.ownTag[0];
   const pu = utf8ToBytes("a packed u");
   const pvf = utf8ToBytes("a packed v_f");
@@ -68,7 +71,18 @@ test("ownTag: from the packed parts, keccak256(P(u) ‖ P(v_f)); every input cha
   ]) {
     assert.notEqual(pqzOwnTag({ ...r, [k]: v }).ownTag, r.ownTag, k);
   }
-  assert.throws(() => pqzOwnTag({ ...r, sendCounter: 2n ** 32n }), /be32/);
+  // owner 2026-12-02 (final): no width conversion or bound below the word: 2^32 and 2^64 - 1 are counters like any other
+  for (const c of [2n ** 32n, 2n ** 64n - 1n]) {
+    const t = pqzOwnTag({ ...r, sendCounter: c });
+    const word = fromHex(c.toString(16).padStart(64, "0"));
+    const msg = concatBytes(fromHex(r.chainUid), fromHex(r.token), fromHex(r.fromUA), word, fromHex(r.ctHash));
+    assert.equal(t.message, hex(msg), `counter ${c}: the 32-byte word`);
+    assert.notEqual(
+      t.ownTag,
+      pqzOwnTag({ ...r, sendCounter: c & 0xffffffffn }).ownTag,
+      `counter ${c}: not its low 32 bits`,
+    );
+  }
   assert.throws(() => pqzOwnTag({ ...r, token: "0x" + "11".repeat(32) }), /20 bytes/);
 });
 

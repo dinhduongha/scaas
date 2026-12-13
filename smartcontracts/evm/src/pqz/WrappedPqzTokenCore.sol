@@ -25,7 +25,7 @@ import {IConfidentialWrappedToken} from "../confidential/IConfidentialToken.sol"
 import {IPqzToken, IPqzWrappedToken} from "./IPqzToken.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title Kind `WRAPPED_PQZ` (CTR-TOK-21, CTR-PQZ-22): the wrapper of 1–8 legs with the PQZ layer (P6g plan D1).
+/// @title Kind `WRAPPED_PQZ` (CTR-TOK-0021, CTR-PQZ-0022): the wrapper of 1–8 legs with the PQZ layer (P6g plan D1).
 /// @notice **UNAUDITED.** Any chain whose `PQZ` precompile passes the self-test (`PqzSafety`); never on Hedera.
 ///         Legs, rates, reserves,
 ///         `wrap` / `unwrap` and the roles are `WrappedToken`'s; the layer adds `mtxWrapShield` (a leg's underlying
@@ -42,7 +42,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer {
     );
 
     /// @dev The factory's append (`OpenFactory.deployTokenImplementation`, chain-neutral spec §2.1): its address; no
-    ///      `implArgs`. The env (`deps[ENV_PQZ_VERIFIER]` the release's `PqzKeyVerifier`, CTR-ZTH-20 / CTR-PQZ-10; a
+    ///      `implArgs`. The env (`deps[ENV_PQZ_VERIFIER]` the release's `PqzKeyVerifier`, CTR-ZTH-0020 / CTR-PQZ-0010; a
     ///      registry) is checked by `validateEnv` (`PqzStateLib`).
     constructor(address factory_, bytes memory implArgs) WrappedTokenCore(factory_, implArgs) {}
 
@@ -62,7 +62,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer {
     }
 
     function _validBits() internal pure virtual override(GovernanceBaseCore, WrappedTokenCore) returns (uint256) {
-        // bit 24 (group 3h, PQZ proof path spec §5), bit 32 (CTR-GOV-31)
+        // bit 24 (group 3h, PQZ proof path spec §5), bit 32 (CTR-GOV-0031)
         return GovernanceBits.WRAPPED_BITS | GovernanceBits.PQZ_KIND_BITS | GovernanceBits.AUDITOR_BITS;
     }
 
@@ -89,7 +89,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer {
         );
     }
 
-    // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-PQZ-22)
+    // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-PQZ-0022)
 
     /// @notice Pulls `amountIn` of leg `underlying` (native: `msg.value`); the public-equivalent `minted`, a multiple of
     ///         `shieldScale` (`AmountNotScaled`), is minted to `SHIELD_POOL` (D19) and becomes a TRIVIAL entry of
@@ -204,7 +204,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer {
         WrappedLib.rescue(asset);
     }
 
-    /// @notice As `WrappedToken` (also cancels a pending rate change, CTR-TOK-06); restated for the second base.
+    /// @notice As `WrappedToken` (also cancels a pending rate change, CTR-TOK-0006); restated for the second base.
     function _disableFeatureBody(uint8 bit) internal virtual override(GovernanceBaseCore, WrappedTokenCore) {
         _wrapControlsOff(bit); // group 3l
         bool applied = GovernanceLib.disableFeature(bit, _govSubject(), _delayedRelaxBits());
@@ -256,7 +256,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer {
         return PqzLayer._batchable(sel);
     }
 
-    // ------------------------------------------------------------------ allowlist (CTR-MTX-19, CTR-PQZ-21)
+    // ------------------------------------------------------------------ allowlist (CTR-MTX-0019, CTR-PQZ-0021)
 
     /// @notice `WrappedToken`'s eight, then the PQZ ops and the two leg paths, each `ABSOLUTE` (incl. the rollover
     ///         and `mtxPrepareAcc`).

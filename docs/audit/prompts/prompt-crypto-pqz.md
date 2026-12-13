@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed
@@ -43,22 +43,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -94,29 +94,29 @@ a library or a module (DELEGATECALL) must keep behaviour; say so when it does no
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 /
   70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
@@ -168,15 +168,15 @@ vertical read shows.
   `pqzl/rust/src/params/`, `pqz_*_params.h`, `PqzSet.sol`, at `n2048-kmax1024`, `n2304-kmax4096`, `n2560-kmax16384`,
   `n2816-kmax65536`
 - **The three-key model** (registry key PRECOMPILE; shared OFFCHAIN key with the sealed opening and holder-signed rollover;
-  optional per-token OFFCHAIN key): `PqzCore.sol`, `src/ua/UARegistry*.sol` (scoped key records, CTR-UA-43), `ua-rs`
+  optional per-token OFFCHAIN key): `PqzCore.sol`, `src/ua/UARegistry*.sol` (scoped key records, CTR-UA-0043), `ua-rs`
   `src/pqz3k.rs`, `src/pqz3k/handle.rs`, `pqz-core/ffi/src/opening.rs`, clientkeys `src/pqzopen.js`, the verifier service
 
 **Specifications and standards to read first:**
 - `T/pqz-core/pqzl/README.md`, `T/pqz-core/pqzh/README.md`, `T/pqz-core/ffi/README.md`, `T/pqz-core/params/sets/README.md`,
   `T/docs/contracts/pq-zero-knowledge.md`, `T/docs/research/pqz-specialised-verifier.md`
 - specs `T/docs/superpowers/specs/2026-11-13-pqz-three-keys.md`, `2026-11-06-pqz-proof-path.md`, `2026-11-06-attested-verify.md`,
-  `2026-11-06-pqz-key-versions.md`; decisions ARCH-POS-13 and its Changes of 2026-11-13, CTR-PQZ-03, -07, -08, -28, -37,
-  CTR-UA-43, CLI-SGN-51
+  `2026-11-06-pqz-key-versions.md`; decisions ARCH-POS-0013 and its Changes of 2026-11-13, CTR-PQZ-0003, -0007, -0008, -0028, -0037,
+  CTR-UA-0043, CLI-SGN-0051
 
 **Invariants to check (beyond section 5; each a finding when it fails):**
 1. Every public input is bound into Fiat-Shamir in every implementation (C, Rust, wasm32, Ligero), and every field the
@@ -190,11 +190,11 @@ vertical read shows.
 4. The dispatch maps each `proofSystemId` to exactly one verifier everywhere (`pqz-ffi`, the precompile's `PqzSetIds.cs`, the
    verifier service, `PQZL_SPLIT_ID` only off chain); retired ids refused.
 5. The three-key model: each token class uses the key the ruling names and no other; a sealed opening per credit checked by
-   re-encryption and byte comparison, never by decrypting with `s` (`opening.rs`, CLI-SGN-51); no PQZ key applied to a value
+   re-encryption and byte comparison, never by decrypting with `s` (`opening.rs`, CLI-SGN-0051); no PQZ key applied to a value
    not first shown well formed.
-6. No decryption oracle in any layer (ARCH-POS-13): no verdict, error, timing or later action depends on decrypting a
+6. No decryption oracle in any layer (ARCH-POS-0013): no verdict, error, timing or later action depends on decrypting a
    ciphertext someone else chose; the own-key OFFCHAIN risk stays in that token (accepted).
-7. Constant time and zeroize in the provers; parameters at or above the claimed level (CTR-PQZ-03) at every set.
+7. Constant time and zeroize in the provers; parameters at or above the claimed level (CTR-PQZ-0003) at every set.
 
 **Prior reports (do not re-report what they list as fixed; give the closure table):**
 - `T/docs/research/security-review-record.md` (index of every review, and what no review covered)
@@ -215,17 +215,17 @@ vertical read shows.
   clients, vectors)
 - `T/pqz-core/runs/gate/3zh-g2-<set>-summary.txt` for the four sets
 
-**Also accepted for this unit (do not report):** the own-key OFFCHAIN token risk (CTR-PQZ-37); the shared-key OFFCHAIN class
- rulings (three-key spec Q8 / Q9); the rollover floor C0-6 (CTR-PQZ-08 (a)); the pqz-core audit-fix batch 8b-2 (fixture gaps
+**Also accepted for this unit (do not report):** the own-key OFFCHAIN token risk (CTR-PQZ-0037); the shared-key OFFCHAIN class
+ rulings (three-key spec Q8 / Q9); the rollover floor C0-6 (CTR-PQZ-0008 (a)); the pqz-core audit-fix batch 8b-2 (fixture gaps
  already known: name them, do not count them as new).
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
 | # | Dimension | What to hunt in this unit |
 |---|---|---|
-| 1 | Conformance | CTR-PQZ-03 parameters, the relations as the README states them, the three-key rulings. |
+| 1 | Conformance | CTR-PQZ-0003 parameters, the relations as the README states them, the three-key rulings. |
 | 2 | Cryptography | **Leads this dimension for its family, read vertically.** Section 8's invariants 1-7 through C, Rust, wasm32, the precompile and the verifier service, at all four sets. |
 | 3 | Security | A verdict for a statement the contract did not build; `PQZL_SPLIT_ID` reachable on chain; a key used outside its class. |
 | 4 | Rules that do not bend | No decryption oracle in any layer; ciphertexts in state; maximal support (the OFFCHAIN mode where no precompile exists). |
@@ -274,5 +274,5 @@ security
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

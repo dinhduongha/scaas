@@ -21,7 +21,9 @@ const PORTABLE: &str = include_str!("../../../../vectors/ua/portable.json");
 const PAYMETA: &str = include_str!("../../../../vectors/metatx/legacy/ua-mtx-merge/paymeta.json");
 
 /// The S3 kinds (spec §3).
-const S3: [u32; 7] = [0x0100, 0x0101, 0x0102, 0x0108, 0x0120, 0x0130, 0x0131];
+const S3: [u32; 8] = [
+    0x0100, 0x0101, 0x0102, 0x0108, 0x0120, 0x0130, 0x0131, 0x0134,
+];
 
 /// Calls the crate-private functions inside a contract frame, so a failure (contract or host error) is an `Err`.
 #[contract]
@@ -339,8 +341,8 @@ fn portable_digests_match_portable_json() {
             s3 += 1;
         }
     }
-    assert_eq!(all, 27); // + mldsa87, fndsa1024 (CTR-UA-39 / -40): their digests, not their `ua_message` (KindDisabled here)
-    assert!(s3 >= 7 + 6, "single-key S3 rows and the msig rows");
+    assert_eq!(all, 27); // + fndsa1024 (CTR-UA-0040): its digests, not its `ua_message` (KindDisabled here)
+    assert!(s3 >= 8 + 6, "single-key S3 rows and the msig rows");
 }
 
 /// The token's `cross_implementation_vector` (`token/src/test.rs`): pay(FROM, TO, 12345, 0x11×32, 1_800_000_300) on
@@ -447,6 +449,14 @@ fn kind_mldsa65_vectors_verify() {
 #[test]
 fn kind_mldsa65_negatives_fail() {
     kind_vectors(&pq("mldsa65"), true);
+}
+#[test]
+fn kind_mldsa87_vectors_verify() {
+    kind_vectors(&pq("mldsa87"), false);
+}
+#[test]
+fn kind_mldsa87_negatives_fail() {
+    kind_vectors(&pq("mldsa87"), true);
 }
 
 /// RFC 8032 §7.1 and the strictness rows, `valid` as given (host `verify_strict` plus the contract's key check).
@@ -631,7 +641,7 @@ const RP_ID_HASH: [u8; 32] = [0x5a; 32];
 /// `(key_data, auth)` for `ua_msg(webauthn-p256, metatx, digest)` with the given clientDataJSON tail after the challenge.
 fn passkey(env: &Env, digest: &BytesN<32>, tail: &str) -> (Bytes, Bytes) {
     let sk = SigningKey::from_bytes(&[7u8; 32].into()).unwrap();
-    let pt = sk.verifying_key().to_encoded_point(false);
+    let pt = sk.verifying_key().to_sec1_point(false);
     let mut kd = pt.as_bytes()[1..].to_vec();
     kd.extend_from_slice(&RP_ID_HASH);
     let kd = b(env, &kd);
@@ -649,7 +659,7 @@ fn passkey(env: &Env, digest: &BytesN<32>, tail: &str) -> (Bytes, Bytes) {
     let mut signed = auth_data.clone();
     signed.extend_from_slice(&env.crypto().sha256(&b(env, cdj.as_bytes())).to_array());
     let sig: Signature = sk.sign(&signed);
-    let sig = sig.normalize_s().unwrap_or(sig).to_bytes();
+    let sig = sig.normalize_s().to_bytes();
     (
         kd,
         b(env, &abi_encode_webauthn(&auth_data, cdj.as_bytes(), &sig)),
@@ -697,7 +707,7 @@ fn webauthn_origin_not_compared() {
     c.check(&0x0100, &kd, &p, &digest, &auth);
 }
 
-/// NET-SOR-13: `"crossOrigin":true` and a `topOrigin` are refused (signatures valid over those clientDataJSONs).
+/// NET-SOR-0013: `"crossOrigin":true` and a `topOrigin` are refused (signatures valid over those clientDataJSONs).
 #[test]
 fn webauthn_cross_origin_refused() {
     let (env, c) = setup();
@@ -791,7 +801,7 @@ fn webauthn_blob_canonical_only() {
     }
 }
 
-/// `ua_message` for any kind, test-only: a derived kind (`fndsa512`) takes its TAG from `kinds.json` and the CTR-UA-12
+/// `ua_message` for any kind, test-only: a derived kind (`fndsa512`) takes its TAG from `kinds.json` and the CTR-UA-0012
 /// formula is applied here. The registry never builds that kind's message: its id takes the TAG, a relayer attests its
 /// signature off chain.
 fn msg_of(env: &Env, kind: u32, purpose: [u8; 32], d: &BytesN<32>) -> StdVec<u8> {

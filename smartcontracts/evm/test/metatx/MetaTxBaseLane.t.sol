@@ -6,8 +6,8 @@ import {MetaTxAddressBase} from "../../src/metatx/MetaTxAddressBase.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 
-/// Test-only: a second signed "struct" (stands for P1b's `MetaTransfer`) sharing the lane space (CTR-MTX-15),
-/// and an allowlisted function that is NOT `nonReentrant` (CTR-MTX-18 fail-closed).
+/// Test-only: a second signed "struct" (stands for P1b's `MetaTransfer`) sharing the lane space (CTR-MTX-0015),
+/// and an allowlisted function that is NOT `nonReentrant` (CTR-MTX-0018 fail-closed).
 contract LaneHarness is MetaTxAddressBase {
     constructor() MetaTxAddressBase("SCaaS Lane", bytes32(uint256(1))) {}
 

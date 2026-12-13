@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from mutants_lib import main
 
 P = "clients/scaas-sdk/src/op/prepared.rs"
-R = "clients/scaas-sdk/gas/reference.json"
+R = "clients/scaas-sdk/gas/reference"
 POL = "clients/ua-rs/src/wallet/policy.rs"
 M = "smartcontracts/evm/test/gas/SdkGasMeter.sol"
 F = "vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots"

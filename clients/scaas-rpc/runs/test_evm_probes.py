@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Tests of the EVM probe runner (2026-11-22-evm-probes.py; NET-EVM-19 H1-H8 and the profile probes of SDK plan T40) against
+"""Tests of the EVM probe runner (2026-11-22-evm-probes.py; NET-EVM-19 H1-H8 and the chain profile probes of SDK plan T40) against
 in-process fake JSON-RPC nodes on 127.0.0.1:0. Each negative test has its positive control beside it.
   python3 -I clients/scaas-rpc/runs/test_evm_probes.py [name…]"""
 import importlib.util
@@ -305,7 +305,7 @@ def h8_pinned_head_read():
     assert v == "FAIL" and f["mismatch"] == 1, f
 
 
-# ---- the profile probes of T40
+# ---- the chain profile probes of T40
 
 
 def fork_level():

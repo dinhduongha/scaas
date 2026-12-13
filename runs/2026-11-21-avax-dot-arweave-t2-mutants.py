@@ -10,7 +10,7 @@ from mutants_lib import main
 
 E = "clients/scaas-rpc/src/evm.rs"
 R = "clients/scaas-rpc/runs/2026-11-22-evm-probes.py"
-TR = "cd clients/scaas-rpc && ../../scripts/capped cargo test --locked --offline -j2 --all-features --test evm_profiles "
+TR = "cd clients/scaas-rpc && ../../scripts/capped cargo test --locked --offline -j2 --all-features --test evm_chain_profiles "
 TP = "python3 -I clients/scaas-rpc/runs/test_evm_probes.py "
 MUTANTS = [
     (

@@ -15,6 +15,9 @@ import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
+import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
+import {ZetherPoolSpendLib} from "../../src/zether/pool/ZetherPoolSpendLib.sol";
+import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
@@ -23,6 +26,7 @@ import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {deployKindModules, deployDexModules, kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
@@ -52,7 +56,7 @@ function plainEnv(
     (e.registry, e.smartKeyAccountImpl, e.hedera) = (registry, ska, hedera);
 }
 
-/// @notice A `*_ZETHER` environment: `deps` = transfer, burn, inner-product verifier, disclosure (CTR-ZTH-20).
+/// @notice A `*_ZETHER` environment: `deps` = transfer, burn, inner-product verifier, disclosure (CTR-ZTH-0020).
 function zetherEnv(
     address factory,
     bytes32 uid,
@@ -107,11 +111,14 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](3 + (und ? 1 : 0) + (zth ? 1 : 0) + (zwr ? 1 : 0) + (pqz ? 4 : 0) + (pwr ? 1 : 0));
+    l = new address[](3 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 4 : 0) + (pwr ? 1 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     uint256 n = 3;
     if (und) l[n++] = address(WrappedLib);
     if (zth) l[n++] = address(ZetherLib);
+    if (zth) l[n++] = address(ZetherPoolLib); // zether-pool L2 Task 14: `ZetherLib.init` links it (ZAP-0002)
+    if (zth) l[n++] = address(PoseidonBls); // Task 17: `ZetherPoolLib`'s deposit links it (the leaf, the trees)
+    if (zth) l[n++] = address(ZetherPoolSpendLib); // controller call 32: module O's spends link it (the split by flow)
     if (zwr) l[n++] = address(ZetherWrappedLib);
     if (pqz) {
         (l[n], l[n + 1], l[n + 2], l[n + 3]) =
@@ -122,12 +129,14 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
 }
 
 /// @notice The link closure of `UARegistry` (typed-signing R2; T66b 3.1b: two libraries by domain; owner 2026-11-19: three,
-///         `UARegistryRegLib` split from the core; in the order of its `linkReferences`, by source path, each library's own
+///         `UARegistryRegLib` split from the core; owner 2026-12-06, plan 2026-12-05-pqz-anonymity-l2 Task 25-0: four,
+///         + `UARegistryPayLib`; in the order of its `linkReferences`, by source path, each library's own
 ///         first). No release env pins it: the registry has no factory, its init code embeds the
 ///         addresses. Checked against `linkReferences` by `LinkClosure.t.sol`.
 function registryClosureLibs() pure returns (address[] memory l) {
-    l = new address[](3);
-    (l[0], l[1], l[2]) = (address(UARegistryAuxLib), address(UARegistryCoreLib), address(UARegistryRegLib));
+    l = new address[](4);
+    (l[0], l[1], l[2], l[3]) =
+    (address(UARegistryAuxLib), address(UARegistryCoreLib), address(UARegistryRegLib), address(UARegistryPayLib));
 }
 
 /// @notice `e` with `kind`'s link closure pinned (libraries and their code hashes).
@@ -229,7 +238,7 @@ library Catalogue {
         return dex(f, version, code, ska, address(0));
     }
 
-    /// @dev As above on a DEX env naming `registry` (G1, CTR-GOV-33: a DEX on a later registry generation).
+    /// @dev As above on a DEX env naming `registry` (G1, CTR-GOV-0033: a DEX on a later registry generation).
     function dex(OpenFactory f, uint64 version, bytes memory code, address ska, address registry)
         internal
         returns (address)

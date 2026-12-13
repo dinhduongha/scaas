@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# actionlint 1.7.12, the newest release (2026-03-30; its main branch too), predates GitHub's ubuntu-26.04 runner (GA
+# 2026-09-17) and refuses the label as unknown: declared here until an actionlint release knows it, then this file goes.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

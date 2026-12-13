@@ -8,7 +8,7 @@ before a release. For the terms used here (relation, form, op, SV, `proofSystemI
 
 **Refreshed 2026-10-30 (fs3 Task 6) at the set `n2304-kmax4096`.** The package was made at the retired 2026-10-17 freeze
 (`n2048-kmax1024`, PQZL v2 `0x2e07e6ed…`, PQZH v1 `0x0a47a768…`, `runs/freeze-2026-10-17/`; both ids are refused today, the
-v2 transcript is the forgeable one fixed by the PQZL v3 Fiat–Shamir fix, decisions CTR-PQZ-09). `reproduce.sh` now exports
+v2 transcript is the forgeable one fixed by the PQZL v3 Fiat–Shamir fix, decisions CTR-PQZ-0009). `reproduce.sh` now exports
 `PQZ_SET=n2304-kmax4096` (its KAT check reads that set's own `lazer-3330e48-kat.json`; `--upstream` compares the fork
 and upstream LaZer at one set, `n2048-kmax1024`: both sides are built and KAT-checked there), and `expected-results.json` carries the figures of the Docker quick run
 `runs/fs3-t6-docker-quick-fail-0448/` (`changes` entry "v3 transcript + D-2/D-3"): `relations.*.fnv` n = 1 / 2 / 3 from
@@ -32,7 +32,7 @@ KAT, the fix checks, the PQZL differential, C = Rust = wasm32, the vectors, pqz-
 PQZH cross-checks, fuzz and the Rust core, at each of the four sets; logs `../runs/gate/`). The sets and their numbers:
 [`../params/sets/README.md`](../params/sets/README.md).
 
-**What it covers** (scope: both systems, owner 2026-10-14, replacing "PQZL only" of 2026-10-13):
+**What it covers** (scope: both systems, owner 2026-10-14, replacing the PQZL-only scope of 2026-10-13):
 
 - **PQZL**, the LaZer fork in C: the six relations `R_REG`, `R_TX`, `R_BURN`, `R_DS`, `R_DR`, `R_TX0`; the generic
   verifier `pqz_verify` and the specialised verifier (SV) `pqz_verify_fast`; and the multi-recipient transfer
@@ -118,7 +118,7 @@ flowchart LR
 | wasm32 bench | `run_wasm.mjs` under node: the same, linear memory ≤ 256 MiB, FNV hash of seed 1 (must equal native) | 2 proofs, 20 verifies, 12 × 1 | 2, 1,000, 12 × 4 (the gate-B method) |
 
 **pqz-ffi** (`../ffi/`, the one precompile over both systems; its PQZL backend is the default one, the Rust core
-`pqzl`, CTR-PQZ-09). This is `ffi/run.sh` without `/usr/bin/time`:
+`pqzl`, CTR-PQZ-0009). This is `ffi/run.sh` without `/usr/bin/time`:
 
 - `cargo test --features prove,test-hooks`: the self-test hash, every decoder rejection, the PQZL differential test,
   node faults, the verify-only process, fill determinism, and the native digest lines;
@@ -150,7 +150,7 @@ without the auditor; decoy and boundary cases):
 - the multi-recipient rows of `negative.json` (PQZL 177, PQZH 165) must give `…00` or a revert.
 
 **Rust = C** (port plan Task 12; the Rust core `../pqzl/rust/`, the production PQZL core since 2026-10-19). `pqz-ffi`'s
-default PQZL backend is the Rust core (feature `pqzl-rust`, CTR-PQZ-09), so the pqz-ffi and vectors stages above
+default PQZL backend is the Rust core (feature `pqzl-rust`, CTR-PQZ-0009), so the pqz-ffi and vectors stages above
 already check it against the values the C core fixed: the self-test hash, the digest lines, `pqz-vectors --check`
 (every vector file byte-equal) and the wasm32 replay. The stage adds only what they do not cover, without repeating
 any of them (owner 2026-10-16). In quick and `--full`:
@@ -192,12 +192,13 @@ docker image rm pqz-core-artifact                                     # when don
 
 **The image is pinned:**
 
-- `ubuntu:24.04` by digest; apt packages from the Ubuntu snapshot archive (`APT_SNAPSHOT`), with the measured
-  toolchain pinned by version (clang / lld 18.1.3, gcc 13.3.0, cmake 3.28.3);
+- `ubuntu:26.04` by digest (the newest Ubuntu LTS, owner 2026-11-29); apt packages from the Ubuntu snapshot archive
+  (`APT_SNAPSHOT`), with the toolchain pinned by version (clang / lld 18.1.8, gcc 13.4.0, cmake 4.2.3); the
+  measurements below were made on Ubuntu 24.04 with clang / lld 18.1.3, gcc 13.3.0, cmake 3.28.3;
 - node 26.8.1 by sha256;
 - LaZer `3330e48` by commit (source only, for `--upstream`);
-- `rustup-init` 1.29.1 by sha256 and Rust 1.97.1 (minimal profile + `wasm32-unknown-unknown` + clippy; rustup checks
-  every component against the sha256 in the 1.97.1 channel manifest);
+- `rustup-init` 1.29.1 by sha256 and Rust 1.100.1 (minimal profile + `wasm32-unknown-unknown` + clippy; rustup checks
+  every component against the sha256 in the 1.100.1 channel manifest);
 - the crates by their committed `Cargo.lock` (`cargo fetch --locked` into the image for `pqzh/ligero`,
   `pqzh/ligero/wasm`, `stmt`, `ffi`, `ffi/wasm`).
 
@@ -209,7 +210,7 @@ above. `--upstream` clones nothing either, since LaZer is in the image.
 You need:
 
 - x86-64 Linux, clang 18, `wasm-ld-18` (lld 18), node, python3, binutils (`strings`);
-- rustup with Rust 1.97.1 (the repository's `rust-toolchain.toml` selects it), with
+- rustup with Rust 1.100.1 (the repository's `rust-toolchain.toml` selects it), with
   `wasm32-unknown-unknown` and clippy installed;
 - the crates in the cargo cache: run `cargo fetch --locked` once in each crate directory, because the runs are offline;
 - about 2 GB of free memory (see "Hardware and time" below);
@@ -222,7 +223,7 @@ pqz-core/artifact/reproduce.sh                 # quick
 pqz-core/artifact/reproduce.sh --full
 pqz-core/artifact/reproduce.sh --serve         # PORT=8000 BIND=127.0.0.1 by default
 pqz-core/artifact/reproduce.sh --multi-bench   # the multi-recipient (R_TXM) measurement table (~1 h, ~2 GB)
-LAZER_SRC=<LaZer clone> pqz-core/artifact/reproduce.sh --upstream [N]   # without LAZER_SRC it clones from GitHub
+LAZER_SRC=<LaZer clone> pqz-core/artifact/reproduce.sh --upstream [N]   # without LAZER_SRC: vendor/lazer-3330e48 (scripts/vendor.sh install kat)
 ```
 
 On a shared machine, put heavy runs under the repository's machine lock: `scripts/capped pqz-core/artifact/reproduce.sh …`.
@@ -573,7 +574,7 @@ complete: 2,710 cases, 0 mismatches. Neither is the freeze.
 
 **Freeze postponed (controller 2026-10-14).** A first `--full` run was stopped after the KAT, the fix checks and part
 of the differential test (`runs/freeze-2026-10-14-interrupted-console.txt`), because P6e found that the PQZL
-prover's masks were not hedged as CTR-PQZ-19 requires (P6e plan gap G2, Task 1). The fix changes every honest proof
+prover's masks were not hedged as CTR-PQZ-0019 requires (P6e plan gap G2, Task 1). The fix changes every honest proof
 (`proofs_fnv`), so the freeze had to wait until after P6e gate A (PQZL vectors and `proofSystemId` frozen), with a new
 date in its paths.
 

@@ -93,7 +93,7 @@ STEPS=(
     "pqchat-core|other|clients/pqchat-core|$cap cargo clippy $C --all-targets --features vectors -- -D warnings && $cap cargo test $C --features vectors"
     "pqvault-core|other|clients/pqvault-core|$cap cargo clippy $C --all-targets --features vectors -- -D warnings && $cap cargo test $C --features vectors"
     "scaas-sdk|other|clients/scaas-sdk|$cap cargo test $C --features $SDKF && $cap cargo test $C --features $SDKF,vectors --test pqchat_keys --test app_core_vault_rows && $cap cargo clippy $C --all-targets --features $SDKF,vectors,native-networks,raw-native -- -D warnings && python3 -I gas/generate.py --check && python3 -I gas/test_generate.py && echo RESULT gas table in sync"
-    "scaas-cli|other|clients/scaas-cli|$cap cargo test $C && $cap cargo test $C --features dev-profiles && $cap cargo clippy $C --all-targets --features dev-profiles -- -D warnings"
+    "scaas-cli|other|clients/scaas-cli|$cap cargo test $C && $cap cargo test $C --features dev-chain-profiles && $cap cargo clippy $C --all-targets --features dev-chain-profiles -- -D warnings"
     "zether-prover|other|clients/zether-prover|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo clippy $C --all-targets --features hazmat -- -D warnings && $cap cargo test $C && $cap cargo test $C --features hazmat"
     "ua-c|other|clients/ua-c|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo build $C && $cap cargo test $C && cc -std=c99 -Wall -Wextra -Werror -Iinclude tests/smoke.c target/debug/libscaas_ua_c.a -lpthread -ldl -lm -o target/smoke && target/smoke && python3 -m unittest -v tests.test_vectors && $cap tests/asan-smoke.sh && $cap cargo build $C --release"
     "ua-py|other|clients/ua-py|python3 -m unittest tests.test_vectors tests.test_wallet"

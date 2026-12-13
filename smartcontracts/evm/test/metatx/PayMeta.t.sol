@@ -121,7 +121,7 @@ abstract contract PayRigBase is Test {
     }
 }
 
-/// @notice Pay-meta-tax spec §3 (T37; CTR-MTX-26 Change, PT-2) as plan T83 changes it (owner 2026-11-09): `PayMeta { salt,
+/// @notice Pay-meta-tax spec §3 (T37; CTR-MTX-0026 Change, PT-2) as plan T83 changes it (owner 2026-11-09): `PayMeta { salt,
 ///         payNo, save, schema, body }` is the required last parameter of every pay entry; a non-zero salt; schema 0 iff the
 ///         body is empty; `payNo` a `bytes32`, never parsed (0 = none, recommended a right-aligned UUIDv7); no `save` without
 ///         a `payNo`; `entryRef == metaPayId(meta)` under `scaas.pay.meta.v3`; `PaymentMeta(payId, payNo, save, schema,
@@ -283,7 +283,7 @@ contract PayMetaTest is PayRigBase {
         }
     }
 
-    /// `PAYABLE` gates `mtxPay` (CTR-TOK-22); the bit is always locked, so it is cleared in storage.
+    /// `PAYABLE` gates `mtxPay` (CTR-TOK-0022); the bit is always locked, so it is cleared in storage.
     function test_mtxPay_requiresPayable() public {
         for (uint256 i; i < toks.length; ++i) {
             address t = toks[i];
@@ -346,6 +346,8 @@ contract PayMetaTest is PayRigBase {
                 0,
                 false,
                 3,
+                // an illustrative body (the SCaaS testnet's chain id when the row was made): paymeta.json's rows, read by
+                // every family's vectors, stay as they are (owner 2026-11-26 moved the testnet to 22779)
                 abi.encode(
                     uint256(7622), bytes32(uint256(uint160(address(0xC0FFEE)))), keccak256("scaas.paymeta.vector.call")
                 )

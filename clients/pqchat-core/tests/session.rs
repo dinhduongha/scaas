@@ -9,6 +9,7 @@
     clippy::indexing_slicing
 )]
 mod common;
+use common::{called, confirmed};
 
 use common::sdk::*;
 use pqchat_core::message::OpenEpoch;
@@ -30,7 +31,7 @@ fn info() -> Info {
     Info {
         stores: vec![StoreEntry::Chain {
             chain_id: "31337".into(),
-            chain_uid: hex(&[7; 32]),
+            chain_uid: common::sdk::uid(),
             contract: HOME.into(),
         }],
         name: "t5".into(),
@@ -71,16 +72,20 @@ async fn create(
     admins: &[&Acc],
     nonce: u64,
 ) -> Result<Built, PqChatError> {
-    w.pq.create(CreateSession {
-        me: me(&w.alice),
-        chain: CHAIN.into(),
-        home: HOME.into(),
-        nonce,
-        members: members.iter().map(|a| a.ua.clone()).collect(),
-        admins: admins.iter().map(|a| a.ua.clone()).collect(),
-        info: info(),
-        payer: payer(w),
-    })
+    confirmed(
+        &w.pq,
+        w.pq.create(CreateSession {
+            me: me(&w.alice),
+            chain: CHAIN.into(),
+            home: HOME.into(),
+            nonce,
+            members: members.iter().map(|a| a.ua.clone()).collect(),
+            admins: admins.iter().map(|a| a.ua.clone()).collect(),
+            info: info(),
+            payer: payer(w),
+        })
+        .await,
+    )
     .await
 }
 
@@ -134,16 +139,42 @@ async fn chunks_sized_by_the_quote() {
     let w = ready().await;
     let all = create(&w, &[&w.bob, &w.carol], &[], 1).await.unwrap();
     assert_eq!(all.sent, 3);
-    // the most that fit, not a halving: 2 of 3
+    // the most that fit, not a halving: 2 of 3; the review of the write with every wrap, refused at its quote, comes back
+    // with no quote (review R4-C-1), the confirm chunks
     *w.net.wrap_cap.lock().unwrap() = Some(2);
+    let p =
+        w.pq.create(CreateSession {
+            me: me(&w.alice),
+            chain: CHAIN.into(),
+            home: HOME.into(),
+            nonce: 9,
+            members: vec![w.bob.ua.clone(), w.carol.ua.clone()],
+            admins: vec![],
+            info: info(),
+            payer: payer(&w),
+        })
+        .await
+        .unwrap();
+    assert!(
+        p.quote().is_some_and(|q| q.quote.is_none()),
+        "reviewed, unquoted"
+    );
     assert_eq!(
         create(&w, &[&w.bob, &w.carol], &[], 2).await.unwrap().sent,
         2
     );
-    // none fits: the quote's own refusal
+    // not one wrap fits beside the record: the record alone (a write with no wrap, as the contract takes it), every wrap
+    // by `addWraps` after it, whose own refusal stands when not one wrap fits there either
     *w.net.wrap_cap.lock().unwrap() = Some(0);
+    let mut b0 = create(&w, &[&w.bob, &w.carol], &[], 3).await.unwrap();
+    assert_eq!(b0.sent, 0, "the record alone");
+    let s0 = pqchat_core::reads::SessionRef {
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        session_id: b0.session_id.clone(),
+    };
     assert_eq!(
-        code(create(&w, &[&w.bob, &w.carol], &[], 3).await),
+        code(w.pq.next_wraps(&s0, &mut b0, &payer(&w)).await),
         "GasAboveTxCap"
     );
     *w.net.wrap_cap.lock().unwrap() = Some(1);
@@ -168,6 +199,10 @@ async fn chunks_sized_by_the_quote() {
     }
     assert_eq!(firsts, ["1", "2"]);
     assert_eq!(b.sent, 3);
+    // review C-2: a creation names its signer (the record is the creator's: its rows bound the regular gas), a chunk of
+    // `addWraps` none (the estimate, whole)
+    w.net
+        .assert_signer_table(&["IPqChat.createSession", "IPqChat.addWraps"]);
 }
 
 fn sref(o: &Opened) -> pqchat_core::reads::SessionRef {
@@ -202,10 +237,14 @@ async fn session2(w: &World) -> Opened {
 }
 
 async fn plain_rekey(w: &World, o: &Opened) -> Built {
-    w.pq.rekey(
-        &sref(o),
-        &open(w, o),
-        rk(w, &w.bob, 2, &[&w.alice, &w.bob], &[&w.alice]),
+    confirmed(
+        &w.pq,
+        w.pq.rekey(
+            &sref(o),
+            &open(w, o),
+            rk(w, &w.bob, 2, &[&w.alice, &w.bob], &[&w.alice]),
+        )
+        .await,
     )
     .await
     .unwrap()
@@ -223,6 +262,8 @@ async fn plain_rekey_is_the_parents_number_plus_one() {
     assert_eq!(b.epoch.author, w.bob.ua);
     assert_eq!(uas(&b.epoch), uas(&o.e));
     assert_eq!(w.net.writes_of("IPqChat.rekey").len(), 1);
+    // review C-2: a rekey names its signer (the author's record)
+    w.net.assert_signer_table(&["IPqChat.rekey"]);
 }
 
 /// Every epoch draws its own `K`, never the parent's (their hints differ).
@@ -248,23 +289,29 @@ async fn membership_change_needs_an_admin() {
     let w = ready().await;
     let o = session2(&w).await;
     let all = [&w.alice, &w.bob, &w.carol];
-    let e =
+    let e = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.bob, 2, &all, &[&w.alice]),
         )
-        .await;
+        .await,
+    )
+    .await;
     assert_eq!(code(e), "NotAdmin");
     assert_eq!(w.net.writes(), 0);
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.alice, 3, &all, &[&w.alice]),
         )
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     assert_eq!(uas(&b.epoch), sorted(&all));
 }
 
@@ -295,7 +342,8 @@ async fn removed_member_dropped_and_authors_nothing() {
     let w = ready().await;
     let o = session2(&w).await;
     latest(&w, &o);
-    let e =
+    let e = called(
+        &w.pq,
         w.pq.remove(
             &sref(&o),
             &o.e,
@@ -304,18 +352,26 @@ async fn removed_member_dropped_and_authors_nothing() {
             std::slice::from_ref(&w.alice.ua),
             &payer(&w),
         )
-        .await;
-    assert_eq!(code(e), "NotAdmin");
-    assert_eq!(w.net.writes(), 0);
-    w.pq.remove(
-        &sref(&o),
-        &o.e,
-        &me(&w.alice),
-        2,
-        std::slice::from_ref(&w.bob.ua),
-        &payer(&w),
+        .await,
     )
     .await
+    .map(|x| x.1);
+    assert_eq!(code(e), "NotAdmin");
+    assert_eq!(w.net.writes(), 0);
+    called(
+        &w.pq,
+        w.pq.remove(
+            &sref(&o),
+            &o.e,
+            &me(&w.alice),
+            2,
+            std::slice::from_ref(&w.bob.ua),
+            &payer(&w),
+        )
+        .await,
+    )
+    .await
+    .map(|x| x.1)
     .unwrap();
     assert_eq!(
         w.net.writes_of("IPqChat.remove")[0]["r"]["members"],
@@ -323,24 +379,30 @@ async fn removed_member_dropped_and_authors_nothing() {
     );
     flag(&w, &o, "IPqChat.removedIn", &w.bob);
     let n = w.net.writes();
-    let e =
+    let e = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.bob, 3, &[&w.alice, &w.bob], &[&w.alice]),
         )
-        .await;
+        .await,
+    )
+    .await;
     assert_eq!(code(e), "NotMember");
     assert_eq!(w.net.writes(), n);
     let all = [&w.alice, &w.bob, &w.carol];
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.alice, 4, &all, &[&w.alice]),
         )
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         uas(&b.epoch),
         sorted(&[&w.alice, &w.carol]),
@@ -348,7 +410,7 @@ async fn removed_member_dropped_and_authors_nothing() {
     );
 }
 
-/// E-1 / D2-8 (the builder): dropping a removed member is a plain rekey (CTR-CHAT-20), so a member who is no admin rekeys after
+/// E-1 / D2-8 (the builder): dropping a removed member is a plain rekey (CTR-CHAT-0020), so a member who is no admin rekeys after
 /// a removal; twin: dropping carol unflagged is a membership change (`NotAdmin`).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_non_admin_drops_a_removed_member() {
@@ -357,24 +419,30 @@ async fn a_non_admin_drops_a_removed_member() {
     let o = opened(&w, &[&w.alice, &w.bob, &w.carol]).await;
     child(&w.net, HOME, &o.e.id, ZERO32);
     let two = [&w.alice, &w.bob];
-    let e =
+    let e = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.bob, 2, &two, &[&w.alice]),
         )
-        .await;
+        .await,
+    )
+    .await;
     assert_eq!(code(e), "NotAdmin");
     flag(&w, &o, "IPqChat.removedIn", &w.carol);
     let all = [&w.alice, &w.bob, &w.carol];
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.bob, 3, &all, &[&w.alice]),
         )
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     assert_eq!(uas(&b.epoch), sorted(&two));
 }
 
@@ -399,21 +467,31 @@ async fn exits_are_checked_at_the_head() {
     );
     macro_rules! leave {
         () => {
-            w.pq.leave(&sref(&o), &o.e, &me(&w.bob), 1, &payer(&w))
-                .await
+            called(
+                &w.pq,
+                w.pq.leave(&sref(&o), &o.e, &me(&w.bob), 1, &payer(&w))
+                    .await,
+            )
+            .await
+            .map(|x| x.1)
         };
     }
     macro_rules! remove {
         () => {
-            w.pq.remove(
-                &sref(&o),
-                &o.e,
-                &me(&w.alice),
-                2,
-                std::slice::from_ref(&w.bob.ua),
-                &payer(&w),
+            called(
+                &w.pq,
+                w.pq.remove(
+                    &sref(&o),
+                    &o.e,
+                    &me(&w.alice),
+                    2,
+                    std::slice::from_ref(&w.bob.ua),
+                    &payer(&w),
+                )
+                .await,
             )
             .await
+            .map(|x| x.1)
         };
     }
     assert_eq!(code(leave!()), "ExitLag");
@@ -472,20 +550,30 @@ async fn exits_below_the_head_are_checked_in_the_named_lists() {
     );
     macro_rules! remove {
         ($by:expr, $who:expr) => {
-            w.pq.remove(
-                &sref(&o),
-                &o.e,
-                &me($by),
-                2,
-                std::slice::from_ref($who),
-                &payer(&w),
+            called(
+                &w.pq,
+                w.pq.remove(
+                    &sref(&o),
+                    &o.e,
+                    &me($by),
+                    2,
+                    std::slice::from_ref($who),
+                    &payer(&w),
+                )
+                .await,
             )
             .await
+            .map(|x| x.1)
         };
     }
     macro_rules! leave {
         ($a:expr) => {
-            w.pq.leave(&sref(&o), &o.e, &me($a), 1, &payer(&w)).await
+            called(
+                &w.pq,
+                w.pq.leave(&sref(&o), &o.e, &me($a), 1, &payer(&w)).await,
+            )
+            .await
+            .map(|x| x.1)
         };
     }
     assert_eq!(code(leave!(&w.carol)), "NotMember");
@@ -504,31 +592,42 @@ async fn a_member_who_left_authors_nothing() {
     let o = opened(&w, &[&w.alice, &w.bob, &w.carol]).await;
     child(&w.net, HOME, &o.e.id, ZERO32);
     latest(&w, &o);
-    w.pq.leave(&sref(&o), &o.e, &me(&w.carol), 1, &payer(&w))
-        .await
-        .unwrap();
+    called(
+        &w.pq,
+        w.pq.leave(&sref(&o), &o.e, &me(&w.carol), 1, &payer(&w))
+            .await,
+    )
+    .await
+    .map(|x| x.1)
+    .unwrap();
     assert_eq!(
         w.net.writes_of("IPqChat.leave")[0]["l"]["member"],
         json!(w.carol.ua)
     );
     flag(&w, &o, "IPqChat.leftIn", &w.carol);
     let all = [&w.alice, &w.bob, &w.carol];
-    let e =
+    let e = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.carol, 2, &all, &[&w.alice]),
         )
-        .await;
+        .await,
+    )
+    .await;
     assert_eq!(code(e), "NotMember");
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.bob, 3, &all, &[&w.alice]),
         )
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     assert_eq!(uas(&b.epoch), sorted(&[&w.alice, &w.bob]));
 }
 
@@ -566,13 +665,16 @@ async fn epoch_taken_rebuilt_from_the_winner() {
     put_wrap(&w.net, HOME, &wid, i, &wrap);
     child(&w.net, HOME, &o.e.id, &wid);
     child(&w.net, HOME, &wid, ZERO32);
-    let e =
+    let e = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &open(&w, &o),
             rk(&w, &w.alice, 3, &[&w.alice, &w.bob], &[&w.alice]),
         )
-        .await;
+        .await,
+    )
+    .await;
     assert_eq!(code(e), "EpochTaken");
     assert_eq!(w.net.writes(), 0);
     let winner = w.pq.child_of(&sref(&o), &o.e.id).await.unwrap().unwrap();
@@ -580,14 +682,17 @@ async fn epoch_taken_rebuilt_from_the_winner() {
         w.pq.open_epoch(&sref(&o), &winner, &w.alice.key, &w.alice.ua, None)
             .await
             .unwrap();
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.rekey(
             &sref(&o),
             &ep,
             rk(&w, &w.alice, 4, &[&w.alice, &w.bob], &[&w.alice]),
         )
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     assert_eq!((b.epoch.epoch, b.epoch.parent.as_str()), (2, wid.as_str()));
 }
 
@@ -783,7 +888,8 @@ async fn msig_seat_expanded() {
         &inner,
         &[(KIND, &frank.ua, true), (MSIG as u16, &deep, true)],
     );
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.create(CreateSession {
             me: me(&w.alice),
             chain: CHAIN.into(),
@@ -794,8 +900,10 @@ async fn msig_seat_expanded() {
             info: info(),
             payer: payer(&w),
         })
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     assert_eq!(uas(&b.epoch), sorted(&[&w.alice, &w.bob, &w.carol, &frank]));
     for m in &b.epoch.members {
         let via = if m.ua == w.carol.ua || m.ua == frank.ua {
@@ -822,7 +930,8 @@ async fn msig_seat_expanded() {
     // no accepted leaf
     let empty = hex(&[0x61; 32]);
     msig(&w.net, &empty, &[(KIND, &erin.ua, false)]);
-    let e =
+    let e = confirmed(
+        &w.pq,
         w.pq.create(CreateSession {
             me: me(&w.alice),
             chain: CHAIN.into(),
@@ -833,17 +942,20 @@ async fn msig_seat_expanded() {
             info: info(),
             payer: payer(&w),
         })
-        .await;
+        .await,
+    )
+    .await;
     assert_eq!(code(e), "MembersInvalid");
 }
 
-/// A record whose author is an `msig`: refused before any read (`MsigAuthorPlanned`, CLI-PQC-02).
+/// A record whose author is an `msig`: refused before any read (`MsigAuthorPlanned`, CLI-PQC-0002).
 #[tokio::test(flavor = "multi_thread")]
 async fn msig_author_planned() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let seat = hex(&[0x5e; 32]);
-    let e =
+    let e = confirmed(
+        &w.pq,
         w.pq.create(CreateSession {
             me: Me {
                 key: KeyRef::Msig {
@@ -860,7 +972,206 @@ async fn msig_author_planned() {
             info: info(),
             payer: payer(&w),
         })
-        .await;
+        .await,
+    )
+    .await;
     assert_eq!(code(e), "MsigAuthorPlanned");
     assert_eq!((w.net.reads.lock().unwrap().len(), w.net.writes()), (0, 0));
+}
+
+/// CLI-SDK-0036 (owner 2026-11-27): a session, an epoch, a leave and a removal are each built for the review with no signing
+/// call and nothing sent (their quotes asked with the signature empty); a review dropped signs nothing, binds no room and
+/// accepts no session; each confirm makes exactly one signing call. The control of each: its confirmed twin.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_signed_before_the_confirm() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let o = opened(&w, &[&w.alice, &w.bob, &w.carol]).await;
+    child(&w.net, HOME, &o.e.id, ZERO32);
+    latest(&w, &o);
+    let signs = || w.net.signs.load(Ordering::SeqCst);
+    let req = |nonce| CreateSession {
+        me: me(&w.alice),
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        nonce,
+        members: vec![w.bob.ua.clone()],
+        admins: vec![],
+        info: info(),
+        payer: payer(&w),
+    };
+    // a creation: reviewed and dropped, then confirmed
+    let p = w.pq.create(req(1)).await.unwrap();
+    let sid = p.facts().session_id.clone();
+    assert!(p.review().iter().any(|f| f.name == "message.creator"));
+    assert!(p.quote().is_some());
+    let q = w.net.quotes.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(
+        (q.1.as_str(), &q.2["sig"]["signature"]),
+        ("IPqChat.createSession", &json!("0x"))
+    );
+    drop(p);
+    assert_eq!((signs(), w.net.writes()), (0, 0), "a creation dropped");
+    assert_eq!(
+        w.pq.consent(&sid).await.unwrap(),
+        None,
+        "no session accepted"
+    );
+    let b =
+        w.pq.confirm(w.pq.create(req(2)).await.unwrap())
+            .await
+            .unwrap();
+    assert_eq!(signs(), 1, "the creation's confirm");
+    assert!(w.pq.consent(&b.out.session_id).await.unwrap().is_some());
+    // an epoch
+    let (so, oe, pay) = (sref(&o), open(&w, &o), payer(&w));
+    let (alice, carol) = (me(&w.alice), me(&w.carol));
+    macro_rules! rekey {
+        () => {
+            w.pq.rekey(
+                &so,
+                &oe,
+                rk(&w, &w.bob, 3, &[&w.alice, &w.bob, &w.carol], &[&w.alice]),
+            )
+        };
+    }
+    let writes = w.net.writes();
+    drop(rekey!().await.unwrap());
+    assert_eq!((signs(), w.net.writes()), (1, writes), "an epoch dropped");
+    // review A-6: a review whose parent slot another child took since is refused at the confirm, before the signature
+    let stale = rekey!().await.unwrap();
+    child(&w.net, HOME, &o.e.id, &hex(&[0x77; 32]));
+    assert_eq!(code(w.pq.confirm(stale).await.map(|_| ())), "EpochTaken");
+    assert_eq!(signs(), 1, "nothing signed");
+    child(&w.net, HOME, &o.e.id, ZERO32);
+    w.pq.confirm(rekey!().await.unwrap()).await.unwrap();
+    assert_eq!(signs(), 2, "the epoch's confirm");
+    // a leave and a removal: their confirm signs and sends nothing; `dispatch` prepares the call
+    let bob = std::slice::from_ref(&w.bob.ua);
+    macro_rules! leave {
+        () => {
+            w.pq.leave(&so, &o.e, &carol, 4, &pay)
+        };
+    }
+    macro_rules! remove {
+        () => {
+            w.pq.remove(&so, &o.e, &alice, 5, bob, &pay)
+        };
+    }
+    let writes = w.net.writes();
+    drop(leave!().await.unwrap());
+    drop(remove!().await.unwrap());
+    assert_eq!((signs(), w.net.writes()), (2, writes), "exits dropped");
+    let l = w.pq.confirm(leave!().await.unwrap()).await.unwrap();
+    let r = w.pq.confirm(remove!().await.unwrap()).await.unwrap();
+    assert_eq!(
+        (signs(), w.net.writes()),
+        (4, writes),
+        "two confirms, nothing sent"
+    );
+    for x in [&l.out, &r.out] {
+        assert!(matches!(
+            w.pq.dispatch(x).await.unwrap(),
+            pqchat_core::confirm::Sent::Call(_)
+        ));
+    }
+    assert_eq!((signs(), w.net.writes()), (4, writes + 2));
+}
+
+/// Owner 2026-12-01 (the tree-creation ruling; review R3-C-1): a tree creation on a chain with tree rows is prepared with the
+/// rows' figure (`creation_gas` of its keys, admins and signer kind), and so is its resume after a restart (the figure kept
+/// beside the record); the control, a chain without rows: no figure (the estimate, whole).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tree_creation_takes_the_rows_figure() {
+    use pqchat_core::reads::SessionRef;
+    use pqchat_core::tree::CreateTree;
+    use scaas_sdk::pqchat_tree as pt;
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    // a tree home keeps its signatures (`sigStore` sstore2)
+    w.net
+        .answer(HOME, "IPqChat.sigStore", json!({}), json!({"0": "2"}));
+    // the tree's reads of each member's KEM key at its version, through the crate's port
+    for a in [&w.alice, &w.bob] {
+        let pk = kem_pk(a, 1);
+        w.net.answer(
+            REGISTRY,
+            "IUARegistry.kemKeyAt",
+            json!({"ua": a.ua, "version": "1"}),
+            json!({"kem": {"scheme": "1", "mlkemEk": hex(&pk[1..1 + 1568]), "x25519": hex(&pk[1 + 1568..])},
+                "sig": hex(&kem_sig(a, 1))}),
+        );
+        let (kind, key_data) = key_data(a);
+        w.net.answer(
+            REGISTRY,
+            "IUARegistry.registrationOf",
+            json!({"ua": a.ua}),
+            json!({"kind": kind.to_string(), "keyData": hex(&key_data), "attrs": {"pqzKey": "0x",
+                "pqzPopHash": ZERO32, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO32}, "kemPkHash": ZERO32, "paymentKems": []},
+                "pop": "0x", "pqzPop": "0x"}),
+        );
+    }
+    let rows = include_str!("../../scaas-sdk/gas/pqchat-tree.json");
+    let g: pt::PqTreeGas = serde_json::from_str(rows).unwrap();
+    let KeyRef::Ua { kind, .. } = w.alice.key else {
+        panic!()
+    };
+    let want = pt::creation_gas(&g, pt::signer_name(kind).unwrap(), 2, 1).unwrap();
+    let tree = |c: Option<&str>| CreateTree {
+        me: me(&w.alice),
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        nonce: if c.is_some() { 1 } else { 2 },
+        admins: vec![],
+        members: vec![w.bob.ua.clone()],
+        info: info(),
+        payer: payer(&w),
+        path_refresh_bound: None,
+        pathless_adds: false,
+        tree_leaves: None,
+    };
+    let mut cf = conf();
+    cf.chains[0].tree_gas = Some(rows.into());
+    let pq = pqchat_core::PqChat::with_net(w.app.clone(), w.net.clone(), w.store.clone(), cf);
+    let made = confirmed(&pq, pq.create_tree(tree(Some(rows))).await)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.net.measured.lock().unwrap().clone(),
+        vec![("IPqChat.createSession".to_string(), want)],
+        "the creation quoted from the rows"
+    );
+    // a restart: the kept record prepared again with its kept figure
+    let s = SessionRef {
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        session_id: made.session_id.clone(),
+    };
+    w.net.answer(
+        HOME,
+        "IPqChat.epochComplete",
+        json!({ "epochId": made.session_id }),
+        json!({"0": false}),
+    );
+    let again =
+        pqchat_core::PqChat::with_net(w.app.clone(), w.net.clone(), w.store.clone(), conf());
+    assert!(again
+        .tree_resume_create(&s, &payer(&w))
+        .await
+        .unwrap()
+        .is_some());
+    assert_eq!(
+        w.net.measured.lock().unwrap().clone(),
+        vec![("IPqChat.createSession".to_string(), want); 2],
+        "the resume quoted from the kept figure"
+    );
+    // control: a chain without rows, no figure
+    confirmed(&w.pq, w.pq.create_tree(tree(None)).await)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.net.measured.lock().unwrap().len(),
+        2,
+        "no rows: the estimate"
+    );
 }

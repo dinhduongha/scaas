@@ -29,7 +29,7 @@ public class SpecTests
 
     public static ChainSpec Load(Action<JsonObject>? edit = null)
     {
-        JsonObject g = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "chainspecs", "genesis-7622.json")))!.AsObject();
+        JsonObject g = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "chainspecs", "genesis-scaas-testnet.json")))!.AsObject();
         edit?.Invoke(g);
         return new ChainSpecLoader(new EthereumJsonSerializer(), LimboLogs.Instance).Load(new MemoryStream(Encoding.UTF8.GetBytes(g.ToJsonString())));
     }
@@ -60,7 +60,7 @@ public class SpecTests
         Assert.That(PqzReleaseSpec.ScheduleOf(pqz.GetSpec(new ForkActivation(10_000, T1)))!.Timestamp, Is.EqualTo(T1));
     }
 
-    /// <summary>CTR-UA-39 Q4 (owner 2026-11-04): <c>mldsa87Gas</c> is optional per schedule; <c>MLDSA87</c> joins the set from
+    /// <summary>CTR-UA-0039 Q4 (owner 2026-11-04): <c>mldsa87Gas</c> is optional per schedule; <c>MLDSA87</c> joins the set from
     /// the first schedule that carries it, so a chainspec written before the key still parses and keeps its three.</summary>
     [Test]
     public void Mldsa87_joins_with_the_schedule_that_carries_its_key()
@@ -77,7 +77,7 @@ public class SpecTests
     [Test]
     public void Genesis_activation_from_block_0()
     {
-        // a new chain (the 7622 testnet reset, owner 2026-10-15): the schedule at the genesis timestamp is active in
+        // a new chain (the SCaaS testnet reset, owner 2026-10-15): the schedule at the genesis timestamp is active in
         // every block, genesis included; not a fork transition
         ISpecProvider stock = new ChainSpecBasedSpecProvider(Load(), LimboLogs.Instance);
         ISpecProvider p = Provider(WithPqz(Schedule(0)));
@@ -231,7 +231,7 @@ public class SpecTests
     [TestCaseSource(nameof(Bad))]
     public void Strict_section_is_a_start_up_error((string name, Func<ChainSpec> make) c)
     {
-        Exception? e = Assert.Throws(Is.InstanceOf<Exception>(), () => Provider(c.make()), c.name);
+        Exception? e = Assert.Catch<Exception>(() => Provider(c.make()), c.name);
         string m = e!.ToString();
         TestContext.Progress.WriteLine($"{c.name}: {e.GetType().Name}: {(e.InnerException ?? e).Message}");
         Assert.That(m, Does.Not.Contain("Could not load file").And.Not.Contain("No seal engine"), "fails for the section, not for the test set-up");
@@ -288,9 +288,10 @@ public class SpecTests
         Assert.DoesNotThrow(() => p.CheckIds(0, lib), f);
     }
 
-    /// <summary>3zh Fable F-9: <c>chain/engine-pqz.json</c> (the calibration's output, the default set's) either passes
-    /// the start-up id check or is refused with the check's named reason (today: its retired ids), never anything
-    /// else.</summary>
+    /// <summary>3zh Fable F-9: <c>chain/engine-pqz.json</c> (the default set's installed schedules, written by the reset
+    /// step or <c>add-schedule.py</c>, never by a calibration pass) passes the start-up id check with the library's ids,
+    /// the PQZL, the PQZH and both pool ids (the Merkle hash plan's Task 13: its pool schedule carries the pool ids); the
+    /// <c>Foreign</c> fixture stays the unknown-id refusal.</summary>
     [Test]
     public void Engine_pqz_json_passes_the_id_check_or_is_refused_by_name()
     {
@@ -298,17 +299,178 @@ public class SpecTests
         JsonObject sched = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", "engine-pqz.json")))!.AsObject();
         PqzChainSpecEngineParameters p = Load(g => g["engine"]!["Pqz"] = sched).EngineChainSpecParametersProvider
             .GetChainSpecParameters<PqzChainSpecEngineParameters>();
-        string[] lib = [PqzSetIds.PqzlId, PqzSetIds.PqzhId];
-        try
+        Assert.DoesNotThrow(() => p.CheckIds(0, [PqzSetIds.PqzlId, PqzSetIds.PqzhId, PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2]));
+    }
+
+    /// <summary>fndsa-precompile FP-4 "Where the calibrated prices enter": the three ML-DSA changes of the genesis schedule
+    /// (the calibrated figures, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise) against the archived reset-5 schedule 0,
+    /// and <c>selftestGas</c>, the smallest row after the raise of <see cref="RaisedRows"/> (D6).</summary>
+    private static readonly (string Key, long? Old, long New)[] GenesisMlDsa =
+        [("mldsa44Gas", 49_000, 111_712), ("mldsa65Gas", 68_000, 151_712), ("mldsa87Gas", null, 203_712), ("selftestGas", 2_012_000, 2_232_000)];
+
+    /// <summary>CTR-PQZ-0011 calibration-raise (owner 2026-12-13): the ops 1 to 7 rows of the genesis schedule raised from the
+    /// archived reset-5 price to the figure of the quiet-host passes 3 and 4 (<c>runs/2026-12-13-t30-calib.md</c> §12):
+    /// (op, id prefix, stmtLen, legs, auditorOn, old, new). Every other row keeps the archive's price.</summary>
+    private static readonly (int Op, string Id, int StmtLen, int? Legs, int? AuditorOn, long Old, long New)[] RaisedRows =
+    [
+        (1, "13c3adfc", 74752, null, null, 4_598_000, 5_445_000),
+        (1, "13c3adfc", 93312, null, null, 5_492_000, 5_521_000),
+        (1, "9c2af7b3", 74752, null, null, 3_143_000, 3_552_000),
+        (1, "9c2af7b3", 93312, null, null, 3_302_000, 3_888_000),
+        (2, "13c3adfc", 56192, null, null, 4_303_000, 4_463_000),
+        (2, "9c2af7b3", 56192, null, null, 3_335_000, 3_502_000),
+        (3, "13c3adfc", 18528, null, null, 3_313_000, 3_546_000),
+        (3, "9c2af7b3", 18528, null, null, 2_093_000, 2_232_000),
+        (4, "9c2af7b3", 37280, null, null, 2_438_000, 2_458_000),
+        (5, "13c3adfc", 37280, null, null, 3_525_000, 3_748_000),
+        (5, "9c2af7b3", 37280, null, null, 2_012_000, 2_797_000),
+        (7, "13c3adfc", 93312, 1, 1, 4_745_000, 4_792_000),
+        (7, "13c3adfc", 130432, 4, 0, 5_344_000, 5_907_000),
+        (7, "13c3adfc", 167808, 4, 1, 6_075_000, 7_621_000),
+        (7, "9c2af7b3", 74752, 1, 0, 3_246_000, 4_013_000),
+        (7, "9c2af7b3", 93312, 1, 1, 3_171_000, 4_190_000),
+        (7, "9c2af7b3", 93312, 2, 0, 3_205_000, 3_727_000),
+        (7, "9c2af7b3", 112000, 2, 1, 3_376_000, 4_477_000),
+        (7, "9c2af7b3", 130432, 4, 0, 3_436_000, 3_958_000),
+        (7, "9c2af7b3", 167808, 4, 1, 5_035_000, 5_864_000),
+        (7, "9c2af7b3", 260992, 8, 1, 8_030_000, 8_838_000)
+    ];
+
+    /// <summary>The fields other than <c>pqz</c> in which <paramref name="now"/> differs from <paramref name="archive"/>
+    /// with exactly the four <see cref="GenesisMlDsa"/> changes applied (an archive that does not hold their old values
+    /// is named too).</summary>
+    public static string[] FirstScheduleMismatches(JsonObject now, JsonObject archive)
+    {
+        JsonObject want = archive.DeepClone().AsObject(), got = now.DeepClone().AsObject();
+        want.Remove("pqz");
+        got.Remove("pqz");
+        System.Collections.Generic.List<string> bad = [];
+        foreach (var (k, old, @new) in GenesisMlDsa)
         {
-            p.CheckIds(0, lib);
-            TestContext.Progress.WriteLine("engine-pqz.json: passes the id check");
+            if ((long?)want[k] != old) bad.Add($"archive {k}");
+            want[k] = @new;
         }
-        catch (ArgumentException e)
+        foreach (string k in want.Select(f => f.Key).Union(got.Select(f => f.Key)))
+            if (!JsonNode.DeepEquals(want[k], got[k])) bad.Add(k);
+        return [.. bad];
+    }
+
+    /// <summary>core-l0 owner ruling (4), superseded for three fields by fndsa-precompile FP-4 (§0 item 5):
+    /// <c>chain/engine-pqz.json</c> is the reset-5 schedule 0 (<c>runs/2026-11-16-testnet-reset5-engine-pqz.json</c>,
+    /// untouched) with its 14 PQZL rows relabelled to <see cref="PqzSetIds"/>' <c>/v7</c> id, every row the same, and every
+    /// other field the same but exactly the four changes of <see cref="GenesisMlDsa"/> (<c>mldsa44Gas</c> 49,000 →
+    /// 111,712, <c>mldsa65Gas</c> 68,000 → 151,712, <c>mldsa87Gas</c> absent → 203,712, <c>selftestGas</c> 2,012,000 → 2,232,000):
+    /// the no-rise rule leaves the genesis schedule as the only place the calibrated prices can enter. Every row the same but
+    /// the 21 of <see cref="RaisedRows"/> (CTR-PQZ-0011 calibration-raise, owner 2026-12-13). "At the same prices" stands for
+    /// every other row and field.</summary>
+    [Test]
+    public void Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices()
+    {
+        if (Repo.Set != "n2304-kmax4096") Assert.Ignore("engine-pqz.json is the default set's");
+        JsonObject now = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", "engine-pqz.json")))!["schedules"]![0]!.AsObject();
+        JsonObject old = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-11-16-testnet-reset5-engine-pqz.json")))!["schedules"]![0]!.AsObject();
+        JsonArray rn = now["pqz"]!.AsArray(), ro = old["pqz"]!.AsArray();
+        string pqzl = "0x" + PqzSetIds.PqzlId, pqzh = "0x" + PqzSetIds.PqzhId;
+        string retired = ro.Select(r => (string)r!["id"]!).Distinct().Single(i => i != pqzh);
+        Assert.That(retired, Is.Not.EqualTo(pqzl));
+        Assert.That(rn.Count(r => (string)r!["id"]! == pqzl), Is.EqualTo(14));
+        Assert.That(rn.Select(r => (string)r!["id"]!).Distinct(), Is.EquivalentTo(new[] { pqzl, pqzh }));
+        Assert.That(ro.Count, Is.EqualTo(rn.Count));
+        int raised = 0;
+        for (int i = 0; i < ro.Count; i++)
         {
-            Assert.That(e.Message, Does.Contain("is not the library's"), "refused with the id check's reason");
-            TestContext.Progress.WriteLine($"engine-pqz.json: refused by name ({e.Message})");
+            JsonObject want = ro[i]!.DeepClone().AsObject();
+            if ((string)want["id"]! == retired) want["id"] = pqzl;
+            var up = RaisedRows.Where(x => x.Op == (int)want["op"]! && ((string)want["id"]!)[2..10] == x.Id && x.StmtLen == (int)want["stmtLen"]!
+                && x.Legs == (int?)want["legs"] && x.AuditorOn == (int?)want["auditorOn"]).ToArray();
+            if (up.Length == 1)
+            {
+                Assert.That((long)want["gas"]!, Is.EqualTo(up[0].Old), $"row {i}: the archive's price before the raise");
+                want["gas"] = up[0].New;
+                raised++;
+            }
+            Assert.That(JsonNode.DeepEquals(rn[i], want), $"row {i}: {rn[i]!.ToJsonString()} != {want.ToJsonString()}");
         }
+        Assert.That(raised, Is.EqualTo(RaisedRows.Length), "every raised row is a row of the archive");
+        Assert.That(FirstScheduleMismatches(now, old), Is.Empty, "the schedule's other fields: the archive with the four changes");
+        // controls: the archive against itself differs in exactly the four fields; one other field changed is named
+        Assert.That(FirstScheduleMismatches(old, old), Is.EquivalentTo(new[] { "mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "selftestGas" }), "the archive itself");
+        JsonObject other = now.DeepClone().AsObject();
+        other["timestamp"] = "0x1";
+        Assert.That(FirstScheduleMismatches(other, old), Is.EqualTo(new[] { "timestamp" }), "a fifth field changed");
+    }
+
+    /// <summary>The Merkle hash plan's Task 13 (PQP-0051, PQP-0053, PQP-0054; fndsa-precompile FP-4): the schedule
+    /// <c>add-schedule.py</c> appended to the design set's <c>chain/engine-pqz.json</c> after the owner's run of 2026-12-13.
+    /// At its activation it passes the two production checks with <see cref="PqzStartupCheck"/>'s arguments (<c>CheckIds</c>
+    /// with the PQZL, PQZH and both pool ids, <c>CheckPool</c> with the library's rows and the two pool ids), holds the
+    /// complete pool set and op 15 answers the pinned digest. Every price is the saved run's or the preceding schedule's:
+    /// the pool proof rows as a map equal to <c>runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json</c>'s,
+    /// <c>poolSelftestGas</c> the smallest of them and the four op 13 fields that file's; the ordinary rows (op 7's
+    /// <c>legs</c> and <c>auditorOn</c> included) and the raw JSON of <c>selftestGas</c> and the three ML-DSA keys the
+    /// preceding schedule's; each Falcon key of a kind the price table (<c>runs/2026-12-13-t30-pq-prices.json</c>) holds
+    /// present at the table's figure, absent before, its address a precompile from the activation on and not before; a kind
+    /// the table lacks absent, its address outside the set. No other key.</summary>
+    [Test]
+    public void Installed_schedule_starts_with_pool()
+    {
+        if (Repo.Set != "n2304-kmax4096") Assert.Ignore("engine-pqz.json is the default set's");
+        JsonObject file = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", "engine-pqz.json")))!.AsObject();
+        JsonObject run = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json")))!["schedules"]![0]!.AsObject();
+        JsonObject table = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-13-t30-pq-prices.json")))!.AsObject();
+        JsonArray sch = file["schedules"]!.AsArray();
+        Assert.That(sch.Count, Is.EqualTo(2), "the genesis schedule and the one installed after it");
+        JsonObject prev = sch[0]!.AsObject(), now = sch[1]!.AsObject();
+        ChainSpec cs = Load(g => g["engine"]!["Pqz"] = file.DeepClone());
+        PqzChainSpecEngineParameters p = cs.EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>();
+        ulong t = p.Schedules[1].Timestamp;
+        Assert.That(t, Is.GreaterThan(p.Schedules[0].Timestamp));
+        // the production checks, PqzStartupCheck's arguments, at the activation
+        Assert.DoesNotThrow(() => p.CheckKeys(), "keep, no rise");
+        Assert.DoesNotThrow(() => p.CheckIds(t, [PqzSetIds.PqzlId, PqzSetIds.PqzhId, PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2]));
+        Assert.DoesNotThrow(() => p.CheckPool(t, PqzNative.PoolRows(), [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2]));
+        PqzSchedule s = p.Schedules[1];
+        Assert.That(s.PoolComplete, Is.True, "the complete pool set");
+        Assert.That(p.Schedules[0].PoolComplete, Is.False);
+        Result<byte[]> op15 = PqzPrecompile.Run([PqzSchedule.OpPoolSelftest, 0, 0, 0, 0], s);
+        Assert.That(op15.IsSuccess && Convert.ToHexStringLower(op15.Data!) == PqzSetIds.PoolSelftest, "op 15's pinned answer");
+        // the pool proof rows: the saved run's map, same keys and values; poolSelftestGas the smallest
+        static string Key(JsonNode r) => $"{(int)r["op"]!}/{((string)r["id"]!).ToLowerInvariant()}/{(int)r["stmtLen"]!}/{(int?)r["legs"]}/{(int?)r["auditorOn"]}";
+        static System.Collections.Generic.Dictionary<string, string> Rows(JsonObject x, bool pool) =>
+            x["pqz"]!.AsArray().Where(r => PqzSchedule.IsPoolOp((int)r!["op"]!) == pool).ToDictionary(r => Key(r!), r => r!.ToJsonString());
+        System.Collections.Generic.Dictionary<string, string> got = Rows(now, true), want = Rows(run, true);
+        Assert.That(got.Count, Is.EqualTo(PqzNative.PoolRows().Length));
+        Assert.That(got, Is.EquivalentTo(want), "the pool proof rows: the saved run's");
+        Assert.That((long)now["poolSelftestGas"]!, Is.EqualTo(s.Pqz.Where(r => PqzSchedule.IsPoolOp(r.Op)).Min(r => r.Gas)), "poolSelftestGas: the smallest pool row");
+        Assert.That((long)now["poolSelftestGas"]!, Is.EqualTo((long)run["poolSelftestGas"]!));
+        foreach (string f in MerkleFields)
+            Assert.That(JsonNode.DeepEquals(now[f], run[f]) && run[f] is not null, $"{f}: {now[f]?.ToJsonString()} != the run's {run[f]?.ToJsonString()}");
+        // the ordinary rows and the four prices the run does not set: the preceding schedule's, raw JSON, presence included
+        Assert.That(Rows(now, false), Is.EquivalentTo(Rows(prev, false)), "the ordinary rows: the preceding schedule's");
+        foreach (string f in new[] { "selftestGas", "mldsa44Gas", "mldsa65Gas", "mldsa87Gas" })
+            Assert.That(JsonNode.DeepEquals(now[f], prev[f]) && now.ContainsKey(f) == prev.ContainsKey(f), $"{f}: {now[f]?.ToJsonString()} != the preceding {prev[f]?.ToJsonString()}");
+        // Falcon: exactly the kinds the price table holds, a first activation
+        ISpecProvider sp = Provider(cs);
+        string[] added = [];
+        foreach ((string kind, AddressAsKey a) in new[] { ("fndsa512", (AddressAsKey)PqzAddresses.FnDsa512), ("fndsa1024", (AddressAsKey)PqzAddresses.FnDsa1024) })
+        {
+            string k = kind + "Gas";
+            Assert.That(prev.ContainsKey(k), Is.False, $"{k}: absent before");
+            Assert.That(Set(sp, t - 1).Contains(a), Is.False, $"{kind}: no precompile before the activation");
+            if (table[kind] is { } fig)
+            {
+                Assert.That(JsonNode.DeepEquals(now[k], fig), $"{k}: {now[k]?.ToJsonString()} != the table's {fig.ToJsonString()}");
+                Assert.That(Set(sp, t).Contains(a), Is.True, $"{kind}: a precompile from the activation");
+                added = [.. added, k];
+            }
+            else
+            {
+                Assert.That(now.ContainsKey(k), Is.False, $"{k}: withheld, absent");
+                Assert.That(Set(sp, t).Contains(a), Is.False, $"{kind}: withheld, no precompile");
+            }
+        }
+        // no other key
+        Assert.That(now.Select(x => x.Key), Is.EquivalentTo(prev.Select(x => x.Key).Union(["poolSelftestGas", .. MerkleFields, .. added])), "the keys");
     }
 
     /// <summary>Plan 5h Task 8d part 2b: the head timestamp the id check reads (and <c>PQZ-START</c> logs) is the block
@@ -325,7 +487,7 @@ public class SpecTests
     public void Stock_provider_with_the_section_fails_closed()
     {
         ChainSpec cs = WithPqz(Schedule(T1));
-        Exception? e = Assert.Throws(Is.InstanceOf<Exception>(), () => new ChainSpecBasedSpecProvider(cs, LimboLogs.Instance));
+        Exception? e = Assert.Catch<Exception>(() => new ChainSpecBasedSpecProvider(cs, LimboLogs.Instance));
         Assert.That(e!.ToString(), Does.Contain("not PqzReleaseSpec"));
     }
 
@@ -352,6 +514,231 @@ public class SpecTests
             .Cast<Nethermind.Api.Steps.RunnerStepDependenciesAttribute>().Single();
         Assert.That(a.Dependents, Does.Contain(typeof(Nethermind.Init.Steps.LoadGenesisBlock)));
         Assert.That(typeof(PqzPlugin).GetMethod("Init"), Is.Null, "no dead Init hook");
+    }
+
+    // ---- PQP-0051 (pqz-pool L1 Task 27): the pool rows of the schedules, start-up checks ----
+
+    /// <summary>The set's pool ids (empty at a set without a pool).</summary>
+    public static string[] PoolIds => PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
+
+    /// <summary>Op 13's four price fields (PQP-0051 with PQP-0054) in their order: (mode, hashMatrix) = (APPEND, MDS),
+    /// (APPEND, Poseidon2), (PATH, MDS), (PATH, Poseidon2).</summary>
+    public static readonly string[] MerkleFields = ["poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas"];
+
+    /// <summary><see cref="WithPool"/>'s op 13 prices, pairwise distinct fixture values (not prices), so a selector that
+    /// takes another field's price shows; below every proof row.</summary>
+    public static readonly long[] MerklePrices = [101, 103, 107, 109];
+
+    /// <summary><paramref name="s"/> with the library's pool rows (every row but index <paramref name="skip"/>),
+    /// <c>poolSelftestGas</c> (none when null) and op 13's four prices (<see cref="MerklePrices"/>).</summary>
+    public static JsonObject WithPool(JsonObject s, int skip = -1, long? poolSelftestGas = 120_000)
+    {
+        JsonArray rows = s["pqz"]!.AsArray();
+        PoolRow[] lib = PqzNative.PoolRows();
+        for (int i = 0; i < lib.Length; i++)
+            if (i != skip)
+                rows.Add(new JsonObject { ["op"] = lib[i].Op, ["id"] = "0x" + Convert.ToHexStringLower(lib[i].Id), ["stmtLen"] = lib[i].StmtLen, ["gas"] = 2_000_000 });
+        if (poolSelftestGas is { } g) s["poolSelftestGas"] = g;
+        for (int i = 0; i < MerkleFields.Length; i++) s[MerkleFields[i]] = MerklePrices[i];
+        return s;
+    }
+
+    public static PqzChainSpecEngineParameters Params(params JsonObject[] s) =>
+        WithPqz(s).EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>();
+
+    private static void NeedPool()
+    {
+        if (PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
+    }
+
+    [Test]
+    public void Complete_pool_schedule_starts()
+    {
+        NeedPool();
+        Assert.That(PqzNative.PoolRows(), Is.Not.Empty, "the library's pool table");
+        PqzChainSpecEngineParameters p = Params(Schedule(T1), WithPool(Schedule(T2)));
+        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds), "a later schedule adds the pool");
+        Assert.That(p.Schedules.Select(x => x.PoolComplete), Is.EqualTo(new[] { false, true }));
+        string[] ids = [.. PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }, .. PoolIds];
+        Assert.DoesNotThrow(() => p.CheckIds(T1, ids), "the pool ids are library ids");
+    }
+
+    [Test]
+    public void Partial_pool_rows_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1))).CheckPool(T1, PqzNative.PoolRows(), PoolIds), "control: every row");
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), skip: 0)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"));
+    }
+
+    [Test]
+    public void PoolSelftestGas_without_rows_refused()
+    {
+        NeedPool();
+        JsonObject s = Schedule(T1);
+        s["poolSelftestGas"] = 120_000;
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"));
+        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), poolSelftestGas: null)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"), "every row, no poolSelftestGas");
+    }
+
+    [Test]
+    public void Later_schedule_dropping_pool_rows_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1)), WithPool(Schedule(T2))).CheckPool(T1, PqzNative.PoolRows(), PoolIds), "control");
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("drops the pool rows"));
+        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T2 + 5, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("drops the pool rows"), "the dropping schedule in force, the earlier one past");
+    }
+
+    [Test]
+    public void Pool_row_with_pqzh_id_refused()
+    {
+        NeedPool();
+        string other = PqzSetIds.PqzhId == "" ? PqzSetIds.PqzlId : PqzSetIds.PqzhId;
+        JsonObject s = WithPool(Schedule(T1));
+        JsonArray rows = s["pqz"]!.AsArray();
+        rows.First(r => PqzSchedule.IsPoolOp((int)r!["op"]!))!["id"] = "0x" + other;
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("a pool op (8 .. 12, 14) takes exactly the pool ids"));
+        // review X-16: the other direction, an op 1 .. 7 row with a pool id
+        s = WithPool(Schedule(T1));
+        s["pqz"]!.AsArray().First(r => !PqzSchedule.IsPoolOp((int)r!["op"]!))!["id"] = "0x" + PqzSetIds.PoolIdMds;
+        e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("a pool op (8 .. 12, 14) takes exactly the pool ids"));
+    }
+
+    /// <summary>At a set without a pool (n2816-kmax65536; here simulated at every set with no pool ids and no table): a
+    /// schedule holding <c>poolSelftestGas</c> or a pool row is refused.</summary>
+    [Test]
+    public void No_pool_set_refuses_pool_rows()
+    {
+        string[] none = [];
+        PoolRow[] noRows = [];
+        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none), "control: no pool rows");
+        JsonObject s = Schedule(T1);
+        s["poolSelftestGas"] = 120_000;
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none));
+        Assert.That(e!.Message, Does.Contain("at a set without a pool"));
+        s = Schedule(T1);
+        s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = 8, ["id"] = "0x" + PqzSetIds.PqzlId, ["stmtLen"] = 1000, ["gas"] = 1_000_000 });
+        Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none), "a pool row");
+        if (PoolIds.Length == 0)
+        {
+            Assert.That(PqzNative.PoolRows(), Is.Empty, "no pool table at " + SelfTest.Set);
+            Assert.That(PqzSetIds.PoolSelftest, Is.Empty);
+        }
+    }
+
+    // ---- PQP-0051 with PQP-0054 (the Merkle hash plan's Task 9): op 13's four prices in the schedule check ----
+
+    private static void CheckPool(JsonObject[] s, ulong head = T1) => Params(s).CheckPool(head, PqzNative.PoolRows(), PoolIds);
+
+    [Test]
+    public void Complete_pool_schedule_with_merkle_hash_prices_starts()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([Schedule(T1)]), "control: a pool-free schedule");
+        PqzChainSpecEngineParameters p = Params(Schedule(T1), WithPool(Schedule(T2)));
+        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(p.Schedules.Select(x => x.PoolComplete), Is.EqualTo(new[] { false, true }));
+        PqzSchedule s = p.Schedules[1];
+        Assert.That(new[] { s.PoolAppendMdsGas, s.PoolAppendP2Gas, s.PoolPathMdsGas, s.PoolPathP2Gas }, Is.EqualTo(MerklePrices.Select(x => (long?)x)), "the four fields in order");
+    }
+
+    /// <summary>Any one of the four prices mentions the pool: alone (no pool proof row, no <c>poolSelftestGas</c>, no
+    /// earlier complete schedule) it is refused by the incomplete-pool diagnostic.</summary>
+    [Test]
+    public void One_merkle_hash_price_alone_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([Schedule(T1)]), "control: the ordinary rows alone");
+        foreach (string f in MerkleFields)
+        {
+            JsonObject s = Schedule(T1);
+            s[f] = 101;
+            Exception? e = Assert.Throws<ArgumentException>(() => CheckPool([s]), f);
+            Assert.That(e!.Message, Does.Contain("without the complete row set"), f);
+        }
+    }
+
+    [Test]
+    public void Each_merkle_hash_price_missing_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1))]), "control: complete");
+        foreach (string f in MerkleFields)
+        {
+            JsonObject s = WithPool(Schedule(T1));
+            s.Remove(f);
+            Exception? e = Assert.Throws<ArgumentException>(() => CheckPool([s]), f);
+            Assert.That(e!.Message, Does.Contain("without the complete row set"), f);
+            Assert.That(e.Message, Does.Contain(f + " absent"), f);
+        }
+    }
+
+    [Test]
+    public void MerkleHash_price_not_positive_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1))]), "control: complete");
+        foreach (string f in MerkleFields)
+            foreach (long v in new long[] { 0, -1 })
+            {
+                JsonObject s = WithPool(Schedule(T1));
+                s[f] = v;
+                Exception? e = Assert.Catch<Exception>(() => CheckPool([s]), $"{f} {v}");
+                Assert.That(e!.ToString(), Does.Contain(f), $"{f} {v}: the field named");
+                Assert.That(e.ToString(), Does.Not.Contain("without the complete row set"), $"{f} {v}: refused by its value");
+            }
+    }
+
+    /// <summary>At a set without a pool (simulated at every set: no pool ids, no table): the ordinary-only schedule is
+    /// accepted, and one op 13 price refused with the no-pool diagnostic.</summary>
+    [Test]
+    public void MerkleHash_price_at_no_pool_set_refused()
+    {
+        string[] none = [];
+        PoolRow[] noRows = [];
+        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none), "control: no pool");
+        foreach (string f in MerkleFields)
+        {
+            JsonObject s = Schedule(T1);
+            s[f] = 101;
+            Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none), f);
+            Assert.That(e!.Message, Does.Contain("at a set without a pool"), f);
+        }
+    }
+
+    [Test]
+    public void Later_schedule_dropping_a_merkle_hash_price_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1)), WithPool(Schedule(T2))]), "control");
+        foreach (string f in MerkleFields)
+            foreach (ulong head in new[] { T1, T2 + 5 })
+            {
+                JsonObject later = WithPool(Schedule(T2));
+                later.Remove(f);
+                Assert.Throws<ArgumentException>(() => CheckPool([WithPool(Schedule(T1)), later], head), $"{f} dropped, head {head}");
+            }
+    }
+
+    /// <summary>Op 13 is reserved: an ordinary <c>(op, id, stmtLen)</c> row naming it is refused, even in an otherwise
+    /// complete schedule.</summary>
+    [Test]
+    public void Ordinary_row_naming_merkle_hash_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => CheckPool([WithPool(Schedule(T1))]), "control: complete");
+        JsonObject s = WithPool(Schedule(T1));
+        s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = 13, ["id"] = "0x" + PqzSetIds.PqzlId, ["stmtLen"] = 1000, ["gas"] = 1_000_000 });
+        Exception? e = Assert.Catch<Exception>(() => CheckPool([s]));
+        Assert.That(e!.ToString(), Does.Contain("op 13 (1..255, not 6, 13 or 15)"));
     }
 }
 

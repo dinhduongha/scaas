@@ -147,7 +147,7 @@ def keccak256(*parts):
     return _sponge(b"".join(parts), 0x01)
 
 
-# ---------------------------------------------------------------- CTR-MTX-26 / -27 derivations (EVM byte-for-byte)
+# ---------------------------------------------------------------- CTR-MTX-0026 / -0027 derivations (EVM byte-for-byte)
 def meta_pay_id(salt, meta):
     return keccak256(b"scaas.pay.meta", salt, keccak256(meta))
 
@@ -311,7 +311,7 @@ def high_s(sig, v, curve):
 
 
 def passkey(key, digest, origin=ORIGIN, flags=5):
-    """A WebAuthn assertion over challenge = b64url(digest) (NET-ALL-04): authenticatorData = rpIdHash ‖ flags ‖
+    """A WebAuthn assertion over challenge = b64url(digest) (NET-ALL-0004): authenticatorData = rpIdHash ‖ flags ‖
     counter 0; P-256 over sha256(authData ‖ sha256(clientDataJSON)), low-s, RFC 6979."""
     ad = sha256(RP_ID.encode()) + bytes([flags]) + bytes(4)
     cdj = json.dumps(
@@ -365,7 +365,7 @@ def webauthn_soft():
 
 
 def text(digest):
-    """The signed text, NET-ALL-23 first build: `"scaas.metaop.v1:" ‖ hex(digest)`."""
+    """The signed text, NET-ALL-0023 first build: `"scaas.metaop.v1:" ‖ hex(digest)`."""
     return LABEL + b":" + digest.hex().encode()
 
 

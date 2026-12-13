@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The keystore container (spec §6.1, CLI-SDK-03): the reader and writer of clientkeys `src/keystore.js`, held to
+//! The keystore container (spec §6.1, CLI-SDK-0003): the reader and writer of clientkeys `src/keystore.js`, held to
 //! `smartcontracts/vectors/keystore/keystore.json`. Only the canonical text is accepted (compact JSON, the fields in their
 //! written order, the vaults by key): every refusal is `VaultFormat`, a `format` or `v` other than `scaas.keystore` / 2
 //! `VaultVersion` (container v 2 holds vault v2 texts; owner 2026-11-19, T13b ruling 3: v 1 refused, no migration). The size

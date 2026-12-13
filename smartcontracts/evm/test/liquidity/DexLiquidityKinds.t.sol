@@ -24,34 +24,54 @@ contract DexLiquidityKindsTest is Test {
     string[] internal kinds;
     address[] internal toks;
 
-    function setUp() public {
-        IRig[6] memory rigs;
-        RegRig rr = new RegRig();
-        rr.init();
-        rigs[0] = IRig(address(rr));
-        PlainRig plain = new PlainRig();
-        plain.init();
-        rigs[1] = IRig(address(plain));
-        PqzRig pqz = new PqzRig();
-        pqz.init();
-        rigs[2] = IRig(address(pqz));
-        ZetherRig zeth = new ZetherRig();
-        zeth.init();
-        rigs[3] = IRig(address(zeth));
-        ZetherRegRig zr = new ZetherRegRig();
-        zr.init();
-        rigs[4] = IRig(address(zr));
-        PqzRegRig pr = new PqzRegRig();
-        pr.init();
-        rigs[5] = IRig(address(pr));
-        for (uint256 r; r < 6; ++r) {
-            (string[] memory k, address[] memory t,) = rigs[r].setup();
-            for (uint256 i; i < t.length; ++i) {
-                kinds.push(k[i]);
-                toks.push(t[i]);
-            }
+    /// One rig per test (owner 2026-11-29): Foundry 1.9.0 charges `vm.deployCode` to the test, and the six rigs in one
+    /// `setUp` passed the 2^33 test gas at n2816-kmax65536 (8,571,561,607 gas; 5,487,312,065 under Foundry 1.8.5, which
+    /// charged the 3,086,303,941 of its `vm.deployCode` frames nothing). Each test loads its rig; their kinds sum to the 13.
+    function _count(uint256 r) internal pure returns (uint256) {
+        return [uint256(2), 3, 2, 2, 2, 2][r]; // 8-9; NORMAL, WRAPPED, NORMAL ledger off; 4-5; 2-3; 10-11; 12-13
+    }
+
+    function _load(uint256 r) internal {
+        IRig rig;
+        if (r == 0) {
+            RegRig x = new RegRig();
+            x.init();
+            rig = IRig(address(x));
+        } else if (r == 1) {
+            PlainRig x = new PlainRig();
+            x.init();
+            rig = IRig(address(x));
+        } else if (r == 2) {
+            PqzRig x = new PqzRig();
+            x.init();
+            rig = IRig(address(x));
+        } else if (r == 3) {
+            ZetherRig x = new ZetherRig();
+            x.init();
+            rig = IRig(address(x));
+        } else if (r == 4) {
+            ZetherRegRig x = new ZetherRegRig();
+            x.init();
+            rig = IRig(address(x));
+        } else {
+            PqzRegRig x = new PqzRegRig();
+            x.init();
+            rig = IRig(address(x));
         }
-        assertEq(toks.length, 13, "the twelve kinds 0-5, 8-13 and NORMAL with the ledger off");
+        (string[] memory k, address[] memory t,) = rig.setup();
+        for (uint256 i; i < t.length; ++i) {
+            kinds.push(k[i]);
+            toks.push(t[i]);
+        }
+        assertEq(toks.length, _count(r), "the rig's kinds");
+    }
+
+    function test_rigsCoverEveryKind() public pure {
+        uint256 n;
+        for (uint256 r; r < 6; ++r) {
+            n += _count(r);
+        }
+        assertEq(n, 13, "the twelve kinds 0-5, 8-13 and NORMAL with the ledger off");
     }
 
     function _order(address t) internal view returns (ITradeToken.LiquidityOrder memory o) {
@@ -106,7 +126,37 @@ contract DexLiquidityKindsTest is Test {
         return keccak256(abi.encodePacked(hex"1901", sep, _hashOrder(o)));
     }
 
-    function test_everyKind_pullsOnceThroughT7() public {
+    function test_everyKind_pullsOnceThroughT7_regulated() public {
+        _load(0);
+        _pullsOnceThroughT7();
+    }
+
+    function test_everyKind_pullsOnceThroughT7_plain() public {
+        _load(1);
+        _pullsOnceThroughT7();
+    }
+
+    function test_everyKind_pullsOnceThroughT7_pqz() public {
+        _load(2);
+        _pullsOnceThroughT7();
+    }
+
+    function test_everyKind_pullsOnceThroughT7_zether() public {
+        _load(3);
+        _pullsOnceThroughT7();
+    }
+
+    function test_everyKind_pullsOnceThroughT7_zetherRegulated() public {
+        _load(4);
+        _pullsOnceThroughT7();
+    }
+
+    function test_everyKind_pullsOnceThroughT7_pqzRegulated() public {
+        _load(5);
+        _pullsOnceThroughT7();
+    }
+
+    function _pullsOnceThroughT7() internal {
         for (uint256 i; i < toks.length; ++i) {
             address t = toks[i];
             assertTrue(NormalToken(t).supportsInterface(type(ILiquidityPullToken).interfaceId), kinds[i]);

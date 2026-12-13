@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ANS-104 data items as `arbundles` builds them, and `ar://<id>` (CLI-UAL-64, CLI-UAL-65; feature `fam-arweave`; chains-arweave
+//! ANS-104 data items as `arbundles` builds them, and `ar://<id>` (CLI-UAL-0064, CLI-UAL-0065; feature `fam-arweave`; chains-arweave
 //! plan T17). Layout: signature type (2 B little-endian), signature, owner, target and anchor (a presence byte 0 or 1, then
 //! 32 B), tag count and tag bytes length (8 B little-endian each), the Avro tags, data. The signed message is the SHA-384 deep
 //! hash of `["dataitem", "1", <type as decimal text>, owner, target, anchor, <raw tag bytes>, data]`; the id is SHA-256 of the
@@ -7,7 +7,7 @@
 //! 48 bytes, `r ‖ s ‖ v` with `v ∈ {27, 28}` and low `s`, the uncompressed owner) and 4 (ed25519 over the deep hash's
 //! lowercase hex text, as `arbundles`' Solana signers sign: the cross-check of plan T16 found it); no type 1, no other type.
 //! [`DataItem`] has no public constructor: it is what [`DataItem::parse`] verified or what `ua-rs` built and verified
-//! (`wallet::AppKeys::seal_for_arweave`). No Arweave crate (CLI-SDK-33 (31)). Byte formats: clientkeys `src/arweave.js`,
+//! (`wallet::AppKeys::seal_for_arweave`). No Arweave crate (CLI-SDK-0033 (31)). Byte formats: clientkeys `src/arweave.js`,
 //! `smartcontracts/vectors/arweave/`. UNAUDITED.
 use sha2::{Digest, Sha256, Sha384};
 

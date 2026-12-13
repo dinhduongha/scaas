@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.solana (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Solana profile, against
+//! Plan T24.solana (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on a Solana chain profile, against
 //! a fake JSON-RPC endpoint (`tests/common/fake_http.rs`, local only) answering in Solana's shapes: `getGenesisHash`, `getSlot`
 //! and one batch per read set of `getBalance` and `getTokenAccountsByOwner(pda, {mint}, jsonParsed)` at `finalized`, every
 //! answer naming its context slot. The Account's address is `ua-rs`'s `["acct", owner]` PDA under the params' program. Every
@@ -25,8 +25,10 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// the cluster's genesis hash: 0x11 × 32 (`chain_uid`), base58 on the wire
-const UID: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// the cluster's genesis hash 0x11 × 32 (base58 on the wire and in `FamilyParams::Solana`), in its `0x` form: no holder
+const RAW: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// the word derived from it (`chain_uid`, NET-ALL-0022: `deploybook.py chain-uid-family solana 11…11`)
+const UID: &str = "0x3f0d093c9901d66a4df498e7bc8ddeb88b431d37e4c854d03405f0cf4d9d32df";
 const SLOT: u64 = 9_000;
 const TOKEN: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN22: &str = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
@@ -207,7 +209,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "solana-devnet".into(),
         family: Family::Solana,
@@ -234,13 +236,14 @@ fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Solana {
             program: b58(program()),
+            genesis: genesis(),
         }),
     }
 }
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -261,7 +264,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(rpc: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(rpc, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(rpc, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -418,7 +421,7 @@ async fn solana_malformed_answers_are_refused() {
 }
 
 /// The holder, each token and the program are base58 of 32 bytes: a `0x` UA id, a key of 31 or 33 bytes, a character out of
-/// the alphabet: `Argument`, nothing read. Params of another family, a Solana profile without params, a program out of form:
+/// the alphabet: `Argument`, nothing read. Params of another family, a Solana chain profile without params, a program out of form:
 /// `Argument`. Control: the right forms read.
 #[tokio::test(flavor = "multi_thread")]
 async fn solana_holder_token_and_program_forms() {
@@ -426,7 +429,7 @@ async fn solana_holder_token_and_program_forms() {
     let u = up(&f).await;
     let al = alice();
     for id in [
-        UID.to_string(),
+        RAW.to_string(),
         bs58::encode([7u8; 31]).into_string(),
         bs58::encode([7u8; 33]).into_string(),
         format!("{}0", &al[..al.len() - 1]),
@@ -435,17 +438,17 @@ async fn solana_holder_token_and_program_forms() {
         assert_eq!(code(balances(&[&u], &id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().seen.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("0xa", "X", 0));
     assert_eq!(
         code(read(p, &al).await),
         "Argument",
         "a token not of the form"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family = Family::Sui;
     assert_eq!(code(open(p).await), "Argument", "params of another family");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = None;
     assert_eq!(code(read(p, &al).await), "Argument", "no params");
     for program in [
@@ -453,16 +456,17 @@ async fn solana_holder_token_and_program_forms() {
         "0".repeat(32),
         String::new(),
     ] {
-        let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+        let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
         p.family_params = Some(FamilyParams::Solana {
             program: program.clone(),
+            genesis: genesis(),
         });
         assert_eq!(code(open(p).await), "Argument", "{program}");
     }
     assert_eq!(code(balances(&[&u], &al).await), "Ok", "control");
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn solana_two_endpoints_one_down() {
     let (x, y) = (node(), node());
@@ -493,7 +497,11 @@ async fn solana_endpoint_of_another_cluster_is_dropped() {
 }
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::StrictMajority), &alice()).await
+    read(
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
+        &alice(),
+    )
+    .await
 }
 
 /// `strict_majority`: the other endpoints read the set with `minContextSlot` = the answering endpoint's slot (Solana reads no
@@ -531,4 +539,18 @@ async fn solana_strict_majority_agrees_on_the_set() {
     );
     assert_eq!(code(majority(&[&ux, &uo, &ul]).await), "EndpointNoMajority");
     assert_eq!(code(majority(&[&ux, &uo, &uy]).await), "Ok", "control");
+}
+
+/// A token address or an id far longer than a key is refused before it is decoded (base58 costs the square of its
+/// input; 4 MiB of it is far past any test deadline when decoded): `Argument`, the same answer as a short wrong one.
+#[tokio::test(flavor = "multi_thread")]
+async fn solana_an_oversized_address_is_refused_before_it_is_decoded() {
+    let f = node();
+    let u = up(&f).await;
+    let huge = "2".repeat(1 << 22);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
+    p.tokens.push(token(&huge, "BIG", 0));
+    assert_eq!(code(read(p, &alice()).await), "Argument", "a token address");
+    assert_eq!(code(balances(&[&u], &huge).await), "Argument", "the id");
+    assert_eq!(code(balances(&[&u], &alice()).await), "Ok", "control");
 }

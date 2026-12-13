@@ -23,13 +23,13 @@ test("governance_bits.json: every row equals GOVERNANCE_BITS, none missing, each
   for (const k of ["delegable", "leg", "grantDelay"]) assert.ok(v.sentences[k], k);
 });
 
-// ua-mtx-merge T34 (regulated-kinds spec §7; CTR-GOV-17, CTR-GOV-20): the regulated rows name their kinds (bit 8 not on the
+// ua-mtx-merge T34 (regulated-kinds spec §7; CTR-GOV-0017, CTR-GOV-0020): the regulated rows name their kinds (bit 8 not on the
 // confidential 10-13) and their holder rule (contract-only with an `msig` UA counting, RK-1; bit 22 any holder); the
 // confidential decoy-fee sentence; bit 22 `OPERATOR_TRANSFER`; bit 23 `TAX` (any holder, T39); bit 24 `PQZ_PROOF` (3h T61) last.
 test("governance_bits.json: the regulated rows carry their kinds and holder rule; bit 22; the decoy-fee sentence", () => {
   const v = JSON.parse(readFileSync(FILE, "utf8"));
   const all = [8, 9, 10, 11, 12, 13];
-  // round 3s (CTR-GOV-24): 8 and 9 the token's lists, any holder; 28 `KYC` a capability on 8-13
+  // round 3s (CTR-GOV-0024): 8 and 9 the token's lists, any holder; 28 `KYC` a capability on 8-13
   const want = {
     5: [all, "contractOrMsig"],
     6: [all, "contractOrMsig"],
@@ -55,10 +55,10 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
   }
   // group 3h T61: bit 24 `PQZ_PROOF` (PQZ proof path spec §5: the PQZ kinds 4, 5, 12, 13, any holder); group 3l: bits 25-27
   // (the hybrids of the wrapped kinds; 25 a capability, 26 and 27 any holder), 27 the last row
-  // CTR-DEX-32: bit 29 `CLOSED_MARKETS` (the DEX's capability, no kinds row) the last row
-  // round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): bit 30 `BURNER` (a power), bit 31 `SUPPLY_CAP_ADJUSTABLE` (a capability) the last row;
+  // CTR-DEX-0032: bit 29 `CLOSED_MARKETS` (the DEX's capability, no kinds row) the last row
+  // round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): bit 30 `BURNER` (a power), bit 31 `SUPPLY_CAP_ADJUSTABLE` (a capability) the last row;
   // `sentences.wrapCap`, selected by `maxWrapSupply() != 0`
-  // the setAuditor round (CTR-GOV-31): bit 32 `AUDITOR` (a power of the confidential kinds, any holder) the last row, its four
+  // the setAuditor round (CTR-GOV-0031): bit 32 `AUDITOR` (a power of the confidential kinds, any holder) the last row, its four
   // sentences and the rule that selects them (`sentencesWhen`)
   assert.equal(v.bits.at(-1).bit, 32, "bit 32 AUDITOR is the last row (CTR-GOV-31)");
   assert.deepEqual(

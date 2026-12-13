@@ -101,7 +101,7 @@ reveal which entries are zero."
 
 ## Prover-mask hedging: verdict
 
-**Compliant with CTR-PQZ-19** (decisions.md, the 2026-10-14 "PQZH half" change). `Rng::new` (`ligero.rs:165-178`) is
+**Compliant with CTR-PQZ-0019** (decisions.md, the 2026-10-14 "PQZH half" change). `Rng::new` (`ligero.rs:165-178`) is
 `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" ‖ rnd32 ‖ u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ wit)`. That is the statement framed
 by its length, with the witness last, so no framing is needed after it.
 - Every random value comes from that stream: the t + 1 tail evaluations of each row, u_0, u_lin, h_0 and the n

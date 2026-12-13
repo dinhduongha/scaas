@@ -66,7 +66,7 @@ P6-SZ / P6-L2 / P6-Z21 fixes do not touch this.
   - generic verifier (`lnp_tbox_verify` 1313);
   - `pqz_sv.c` (1780 `urandom_q (mu, DEG, &g2, k + 1)`, 1890);
   - Rust `sv.rs` / `proof/tbox.rs` / `proof/quad.rs`.
-- Bump `proofSystemId` to v3 (CTR-PQZ-09) and update the transcript paragraph of the spec.
+- Bump `proofSystemId` to v3 (CTR-PQZ-0009) and update the transcript paragraph of the spec.
 - Report upstream (lazer-crypto/lazer), as with #24–#26.
 - Add a regression fixture in the `l2dom` / `sz` style. The cheating prover is the honest prover on a false witness
   (e.g. an `R_REG` pk = random), with `h` replaced by the solution of `μ_0 h_0 + μ_1 h_1 = W` just before

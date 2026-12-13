@@ -1,0 +1,105 @@
+# The SelfTest library pins after the wave-2 review fixes (S-1 ... S-4, F-2, F-3, F-4, F-10), branch ton-pins-fixes.
+# The four values of SelfTest.cs (from runs/2026-11-29-rust-1.100.1-pins.txt) did not move. They cover every change of
+# the ffi stage's sources since the 2026-11-15 pins (3zh-core tree) and the toolchain move (rustc 1.97.1 -> 1.100.1,
+# Debian 12 -> 13), not the toolchain alone (review F-2): the old Dockerfile on the lane's tree already gave b6ff9c8c…,
+# not the then-pinned f397d9c1… (control row of the 2026-11-29 file).
+# Correction (review S-1): the 2026-11-29 file's "source tree dev 45bd7d47c" was the lane's work tree passed as the build
+# context, not an archive of that commit; the rows below are built from a commit's archive by ffi-hashes.sh.
+#
+# 1. Rebuild on the final tree (F-3, S-2, F-4): pqz-core/nethermind/ffi-hashes.sh <tree>, OUT=bin/pins. <tree> = the
+#    commit object of this branch's work tree before the pins commit (dev 76d55e416 + 11da3532d + 91c16ab97 (TON only)
+#    + the Dockerfile of this commit: clang step removed, frontend 1.29 by digest, the toolchain pinned by digest); the
+#    ffi stage's inputs equal dev 76d55e416's. rustc 1.100.1 (20ddd0171 2026-11-25), toolchain sysroot digest
+#    e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa (measured twice in the base image before, then in
+#    each build). The rust stage was rebuilt (its layers changed), so no cache served the library.
+#    Correction (review S2-1): that digest covered lib/rustlib/components, rustup's install order, so it was not
+#    deterministic (one build in ten failed on the right compiler); the Dockerfile now leaves the file out, see 4.
+set | built sha256 | SelfTest.cs | equal
+n2048-kmax1024 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | yes
+n2304-kmax4096 | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | yes
+n2560-kmax16384 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | yes
+n2816-kmax65536 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | yes
+#
+# 2. The plugin's whole suite against each pinned library (F-2): run-tests.sh with PQZ_SET=<set>, PQZ_FFI_DIR=bin/pins/<set>
+#    (the files above; the suite prints the sha256 it loaded), PQZ_CORPUS=bin/corpus-<set>.jsonl (corpus.py at the set),
+#    PQZ_HOOKS_DIR = fault-hooks built at the set. SDK image 10.0.404 (Ubuntu 26.04.1, OpenSSL 3.5.5). The corpus replay
+#    (Every_corpus_input_gives_its_expected_output) runs every honest, flip, negative, fee0 and selftest row through
+#    PqzPrecompile.Run: every relation's verify path, not only R_REG. verdict.json holds EIP-712 verdict digests and ECDSA
+#    signatures, nothing the library evaluates; the library's verdicts are this replay.
+set | total | passed | skipped | failed | corpus through PqzPrecompile.Run
+n2048-kmax1024 | 72 | 71 | 1 | 0 | fee0/1 8, flip/0 30, honest/1 43, negative/0 822, negative/revert 4, selftest 1
+n2304-kmax4096 | 72 | 72 | 0 | 0 | fee0/1 8, flip/0 30, honest/1 43, negative/0 823, negative/revert 4, selftest 1
+n2560-kmax16384 | 72 | 71 | 1 | 0 | fee0/1 8, flip/0 30, honest/1 43, negative/0 820, negative/revert 4, selftest 1
+n2816-kmax65536 | 72 | 71 | 1 | 0 | fee0/1 4, flip/0 16, honest/1 23, negative/0 426, negative/revert 2, selftest 1
+# skipped at the three other sets: Engine_pqz_json_passes_the_id_check_or_is_refused_by_name (chain/engine-pqz.json is the
+# default set's file).
+#
+# 3. F-10 (the plugin hashes and loads the same bytes: PqzNative.Image, loaded from a sealed memfd): the new test
+#    The_library_loaded_is_the_bytes_hashed_not_the_file_read_again passed in each run above; its mutant (LoadImage
+#    loading LibraryPath again) fails it (n2304-kmax4096, PQZ_TEST_FILTER=Name~The_library_loaded: 1 failed). The fault
+#    child tests (harness) take the resolver's handle (PqzNative.LoadImage), one copy of the library.
+#
+# The library stays UNAUDITED. No image was built here; whether these pins pass the review is the owner's.
+
+# 4. Review S2-1 ... S2-4 (Fable, second pass; branch pins-s2-fixes from dev 853914e51), 2026-11-30.
+#
+# S2-1: RUST_TOOLCHAIN_SHA256 leaves lib/rustlib/components out of the find (commit d0efc1d5e). Twelve fresh installs
+#    (`docker run` of the pinned rust:1.100.0-trixie, `rustup toolchain install 1.100.1 --profile minimal`), each
+#    measured both ways: old = every file (the previous digest), new = without the components file (the Dockerfile's).
+run | rustc | old digest | new digest | components order
+1 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+2 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+3 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+4 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+5 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+6 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+7 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+8 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+9 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+10 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+11 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+12 | rustc 1.100.1 (20ddd0171 2026-11-25) | e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a | cargo-x86_64-unknown-linux-gnu,rust-std-x86_64-unknown-linux-gnu,rustc-x86_64-unknown-linux-gnu
+#    Control, one install, the components file rewritten to the order the reviewer saw (cargo, rustc, rust-std):
+# as installed: old e895bd3c18f2614a11a0a8728183e7bfbd7eece2b5a339cf51db4c2fc94d38fa new 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+# order cargo,rustc,rust-std: old 63d8e89e171ef2dd0171dc57ef2010fef8843332eade02a25e95818bff90daff new 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+#    The order did not vary in the twelve installs here (cargo, rust-std, rustc each time); the control shows the
+#    effect of the order the reviewer saw: the old digest moves to the reviewer's failing value, the new one does not.
+#
+# S2-3: the script's own output, header line included, on d0efc1d5e (a commit of this branch; its Dockerfile is the
+#    one above). First run without the build cache for the rust and ffi stages, second run from the cache.
+# ffi-hashes commit d0efc1d5ea735b74abb777306351310251516d80, no build cache for rust,ffi, 2026-11-30T13:39:06Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | yes | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2304-kmax4096 | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | yes | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2560-kmax16384 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | yes | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2816-kmax65536 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | yes | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+
+# ffi-hashes commit d0efc1d5ea735b74abb777306351310251516d80, 2026-11-30T13:41:54Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | yes | rust stage from the build cache (no rustc / toolchain line)
+n2304-kmax4096 | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | yes | rust stage from the build cache (no rustc / toolchain line)
+n2560-kmax16384 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | yes | rust stage from the build cache (no rustc / toolchain line)
+n2816-kmax65536 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | yes | rust stage from the build cache (no rustc / toolchain line)
+#    The four library pins did not move (equal to SelfTest.cs at d0efc1d5e, which this branch does not change).
+#
+# S2-4: the plugin's whole suite on the tree of 7a87c6337 against each library above (OUT=bin/pins of the first run),
+#    run-tests.sh with PQZ_SET=<set>, PQZ_FFI_DIR=bin/pins/<set>, PQZ_CORPUS (corpus.py at the set), PQZ_HOOKS_DIR
+#    (fault-hooks at the set) and PQZ_EXPECT_PINNED=1: Library_sha256_is_compared_with_the_reviewed_value fails unless
+#    the loaded library is the set's ExpectedLibrarySha256. sha256 loaded = the set-up fixture's line (the bytes the
+#    plugin hashes and loads). 73 tests: the 72 above + A_second_library_loads_its_own_bytes_not_the_first_one.
+set | sha256 loaded | total | passed | skipped | failed | corpus through PqzPrecompile.Run
+n2048-kmax1024 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | 73 | 72 | 1 | 0 | fee0/1 8, flip/0 30, honest/1 43, negative/0 822, negative/revert 4, selftest 1
+n2304-kmax4096 | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | 73 | 73 | 0 | 0 | fee0/1 8, flip/0 30, honest/1 43, negative/0 823, negative/revert 4, selftest 1
+n2560-kmax16384 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | 73 | 72 | 1 | 0 | fee0/1 8, flip/0 30, honest/1 43, negative/0 820, negative/revert 4, selftest 1
+n2816-kmax65536 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | 73 | 72 | 1 | 0 | fee0/1 4, flip/0 16, honest/1 23, negative/0 426, negative/revert 2, selftest 1
+#    skipped: Engine_pqz_json_passes_the_id_check_or_is_refused_by_name, as in 2.
+#    Controls (n2304-kmax4096 plugin, PQZ_TEST_FILTER=Name~Library_sha256, n2048-kmax1024's library b1db2606...):
+#    PQZ_EXPECT_PINNED=1: 1 failed ("is not the set's pinned library"); without it: 1 passed (refused by name).
+#    Mutant: CheckedLibrarySha256 not refusing the pinned value: 1 failed (expected InvalidOperationException, null).
+#
+# S2-2: A_second_library_loads_its_own_bytes_not_the_first_one (n2304-kmax4096, the pinned library then the fault-hooks
+#    library in one process): before the fix 1 failed ("the second library's own export": the second handle was the
+#    first library); after it passed in each run above. Mutant (close the memfd after the load again): 1 failed, 1 passed
+#    (PQZ_TEST_FILTER=Name~A_second_library|Name~The_library_loaded; F-10's test passes, as the review expected).
+#
+# The library stays UNAUDITED; whether the pins pass is the owner's.

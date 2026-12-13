@@ -8,8 +8,10 @@ import 'account/smart.dart';
 import 'admin/delay.dart';
 import 'error.dart';
 import 'op.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+
 import 'wallet.dart';
 part 'admin.freezed.dart';
 
@@ -19,213 +21,213 @@ part 'admin.freezed.dart';
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Admin>>
 abstract class Admin implements RustOpaqueInterface {
-  ///Prepares `UAAcceptAdmin` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAAcceptAdmin` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaAcceptAdmin({required UaAcceptAdmin req});
 
-  ///Prepares `UAApproveDexRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAApproveDexRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaApproveDexRelease({
     required UaApproveDexRelease req,
   });
 
-  ///Prepares `UAApproveRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAApproveRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaApproveRelease({required UaApproveRelease req});
 
-  ///Prepares `UAApproveTokenRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAApproveTokenRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaApproveTokenRelease({
     required UaApproveTokenRelease req,
   });
 
-  ///Prepares `UACancelGrant` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelGrant` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelGrant({required UaCancelGrant req});
 
-  ///Prepares `UACancelNonce` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelNonce` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelNonce({required UaCancelNonce req});
 
-  ///Prepares `UACancelNonceFor` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelNonceFor` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelNonceFor({required UaCancelNonceFor req});
 
-  ///Prepares `UACancelRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelRate({required UaCancelRate req});
 
-  ///Prepares `UACreateDex` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACreateDex` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCreateDex({required UaCreateDex req});
 
-  ///Prepares `UACreateInstance` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACreateInstance` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCreateInstance({required UaCreateInstance req});
 
-  ///Prepares `UACreateToken` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACreateToken` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCreateToken({required UaCreateToken req});
 
-  ///Prepares `UADeprecateDex` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADeprecateDex` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDeprecateDex({required UaDeprecateDex req});
 
-  ///Prepares `UADeprecateRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADeprecateRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDeprecateRelease({
     required UaDeprecateRelease req,
   });
 
-  ///Prepares `UADeprecateToken` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADeprecateToken` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDeprecateToken({required UaDeprecateToken req});
 
-  ///Prepares `UADisableFeature` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADisableFeature` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDisableFeature({required UaDisableFeature req});
 
-  ///Prepares `UADisableWrap` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADisableWrap` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDisableWrap({required UaDisableWrap req});
 
-  ///Prepares `UAEnableFeature` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAEnableFeature` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaEnableFeature({required UaEnableFeature req});
 
-  ///Prepares `UAExecuteRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAExecuteRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaExecuteRate({required UaExecuteRate req});
 
-  ///Prepares `UAForceTransfer` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAForceTransfer` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaForceTransfer({required UaForceTransfer req});
 
-  ///Prepares `UAFreeze` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAFreeze` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaFreeze({required UaFreeze req});
 
-  ///Prepares `UAGrantRole` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAGrantRole` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaGrantRole({required UaGrantRole req});
 
-  ///Prepares `UAMint` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAMint` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaMint({required UaMint req});
 
-  ///Prepares `UAMintToUA` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAMintToUA` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaMintToUa({required UaMintToUA req});
 
-  ///Prepares `UAOperatorTransfer` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAOperatorTransfer` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaOperatorTransfer({
     required UaOperatorTransfer req,
   });
 
-  ///Prepares `UAPause` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPause` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPause({required UaPause req});
 
-  ///Prepares `UAPqzCancelVerifier` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPqzCancelVerifier` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPqzCancelVerifier({
     required UaPqzCancelVerifier req,
   });
 
-  ///Prepares `UAPqzRevokeVerifier` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPqzRevokeVerifier` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPqzRevokeVerifier({
     required UaPqzRevokeVerifier req,
   });
 
-  ///Prepares `UAPqzSetVerifier` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPqzSetVerifier` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPqzSetVerifier({required UaPqzSetVerifier req});
 
-  ///Prepares `UAProposeRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAProposeRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaProposeRate({required UaProposeRate req});
 
-  ///Prepares `UAPublishClassEnv` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPublishClassEnv` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPublishClassEnv({required UaPublishClassEnv req});
 
-  ///Prepares `UAPublishDexEnv` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPublishDexEnv` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPublishDexEnv({required UaPublishDexEnv req});
 
-  ///Prepares `UAPublishTokenEnv` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPublishTokenEnv` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPublishTokenEnv({required UaPublishTokenEnv req});
 
-  ///Prepares `UARecordOrder` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARecordOrder` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRecordOrder({required UaRecordOrder req});
 
-  ///Prepares `UARenounceAdmin` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARenounceAdmin` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRenounceAdmin({required UaRenounceAdmin req});
 
-  ///Prepares `UARenounceRole` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARenounceRole` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRenounceRole({required UaRenounceRole req});
 
-  ///Prepares `UARevokeApproval` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeApproval` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRevokeApproval({required UaRevokeApproval req});
 
-  ///Prepares `UARevokeOrder` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeOrder` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRevokeOrder({required UaRevokeOrder req});
 
-  ///Prepares `UARevokeRole` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeRole` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRevokeRole({required UaRevokeRole req});
 
-  ///Prepares `UASetAllowed` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetAllowed` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetAllowed({required UaSetAllowed req});
 
-  ///Prepares `UASetAuditorKey` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetAuditorKey` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetAuditorKey({required UaSetAuditorKey req});
 
-  ///Prepares `UASetAuditorUA` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetAuditorUA` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetAuditorUa({required UaSetAuditorUA req});
 
-  ///Prepares `UASetChainEntries` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetChainEntries` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetChainEntries({required UaSetChainEntries req});
 
-  ///Prepares `UASetClassKindEnabled` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetClassKindEnabled` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetClassKindEnabled({
     required UaSetClassKindEnabled req,
   });
 
-  ///Prepares `UASetCompliance` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetCompliance` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetCompliance({required UaSetCompliance req});
 
-  ///Prepares `UASetDenied` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetDenied` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetDenied({required UaSetDenied req});
 
-  ///Prepares `UASetExchangeTarget` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetExchangeTarget` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetExchangeTarget({
     required UaSetExchangeTarget req,
   });
 
-  ///Prepares `UASetFeeSplit` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetFeeSplit` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetFeeSplit({required UaSetFeeSplit req});
 
-  ///Prepares `UASetGrant` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetGrant` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetGrant({required UaSetGrant req});
 
-  ///Prepares `UASetKycProvider` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetKycProvider` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetKycProvider({required UaSetKycProvider req});
 
-  ///Prepares `UASetListedOnly` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetListedOnly` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetListedOnly({required UaSetListedOnly req});
 
-  ///Prepares `UASetMarket` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMarket` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetMarket({required UaSetMarket req});
 
-  ///Prepares `UASetMaxSupply` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMaxSupply` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetMaxSupply({required UaSetMaxSupply req});
 
-  ///Prepares `UASetMaxWrapSupply` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMaxWrapSupply` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetMaxWrapSupply({
     required UaSetMaxWrapSupply req,
   });
 
-  ///Prepares `UASetProofStore` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetProofStore` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetProofStore({required UaSetProofStore req});
 
-  ///Prepares `UASetTaxRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetTaxRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetTaxRate({required UaSetTaxRate req});
 
-  ///Prepares `UASetTaxRecipient` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetTaxRecipient` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetTaxRecipient({required UaSetTaxRecipient req});
 
-  ///Prepares `UASetTokenKindEnabled` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetTokenKindEnabled` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetTokenKindEnabled({
     required UaSetTokenKindEnabled req,
   });
 
-  ///Prepares `UASetVerifierFee` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetVerifierFee` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetVerifierFee({required UaSetVerifierFee req});
 
-  ///Prepares `UASetWrapLimits` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetWrapLimits` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetWrapLimits({required UaSetWrapLimits req});
 
-  ///Prepares `UASetWrapMember` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetWrapMember` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetWrapMember({required UaSetWrapMember req});
 
-  ///Prepares `UATransferAdmin` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UATransferAdmin` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaTransferAdmin({required UaTransferAdmin req});
 
-  ///Prepares `UAUnfreeze` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnfreeze` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaUnfreeze({required UaUnfreeze req});
 
-  ///Prepares `UAUnpause` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnpause` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaUnpause({required UaUnpause req});
 
   /// The CREATE3 addresses of a creation by `factory` (the router's creations: `UACreateToken`, `UACreateDex`,
@@ -253,7 +255,7 @@ abstract class Admin implements RustOpaqueInterface {
   /// `Argument` for another domain kind.
   Future<String> signPqzAuditorConsent({required AuditorConsent req});
 
-  /// Signs a rescue-vault operation (CTR-GOV-25): the typed data `scaas-ua` builds from the named fields
+  /// Signs a rescue-vault operation (CTR-GOV-0025): the typed data `scaas-ua` builds from the named fields
   /// (`rescue_vault_typed_data`, the vault's chain-neutral domain), signed by the admin's native EVM key; the review is the
   /// operation itself. `Argument`: `seq` 0, a zero rescuer, a new admin that is not a native UA, a key that is not an EVM key.
   Future<SignedRescue> signRescueVault({required RescueVault req});
@@ -381,7 +383,7 @@ class SignedRescue {
           signature == other.signature;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAAcceptAdmin
 class UaAcceptAdmin {
   final KeyRef signer;
@@ -391,7 +393,7 @@ class UaAcceptAdmin {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -426,7 +428,7 @@ class UaAcceptAdmin {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAApproveDexRelease
 class UaApproveDexRelease {
   final KeyRef signer;
@@ -443,7 +445,7 @@ class UaApproveDexRelease {
   final String adminGeneration;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -499,7 +501,7 @@ class UaApproveDexRelease {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAApproveRelease
 class UaApproveRelease {
   final KeyRef signer;
@@ -520,7 +522,7 @@ class UaApproveRelease {
   final String adminGeneration;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -588,7 +590,7 @@ class UaApproveRelease {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAApproveTokenRelease
 class UaApproveTokenRelease {
   final KeyRef signer;
@@ -606,7 +608,7 @@ class UaApproveTokenRelease {
   final String adminGeneration;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -665,7 +667,7 @@ class UaApproveTokenRelease {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UACancelGrant
 class UaCancelGrant {
   final KeyRef signer;
@@ -677,7 +679,7 @@ class UaCancelGrant {
   final String bit;
   final String account;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -718,7 +720,7 @@ class UaCancelGrant {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UACancelNonce
 class UaCancelNonce {
   final KeyRef signer;
@@ -728,7 +730,7 @@ class UaCancelNonce {
   final String batch;
   final String lane;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -763,7 +765,7 @@ class UaCancelNonce {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UACancelNonceFor
 class UaCancelNonceFor {
   final KeyRef signer;
@@ -774,7 +776,7 @@ class UaCancelNonceFor {
   final String target;
   final String lane;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -812,7 +814,7 @@ class UaCancelNonceFor {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UACancelRate
 class UaCancelRate {
   final KeyRef signer;
@@ -822,7 +824,7 @@ class UaCancelRate {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -857,7 +859,7 @@ class UaCancelRate {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UACreateDex
 class UaCreateDex {
   final KeyRef signer;
@@ -870,7 +872,7 @@ class UaCreateDex {
   final String salt;
   final String config;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -914,7 +916,7 @@ class UaCreateDex {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UACreateInstance
 class UaCreateInstance {
   final KeyRef signer;
@@ -929,7 +931,7 @@ class UaCreateInstance {
   final String salt;
   final String initCall;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -979,7 +981,7 @@ class UaCreateInstance {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UACreateToken
 class UaCreateToken {
   final KeyRef signer;
@@ -993,7 +995,7 @@ class UaCreateToken {
   final String salt;
   final String config;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1040,7 +1042,7 @@ class UaCreateToken {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UADeprecateDex
 class UaDeprecateDex {
   final KeyRef signer;
@@ -1052,7 +1054,7 @@ class UaDeprecateDex {
   final String version;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1093,7 +1095,7 @@ class UaDeprecateDex {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UADeprecateRelease
 class UaDeprecateRelease {
   final KeyRef signer;
@@ -1107,7 +1109,7 @@ class UaDeprecateRelease {
   final String version;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1154,7 +1156,7 @@ class UaDeprecateRelease {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UADeprecateToken
 class UaDeprecateToken {
   final KeyRef signer;
@@ -1167,7 +1169,7 @@ class UaDeprecateToken {
   final String version;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1211,7 +1213,7 @@ class UaDeprecateToken {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UADisableFeature
 class UaDisableFeature {
   final KeyRef signer;
@@ -1222,7 +1224,7 @@ class UaDisableFeature {
   final String target;
   final String bit;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1260,7 +1262,7 @@ class UaDisableFeature {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UADisableWrap
 class UaDisableWrap {
   final KeyRef signer;
@@ -1272,7 +1274,7 @@ class UaDisableWrap {
   final String leg;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1313,7 +1315,7 @@ class UaDisableWrap {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAEnableFeature
 class UaEnableFeature {
   final KeyRef signer;
@@ -1324,7 +1326,7 @@ class UaEnableFeature {
   final String target;
   final String bit;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1362,7 +1364,7 @@ class UaEnableFeature {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAExecuteRate
 class UaExecuteRate {
   final KeyRef signer;
@@ -1372,7 +1374,7 @@ class UaExecuteRate {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1407,7 +1409,7 @@ class UaExecuteRate {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAForceTransfer
 class UaForceTransfer {
   final KeyRef signer;
@@ -1419,7 +1421,7 @@ class UaForceTransfer {
   final String recordId;
   final String amount;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1460,7 +1462,7 @@ class UaForceTransfer {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAFreeze
 class UaFreeze {
   final KeyRef signer;
@@ -1473,7 +1475,7 @@ class UaFreeze {
   final String refId;
   final String recordId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1517,7 +1519,7 @@ class UaFreeze {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAGrantRole
 class UaGrantRole {
   final KeyRef signer;
@@ -1529,7 +1531,7 @@ class UaGrantRole {
   final String bit;
   final String account;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1570,7 +1572,7 @@ class UaGrantRole {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAMint
 class UaMint {
   final KeyRef signer;
@@ -1582,7 +1584,7 @@ class UaMint {
   final String to;
   final String amount;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1623,7 +1625,7 @@ class UaMint {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAMintToUA
 class UaMintToUA {
   final KeyRef signer;
@@ -1635,7 +1637,7 @@ class UaMintToUA {
   final String to;
   final String amount;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1676,7 +1678,7 @@ class UaMintToUA {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAOperatorTransfer
 class UaOperatorTransfer {
   final KeyRef signer;
@@ -1690,7 +1692,7 @@ class UaOperatorTransfer {
   final String amount;
   final String refId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1737,7 +1739,7 @@ class UaOperatorTransfer {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAPause
 class UaPause {
   final KeyRef signer;
@@ -1749,7 +1751,7 @@ class UaPause {
   final String refId;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1790,7 +1792,7 @@ class UaPause {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAPqzCancelVerifier
 class UaPqzCancelVerifier {
   final KeyRef signer;
@@ -1800,7 +1802,7 @@ class UaPqzCancelVerifier {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1835,7 +1837,7 @@ class UaPqzCancelVerifier {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAPqzRevokeVerifier
 class UaPqzRevokeVerifier {
   final KeyRef signer;
@@ -1845,7 +1847,7 @@ class UaPqzRevokeVerifier {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1880,7 +1882,7 @@ class UaPqzRevokeVerifier {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAPqzSetVerifier
 class UaPqzSetVerifier {
   final KeyRef signer;
@@ -1891,7 +1893,7 @@ class UaPqzSetVerifier {
   final String target;
   final String next;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1929,7 +1931,7 @@ class UaPqzSetVerifier {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAProposeRate
 class UaProposeRate {
   final KeyRef signer;
@@ -1942,7 +1944,7 @@ class UaProposeRate {
   final String num;
   final String den;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1986,7 +1988,7 @@ class UaProposeRate {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAPublishClassEnv
 class UaPublishClassEnv {
   final KeyRef signer;
@@ -2000,7 +2002,7 @@ class UaPublishClassEnv {
   final String envVersion;
   final String env;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2047,7 +2049,7 @@ class UaPublishClassEnv {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAPublishDexEnv
 class UaPublishDexEnv {
   final KeyRef signer;
@@ -2059,7 +2061,7 @@ class UaPublishDexEnv {
   final String envVersion;
   final String env;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2100,7 +2102,7 @@ class UaPublishDexEnv {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAPublishTokenEnv
 class UaPublishTokenEnv {
   final KeyRef signer;
@@ -2113,7 +2115,7 @@ class UaPublishTokenEnv {
   final String envVersion;
   final String env;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2157,7 +2159,7 @@ class UaPublishTokenEnv {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UARecordOrder
 class UaRecordOrder {
   final KeyRef signer;
@@ -2173,7 +2175,7 @@ class UaRecordOrder {
   final String maxAmount;
   final String freezeUntil;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2226,7 +2228,7 @@ class UaRecordOrder {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UARenounceAdmin
 class UaRenounceAdmin {
   final KeyRef signer;
@@ -2236,7 +2238,7 @@ class UaRenounceAdmin {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2271,7 +2273,7 @@ class UaRenounceAdmin {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UARenounceRole
 class UaRenounceRole {
   final KeyRef signer;
@@ -2282,7 +2284,7 @@ class UaRenounceRole {
   final String target;
   final String bit;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2320,7 +2322,7 @@ class UaRenounceRole {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UARevokeApproval
 class UaRevokeApproval {
   final KeyRef signer;
@@ -2331,7 +2333,7 @@ class UaRevokeApproval {
   final String target;
   final String key;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2369,7 +2371,7 @@ class UaRevokeApproval {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UARevokeOrder
 class UaRevokeOrder {
   final KeyRef signer;
@@ -2381,7 +2383,7 @@ class UaRevokeOrder {
   final String recordId;
   final String reasonRef;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2422,7 +2424,7 @@ class UaRevokeOrder {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UARevokeRole
 class UaRevokeRole {
   final KeyRef signer;
@@ -2434,7 +2436,7 @@ class UaRevokeRole {
   final String bit;
   final String account;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2475,7 +2477,7 @@ class UaRevokeRole {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetAllowed
 class UaSetAllowed {
   final KeyRef signer;
@@ -2487,7 +2489,7 @@ class UaSetAllowed {
   final List<String> accounts;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2528,7 +2530,7 @@ class UaSetAllowed {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetAuditorKey
 class UaSetAuditorKey {
   final KeyRef signer;
@@ -2541,7 +2543,7 @@ class UaSetAuditorKey {
   final String epoch;
   final String pop;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2585,7 +2587,7 @@ class UaSetAuditorKey {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetAuditorUA
 class UaSetAuditorUA {
   final KeyRef signer;
@@ -2598,7 +2600,7 @@ class UaSetAuditorUA {
   final String epoch;
   final String consent;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2642,7 +2644,7 @@ class UaSetAuditorUA {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetChainEntries
 class UaSetChainEntries {
   final KeyRef signer;
@@ -2653,7 +2655,7 @@ class UaSetChainEntries {
   final String target;
   final String entries;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2691,7 +2693,7 @@ class UaSetChainEntries {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetClassKindEnabled
 class UaSetClassKindEnabled {
   final KeyRef signer;
@@ -2704,7 +2706,7 @@ class UaSetClassKindEnabled {
   final String kind;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2748,7 +2750,7 @@ class UaSetClassKindEnabled {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetCompliance
 class UaSetCompliance {
   final KeyRef signer;
@@ -2761,7 +2763,7 @@ class UaSetCompliance {
   final List<String> flags;
   final List<String> until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2805,7 +2807,7 @@ class UaSetCompliance {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetDenied
 class UaSetDenied {
   final KeyRef signer;
@@ -2817,7 +2819,7 @@ class UaSetDenied {
   final List<String> accounts;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2858,7 +2860,7 @@ class UaSetDenied {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetExchangeTarget
 class UaSetExchangeTarget {
   final KeyRef signer;
@@ -2870,7 +2872,7 @@ class UaSetExchangeTarget {
   final String exchangeTarget;
   final bool listed;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2911,7 +2913,7 @@ class UaSetExchangeTarget {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetFeeSplit
 class UaSetFeeSplit {
   final KeyRef signer;
@@ -2923,7 +2925,7 @@ class UaSetFeeSplit {
   final String relayerSharePpm;
   final String treasury;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2964,7 +2966,7 @@ class UaSetFeeSplit {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetGrant
 class UaSetGrant {
   final KeyRef signer;
@@ -2977,7 +2979,7 @@ class UaSetGrant {
   final String holder;
   final String terms;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3021,7 +3023,7 @@ class UaSetGrant {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetKycProvider
 class UaSetKycProvider {
   final KeyRef signer;
@@ -3033,7 +3035,7 @@ class UaSetKycProvider {
   final String provider;
   final bool enabled;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3074,7 +3076,7 @@ class UaSetKycProvider {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetListedOnly
 class UaSetListedOnly {
   final KeyRef signer;
@@ -3085,7 +3087,7 @@ class UaSetListedOnly {
   final String target;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3123,7 +3125,7 @@ class UaSetListedOnly {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetMarket
 class UaSetMarket {
   final KeyRef signer;
@@ -3136,7 +3138,7 @@ class UaSetMarket {
   final String quote;
   final bool listed;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3180,7 +3182,7 @@ class UaSetMarket {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetMaxSupply
 class UaSetMaxSupply {
   final KeyRef signer;
@@ -3191,7 +3193,7 @@ class UaSetMaxSupply {
   final String target;
   final String maxSupply;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3229,7 +3231,7 @@ class UaSetMaxSupply {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetMaxWrapSupply
 class UaSetMaxWrapSupply {
   final KeyRef signer;
@@ -3240,7 +3242,7 @@ class UaSetMaxWrapSupply {
   final String target;
   final String maxWrapSupply;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3278,7 +3280,7 @@ class UaSetMaxWrapSupply {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetProofStore
 class UaSetProofStore {
   final KeyRef signer;
@@ -3289,7 +3291,7 @@ class UaSetProofStore {
   final String target;
   final String next;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3327,7 +3329,7 @@ class UaSetProofStore {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetTaxRate
 class UaSetTaxRate {
   final KeyRef signer;
@@ -3338,7 +3340,7 @@ class UaSetTaxRate {
   final String target;
   final String ratePpm;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3376,7 +3378,7 @@ class UaSetTaxRate {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetTaxRecipient
 class UaSetTaxRecipient {
   final KeyRef signer;
@@ -3387,7 +3389,7 @@ class UaSetTaxRecipient {
   final String target;
   final String taxRecipient;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3425,7 +3427,7 @@ class UaSetTaxRecipient {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetTokenKindEnabled
 class UaSetTokenKindEnabled {
   final KeyRef signer;
@@ -3437,7 +3439,7 @@ class UaSetTokenKindEnabled {
   final String kind;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3478,7 +3480,7 @@ class UaSetTokenKindEnabled {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetVerifierFee
 class UaSetVerifierFee {
   final KeyRef signer;
@@ -3489,7 +3491,7 @@ class UaSetVerifierFee {
   final String target;
   final String next;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3527,7 +3529,7 @@ class UaSetVerifierFee {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetWrapLimits
 class UaSetWrapLimits {
   final KeyRef signer;
@@ -3541,7 +3543,7 @@ class UaSetWrapLimits {
   final bool wrapList;
   final bool unwrapList;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3588,7 +3590,7 @@ class UaSetWrapLimits {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UASetWrapMember
 class UaSetWrapMember {
   final KeyRef signer;
@@ -3601,7 +3603,7 @@ class UaSetWrapMember {
   final bool canWrap;
   final bool canUnwrap;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3645,7 +3647,7 @@ class UaSetWrapMember {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UATransferAdmin
 class UaTransferAdmin {
   final KeyRef signer;
@@ -3656,7 +3658,7 @@ class UaTransferAdmin {
   final String target;
   final String newAdmin;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3694,7 +3696,7 @@ class UaTransferAdmin {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAUnfreeze
 class UaUnfreeze {
   final KeyRef signer;
@@ -3706,7 +3708,7 @@ class UaUnfreeze {
   final String account;
   final String refId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3747,7 +3749,7 @@ class UaUnfreeze {
           envelope == other.envelope;
 }
 
-/// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+/// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 ///UAUnpause
 class UaUnpause {
   final KeyRef signer;
@@ -3758,7 +3760,7 @@ class UaUnpause {
   final String target;
   final String refId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 

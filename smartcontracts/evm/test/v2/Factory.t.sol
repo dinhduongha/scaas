@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.20;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {Test, Vm} from "forge-std/Test.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
@@ -125,7 +126,7 @@ contract BadConstructor {
     }
 }
 
-/// `OpenFactory` (CTR-TOK-03, CTR-TOK-25): catalogue checks, `createToken`/`createTokenUnregistered` with
+/// `OpenFactory` (CTR-TOK-0003, CTR-TOK-0025): catalogue checks, `createToken`/`createTokenUnregistered` with
 /// `TokenConfig`, one `TokenCreated`, provenance, salt scoped by the creator; the token validates flags and fields.
 contract FactoryTest is Test {
     OpenFactory f;
@@ -193,7 +194,7 @@ contract FactoryTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IOpenFactory.EnvUnknown.selector, 0, 0));
         f.publishTokenEnv(NORMAL, 0, EnvKit.uidOf(address(f)), e);
         // chain-neutral releases (plan T71): the env carries neither the factory nor `chain_uid` (the factory fills them);
-        // a registry must name this chain, at most 4 deps and 2 params
+        // a registry must name this chain, at most 5 deps (zether-pool L2 Task 13; was 4) and 2 params
         IFactoryToken.Env memory bad =
             plainEnv(address(f), address(0), UID_, address(new StubUARegistry(keccak256("other"))), false);
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, UID_, keccak256("other")));
@@ -202,7 +203,7 @@ contract FactoryTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, UID_, bytes32(0)));
         f.publishTokenEnv(NORMAL, 2, EnvKit.uidOf(address(f)), bad); // a registry that answers nothing
         bad = plainEnv(address(f), address(0), UID_, address(0), false);
-        bad.deps = new address[](5);
+        bad.deps = new address[](6);
         vm.expectRevert(IOpenFactory.EnvInvalid.selector);
         f.publishTokenEnv(NORMAL, 2, EnvKit.uidOf(address(f)), bad);
         bad.deps = new address[](4);
@@ -354,7 +355,7 @@ contract FactoryTest is Test {
         assertEq(f.latestVersion(NORMAL), 2);
     }
 
-    /// Plan 5g-Z2: a release is usable `noticePeriod` seconds after its deployment (7622: minutes, 22776: days).
+    /// Plan 5g-Z2: a release is usable `noticePeriod` seconds after its deployment (22779: minutes, 22777: days).
     function test_noticePeriod() public {
         // the period is written once (configureChain), capped at 30 days (review 5g-Z2 P2-4: near 2^64 `usableFrom`
         // would overflow)
@@ -487,7 +488,7 @@ contract FactoryTest is Test {
         }
     }
 
-    /// CTR-GOV-27: `transferAdmin`, the three env publishes and `revokeApproval` carry the factory's word the same way: with a
+    /// CTR-GOV-0027: `transferAdmin`, the three env publishes and `revokeApproval` carry the factory's word the same way: with a
     /// sibling's word each is refused by name before anything (no pending admin, no env); a stranger meets `NotAdmin` first;
     /// the controls with this factory's word pass the check (the pending admin set, the envs published, the revoke reaches
     /// `ApprovalNotRevocable`); before `configureChain` all five `ChainNotConfigured`.
@@ -564,7 +565,7 @@ contract FactoryTest is Test {
         assertEq(ret.length, 0, "ABI decoding panics with no data");
     }
 
-    // ------------------------------------------------------------------ the enum (CTR-GOV-16, spec §4.1, B-03)
+    // ------------------------------------------------------------------ the enum (CTR-GOV-0016, spec §4.1, B-03)
 
     /// Every id 0-13 decodes on every entry that takes a kind; 14 does not.
     function test_everyKindIdDecodes() public {
@@ -844,19 +845,17 @@ contract FactoryTest is Test {
     function test_sizes() public view {
         // owner: size later (Glamsterdam); budget 20,480 (P2a ruling); +8.7 KB for the UA ledger (UA-4); +1.2 / +2.5 KB
         // for the UA-5a receivers; +2.3 / +3.4 KB for UA-5b (UATradeOrder, uaWrap); +1.6 KB for the guard on every entry
-        // (review W-Q, CTR-MTX-18) (size-baseline.json holds the exact ratchet)
+        // (review W-Q, CTR-MTX-0018) (size-baseline/ holds the exact ratchet)
         // +13 B: metatx split T2; +964 B: typed-signing R1's `UAKinds.uaSig` (`uaCancelNonce`'s `bytes auth` as the
         // registry's `UASig`, removed when C2 types the parameter); typed-signing C0: +56 B (the base's named path), +1,118 B
         // on the wrapped kind (`mtxUnwrap`, `_named`)
         // governance T7 (GD-18): past 39,945 B, the literal reads the baseline, so the ratchet is one number
-        assertLe(address(normalImpl).code.length, vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".NormalToken"));
+        assertLe(address(normalImpl).code.length, sizeBaseline("NormalToken"));
         // the factory: 24,576 B until T70; the generic catalogue (index spec §8, T70) takes it to 28,236 B, so the bound
         // reads its baseline row (the ceiling is 65,536 B, owner 2026-10-21)
-        assertLe(address(f).code.length, vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".OpenFactory"));
+        assertLe(address(f).code.length, sizeBaseline("OpenFactory"));
         // Transitional (P1d D2): over EIP-170 until the size work (the only ceiling: 65,536 B, owner 2026-10-21); +973 B:
         // typed-signing R1's `UAKinds.uaSig`, as above
-        assertLe(
-            address(wrappedImpl).code.length, vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedToken")
-        );
+        assertLe(address(wrappedImpl).code.length, sizeBaseline("WrappedToken"));
     }
 }

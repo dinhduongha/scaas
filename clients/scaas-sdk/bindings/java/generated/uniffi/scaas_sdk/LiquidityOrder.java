@@ -1,13 +1,13 @@
 package uniffi.scaas_sdk;
 
 /**
- * A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+ * A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
  */
 public class LiquidityOrder {
     private KeyRef signer;
     private java.lang.String chain;
     /**
-     * a DEX of the profile's list with its liquidity mark
+     * a DEX of the chain profile's list with its liquidity mark
      */
     private java.lang.String dex;
     private java.util.List<LiquidityToken> inputs;

@@ -370,7 +370,7 @@ pub(crate) fn enc_group_seed(seed_enc: &[u8; 32], g: u32) -> [u8; 32] {
     out
 }
 
-/// `pqz_enc_leg_seed` (opening tokens, spec K3-4): the leg's seed, SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) ||
+/// `pqz_enc_leg_seed` (opening tokens, spec K3-0004): the leg's seed, SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) ||
 /// toUA || keccak256(pk_t))[0..32). Enc from it ([`enc_seed`] with recipients pk_t, then pk_a) draws the leg's r, e1,
 /// e2_t, e2_a; the sender's own v_f stays under Enc from seed_enc (split randomness). One-way: it reveals nothing of
 /// seed_enc. `pkt_hash` = keccak256 of pk_t's bytes (the caller's: no keccak in this crate).

@@ -4,7 +4,7 @@
 //! path ciphertext, `genesisCtx`, the epoch schedule without `init`, `K`, the tree wrap (epoch 0's and a Welcome), the info
 //! and the marker (C33), creation in order, building a commit, and the replay of §10 (the joiner, the own-commit
 //! reproduction, the compromise warning, the info in force after a gap). As clientkeys `src/treekem.js`; held to
-//! `smartcontracts/vectors/pqchat/tree-secrets.json`. The tree's signed records (`PqChatCommit`, `PqChatTreeLeave`,
+//! `smartcontracts/vectors/pqchat/tree-secrets/`. The tree's signed records (`PqChatCommit`, `PqChatTreeLeave`,
 //! `PqChatTreeRemove`) are prepared here, reviewed, then signed on PqChat's dedicated path (spec §15): [`PreparedCommit`],
 //! [`TreePrepared`]. Every key an encapsulation takes passed its check first: a registry record ([`KemRecord`]) where no
 //! signed tree hash covers it (spec §8 step 5), the hash that entered the root otherwise, then the admission check.
@@ -20,10 +20,10 @@ use super::kem::KemKeyPair;
 use super::pqchat_keys::{canonical_content, canonical_of_text, pad};
 use super::signer::Signer;
 use super::tree_public::{
-    admit_kem_key, array_hash, b32, b32j, bytes, ct_targets_hash, direct_path, genesis_ctx, hx,
-    kem_record_key, list, path_list_hash, refuse, struct_hash, tree_id, u32j, u64j, Add, Changes,
-    KemRecord, Leaf, Node, Remove, Tree, TreeError, Typed, TREE_ADMINS_MAX, TREE_CHANGES_MAX,
-    TREE_LEAVES_MAX, ZERO,
+    admit_kem_key, array_hash, b32, b32j, bytes, changes_max, ct_targets_hash, direct_path,
+    genesis_ctx, hx, kem_record_key, list, path_list_hash, path_refresh_bound_max, refuse,
+    struct_hash, tree_id, u32j, u64j, Add, Changes, KemRecord, Leaf, Node, Remove, Tree, TreeError,
+    Typed, KIND_MLDSA87, TREE_ADMINS_MAX, TREE_SIZES, ZERO,
 };
 use super::{Error, Result};
 use crate::keccak256;
@@ -306,11 +306,94 @@ fn joiner_secret(
         &[&sc.l("joiner")[..], tree_id, epoch_id].concat(),
     )
 }
-/// `S_e = H(joiner, …/epoch ‖ ctx_e)`, `K_e = H(S_e, …/key)`.
-fn schedule(sc: &TreeScope, joiner: &[u8], f: &EpochFields) -> Result<(Secret, Secret)> {
-    let s = h(joiner, &[&sc.l("epoch")[..], &f.context(sc)].concat())?;
-    let k = h(&s[..], &sc.l("key"))?;
-    Ok((s, k))
+/// A path-less Add's joiner (the path-less delta §4.1, R20): `H(next_e, …/add-joiner ‖ treeId ‖ epochId ‖ hash(adds))`.
+fn add_joiner_secret(
+    sc: &TreeScope,
+    next: &[u8],
+    tree_id: &[u8; 32],
+    epoch_id: &[u8; 32],
+    adds_hash: &[u8; 32],
+) -> Result<Secret> {
+    h(
+        next,
+        &[&sc.l("add-joiner")[..], tree_id, epoch_id, adds_hash].concat(),
+    )
+}
+/// An epoch's branches of `S_e` (the path-less delta §4.1, C43): `K_e = H(S_e, …/key)`, `next_e = H(S_e, …/next)` and the
+/// published `confirmTag = H(S_e, …/confirm ‖ ctx_e)` (epoch 0: `‖ genesisCtx`). `S_e` itself is dropped here (F-6).
+struct Sched {
+    k: Secret,
+    next: Secret,
+    tag: [u8; 32],
+}
+/// `S_e = H(joiner, …/epoch ‖ ctx_e)` and its three branches.
+fn schedule_s(sc: &TreeScope, joiner: &[u8], f: &EpochFields) -> Result<(Secret, Sched)> {
+    let ctx = f.context(sc);
+    let s = h(joiner, &[&sc.l("epoch")[..], &ctx].concat())?;
+    let tag_ctx = if f.epoch == 0 { f.tree_id } else { ctx };
+    let sched = Sched {
+        k: h(&s[..], &sc.l("key"))?,
+        next: h(&s[..], &sc.l("next"))?,
+        tag: *h(&s[..], &[&sc.l("confirm")[..], &tag_ctx].concat())?,
+    };
+    Ok((s, sched))
+}
+fn schedule(sc: &TreeScope, joiner: &[u8], f: &EpochFields) -> Result<Sched> {
+    Ok(schedule_s(sc, joiner, f)?.1)
+}
+/// The most tries of a path-less Add's nonce (C47).
+pub const ADD_NONCE_TRIES: u32 = 8;
+/// A path-less Add's nonce (C47): the first 8 B, big-endian, of `H(kemSeed, …/add-nonce ‖ treeId ‖ parentEpochId ‖
+/// parentTreeHash ‖ hash(adds) ‖ u32be(try))`; `TreeAddNonce` for a `try` at or above [`ADD_NONCE_TRIES`].
+fn add_nonce(sc: &TreeScope, kem: &KemKeyPair, parent: &[[u8; 32]; 4], try_: u32) -> Result<u64> {
+    if try_ >= ADD_NONCE_TRIES {
+        return refuse(TreeError::AddNonce);
+    }
+    let [tree_id, parent_epoch_id, parent_tree_hash, adds_hash] = parent;
+    let info = [
+        &sc.l("add-nonce")[..],
+        tree_id,
+        parent_epoch_id,
+        parent_tree_hash,
+        adds_hash,
+        &be32(try_),
+    ]
+    .concat();
+    let o = kem.seed_hkdf(&info, 32)?;
+    let b: [u8; 8] = o
+        .get(..8)
+        .and_then(|x| x.try_into().ok())
+        .ok_or(Error::Argument)?;
+    Ok(u64::from_be_bytes(b))
+}
+/// The own-commit test of a path-less record (C47, the delta §6.5): whether a `try` of the device's seed gives its nonce.
+fn add_nonce_reproduced(sc: &TreeScope, kem: &KemKeyPair, c: &Value) -> Result<bool> {
+    let adds = c
+        .get("adds")
+        .and_then(Value::as_array)
+        .ok_or(Error::Argument)?;
+    let parent = [
+        b32j(c, "treeId")?,
+        b32j(c, "parentEpochId")?,
+        b32j(c, "parentTreeHash")?,
+        array_hash(sc.typed, "TreeAdd", adds)?,
+    ];
+    let nonce = u64j(c, "nonce")?;
+    for t in 0..ADD_NONCE_TRIES {
+        if add_nonce(sc, kem, &parent, t)? == nonce {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+/// The admins' warning threshold (C46, the delta §6.4): `W(0)` = [`PATHLESS_WARN_LEAVES`], `W(N) = max(1, N − ⌈N/4⌉)`.
+pub const PATHLESS_WARN_LEAVES: u32 = 20;
+pub fn warn_at(n: u32) -> u32 {
+    if n == 0 {
+        PATHLESS_WARN_LEAVES
+    } else {
+        (n - n.div_ceil(4)).max(1)
+    }
 }
 fn seal_path_secret(
     sc: &TreeScope,
@@ -459,7 +542,35 @@ fn target_key(tree: &Tree, parent_epoch: u64, x: u32, k: TargetKey) -> Result<Ve
     Ok(key)
 }
 
-/// A built commit: the record (unsigned, in the type's field order), its pieces, the tree after it and `K_e`.
+/// The head's handle (the path-less delta §4.1 lifetime, §6.5): the epoch's id and tree hash, and its `next` secret, held
+/// only here and only while this epoch is the device's head: a replay keeps one, of the last epoch it holds.
+/// Its fields are this module's: a caller cannot pair a `next` with another head's ids (fable-C-6), and `next` is a handle of
+/// its own origin that no export, wrap or derivation takes (fable-C-1 = F-3 of the path-less review).
+pub struct TreeHead {
+    pub(crate) epoch_id: [u8; 32],
+    pub(crate) tree_hash: [u8; 32],
+    pub(crate) next: KeyHandle,
+}
+
+impl TreeHead {
+    /// The head epoch's id.
+    pub fn epoch_id(&self) -> [u8; 32] {
+        self.epoch_id
+    }
+
+    /// The head epoch's tree hash.
+    pub fn tree_hash(&self) -> [u8; 32] {
+        self.tree_hash
+    }
+
+    /// The `next` handle, for the vectors' reveal only.
+    #[cfg(feature = "vectors")]
+    pub fn next(&self) -> &KeyHandle {
+        &self.next
+    }
+}
+
+/// A built commit: the record (unsigned, in the type's field order), its pieces, the tree after it, `K_e` and the new head.
 pub struct BuiltCommit {
     pub record: Value,
     pub epoch_id: [u8; 32],
@@ -471,6 +582,7 @@ pub struct BuiltCommit {
     pub wraps: Vec<Value>,
     pub tree: Tree,
     pub k: KeyHandle,
+    pub head: TreeHead,
 }
 
 impl AppKeys {
@@ -546,6 +658,14 @@ impl AppKeys {
         info: &[u8],
         rand: Rand,
     ) -> Result<Genesis> {
+        // C41: a bound above the size - 2 is a record the contract refuses (`PqChatShape`): nothing is built or signed
+        // (fable-E-3 = C-5 of the path-less review); ARCH-POS-0033: the size 512 or 1,024 likewise
+        let size = u32j(session, "treeLeaves").unwrap_or(0);
+        if !TREE_SIZES.contains(&size)
+            || u32j(session, "pathRefreshBound").unwrap_or(0) > path_refresh_bound_max(size)
+        {
+            return refuse(TreeError::Shape);
+        }
         let f = EpochFields::genesis(sc, session)?;
         let members = list(session, "members", |m| {
             Ok((b32j(m, "ua")?, u64j(m, "keyId")?))
@@ -559,7 +679,7 @@ impl AppKeys {
             admit_kem_key(&k)?;
             kem_pks.push(k);
         }
-        // the cold tree's own refusals before anything is signed (B-4): at most TREE_LEAVES_MAX keys, one leaf per key
+        // the cold tree's own refusals before anything is signed (B-4): at most `treeLeaves` keys, one leaf per key
         let cold: Vec<Leaf> = members
             .iter()
             .zip(&kem_pks)
@@ -569,14 +689,15 @@ impl AppKeys {
                 kem_hash: keccak256(k),
             })
             .collect();
-        Tree::cold(&cold)?;
+        Tree::cold_with(&cold, 0, false, size)?;
         let joiner = self.make(
             &r32(rand, "joiner-0")?[..],
             KeyUsage::Derive,
             Origin::Drawn,
             None,
         )?;
-        let (_, k) = schedule(sc, &self.bytes(&joiner)?[..], &f)?;
+        let sch = schedule(sc, &self.bytes(&joiner)?[..], &f)?;
+        let k = sch.k;
         let mut wraps = Vec::new();
         for (i, ((ua, key_id), kem_pk)) in members.iter().zip(&kem_pks).enumerate() {
             let (m, e) = (
@@ -605,6 +726,8 @@ impl AppKeys {
             .collect::<Result<Vec<_>>>()?;
         obj.insert("wrapHashes".into(), json!(hashes));
         obj.insert("sealedInfo".into(), json!(hx(&sealed)));
+        // epoch 0's tag (C43, F-7): after genesisCtx, outside it
+        obj.insert("confirmTag".into(), json!(hx(&sch.tag)));
         Ok(Genesis {
             session_id: f.epoch_id,
             genesis_ctx: f.tree_id,
@@ -657,6 +780,7 @@ impl AppKeys {
             key_id: a.key_id,
             removes: a.removes.clone(),
             adds: add_recs.clone(),
+            pathless: false,
         };
         let p = tree.filtered_path_after(&ch)?;
         let ct_targets: Vec<u32> = p.iter().flat_map(|q| q.targets.iter().copied()).collect();
@@ -729,7 +853,8 @@ impl AppKeys {
             tree_hash: applied.tree_hash,
             admins: a.admins.clone(),
         };
-        let (_, k) = schedule(sc, &joiner[..], &f)?;
+        let sch = schedule(sc, &joiner[..], &f)?;
+        let k = &sch.k;
         let mut wraps = Vec::new();
         for (i, (x, kem_pk)) in add_recs.iter().zip(&add_keys).enumerate() {
             let (m, e) = (
@@ -748,6 +873,8 @@ impl AppKeys {
             .collect::<Result<Vec<_>>>()?;
         obj.insert("wrapHashes".into(), json!(hashes));
         obj.insert("sealedInfo".into(), json!(hx(&sealed)));
+        obj.insert("pathless".into(), json!(false));
+        obj.insert("confirmTag".into(), json!(hx(&sch.tag)));
         Ok(BuiltCommit {
             record: rec,
             epoch_id,
@@ -757,10 +884,152 @@ impl AppKeys {
             node_keys,
             cts,
             wraps,
+            head: self.tree_head(epoch_id, applied.tree_hash, &sch.next[..])?,
             tree: applied.tree,
             k: self.tree_key(&k[..])?,
         })
     }
+
+    fn tree_head(&self, epoch_id: [u8; 32], tree_hash: [u8; 32], next: &[u8]) -> Result<TreeHead> {
+        Ok(TreeHead {
+            epoch_id,
+            tree_hash,
+            next: self.make(next, KeyUsage::Derive, Origin::TreeNext, None)?,
+        })
+    }
+
+    /// Builds a path-less Add inside the boundary (the path-less delta §4.1 construction order, §6.5): on the head the
+    /// forward walk verified (`a.parent`) and the device's handle of that head (`head`: refused `TreeHandle` unless its
+    /// `epochId` and `treeHash` are the record's `parentEpochId` and `parentTreeHash`, claude-19), the Adds' keys
+    /// authenticated, the nonce `addNonce` at `try_` (C47) unless the vectors give one, the tree after the Adds, the head's
+    /// admin list, `joiner = H(next, …/add-joiner …)`, the Welcome wraps, `sealedInfo` and the tag; `pathless` true.
+    fn build_pathless(
+        &self,
+        sc: &TreeScope,
+        a: PathlessInput,
+        head: &TreeHead,
+        nonce: Nonce,
+        rand: Rand,
+    ) -> Result<BuiltCommit> {
+        let pr = a.parent;
+        let tree = &pr.tree;
+        if head.epoch_id != pr.parent_epoch_id || head.tree_hash != pr.parent_tree_hash {
+            return refuse(TreeError::Handle);
+        }
+        if tree.tree_hash() != pr.parent_tree_hash {
+            return refuse(TreeError::Parent);
+        }
+        if tree.leaf(a.leaf).map(|l| l.kem_hash) != Some(keccak256(&a.kem.kem_pk())) {
+            return refuse(TreeError::KeyHash);
+        }
+        let mut add_keys = Vec::new();
+        for (x, r) in &a.adds {
+            let k = kem_record_key(&x.ua, x.key_id, r)?;
+            if keccak256(&k) != x.kem_hash {
+                return refuse(TreeError::KeyHash);
+            }
+            add_keys.push(k);
+        }
+        let add_recs: Vec<Add> = a.adds.iter().map(|(x, _)| x.clone()).collect();
+        let adds: Vec<Value> = add_recs.iter().map(Add::to_json).collect();
+        let adds_hash = array_hash(sc.typed, "TreeAdd", &adds)?;
+        let nonce = match nonce {
+            Nonce::Given(n) => n,
+            Nonce::Try(t) => add_nonce(
+                sc,
+                a.kem,
+                &[
+                    a.tree_id,
+                    pr.parent_epoch_id,
+                    pr.parent_tree_hash,
+                    adds_hash,
+                ],
+                t,
+            )?,
+        };
+        let ch = Changes {
+            author: a.author,
+            leaf: a.leaf,
+            key_id: a.key_id,
+            removes: Vec::new(),
+            adds: add_recs.clone(),
+            pathless: true,
+        };
+        let applied = tree.apply_commit(&ch, &[])?;
+        let admins = pr.parent_admins.clone();
+        tree.judge_commit(&applied.tree, &ch, &admins, &pr.parent_admins)?;
+        let epoch_id = sc.epoch_id(&a.session_id, &a.author, nonce);
+        let mut rec = json!({
+            "sessionId": hx(&a.session_id), "author": hx(&a.author), "nonce": nonce, "epoch": pr.parent_epoch + 1,
+            "parentEpochId": hx(&pr.parent_epoch_id), "treeId": hx(&a.tree_id), "parentTreeHash": hx(&pr.parent_tree_hash),
+            "leaf": a.leaf, "keyId": a.key_id, "leaves": applied.tree.leaves,
+            "admins": admins.iter().map(|x| hx(x)).collect::<Vec<_>>(), "removes": [], "adds": adds,
+            "nodeKeyHashes": [], "ctCount": 0, "ctListHash": hx(&path_list_hash(sc.typed, &[], &[])?),
+            "treeHash": hx(&applied.tree_hash),
+        });
+        let next = self.bytes(&head.next)?;
+        let joiner = add_joiner_secret(sc, &next[..], &a.tree_id, &epoch_id, &adds_hash)?;
+        let joiner_h = self.make(&joiner[..], KeyUsage::Derive, Origin::Derived, None)?;
+        let f = EpochFields::commit(sc, &rec)?;
+        let sch = schedule(sc, &joiner[..], &f)?;
+        let mut wraps = Vec::new();
+        for (i, (x, kem_pk)) in add_recs.iter().zip(&add_keys).enumerate() {
+            admit_kem_key(kem_pk)?;
+            let (m, e) = (
+                r32(rand, &format!("welcome/{i}/mlkem-m"))?,
+                r32(rand, &format!("welcome/{i}/x25519-ephemeral"))?,
+            );
+            wraps.push(self.tree_wrap(
+                sc, &joiner_h, &a.tree_id, &epoch_id, &x.ua, x.key_id, kem_pk, &m, &e,
+            )?);
+        }
+        let nonce12 = rand("sealed-info-nonce", 12)?;
+        let sealed = seal_info(sc, &sch.k[..], &a.session_id, &epoch_id, a.info, &nonce12)?;
+        let hashes = wraps
+            .iter()
+            .map(|w| Ok(hx(&wrap_hash(sc, w)?)))
+            .collect::<Result<Vec<_>>>()?;
+        let obj = rec.as_object_mut().ok_or(Error::Argument)?;
+        obj.insert("wrapHashes".into(), json!(hashes));
+        obj.insert("sealedInfo".into(), json!(hx(&sealed)));
+        obj.insert("pathless".into(), json!(true));
+        obj.insert("confirmTag".into(), json!(hx(&sch.tag)));
+        Ok(BuiltCommit {
+            record: rec,
+            epoch_id,
+            path_context: ZERO,
+            ct_targets: Vec::new(),
+            ct_hashes: Vec::new(),
+            node_keys: Vec::new(),
+            cts: Vec::new(),
+            wraps,
+            head: self.tree_head(epoch_id, applied.tree_hash, &sch.next[..])?,
+            tree: applied.tree,
+            k: self.tree_key(&sch.k[..])?,
+        })
+    }
+}
+
+/// What a path-less Add is built from (the path-less delta §6.5): the head the forward walk verified, the author's leaf and
+/// KEM key (its seed derives the nonce), the Adds with each added key's registry record and the info (`None`: the marker).
+/// The admin list is the head's; there are no Removes.
+pub struct PathlessInput<'a> {
+    pub parent: &'a Prepared,
+    pub session_id: [u8; 32],
+    pub tree_id: [u8; 32],
+    pub author: [u8; 32],
+    pub leaf: u32,
+    pub key_id: u64,
+    pub kem: &'a KemKeyPair,
+    pub adds: Vec<(Add, KemRecord)>,
+    pub info: Option<&'a [u8]>,
+}
+
+/// A path-less Add's nonce: `addNonce` at a `try` (C47), or one the vectors give (an insider's record, a refusal row).
+enum Nonce {
+    Try(u32),
+    #[cfg_attr(not(feature = "vectors"), allow(dead_code))]
+    Given(u64),
 }
 
 // ------------------------------------------------------------------ the signing operations (spec §15; T26 A-5)
@@ -964,6 +1233,48 @@ impl AppKeys {
         let rec = TreePrepared::new(sc, "PqChatCommit", built.record.clone(), more)?;
         Ok(PreparedCommit { built, rec })
     }
+
+    /// The typed operation of a path-less Add (the path-less delta §6.5; one operation per kind): [`PathlessInput`] on the
+    /// device's handle of the head (`TreeHandle` for another), the nonce `addNonce` at `try_` (C47: the caller's counter per
+    /// head, the delta §4.1 as amended 2026-11-27; `TreeAddNonce` from [`ADD_NONCE_TRIES`] on), built here, then prepared
+    /// for the author's signature with its review (§6.4: "adds without refreshing the group's keys; n of N since the last
+    /// refresh"). The new handle is [`BuiltCommit::head`]. Randomness from the OS.
+    pub fn tree_prepare_pathless(
+        &self,
+        sc: &TreeScope,
+        a: PathlessInput,
+        head: &TreeHead,
+        try_: u32,
+    ) -> Result<PreparedCommit> {
+        self.prepare_pathless(sc, a, head, Nonce::Try(try_), &mut os_rand)
+    }
+
+    fn prepare_pathless(
+        &self,
+        sc: &TreeScope,
+        a: PathlessInput,
+        head: &TreeHead,
+        nonce: Nonce,
+        rand: Rand,
+    ) -> Result<PreparedCommit> {
+        let info = match a.info {
+            Some(j) => canonical_of_text(j)?.to_string(),
+            None => "unchanged (the marker)".to_string(),
+        };
+        let built = self.build_pathless(sc, a, head, nonce, rand)?;
+        let (n, cap) = (built.tree.since_path, built.tree.path_bound);
+        let line = if cap > 0 {
+            format!("adds without refreshing the group's keys; {n} of {cap} since the last refresh")
+        } else {
+            format!("adds without refreshing the group's keys; {n} since the last refresh")
+        };
+        let more = vec![
+            ("pathless".to_string(), line),
+            ("sessionInfo".to_string(), info),
+        ];
+        let rec = TreePrepared::new(sc, "PqChatCommit", built.record.clone(), more)?;
+        Ok(PreparedCommit { built, rec })
+    }
 }
 
 // ------------------------------------------------------------------ the views a device reads (spec §6)
@@ -1020,13 +1331,13 @@ impl core::fmt::Display for View<'_> {
 /// The home's views (JSON in the contract views' shape, as clientkeys' `reader`; `kemKeyAt` the registry's `{kemPk, sig}`), and
 /// the registry's records of the signers (signature checks, never session reads): a UA's `(kind, key data)` (the first
 /// structure of an `msig`, its id), whether slot `index` of an `msig` is accepted on the registry (`msigStateOf(ua).accepted`,
-/// permanent; CTR-UA-74 step 4: the version a record names gives the enabled word), an `msig`'s structure by version, and a UA's
+/// permanent; CTR-UA-0074 step 4: the version a record names gives the enabled word), an `msig`'s structure by version, and a UA's
 /// registration for its version-0 KEM key.
 pub trait TreeReader {
     fn read(&mut self, v: View) -> Result<Value>;
     fn ua_key_of(&self, ua: &[u8; 32]) -> Option<(u16, Vec<u8>)>;
     fn accepted(&self, ua: &[u8; 32], index: u16) -> bool;
-    /// The registry's `msigAt(ua, version)` (CTR-UA-74): that version's structure (every slot, disabled ones included) and its
+    /// The registry's `msigAt(ua, version)` (CTR-UA-0074): that version's structure (every slot, disabled ones included) and its
     /// `enabled` word (big-endian, bit i = slot i); `None` for the empty answer (a version never stored, another id). What a kept
     /// record of an `msig` is verified by: the version its tag names, never another (the reader rule).
     fn msig_at(&self, ua: &[u8; 32], version: u64) -> Option<(Vec<u8>, [u8; 32])>;
@@ -1035,9 +1346,20 @@ pub trait TreeReader {
     fn registration(&self, ua: &[u8; 32]) -> Option<(crate::ua_portable::UAAttrs, Vec<u8>)>;
 }
 
+/// ARCH-POS-0033: a session of 1,024 takes no ML-DSA-87 signer on its tree records (the contract's `PqChatTreeSigner`): a
+/// served one is a lying read.
+fn signer_fits(rd: &dyn TreeReader, s0: &Value, signer: &[u8; 32]) -> Result<()> {
+    if u32j(s0, "treeLeaves").unwrap_or(0) > 512
+        && rd.ua_key_of(signer).map(|k| k.0) == Some(KIND_MLDSA87)
+    {
+        return corrupt();
+    }
+    Ok(())
+}
+
 /// A record's signature for its signer's kind, as the contract's `requirePortable` judges it (F-3): a single key of each
 /// holder kind and WebAuthn by its `signature`, an `msig` by its kept `members` (`abi.encode(MemberSig[])`), minimal, each slot
-/// accepted, over its structure at the version its `signature` (the tag) names (CTR-UA-74, the reader rule; never another
+/// accepted, over its structure at the version its `signature` (the tag) names (CTR-UA-0074, the reader rule; never another
 /// version, never the current one). `sig`: hex (a single key's signature) or `{signature, members}`. Anything else:
 /// `TreeReadCorrupted`. Returns every `(msig, version)` the signature names (C-4, R-1: the signer's tag and each signing `msig`
 /// member slot's; none for a single key), for [`Walk`]'s order check (step 6).
@@ -1071,7 +1393,7 @@ fn verified(
             }
         };
         let members = |id: [u8; 32]| rd.ua_key_of(&id);
-        // CTR-UA-74: an `msig` by the version its tag names (`msigAt`), as mode 0's records; no current structure is read
+        // CTR-UA-0074: an `msig` by the version its tag names (`msigAt`), as mode 0's records; no current structure is read
         let at = |id: [u8; 32], v: Option<u64>| {
             v.and_then(|v| rd.msig_at(&id, v).map(|(d, en)| (d, en, v)))
         };
@@ -1140,11 +1462,14 @@ fn served<T>(v: Option<T>) -> Result<T> {
 /// The most epochs an exit may name below the head it is applied at (C9, the spec check sc-E-2).
 pub const EXIT_LAG_MAX: u64 = 16;
 /// The most exits one head keeps: each newly flags a UA with a leaf or a keyless admin (A-4).
-const EXITS_MAX: u64 = TREE_LEAVES_MAX as u64 + TREE_ADMINS_MAX as u64;
+/// In a session of `size` leaves (ARCH-POS-0033): `size + TREE_ADMINS_MAX`.
+fn exits_max(size: u32) -> u64 {
+    u64::from(size) + TREE_ADMINS_MAX as u64
+}
 
 /// The `gone` register of a walk: per UA its kind (1 left, 2 removed) and the epoch it was applied at.
 type Gone = BTreeMap<[u8; 32], (u8, u64)>;
-/// CTR-UA-74 step 6: per `msig` (a signer, or an `msig` member a signature names: C-4, R-1) the highest structure version the
+/// CTR-UA-0074 step 6: per `msig` (a signer, or an `msig` member a signature names: C-4, R-1) the highest structure version the
 /// records named so far along the walk (only versions ≥ 1 are kept: 0 is every floor's). A record names a version at or above it; the records kept under one head are judged order-free.
 type Versions = BTreeMap<[u8; 32], u64>;
 /// The `(msig, version)`s one record names ([`verified`]).
@@ -1167,7 +1492,7 @@ fn version_up(floor: &Versions, slot: &mut Versions, named: &[([u8; 32], u64)]) 
 /// The checkpoint (C26, the spec check sc-F-3): the session's `treeId`, the pinned epoch, the hash of the record that won
 /// there, the public tree after its commit (its no-return sets included), the `gone` register before its exits
 /// (`(ua, kind, epoch)`, by UA), the exits applied at it (`(ua, kind)`, sorted) and, before its exits, each `msig`'s highest
-/// structure version the records named, a signing `msig` member's too (`(ua, version)`, by UA, versions ≥ 1 only; CTR-UA-74 step 6). A walk can start from it.
+/// structure version the records named, a signing `msig` member's too (`(ua, version)`, by UA, versions ≥ 1 only; CTR-UA-0074 step 6). A walk can start from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pin {
     pub tree_id: [u8; 32],
@@ -1240,7 +1565,7 @@ struct Walk {
     admins: BTreeMap<u64, Vec<[u8; 32]>>,
     gone_at: BTreeMap<u64, Gone>,
     exits: BTreeMap<u64, Vec<([u8; 32], u8)>>,
-    /// per kept epoch the `msig` versions before its exits (CTR-UA-74 step 6)
+    /// per kept epoch the `msig` versions before its exits (CTR-UA-0074 step 6)
     versions_at: BTreeMap<u64, Versions>,
     targets: BTreeMap<u64, Vec<u32>>,
     /// the tree at the head after its exits
@@ -1274,6 +1599,11 @@ fn leaves_of(t: &Tree, ua: &[u8; 32]) -> usize {
 }
 
 impl Walk {
+    /// The session's `treeLeaves` (ARCH-POS-0033), bounded when the walk read the session record.
+    fn size(&self) -> u32 {
+        u32j(&self.s0, "treeLeaves").unwrap_or(512)
+    }
+
     /// `keep`: the epochs besides the start and the head whose tree, register and exits the walk holds (`None`: every one).
     fn new(
         sc: &TreeScope,
@@ -1287,8 +1617,13 @@ impl Walk {
         // B-5, B2-7: the signed members and the info bounded before anything is read for them (the info as a commit's, C-5)
         let bounded = (|| {
             Some(
-                s0.get("members")?.as_array()?.len() <= TREE_LEAVES_MAX as usize
-                    && (1..=TREE_INFO_MAX).contains(&bytes(s0.get("sealedInfo")?).ok()?.len()),
+                TREE_SIZES.contains(&u32j(&s0, "treeLeaves").ok()?)
+                    && s0.get("members")?.as_array()?.len()
+                        <= u32j(&s0, "treeLeaves").ok()? as usize
+                    && (1..=TREE_INFO_MAX).contains(&bytes(s0.get("sealedInfo")?).ok()?.len())
+                    && u32j(&s0, "pathRefreshBound").ok()?
+                        <= path_refresh_bound_max(u32j(&s0, "treeLeaves").ok()?)
+                    && b32j(&s0, "confirmTag").is_ok(),
             )
         })();
         if bounded != Some(true) {
@@ -1302,9 +1637,11 @@ impl Walk {
             &creator,
             served(s.get("sig"))?,
         )?;
-        if u64j(&s0, "groupMode")? != 1 {
+        // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-0033)
+        if !matches!(u64j(&s0, "groupMode")?, 1 | 2) {
             return refuse(TreeError::ModeEntry);
         }
+        signer_fits(&*rd, &s0, &creator)?;
         let t = rd.read(View::TreeOf)?;
         let leaves = served(rd.read(View::TreeLeaves)?.as_array().cloned())?;
         let nodes = served(rd.read(View::TreeNodes)?.as_array().cloned())?;
@@ -1350,7 +1687,7 @@ impl Walk {
                     return refuse(TreeError::Conflict);
                 }
                 let g: Gone = p.gone.iter().map(|(u, k, e)| (*u, (*k, *e))).collect();
-                // CTR-UA-74 step 6: never below the versions the pin saw
+                // CTR-UA-0074 step 6: never below the versions the pin saw
                 let v: Versions = p.msig_versions.iter().copied().collect();
                 (p.epoch, p.tree.clone(), g, v)
             }
@@ -1429,7 +1766,13 @@ impl Walk {
                 kem_hash: keccak256(&k),
             });
         }
-        Tree::cold(&leaves).map_err(|_| Error::Tree(TreeError::ReadCorrupted))
+        Tree::cold_with(
+            &leaves,
+            u32j(&self.s0, "pathRefreshBound")?,
+            u64j(&self.s0, "groupMode")? == 2,
+            self.size(),
+        )
+        .map_err(|_| Error::Tree(TreeError::ReadCorrupted))
     }
 
     /// The record at number `n` whose id is `id` (a verified record's `parentEpochId`): its id recomputed, its number, session
@@ -1535,14 +1878,18 @@ impl Walk {
                         == at(&self.ids, n).ok()?
                     && b32j(&c, "treeId").ok()? == self.tree_id
                     && leaves.is_power_of_two()
-                    && leaves <= u64::from(TREE_LEAVES_MAX)
+                    && leaves <= u64::from(self.size())
                     && u64j(&c, "leaf").ok()? < leaves
-                    && len("removes")? + len("adds")? <= TREE_CHANGES_MAX
+                    && len("removes")? + len("adds")? <= changes_max(self.size())
                     && len("admins")? <= TREE_ADMINS_MAX
                     && len("nodeKeyHashes")? as u32 <= leaves.trailing_zeros()
                     && len("wrapHashes")? == len("adds")?
                     && u64j(&c, "ctCount").ok()? < leaves
                     && (1..=TREE_INFO_MAX).contains(&bytes(c.get("sealedInfo")?).ok()?.len())
+                    && c.get("pathless")?.is_boolean()
+                    // ARCH-POS-0033: a path-less record only in a session with path-less Adds (`groupMode` 2)
+                    && (c.get("pathless")? == &json!(false) || u64j(&self.s0, "groupMode").ok()? == 2)
+                    && b32j(&c, "confirmTag").is_ok()
                     && changes.chain(c.get("adds")?.as_array()?).all(below),
             )
         })()
@@ -1551,6 +1898,7 @@ impl Walk {
             return corrupt();
         }
         let author = b32j(&c, "author")?;
+        signer_fits(&*rd, &self.s0, &author)?;
         let version = verified(sc, &*rd, "PqChatCommit", &c, &author, served(v.get("sig"))?)?;
         Ok((c, version))
     }
@@ -1593,7 +1941,7 @@ impl Walk {
     /// of `h`, of UAs live at `h` or in its admins, strictly sorted, `nextEpoch` the named number plus one; nobody gone before
     /// `h`. Together (B2-6): no UA exits twice under one head (A-4), the leaves they owe fit one commit (C21), and the last
     /// admin with a leaf goes by a removal only when no member keeps a leaf (C24 read with C38). Each signer's structure version
-    /// at or above `versions` before them (CTR-UA-74 step 6), which they raise.
+    /// at or above `versions` before them (CTR-UA-0074 step 6), which they raise.
     fn exits_at(
         &self,
         sc: &TreeScope,
@@ -1606,7 +1954,7 @@ impl Walk {
         let floor = versions.clone();
         let before = |ua: &[u8; 32]| gone.get(ua).is_some_and(|g| g.1 < h);
         let admins = self.admins.get(&h).ok_or(Error::Argument)?;
-        let count = |v: Value| served(v.as_u64().filter(|k| *k <= EXITS_MAX));
+        let count = |v: Value| served(v.as_u64().filter(|k| *k <= exits_max(self.size())));
         let mut out = Vec::new();
         for i in 0..count(rd.read(View::LeaveCount(h))?)? {
             let v = rd.read(View::LeaveAt(h, i as usize))?;
@@ -1621,6 +1969,7 @@ impl Walk {
             if !holds(tree, &member) || before(&member) {
                 return corrupt();
             }
+            signer_fits(&*rd, &self.s0, &member)?;
             let ver = verified(
                 sc,
                 &*rd,
@@ -1657,6 +2006,7 @@ impl Walk {
             if !ok {
                 return corrupt();
             }
+            signer_fits(&*rd, &self.s0, &admin)?;
             let ver = verified(
                 sc,
                 &*rd,
@@ -1674,7 +2024,7 @@ impl Walk {
         let member_stays = (0..tree.leaves).any(|i| tree.leaf(i).is_some_and(|l| stays(&l.ua)));
         let owed: usize = out.iter().map(|(u, _)| leaves_of(tree, u)).sum();
         if goes.len() != out.len()
-            || owed > TREE_CHANGES_MAX
+            || owed > changes_max(self.size())
             || (admins.iter().any(leafy)
                 && !admins.iter().any(|u| leafy(u) && stays(u))
                 && member_stays
@@ -1685,9 +2035,17 @@ impl Walk {
         Ok(out)
     }
 
-    /// The served snapshot against the walk's tree at the head (a list of `used` leaves or of every position; E-4).
+    /// The served snapshot against the walk's tree at the head (a list of `used` leaves or of every position; E-4), and
+    /// `treeOf.owed` against the leaves the head's exits the walk read owe (R2-D-1 of the T4-T9 re-check: an endpoint that
+    /// serves the true `treeOf` and hides an exit record is a lying read, so a strict-majority `treeOf` covers the exits).
     fn snapshot_agrees(&self, t: &Value, nodes: &[Value], cold: bool) -> Option<bool> {
         let w = self.trees.get(&self.head)?;
+        let owed: usize = self
+            .exits
+            .get(&self.head)?
+            .iter()
+            .map(|(u, _)| leaves_of(w, u))
+            .sum();
         let leaf = |i: usize| {
             u32::try_from(i).ok().map(|i| {
                 w.leaf(i)
@@ -1699,7 +2057,9 @@ impl Walk {
             b32j(t, "treeId").ok()? == self.tree_id
                 && u32j(t, "leaves").ok()? == w.leaves
                 && u32j(t, "used").ok()? == w.used
+                && u32j(t, "sincePath").ok()? == w.since_path
                 && b32j(t, "treeHash").ok()? == w.tree_hash()
+                && u64j(t, "owed").ok()? == owed as u64
                 && (!cold || b32j(t, "genesisTreeHash").ok()? == self.trees.get(&0)?.tree_hash())
                 && n >= w.used as usize
                 && n <= w.leaves as usize
@@ -1888,25 +2248,37 @@ pub struct TreeDevice<'a> {
 pub enum State {
     Followed,
     /// with the reason: "opening failed", "list", "wrong target", "target not held", "node key mismatch", "welcome disagrees",
-    /// "info does not open" (a commit without its author's right is a lying read, C25, never "not followed")
+    /// "tag" (the derived confirmation is not the signed one: claude-21, F-7), "parent not followed", "welcome may not match"
+    /// (a path-less joiner in its first run: the path-less spec review's F-1 of 2026-11-25); a commit without its author's
+    /// right is a lying read (C25), never this
     NotFollowed(&'static str),
-    /// its own `(ua, keyId)` committed what its seed does not reproduce (R10, fable-r2-1)
+    /// its own `(ua, keyId)` committed what its seed does not reproduce (R10, fable-r2-1): a path-less record by its nonce
+    /// (C47), or with a reproduced nonce and a tag this device could not have written (owner 2026-11-28, F-1); no key, and
+    /// no chain until a path commit
     Compromise,
+    /// C45 (the path-less delta §6.2): a path-less epoch whose tag fails at a device anchored in its run; the device keeps the
+    /// chain's key, takes no info, and the epoch's added leaves are under review
+    AuthorDidNotHold,
 }
 
-/// What a followed epoch's `sealedInfo` did to the info in force (C33).
+/// What a followed epoch's `sealedInfo` did to the info in force (C33); `NotTaken`: a good tag with a `sealedInfo` that does
+/// not open (F-8), no info in force from that epoch on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InfoTook {
     Full,
     Changed,
     Ignored,
     Marker,
+    NotTaken,
 }
 
-/// One epoch of the device's secret range.
+/// One epoch of the device's secret range. No `next` here: only the head's handle holds it ([`Replay::head`]).
 pub struct EpochRow {
     pub epoch: u64,
     pub epoch_id: [u8; 32],
+    /// its record's author (epoch 0: the creator) and the admins after it (R2-C-3 of the T4-T9 re-check: the room's sync)
+    pub author: [u8; 32],
+    pub admins: Vec<[u8; 32]>,
     pub state: State,
     pub k: Option<KeyHandle>,
     pub info: Option<InfoTook>,
@@ -1925,6 +2297,16 @@ pub struct Warning {
     pub leaves_left: Vec<u32>,
 }
 
+/// A C45 state (the path-less delta §6.2), shown to every member: the epoch, its author, the leaves it added and which of
+/// them are still in the tree at the head.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Suspect {
+    pub epoch: u64,
+    pub author: [u8; 32],
+    pub adds: Vec<(u32, [u8; 32], u64)>,
+    pub leaves_left: Vec<u32>,
+}
+
 /// A roster entry: `(ua, keyId)` of a leaf, `None` blank.
 pub type Roster = Vec<Option<([u8; 32], u64)>>;
 
@@ -1937,18 +2319,58 @@ pub struct Replay {
     pub rosters: BTreeMap<u64, Roster>,
     pub epochs: Vec<EpochRow>,
     pub warnings: Vec<Warning>,
+    /// the C45 states (the path-less delta §6.2)
+    pub suspects: Vec<Suspect>,
+    /// the leaves under review (F-3): every still-live leaf a warning or a C45 state names, ascending
+    pub review: Vec<u32>,
+    /// the walk's `sincePath` at the head and whether this device is warned (R18, C46: an admin at `sincePath ≥ W(N)`)
+    pub since_path: u32,
+    pub path_warning: bool,
+    /// the session's `groupMode` 2 (path-less Adds) and its `treeLeaves` (ARCH-POS-0033)
+    pub pathless_adds: bool,
+    pub tree_leaves: u32,
+    /// the head's admin list (sorted), from the walk: also on a resume that finds no new epoch (fable-D-3)
+    pub head_admins: Vec<[u8; 32]>,
     /// the node keys the device holds after the range (its leaf's key is its own, not here)
     pub held: BTreeMap<u32, KemKeyPair>,
+    /// the head's handle with its `next` (the path-less delta §4.1), when the device holds the head's epoch; whether it is
+    /// anchored in the run
+    pub head: Option<TreeHead>,
+    pub anchored: bool,
     pub pin: Pin,
+    /// the info in force after the range and its flag (C33), and whether the device followed the head: kept by a resume
+    /// that finds no new epoch (C-4 of the T4-T9 review)
+    pub in_force: Option<String>,
+    pub flagged: bool,
+    pub head_followed: bool,
+    /// a resume's: the nodes its commits replaced, until [`Replay::adopt`] moves the rest of `from`'s node keys in
+    replaced: Option<BTreeSet<u32>>,
+    /// its node keys moved into a later replay: a resume from it is refused (`TreePeriod`, R2-C-2 of the T4-T9 re-check)
+    consumed: bool,
 }
 
 impl Replay {
+    /// A resume's replay takes `from`'s node keys it keeps on (all but the nodes its commits replaced) once the caller keeps
+    /// it (D-5, U-a of the T4-T9 re-check: after the caller's last step that can fail, so a refusal, a missed read or a
+    /// failed store write leaves `from` whole); `from` is consumed, its head's `next` dropped. Nothing for a replay that was
+    /// not resumed.
+    pub fn adopt(&mut self, from: &mut Replay) {
+        if let Some(replaced) = self.replaced.take() {
+            let mut held = std::mem::take(&mut from.held);
+            held.retain(|x, _| !replaced.contains(x));
+            held.append(&mut self.held);
+            self.held = held;
+            // the old head's `next` ends with its replay (the delta §4.1 lifetime; fable-F-2 = C-4 of the path-less review)
+            from.head = None;
+            from.consumed = true;
+        }
+    }
+
     /// The info a device seals in a commit of its own (C33): the full info in force only when it followed the head and
     /// holds one not flagged; otherwise the marker (`None`). A changed info is the admin's own action, never this.
     pub fn info_to_seal(&self) -> Option<&str> {
-        let e = self.epochs.last()?;
-        (e.epoch == self.pin.epoch && e.state == State::Followed && !e.flagged)
-            .then_some(e.in_force.as_deref())
+        (self.head_followed && !self.flagged)
+            .then_some(self.in_force.as_deref())
             .flatten()
     }
 }
@@ -1962,11 +2384,18 @@ struct Piece {
     wrap: Option<Value>,
 }
 
+/// The chain a device holds into the next epoch: the epoch's `next` and whether it is anchored in the run (C45).
+struct Chain {
+    next: Secret,
+    anchored: bool,
+}
+
 struct Opened {
     state: State,
     k: Option<Secret>,
     info: Option<Info>,
     derived: Vec<(u32, KemKeyPair)>,
+    chain: Option<Chain>,
 }
 fn not(reason: &'static str) -> Opened {
     Opened {
@@ -1974,6 +2403,7 @@ fn not(reason: &'static str) -> Opened {
         k: None,
         info: None,
         derived: Vec::new(),
+        chain: None,
     }
 }
 fn compromise() -> Opened {
@@ -1982,14 +2412,35 @@ fn compromise() -> Opened {
         ..not("")
     }
 }
+/// The tag decides the key state, `sealedInfo` only the info (C12 as amended, F-8): followed, `info` `None` when it does
+/// not open ("followed, info not taken").
+fn taken(
+    sc: &TreeScope,
+    a: &Walk,
+    epoch_id: &[u8; 32],
+    sealed: &[u8],
+    sch: Sched,
+    anchored: bool,
+) -> Opened {
+    Opened {
+        state: State::Followed,
+        info: open_info(sc, &sch.k[..], &a.sid, epoch_id, sealed),
+        k: Some(sch.k),
+        derived: Vec::new(),
+        chain: Some(Chain {
+            next: sch.next,
+            anchored,
+        }),
+    }
+}
 
 impl AppKeys {
     /// A device's replay of a tree session from the home's state alone (§10): the forward walk from the cold tree (C25), the
     /// checkpoint compared with it (C26), the key's one period, the secret range's pieces all read before anything is opened
     /// (C22), then per epoch its state, `K` (a handle for each epoch from `keys_from` on, so a long session never fills the
-    /// arena, B-3), the info in force (C33), the compromise warnings and the next pin. `Ok(None)`: the key is in no period of
-    /// this session. Refusals by name (`TreeError`); a record or piece that fails a signed hash, a signature or the walk:
-    /// `TreeReadCorrupted`, before any decapsulation.
+    /// arena, B-3), the info in force (C33), the compromise warnings, the C45 states and the next pin. `Ok(None)`: the key is
+    /// in no period of this session. Refusals by name (`TreeError`); a record or piece that fails a signed hash, a signature or
+    /// the walk: `TreeReadCorrupted`, before any decapsulation.
     pub fn tree_replay(
         &self,
         sc: &TreeScope,
@@ -2002,10 +2453,10 @@ impl AppKeys {
     }
 
     /// [`AppKeys::tree_replay`] resumed from the device's previous replay `from` (spec §10 step 3, E-3, B2-2): the walk starts at
-    /// its pin, and only the epochs after it are read and opened, with the node keys it held and the info in force there, so
-    /// the device pays the history once. `from` a replay whose key is still in the tree (`TreePeriod` else). C-6: every read
-    /// comes before the secrets (C22), so a refusal, a failed or a lying read leaves `from` as it was (its node keys and pin);
-    /// on success its node keys move into the new replay, which replaces it.
+    /// its pin, and only the epochs after it are read and opened, with the node keys it held, its head's `next` and the info in force there, so
+    /// the device pays the history once. `from` a replay whose key is still in the tree and that no resume consumed
+    /// (`TreePeriod` else). C-6: every read comes before the secrets (C22), so a refusal, a failed or a lying read leaves
+    /// `from` as it was (its node keys and pin); on success its node keys move into the new replay, which replaces it.
     pub fn tree_resume(
         &self,
         sc: &TreeScope,
@@ -2014,6 +2465,28 @@ impl AppKeys {
         from: &mut Replay,
         keys_from: u64,
     ) -> Result<Option<Replay>> {
+        let r = self.tree_resume_kept(sc, rd, dev, from, None, keys_from)?;
+        Ok(r.map(|mut r| {
+            r.adopt(from);
+            r
+        }))
+    }
+
+    /// [`AppKeys::tree_resume`] with `from` left whole: the caller moves its node keys in by [`Replay::adopt`] once it keeps
+    /// the new replay (its pin stored), so nothing it drops has consumed `from`. `store`, the device's checkpoint: a `from`
+    /// whose pin is below it is refused (`TreeCheckpoint`, R2-C-2 of the T4-T9 re-check: a resume never lowers it).
+    pub fn tree_resume_kept(
+        &self,
+        sc: &TreeScope,
+        rd: &mut dyn TreeReader,
+        dev: &TreeDevice,
+        from: &Replay,
+        store: Option<&Pin>,
+        keys_from: u64,
+    ) -> Result<Option<Replay>> {
+        if store.is_some_and(|p| from.pin.epoch < p.epoch) {
+            return refuse(TreeError::Checkpoint);
+        }
         self.replay(sc, rd, dev, None, Some(from), keys_from)
     }
 
@@ -2023,9 +2496,12 @@ impl AppKeys {
         rd: &mut dyn TreeReader,
         dev: &TreeDevice,
         store: Option<&Pin>,
-        from: Option<&mut Replay>,
+        from: Option<&Replay>,
         keys_from: u64,
     ) -> Result<Option<Replay>> {
+        if from.is_some_and(|f| f.consumed) {
+            return refuse(TreeError::Period);
+        }
         let kem_hash = keccak256(&dev.kem.kem_pk());
         let a = match &from {
             Some(f) => Walk::new(sc, rd, Some(&f.pin), Some(&[]))?,
@@ -2098,7 +2574,8 @@ impl AppKeys {
                 }
             }
         }
-        // 6. the secret range's pieces, by public data only, all read before anything is opened (C22)
+        // 6. the secret range's pieces, by public data only, all read before anything is opened (C22); a record whose
+        // `ctCount` is 0 (a path-less Add, the last live leaf's commit) has no list: the record and, at the join, the wrap
         let mut plan: Vec<Piece> = Vec::new();
         for n in first..=last {
             if n == 0 {
@@ -2122,22 +2599,27 @@ impl AppKeys {
             let own = b32j(&c, "author")? == dev.ua
                 && u64j(&c, "keyId")? == dev.key_id
                 && u32j(&c, "leaf")? == leaf;
-            let l = rd.read(View::PathListOf(n))?;
-            let targets = served(
-                list(&l, "ctTargets", |v| {
-                    v.as_u64()
-                        .and_then(|x| u32::try_from(x).ok())
-                        .ok_or(Error::Argument)
-                })
-                .ok(),
-            )?;
-            let hashes = served(list(&l, "ctHashes", b32).ok())?;
-            if Some(&targets) != a.targets.get(&n)
-                || hashes.len() as u64 != u64j(&c, "ctCount")?
-                || path_list_hash(sc.typed, &targets, &hashes)? != b32j(&c, "ctListHash")?
-            {
-                return corrupt();
-            }
+            let (targets, hashes) = if u64j(&c, "ctCount")? == 0 {
+                (Vec::new(), Vec::new())
+            } else {
+                let l = rd.read(View::PathListOf(n))?;
+                let targets = served(
+                    list(&l, "ctTargets", |v| {
+                        v.as_u64()
+                            .and_then(|x| u32::try_from(x).ok())
+                            .ok_or(Error::Argument)
+                    })
+                    .ok(),
+                )?;
+                let hashes = served(list(&l, "ctHashes", b32).ok())?;
+                if Some(&targets) != a.targets.get(&n)
+                    || hashes.len() as u64 != u64j(&c, "ctCount")?
+                    || path_list_hash(sc.typed, &targets, &hashes)? != b32j(&c, "ctListHash")?
+                {
+                    return corrupt();
+                }
+                (targets, hashes)
+            };
             let mut p = Piece {
                 n,
                 own,
@@ -2168,37 +2650,88 @@ impl AppKeys {
             }
             plan.push(p);
         }
-        // the secrets, from those bytes only (resumed: the node keys held and the info in force at the pin)
-        let (mut held, mut in_force, mut flagged) = match from {
-            Some(f) => {
-                let (i, fl) = f
-                    .epochs
-                    .last()
-                    .map_or((None, false), |e| (e.in_force.clone(), e.flagged));
-                (std::mem::take(&mut f.held), i, fl)
-            }
-            None => (BTreeMap::new(), None, false),
+        // the secrets, from those bytes only (resumed: the node keys held and the info in force at the pin). C-4, D-6 of the
+        // T4-T9 review: `from`'s node keys are only looked up here (`base`, less the nodes a later commit replaced), the new
+        // ones kept apart (`own`); they move out of `from` only by `Replay::adopt`, so a refusal leaves it whole
+        let empty = BTreeMap::new();
+        let base = from.map_or(&empty, |f| &f.held);
+        let (mut in_force, mut flagged, mut head_followed) = from
+            .map_or((None, false, false), |f| {
+                (f.in_force.clone(), f.flagged, f.head_followed)
+            });
+        let mut own: BTreeMap<u32, KemKeyPair> = BTreeMap::new();
+        let mut gone_nodes: std::collections::BTreeSet<u32> = Default::default();
+        // the path-less delta §4.1: the head's `next` of `from`, looked up only (its handle stays `from`'s)
+        let mut chain = match from.and_then(|f| f.head.as_ref().map(|hd| (hd, f.anchored))) {
+            Some((hd, anchored)) => Some(Chain {
+                next: s32(&self.bytes(&hd.next)?[..])?,
+                anchored,
+            }),
+            None => None,
+        };
+        let top = a.trees.get(&head).ok_or(Error::Argument)?;
+        let live = |x: &Add| {
+            top.leaf(x.leaf)
+                .is_some_and(|l| l.ua == x.ua && l.key_id == x.key_id && l.kem_hash == x.kem_hash)
         };
         let mut epochs = Vec::new();
-        let mut warnings = Vec::new();
+        // a resume carries `from`'s warnings and C45 states (the leaves under review, F-3), their leaves left recomputed at the
+        // new head: one poll past such an epoch must not drop them (fable-C-2 = G-1 of the path-less review)
+        let left = |adds: &[(u32, [u8; 32], u64)]| -> Vec<u32> {
+            adds.iter()
+                .filter(|(l, u, k)| top.leaf(*l).is_some_and(|x| x.ua == *u && x.key_id == *k))
+                .map(|(l, _, _)| *l)
+                .collect()
+        };
+        let mut warnings: Vec<Warning> = from.map_or_else(Vec::new, |f| {
+            f.warnings
+                .iter()
+                .map(|w| Warning {
+                    leaves_left: left(&w.adds),
+                    ..w.clone()
+                })
+                .collect()
+        });
+        let mut suspects: Vec<Suspect> = from.map_or_else(Vec::new, |f| {
+            f.suspects
+                .iter()
+                .map(|x| Suspect {
+                    leaves_left: left(&x.adds),
+                    ..x.clone()
+                })
+                .collect()
+        });
         for p in plan {
             let n = p.n;
             let c = a.rec(n)?.clone();
+            let pathless = n > 0 && c.get("pathless").and_then(Value::as_bool) == Some(true);
             let res = if n == 0 {
                 self.open_genesis(sc, &a, dev, &p)?
+            } else if pathless {
+                self.pathless_commit(sc, &a, dev, &p, &c, chain.as_ref())?
             } else if p.own {
                 self.own_commit(sc, &a, dev, &p, &c)?
             } else {
+                let held = |x: u32| {
+                    own.get(&x)
+                        .or_else(|| base.get(&x).filter(|_| !gone_nodes.contains(&x)))
+                };
                 self.others_commit(sc, &a, dev, &p, &c, leaf, &held)?
             };
             if n > 0 {
+                // a path-less Add blanks only its new leaves' direct paths, the root included (C6); a path commit also the
+                // author's
                 let leaves_n = u32j(&c, "leaves")?;
-                let mut xs = vec![u32j(&c, "leaf")?];
-                xs.extend(list(&c, "removes", |v| u32j(v, "leaf"))?);
+                let mut xs = Vec::new();
+                if !pathless {
+                    xs.push(u32j(&c, "leaf")?);
+                    xs.extend(list(&c, "removes", |v| u32j(v, "leaf"))?);
+                }
                 xs.extend(list(&c, "adds", |v| u32j(v, "leaf"))?);
                 for x in xs {
                     for y in direct_path(2 * x, leaves_n) {
-                        held.remove(&y);
+                        own.remove(&y);
+                        gone_nodes.insert(y);
                     }
                 }
             }
@@ -2207,52 +2740,56 @@ impl AppKeys {
                 k,
                 info: opened,
                 derived,
+                chain: next_chain,
             } = res;
-            held.extend(derived);
+            chain = next_chain;
+            own.extend(derived);
             let mut info = None;
-            if state == State::Followed {
-                let author = if n == 0 { ZERO } else { b32j(&c, "author")? };
-                let admin = n == 0 || a.admins_at(n - 1)?.contains(&author);
-                match opened {
-                    Some(Info::Marker) | None => info = Some(InfoTook::Marker),
-                    Some(Info::Json(j)) => match &in_force {
-                        None => {
-                            flagged = !(admin || author == dev.ua);
-                            in_force = Some(j);
-                            info = Some(InfoTook::Full);
-                        }
-                        Some(cur) if *cur != j => {
-                            if admin {
+            match (state, opened) {
+                (State::Followed, Some(opened)) => {
+                    let author = if n == 0 { ZERO } else { b32j(&c, "author")? };
+                    let admin = n == 0 || a.admins_at(n - 1)?.contains(&author);
+                    match opened {
+                        Info::Marker => info = Some(InfoTook::Marker),
+                        Info::Json(j) => match &in_force {
+                            None => {
+                                flagged = !(admin || author == dev.ua);
                                 in_force = Some(j);
-                                flagged = false;
-                                info = Some(InfoTook::Changed);
-                            } else {
-                                info = Some(InfoTook::Ignored);
+                                info = Some(InfoTook::Full);
                             }
-                        }
-                        Some(_) => {
-                            if admin {
-                                flagged = false;
+                            Some(cur) if *cur != j => {
+                                if admin {
+                                    in_force = Some(j);
+                                    flagged = false;
+                                    info = Some(InfoTook::Changed);
+                                } else {
+                                    info = Some(InfoTook::Ignored);
+                                }
                             }
-                            info = Some(InfoTook::Full);
-                        }
-                    },
+                            Some(_) => {
+                                if admin {
+                                    flagged = false;
+                                }
+                                info = Some(InfoTook::Full);
+                            }
+                        },
+                    }
                 }
-            } else {
-                // a device that did not follow an epoch has no info in force from that epoch on (fable-r3-1)
-                in_force = None;
-                flagged = false;
+                (st, _) => {
+                    // a device that did not follow an epoch, or did not take its info, has no info in force from that
+                    // epoch on (fable-r3-1; the delta's F-8 and C45)
+                    in_force = None;
+                    flagged = false;
+                    if st == State::Followed {
+                        info = Some(InfoTook::NotTaken);
+                    }
+                }
             }
+            let adds_of = || list(&c, "adds", Add::from_json);
             if state == State::Compromise {
-                let adds = list(&c, "adds", Add::from_json)?;
+                let adds = adds_of()?;
                 // C-2, B2-7: an added leaf is left when the walk's head tree still holds that Add's key at its leaf (a pair has
                 // one period, C28); the served `joinEpoch` decides nothing
-                let top = a.trees.get(&head).ok_or(Error::Argument)?;
-                let live = |x: &Add| {
-                    top.leaf(x.leaf).is_some_and(|l| {
-                        l.ua == x.ua && l.key_id == x.key_id && l.kem_hash == x.kem_hash
-                    })
-                };
                 warnings.push(Warning {
                     epoch: n,
                     adds: adds.iter().map(|x| (x.leaf, x.ua, x.key_id)).collect(),
@@ -2261,9 +2798,26 @@ impl AppKeys {
                     leaves_left: adds.iter().filter(|x| live(x)).map(|x| x.leaf).collect(),
                 });
             }
+            if state == State::AuthorDidNotHold {
+                let adds = adds_of()?;
+                suspects.push(Suspect {
+                    epoch: n,
+                    author: b32j(&c, "author")?,
+                    adds: adds.iter().map(|x| (x.leaf, x.ua, x.key_id)).collect(),
+                    leaves_left: adds.iter().filter(|x| live(x)).map(|x| x.leaf).collect(),
+                });
+            }
+            head_followed = n == head && state == State::Followed;
+            let (author, admins) = if n == 0 {
+                (b32j(&a.s0, "creator")?, list(&a.s0, "admins", b32)?)
+            } else {
+                (b32j(&c, "author")?, a.admins_at(n)?)
+            };
             epochs.push(EpochRow {
                 epoch: n,
                 epoch_id: at(&a.ids, n)?,
+                author,
+                admins,
                 state,
                 k: match k {
                     Some(k) if n >= keys_from => Some(self.tree_key(&k[..])?),
@@ -2274,6 +2828,29 @@ impl AppKeys {
                 flagged,
             });
         }
+        if last < head {
+            // the key's period ended before the head: the device does not follow it
+            head_followed = false;
+        }
+        let pin = a.pin_at(sc, head)?;
+        let review: BTreeSet<u32> = warnings
+            .iter()
+            .flat_map(|w| w.leaves_left.iter())
+            .chain(suspects.iter().flat_map(|s| s.leaves_left.iter()))
+            .copied()
+            .collect();
+        let head_admins = a.admins_at(head)?;
+        let is_admin = head_admins.contains(&dev.ua);
+        let path_warning =
+            is_admin && end_epoch.is_none() && top.since_path >= warn_at(top.path_bound);
+        let (since_path, top_hash) = (top.since_path, top.tree_hash());
+        let anchored = chain.as_ref().is_some_and(|c| c.anchored);
+        let head_handle = match chain {
+            Some(ch) if last == head => {
+                Some(self.tree_head(at(&a.ids, head)?, top_hash, &ch.next[..])?)
+            }
+            _ => None,
+        };
         Ok(Some(Replay {
             leaf,
             join_epoch,
@@ -2281,8 +2858,22 @@ impl AppKeys {
             rosters,
             epochs,
             warnings,
-            held,
-            pin: a.pin_at(sc, head)?,
+            suspects,
+            review: review.into_iter().collect(),
+            since_path,
+            path_warning,
+            pathless_adds: top.pathless_adds,
+            tree_leaves: top.size,
+            head_admins,
+            held: own,
+            head: head_handle,
+            anchored,
+            pin,
+            in_force,
+            flagged,
+            head_followed,
+            replaced: from.map(|_| gone_nodes),
+            consumed: false,
         }))
     }
 
@@ -2378,20 +2969,17 @@ impl AppKeys {
         let Some(joiner) = self.tree_unwrap(sc, dev.kem, wrap, &a.gctx, &a.sid) else {
             return Ok(not("opening failed"));
         };
-        let (_, k) = schedule(sc, &joiner[..], &EpochFields::genesis(sc, &a.s0)?)?;
+        let sch = schedule(sc, &joiner[..], &EpochFields::genesis(sc, &a.s0)?)?;
+        // epoch 0's tag in the session record (C43, F-7): a genesis wrap that does not match it is not followed
+        if sch.tag != b32j(&a.s0, "confirmTag")? {
+            return Ok(not("tag"));
+        }
         let sealed = bytes(a.s0.get("sealedInfo").ok_or(Error::Argument)?)?;
-        Ok(match open_info(sc, &k[..], &a.sid, &a.sid, &sealed) {
-            Some(info) => Opened {
-                state: State::Followed,
-                k: Some(k),
-                info: Some(info),
-                derived: Vec::new(),
-            },
-            None => not("info does not open"),
-        })
+        Ok(taken(sc, a, &a.sid, &sealed, sch, true))
     }
 
-    /// The tail of a commit's processing: the joiner, the Welcome when there is one, the schedule, the confirmation (C12).
+    /// The tail of a path commit's processing: the joiner, the Welcome when there is one, the schedule, the tag (claude-21:
+    /// "not followed (tag)"), then the info.
     fn finish(
         &self,
         sc: &TreeScope,
@@ -2415,22 +3003,84 @@ impl AppKeys {
                 _ => return Ok(not("welcome disagrees")),
             }
         }
-        let (_, k) = schedule(sc, &joiner[..], &EpochFields::commit(sc, c)?)?;
+        let sch = schedule(sc, &joiner[..], &EpochFields::commit(sc, c)?)?;
+        if sch.tag != b32j(c, "confirmTag")? {
+            return Ok(not("tag"));
+        }
         let sealed = bytes(c.get("sealedInfo").ok_or(Error::Argument)?)?;
-        Ok(match open_info(sc, &k[..], &a.sid, &epoch_id, &sealed) {
-            Some(info) => Opened {
-                state: State::Followed,
-                k: Some(k),
-                info: Some(info),
-                derived: Vec::new(),
-            },
-            None => not("info does not open"),
+        Ok(taken(sc, a, &epoch_id, &sealed, sch, true))
+    }
+
+    /// A path-less Add (the path-less delta §4.1, §6.2, §6.3, §6.5). Its own `(ua, keyId)` first: reproduced only when a
+    /// `try` of the seed gives its nonce, else the compromise warning (C47), with or without the epoch state. A joiner at its
+    /// join opens its wrap (unanchored); a device holding the parent's `next` (`chain`) derives the joiner secret; the tag
+    /// then decides: good, followed; failing on the device's own record, the compromise warning with no key and no chain
+    /// (F-1, owner 2026-11-28); failing at an anchored device, [`State::AuthorDidNotHold`] with the chain's key kept (C45);
+    /// at an unanchored one "welcome may not match"; at the join "tag".
+    fn pathless_commit(
+        &self,
+        sc: &TreeScope,
+        a: &Walk,
+        dev: &TreeDevice,
+        p: &Piece,
+        c: &Value,
+        chain: Option<&Chain>,
+    ) -> Result<Opened> {
+        if p.own && !add_nonce_reproduced(sc, dev.kem, c)? {
+            return Ok(compromise());
+        }
+        let epoch_id = at(&a.ids, p.n)?;
+        let f = EpochFields::commit(sc, c)?;
+        let tag = b32j(c, "confirmTag")?;
+        let sealed = bytes(c.get("sealedInfo").ok_or(Error::Argument)?)?;
+        if let Some(w) = &p.wrap {
+            let Some(joiner) = self.tree_unwrap(sc, dev.kem, w, &a.tree_id, &epoch_id) else {
+                return Ok(not("opening failed"));
+            };
+            let sch = schedule(sc, &joiner[..], &f)?;
+            if sch.tag != tag {
+                return Ok(not("tag"));
+            }
+            return Ok(taken(sc, a, &epoch_id, &sealed, sch, false));
+        }
+        let Some(ch) = chain else {
+            return Ok(not("parent not followed"));
+        };
+        let adds = c
+            .get("adds")
+            .and_then(Value::as_array)
+            .ok_or(Error::Argument)?;
+        let adds_hash = array_hash(sc.typed, "TreeAdd", adds)?;
+        let joiner = add_joiner_secret(sc, &ch.next[..], &a.tree_id, &epoch_id, &adds_hash)?;
+        let sch = schedule(sc, &joiner[..], &f)?;
+        if sch.tag == tag {
+            return Ok(taken(sc, a, &epoch_id, &sealed, sch, ch.anchored));
+        }
+        // F-1 (owner 2026-11-28): its own record, the nonce reproduced, a tag this device could not have written: someone
+        // holding its UA's signing key signed it, the nonce copied from an own record that has not landed (or made from the
+        // seed), without the epoch state; the compromise warning, anchored or not, no key and no chain until a path commit
+        // (C-11 / G-4, fail closed)
+        if p.own {
+            return Ok(compromise());
+        }
+        if !ch.anchored {
+            return Ok(not("welcome may not match"));
+        }
+        Ok(Opened {
+            state: State::AuthorDidNotHold,
+            k: Some(sch.k),
+            info: None,
+            derived: Vec::new(),
+            chain: Some(Chain {
+                next: sch.next,
+                anchored: true,
+            }),
         })
     }
 
     /// Another member's commit: the one ciphertext over its leaf, upward with the key comparison (§10).
     #[allow(clippy::too_many_arguments)]
-    fn others_commit(
+    fn others_commit<'k>(
         &self,
         sc: &TreeScope,
         a: &Walk,
@@ -2438,7 +3088,7 @@ impl AppKeys {
         p: &Piece,
         c: &Value,
         leaf: u32,
-        held: &BTreeMap<u32, KemKeyPair>,
+        held: &dyn Fn(u32) -> Option<&'k KemKeyPair>,
     ) -> Result<Opened> {
         let leaves = u32j(c, "leaves")?;
         let nkh = list(c, "nodeKeyHashes", b32)?;
@@ -2457,7 +3107,7 @@ impl AppKeys {
         let key = if t == 2 * leaf {
             Some(dev.kem)
         } else {
-            held.get(&t)
+            held(t)
         };
         let Some(key) = key else {
             return Ok(not("target not held"));
@@ -2490,8 +3140,8 @@ impl AppKeys {
         Ok(r)
     }
 
-    /// Its own commit: `ps[0]` from the seed; reproduced is both tests, the node keys and the info (codex-r3-4), else the
-    /// compromise warning, never "not followed" (R10, fable-r2-1).
+    /// Its own commit: `ps[0]` from the seed; reproduced is both tests, the node keys and the tag (codex-r3-4, claude-21; for
+    /// the last live leaf the tag alone), else the compromise warning, never "not followed" (R10, fable-r2-1).
     fn own_commit(
         &self,
         sc: &TreeScope,
@@ -2530,6 +3180,9 @@ impl AppKeys {
 /// `ps[0..=m]` and the node keys of `ps[0..m]` (a vector's comparison).
 #[cfg(feature = "vectors")]
 pub type PathAndKeys = (Vec<Vec<u8>>, Vec<Vec<u8>>);
+/// `(S, K, next, confirmTag)` (a vector's comparison).
+#[cfg(feature = "vectors")]
+pub type VectorsSchedule = (Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>);
 
 /// Test-only entry points (feature `vectors`, never in a release build): fixed randomness, and the secrets a vector compares.
 #[cfg(feature = "vectors")]
@@ -2604,15 +3257,49 @@ impl AppKeys {
     ) -> Option<Vec<u8>> {
         open_path_secret(sc, at, key, ct).map(|s| s.to_vec())
     }
-    /// `(S, K)` of a joiner secret and an epoch's fields.
+    /// `(S, K, next, confirmTag)` of a joiner secret and an epoch's fields.
     pub fn vectors_tree_schedule(
         &self,
         sc: &TreeScope,
         joiner: &[u8],
         f: &EpochFields,
-    ) -> Result<(Vec<u8>, Vec<u8>)> {
-        let (s, k) = schedule(sc, joiner, f)?;
-        Ok((s.to_vec(), k.to_vec()))
+    ) -> Result<VectorsSchedule> {
+        let (s, x) = schedule_s(sc, joiner, f)?;
+        Ok((s.to_vec(), x.k.to_vec(), x.next.to_vec(), x.tag.to_vec()))
+    }
+    /// [`AppKeys::tree_prepare_pathless`] with `rand(name, n)` and, for an insider's or a refusal row, a given nonce.
+    pub fn vectors_tree_prepare_pathless(
+        &self,
+        sc: &TreeScope,
+        a: PathlessInput,
+        head: &TreeHead,
+        try_: u32,
+        nonce: Option<u64>,
+        rand: Rand,
+    ) -> Result<PreparedCommit> {
+        let n = nonce.map_or(Nonce::Try(try_), Nonce::Given);
+        self.prepare_pathless(sc, a, head, n, rand)
+    }
+    /// `addNonce` of `kem`'s seed over `[treeId, parentEpochId, parentTreeHash, hash(adds)]` at `try_` (C47).
+    pub fn vectors_tree_add_nonce(
+        &self,
+        sc: &TreeScope,
+        kem: &KemKeyPair,
+        parent: &[[u8; 32]; 4],
+        try_: u32,
+    ) -> Result<u64> {
+        add_nonce(sc, kem, parent, try_)
+    }
+    /// A path-less Add's joiner secret from a `next` (the path-less delta §4.1).
+    pub fn vectors_tree_add_joiner(
+        &self,
+        sc: &TreeScope,
+        next: &[u8],
+        tree_id: &[u8; 32],
+        epoch_id: &[u8; 32],
+        adds_hash: &[u8; 32],
+    ) -> Result<Vec<u8>> {
+        Ok(add_joiner_secret(sc, next, tree_id, epoch_id, adds_hash)?.to_vec())
     }
     /// A `sealedInfo` opened under the epoch key `k`.
     pub fn vectors_tree_open_info(

@@ -118,6 +118,8 @@ fn keystore_new(args: &[String]) -> Result<()> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // rustls's provider for any client built outside scaas_rpc::tls (reqwest is built `rustls-no-provider`)
+    scaas_rpc::tls::install_default_provider();
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
@@ -327,7 +329,7 @@ async fn main() -> Result<()> {
         let num = cc.evm_chain_number;
         let mut lanes = chain::Chain::connect_lanes(cc, &signers)?;
         let shared = Arc::new(lanes.remove(0));
-        // CTR-UA-65: the registry line checked on chain and put in generation order before any lane, guard or indexer reads it
+        // CTR-UA-0065: the registry line checked on chain and put in generation order before any lane, guard or indexer reads it
         let line = config::read_ua_line(&shared, &cc.ua_registries)
             .await
             .with_context(|| format!("chain {num}: ua_registries"))?;
@@ -357,7 +359,7 @@ async fn main() -> Result<()> {
                     first_tx = Some(tx);
                 }
                 let worker = format!("{node_id}#{}", cc.lanes[lane]);
-                // T21 L63b: the store journals the lane's own jobs (NODE-JOB-29 cache parts, `~node`)
+                // T21 L63b: the store journals the lane's own jobs (NODE-JOB-0029 cache parts, `~node`)
                 let journal = Some((st.clone(), lane_label(cc, &signers[lane])));
                 let s = submit::Submitter::start_with(
                     c,

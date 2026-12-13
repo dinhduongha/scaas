@@ -18,7 +18,8 @@ step() {
         t77-forge-top) scripts/capped sh $EVM/runs/2026-11-08-ua-mtx-merge-t66a/forge-dirs.sh 3i top ;;
         t77-lint) # ExpectRevertLint scans every test's source (the new ones too); the other top-level files do not read them
             (cd $EVM && FOUNDRY_SPARSE_MODE=true FOUNDRY_OUT=out/sp3i-lint FOUNDRY_CACHE_PATH=cache/sp3i-lint \
-                ../../scripts/capped ~/.foundry/bin/forge test -j 2 --match-path test/ExpectRevertLint.t.sol) ;;
+                ../../scripts/capped ~/.foundry/bin/forge test -j 2 --match-path test/ExpectRevertLint.t.sol)
+            ;;
         t77-kinds-*) # the kinds file at one PQZ set; at-set.sh restores src/pqz/PqzSet.sol (checked after)
             FOUNDRY_SPARSE_MODE=true scripts/capped $EVM/script/pqz/at-set.sh "${1#t77-kinds-}" test -j 2 \
                 --match-path test/metatx/ServicePullKinds.t.sol

@@ -10,6 +10,7 @@ import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChat} from "../../src/pqchat/PqChat.sol";
+import {PqChatLib} from "../../src/pqchat/PqChatLib.sol";
 import {PqChatTopics} from "../../src/pqchat/PqChatTopics.sol";
 import {PqChatTree} from "../../src/pqchat/PqChatTree.sol";
 import {PqChatTreeViews} from "../../src/pqchat/PqChatTreeViews.sol";
@@ -158,10 +159,11 @@ contract PqChatTest is PqChatBase {
     }
 
     /// The factory checks the code hash of every library the class env pins (the module among them) when it deploys a
-    /// release (`LibraryCodeHashMismatch`); the same env with the right hash is the control.
+    /// release (`LibraryCodeHashMismatch`); the same env with the right hash is the control. CTR-CHAT-0032: the linked
+    /// `PqChatLib` is pinned first and checked the same way (`test_deployImplementation_libraryCodeHashChecked`).
     function test_deployImplementation_moduleCodeHashChecked() public {
         IFactoryToken.Env memory e = _classEnv(address(p), LIMIT);
-        e.libCodeHashes[0] = keccak256("another code");
+        e.libCodeHashes[1] = keccak256("another code");
         vm.prank(REGISTRAR);
         f.publishClassEnv(3, 0, 2, EnvKit.uidOf(address(f)), e);
         vm.prank(REGISTRAR);
@@ -196,7 +198,35 @@ contract PqChatTest is PqChatBase {
         );
     }
 
-    /// CTR-TOK-30 (owner 2026-11-10): the factory refuses a release whose `modules()` names a module its env does not pin
+    /// CTR-CHAT-0032: the linked library's pin (`libs[0]`) is checked as a module's: another code hash is
+    /// `LibraryCodeHashMismatch` naming the library; the control is the test above's.
+    function test_deployImplementation_libraryCodeHashChecked() public {
+        IFactoryToken.Env memory e = _classEnv(address(p), LIMIT);
+        assertEq(e.libs[0], address(PqChatLib), "the library first");
+        e.libCodeHashes[0] = keccak256("another code");
+        vm.prank(REGISTRAR);
+        f.publishClassEnv(3, 0, 2, EnvKit.uidOf(address(f)), e);
+        vm.prank(REGISTRAR);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IOpenFactory.LibraryCodeHashMismatch.selector,
+                address(PqChatLib),
+                keccak256("another code"),
+                address(PqChatLib).codehash
+            )
+        );
+        f.deployImplementation(
+            IOpenFactory.ReleaseId(3, 0, 2),
+            2,
+            IPqChat.initialize.selector,
+            type(IPqChat).interfaceId,
+            type(PqChat).creationCode,
+            _args(),
+            EnvKit.uidOf(address(f))
+        );
+    }
+
+    /// CTR-TOK-0030 (owner 2026-11-10): the factory refuses a release whose `modules()` names a module its env does not pin
     /// (`ModuleNotPinned`), on the generic path as on the token path; the env that pins it is the control.
     function test_deployImplementation_moduleNotPinnedRefused() public {
         IFactoryToken.Env memory e = _classEnv(address(p), LIMIT);
@@ -228,7 +258,7 @@ contract PqChatTest is PqChatBase {
         );
     }
 
-    /// CTR-TOK-30 (owner 2026-11-10): the factory reads `modules()` once, at the release, so the answer is fixed by code
+    /// CTR-TOK-0030 (owner 2026-11-10): the factory reads `modules()` once, at the release, so the answer is fixed by code
     /// (immutables): an initialized clone answers the release's set, and still after a write to its state.
     function test_modules_fixedByCode() public {
         address[] memory want = new address[](4);
@@ -242,7 +272,7 @@ contract PqChatTest is PqChatBase {
         assertEq(keccak256(abi.encode(chat.modules())), m, "after the write");
     }
 
-    /// CTR-TOK-30, 3C-D2: `implArgs` names the body module of this factory; no code there, or another factory's module,
+    /// CTR-TOK-0030, 3C-D2: `implArgs` names the body module of this factory; no code there, or another factory's module,
     /// refused. The module called directly has no env; through an instance it runs in the instance's state.
     function test_constructor_refusesAnotherModule() public {
         vm.expectRevert(IPqChat.PqChatEnv.selector);
@@ -258,7 +288,7 @@ contract PqChatTest is PqChatBase {
             address(f),
             abi.encode(address(other), address(treeModule), address(viewsModule), address(membersModule))
         );
-        // CTR-CHAT-26: the tree module likewise
+        // CTR-CHAT-0026: the tree module likewise
         vm.expectRevert(IPqChat.PqChatEnv.selector);
         new PqChat(
             IOpenFactory.ReleaseId(3, 0, 1),
@@ -533,7 +563,7 @@ contract PqChatTest is PqChatBase {
     }
 
     /// The signature is checked before the nonce: a forged record cannot burn it.
-    /// CTR-CHAT-04 (spec §4.3): the signature is checked before the nonce, so a used `(creator, nonce)` under a forged
+    /// CTR-CHAT-0004 (spec §4.3): the signature is checked before the nonce, so a used `(creator, nonce)` under a forged
     /// signature is the signature's refusal (`UAUnauthorized`), never `PqChatNonceUsed` (T91: the order is observable only
     /// there; the revert undoes a nonce either way).
     function test_createSession_signatureBeforeNonce() public {

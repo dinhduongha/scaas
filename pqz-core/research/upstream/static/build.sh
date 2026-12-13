@@ -1,22 +1,24 @@
 #!/bin/sh
 # Static benchmark bundle: upstream LaZer 3330e48 vs the pqz-core fork on R_REG / R_TX (README.md).
 #
-#   pqz-core/research/upstream/static/build.sh <work dir> <LaZer clone at 3330e48>
+#   pqz-core/research/upstream/static/build.sh <work dir> [<LaZer clone at 3330e48>, default vendor/lazer-3330e48]
 #     -> <work dir>/pqz-bench-<sha>/  {bench_up_v3, bench_up_v4, bench_fork, bench_fork_v3, run.sh, README.md,
 #                                       build-info.txt}
 #        <work dir>/pqz-bench-<sha>.tar.gz
 #
-# Upstream: built offline (--network none) in p6d-lazer-build:ubuntu24.04 (../Dockerfile), gcc 13, static
+# Upstream: built offline (--network none) in p6d-lazer-build:ubuntu26.04 (../Dockerfile), its gcc, static
 # GMP / MPFR / libstdc++ / glibc, the cross-check shim (../shim: the fork's statement builder + bench).
 # Fork: host clang (the fork's build.sh compiler), static glibc. Run it under scripts/capped.
 set -eu
 W=$(mkdir -p "$1" && cd "$1" && pwd)
-LZ=$(cd "$2" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
+# default: the vendor/ package (ARCH-POS-0024: scripts/vendor.sh install kat)
+[ -n "${2:-}" ] || sh "$HERE/../../../../scripts/vendor.sh" check kat >/dev/null || exit 1
+LZ=$(cd "${2:-$HERE/../../../../vendor/lazer-3330e48}" && pwd)
 XC=$(cd "$HERE/.." && pwd)
 PQZ=$(cd "$XC/../../pqzl" && pwd) # the PQZL core (src/ params/ build.sh), copied as /w/src/pqz-core
 PIN=3330e487228f633eceb322807b13a596b516770f
-IMG=p6d-lazer-build:ubuntu24.04
+IMG=p6d-lazer-build:ubuntu26.04
 SHA=$(git -C "$PQZ" rev-parse --short HEAD)
 OUT=$W/pqz-bench-$SHA
 [ "$(git -C "$LZ" rev-parse HEAD)" = "$PIN" ] || {

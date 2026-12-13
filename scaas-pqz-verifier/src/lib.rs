@@ -4,11 +4,12 @@
 //! A separately operated trust role: a token in `OFFCHAIN` mode names this verifier's UA, and the verifier signs a
 //! `PqzVerdict` (spec §5) for a proof only when pqz-ffi, byte for byte the precompile, answers `…01` on the statement the
 //! token's own view rebuilds from state, and every key that statement names passes spec §6 (3g KV-12). It verifies
-//! public bytes only and decrypts nothing (ARCH-POS-13). A refusal is a named error, never a signature.
+//! public bytes only and decrypts nothing (ARCH-POS-0013). A refusal is a named error, never a signature.
 
 pub mod abi;
 pub mod chain;
 pub mod http;
+mod key;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::SocketAddr;
@@ -18,8 +19,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use alloy::primitives::hex;
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
-use alloy::signers::local::PrivateKeySigner;
-use alloy::signers::SignerSync;
 use alloy::sol_types::{Eip712Domain, SolCall, SolStruct, SolValue};
 use pqz_ffi::stmt::{self, Form};
 use serde::{Deserialize, Serialize};
@@ -30,12 +29,13 @@ use abi::{
 };
 use chain::{Block, Chain, ChainError};
 
+pub use key::{password_from_env, VerdictKey};
 pub use pqz_ffi::{Word, INVALID, VALID};
 
 /// pqz-ffi's verdict on a precompile input `u8(op) ‖ be32(len) ‖ statement ‖ proof`; in production [`offchain`].
 pub type Pqz = Arc<dyn Fn(&[u8]) -> Result<Word, pqz_ffi::Error> + Send + Sync>;
 
-/// The production [`Pqz`] (three-key spec K3-4): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
+/// The production [`Pqz`] (three-key spec K3-0004): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
 /// `PQZL_SPLIT_ID` (an opening token's split transfer, which the precompile never serves), with the precompile's answers:
 /// `…01` / `…00`, a revert over `MAX_INPUT`, a fault of this node as `NodeFault`. Op 6 (self-test) is `…00` here.
 pub fn offchain(input: &[u8]) -> Result<Word, pqz_ffi::Error> {
@@ -61,6 +61,11 @@ const PQZ_MLWE: u16 = 0x0142;
 const OFFCHAIN: u8 = 1;
 const HEADER: usize = stmt::HEADER_BYTES;
 const PK: usize = stmt::PK_BYTES;
+/// `UARegistry.MAX_GENERATION` (CTR-UA-0070): a registry line holds up to 16 generations.
+pub const MAX_GENERATION: u8 = 16;
+/// One sealed opening in an op blob, `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)` (`PqzCore.OPEN`; pqz-ffi's
+/// `opening::OPENING`, which is built with its `prove` feature only).
+const OPENING: usize = 1568 + 32 + 48;
 /// The verified-key cache's bound; full, it starts over (the ownership record is kept).
 const CACHE_MAX: usize = 1 << 16;
 /// The ownership record's bound (`pqzKeyHash` → `(ua, version)`, about 100 B an entry); full, a new key is refused.
@@ -87,7 +92,7 @@ pub fn statement_lengths() -> Vec<usize> {
         Form::Transfer0.stmt_len(),
         Form::Burn.stmt_len(),
         Form::DiscloseSender.stmt_len(),
-        // the three-key model (K3-4): an opening token's split transfer, `u_f` appended (`PQZL_SPLIT_ID`)
+        // the three-key model (K3-0004): an opening token's split transfer, `u_f` appended (`PQZL_SPLIT_ID`)
         Form::TransferSplit.stmt_len(),
         Form::TransferSplit0.stmt_len(),
     ];
@@ -111,16 +116,17 @@ pub fn body_limit() -> usize {
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub bind: SocketAddr,
-    /// the chain's JSON-RPC endpoints, one or more, asked in order (ARCH-POS-15: failover; one request's reads from one
+    /// the chain's JSON-RPC endpoints, one or more, asked in order (ARCH-POS-0015: failover; one request's reads from one
     /// node at one block)
     pub rpc_urls: Vec<String>,
     /// the chain served; every RPC endpoint must answer it at start, every request must name it
     pub chain_id: u64,
-    /// the chain's `chainUid` (the salt of the token's and the registry's EIP-712 domains)
+    /// the chain's `chainUid`: the word derived from its block 0 hash and `chain_id` (NET-ALL-0022), the salt of the token's and
+    /// the registry's EIP-712 domains
     pub chain_uid: B256,
     /// the UA registry every served token names in its code
     pub registry: Address,
-    /// that registry's generation (1 or 2): its domain's version
+    /// that registry's generation (1 to 16, CTR-UA-0070): its domain's version
     pub registry_generation: u8,
     pub keystore: PathBuf,
     /// the name of the environment variable that holds the keystore's password
@@ -131,14 +137,14 @@ pub struct Config {
     pub rate_per_minute: u32,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
-    /// CLI-RPC-12: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
+    /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
     /// trusts) or `strict_majority` (two endpoints or more: every chain read of a request agreed by ⌊n/2⌋ + 1 of them at one
     /// block, by hash, before the proof is checked)
     #[serde(default)]
     pub rpc_policy: RpcPolicy,
 }
 
-/// The chain reads' policy (CLI-RPC-12).
+/// The chain reads' policy (CLI-RPC-0012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RpcPolicy {
@@ -161,8 +167,8 @@ impl Config {
             "chain_id, chain_uid, registry: required, non-zero"
         );
         anyhow::ensure!(
-            matches!(c.registry_generation, 1 | 2),
-            "registry_generation: 1 or 2"
+            (1..=MAX_GENERATION).contains(&c.registry_generation),
+            "registry_generation: 1 to {MAX_GENERATION} (CTR-UA-70)"
         );
         for (a, set) in &c.releases {
             anyhow::ensure!(
@@ -185,6 +191,56 @@ impl Config {
 /// `registry_generation` and `chain_uid` (Fable R-4). A wrong value would fail closed anyway (every verdict refused on
 /// chain); this says so at start. The digest signed never reads them from the chain.
 pub async fn check_pins(chain: &dyn Chain, cfg: &Config) -> anyhow::Result<()> {
+    check_pins_with(chain, cfg, &selftest_hash()).await
+}
+
+/// The compiled set's `selftest.json` (the vectors pqz-ffi's build reads its `R_REG` proofs beside): its `hash` is the
+/// `OP_SELFTEST` output an honest build of this set gives (the Nethermind plugin's `ExpectedHash`).
+#[cfg(feature = "set-n2048-kmax1024")]
+const SELFTEST_JSON: &str = include_str!("../../smartcontracts/vectors/pqz/selftest.json");
+#[cfg(feature = "set-n2304-kmax4096")]
+const SELFTEST_JSON: &str =
+    include_str!("../../smartcontracts/vectors/pqz/n2304-kmax4096/selftest.json");
+#[cfg(feature = "set-n2560-kmax16384")]
+const SELFTEST_JSON: &str =
+    include_str!("../../smartcontracts/vectors/pqz/n2560-kmax16384/selftest.json");
+#[cfg(feature = "set-n2816-kmax65536")]
+const SELFTEST_JSON: &str =
+    include_str!("../../smartcontracts/vectors/pqz/n2816-kmax65536/selftest.json");
+
+/// The `OP_SELFTEST` hash this build must give at start: the compiled set's `selftest.json` `hash` (hex, no `0x`).
+pub fn selftest_hash() -> String {
+    serde_json::from_str::<serde_json::Value>(SELFTEST_JSON)
+        .ok()
+        .and_then(|v| v["hash"].as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// [`check_pins`] against the self-test hash `selftest`. Fable F-4 (F-CPZ-2's class): first `OP_SELFTEST`, which builds
+/// every relation's specialised-verifier tables (`sv_setup_all`), runs the KAT and the `R_REG` proofs; a fault or another
+/// hash refuses to start, never a service that answers every proof of a broken relation "invalid".
+pub async fn check_pins_with(
+    chain: &dyn Chain,
+    cfg: &Config,
+    selftest: &str,
+) -> anyhow::Result<()> {
+    let got = pqz_ffi::selftest::selftest().map_err(|_| {
+        anyhow::anyhow!("PQZ self-test: a node fault (a relation's setup, the KAT or an R_REG check failed); not started")
+    })?;
+    anyhow::ensure!(
+        hex::encode(got) == selftest,
+        "PQZ self-test: {} at set {}, the set's selftest.json is {selftest}; not started",
+        hex::encode(got),
+        stmt::SET
+    );
+    // the pool circuit cache (owner 2026-12-07): the pool verifier's cached circuits, made here at the start (preload: built; file: loaded)
+    // before any request; not made = not started, never a service that refuses every pool proof as a fault
+    pqz_ffi::pool::init().map_err(|_| {
+        anyhow::anyhow!(
+            "PQZ pool cached circuits: a node fault (not built or not loaded at set {}); not started",
+            stmt::SET
+        )
+    })?;
     async fn read<C: SolCall>(
         chain: &dyn Chain,
         node: usize,
@@ -287,9 +343,9 @@ pub struct DisclosureArgs {
     pub key_version: u64,
 }
 
-/// One request's reads: one node at one block (ARCH-POS-15), from `chain` (the RPC, or under `strict_majority` a recorder of
+/// One request's reads: one node at one block (ARCH-POS-0015), from `chain` (the RPC, or under `strict_majority` a recorder of
 /// one node's reads, then the agreed reads replayed); `reads_only`: the first pass of an agreed request, which runs no proof
-/// and signs nothing (every read happens before the proof is checked, CLI-RPC-12).
+/// and signs nothing (every read happens before the proof is checked, CLI-RPC-0012).
 #[derive(Clone, Copy)]
 struct At<'a> {
     node: usize,
@@ -316,7 +372,7 @@ struct Read {
     result: Result<Bytes, Bytes>,
 }
 
-/// Every read of one request from one node, in order; compared whole (CLI-RPC-05).
+/// Every read of one request from one node, in order; compared whole (CLI-RPC-0005).
 #[derive(Clone, Debug)]
 struct Reads {
     registry: Address,
@@ -433,8 +489,8 @@ impl Replay {
     }
 }
 
-/// The verifier's nodes as the crate's pool reads them: identity checked at start (`Rpc::connect_pinned`: `eth_chainId` and block
-/// 0 against the pinned `chain_uid`, T13 S11).
+/// The verifier's nodes as the crate's pool reads them: identity checked at start (`Rpc::connect_pinned`: `eth_chainId`, and the
+/// word block 0 derives against the pinned `chain_uid`, NET-ALL-0022, T13 S11).
 struct Nodes<'a>(&'a dyn Chain);
 
 fn node_failure(i: usize, e: ChainError) -> scaas_rpc::EndpointFailure {
@@ -662,7 +718,7 @@ impl Plan {
     }
 }
 
-/// The key class of an `OFFCHAIN` token (CTR-PQZ-37): its keys are scoped records, scope the token with `pqzOwnKey` (class 3),
+/// The key class of an `OFFCHAIN` token (CTR-PQZ-0037): its keys are scoped records, scope the token with `pqzOwnKey` (class 3),
 /// else 0 (class 2).
 #[derive(Clone, Copy)]
 struct Scope {
@@ -732,7 +788,7 @@ impl Keys {
 pub struct Service {
     chain: Arc<dyn Chain>,
     pqz: Pqz,
-    signer: PrivateKeySigner,
+    signer: VerdictKey,
     ua: B256,
     chain_id: u64,
     chain_uid: B256,
@@ -742,7 +798,7 @@ pub struct Service {
     valid_secs: u64,
     work: Semaphore,
     keys: Mutex<Keys>,
-    /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-12)
+    /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-0012)
     strict: Option<scaas_rpc::pool::Pool>,
 }
 
@@ -755,12 +811,20 @@ fn chain_refusal(what: &str, e: ChainError) -> Refusal {
 
 /// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
-fn leg_owner(blob: &[u8], leg: U256) -> Option<B256> {
+/// On a token with the sealed opening (`opening`, CTR-PQZ-0040) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
+/// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
+fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
     let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
     let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
     // the tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)` (`_tailLen`), then `P(v_f)`
-    let tail = 33 + 8 * usize::from(*blob.last()?);
-    let r = &blob[..blob.len().checked_sub(tail + vp)?];
+    let n = usize::from(*blob.last()?);
+    let tail = 33 + 8 * n;
+    let open = if opening {
+        n * OPENING + if n != 0 { pkp } else { 0 }
+    } else {
+        0
+    };
+    let r = &blob[..blob.len().checked_sub(tail + vp + open)?];
 
     if r.len() < 16 + pkp {
         return None;
@@ -778,7 +842,7 @@ fn leg_owner(blob: &[u8], leg: U256) -> Option<B256> {
 }
 
 impl Service {
-    pub fn new(chain: Arc<dyn Chain>, pqz: Pqz, signer: PrivateKeySigner, cfg: &Config) -> Self {
+    pub fn new(chain: Arc<dyn Chain>, pqz: Pqz, signer: VerdictKey, cfg: &Config) -> Self {
         Self {
             chain: chain.clone(),
             pqz,
@@ -853,7 +917,8 @@ impl Service {
             Ok(Ok(w)) => Ok(w),
             // over MAX_INPUT: the precompile reverts, no …01
             Ok(Err(pqz_ffi::Error::Revert)) => Ok(INVALID),
-            Ok(Err(pqz_ffi::Error::NodeFault)) | Err(_) => {
+            // Capacity: a result longer than a word (op 13, PQP-0054), never an answer of the off-chain entry
+            Ok(Err(pqz_ffi::Error::NodeFault | pqz_ffi::Error::Capacity)) | Err(_) => {
                 Err(refuse("VERIFIER_FAULT", "pqz-ffi gave no result"))
             }
         }
@@ -962,7 +1027,7 @@ impl Service {
         }
     }
 
-    /// CLI-RPC-12 under `strict_majority`: every node runs the request's reads (a reads-only pass, pinned by hash to the block of
+    /// CLI-RPC-0012 under `strict_majority`: every node runs the request's reads (a reads-only pass, pinned by hash to the block of
     /// `Depth(1)`, no proof, nothing signed); ⌊n/2⌋ + 1 equal complete sets of reads stand (`scaas_rpc::pool::Pool::agree`);
     /// then the request runs today's checks in today's order on the agreed values, no node asked again. No majority is
     /// `RPC_NO_MAJORITY`, nothing signed.
@@ -1035,9 +1100,9 @@ impl Service {
         }
     }
 
-    /// ARCH-POS-15: node by node in the configured order, each at its latest block, every read of one request from that one
+    /// ARCH-POS-0015: node by node in the configured order, each at its latest block, every read of one request from that one
     /// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer).
-    // ponytail: failover only; ARCH-POS-15's strict-majority agreement option is not built (no decryption here)
+    // ponytail: failover only; ARCH-POS-0015's strict-majority agreement option is not built (no decryption here)
     async fn on_nodes<'s, T, F, Fut>(&'s self, f: F) -> Result<T, Refusal>
     where
         F: Fn(At<'s>) -> Fut,
@@ -1081,14 +1146,9 @@ impl Service {
                 format!("the token's epoch is {}", cfg.pqzVerifierEpoch),
             ));
         }
-        // the token's id (K3-4: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
-        let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
-        let want = if cfg.pqzOpening {
-            stmt::PQZL_SPLIT_ID
-        } else {
-            stmt::PQZL_ID
-        };
-        if psid != B256::from(want) || st[32..64] != want {
+        // the token's id (K3-0004: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
+        let (psid, want) = self.proof_system(at, &t, &cfg).await?;
+        if st[32..64] != want {
             return Err(refuse(
                 "PROOF_SYSTEM",
                 "the token's proofSystemId and the statement's are not its class's PQZL id",
@@ -1106,7 +1166,7 @@ impl Service {
             })?;
         let rebuilt = Bytes::abi_decode(&out)
             .map_err(|e| refuse("CHAIN_READ_FAILED", format!("statement view: {e}")))?;
-        // round 3t (CTR-PQZ-36, Fable P3-4: one source): the fee word the proof was built over (word 256) against the view's,
+        // round 3t (CTR-PQZ-0036, Fable P3-4: one source): the fee word the proof was built over (word 256) against the view's,
         // by name before the byte compare; the fee is the token's, not this service's policy
         if rebuilt.get(256..288) != st.get(256..288) {
             let w = |b: &[u8]| {
@@ -1138,7 +1198,10 @@ impl Service {
         {
             return Err(refuse("VERDICT_ZERO", "pqz-ffi does not accept the proof"));
         }
-        for (ua, version, off) in self.named_keys(at, plan, st, &t, scope).await? {
+        for (ua, version, off) in self
+            .named_keys(at, plan, st, &t, scope, cfg.pqzOpening)
+            .await?
+        {
             self.check_key(at, ua, scope, version, &st[off..off + PK])
                 .await?;
         }
@@ -1183,7 +1246,8 @@ impl Service {
                 ),
             ));
         }
-        let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
+        // cx B-4: the token's id checked as a verdict checks it: a release of another set (or the other class) is refused
+        let (psid, _) = self.proof_system(at, &t, &cfg).await?;
         self.sign_at(
             at,
             &t,
@@ -1195,7 +1259,30 @@ impl Service {
         .await
     }
 
-    /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-43), else its
+    /// The token's `proofSystemId`, required to be its class's PQZL id of this build's set (K3-0004: `PQZL_SPLIT_ID` with the
+    /// opening, `PQZL_ID` without), and that id; else `PROOF_SYSTEM`. The verdict and both probes (cx B-4).
+    async fn proof_system(
+        &self,
+        at: At<'_>,
+        t: &Token,
+        cfg: &abi::PqzVerifyConfig,
+    ) -> Result<(B256, Word), Refusal> {
+        let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
+        let want = if cfg.pqzOpening {
+            stmt::PQZL_SPLIT_ID
+        } else {
+            stmt::PQZL_ID
+        };
+        if psid != B256::from(want) {
+            return Err(refuse(
+                "PROOF_SYSTEM",
+                "the token's proofSystemId and the statement's are not its class's PQZL id",
+            ));
+        }
+        Ok((psid, want))
+    }
+
+    /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-0043), else its
     /// registry key.
     async fn current(&self, at: At<'_>, ua: B256, scope: Option<Scope>) -> Result<u64, Refusal> {
         Ok(match scope {
@@ -1218,7 +1305,8 @@ impl Service {
 
     /// The keys the statement names, `(ua, version, offset)`: the sender at the args' `keyVersion`, the receiver or every
     /// leg and the auditor at their current version (`PqzCore._receiver`, `_legs`); a disclosure's key owner at its
-    /// `keyVersion` (`PqzCore.disclosureBuffer`).
+    /// `keyVersion` (`PqzCore.disclosureBuffer`): the leg's owner, read from the entry's blob as the token's key class cuts it
+    /// (`opening`), or for kind 2 the auditor of the entry's epoch (`auditorUAOf`, CTR-PQZ-0043), as `_legOf` names it.
     async fn named_keys(
         &self,
         at: At<'_>,
@@ -1226,6 +1314,7 @@ impl Service {
         st: &[u8],
         t: &Token,
         scope: Option<Scope>,
+        opening: bool,
     ) -> Result<Vec<(B256, u64, usize)>, Refusal> {
         let mut k = match plan {
             Plan::Burn(b, ..) | Plan::Unwrap(b, _) => {
@@ -1233,7 +1322,14 @@ impl Service {
             }
             Plan::Disclose(d) => {
                 let owner = if d.kind == 2 {
-                    self.read(at, t.at, IPqzToken::auditorUACall {}).await?
+                    self.read(
+                        at,
+                        t.at,
+                        IPqzToken::auditorUAOfCall {
+                            entryRef: d.entry_ref,
+                        },
+                    )
+                    .await?
                 } else {
                     let blob = self
                         .read(
@@ -1244,7 +1340,7 @@ impl Service {
                             },
                         )
                         .await?;
-                    leg_owner(&blob, d.leg)
+                    leg_owner(&blob, d.leg, opening)
                         .ok_or_else(|| refuse("UNKNOWN_ENTRY", "no such leg in the entry"))?
                 };
                 return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);
@@ -1355,7 +1451,7 @@ impl Service {
             return Err(refuse("POP_HASH", format!("{ua} version {version}")));
         }
         let message = match scope {
-            // K3-3: what `storePqzScopedPop` checks, `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(…))`
+            // K3-0003: what `storePqzScopedPop` checks, `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(…))`
             Some(s) => {
                 let d = IUARegistry::pqzScopedKeyDigestCall {
                     ua,
@@ -1561,17 +1657,14 @@ impl Service {
             self.ua,
             verdict_digest(&v, self.chain_uid),
         );
-        let sig = self
-            .signer
-            .sign_hash_sync(&auth)
-            .map_err(|e| refuse("SIGNER_FAULT", e.to_string()))?;
+        let sig = self.signer.sign_hash(&auth);
         tracing::info!(token = %t.at, statement_hash = %statement_hash, proof_hash = %proof_hash, epoch,
             valid_until = v.validUntil, "pqz verdict signed");
         Ok(Signed {
             pqz_verdict: v,
             pqz_verdict_sig: WireSig {
                 key_data: Bytes::new(),
-                signature: sig.as_bytes().to_vec().into(),
+                signature: sig.to_vec().into(),
                 members: vec![],
             },
         })
@@ -1581,6 +1674,30 @@ impl Service {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// CPZ-7: a build serves the set of its own `set-<set>` feature: a release of that set is accepted, of another
+    /// refused by name.
+    #[test]
+    fn config_serves_the_builds_set() {
+        let cfg = |set: &str| {
+            format!(
+                "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
+                 chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
+                 registry_generation = 1\nkeystore = \"k.json\"\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
+                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\n\
+                 [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
+                "24".repeat(32)
+            )
+        };
+        assert!(Config::parse(&cfg(stmt::SET)).is_ok(), "{}", stmt::SET);
+        let other = if stmt::SET == "n2304-kmax4096" {
+            "n2560-kmax16384"
+        } else {
+            "n2304-kmax4096"
+        };
+        let e = Config::parse(&cfg(other)).unwrap_err().to_string();
+        assert!(e.contains("this build verifies"), "{e}");
+    }
 
     /// Fable C-5: the ownership record is bounded; full, a new key is refused by name and a recorded one still passes.
     #[test]

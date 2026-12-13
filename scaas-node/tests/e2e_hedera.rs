@@ -90,7 +90,7 @@ async fn start_anvil() -> (Anvil, String) {
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
-            .connect_http(rpc.parse().unwrap())
+            .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
             .get_chain_id()
             .await
             .is_ok()
@@ -121,7 +121,7 @@ fn deploy(rpc: &str) -> Value {
         .env("FOUNDRY_PROFILE", "scaas-testnet")
         // owner X1: the registry's txGasCap, the deploy book's value; a local anvil applies EIP-7825's 2^24
         .env("TX_GAS_CAP", "16777216")
-        .env("DEPLOY_NAME", format!("local-{CHAIN_ID}-testnet")) // NET-EVM-13: the anvil is not in chain-uids.json
+        .env("DEPLOY_NAME", format!("local-{CHAIN_ID}-testnet")) // NET-EVM-0013: the anvil is not in chain-uids.json
         .status()
         .expect("forge in PATH");
     assert!(status.success(), "forge script failed");
@@ -268,7 +268,7 @@ fn cfg(rpc: &str) -> ChainCfg {
 }
 
 async fn balance(rpc: &str, token: Address, who: Address) -> U256 {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let data = IToken::balanceOfCall { who }.abi_encode();
     let out = p
         .call(TransactionRequest::default().to(token).input(data.into()))
@@ -331,7 +331,7 @@ fn native_pay(
 
 /// R18 on the chain: a merged entry's receipt carries the UA events and neither address event.
 async fn merged_events_only(rpc: &str, tx: &str) {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let rc = p
         .get_transaction_receipt(tx.parse().unwrap())
         .await
@@ -398,7 +398,7 @@ async fn hedera_ed25519_eoa_relayed() {
     let deployer: PrivateKeySigner = DEPLOYER.parse().unwrap();
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(deployer))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let _: Value = p
         .raw_request(
             "anvil_setCode".into(),
@@ -481,7 +481,7 @@ async fn hedera_ed25519_eoa_relayed() {
         ..Default::default()
     }));
     let external_pull = external_pull_at(start_fake(state.clone()).await);
-    // as `lane_runner` starts a lane: the chain_uid check (NODE-GW-07), then recovery, which loads the registered tokens
+    // as `lane_runner` starts a lane: the chain_uid check (NODE-GW-0007), then recovery, which loads the registered tokens
     adapter.start_check().await.unwrap();
     recover_lane(adapter, &external_pull, 0, "e2e#0")
         .await

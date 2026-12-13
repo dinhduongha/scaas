@@ -5,8 +5,8 @@ import {IPqGroupTree} from "./IPqGroupTree.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title A group's ratchet tree, for any contract that keeps one (owner 2026-11-23, CTR-CHAT-26: the two layers; and "or other
-///        systems that use a tree"): RFC 9420's array layout and tree hash over registry KEM keys, the key admission check of
+/// @title A group's ratchet tree, for any contract that keeps one (owner 2026-11-23, CTR-CHAT-0026: the two layers; also for other
+///        systems that use a tree): RFC 9420's array layout and tree hash over registry KEM keys, the key admission check of
 ///        scheme 1, the live tree and the no-return sets (R16) of each group, in an ERC-7201 namespace of the inheritor.
 /// @notice App-agnostic: no record type, no domain, no error of its own. The inheritor fixes, by the hooks below, the namespace
 ///         slot (`_treeSlot`: ERC-7201 of its own namespace id followed by `.tree`, so two apps whose ids differ never share
@@ -32,12 +32,17 @@ abstract contract PqGroupTree {
     uint8 internal constant T_REMOVED_KEPT = 11; // (head, ua): a gone UA keeps a leaf, is an admin or the author
     uint8 internal constant T_NOT_MEMBER = 12; // (ua): no live leaf, or gone
     uint8 internal constant T_NOT_ADMIN = 13; // (ua): not a live admin of the head
+    uint8 internal constant T_PATH_REQUIRED = 14; // (): a path-less commit with a Remove or another admin list (R19), or in a
+    // group opened without path-less Adds (ARCH-POS-0033)
+    uint8 internal constant T_PATH_BOUND = 15; // (sincePath, bound): a path-less commit over the group's bound (R18)
 
     uint256 internal constant KEM_PK = 1601; // 0x01 ‖ ek (1,568) ‖ pk_X (32)
-    /// @dev The base's own bound on leaf positions, whatever `_treeBounds()` says (review A-6; owner R8 2026-11-25: 256 ->
-    ///      512): a direct path is at most 9 parents (`_walkPath`'s array of 9, mutant M74: one more slot was spare) and a
-    ///      path key's offset in its blob fits 16 bits (`keyAt`: 9 x 1,601 B).
-    uint256 internal constant TREE_LEAVES_LIMIT = 512;
+    /// @dev The base's own bound on a group's size, whatever the inheritor opens (review A-6; owner R8 2026-11-25: 256 ->
+    ///      512; ARCH-POS-0033, owner 2026-11-30: 1,024, the size per group): a direct path is at most 10 parents
+    ///      (`_walkPath`'s array of `TREE_DEPTH_LIMIT`) and a path key's offset in its blob fits 16 bits (`keyAt`: 10 x
+    ///      1,601 B).
+    uint256 internal constant TREE_LEAVES_LIMIT = 1024;
+    uint256 internal constant TREE_DEPTH_LIMIT = 10;
     uint256 internal constant P25519 = 2 ** 255 - 19;
 
     /// @dev A leaf, two slots: `ua`; `keyId`, `joinEpoch`, `wrapIndex` (the wrap that brought it), `live`.
@@ -81,6 +86,10 @@ abstract contract PqGroupTree {
         uint32 used;
         uint32 leaves;
         uint32 owed;
+        uint32 sincePath; // leaves added by path-less commits since the last path commit (the path-less delta §5.3, C44)
+        uint32 pathBound; // the group's bound on them, 0 = none, fixed at `_treeOpen` (R18)
+        bool pathlessAdds; // path-less commits allowed, fixed at `_treeOpen` (ARCH-POS-0033: PqChat's `groupMode` 2)
+        uint32 size; // the most leaf positions, fixed at `_treeOpen` (ARCH-POS-0033: 512 or 1,024 in PqChat)
         mapping(uint256 => Leaf) leafAt; // by leaf index
         mapping(uint256 => Node) nodeAt; // by node index (odd: parents)
         mapping(bytes32 => Keys) keysOf; // by UA
@@ -91,19 +100,30 @@ abstract contract PqGroupTree {
         bytes32[] admins; // the live admin list
     }
 
-    /// @dev A staged commit's landed pieces (CTR-CHAT-27 §7): the hash of the targets the walk expects (4 B each, packed),
-    ///      the list's blob, the node keys' blob, each ciphertext's slot (`pointer | offset << 160`); 0 = not landed.
+    /// @dev A staged commit's landed pieces (CTR-CHAT-0027 §7): the hash of the targets the walk expects (4 B each, packed),
+    ///      the node keys' blob, the list's pages landed (in order, ARCH-POS-0033), each ciphertext's slot (`pointer | offset
+    ///      << 160`), each page's blob (its targets then its hashes); 0 = not landed.
     struct Staged {
         bytes32 targetsHash;
-        address list;
         address keys;
+        uint32 pages;
         mapping(uint256 => uint256) ctAt;
+        mapping(uint256 => address) pageAt;
     }
 
     /// @custom:storage-location erc7201:<the inheritor's namespace id>.tree
     struct TreeStore {
         mapping(bytes32 => Tree) trees; // by group id
         mapping(bytes32 => Staged) staged; // by epoch id (appended: no pinned slot moves)
+    }
+
+    /// @dev A group's options, fixed when it opens (`_treeOpen`): its size (the most leaf positions, at most
+    ///      `TREE_LEAVES_LIMIT`; the bounds of `_treeBounds` follow it), the bound on path-less leaves between two path
+    ///      commits (0 = none, R18) and whether path-less commits are allowed at all (ARCH-POS-0033).
+    struct TreeOpts {
+        uint32 size;
+        uint32 pathBound;
+        bool pathlessAdds;
     }
 
     /// @dev A commit's change, as the walk reads it from the inheritor's record.
@@ -119,6 +139,7 @@ abstract contract PqGroupTree {
         bytes32[] nodeKeyHashes;
         uint32 ctCount;
         bytes32 treeHash;
+        bool pathless; // a commit of Adds only with no path (the path-less delta §3.2, C42)
     }
 
     /// @dev The tree of a commit, in memory (nothing written): per node `st` (0 as stored, 1 blank, 2 set), its `th` when
@@ -146,13 +167,13 @@ abstract contract PqGroupTree {
     /// @dev The typehashes of `th(leaf)` (fields `uint32 leaf, bytes32 ua, uint64 keyId, bytes32 kemHash`) and `th(parent)`
     ///      (`bytes32 keyHash, bytes32 left, bytes32 right`): the inheritor's type strings are the tree hash's label.
     function _treeTypehashes() internal pure virtual returns (bytes32 leaf, bytes32 parent);
-    /// @dev The most leaf positions and admins a group may have, changes per commit (also leaves owed at a head, C21) and
-    ///      live leaves per UA. Leaf positions stop at `TREE_LEAVES_LIMIT` (512) whatever this returns.
-    function _treeBounds()
+    /// @dev For a group of `size` leaf positions (its `TreeOpts.size`): the most admins it may have, changes per commit (also
+    ///      leaves owed at a head, C21) and live leaves per UA (ARCH-POS-0033: the bounds per size).
+    function _treeBounds(uint256 size)
         internal
         pure
         virtual
-        returns (uint256 leavesMax, uint256 adminsMax, uint256 changesMax, uint256 keysMax);
+        returns (uint256 adminsMax, uint256 changesMax, uint256 keysMax);
     /// @dev A commit's completion gave `ua` its first leaf in group `gid` (the inheritor's index, e.g. `sessionsOf`).
     function _treeListedNew(bytes32 gid, bytes32 ua) internal virtual;
     /// @dev Reverts with the inheritor's named error for `code` (`T_*`); never returns.
@@ -194,16 +215,19 @@ abstract contract PqGroupTree {
     // ------------------------------------------------------------------ the group
 
     /// @dev A new group's tree, cold: `used` leaf positions (`leaves` the smallest power of two not below it), every node
-    ///      blank, the admin list. Leaves come by `_treeSetLeaf`.
-    function _treeOpen(bytes32 gid, bytes32 treeId, uint256 used, bytes32[] calldata admins) internal {
-        (uint256 leavesMax, uint256 adminsMax,,) = _treeBounds();
-        if (used == 0 || used > leavesMax || used > TREE_LEAVES_LIMIT || admins.length > adminsMax) {
+    ///      blank, the admin list, the options `o` (the inheritor checks the bound's range). Leaves come by `_treeSetLeaf`.
+    function _treeOpen(bytes32 gid, bytes32 treeId, uint256 used, bytes32[] calldata admins, TreeOpts memory o)
+        internal
+    {
+        (uint256 adminsMax,,) = _treeBounds(o.size);
+        if (used == 0 || used > o.size || o.size > TREE_LEAVES_LIMIT || admins.length > adminsMax) {
             _treeFail(T_SHAPE, 0, 0);
         }
         uint256 leaves = 1;
         while (leaves < used) leaves <<= 1;
         Tree storage t = _tree(gid);
         (t.treeId, t.used, t.leaves) = (treeId, uint32(used), uint32(leaves));
+        (t.pathBound, t.pathlessAdds, t.size) = (o.pathBound, o.pathlessAdds, o.size);
         t.admins = admins;
     }
 
@@ -253,7 +277,7 @@ abstract contract PqGroupTree {
         Tree storage t = _tree(gid);
         if (t.gone[ua].kind != 0) return;
         t.gone[ua] = Gone(kind, epoch);
-        (,, uint256 changesMax,) = _treeBounds();
+        (, uint256 changesMax,) = _treeBounds(t.size);
         uint256 owed = t.owed + t.keysOf[ua].live;
         if (owed > changesMax) _treeFail(T_BACKLOG, owed, 0);
         t.owed = uint32(owed);
@@ -317,25 +341,44 @@ abstract contract PqGroupTree {
                 uint256(d.author)
             );
         }
+        if (d.pathless) _pathlessCheck(t, d);
         w = _walkInit(t, d);
         _walkRemoves(reg, t, d, w);
         _walkAdds(reg, t, d, w);
         _walkJudge(reg, t, d, w);
-        _walkPath(t, d, w);
+        // a path-less commit sets no node and walks no path: each Add has blanked its own direct path up to the root (C6)
+        if (!d.pathless) _walkPath(t, d, w);
         _walkHash(reg, t, w);
         if (w.leaves != d.leaves) _treeFail(T_SHAPE, 0, 0);
         if (w.root != d.treeHash) _treeFail(T_HASH, uint256(w.root), 0);
     }
 
+    /// @dev The path-less delta §5.1 items 2-4 (C42, R19, R18): a group that allows path-less commits (`T_PATH_REQUIRED`,
+    ///      ARCH-POS-0033); at least one Add, no node key and no ciphertext (`T_SHAPE`); no Remove and the head's admin list
+    ///      element for element (`T_PATH_REQUIRED`); the bound, refused whole (`T_PATH_BOUND`). Anything owed and a `gone`
+    ///      admin kept fail `_walkJudge` as for any commit.
+    function _pathlessCheck(Tree storage t, Delta memory d) private view {
+        if (!t.pathlessAdds) _treeFail(T_PATH_REQUIRED, 0, 0);
+        if (d.adds.length == 0 || d.nodeKeyHashes.length != 0 || d.ctCount != 0) _treeFail(T_SHAPE, 0, 0);
+        bytes32[] storage h = t.admins;
+        bool same = d.removes.length == 0 && d.admins.length == h.length;
+        for (uint256 i; same && i < h.length; ++i) {
+            same = d.admins[i] == h[i];
+        }
+        if (!same) _treeFail(T_PATH_REQUIRED, 0, 0);
+        uint256 bound = t.pathBound;
+        if (bound != 0 && uint256(t.sincePath) + d.adds.length > bound) _treeFail(T_PATH_BOUND, t.sincePath, bound);
+    }
+
     /// @dev The size after the Adds (each at a leaf below `used`, or at `used`, in order) and the memory tree.
     function _walkInit(Tree storage t, Delta memory d) private view returns (Walk memory w) {
-        (uint256 leavesMax,, uint256 changesMax,) = _treeBounds();
+        (, uint256 changesMax,) = _treeBounds(t.size);
         uint256 nr = d.removes.length;
         if (nr + d.adds.length > changesMax) _treeFail(T_SHAPE, 0, 0);
         uint256 used = t.used;
         for (uint256 i; i < d.adds.length; ++i) {
             uint256 l = d.adds[i].leaf;
-            if (l > used || l >= leavesMax || l >= TREE_LEAVES_LIMIT) _treeFail(T_LEAF, l, 0);
+            if (l > used || l >= t.size) _treeFail(T_LEAF, l, 0);
             if (l == used) ++used;
         }
         uint256 leaves = t.leaves;
@@ -395,7 +438,7 @@ abstract contract PqGroupTree {
     ///      (R16); no gone UA keeps a leaf (every leaf owed is removed); the admin list (sorted, registered, none gone now or
     ///      by this commit: codex-r3-10; C24 with fable-r2-6's exemption); the rights of §9 (C8).
     function _walkJudge(IUARegistry reg, Tree storage t, Delta memory d, Walk memory w) private view {
-        (,,, uint256 keysMax) = _treeBounds();
+        (uint256 adminsMax,, uint256 keysMax) = _treeBounds(t.size);
         for (uint256 i; i < w.nUas; ++i) {
             if (w.live[i] > keysMax) _treeFail(T_SHAPE, 0, 0);
         }
@@ -417,7 +460,6 @@ abstract contract PqGroupTree {
             if (d.adds[i].ua != d.author) plain = false;
         }
         bytes32[] memory a = d.admins;
-        (, uint256 adminsMax,,) = _treeBounds();
         if (a.length > adminsMax) _treeFail(T_SHAPE, 0, 0);
         bool leafy;
         for (uint256 i; i < a.length; ++i) {
@@ -492,7 +534,7 @@ abstract contract PqGroupTree {
         uint256 x = 2 * uint256(d.leaf);
         uint256 root = w.leaves - 1;
         uint32[] memory tg = new uint32[](w.leaves);
-        uint256[] memory path = new uint256[](9);
+        uint256[] memory path = new uint256[](TREE_DEPTH_LIMIT);
         (uint256 n, uint256 k) = (0, 0);
         while (x != root) {
             uint256 p = _parentOf(x);
@@ -592,6 +634,8 @@ abstract contract PqGroupTree {
             t.nodeAt[w.path[i]].keyAt = uint160(keys) | (i * KEM_PK) << 160 | uint256(d.epoch) << 176;
         }
         (t.used, t.leaves, t.head, t.owed) = (uint32(w.used), uint32(w.leaves), head, 0);
+        // the path-less delta §5.3 (C44): a path-less commit counts its leaves, every other completed commit resets
+        t.sincePath = d.pathless ? t.sincePath + uint32(d.adds.length) : 0;
         t.admins = d.admins;
     }
 

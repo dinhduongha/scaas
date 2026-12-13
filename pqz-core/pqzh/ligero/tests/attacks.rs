@@ -823,6 +823,98 @@ fn every_check_decides_a_cheat() {
     }
 }
 
+/// Early audit 2026-12-02 PQH-4: the linear test's weights start at exponent 1 (`cs.rs` `next: 1`), so the blind
+/// u_lin, committed before rho, cannot pay for a violated constraint. R_REG with coefficient 0 of `pk_0` + 1 and the
+/// honest witness, u_lin summing to 1 (`Cheat::CompensatedBlind`): rejected by the linear sum check; with a first
+/// weight rho^0 = 1 it verifies. Controls: the honest proof verifies, the shifted statement uncompensated is
+/// rejected by the same check.
+#[test]
+fn blind_cannot_pay_for_a_constraint() {
+    use pqzh_ligero::pqz_stmt::Q;
+    use pqzh_ligero::{prove_cheat, verify_reason, Cheat, Why};
+    let s = setup();
+    let pp = Params::proven();
+    let (st, w) = s.rel(Form::Register);
+    assert_eq!(
+        verify_reason(
+            OP_REGISTER,
+            st,
+            &prove(OP_REGISTER, st, w, [3; 32], &pp).unwrap(),
+            &pp
+        ),
+        Ok(None)
+    );
+    let mut sh = st.clone();
+    let x = u64::from_be_bytes(sh[96..104].try_into().unwrap()); // pk_0 coefficient 0
+    sh[96..104].copy_from_slice(&((x + 1) % Q).to_be_bytes());
+    let plain = prove_unchecked(OP_REGISTER, &sh, w, [3; 32], &pp).unwrap();
+    assert_eq!(
+        verify_reason(OP_REGISTER, &sh, &plain, &pp),
+        Ok(Some(Why::LinearSum)),
+        "uncompensated"
+    );
+    let pf = prove_cheat(OP_REGISTER, &sh, w, [3; 32], &pp, Cheat::CompensatedBlind).unwrap();
+    assert_eq!(
+        verify_reason(OP_REGISTER, &sh, &pf, &pp),
+        Ok(Some(Why::LinearSum)),
+        "compensated by the blind"
+    );
+}
+
+/// Core L0 review B-6: zero knowledge has a test. In every opened column of R_REG and R_TX the BLIND rows (u_0,
+/// u_lin, u_quad) are non-zero, and no witness row's entry is the one its message alone would give (the k - l
+/// random padding points of its encoding): a mask left zero or a blind row dropped turns this red.
+#[test]
+fn masks_are_present() {
+    use pqzh_ligero::fft::{Domain, GEN};
+    use pqzh_ligero::fq::{Fq, EB};
+    use pqzh_ligero::ligero::{breakdown, spike_query_indices};
+    let s = setup();
+    let pp = Params::proven();
+    let (hk, hn) = (Domain::new(pp.k), Domain::new(pp.n));
+    for f in [Form::Register, Form::Transfer] {
+        let (op, (st, w)) = (f.op(), s.rel(f));
+        let lay = cs::Layout::new(f, pp.ell);
+        let wit = cs::witness(f, &cs::parse(op, st).unwrap(), w, true).unwrap();
+        let rows = cs::rows(&lay, &wit);
+        let pf = prove(op, st, w, [1; 32], &pp).unwrap();
+        let idx = spike_query_indices(op, st, &pf, &pp);
+        let b: std::collections::HashMap<_, _> = breakdown(f, &pf, &pp).into_iter().collect();
+        let (d, m) = (b["distinct_columns"], b["rows_m"]);
+        assert_eq!(m, lay.m);
+        let cw = b["columns"] / d;
+        let blind = (cw - 32) / EB - m;
+        assert_eq!(blind, 12, "{}: u_0, u_lin, u_quad, 4 each", rel_name(f));
+        assert_eq!(idx.len(), d);
+        let at = b["root_nonce"] + b["test_polys"];
+        let col = |j: usize| -> Vec<&[u8]> {
+            pf[at + j * cw + 32..at + (j + 1) * cw].chunks(EB).collect()
+        };
+        for j in 0..d {
+            for r in m..m + blind {
+                assert!(
+                    col(j)[r].iter().any(|&x| x != 0),
+                    "{}: column {j}, blind row {r} is zero",
+                    rel_name(f)
+                );
+            }
+        }
+        for (r, msg) in rows.iter().enumerate() {
+            let mut v = msg.clone();
+            v.resize(pp.k, Fq::ZERO);
+            let bare = hn.coset_fft(&hk.ifft(&v), GEN);
+            for (j, &i) in idx.iter().enumerate() {
+                assert_ne!(
+                    Fq::get(col(j)[r]),
+                    Some(bare[i]),
+                    "{}: column {i}, row {r} unpadded",
+                    rel_name(f)
+                );
+            }
+        }
+    }
+}
+
 /// Review 3w u2-4: R_DR as DISCLOSE-AUDITOR at every window w < S_AUD verifies; a ciphertext at window w' under a
 /// statement that says w != w' is rejected, and by the linear sum check (the relation reads the window, not only the
 /// transcript).

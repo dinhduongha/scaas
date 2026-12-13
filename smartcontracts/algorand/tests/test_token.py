@@ -170,7 +170,7 @@ def test_mbr_payment_exact(token, make, relayer):
     assert token.min_balance() - before == MBR_LANE + MBR_UA
 
 
-# ---------------------------------------------------------------- pay-meta (CTR-MTX-26)
+# ---------------------------------------------------------------- pay-meta (CTR-MTX-0026)
 def test_pay_meta_emits_meta_then_settled(token, make, relayer):
     alice, bob = token.alice, make()
     row = PAYMETA[0]

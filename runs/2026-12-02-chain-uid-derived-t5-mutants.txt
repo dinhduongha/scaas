@@ -1,0 +1,7 @@
+# t5 mutants at commit cc80e04a4 (name | outcome | test)
+pqz-read compares the raw block 0 | killed | ANVIL=$HOME/.foundry/bin/anvil ../../scripts/capped cargo test --test pqz_read -- --include-ignored reading_layer_against_anvil
+pqz-read derives with chain id 0 | killed | ANVIL=$HOME/.foundry/bin/anvil ../../scripts/capped cargo test --test pqz_read -- --include-ignored reading_layer_against_anvil
+zether-read-balance compares the raw block 0 | killed | ANVIL=$HOME/.foundry/bin/anvil ../../scripts/capped cargo test --features hazmat --test read_balance -- --include-ignored rpc_reading_layer_against_anvil
+zether-read-balance derives with chain id 0 | killed | ANVIL=$HOME/.foundry/bin/anvil ../../scripts/capped cargo test --features hazmat --test read_balance -- --include-ignored rpc_reading_layer_against_anvil
+zether-prover's derivation with Sha3_256 | killed | ../../scripts/capped cargo test --test chain_uid
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

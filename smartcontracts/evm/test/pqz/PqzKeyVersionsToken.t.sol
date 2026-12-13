@@ -15,7 +15,7 @@ import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {UACall} from "../ua/UACall.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 
-/// Group 3g, T52 (spec 2026-11-06-pqz-key-versions §3, §14 token rows; CTR-PQZ-31 draft): PQZ state per `(ua, version)`,
+/// Group 3g, T52 (spec 2026-11-06-pqz-key-versions §3, §14 token rows; CTR-PQZ-0031 draft): PQZ state per `(ua, version)`,
 /// `sendCounter` per UA, credits to `current` read once, debits naming `keyVersion` (captured once), a stale version only
 /// migrates (op 1 to itself) or refreshes, the keys of a statement pairwise distinct, rollover and prepare per version. The
 /// PQZ precompile is mocked (`PqzFixture`); where a test needs "the proof of one exact statement" it answers 1 for exactly

@@ -3,7 +3,7 @@
 """T66b Step 5b: the local copy's genesis for the on-chain matrix, after `copy.sh init` and `copy.sh genesis0`: the
 SCaaS testnet's Amsterdam transitions (patch-chainspec.py's AMSTERDAM list, from timestamp 1; EIP-7954 stays off, as a
 reset removes it), which `init`'s chainspec lacks (without them the copy caps a transaction at 2^24 and charges no
-EIP-8037 state gas), the genesis-funded test keys 0x…01-0x…03 and the deterministic CREATE2 deployer (NET-EVM-05).
+EIP-8037 state gas), the genesis-funded test keys 0x…01-0x…03 and the deterministic CREATE2 deployer (NET-EVM-0005).
   python3 -I script/onchain/copygen.py <copy dir>          (rewrites <copy dir>/genesis.pqz0.json)
 Test chains only."""
 

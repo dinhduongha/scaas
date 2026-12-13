@@ -23,7 +23,7 @@ import {plainEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// T-V3-1: the named `ua*` functions build their struct and run its pipeline (CTR-UA-26 mirroring CTR-MTX-09) —
+/// T-V3-1: the named `ua*` functions build their struct and run its pipeline (CTR-UA-0026 mirroring CTR-MTX-0009) —
 /// same digest, same events, one lane consumed once — and enforce only their mode shape.
 contract UALedgerNamedTest is UALedgerBase {
     function setUp() public override {

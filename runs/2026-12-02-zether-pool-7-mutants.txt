@@ -1,0 +1,7 @@
+# 7 mutants at commit a44f3eb5c (name | outcome | test)
+dep-drop-leaf | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit cheat_leaf
+dep-drop-cp-copy | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit cheat_committed_v_wire
+dep-drop-selector-gate | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit selector_commitments_live
+dep-free-label | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit cheat_dep_label
+plonk-skip-cp-absorb | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit cp_point_bound
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

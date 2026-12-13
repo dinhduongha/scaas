@@ -8,7 +8,7 @@
 > Rust params moved unchanged to `sets/n2048-kmax1024/` (2026-10-21); since the R0 review fix (2026-10-25) that set is no
 > longer frozen and its reg, dr and audited txm headers were regenerated (audited `R_TXM` legs in groups of `s_aud` =
 > 2, not 4). **Everything below is therefore the history of the first specs** (the shapes and numbers before the
-> parameter sets and before the R0 fix), kept as the record: this folder keeps those specs (`*.sage`), their estimator
+> parameter sets and before the R0 fix), kept as the record: this folder keeps those specs (`*.sage`; the relation specs in `legacy/`), their estimator
 > logs, `codegen/` (used by every set), `to_rust.py`, and the research records `n-study/` (the ring-dimension study),
 > `p16k/` (the `n2560-kmax16384` study), `aprime/` (the `n2816-kmax65536` candidates), `anon/` (the op 7 sizing and hint
 > studies, with the `s_aud` hint study `hints-s.txt`) and `pa-pack/` (the coefficient-packing spike). The `pqz_*_params.h`
@@ -33,7 +33,7 @@ them with the estimator.
 |---|---|
 | lattice-estimator | the standard tool that estimates the cost of attacking a lattice problem (<https://github.com/malb/lattice-estimator>) |
 | MLWE, MSIS | the two lattice problems PQZL's security rests on (Module Learning With Errors, Module Short Integer Solution) |
-| β | the BKZ block size an attack needs; larger is harder. The target is β ≥ 450 (CTR-PQZ-03) |
+| β | the BKZ block size an attack needs; larger is harder. The target is β ≥ 450 (CTR-PQZ-0003) |
 | core-SVP, `ADPS16` | the cost model: an attack with block size β costs 2^(0.292β) classically and 2^(0.265β) on a quantum computer |
 | ABDLOP | the commitment scheme inside the LNP22 proof; its ranks `kmsis` / `kmlwe` set the MSIS / MLWE instances |
 | LaZer codegen, tbox | LaZer's code generator (`codegen/`) turns a relation spec (`*_params.sage`) into a C header (`pqz_*_params.h`); "tbox" is LaZer's proof toolbox that uses it |
@@ -49,12 +49,13 @@ them with the estimator.
 |---|---|
 | `e_s0.py` → `estimator.txt` | E-S0 (see below); rerun with `run.sh` |
 | `codegen/` (`codegen.sage`, `lnp-tbox-codegen.sage`, `run.sh`) | LaZer's code generator in the pinned Sage image |
+| `legacy/` | the specs `{reg,tx,tx0,burn,ds,dr,txm*}_params.sage` of `n2048-kmax1024` named below and `regen.sh` (core L0 review A-7, 2026-12-02): the record; the specs of every set are generated per set (`params/sets/<set>/`, `gen_set.py`); `run_e_s1.sh` and `aprime/run_proof.sh` copy them from `legacy/` |
 | `reg_params.sage`, `tx_params.sage` → `pqz_{reg,tx}_params.h` | E-S1 specs for `R_REG` and `R_TX` (rerun `codegen/run.sh`) |
 | `e_s1_proof.sage` → `estimator-e-s1.txt` | E-S1 rank sizing (rerun `run_e_s1.sh`) |
 | `burn_params.sage`, `ds_params.sage`, `dr_params.sage` → `pqz_{burn,ds,dr}_params.h` | the `R_BURN` / `R_DS` / `R_DR` specs, sized in `estimator-e-s1-rel3.txt` |
 | `tx0_params.sage` → `pqz_tx0_params.h` | `R_TX0`, the transfer without the auditor, sized in `estimator-e-s1-tx0.txt` |
 | `txm{2,4,8,16}[0]_params.sage` → `pqz_txm*_params.h` | `R_TXM`, sized in `estimator-e-s1-txm.txt` |
-| `regen.sh`, `codegen-*.txt` | history (P6e D1): reran the codegen and compared with the headers then checked in here; the recorded runs. The headers left this folder (2026-10-21), so today it only reports "new"; per set: `make.sh <set> codegen` |
+| `legacy/regen.sh`, `codegen-*.txt` | history (P6e D1): reran the codegen and compared with the headers then checked in here; the recorded runs. The headers left this folder (2026-10-21), so it compared nothing since and moved to `legacy/` (core L0 review A-7, 2026-12-02; not run); per set: `make.sh <set> codegen` |
 | `z21_msis.sage` → `estimator-z21.txt` | the z21 norm check (P6-Z21, `SCRIPT=z21_msis.sage ./run_e_s1.sh <LaZer> <estimator> reg tx burn ds dr`) |
 | `anon/` | the P6-ANON sizing and hint scripts (`hints.sage` → `hints-anon.txt`, run by `run_hints.sh`) |
 
@@ -69,7 +70,7 @@ them with the estimator.
 - the exactness checks of the norm proofs;
 - the soundness of each Fiat–Shamir round.
 
-Spec: `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-03, CTR-PQZ-04 and §5; write-up:
+Spec: `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-0003, CTR-PQZ-0004 and §5; write-up:
 `docs/research/pqz-parameters-e-s0.md`.
 
 ## E-S1: the generated headers (P6d and later)
@@ -80,7 +81,7 @@ Spec: `docs/contracts/pq-zero-knowledge.md` CTR-PQZ-03, CTR-PQZ-04 and §5; writ
 - **`R_BURN`, `R_DS`, `R_DR`.** `burn_params.sage`, `ds_params.sage`, `dr_params.sage` → `pqz_{burn,ds,dr}_params.h` are
   the specs of the burn and the two disclosure relations (`docs/research/pqz-relations-burn-disclose.md`);
   `run_e_s1.sh <LaZer> <estimator> burn ds dr` sizes them (`estimator-e-s1-rel3.txt`).
-- **`R_TX0`.** `tx0_params.sage` → `pqz_tx0_params.h` is the transfer without the auditor (CTR-PQZ-24; P6e plan D8:
+- **`R_TX0`.** `tx0_params.sage` → `pqz_tx0_params.h` is the transfer without the auditor (CTR-PQZ-0024; P6e plan D8:
   `R_TX` without `pk_a` / `v_a` / `e2_a`, row 5 skipped; op 1 with the 66,560-byte statement), sized by
   `run_e_s1.sh <LaZer> <estimator> tx0` (`estimator-e-s1-tx0.txt`).
 
@@ -89,7 +90,7 @@ standard output, so redirect it into the `estimator-*.txt` file named above.
 
 ## Codegen reproducibility (P6e D1, 2026-10-14)
 
-`regen.sh <LaZer 3330e48> <out dir> tx0 reg tx burn ds dr` reruns LaZer's codegen (`codegen/run.sh`, pinned Sage image,
+`regen.sh <LaZer 3330e48> <out dir> tx0 reg tx burn ds dr` (now `legacy/`) reran LaZer's codegen (`codegen/run.sh`, pinned Sage image,
 no network) on every spec and compares each output with the checked-in header. The run (under `scripts/capped`, output
 `codegen-tx0.txt`) found:
 
@@ -104,7 +105,7 @@ Rust (plan D8, the pure-Rust port `pqzl/rust`): `to_rust.py` (stdlib Python) con
 `pqz-core/params/sets/<set>/pqz_*_params.h` into `pqz-core/params/sets/<set>/rust/<rel>.rs` (typed constants, the C
 names lower-cased, lazer-in2.h's structs field for field; the structs are in `pqzl/rust/src/params/mod.rs`). After a
 codegen run `python3 -I pqz-core/pqzl/params/to_rust.py [set ...]` (or `make.sh <set> rust`); `--check` (no Sage
-needed) compares the committed `.rs` files with the regenerated text, and `regen.sh` and `pqzl/rust/run.sh` run it.
+needed) compares the committed `.rs` files with the regenerated text, and `pqzl/rust/run.sh` runs it (as `legacy/regen.sh` did).
 
 | Relation | kmsis | kmlwe | m1 + m2 | MSIS β (classical / quantum) | MLWE uSVP β (dual_hybrid β) | knowledge error | codegen proof estimate |
 |---|---|---|---|---|---|---|---|
@@ -119,7 +120,7 @@ needed) compares the committed `.rs` files with the regenerated text, and `regen
 | `R_TXM` M = 16, auditor on, oversize (`txm16`) | 25 | 33 | 383 + 70 | 452 (2^132.0 / 2^119.8) | 470 (462) | ≤ 2^−127 | ≈ 96,658 B |
 | `R_TXM` M = 16, auditor off, oversize (`txm160`) | 25 | 33 | 367 + 70 | 453 (2^132.3 / 2^120.0) | 470 (462) | ≤ 2^−127 | ≈ 90,570 B |
 
-`R_TX0` meets CTR-PQZ-03's β ≥ 450 at LaZer's default `pqz_delta` 1.00366 and the MLWE rank floor 33 on the first
+`R_TX0` meets CTR-PQZ-0003's β ≥ 450 at LaZer's default `pqz_delta` 1.00366 and the MLWE rank floor 33 on the first
 try, as the other relations did.
 
 **`R_TXM`** (the multi-recipient transfer, precompile op 7; plan P6-ANON L1):
@@ -128,7 +129,7 @@ try, as the other relations did.
   `R_TX` / `R_TX0`.
 - Sized by `run_e_s1.sh <LaZer> <estimator> txm2 txm4 txm8 txm20 txm40 txm80 txm16 txm160` (`estimator-e-s1-txm.txt`,
   which also lists each header's knowledge-error line).
-- Headers by `regen.sh … txm2 … txm160 tx tx0 burn` (`codegen-txm-x1.txt`: `tx`, `tx0`, `burn` came out
+- Headers by `legacy/regen.sh … txm2 … txm160 tx tx0 burn` (`codegen-txm-x1.txt`: `tx`, `tx0`, `burn` came out
   byte-identical).
 - Every e2 vector (the noise of one recipient's ciphertext) is its own exact-ℓ2 block with `‖e2‖² ≤ 4,096` (owner
   decision 2026-10-15, X-1). The first L1 specs at `eded6fb` instead used one `64·√M` block per kind of leg noise.
@@ -178,13 +179,15 @@ PQZH (Ligero), the hash-based proof system, implements the same six relations as
 
 ## Rerun
 
-This reruns E-S0 (`estimator.txt`). Run from the repository root; it needs docker and network access only for the
-clone.
+This reruns E-S0 (`estimator.txt`). Run from the repository root; it needs docker, and network access only for
+`scripts/vendor.sh install research` (the estimator at `53da598` in `vendor/`, [ARCH-POS-0024](../../../docs/decisions/ARCH-POS-0024.md)).
+The other scripts here that take a LaZer or estimator checkout take `vendor/lazer-3330e48` (group `kat`),
+`vendor/lattice-estimator-53da598` and `vendor/leaky-LWE-Estimator-0a9caf8` the same way.
 
 ```sh
 T=$(mktemp -d)
-git clone https://github.com/malb/lattice-estimator "$T"/le && git -C "$T"/le checkout 53da598
-pqz-core/pqzl/params/run.sh "$T"/le > "$T"/estimator.txt     # one container, no network inside
+scripts/vendor.sh install research && scripts/vendor.sh check research
+pqz-core/pqzl/params/run.sh vendor/lattice-estimator-53da598 > "$T"/estimator.txt     # one container, no network inside
 diff pqz-core/pqzl/params/estimator.txt "$T"/estimator.txt   # must be empty
 ```
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title The change records of a group's ratchet tree (`PqGroupTree`), app-agnostic (CTR-CHAT-28; review A-6): the base
+/// @title The change records of a group's ratchet tree (`PqGroupTree`), app-agnostic (CTR-CHAT-0028; review A-6): the base
 ///        reads them from an inheritor's commit, and an inheritor's interface takes them by inheriting this one (`IPqChat`
 ///        does; the ABI is the tuple, so nothing an app signs or a client encodes moves). **UNAUDITED.**
 interface IPqGroupTree {

@@ -4,7 +4,8 @@
 
 Writes <out> = <genesis> with engine.Pqz = <engine-pqz.json> whose first schedule's timestamp is <timestamp>
 (decimal or 0x hex; later schedules keep theirs and must be later). Refuses if engine.Pqz is already there or a
-precompile address has an allocation. Prints the diff: exactly one added key, engine.Pqz.
+precompile address has an allocation (PQ_ALLOC_RESERVED, fndsa-precompile FP-4: the PQZ, ML-DSA and Falcon addresses).
+Prints the diff: exactly one added key, engine.Pqz.
 
 The first timestamp must lie at least 5 minutes in the future (wall clock, as in add-schedule.py): an activation at a
 block already made would change history and split a re-synced node from the chain (review CHAIN-02, 2026-10-19). Only
@@ -19,21 +20,22 @@ follower reject every header) and maxCodeSizeTransition 0 (the 64 KiB code size 
 old history). It also sets the genesis gasLimit to 200,000,000 (0xbebc200, TODO "SCaaS testnet at the next reset",
 plan fs3 Task 13): under Amsterdam (EIP-8037) a transaction's gas limit (regular + state) must fit the block gas limit,
 and from the old 0x1000000 the 1/1024-per-block ramp took ~2.5 h to reach the 110 M a 64 KiB deploy needs. This changes
-the genesis header, so the genesis hash (= chainUid, smartcontracts/evm/chain-uids.json) changes with the reset. It sets
+the genesis header, so the genesis hash (smartcontracts/evm/chain-uids.json's genesisHash, and the chainUid derived from it,
+NET-ALL-0022) changes with the reset. It sets
 maxCodeSize 0x20000 (131,072 B) and removes eip7954TransitionTimestamp from params, every other Amsterdam key kept (owner
-2026-11-03, CTR-GOV-19, NET-EVM-06's Change): with EIP-7954 active the code limit is 65,536 B whatever maxCodeSize says,
+2026-11-03, CTR-GOV-0019, NET-EVM-0006's Change): with EIP-7954 active the code limit is 65,536 B whatever maxCodeSize says,
 without it maxCodeSize carries the code and the init code limit is 2 x maxCodeSize (pqz-core/nethermind/runs/
 2026-11-03-code-size-probe.txt, arms C and D). Neither changes the genesis header. A
 genesis that already has engine.Pqz (the live chainspec) gets it replaced, on a reset only. --testnet-reset refuses any
-chain but the SCaaS testnet (params.chainId 0x1dc6 = 7622; never 22776, the future mainnet).
+chain but the SCaaS testnet (params.chainId 0x58fb = 22779; never 22777, the future mainnet).
 
---rescue-vault-alloc <alloc.json> (NET-EVM-14, owner 2026-11-14; with --testnet-reset only) adds one genesis account, the
+--rescue-vault-alloc <alloc.json> (NET-EVM-0014, owner 2026-11-14; with --testnet-reset only) adds one genesis account, the
 RescueVault at RescueLib.SCAAS_DEV_RESCUE with its runtime code and test-key storage, from
 smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json (made by test_testnetGenesisAlloc). Only test networks
-get it: a genesis with chain id 22776 (scaas-mainnet) or an alloc file whose chain key ends in -mainnet is refused with
+get it: a genesis with chain id 22777 (scaas-mainnet) or an alloc file whose chain key ends in -mainnet is refused with
 RESCUE_VAULT_ALLOC_MAINNET_REFUSED before any other check; on every mainnet the vault comes through the public CREATE2
-deployer with the real dev admin, never an alloc. The alloc changes the genesis state root, so the genesis hash (=
-chainUid) moves. patch-chainspec.py --check runs the self-check. Run with python3 -I."""
+deployer with the real dev admin, never an alloc. The alloc changes the genesis state root, so the genesis hash (and
+the derived chainUid) moves. patch-chainspec.py --check runs the self-check. Run with python3 -I."""
 
 import difflib
 import json
@@ -47,7 +49,9 @@ ADDR = [
     "000000000000000000000000000000005caa0012",
     "000000000000000000000000000000005caa0013",
     "000000000000000000000000000000005caa0014",
-]  # 0014: MLDSA87, CTR-UA-39
+    "000000000000000000000000000000005caa0015",
+    "000000000000000000000000000000005caa0016",
+]  # 0014: MLDSA87, CTR-UA-0039; 0015 / 0016: FNDSA512 / FNDSA1024 (fndsa-precompile FP-4, the plugin's PqzAddresses.Reserved)
 RESET = {
     "eip4895TransitionTimestamp": 1,
     "maximumExtraDataSize": "0xffff",
@@ -55,14 +59,14 @@ RESET = {
     "maxCodeSize": "0x20000",
 }
 RESET_REMOVE = (
-    "eip7954TransitionTimestamp"  # the one key a reset removes (CTR-GOV-19): EIP-7954 caps the code at 65,536 B
+    "eip7954TransitionTimestamp"  # the one key a reset removes (CTR-GOV-0019): EIP-7954 caps the code at 65,536 B
 )
-TESTNET = 7622  # the only chain --testnet-reset may touch (owner 2026-10-15; 22776 is the future mainnet)
+TESTNET = 22779  # the only chain --testnet-reset may touch (owner 2026-10-15; 22777 is the future mainnet)
 RESET_GAS_LIMIT = "0xbebc200"  # 200,000,000 = config.json Blocks.TargetBlockGasLimit: no ramp after the reset
 # The Amsterdam keys of the SCaaS testnet (runs/2026-10-21-testnet-reset-2.2.0.sh); the self-check's chainspec carries them
 AMSTERDAM = [2780, 7708, 7778, 7928, 7954, 7976, 7981, 8024, 8037, 8038, 8246]
-MAINNET = 22776  # scaas-mainnet, the owner's only: never a RescueVault alloc (NET-EVM-14)
-RESCUE_VAULT = "d33d17991f57befb4ccbb3e57c477c10bde5b465"  # RescueLib.SCAAS_DEV_RESCUE
+MAINNET = 22777  # scaas-mainnet, the owner's only: never a RescueVault alloc (NET-EVM-0014)
+RESCUE_VAULT = "ea6267e8e26fee29babcd5da1aeedaa02168d099"  # RescueLib.SCAAS_DEV_RESCUE
 RESCUE_ALLOC = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "../../../smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json",
@@ -70,7 +74,7 @@ RESCUE_ALLOC = os.path.join(
 
 
 def rescue_alloc(g, path, reset):
-    """NET-EVM-14: the RescueVault genesis account from <path>, for a test network only. The mainnet guard runs first."""
+    """NET-EVM-0014: the RescueVault genesis account from <path>, for a test network only. The mainnet guard runs first."""
     v = json.load(open(path))
     cid, key = int(str(g["params"].get("chainId", "0")), 0), str(v.get("chain", ""))
     if cid == MAINNET or key.endswith("-mainnet"):
@@ -100,11 +104,11 @@ def main(src, eng, ts, out, *flags):
         sys.exit("engine.Pqz already present")
     alloc = {k.lower().removeprefix("0x") for k in g.get("accounts", {})}
     if alloc & set(ADDR):
-        sys.exit("a precompile address has an allocation")
+        sys.exit(f"PQ_ALLOC_RESERVED 0x{min(alloc & set(ADDR))}: a precompile address has an allocation")
     t = int(ts, 0)
     g0 = int(str(g["genesis"]["timestamp"]), 0)
     if reset and int(str(g["params"].get("chainId", "0")), 0) != TESTNET:
-        sys.exit(f"--testnet-reset: chainId {g['params'].get('chainId')} is not the SCaaS testnet's {TESTNET} (0x1dc6)")
+        sys.exit(f"--testnet-reset: chainId {g['params'].get('chainId')} is not the SCaaS testnet's {TESTNET} (0x58fb)")
     if reset and t != g0:
         sys.exit(f"--testnet-reset: timestamp {t} is not the genesis timestamp {g0}")
     if not reset and t < time.time() + 300:
@@ -162,7 +166,7 @@ def check():
         for f, g0 in ((src, "0x0"), (src2, hex(now + 3600))):
             json.dump(
                 {
-                    "params": {"networkID": 1, "chainId": "0x1dc6"},
+                    "params": {"networkID": 1, "chainId": "0x58fb"},
                     "engine": {"clique": {}},
                     "genesis": {"timestamp": g0},
                     "accounts": {"0x1": {}},
@@ -188,16 +192,16 @@ def check():
         main(src2, eng, str(now + 3600), out, "--testnet-reset")
         other = os.path.join(d, "g22776.json")  # review amsterdam-node L2: a reset of any other chain is refused
         g = json.load(open(src))
-        g["params"]["chainId"] = hex(22776)
+        g["params"]["chainId"] = hex(22777)
         json.dump(g, open(other, "w"))
         try:
             main(other, eng, "0", out, "--testnet-reset")
-            raise AssertionError("reset of chain 22776")
+            raise AssertionError("reset of chain 22777")
         except SystemExit as e:
-            assert "not the SCaaS testnet's 7622" in str(e.code), e.code
-            print(f"  refused (chainId 22776, --testnet-reset): {e.code}")
+            assert "not the SCaaS testnet's 22779" in str(e.code), e.code
+            print(f"  refused (chainId 22777, --testnet-reset): {e.code}")
         main(src2, eng, str(now + 3601), out)
-        # CTR-GOV-19: a reset of an Amsterdam chainspec sets maxCodeSize 0x20000 and removes eip7954TransitionTimestamp, and
+        # CTR-GOV-0019: a reset of an Amsterdam chainspec sets maxCodeSize 0x20000 and removes eip7954TransitionTimestamp, and
         # nothing else of the Amsterdam keys; without --testnet-reset both stay as they are
         ams = os.path.join(d, "ams.json")
         g = json.load(open(src))
@@ -215,16 +219,16 @@ def check():
             "no removal, no code size without --testnet-reset"
         )
         print(f"  no --testnet-reset: {RESET_REMOVE} and maxCodeSize unchanged")
-        g["params"]["chainId"] = hex(22776)
+        g["params"]["chainId"] = hex(22777)
         json.dump(g, open(other, "w"))
         try:
             main(other, eng, "0", out, "--testnet-reset")
-            raise AssertionError("reset of chain 22776")
+            raise AssertionError("reset of chain 22777")
         except SystemExit as e:
-            assert "not the SCaaS testnet's 7622" in str(e.code), e.code
-            print(f"  refused (chainId 22776, Amsterdam chainspec, --testnet-reset): {e.code}")
-        # NET-EVM-14: the RescueVault alloc on the SCaaS testnet adds exactly that account; a mainnet is refused by name,
-        # first (chain id 22776 would otherwise meet --testnet-reset's chain refusal; a -mainnet key would otherwise pass)
+            assert "not the SCaaS testnet's 22779" in str(e.code), e.code
+            print(f"  refused (chainId 22777, Amsterdam chainspec, --testnet-reset): {e.code}")
+        # NET-EVM-0014: the RescueVault alloc on the SCaaS testnet adds exactly that account; a mainnet is refused by name,
+        # first (chain id 22777 would otherwise meet --testnet-reset's chain refusal; a -mainnet key would otherwise pass)
         main(src, eng, "0", out, "--testnet-reset", "--rescue-vault-alloc", RESCUE_ALLOC)
         acc = json.load(open(out))["accounts"]
         va = json.load(open(RESCUE_ALLOC))
@@ -251,6 +255,18 @@ def check():
                 print(
                     f"  refused (alloc, {os.path.basename(gs)}, {' '.join(os.path.basename(f) for f in fl)}): {e.code[:60]}"
                 )
+        # fndsa-precompile FP-4: a genesis allocation at each Falcon address (as at the ML-DSA ones) is refused
+        for a in ("000000000000000000000000000000005caa0015", "000000000000000000000000000000005caa0016"):
+            g = json.load(open(src))
+            g["accounts"]["0x" + a] = {"balance": "0x1"}
+            json.dump(g, open(other, "w"))
+            for fl in ([], ["--testnet-reset"]):
+                try:
+                    main(other, eng, "0" if fl else str(now + 900), out2, *fl)
+                    raise AssertionError(("allocation accepted", a, fl))
+                except SystemExit as e:
+                    assert isinstance(e.code, str) and e.code.startswith(f"PQ_ALLOC_RESERVED 0x{a}"), (a, e.code)
+                    print(f"  refused (allocation at 0x{a[-4:]}{' ' + fl[0] if fl else ''}): {e.code}")
         for g, bad, why in (
             (src, [str(now - 60)], "5 minutes"),
             (src, [str(now + 60)], "5 minutes"),

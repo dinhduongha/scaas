@@ -1,4 +1,4 @@
-//! The UA words (CTR-UA-04, -12, -23; UA8-D1), byte-identical to EVM `UAKinds`, over the host's `keccak256`. The typed
+//! The UA words (CTR-UA-0004, -0012, -0023; UA8-D1), byte-identical to EVM `UAKinds`, over the host's `keccak256`. The typed
 //! portable records (typed-signing TS-D1) are in `scaas_ua_common` (the token / mandate / DEX / relay-fee tests register
 //! UAs by them too); the raw UA-8 digests they replace are in `legacy/typed-signing/`.
 use scaas_ua_common::h32;
@@ -22,6 +22,7 @@ pub const FROST_BN254: u32 = 0x0113;
 pub const MSIG: u32 = 0x0120;
 pub const MLDSA44: u32 = 0x0130;
 pub const MLDSA65: u32 = 0x0131;
+pub const MLDSA87: u32 = 0x0134;
 pub const FNDSA512: u32 = 0x0132;
 pub const SLHDSA128S: u32 = 0x0133;
 pub const ZETHER_BLS12381: u32 = 0x0141;
@@ -53,6 +54,7 @@ fn tag(env: &Env, kind: u32) -> [u8; 32] {
         MSIG => h32("0c74d89236d93351f72ba09e86363f0ce977ca1f492ea24ebf6314231157fdd4"),
         MLDSA44 => h32("e16239d49e9fe951af81c8b23998f020775e322bc4ff6de72e681bb29a02eee0"),
         MLDSA65 => h32("226b3748e9e7f43e6976391a3082716487793bbfa41cbc55b27ecf55ac4a2f27"),
+        MLDSA87 => h32("d809fad6ccf2a3cab3ff8992f7b29f401bc86751b25681a9129604ffdd43f04d"),
         BIP340 => h32("a9489d15dc0a9a471df06d0603e27ab451e040929292380f241b1ec94e4816b6"),
         SCHNORR_BN254 => h32("aa4cca7b3ce7738561d916c1a4d9f0620a02b80e6b336f5bdd7f219f134290c7"),
         SCHNORR_BLS12381 => h32("3cbeaa356151795c08b46a2c07121f484e14b8da9f8c778a7e116de5e93cd38d"),
@@ -84,6 +86,7 @@ pub fn kind_name(env: &Env, kind: u32) -> String {
         0x0016 => "ton-wallet",
         0x0017 => "near-account",
         0x0018 => "algorand-address",
+        0x0019 => "icp-principal",
         0x0100 => "webauthn-p256",
         0x0101 => "p256",
         0x0102 => "ed25519",
@@ -103,8 +106,8 @@ pub fn kind_name(env: &Env, kind: u32) -> String {
         0x0131 => "mldsa65",
         0x0132 => "fndsa512",
         0x0133 => "slhdsa128s",
-        0x0134 => "mldsa87", // CTR-UA-39: named here, refused by `register` until the Soroban round
-        0x0135 => "fndsa1024", // CTR-UA-40: the same
+        0x0134 => "mldsa87",
+        0x0135 => "fndsa1024", // CTR-UA-0040: named here, refused by `register` until the Soroban round
         0x0141 => "zether-bls12381",
         0x0142 => "pqz-mlwe",
         _ => panic_with_error!(env, Error::KindUnknown),
@@ -120,14 +123,14 @@ fn keccak(env: &Env, parts: &[&[u8]]) -> Hash<32> {
     env.crypto().keccak256(&b)
 }
 
-/// CTR-UA-04: `keccak256(TAG(kind) ‖ key_data)`.
+/// CTR-UA-0004: `keccak256(TAG(kind) ‖ key_data)`.
 pub fn ua_of(env: &Env, kind: u32, key_data: &Bytes) -> BytesN<32> {
     let mut b = Bytes::from_array(env, &tag(env, kind));
     b.append(key_data);
     env.crypto().keccak256(&b).into()
 }
 
-/// CTR-UA-12: `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)`.
+/// CTR-UA-0012: `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)`.
 pub fn ua_message(env: &Env, kind: u32, purpose: &BytesN<32>, digest: &BytesN<32>) -> Hash<32> {
     keccak(
         env,
@@ -140,7 +143,7 @@ pub fn ua_message(env: &Env, kind: u32, purpose: &BytesN<32>, digest: &BytesN<32
     )
 }
 
-/// CTR-UA-23: the PQ kinds sign `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (empty context).
+/// CTR-UA-0023: the PQ kinds sign `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (empty context).
 pub fn pq_message(env: &Env, kind: u32, ua_msg: &Hash<32>) -> Bytes {
     keccak(env, &[&tag(env, kind), &ua_msg.to_array()]).into()
 }

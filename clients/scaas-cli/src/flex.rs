@@ -191,18 +191,25 @@ impl<'de> Deserializer<'de> for Byte {
 
 /// `0x` + an even number of hex digits.
 pub fn hex(s: &str) -> Result<Vec<u8>, Error> {
+    let mut out = vec![];
+    hex_into(s, &mut out)?;
+    Ok(out)
+}
+
+/// [`hex`] written into `out` (a secret's wiped buffer, review G-6 (b)), byte by byte.
+pub fn hex_into(s: &str, out: &mut Vec<u8>) -> Result<(), Error> {
     let h = s.strip_prefix("0x").ok_or_else(|| err("a 0x hex value"))?;
     if h.len() % 2 != 0 {
         return Err(err("an even number of hex digits"));
     }
-    (0..h.len())
-        .step_by(2)
-        .map(|i| {
+    for i in (0..h.len()).step_by(2) {
+        out.push(
             h.get(i..i + 2)
                 .and_then(|d| u8::from_str_radix(d, 16).ok())
-                .ok_or_else(|| err("hex digits"))
-        })
-        .collect()
+                .ok_or_else(|| err("hex digits"))?,
+        );
+    }
+    Ok(())
 }
 
 struct FlexMap(serde_json::map::IntoIter, Option<Value>);

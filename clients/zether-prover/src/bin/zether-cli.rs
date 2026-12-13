@@ -1,6 +1,8 @@
 //! zether-cli — emit calldata / proofs / vectors for tests and e2e. UNAUDITED.
 //!
 //!   zether-cli vectors <dir>      write the deterministic vector files
+//!   zether-cli pool-vectors <dir> write the pool rows (smartcontracts/vectors/zether-pool/, ZAP-0079)
+//!   zether-cli pool-entries prepare|prove <dir>  the hidden deposit rows' transfers (entries-transfer.json, L2 Task 18)
 //!   zether-cli auditor-pop <path> write smartcontracts/vectors/zether/auditor_pop.json (set-auditor A3)
 //!   zether-cli <command>          JSON request on stdin, JSON result on stdout
 //!
@@ -8,7 +10,7 @@
 //! proveBurn, verifyBurn, openMemo, recoverTransfer, pop, shieldCalldata, envelope, uaEnvelope, typedDigest, namedCall
 //! (typed-signing C7, ua-mtx-merge T12; see `zether_prover::api`).
 //! The commands of `api::HAZMAT` (decrypt, the provers, openMemo, recoverTransfer, ...) run only in a build with the test-only
-//! feature `hazmat` (ARCH-POS-13, ua-rs-sign T15c): `cargo build --release --features hazmat --bin zether-cli`.
+//! feature `hazmat` (ARCH-POS-0013, ua-rs-sign T15c): `cargo build --release --features hazmat --bin zether-cli`.
 
 use std::io::Read;
 use std::process::ExitCode;
@@ -26,8 +28,62 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Some("pool-vectors") => {
+            let dir = std::path::Path::new(args.get(2).map(String::as_str).unwrap_or("."));
+            for (name, v) in zether_prover::vectors::pool() {
+                let path = dir.join(&name);
+                // a regular file or nothing at the name, never a link (review CX3 X-1)
+                if std::fs::symlink_metadata(&path).is_ok_and(|m| !m.file_type().is_file()) {
+                    eprintln!("NOT_A_FILE {}", path.display());
+                    return ExitCode::FAILURE;
+                }
+                std::fs::write(&path, serde_json::to_string_pretty(&v).unwrap() + "\n")
+                    .expect("write vector");
+                println!("{}", path.display());
+            }
+            ExitCode::SUCCESS
+        }
+        Some("pool-entries") => {
+            // zether-pool L2 Task 18: `prepare` / `prove` <dir>, reading entries-fixture.json, writing entries-transfer.json
+            let prove = match args.get(2).map(String::as_str) {
+                Some("prepare") => false,
+                Some("prove") => true,
+                _ => {
+                    eprintln!("usage: zether-cli pool-entries prepare|prove <dir>");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let dir = std::path::Path::new(args.get(3).map(String::as_str).unwrap_or("."));
+            let fixture: serde_json::Value = match std::fs::read(dir.join("entries-fixture.json"))
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+            {
+                Some(v) => v,
+                None => {
+                    eprintln!("MISSING entries-fixture.json");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let path = dir.join("entries-transfer.json");
+            if std::fs::symlink_metadata(&path).is_ok_and(|m| !m.file_type().is_file()) {
+                eprintln!("NOT_A_FILE {}", path.display());
+                return ExitCode::FAILURE;
+            }
+            match zether_prover::vectors::pool_entries(&fixture, prove) {
+                Ok(v) => {
+                    std::fs::write(&path, serde_json::to_string_pretty(&v).unwrap() + "\n")
+                        .expect("write vector");
+                    println!("{}", path.display());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("auditor-pop") => {
-            // set-auditor A3: smartcontracts/vectors/zether/auditor_pop.json (CTR-ZTH-95)
+            // set-auditor A3: smartcontracts/vectors/zether/auditor_pop.json (CTR-ZTH-0095)
             let path = args
                 .get(2)
                 .map(String::as_str)

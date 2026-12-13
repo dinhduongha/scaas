@@ -12,7 +12,7 @@ import {
     ZetherBurnVerifierBls12381
 } from "../../../src/zether/ZetherVerifier.sol";
 
-/// @notice The BLS12-381 verifiers (CTR-ZTH-20 split: inner-product, transfer, burn), deployed directly for the tests
+/// @notice The BLS12-381 verifiers (CTR-ZTH-0020 split: inner-product, transfer, burn), deployed directly for the tests
 ///         (the bn254 ones are in `legacy/ua6/`).
 library ZetherVerifiers {
     function deploy() internal returns (IZetherVerifier t, IZetherBurnVerifier b) {

@@ -206,7 +206,7 @@ Xếp theo `likelihood × impact`, và cột cuối là thứ quyết định ng
   - *Update 2026-10-30 (owner rulings D1–D5, branch `no7702`):* a designator is classified explicitly
     (`SigCheck.isDesignator` / `isContract`): it signs by its own key only (never ERC-1271 through the delegate), a
     designator direct caller is refused (`CallerDelegated`), and no relay target or native unwrap recipient may be one; no
-    `tx.origin` in `src`. 7702 is off on 7622 / 22776. See [CTR-UA-24](../contracts/accounts.md#CTR-UA-24) and the
+    `tx.origin` in `src`. 7702 is off on 7622 / 22776. See [CTR-UA-0024](../contracts/accounts.md#CTR-UA-0024) and the
     [EIP-7702 audit](eip7702-audit-2026-10-30.md).
 - **Expiry bypass.** Validator lệch timestamp ±12s không đáng kể. Rủi ro thật là `expiry` quá dài: một metaTx ký với expiry 15 phút (con số trong note §10.3) cho relayer quyền giữ nó như một **free option**, broadcast khi có lợi cho relayer. Chốt theo §04.5: **60s cho Zether** (không phải 20s — epoch đã bị loại bởi owner-exclusive rollover), 120s cho call có đọc state, 300s cho ERC-20 transfer thường, 900s cho anchor/log. Check `expiry` phải nằm **trước** `nonce++` và trước thu fee: relayer trễ hạn thì revert, nonce không tiêu, fee không trả.
 - **Thứ tự check là một quyết định kinh tế, không phải phong cách.** `relayer`, `validUntil` và `mode` tốn **0 gas**; `nonce` tốn 2.100 (cold SLOAD); chữ ký ~3.000. Kiểm cái miễn phí trước. Bản nháp đặt `nonce` trước `expiry` — sai thứ tự. Thứ tự chốt ở §04.6.1, và bước 3 (`validateMode`) phải kiểm **cả** bit lạ ở nửa byte đầu **và** giá trị phí lạ ở nửa byte sau.

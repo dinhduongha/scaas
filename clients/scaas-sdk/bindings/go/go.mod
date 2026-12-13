@@ -2,4 +2,4 @@
 // scaas-sdk plan T20h: the Go binding's module: generated/ (uniffi-bindgen-go), copycall/ (the secret copy call), smoke/.
 module scaas
 
-go 1.22
+go 1.27.4

@@ -1,0 +1,7 @@
+# t2 mutants at commit 579e0f032 (name | outcome | test)
+compare with the raw genesis | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path 'test/v2/{ChainNeutral,ChainNeutralFactory}.t.sol'
+block.chainid replaced by 0 | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path 'test/v2/{ChainNeutral,ChainNeutralFactory}.t.sol'
+the g != 0 guard dropped | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path 'test/v2/{ChainNeutral,ChainNeutralFactory}.t.sol'
+want from EIP-2935 only | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path 'test/v2/{ChainNeutral,ChainNeutralFactory}.t.sol'
+the error's second argument the raw genesis | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path 'test/v2/{ChainNeutral,ChainNeutralFactory}.t.sol'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Soroban's operations and its Native column (plan 2026-11-17-scaas-sdk T41.soroban, with T29.soroban and T30.soroban; spec
-//! §27.3 (d), §27.5; docs/networks/soroban.md NET-SOR-01, NET-SOR-02, NET-SOR-09, NET-SOR-12, NET-SOR-15). A `G…` subject's
+//! §27.3 (d), §27.5; docs/networks/soroban.md NET-SOR-0001, NET-SOR-0002, NET-SOR-0009, NET-SOR-0012, NET-SOR-0015). A `G…` subject's
 //! host authorization of a token entry (`transfer`, `pay`, `burn`) is prepared from named fields, reviewed, signed once by
 //! `scaas-ua`'s own builder (`families::soroban::check_terms`), written ahead, and sent either through the gateways' `/v1/ops`
 //! or as a self-relay: the payer's own `G…` sends the native transaction (`wallet::soroban_tx`), simulated first (the record
 //! mode for an op not yet signed, the enforcing mode once it is), its fee under `Limits::max_native_cost`. A hand-off gives the
 //! signed op to its payee, who imports it with every check in its order and self-relays it. The Native column: a `Payment` of
 //! XLM on the same builder. Following is by chain facts: the payer's transaction by its local id, the op by its host nonce
-//! (and a pay's `pay_ref`) entries. Every read goes through the profile's list (failover; `strict_majority` compares the
-//! others). The SDK builds ledger keys (an encoding) and hashes nothing (CLI-SDK-01). UNAUDITED.
+//! (and a pay's `pay_ref`) entries. Every read goes through the chain profile's list (failover; `strict_majority` compares the
+//! others). The SDK builds ledger keys (an encoding) and hashes nothing (CLI-SDK-0001). UNAUDITED.
 use super::soroban::{account_key, failed, holder, Holder, ACCOUNT_MAX};
 use super::{read_set, read_set_from};
 use crate::op::state::{self, Row};
@@ -32,7 +32,7 @@ const MARGIN_PCT: u64 = 15;
 /// The node's 120 s: an imported op must stay valid at least this long (spec §27.5 (c)); on Soroban a ledger closes at most
 /// once a second, so as many ledgers bound the auth entry's expiry.
 const IMPORT_MARGIN_SECS: u64 = 120;
-/// A native transaction's time bound at most this far ahead (NET-SOR-15's hour): a lost one holds its source's sequence.
+/// A native transaction's time bound at most this far ahead (NET-SOR-0015's hour): a lost one holds its source's sequence.
 const TX_WINDOW_SECS: u64 = 3_600;
 
 /// A Soroban op's entry and its own fields (amounts: canonical decimals of the token's units).
@@ -43,7 +43,7 @@ pub enum SorobanOpKind {
         to: String,
         amount: String,
     },
-    /// `pay_ref`: `0x` + 64 hex, once per `(from, pay_ref)` (NET-SOR-09)
+    /// `pay_ref`: `0x` + 64 hex, once per `(from, pay_ref)` (NET-SOR-0009)
     Pay {
         to: String,
         amount: String,
@@ -100,7 +100,7 @@ pub struct SorobanPrepared {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum SorobanPath {
-    /// the profile's gateways (`POST /v1/ops`), the same body to each
+    /// the chain profile's gateways (`POST /v1/ops`), the same body to each
     Gateway,
     /// the payer's own `G…` (a `stellar` key) sends the native transaction and pays its fee
     SelfRelay { payer: NativeKeyRef },
@@ -211,10 +211,10 @@ pub struct SorobanNativeQuote {
 
 // ---------------------------------------------------------------- the chain, the reads
 
-/// The profile's Soroban client, its network id and passphrase (`Argument`: not a Soroban profile).
+/// The chain profile's Soroban client, its network id and passphrase (`Argument`: not a Soroban chain profile).
 fn soroban(c: &Chain) -> Result<(&Soroban, [u8; 32], &str), SdkError> {
     let (sor, _) = c.soroban.as_ref().ok_or(SdkError::Argument)?;
-    let Some(FamilyParams::Soroban { passphrase, .. }) = &c.profile.family_params else {
+    let Some(FamilyParams::Soroban { passphrase, .. }) = &c.chain_profile.family_params else {
         return Err(SdkError::Argument);
     };
     Ok((sor.as_ref(), network_id(passphrase), passphrase))
@@ -239,7 +239,7 @@ async fn latest(sor: &Soroban) -> Result<u64, SdkError> {
 }
 
 /// `keys`' entries at one ledger (read by [`read_set`]): the ledger and each entry's XDR, `None` where absent. An archived entry
-/// (`liveUntilLedgerSeq` below the ledger) is the endpoint's failure (NET-SOR-22).
+/// (`liveUntilLedgerSeq` below the ledger) is the endpoint's failure (NET-SOR-0022).
 async fn entries(sor: &Soroban, keys: &[Vec<u8>]) -> Result<(u64, Vec<Option<Vec<u8>>>), SdkError> {
     let at = |i: usize, floor: u64| async move {
         let (l, e) = sor.entries_at(i, keys).await.map_err(|e| failed(i, e))?;
@@ -316,7 +316,7 @@ async fn simulate(sor: &Soroban, envelope: &[u8]) -> Result<Simulation, SdkError
     Ok(s)
 }
 
-/// The host nonce key of the op (NET-SOR-12) and, for a pay, its `PayRef(from, pay_ref)` key (NET-SOR-09): `LedgerKey`s.
+/// The host nonce key of the op (NET-SOR-0012) and, for a pay, its `PayRef(from, pay_ref)` key (NET-SOR-0009): `LedgerKey`s.
 pub(crate) fn spent_keys(c: &Checked) -> Vec<Vec<u8>> {
     let from = Holder::Account(account_holder(&c.from()));
     let mut nonce = vec![0, 0, 0, 6];
@@ -649,15 +649,15 @@ fn rebuilt(p: &SorobanPrepared, passphrase: &str) -> Result<Checked, SdkError> {
 }
 
 fn listed(c: &Chain, contract: &str) -> Result<(), SdkError> {
-    if c.profile.tokens.iter().any(|t| t.address == contract) {
+    if c.chain_profile.tokens.iter().any(|t| t.address == contract) {
         Ok(())
     } else {
-        Err(SdkError::ProfileMismatch)
+        Err(SdkError::ChainProfileMismatch)
     }
 }
 
-/// Review T26 B-4 (CLI-SDK-08, CLI-SDK-09): `prepare`'s checks again before the subject authorizes an op the caller handed back
-/// (a `SorobanPrepared` is a plain record a binding can build): the token listed (`ProfileMismatch`), `from` the subject's
+/// Review T26 B-4 (CLI-SDK-0008, CLI-SDK-0009): `prepare`'s checks again before the subject authorizes an op the caller handed back
+/// (a `SorobanPrepared` is a plain record a binding can build): the token listed (`ChainProfileMismatch`), `from` the subject's
 /// own `G…` (`Argument`), `valid_until` ahead within the window (`ValidUntilRefused`), the expiry ledger within the window
 /// of the latest ledger (`Argument`).
 async fn own_terms(
@@ -674,7 +674,7 @@ async fn own_terms(
     }
     let now = sdk.now();
     let window = c
-        .profile
+        .chain_profile
         .max_valid_secs
         .unwrap_or(sdk.limits.max_valid_secs);
     if p.valid_until <= now || p.valid_until - now > window {
@@ -704,6 +704,7 @@ fn new_id() -> Result<String, SdkError> {
 
 fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -> Row {
     Row {
+        refusal: None,
         op: id.into(),
         chain: p.chain.clone(),
         entry: p.entry.clone(),
@@ -726,6 +727,7 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         state: state.into(),
         detail: String::new(),
         landed: None,
+        imported: false,
         relayer_bound: false,
         gas_limit: None,
         signer_kind: None,
@@ -735,6 +737,7 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         message: c.payload_json(),
         extra: json!({"expiry": p.expiry, "pay_ref": p.pay_ref, "to": p.to, "amount": p.amount}),
         fact: None,
+        verdict: None,
         basis: None,
     }
 }
@@ -788,7 +791,7 @@ fn priced(
         Simulation::Restore => return Err(refused("archived entries need a restore first".into())),
         Simulation::Ok { data, auth, .. } => (data, auth),
     };
-    // the subject's one entry: its Address credentials, or (owner 2026-11-22, "accept SourceAccount when self-paying") the
+    // the subject's one entry: its Address credentials, or (owner 2026-11-22, SourceAccount accepted when self-paying) the
     // source account's own when the transaction's source is the subject itself
     use scaas_rpc::soroban::{auth_credential, AuthCredential};
     let subject = account_holder(&c.from());
@@ -830,9 +833,9 @@ fn priced(
 // ---------------------------------------------------------------- the calls
 
 impl Wallet {
-    /// Prepares a `G…` subject's op (T29.soroban): the token listed (`ProfileMismatch`), `valid_until` within the chain's window
+    /// Prepares a `G…` subject's op (T29.soroban): the token listed (`ChainProfileMismatch`), `valid_until` within the chain's window
     /// (`ValidUntilRefused`), the subject a `stellar` key; the expiry ledger read now (`latest + (valid_until − now)`: a ledger
-    /// closes at most once a second, so it never expires first); the nonce NET-SOR-02's for a pay, else from the OS. The fields
+    /// closes at most once a second, so it never expires first); the nonce NET-SOR-0002's for a pay, else from the OS. The fields
     /// pass `scaas-ua`'s `check_terms` before anything is returned.
     pub async fn soroban_prepare(
         &self,
@@ -841,12 +844,12 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let c = sdk.chain(&req.chain)?;
+                let c = &sdk.chain(&req.chain)?;
                 let (sor, _, passphrase) = soroban(c)?;
                 listed(c, &req.contract)?;
                 let now = sdk.now();
                 let window = c
-                    .profile
+                    .chain_profile
                     .max_valid_secs
                     .unwrap_or(sdk.limits.max_valid_secs);
                 if req.valid_until <= now || req.valid_until - now > window {
@@ -921,7 +924,7 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let c = sdk.chain(&p.chain)?;
+                let c = &sdk.chain(&p.chain)?;
                 let (sor, _, passphrase) = soroban(c)?;
                 let op = rebuilt(&p, passphrase)?;
                 let max_time = p.valid_until.min(sdk.now().saturating_add(TX_WINDOW_SECS));
@@ -986,7 +989,7 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let c = sdk.chain(&p.chain)?;
+                let c = &sdk.chain(&p.chain)?;
                 let (sor, nid, passphrase) = soroban(c)?;
                 // an op the subject authorizes here (signed, or by its own transaction's source) is checked as `prepare` did
                 if p.signature.is_none() {
@@ -1023,7 +1026,11 @@ impl Wallet {
                         row.path = "gateway".into();
                         state::put(&sdk, &row).await?;
                         let out = nodes
-                            .submit_ops(&c.profile.key, &body, scaas_rpc::endpoint::Fanout::All)
+                            .submit_ops(
+                                &c.chain_profile.key,
+                                &body,
+                                scaas_rpc::endpoint::Fanout::All,
+                            )
                             .await?;
                         row.state = "sent".into();
                         row.detail = match out {
@@ -1109,7 +1116,7 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let c = sdk.chain(&p.chain)?;
+                let c = &sdk.chain(&p.chain)?;
                 let (sor, _, passphrase) = soroban(c)?;
                 if p.signature.is_some() || p.op.is_some() {
                     return Err(SdkError::Argument);
@@ -1124,7 +1131,7 @@ impl Wallet {
                 state::put(&sdk, &row).await?;
                 let blob = SignedOpBlob {
                     v: 1,
-                    chain_uid: c.profile.chain_uid.clone(),
+                    chain_uid: c.chain_profile.chain_uid.clone(),
                     family: "soroban".into(),
                     contract: p.contract,
                     entry: p.entry,
@@ -1142,8 +1149,8 @@ impl Wallet {
             .await
     }
 
-    /// The payee's import (spec §27.5 (c)), each check in its order: the blob's chain and family the profile's
-    /// (`ProfileMismatch`); the contract a listed token, the invocation's own (`ProfileMismatch`); the entry one this SDK can
+    /// The payee's import (spec §27.5 (c)), each check in its order: the blob's chain and family the chain profile's
+    /// (`ChainProfileMismatch`); the contract a listed token, the invocation's own (`ChainProfileMismatch`); the entry one this SDK can
     /// show and simulate (`ImportKindRefused`); a payment's `to` one of `expect.payee` (`ImportNotPayee`); no relayer field
     /// (Soroban binds none) and no fee field (Soroban's ops carry none); the expiry at least 120 s ahead (`ImportExpired`); the
     /// nonce and a pay's `pay_ref` unspent (`ImportConsumed`); then `scaas-ua` rebuilds the signed bytes from the named fields.
@@ -1156,11 +1163,13 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let c = sdk.chain(&expect.chain)?;
+                let c = &sdk.chain(&expect.chain)?;
                 let (sor, _, passphrase) = soroban(c)?;
-                if blob.v != 1 || blob.family != "soroban" || blob.chain_uid != c.profile.chain_uid
+                if blob.v != 1
+                    || blob.family != "soroban"
+                    || blob.chain_uid != c.chain_profile.chain_uid
                 {
-                    return Err(SdkError::ProfileMismatch);
+                    return Err(SdkError::ChainProfileMismatch);
                 }
                 // the shared form's other fields as Soroban writes them; the payload by name, every field known
                 if blob.name != "signed_op"
@@ -1181,7 +1190,7 @@ impl Wallet {
                 let inv = &payload.invocation;
                 listed(c, &blob.contract)?;
                 if inv.contract != blob.contract {
-                    return Err(SdkError::ProfileMismatch);
+                    return Err(SdkError::ChainProfileMismatch);
                 }
                 let kind = OpKind::from_name(&inv.function)
                     .filter(|_| inv.function == blob.entry && inv.sub_invocations.is_empty());
@@ -1278,7 +1287,12 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let r = state::row(&sdk, &op).await?;
-                if r.terminal() || r.name != "soroban" || ex(&r.extra, "signature").is_null() {
+                // an `imported` op is sent only after the user's word (`Op::follow_imported`, user-profiles spec §10.1)
+                if r.terminal()
+                    || r.state == "imported"
+                    || r.name != "soroban"
+                    || ex(&r.extra, "signature").is_null()
+                {
                     return Err(SdkError::Argument);
                 }
                 let s = |k: &str| ex(&r.extra, k).as_str().map(str::to_string);
@@ -1311,7 +1325,7 @@ impl Wallet {
     /// transaction (or its gateway, or for a handed-off op whoever holds it) landed the op; `consumed` when the op is spent and
     /// this row's own transaction did not land it; `expired` past its bound and unspent; a native send's billed failure
     /// `reverted`. A self-relay whose transaction failed or expired stays `sent` (`detail` names why): the op may still land.
-    /// Review T26 B-1 to B-3 (CLI-SDK-18, CLI-RPC-09): one endpoint answers every fact of a step, its op's spent entries read
+    /// Review T26 B-1 to B-3 (CLI-SDK-0018, CLI-RPC-0009): one endpoint answers every fact of a step, its op's spent entries read
     /// before its transaction's status (at a ledger at or above theirs); a row ends only on a decisive read (agreed under
     /// `strict_majority`; under `failover` endpoint 0's when it is not `discovered`); a bound is the chain's: a transfer's or
     /// burn's its expiry ledger, a pay's `valid_until` also against the read ledger's close time, a native transaction's
@@ -1322,10 +1336,11 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let mut r = state::row(&sdk, &op).await?;
-                if r.terminal() {
+                // an `imported` op is not read before the user's word (`Op::follow_imported`, user-profiles spec §10.1)
+                if r.terminal() || r.state == "imported" {
                     return Ok(r.state);
                 }
-                let c = sdk.chain(&r.chain)?;
+                let c = &sdk.chain(&r.chain)?;
                 let (sor, _, passphrase) = soroban(c)?;
                 let w = watch(&r, passphrase)?;
                 let w = &w;
@@ -1377,7 +1392,7 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let c = sdk.chain(&req.chain)?;
+                let c = &sdk.chain(&req.chain)?;
                 let (sor, _, _) = soroban(c)?;
                 let (_, _, pk) = stellar(&sdk, &req.key)?;
                 let to = match holder(&req.to) {
@@ -1419,7 +1434,7 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let c = sdk.chain(&q.chain)?;
+                let c = &sdk.chain(&q.chain)?;
                 let (sor, nid, _) = soroban(c)?;
                 let (_seed, key, pk) = stellar(&sdk, &q.key)?;
                 if g_of(&pk) != q.from || q.fee > cap(&sdk, &q.chain)? {
@@ -1441,6 +1456,7 @@ impl Wallet {
                 // the ledger it is sent at: a status that knows no older ledger can say it never landed (review T26 B-2)
                 let sent_at = latest(sor).await?;
                 let mut row = Row {
+                    refusal: None,
                     op: id.clone(),
                     chain: q.chain.clone(),
                     entry: "payment".into(),
@@ -1463,6 +1479,7 @@ impl Wallet {
                     state: "signed".into(),
                     detail: String::new(),
                     landed: None,
+                    imported: false,
                     relayer_bound: false,
                     gas_limit: None,
                     signer_kind: None,
@@ -1472,6 +1489,7 @@ impl Wallet {
                     message: Value::Null,
                     extra: json!({"max_time": q.max_time, "to": q.to, "amount": q.amount}),
                     fact: None,
+                    verdict: None,
                     basis: None,
                 };
                 state::put(&sdk, &row).await?;

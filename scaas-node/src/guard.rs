@@ -1,4 +1,4 @@
-//! Money safety before every simulation and signature (PAY-FIX2, NODE-JOB-01, -19, -20, NODE-GW-07). A lane is
+//! Money safety before every simulation and signature (PAY-FIX2, NODE-JOB-0001, -0019, -0020, NODE-GW-0007). A lane is
 //! `msg.sender` of everything it signs, and it holds fee income in tokens, so:
 //!
 //! - a job runs only as a named entry: its selector is a row of the entry table (`crate::typed`) on the contract kind it
@@ -54,17 +54,17 @@ pub enum Rule {
     SelfAuth,
     /// A DEX on the chain's DEX list (`dex`), bound to this chain.
     Dex,
-    /// A generation of the chain's `UARegistry` line (`ua_registries`, CTR-UA-65), bound to this chain: its writes (UA-8, ruling R-node; `registerMsig` since typed-signing R1, `registerWebAuthn` / `registerMuSig2` / `registerFrost` since R1b, `registerBlsMulti` since bls-multi Task 10).
+    /// A generation of the chain's `UARegistry` line (`ua_registries`, CTR-UA-0065), bound to this chain: its writes (UA-8, ruling R-node; `registerMsig` since typed-signing R1, `registerWebAuthn` / `registerMuSig2` / `registerFrost` since R1b, `registerBlsMulti` since bls-multi Task 10).
     UaRegistry,
     /// One of the chain's `GovernanceRouter`s (`governance_routers`), bound to this chain (spec 2026-11-02-governance §12.7): its
     /// typed entries only; a router is no target of any other kind's row.
     GovRouter,
     /// An instance of a generic class of the chain's `OpenFactory` (`token_factory`, factory index spec §8.6): `infoOf(target)` lists
-    /// this `contractClass` with `version ≠ 0` (`pqchat`: class 3, UA-7 P32, topics spec P45; `pqvault`: class 4, CTR-PQV-13). An
+    /// this `contractClass` with `version ≠ 0` (`pqchat`: class 3, UA-7 P32, topics spec P45; `pqvault`: class 4, CTR-PQV-0013). An
     /// instance answers no `chainUid()`
     /// (its records are portable): the listing binds it, and no other kind's rule takes it.
     FactoryClass(u16),
-    /// `PqChatStore` (`pqchatstore`, CTR-CHAT-22): the release data's address ([`PQCHATSTORE_ADDRESS`]) whose runtime code
+    /// `PqChatStore` (`pqchatstore`, CTR-CHAT-0022): the release data's address ([`PQCHATSTORE_ADDRESS`]) whose runtime code
     /// hash at the lane's final block is the release data's ([`PQCHATSTORE_RUNTIME_HASH`]); it answers no `chainUid()` and is
     /// made by no factory.
     ChatStore,
@@ -72,7 +72,7 @@ pub enum Rule {
 
 /// `PqChat`'s class on `OpenFactory`'s generic path (D22).
 pub const CLASS_PQCHAT: u16 = 3;
-/// `PqVault`'s class on `OpenFactory`'s generic path (CTR-PQV-13).
+/// `PqVault`'s class on `OpenFactory`'s generic path (CTR-PQV-0013).
 pub const CLASS_PQVAULT: u16 = 4;
 
 /// The factory kinds whose writes run on an instance of their class (`Rule::FactoryClass`), with their contract names.
@@ -86,14 +86,14 @@ fn chatstore_release(k: &str) -> String {
     r[k].as_str().expect("release data field").to_string()
 }
 
-/// CTR-CHAT-22: `PqChatStore`'s runtime code hash, `release-data/PqChatStore.json`'s `runtimeCodeHash` (plan T6).
+/// CTR-CHAT-0022: `PqChatStore`'s runtime code hash, `release-data/PqChatStore.json`'s `runtimeCodeHash` (plan T6).
 pub static PQCHATSTORE_RUNTIME_HASH: std::sync::LazyLock<B256> = std::sync::LazyLock::new(|| {
     chatstore_release("runtimeCodeHash")
         .parse()
         .expect("release data: runtimeCodeHash")
 });
 
-/// CTR-CHAT-22: `PqChatStore`'s one address (the deterministic deployer's CREATE2 of the pinned init code, salt 0), the
+/// CTR-CHAT-0022: `PqChatStore`'s one address (the deterministic deployer's CREATE2 of the pinned init code, salt 0), the
 /// release data's `address` (review P2-3: the address pinned, so no other contract with that runtime is a target).
 pub static PQCHATSTORE_ADDRESS: std::sync::LazyLock<Address> = std::sync::LazyLock::new(|| {
     chatstore_release("address")
@@ -163,7 +163,7 @@ async fn no_pending_party(chain: &Chain, w: &Work) -> Result<(), Refusal> {
         Ok(None) => return Ok(()),
         Err(e) => return read("PQZ parties")(e).map_or(Ok(()), Err),
     };
-    // NODE-JOB-28 (CTR-UA-43): the key reads follow the token's scope, as its `_keyOf` / `_keyAtOf`
+    // NODE-JOB-0028 (CTR-UA-0043): the key reads follow the token's scope, as its `_keyOf` / `_keyAtOf`
     let scope = match crate::pqz::key_scope(chain, w.to).await {
         Ok((s, _)) => s,
         Err(e) => return read("pqzVerifyConfig")(e).map_or(Ok(()), Err),
@@ -254,7 +254,7 @@ async fn no_pending_party(chain: &Chain, w: &Work) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// NODE-JOB-28 (spec 2026-11-13-pqz-three-keys §3, §7; CTR-PQZ-41): on a token with the opening on, the public rollover
+/// NODE-JOB-0028 (spec 2026-11-13-pqz-three-keys §3, §7; CTR-PQZ-0041): on a token with the opening on, the public rollover
 /// (`UAPqzRollOver`, `mtxRollOver`) is refused `ROLLOVER_SIGNED_ONLY`, zero sends (the token reverts `RollOverSignedOnly`; the
 /// holder signs `mtxRollOverSigned`, row `PqzRollOver`); on an `OFFCHAIN` token a debit with auditor copies whose auditor has no
 /// key of the token's scope is `AUDITOR_KEY_MISSING`, back in the queue (the auditor may register), before anything is sent.
@@ -323,7 +323,7 @@ pub async fn pqz_rotated(chain: &Chain, w: &Work, lookback: u64) -> anyhow::Resu
         .await
 }
 
-/// Round 3t (CTR-PQZ-36, spec §10): a PQZ job's token emitted a `VerifierFeeSet` that moved the fee ([`fee_moves`]) in the last
+/// Round 3t (CTR-PQZ-0036, spec §10): a PQZ job's token emitted a `VerifierFeeSet` that moved the fee ([`fee_moves`]) in the last
 /// `lookback` blocks (the event is
 /// evidence of the cause of an `AuthRejected` / `PqzVerdictMismatch(3)`, not proof); `Ok(false)` for any other job.
 pub async fn pqz_fee_changed(chain: &Chain, w: &Work, lookback: u64) -> anyhow::Result<bool> {
@@ -353,7 +353,7 @@ fn fee_moves(logs: &[alloy::rpc::types::Log]) -> bool {
 // meets a rotation is reported `dead` with `ProofRejected`; use the job's claim block once the node's own queue carries it
 pub const ROTATION_LOOKBACK: u64 = 10_000;
 
-/// What a refused simulation of an EVM job means (NODE-LANE-09; Fable E N-1: one classifier for every runner of the EVM
+/// What a refused simulation of an EVM job means (NODE-LANE-0009; Fable E N-1: one classifier for every runner of the EVM
 /// contracts, the pipelined `Submitter` and the generic `lane_runner` (Hedera), so one rule on every chain).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
@@ -373,6 +373,14 @@ pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
     chain.nonce_spent(m).await
 }
 
+/// The registry's `setPaymentKemKey` or `setPaymentRequest` calldata (the round 3 class rule's rows).
+fn is_payment_row(data: &[u8]) -> bool {
+    use crate::abi::IUARegistry::{setPaymentKemKeyCall, setPaymentRequestCall};
+    data.get(..4).is_some_and(|s| {
+        s == setPaymentKemKeyCall::SELECTOR || s == setPaymentRequestCall::SELECTOR
+    })
+}
+
 /// [`Verdict`] of a simulation (or the guard's build step) that refused `w` with `reason` (a `decode_revert` string or a named
 /// refusal): a liquidity order already pulled, an invalidation in force or a used subject nonce are `consumed` (G6, MT-8, R80); a
 /// PQZ debit over the lane's cap on a `LOG` token, a starved capability check, a regulated refusal (spec §7), a wrap limit
@@ -380,14 +388,22 @@ pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
 /// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`.
 pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::PqzRefusal;
+    // NODE-LANE-0023, payment writes: the registry's refusal of its own `setPaymentKemKey` / `setPaymentRequest` is never the
+    // node's verdict (its cause can change; the node reads no count, version or slot): back in the queue under the decoded
+    // error until the job's deadline. Only for these two selectors: another job relaying one of their errors keeps the
+    // plain path below. Review R3-2: the registry's answer only, as `gas_capped` tags it; a refusal the node writes itself
+    // (a gas cap, a chain limit, a guard policy, an adapter's deadline) keeps its own verdict.
+    if is_payment_row(&w.data) && reason.starts_with(PAYMENT_WRITE_REFUSED) {
+        return Verdict::Requeue(reason);
+    }
     if reason.starts_with(LIQUIDITY_ORDER_CLOSED) {
         return Verdict::Consumed(Some(reason));
     }
-    // NODE-JOB-29: an ML-DSA key's cache is incomplete; a part may still land (anyone may send it), so the job waits
+    // NODE-JOB-0029: an ML-DSA key's cache is incomplete; a part may still land (anyone may send it), so the job waits
     if reason.starts_with("UAKeyNotCached") {
         return Verdict::Requeue(format!("{UA_KEY_NOT_CACHED}: {reason}"));
     }
-    // CTR-UA-65: the holding generation refuses the cache (its verifier has a precompile): the key's cache never completes
+    // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): the key's cache never completes
     if reason.starts_with("UAKeyCache") {
         return Verdict::Dead(format!("{UA_KEY_NOT_CACHEABLE}: {reason}"));
     }
@@ -396,7 +412,7 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     if reason.starts_with("UAVerifyGas") {
         return Verdict::Requeue(format!("{UA_VERIFY_GAS}: {reason}"));
     }
-    // NODE-JOB-24 (group 3h, pqz-proof-path spec §10): under `LOG` a holder of bit 24 may switch the token to `NONE` and the job
+    // NODE-JOB-0024 (group 3h, pqz-proof-path spec §10): under `LOG` a holder of bit 24 may switch the token to `NONE` and the job
     // may land: `PROOF_STORE_OVER_LANE_CAP`, back in the queue; under `NONE`, or without the view, the plain refusal
     if over_cap(&reason) && crate::pqz::is_debit(w) {
         match chain.call_view(w.to, IPqzToken::proofStoreCall {}).await {
@@ -432,6 +448,12 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     {
         return Verdict::Dead(format!("{code}: {reason}"));
     }
+    // D2-5 (CTR-CHAT-0027 C9, CTR-CHAT-0010, CTR-PQV-0006): an exit applies at the head whenever it lands within `EXIT_LAG_MAX` of the
+    // epoch it names, and anyone may land its public calldata; a refusal that a later head clears (the leaves owed, the named
+    // epoch still incomplete) keeps the job queued. Past the lag the contract answers `PqChatExitLag` / `PqVaultExitLag`: dead.
+    if let Some(r) = exit_wait(&w.data, &reason) {
+        return Verdict::Requeue(r);
+    }
     // regulated-kinds spec §7: a freeze, a pause, an eligibility or the registry may lift and the payload may still land
     if crate::abi::regulated_refusal(&reason).is_some() {
         return Verdict::Requeue(format!("REGULATED_REFUSED: {reason}"));
@@ -440,7 +462,7 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     if crate::abi::wrap_limit_refusal(&reason).is_some() {
         return Verdict::Requeue(format!("WRAP_LIMIT_REFUSED: {reason}"));
     }
-    // round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §4): a wrap or a mint above a cap (an unwrap or a cap change lifts
+    // round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §4): a wrap or a mint above a cap (an unwrap or a cap change lifts
     // it), a cap setter before its `eta` (`GrantNotReady(31, …)`, the clock lifts it) or under a floor at its apply (supply or
     // the other setter lifts it); `MaxSupplyInvalid`, `MaxWrapSupplyInvalid` and `FeatureNotSet(31)` stay `dead` by name below
     if crate::abi::supply_cap_refusal(&reason).is_some_and(|(_, liftable)| liftable)
@@ -448,12 +470,12 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     {
         return Verdict::Requeue(format!("SUPPLY_CAP_REFUSED: {reason}"));
     }
-    // set-auditor (spec §8, CTR-GOV-31): a bit-32 confirm before its proposal's `eta` lands once the clock reaches it (as a cap
+    // set-auditor (spec §8, CTR-GOV-0031): a bit-32 confirm before its proposal's `eta` lands once the clock reaches it (as a cap
     // setter's `GrantNotReady(31, …)`); every other auditor refusal stays `dead` by name below
     if reason.starts_with("AuditorNotReady") && auditor_op(&w.data) {
         return Verdict::Requeue(format!("AUDITOR_NOT_READY: {reason}"));
     }
-    // round 3zb (CTR-GOV-29, spec §4; NODE-LANE-09's class): a burner's or a minter's grant window spent (`GrantExhausted(3)`):
+    // round 3zb (CTR-GOV-0029, spec §4; NODE-LANE-0009's class): a burner's or a minter's grant window spent (`GrantExhausted(3)`):
     // the next window lifts it. Every other grant refusal (the job's own subject lacks the power) stays `dead` by name.
     if crate::abi::gov_word(&reason, "GrantExhausted", "field") == Some(GRANT_WINDOW)
         && window_op(&w.data)
@@ -484,14 +506,14 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
             Verdict::Dead(reason)
         };
     }
-    // round 3t (CTR-PQZ-36, spec §10): `AuthRejected` after an indexed `VerifierFeeSet` of its token is `PQZ_FEE_MISMATCH`, back
+    // round 3t (CTR-PQZ-0036, spec §10): `AuthRejected` after an indexed `VerifierFeeSet` of its token is `PQZ_FEE_MISMATCH`, back
     // in the queue (a decrease may restore the word), never `dead`; without the event `dead`
     if reason.starts_with("AuthRejected") {
         return fee_moved(chain, w, &reason)
             .await
             .unwrap_or(Verdict::Dead(reason));
     }
-    // NODE-JOB-28: the public rollover on an opening token never lands (the lease-time check names it first, `three_keys`)
+    // NODE-JOB-0028: the public rollover on an opening token never lands (the lease-time check names it first, `three_keys`)
     if reason.starts_with("RollOverSignedOnly") {
         return Verdict::Dead(format!("ROLLOVER_SIGNED_ONLY: {reason}"));
     }
@@ -510,12 +532,12 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     }
 }
 
-/// Governance bit 31 `SUPPLY_CAP_ADJUSTABLE` (CTR-GOV-30): its setters' pending refusal is `GrantNotReady(31, 0, eta)`.
+/// Governance bit 31 `SUPPLY_CAP_ADJUSTABLE` (CTR-GOV-0030): its setters' pending refusal is `GrantNotReady(31, 0, eta)`.
 const SUPPLY_CAP_ADJUSTABLE: u8 = 31;
 /// `GrantExhausted`'s field 3: the grant's `perWindow` spent in the current window.
 const GRANT_WINDOW: u8 = 3;
 
-/// The router's bit-32 ops (CTR-GOV-31, set-auditor spec §8), by the job's selector: the only ones whose `AuditorNotReady` the
+/// The router's bit-32 ops (CTR-GOV-0031, set-auditor spec §8), by the job's selector: the only ones whose `AuditorNotReady` the
 /// clock lifts (closing review C3; any other job carrying that error is `dead` by name).
 fn auditor_op(data: &[u8]) -> bool {
     data.get(..4).is_some_and(|s| {
@@ -589,7 +611,7 @@ fn verdict_field(reason: &str) -> Option<u8> {
         .ok()
 }
 
-/// Round 3t (CTR-PQZ-36, spec §10, T55's pattern): `PQZ_FEE_MISMATCH` when the job's token emitted a `VerifierFeeSet` that moved
+/// Round 3t (CTR-PQZ-0036, spec §10, T55's pattern): `PQZ_FEE_MISMATCH` when the job's token emitted a `VerifierFeeSet` that moved
 /// the fee since intake (the `ROTATION_LOOKBACK` window; a cancel `(cur, cur)` is no move, Fable 3r3s3t P3-4); an unreadable log
 /// is `PQZ_FEE_LOG_UNREAD`, back in the queue, never counted as a move.
 async fn fee_moved(chain: &Chain, w: &Work, reason: &str) -> Option<Verdict> {
@@ -604,10 +626,43 @@ async fn fee_moved(chain: &Chain, w: &Work, reason: &str) -> Option<Verdict> {
     }
 }
 
-/// NODE-JOB-28 (spec 2026-11-13-pqz-three-keys §12): an op the connected chain cannot include, by its own limits (the block gas
+/// NODE-JOB-0028 (spec 2026-11-13-pqz-three-keys §12): an op the connected chain cannot include, by its own limits (the block gas
 /// limit bounds regular + state under EIP-8037; 2^24 regular gas per transaction, EIP-7825; the calldata floor, EIP-7976), is
 /// refused by this name instead of sent. The operator's own `max_gas_per_tx` is not a chain limit and keeps its plain refusal.
 pub const TX_EXCEEDS_CHAIN_LIMIT: &str = "TX_EXCEEDS_CHAIN_LIMIT";
+
+/// D2-5: an exit job (a tree session's `treeLeave` / `treeRemove`, mode 0's `leave` / `remove`, PqVault's `leaveVault` /
+/// `removeVaultMembers`) refused by a state a later head clears: queued under this name, never `dead` within the lag.
+pub const EXIT_WAITING: &str = "EXIT_WAITING";
+/// The refusals of an exit that a later head may clear (D2-5): the leaves owed at the head, the named epoch not complete yet.
+const EXIT_WAITS: [&str; 3] = ["PqChatTreeBacklog", "PqChatIncomplete", "PqVaultIncomplete"];
+
+/// D2-5: the requeue reason of an exit job refused by a state a later head clears; `None` for any other job or refusal.
+pub fn exit_wait(data: &[u8], reason: &str) -> Option<String> {
+    (exit_op(data) && EXIT_WAITS.iter().any(|p| reason.starts_with(p)))
+        .then(|| format!("{EXIT_WAITING}: {reason}"))
+}
+
+/// `data` calls an exit entry of `PqChat` or `PqVault` (D2-5).
+fn exit_op(data: &[u8]) -> bool {
+    const EXITS: [&str; 6] = [
+        "treeLeave",
+        "treeRemove",
+        "leave",
+        "remove",
+        "leaveVault",
+        "removeVaultMembers",
+    ];
+    data.get(..4).is_some_and(|sel| {
+        crate::typed::rows().iter().any(|r| {
+            r.selector[..] == *sel
+                && EXITS.contains(&r.entry)
+                && r.contracts
+                    .iter()
+                    .any(|c| *c == "pqchat" || *c == "pqvault")
+        })
+    })
+}
 
 /// The refusal of a relayed PQ registration (`register` with its `R_REG` proof) whose gas estimate is over the
 /// per-transaction cap ([`total_cap`]: `max_gas_per_tx`, the block gas limit) or that the chain's estimate refuses for
@@ -622,26 +677,32 @@ pub fn pq_register(data: &[u8]) -> bool {
             .is_ok_and(|c| !c.pqzPop.is_empty())
 }
 
-/// NODE-JOB-29 (CTR-UA-23, owner 2026-11-15): a check of an ML-DSA key on a registry whose verifier of the kind has no precompile
+/// NODE-JOB-0029 (CTR-UA-0023, owner 2026-11-15): a check of an ML-DSA key on a registry whose verifier of the kind has no precompile
 /// reverts `UAKeyNotCached(ua)` until every part of the key's expanded-key cache is stored. The job waits under this name, `queued`,
 /// never `dead`: anyone may send the parts (`cacheExpandedKey`), and for a `register` the lane sends them itself.
 pub const UA_KEY_NOT_CACHED: &str = "UA_KEY_NOT_CACHED";
 
-/// Review Focus 5 (CTR-UA-68, N13): a registry check starved of gas (`UAVerifyGas`): back in the queue, never `dead`, while a
+/// NODE-LANE-0023, payment writes (review round 3 fix check R3-2): the registry's own refusal of a `setPaymentKemKey` /
+/// `setPaymentRequest` simulation, tagged where the contract answers (`gas_capped`'s `simulate`, both runners), so the
+/// class rule in [`revert_verdict`] takes that answer only; every refusal the node writes itself (the gas caps, the chain's
+/// limits, a guard policy, an adapter's deadline) keeps its own verdict. The job waits under `PAYMENT_WRITE_REFUSED: <error>`.
+pub const PAYMENT_WRITE_REFUSED: &str = "PAYMENT_WRITE_REFUSED";
+
+/// Review Focus 5 (CTR-UA-0068, N13): a registry check starved of gas (`UAVerifyGas`): back in the queue, never `dead`, while a
 /// resend with a fresh estimate may land.
 pub const UA_VERIFY_GAS: &str = "UA_VERIFY_GAS";
 
-/// CTR-UA-65 (F9): a registration (or `cacheExpandedKey`) of a kind sent to a generation where the kind is not registrable
+/// CTR-UA-0065 (F9): a registration (or `cacheExpandedKey`) of a kind sent to a generation where the kind is not registrable
 /// (verify-only there, or not carried): refused before sending; the refusal names `kindHome(kind)`.
 pub const UA_VERIFY_ONLY: &str = "UA_VERIFY_ONLY";
-/// CTR-UA-65 (F9): a key write sent to a generation that does not hold the record, or a PQZ write sent elsewhere than the
+/// CTR-UA-0065 (F9): a key write sent to a generation that does not hold the record, or a PQZ write sent elsewhere than the
 /// record's PQZ home: refused before sending; the refusal names `holderOf(ua)` / `pqzHomeOf(ua)`.
 pub const UA_WRONG_GENERATION: &str = "UA_WRONG_GENERATION";
-/// NODE-JOB-29 (CTR-UA-65): the holding generation refuses the cache (`UAKeyCache`, its verifier has a precompile): a key that
+/// NODE-JOB-0029 (CTR-UA-0065): the holding generation refuses the cache (`UAKeyCache`, its verifier has a precompile): a key that
 /// waits for its cache never completes, `dead` under this name.
 pub const UA_KEY_NOT_CACHEABLE: &str = "UA_KEY_NOT_CACHEABLE";
 
-/// Where a registry write belongs on the line (CTR-UA-65).
+/// Where a registry write belongs on the line (CTR-UA-0065).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LineTarget {
     /// A registration or a cache part of `kind`: `kindHome(kind)`.
@@ -668,6 +729,9 @@ pub fn line_target(data: &[u8]) -> Option<LineTarget> {
         registerWebAuthnCall::SELECTOR => Kind(0x0100),
         registerBlsMultiCall::SELECTOR => Kind(0x0121),
         setKemKeyCall::SELECTOR => Holder(setKemKeyCall::abi_decode(data).ok()?.ua),
+        // ZAP-0054: the record space of the generation holding `ua` (a UA held by an older one has none there: the contract decides)
+        setPaymentKemKeyCall::SELECTOR => Holder(setPaymentKemKeyCall::abi_decode(data).ok()?.ua),
+        setPaymentRequestCall::SELECTOR => Holder(setPaymentRequestCall::abi_decode(data).ok()?.ua),
         acceptMembershipCall::SELECTOR => Holder(acceptMembershipCall::abi_decode(data).ok()?.ua),
         updateMsigCall::SELECTOR => Holder(updateMsigCall::abi_decode(data).ok()?.ua),
         setPqzKeyCall::SELECTOR => PqzHome(setPqzKeyCall::abi_decode(data).ok()?.ua),
@@ -691,38 +755,72 @@ pub fn mldsa_cache(kind: u16) -> Option<(usize, u64)> {
     }
 }
 
-/// `(kind, pk)` of a `register` calldata whose key is an ML-DSA public key of its kind's length (NODE-JOB-29); `None` otherwise.
+/// `(kind, pk)` of a `register` calldata whose key is an ML-DSA public key of its kind's length (NODE-JOB-0029); `None` otherwise.
 pub fn mldsa_register(data: &[u8]) -> Option<(u16, Bytes)> {
     use alloy::sol_types::SolCall;
     let c = crate::abi::IUARegistry::registerCall::abi_decode(data).ok()?;
     (mldsa_cache(c.kind)?.0 == c.keyData.len()).then_some((c.kind, c.keyData))
 }
 
-/// NODE-JOB-29 (owner O7, 2026-11-16): an ML-DSA `register` whose `pop` (or attributes) the off-chain check refuses is `dead` under
+/// NODE-JOB-0029 (owner O7, 2026-11-16): an ML-DSA `register` whose `pop` (or attributes) the off-chain check refuses is `dead` under
 /// this name before the lane sends any cache part: the registry runs the same check once the key is cached, so it could never land.
 pub const UA_REGISTER_POP_REFUSED: &str = "UA_REGISTER_POP_REFUSED";
 
 /// `ua_portable::check_registration` on a `register` calldata (a single key, no `msig` members): what the registry checks at step 6 once
-/// the key's cache is complete. An extra check; the contract stays the guard.
-pub fn register_pop(data: &[u8]) -> Result<(), String> {
+/// the key's cache is complete; then each `attrs.paymentKems` entry, outside the PoP (ZAP-0054), as its `_entries` checks it: the
+/// family listed in `families` (the target's `paymentKemFamilies()`), one per family, the key, `sig` with `keyData` and `members`
+/// empty, the signature by the registering key over its `UAPaymentKemRecord` (review Codex F-1). Extra checks; the contract stays
+/// the guard.
+pub fn register_pop(data: &[u8], families: alloy::primitives::U256) -> Result<(), String> {
     use alloy::sol_types::SolCall;
+    use scaas_ua::ua_portable as up;
     let c = crate::abi::IUARegistry::registerCall::abi_decode(data)
         .map_err(|e| format!("register calldata: {e}"))?;
-    let a = scaas_ua::ua_portable::UAAttrs {
+    let a = up::UAAttrs {
         pqz_key: c.attrs.pqzKey.to_vec(),
         pqz_pop_hash: c.attrs.pqzPopHash.0,
-        kem: scaas_ua::ua_portable::KemKey {
+        kem: up::KemKey {
             scheme: c.attrs.kem.scheme,
             mlkem_ek: c.attrs.kem.mlkemEk.to_vec(),
             x25519: c.attrs.kem.x25519.0,
         },
         kem_pk_hash: c.attrs.kemPkHash.0,
+        // ZAP-0054: the payment KEM entries are outside the PoP: checked below, each by its own signature
+        ..Default::default()
     };
-    scaas_ua::ua_portable::check_registration(c.kind, &c.keyData, &a, &c.pop, &c.pqzPop, &|_| None)
-        .map_err(|e| e.code().to_string())
+    up::check_registration(c.kind, &c.keyData, &a, &c.pop, &c.pqzPop, &|_| None)
+        .map_err(|e| e.code().to_string())?;
+    let ua = scaas_ua::derive_ua(c.kind, &c.keyData, false).map_err(|e| e.code().to_string())?;
+    let mut seen = alloy::primitives::U256::ZERO;
+    for e in &c.attrs.paymentKems {
+        let bit = alloy::primitives::U256::from(1) << e.family;
+        if families & bit == alloy::primitives::U256::ZERO
+            || seen & bit != alloy::primitives::U256::ZERO
+        {
+            return Err(format!("PaymentKemFamily({})", e.family));
+        }
+        seen |= bit;
+        if !e.sig.keyData.is_empty() || !e.sig.members.is_empty() {
+            return Err("UAUnauthorized".into());
+        }
+        let k = &e.kem;
+        let kem_pk = [&[k.scheme][..], &k.mlkemEk, &k.x25519.0].concat();
+        up::check_payment_kem_record(
+            c.kind,
+            &c.keyData,
+            &ua,
+            e.family,
+            e.version,
+            &kem_pk,
+            &e.sig.signature,
+            &|_| None,
+        )
+        .map_err(|e| e.code().to_string())?;
+    }
+    Ok(())
 }
 
-/// The node's own cache part job (NODE-JOB-29): the named op `cacheExpandedKey {kind, pk, part}` on `registry`, built by the same
+/// The node's own cache part job (NODE-JOB-0029): the named op `cacheExpandedKey {kind, pk, part}` on `registry`, built by the same
 /// parser as every job's (`typed.rs`'s plain row), so the calldata comes from the named fields.
 pub fn cache_part_op(
     registry: Address,
@@ -758,6 +856,10 @@ pub const MAX_TX_GAS: u64 = 1 << 24;
 /// EIP-8037 `TX_MAX_TOTAL_GAS_LIMIT`: the largest gas limit (regular + state) a transaction may carry (Nethermind 2.2.0
 /// `Eip8037Constants`, PR #13627).
 pub const MAX_TX_TOTAL_GAS: u64 = u32::MAX as u64;
+/// ARCH-POS-0033 (owner 2026-11-30), NODE-DEX-0083: the state gas one DEX settlement job (`mtxSettle`) may take beyond the 2^24
+/// regular gas under Amsterdam: its gas limit is at most `MAX_TX_GAS + DEX_SETTLE_STATE_GAS`, so EIP-8037's reservoir, which
+/// `TokenCall`'s 500,000 cannot cap, holds at most this much for an outside token to draw.
+pub const DEX_SETTLE_STATE_GAS: u64 = 1 << 24;
 
 /// The EIP-7976 calldata floor of a call to another account, which counts as regular gas: 12,000 (EIP-2780) + 3,000
 /// (cold recipient, EIP-8038) + 64 per calldata byte. Measured on the SCaaS testnet: a 220,415 B transaction paid exactly
@@ -791,7 +893,7 @@ pub struct Facts {
     pub gov_router: bool,
     /// `infoOf(target)`'s `(contractClass, version)` on `token_factory`, when made there (read for a factory class's rule only).
     pub listed: Option<(u16, u64)>,
-    /// `chainUid()` equals this chain's (NODE-GW-07).
+    /// `chainUid()` equals this chain's (NODE-GW-0007).
     pub bound: bool,
 }
 
@@ -822,92 +924,44 @@ pub fn allowed(rule: Rule, f: &Facts) -> bool {
         }
 }
 
-/// The chain's relay-fee router (CTR-MTX-27) and the node's policy for it (`params.relay_fee`, `RelayParams`).
+/// The chain's relay-fee router (CTR-MTX-0027) and the node's policy for it (`params.relay_fee`, `RelayParams`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelayFee {
     pub router: Address,
     /// `RelayFeeExecutor`: the router's first `CREATE` (constructor, nonce 1), so derived, never configured.
     pub executor: Address,
     pub params: crate::config::RelayParams,
-    /// `relay_fee.min_wei_value = { "<token>" = wei per base unit }`: the node's floor price of a fee token.
-    pub min_wei_value: HashMap<Address, Price>,
+    /// `relay_fee."<token>"` (NODE-JOB-0037, the fee file): the fee tokens, a rate in wei per base unit.
+    pub fees: HashMap<Address, crate::config::TokenFee>,
 }
 
 impl RelayFee {
     /// `None` without `params.relay_fee.router`; a router that is not an address is a startup error.
     pub fn from_cfg(cfg: &ChainCfg) -> anyhow::Result<Option<Self>> {
         let params = cfg.relay_params()?;
-        let prices = cfg
-            .params
-            .get("relay_fee")
-            .and_then(|t| t.get("min_wei_value"));
         let Some(r) = params.router.as_deref() else {
             // fix 1 (review minor 2): set but unusable is a startup error
-            if prices.is_some() {
+            if !params.tokens.is_empty() || params.default.is_some() {
                 anyhow::bail!(
-                    "params.relay_fee.min_wei_value is set without params.relay_fee.router"
+                    "RELAY_FEE_CONFIG: fee tokens are set without params.relay_fee.router"
                 );
             }
             return Ok(None);
         };
         let router = crate::metatx::addr(r)
             .map_err(|e| anyhow::anyhow!("params.relay_fee.router: {e:#}"))?;
-        let mut min_wei_value = HashMap::new();
-        if let Some(v) = prices {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow::anyhow!("params.relay_fee.min_wei_value must be a table of token = wei")
-            })?;
-            for (k, n) in table {
-                let token = crate::metatx::addr(k)
-                    .map_err(|e| anyhow::anyhow!("params.relay_fee.min_wei_value.{k}: {e:#}"))?;
-                let price = parse_price(n).ok_or_else(|| anyhow::anyhow!(
-                    "params.relay_fee.min_wei_value.{k} must be a non-negative integer (wei per base unit) or \"<wei>/<10^k>\" \
-                     (wei per 10^k base units), not {n}"))?;
-                if min_wei_value.insert(token, price).is_some() {
-                    anyhow::bail!("params.relay_fee.min_wei_value names token {token:#x} twice");
-                }
-            }
-        }
+        let fees = params.fee_tokens(crate::metatx::addr)?;
         Ok(Some(Self {
             router,
             executor: router.create(1),
             params,
-            min_wei_value,
+            fees,
         }))
     }
 }
 
-/// `min_wei_value`'s value: an integer or decimal string (wei per base unit), or `"<wei>/<per>"` with `per` a power of
-/// ten (wei per `per` base units).
-fn parse_price(n: &toml::Value) -> Option<Price> {
-    let dec = |s: &str| {
-        (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| s.parse::<u128>().ok())
-            .flatten()
-    };
-    match n {
-        toml::Value::Integer(i) => Some(Price {
-            wei: u128::try_from(*i).ok()?,
-            per: 1,
-        }),
-        toml::Value::String(s) => match s.split_once('/') {
-            None => Some(Price {
-                wei: dec(s)?,
-                per: 1,
-            }),
-            Some((w, p)) => {
-                let per = dec(p)?;
-                let t = per.to_string();
-                (t.starts_with('1') && t[1..].bytes().all(|b| b == b'0'))
-                    .then_some(Price { wei: dec(w)?, per })
-            }
-        },
-        _ => None,
-    }
-}
-
-/// A relay-fee call (`relay`, CTR-MTX-27) with its payer and payee as ids.
-struct RelayCall {
+/// A relay-fee call (`relay`, CTR-MTX-0027) with its payer and payee as ids.
+pub(crate) struct RelayCall {
     target: Address,
     call: Bytes,
     token: Address,
@@ -955,10 +1009,10 @@ pub fn relay_inner_ok(routers: &[Address], data: &[u8]) -> Result<(), String> {
     }
 }
 
-/// NODE-LANE (CTR-MTX-27) intake of a `relay` call before any simulation: the target is the router; the fee
+/// NODE-LANE (CTR-MTX-0027) intake of a `relay` call before any simulation: the target is the router; the fee
 /// token is registered; the payee is never the executor (the router's own `_shape`, refused here before gas is spent; the
 /// token's `RelayFee` struct binds the rest: from, target, callDataHash, payee, value, validUntil, relayer = the router); the
-/// fee reaches this lane (open mode or bound to it) and is at least `min_amount`, else the job is refused unless
+/// fee reaches this lane (open mode or bound to it), else the job is refused unless
 /// `relay_bound_payee` (a sponsored job). Returns the inner target, which must be bound to this chain. The gas side
 /// is [`relay_fee_covers`], after the simulation.
 pub fn relay_call_ok(
@@ -983,23 +1037,20 @@ pub fn relay_call_ok(
     if c.payee == rf.executor.into_word() {
         return Err("RELAY_FEE_SHAPE: the payee is the router's executor".into());
     }
-    let amount = u128::try_from(c.value).unwrap_or(u128::MAX);
     crate::adapter::relay_fee_ours(
         c.payee == rf.router.into_word(),
         c.payee == lane.into_word(),
-        amount,
         &rf.params,
     )
     .map_err(|e| format!("RELAY_FEE_REFUSED: {e}"))?;
     Ok(c.target)
 }
 
-/// The fee covers the lane's known cost (owner rule: the relayer never loses): a relay fee that reaches this lane must
-/// be worth, at the token's `relay_fee.min_wei_value`, at least [`relay_quote`] of the simulated call. A derived payer's
-/// verify costs what its kind costs (a P-256 passkey cap 0.4 M gas, a Solidity PQ verify 1.4–6 M), so its relay fee on a
-/// token with no price is refused; a native payer (an EOA, padded) keeps T17's `min_amount` rule (owner ruling 2026-10-28,
-/// item 7) unless its token has a price. A sponsored fee (bound elsewhere, `relay_bound_payee`) is not priced. Any other
-/// call passes.
+/// The fee covers the lane's known cost (owner rule: the relayer never loses): a relay fee that reaches this lane, on a
+/// token whose fee-file table sets `convert = true`, must be worth, at its `rate`, at least [`relay_quote`] of the
+/// simulated call (NODE-JOB-0037). No conversion: no check for a native payer; a derived payer is refused unless its token
+/// has a `rate` and `convert = true` ([`relay_price`]). A sponsored fee (bound
+/// elsewhere, `relay_bound_payee`) is not priced. Any other call passes.
 pub fn relay_fee_covers(
     rf: &RelayFee,
     lane: Address,
@@ -1013,37 +1064,47 @@ pub fn relay_fee_covers(
     };
     let quote = relay_quote(gas, ceiling, l1_fee);
     let amount = u128::try_from(c.value).unwrap_or(u128::MAX);
-    if !price_covers(&price, amount, quote) {
+    if !price.covers(amount, quote) {
         // the quote follows the fees of the moment (review minor 3): a retry, never a kill
-        return Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {amount} x min_wei_value {}/{} wei is below the quote \
-            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", price.wei, price.per)));
+        return Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {amount} x rate {}/{} wei is below the quote \
+            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", price.units, price.per)));
     }
     Ok(())
 }
 
-/// The relay-fee call and its token's price when the job is priced (the fee reaches this lane); `None` when it is not
-/// (not a relay-fee call, a sponsored fee, a native payer on an unpriced token); a derived payer on an unpriced token is
-/// refused.
-fn relay_price(
+/// The relay-fee call and its token's rate when the job is priced (the fee reaches this lane and its token converts).
+/// A derived payer is relayed only on a token whose rule (token table, else `default`) has a `rate` and `convert = true`,
+/// else refused, naming which is missing: its verify gas depends on its kind (owner 2026-12-04, NODE-JOB-0037 (8), EVM and
+/// Hedera, until per-job fee enforcement is built).
+pub(crate) fn relay_price(
     rf: &RelayFee,
     lane: Address,
     data: &[u8],
-) -> Result<Option<(RelayCall, Price)>, Refusal> {
+) -> Result<Option<(RelayCall, crate::config::Rate)>, Refusal> {
     let Some(c) = relay_call(data) else {
         return Ok(None);
     };
     if c.payee != rf.router.into_word() && c.payee != lane.into_word() {
         return Ok(None);
     }
-    match rf.min_wei_value.get(&c.token).copied() {
-        Some(p) => Ok(Some((c, p))),
-        None if c.derived => Err(Refusal::Policy(format!(
-            "RELAY_FEE_REFUSED: params.relay_fee.min_wei_value has no price for token \
-            {:#x} (a derived payer's verify gas depends on its kind)",
+    let default = rf.params.default.as_ref();
+    let rate = crate::config::conversion(&rf.fees, default, &c.token);
+    if c.derived && rate.is_none() {
+        let why = if crate::config::fee_rule(&rf.fees, default, &c.token, None)
+            .rate
+            .is_none()
+        {
+            "has no rate in the fee file"
+        } else {
+            "does not convert (convert = false)"
+        };
+        return Err(Refusal::Policy(format!(
+            "RELAY_FEE_REFUSED: token {:#x} {why}: a derived payer is relayed only on a token with a rate and \
+            convert = true (its verify gas depends on its kind)",
             c.token
-        ))),
-        None => Ok(None),
+        )));
     }
+    Ok(rate.map(|rate| (c, rate)))
 }
 
 /// Fix 1 (review I1): a priced relay-fee job's fee ceiling is `FEE_HEADROOM` x the max fee per gas of its first send.
@@ -1063,19 +1124,6 @@ pub fn relay_quote(gas: u64, ceiling: u128, l1_fee: u128) -> u128 {
     u128::from(gas)
         .saturating_mul(ceiling)
         .saturating_add(l1_fee.saturating_mul(FEE_HEADROOM))
-}
-
-/// `relay_fee.min_wei_value`: `wei` per `per` base units (`per` a power of ten).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Price {
-    pub wei: u128,
-    pub per: u128,
-}
-
-/// `floor(amount × wei / per) >= quote`, exact (`amount × wei >= quote × per` in 256 bits).
-pub fn price_covers(p: &Price, amount: u128, quote: u128) -> bool {
-    use alloy::primitives::U256;
-    U256::from(amount) * U256::from(p.wei) >= U256::from(quote) * U256::from(p.per)
 }
 
 /// The in-flight hold key of subject `id` on `token` (review I2).
@@ -1106,7 +1154,7 @@ pub fn reason_is_out_of_gas(data: &[u8]) -> bool {
             .is_ok_and(|e| e.reason.is_empty())
 }
 
-/// `ILiquidityPullToken`'s ERC-165 id: the selector of `mtxLiquidityPull` (CTR-DEX-30).
+/// `ILiquidityPullToken`'s ERC-165 id: the selector of `mtxLiquidityPull` (CTR-DEX-0030).
 pub const LIQUIDITY_PULL_ID: [u8; 4] = [0x85, 0xfd, 0xfd, 0x38];
 /// The liquidity module's group (`SCaaSDexCore.GROUP_LIQUIDITY`).
 pub const GROUP_LIQUIDITY: u8 = 11;
@@ -1118,7 +1166,7 @@ pub fn liquidity_marked(groups: &[u8]) -> bool {
     groups.contains(&GROUP_LIQUIDITY)
 }
 
-/// A kind's verify cap (CTR-DEX-26's table); `None` for a kind the table does not name (the simulation decides).
+/// A kind's verify cap (CTR-DEX-0026's table); `None` for a kind the table does not name (the simulation decides).
 pub fn verify_cap(kind: u16) -> Option<u64> {
     Some(match kind {
         0x0131 => 5_950_000, // mldsa65 (cached key)
@@ -1126,9 +1174,9 @@ pub fn verify_cap(kind: u16) -> Option<u64> {
         0x0132 => 2_500_000, // fndsa512
         0x0133 => 1_400_000, // slhdsa128s
         0x0102 => 210_000,   // ed25519
-        // p256, webauthn-p256: the registry's cap (DeployBase), CTR-DEX-26's row (owner 2026-11-10; was the classical 50,000)
+        // p256, webauthn-p256: the registry's cap (DeployBase), CTR-DEX-0026's row (owner 2026-11-10; was the classical 50,000)
         0x0101 | 0x0100 => 400_000,
-        // the classical row (CTR-DEX-26, <= 50,000): bip340, secp256k1 (L6d; the deploy's cap), a native id
+        // the classical row (CTR-DEX-0026, <= 50,000): bip340, secp256k1 (L6d; the deploy's cap), a native id
         0x0103 | 0x0108 | 0 => 50_000,
         _ => return None,
     })
@@ -1157,7 +1205,7 @@ pub const LIQUIDITY_ORDER_CLOSED: &str = "LIQUIDITY_ORDER_CLOSED";
 
 /// The pre-checks of a `mtxLiquidity` job before simulation (spec 2026-11-10-dex-liquidity.md §11): the DEX's liquidity mark
 /// (`DEX_NOT_LIQUIDITY`); `relayer` 0 or this lane (`LIQUIDITY_WRONG_RELAYER`); the node's `h` equal to the DEX's
-/// `liquidityOrderDigest` (`LIQUIDITY_DIGEST_MISMATCH`); a native signer's signature over `h` (`BAD_SIGNATURE`, CTR-UA-24: an
+/// `liquidityOrderDigest` (`LIQUIDITY_DIGEST_MISMATCH`); a native signer's signature over `h` (`BAD_SIGNATURE`, CTR-UA-0024: an
 /// account without code signs with its own key, a contract's ERC-1271 is the simulation's, as [`Guard::check_signature`]);
 /// `pulled(h) == 0` ([`LIQUIDITY_ORDER_CLOSED`]); each SCaaS input's `ILiquidityPullToken` (`LIQUIDITY_TOKEN_UNSUPPORTED`: a
 /// token of an earlier release); the verify budget within min(`max_gas_per_tx`, the block gas limit) (`LIQUIDITY_TOO_LARGE`).
@@ -1283,7 +1331,7 @@ async fn check_liquidity(chain: &Chain, w: &Work, max_gas_per_tx: u64) -> Result
         Err(SimError::Revert(m)) => return Err(policy(m)),
         Err(SimError::Transport(m)) => return Err(Refusal::Transport(m)),
     }
-    // CTR-DEX-32: an input is SCaaS iff the DEX's factory made it (`versionOf`), never the DEX's `tokenKind` (0 for a token of
+    // CTR-DEX-0032: an input is SCaaS iff the DEX's factory made it (`versionOf`), never the DEX's `tokenKind` (0 for a token of
     // a pair never listed) and never a deprecation
     let sim = |e: SimError| match e {
         SimError::Transport(m) => Refusal::Transport(m),
@@ -1401,7 +1449,7 @@ pub struct Guard {
     max_pay_meta_bytes: usize,
     token_factory: Option<Address>,
     account_factory: Option<Address>,
-    /// The registry line in generation order (CTR-UA-65; ordered at start by [`crate::config::read_ua_line`]).
+    /// The registry line in generation order (CTR-UA-0065; ordered at start by [`crate::config::read_ua_line`]).
     ua_registries: Vec<Address>,
     dexes: Vec<Address>,
     gov_routers: Vec<Address>,
@@ -1411,8 +1459,17 @@ pub struct Guard {
     /// `params.relay_unsigned_pqchat` (default false): the lane relays `PqChat`'s unsigned writes at its own gas (UA-7 P17).
     relay_unsigned_pqchat: bool,
     /// `params.relay_unsigned_pqvault` (default false): the lane relays `PqVault`'s unsigned `addVaultWraps` at its own gas
-    /// (CTR-PQV-11).
+    /// (CTR-PQV-0011).
     relay_unsigned_pqvault: bool,
+    /// NODE-GW-0009: `params.relay_pqchat_topics` (default true on a `private` chain, false on a `public` one, NODE-GW-0001 (c)):
+    /// door A takes the six `PqChat` topic records, fee 0.
+    relay_pqchat_topics: bool,
+    /// NODE-GW-0009: `params.pqchat_topics_per_hour` (default 60, NODE-GW-0001 (d)): the topic records door A takes per signing
+    /// key per hour.
+    pqchat_topics_per_hour: u32,
+    /// The topic records taken this hour: per signing key `(hour, count)`, and each call's hash with its hour (a duplicate is
+    /// answered queued, never queued twice). In memory.
+    topic_intake: Mutex<TopicIntake>,
     /// The runtime code hash a `pqchatstore` target must have ([`PQCHATSTORE_RUNTIME_HASH`]).
     chatstore_code_hash: B256,
     /// The one `pqchatstore` target ([`PQCHATSTORE_ADDRESS`]).
@@ -1429,11 +1486,14 @@ pub struct Guard {
     op_stack: bool,
     /// Group 3f: the PQZ verifier mode's verdict fill and shield switch (`[pqz_verifier]`), one rule on every path.
     pqz: crate::pqz::Verifier,
-    /// Proposed NODE-JOB-25: the configured services' entries (`[[chains.services]]`), what a job is built from.
+    /// Proposed NODE-JOB-0025: the configured services' entries (`[[chains.services]]`), what a job is built from.
     svc: crate::service::Types,
     /// The same services as read from the chain at startup ([`Guard::load_services`]): entries equal both ways, domain.
     services: RwLock<HashMap<Address, Arc<crate::service::Service>>>,
 }
+
+/// NODE-GW-0009's intake memory: per signing key `(hour, count)`, per call hash its hour.
+type TopicIntake = (HashMap<B256, (u64, u32)>, HashMap<B256, u64>);
 
 impl Guard {
     pub fn new(cfg: &ChainCfg, tokens: Arc<RwLock<Vec<Address>>>) -> anyhow::Result<Self> {
@@ -1461,6 +1521,19 @@ impl Guard {
                 Some(v) => anyhow::bail!("params.relay_unsigned_pqvault must be a bool (relay PqVault's unsigned addVaultWraps \
                     at the lane's gas), not {v}"),
             },
+            relay_pqchat_topics: match cfg.params.get("relay_pqchat_topics") {
+                None => cfg.profile == "private",
+                Some(toml::Value::Boolean(b)) => *b,
+                Some(v) => anyhow::bail!("params.relay_pqchat_topics must be a bool (door A takes PqChat's six topic records, \
+                    fee 0), not {v}"),
+            },
+            pqchat_topics_per_hour: match cfg.params.get("pqchat_topics_per_hour") {
+                None => 60,
+                Some(toml::Value::Integer(n)) if (0..=i64::from(u32::MAX)).contains(n) => *n as u32,
+                Some(v) => anyhow::bail!("params.pqchat_topics_per_hour must be a whole number (topic records per signing key \
+                    per hour at door A), not {v}"),
+            },
+            topic_intake: Default::default(),
             chatstore_code_hash: *PQCHATSTORE_RUNTIME_HASH,
             chatstore_address: *PQCHATSTORE_ADDRESS,
             chatstore_recheck: CHATSTORE_RECHECK,
@@ -1478,6 +1551,55 @@ impl Guard {
         })
     }
 
+    /// NODE-GW-0009's intake of a `PqChat` topic record at door A, before the guard and the simulation (`take`: false) and
+    /// once it is queued (`take`: true, which counts it): the operator's switch (`PQCHAT_TOPICS_NOT_RELAYED`), the signing
+    /// key's hourly bucket (`PQCHAT_TOPICS_RATE`; the key is `sig.keyData`, a single key's UA being its hash), and the call
+    /// already queued this hour (`Ok(false)`: answered queued, not queued again). `now` in seconds.
+    pub fn topic_intake(
+        &self,
+        op: &serde_json::Value,
+        data: &[u8],
+        now: u64,
+        take: bool,
+    ) -> Result<bool, String> {
+        if !self.relay_pqchat_topics {
+            return Err("PQCHAT_TOPICS_NOT_RELAYED: this node does not relay PqChat topic records on this chain \
+                (params.relay_pqchat_topics); send it from the payer's own account"
+                .into());
+        }
+        let key = op
+            .pointer("/args/sig/keyData")
+            .and_then(serde_json::Value::as_str)
+            .ok_or("BAD_PAYLOAD: args.sig.keyData")?;
+        let (key, call) = (
+            alloy::primitives::keccak256(key.to_ascii_lowercase().as_bytes()),
+            alloy::primitives::keccak256(data),
+        );
+        let hour = now / 3600;
+        let mut g = self
+            .topic_intake
+            .lock()
+            .map_err(|_| "PQCHAT_TOPICS_RATE: intake unavailable".to_string())?;
+        let (keys, calls) = &mut *g;
+        keys.retain(|_, (h, _)| *h == hour);
+        calls.retain(|_, h| *h == hour);
+        if calls.contains_key(&call) {
+            return Ok(false);
+        }
+        let n = keys.entry(key).or_insert((hour, 0));
+        if n.1 >= self.pqchat_topics_per_hour {
+            return Err(format!(
+                "PQCHAT_TOPICS_RATE: {} topic records this hour from this key (params.pqchat_topics_per_hour)",
+                n.1
+            ));
+        }
+        if take {
+            n.1 += 1;
+            calls.insert(call, hour);
+        }
+        Ok(true)
+    }
+
     /// A job's `Work`, with this chain's services ([`crate::submit::work_from_job_with`]).
     pub fn work(
         &self,
@@ -1487,7 +1609,7 @@ impl Guard {
         crate::submit::work_from_job_with(job, fee_recipient, &self.svc)
     }
 
-    /// Proposed NODE-JOB-25, at startup: every configured service's `servicePullEntries()` equals its config, both
+    /// Proposed NODE-JOB-0025, at startup: every configured service's `servicePullEntries()` equals its config, both
     /// directions, and its `eip712Domain()` is on this chain; otherwise `SERVICE_ENTRIES_MISMATCH` stops the lane.
     pub async fn load_services(&self, chain: &Chain) -> anyhow::Result<()> {
         for (s, entries) in &self.svc.entries {
@@ -1504,7 +1626,7 @@ impl Guard {
         self.svc.entries.contains_key(&a)
     }
 
-    /// The service rule (proposed NODE-JOB-25) on a call of `data` to the service `s`, direct or a relay fee's inner call:
+    /// The service rule (proposed NODE-JOB-0025) on a call of `data` to the service `s`, direct or a relay fee's inner call:
     /// a service read at startup, no registered token at its address, one of its entries in canonical encoding, §3.3 steps
     /// 1-4, the pull token the contract's (`SERVICE_TOKEN_MISMATCH` against the job's `pullToken`), registered, bound,
     /// with its UA ledger for a derived payer, and the payer's native signature over the pull in that token's domain.
@@ -1595,7 +1717,7 @@ impl Guard {
         ))
     }
 
-    /// CTR-MTX-27: never pay the router or its executor outside a relay (the coins would sit where any relay can move
+    /// CTR-MTX-0027: never pay the router or its executor outside a relay (the coins would sit where any relay can move
     /// them, or nowhere).
     fn check_payee(&self, payee: Option<B256>) -> Result<(), Refusal> {
         if let (Some(to), Some(rf)) = (payee, &self.relay_fee) {
@@ -1681,14 +1803,14 @@ impl Guard {
             if let Some(t) = &w.typed {
                 self.require_kind(chain, t.domain_of, t.contract).await?;
             }
-            // proposed NODE-JOB-25 on the inner call: a service runs its entries only, under the service rule
+            // proposed NODE-JOB-0025 on the inner call: a service runs its entries only, under the service rule
             if self.is_service(target) {
                 let c = relay_call(&w.data).ok_or_else(|| refused("not a relay call".into()))?;
                 return self.check_service(chain, target, &c.call, None).await;
             }
             // UA-7 P32 / topics P45 on the inner call: a `PqChat` entry runs on an instance `token_factory` lists (no `chainUid()`);
             // paid this way, an unsigned write needs no lane policy (P17); a `PqVault` entry likewise on a class-4 instance
-            // (CTR-PQV-11, CTR-PQV-13): the kind is the one whose row the inner selector is (no write selector is shared)
+            // (CTR-PQV-0011, CTR-PQV-0013): the kind is the one whose row the inner selector is (no write selector is shared)
             if let Some((kind, name, r)) = relay_call(&w.data).and_then(|c| {
                 let s: [u8; 4] = c.call.get(..4)?.try_into().ok()?;
                 FACTORY_KINDS
@@ -1719,7 +1841,7 @@ impl Guard {
             }
             return self.require_bound(chain, target).await;
         }
-        // one kind per address (proposed NODE-JOB-25): a service is no target of any other kind's row
+        // one kind per address (proposed NODE-JOB-0025): a service is no target of any other kind's row
         if self.is_service(w.to) {
             return Err(refused(format!(
                 "{} ({contract}) on {:#x}: a service takes its own entries only",
@@ -1731,7 +1853,7 @@ impl Guard {
         };
         // UA-7 P17 (owner 2026-11-05): a `PqChat` write with no `UASig` (`storeMessage`, `addWraps`) runs paid, as a relay fee's call
         // (the branch above), or under the operator's `params.relay_unsigned_pqchat`: by default the lane pays no gas for it
-        // CTR-PQV-11: `PqVault`'s unsigned `addVaultWraps` the same, under `params.relay_unsigned_pqvault`; CTR-CHAT-22:
+        // CTR-PQV-0011: `PqVault`'s unsigned `addVaultWraps` the same, under `params.relay_unsigned_pqvault`; CTR-CHAT-0022:
         // `PqChatStore`'s `storeMessage` under `params.relay_unsigned_pqchat`
         let lane_pays = match contract {
             "pqchat" | "pqchatstore" => Some((self.relay_unsigned_pqchat, "relay_unsigned_pqchat")),
@@ -1803,7 +1925,7 @@ impl Guard {
         let Some((who, sig)) = &t.signer else {
             return Ok(());
         };
-        // 65 bytes only: a 64-byte Hedera account signature (HIP-632, CTR-MTX-25) is no ecrecover input; the contract judges it
+        // 65 bytes only: a 64-byte Hedera account signature (HIP-632, CTR-MTX-0025) is no ecrecover input; the contract judges it
         if sig.len() != 65 {
             return Ok(());
         }
@@ -1854,7 +1976,8 @@ impl Guard {
             .is_some_and(|rf| w.meta.is_none() && w.to == rf.router)
     }
 
-    /// `w` is a priced relay-fee job (its fee must cover the quote); a UA payer without a price is refused.
+    /// `w` is a priced relay-fee job (its token converts: its fee must cover the quote); a derived payer on a token that
+    /// does not convert is refused.
     pub fn relay_priced(&self, lane: Address, w: &Work) -> Result<bool, Refusal> {
         match &self.relay_fee {
             Some(rf) if self.is_relay(w) => Ok(relay_price(rf, lane, &w.data)?.is_some()),
@@ -1898,7 +2021,7 @@ impl Guard {
         }
     }
 
-    /// A derived side needs the token's UA ledger on (`registry() ≠ 0`, CTR-UA-18; job-api.md step 7a, `token.features ∋ ua`,
+    /// A derived side needs the token's UA ledger on (`registry() ≠ 0`, CTR-UA-0018; job-api.md step 7a, `token.features ∋ ua`,
     /// R44); the registry is an immutable of the implementation, so a yes is cached.
     async fn require_ua_ledger(&self, chain: &Chain, to: Address) -> Result<(), Refusal> {
         if self.ua_ledger.lock().is_ok_and(|b| b.contains(&to)) {
@@ -1943,7 +2066,7 @@ impl Guard {
         })
     }
 
-    /// CTR-UA-65 (F9): a registry write goes to the generation that takes it, read through the line's newest generation (its
+    /// CTR-UA-0065 (F9): a registry write goes to the generation that takes it, read through the line's newest generation (its
     /// walk answers for every generation): a registration (and `cacheExpandedKey`) to `kindHome(kind)`, else `UA_VERIFY_ONLY`;
     /// a key write held in the holding generation to `holderOf(ua)`, a PQZ write to the record's PQZ home, else
     /// `UA_WRONG_GENERATION`; each names its target. An id no generation holds, a kind no generation registers, a read the
@@ -1996,7 +2119,7 @@ impl Guard {
         }
     }
 
-    /// T9 (CTR-CHAT-22), review P2-3: a `pqchatstore` target is the release data's address (else `CHATSTORE_ADDRESS`), whose
+    /// T9 (CTR-CHAT-0022), review P2-3: a `pqchatstore` target is the release data's address (else `CHATSTORE_ADDRESS`), whose
     /// runtime code hash at the lane's final block, read pinned to that block's hash, is the release data's (else
     /// `CHATSTORE_CODE_HASH`); no code there yet is a transport-class "not yet" (`CHATSTORE_NOT_FINAL`, retried, never
     /// kept). A pass is kept while its final block's hash still holds (a reorg reads again) and for `chatstore_recheck`.
@@ -2179,7 +2302,7 @@ pub async fn fill_digest(chain: &Chain, w: &mut Work) -> Result<(), SimError> {
     Ok(())
 }
 
-/// A service pull's digest (proposed NODE-JOB-25): the `UAMetaTransfer` struct hash in the pulled token's salted domain, its
+/// A service pull's digest (proposed NODE-JOB-0025): the `UAMetaTransfer` struct hash in the pulled token's salted domain, its
 /// name read from the token (`eip712Domain()`: a SCaaS token kind's, else `TOKEN_NOT_SERVED`).
 // ponytail: one eth_call per job and per check; cache by token if the read shows up in the submit latency
 async fn pull_digest(chain: &Chain, token: Address, struct_hash: B256) -> Result<B256, Refusal> {
@@ -2232,10 +2355,10 @@ async fn pull_digest(chain: &Chain, token: Address, struct_hash: B256) -> Result
 /// reads that as a refusal). The estimate (regular + state, `eth_estimateGas`) must fit `max` (`max_gas_per_tx`) and
 /// the chain's block gas limit; `mtxSettle` is sized until every planned settlement settles; a contract signer's
 /// meta-tx gets at least the ERC-1271 floor.
-/// NODE-JOB-24: a refusal of [`gas`] for the lane's per-transaction cap (`max_gas_per_tx`, the block gas limit, 2^24 before
+/// NODE-JOB-0024: a refusal of [`gas`] for the lane's per-transaction cap (`max_gas_per_tx`, the block gas limit, 2^24 before
 /// Amsterdam), not for the calldata floor or a revert of the call itself.
 /// The router's list edits (spec 2026-11-10-token-lists.md §6.2): `mtxSetAllowed`, `mtxSetDenied`, with the target's chain
-/// word (CTR-GOV-28 Change, round 3zb + 3zc; were 0x06b98e72, 0x1d288fdc without it).
+/// word (CTR-GOV-0028 Change, round 3zb + 3zc; were 0x06b98e72, 0x1d288fdc without it).
 const SEL_LIST_EDITS: [[u8; 4]; 2] = [[0x6c, 0x83, 0x2e, 0xcf], [0xf8, 0xd9, 0xf1, 0xf3]];
 
 /// Round 3s (spec §6.1, §14; Fable P3-4): a list edit's estimate above the chain's block gas limit is refused by name, before
@@ -2260,7 +2383,7 @@ pub fn over_cap(reason: &str) -> bool {
             || reason.contains(" above the 2^24 gas limit of a transaction"))
 }
 
-/// NODE-JOB-29 (owner O8, 2026-11-16): a refusal of [`gas`] by this lane's own cap (`max_gas_per_tx`) or by its RPC's gas cap
+/// NODE-JOB-0029 (owner O8, 2026-11-16): a refusal of [`gas`] by this lane's own cap (`max_gas_per_tx`) or by its RPC's gas cap
 /// ([`crate::chain::classify_sim`]'s message, which cannot tell the RPC's cap from the 2^24 regular gas: read as the RPC's, so a part
 /// that may still land is never `dead`), not by the chain (`TX_EXCEEDS_CHAIN_LIMIT`) or the call itself: another sender may cure it.
 pub fn lane_cap(reason: &str) -> bool {
@@ -2307,6 +2430,16 @@ pub async fn gas_capped(
         Err(SimError::Revert(r)) if split && r.contains("exceeds allowance") => {
             return Err(refuse(r))
         }
+        // the registry's answer on a payment write, not the RPC's out-of-gas text `scaas-rpc` writes for a call over 2^24 or
+        // the RPC's gas cap (a refusal of the node's, `dead`); review R3b-1: nor `UAKeyNotCached`, which waits under its own
+        // name (`UA_KEY_NOT_CACHED`, NODE-JOB-0029) as on every job
+        Err(SimError::Revert(r))
+            if is_payment_row(&w.data)
+                && !r.starts_with("over the 2^24 regular gas")
+                && !r.starts_with("UAKeyNotCached") =>
+        {
+            return Err(SimError::Revert(format!("{PAYMENT_WRITE_REFUSED}: {r}")))
+        }
         r => r?,
     };
     if split && est > total_cap(max, block) {
@@ -2334,11 +2467,17 @@ pub async fn gas_capped(
     let max_cfg = max;
     let max = total_cap(max, block);
     let g = if w.meta.is_none() && w.data.get(..4) == Some(&SEL_MTX_SETTLE[..]) {
-        settle_gas(chain, w.to, &w.data, est, max).await?
+        // NODE-DEX-0083: the reservoir an outside token can draw from is the gas limit above 2^24
+        let cap = if block.amsterdam {
+            max.min(MAX_TX_GAS + DEX_SETTLE_STATE_GAS)
+        } else {
+            max
+        };
+        settle_gas(chain, w.to, &w.data, est, cap).await?
     } else if w.meta.is_none()
         && w.data.get(..4) == Some(&crate::abi::IUARegistry::cacheExpandedKeyCall::SELECTOR[..])
     {
-        // NODE-JOB-29, NET-EVM-11: a cache part's explicit limit is its measured (regular + state) × 1.05, within the block
+        // NODE-JOB-0029, NET-EVM-0011: a cache part's explicit limit is its measured (regular + state) × 1.05, within the block
         let g = est.saturating_add(est.div_ceil(20));
         if g > block.limit {
             return Err(SimError::Revert(format!(
@@ -2389,7 +2528,7 @@ pub async fn gas_capped(
     Ok(g)
 }
 
-/// Size `mtxSettle` gas by simulation (P2b-2, NODE-DEX-15): from the estimate +20 %, raise ×1.5 until every planned
+/// Size `mtxSettle` gas by simulation (P2b-2, NODE-DEX-0015): from the estimate +20 %, raise ×1.5 until every planned
 /// settlement settles, never past `max`. A whole-call revert is the job's answer as it is (never retried with more gas:
 /// `SigCheckGasStarved` is forgeable by a hook-token destination); a transport error is transient, never a size. At the
 /// cap the refusal names the settlements still failing (review P5 m4: a state failure looks the same as too little gas).
@@ -2424,8 +2563,87 @@ pub async fn settle_gas(
     }
 }
 
+/// forge's selector audit, `test/vectors/selector_audit/<Contract>.json` merged into one object (ARCH-POS-0041: one file
+/// per contract, a key in one file only).
 #[cfg(test)]
-mod tests {
+pub(crate) fn selector_audit() -> serde_json::Value {
+    let dir = format!(
+        "{}/../smartcontracts/evm/test/vectors/selector_audit",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut names: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    names.sort();
+    let mut m = serde_json::Map::new();
+    for p in names {
+        let f: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        for (k, v) in f {
+            assert!(m.insert(k.clone(), v).is_none(), "{k} in two files");
+        }
+    }
+    serde_json::Value::Object(m)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    /// D2-5 (plan T4): an exit refused `PqChatTreeBacklog` / `PqChatIncomplete` / `PqVaultIncomplete` waits queued; past the lag
+    /// (`PqChatExitLag`) or on another refusal it does not; another entry refused the same way does not wait either. The
+    /// reasons are the decoded errors (`abi::decode_revert`).
+    #[test]
+    fn an_exit_waits_within_the_lag() {
+        use crate::abi::IPqChatErrors as E;
+        let call = |entry: &str| {
+            let r = crate::typed::rows()
+                .iter()
+                .find(|r| r.entry == entry)
+                .unwrap();
+            [&r.selector[..], &[0u8; 64][..]].concat()
+        };
+        let backlog = crate::abi::decode_revert(
+            &E::PqChatTreeBacklog {
+                owed: alloy::primitives::U256::from(21),
+            }
+            .abi_encode(),
+        );
+        let incomplete = crate::abi::decode_revert(
+            &E::PqChatIncomplete {
+                epochId: B256::ZERO,
+            }
+            .abi_encode(),
+        );
+        let vault = crate::abi::decode_revert(
+            &E::PqVaultIncomplete {
+                epochId: B256::ZERO,
+            }
+            .abi_encode(),
+        );
+        let lag = crate::abi::decode_revert(&E::PqChatExitLag { named: 1, head: 18 }.abi_encode());
+        let member = crate::abi::decode_revert(&E::PqChatNotMember { ua: B256::ZERO }.abi_encode());
+        for e in ["treeLeave", "treeRemove", "leave", "remove"] {
+            for r in [&backlog, &incomplete] {
+                assert!(
+                    exit_wait(&call(e), r).is_some_and(|w| w.starts_with(EXIT_WAITING)),
+                    "{e}: {r}"
+                );
+            }
+            assert_eq!(exit_wait(&call(e), &lag), None, "{e}: past the lag is dead");
+            assert_eq!(exit_wait(&call(e), &member), None, "{e}");
+        }
+        for e in ["leaveVault", "removeVaultMembers"] {
+            assert!(exit_wait(&call(e), &vault).is_some(), "{e}");
+        }
+        assert_eq!(
+            exit_wait(&call("postMessage"), &backlog),
+            None,
+            "not an exit"
+        );
+        assert_eq!(exit_wait(&call("commit"), &incomplete), None, "not an exit");
+    }
+
     use super::*;
     use alloy::sol_types::{SolCall, SolError};
 
@@ -2509,6 +2727,14 @@ mod tests {
             U::registerBlsMultiCall::SELECTOR
         );
         assert_eq!(sel("setKemKey", "registry"), U::setKemKeyCall::SELECTOR);
+        assert_eq!(
+            sel("setPaymentKemKey", "registry"),
+            U::setPaymentKemKeyCall::SELECTOR
+        );
+        assert_eq!(
+            sel("setPaymentRequest", "registry"),
+            U::setPaymentRequestCall::SELECTOR
+        );
         assert_eq!(sel("storePqzPop", "registry"), U::storePqzPopCall::SELECTOR);
         assert_eq!(sel("setPqzKey", "registry"), U::setPqzKeyCall::SELECTOR);
         assert_eq!(
@@ -2524,7 +2750,7 @@ mod tests {
             U::acceptMembershipCall::SELECTOR
         );
         assert_eq!(sel("updateMsig", "registry"), U::updateMsigCall::SELECTOR);
-        // NODE-JOB-29: `cast sig "cacheExpandedKey(uint16,bytes,uint256)"`
+        // NODE-JOB-0029: `cast sig "cacheExpandedKey(uint16,bytes,uint256)"`
         assert_eq!(
             sel("cacheExpandedKey", "registry"),
             U::cacheExpandedKeyCall::SELECTOR
@@ -2573,27 +2799,19 @@ mod tests {
         (cfg, seen)
     }
 
-    /// [`bound`], and the release `classReleaseOf` answers: `(implementation, deprecated)`, a live one at first; `None`: a revert.
-    /// Fable recheck 4 R4-4: only for the vector's `UACreateInstance` release `(contractClass, kind, version)` asked of its
-    /// scaas-rpc T13 S16: block 0 with the pinned `uid` as its hash, for `eth_getBlockByNumber("0x0")` (a fixture correction:
-    /// a node that serves no block 0 is refused now, never trusted on the pin alone).
-    /// scaas-rpc T13 point 6 (fixture correction): and `chain` for `eth_chainId` (endpoint 0 is identity-checked now).
-    fn block0_of(r: &serde_json::Value, uid: B256, chain: u64) -> Option<serde_json::Value> {
+    /// Plan 2026-12-02-chain-uid-derived T4 (vector-pinned fixture): the pinned `uid` is a vector word, which no block 0
+    /// derives, so the fake serves no block 0 and the chain's endpoints name a checkpoint
+    /// ([`crate::chain::tests::checkpoint_answer`], [`crate::chain::tests::pinned_chain`]); `chain` for `eth_chainId`
+    /// (scaas-rpc T13 point 6: endpoint 0 is identity-checked).
+    fn block0_of(r: &serde_json::Value, chain: u64) -> Option<serde_json::Value> {
         if r["method"] == "eth_chainId" {
             return Some(serde_json::json!(format!("{chain:#x}")));
         }
-        if r["method"] != "eth_getBlockByNumber" || r["params"][0] != "0x0" {
-            return None;
-        }
-        let mut b = serde_json::from_str::<serde_json::Value>(include_str!(
-            "../tests/vectors/hedera_testnet.json"
-        ))
-        .unwrap()["block"]
-            .clone();
-        b["hash"] = serde_json::json!(format!("{uid:#x}"));
-        Some(b)
+        crate::chain::tests::checkpoint_answer(r)
     }
 
+    /// [`bound`], and the release `classReleaseOf` answers: `(implementation, deprecated)`, a live one at first; `None`: a revert.
+    /// Fable recheck 4 R4-4: only for the vector's `UACreateInstance` release `(contractClass, kind, version)` asked of its
     /// `target`; any other id or address answers the zero struct (no release).
     async fn bound_release(
         uid: B256,
@@ -2624,7 +2842,7 @@ mod tests {
             axum::routing::post(move |axum::Json(r): axum::Json<serde_json::Value>| {
                 let (s2, now) = (s2.clone(), *r2.lock().unwrap());
                 async move {
-                    if let Some(b) = block0_of(&r, uid, 31337) {
+                    if let Some(b) = block0_of(&r, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -2724,7 +2942,7 @@ mod tests {
             .parse()
             .unwrap();
         let (cfg, _, release) = bound_release(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (w, _) = crate::submit::work_of_op(
             Some(1),
             &op_of("UACreateInstance", "gov_router", &v).unwrap(),
@@ -2773,7 +2991,7 @@ mod tests {
             .parse()
             .unwrap();
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (mut sent, mut relayed, mut refused) = (0, 0, 0);
         for (name, o) in v["ops"].as_object().unwrap() {
             for (kind, d) in o["domains"].as_object().unwrap() {
@@ -2852,16 +3070,19 @@ mod tests {
         // -> (110, 3, 110), UAPayWithTax's three domains and the router's two tax ops
         // group 3f T46 / T47: -> (113, 3, 113), the router's three verifier ops' vector rows
         // group 3h T61: -> (114, 3, 114), the router's `UASetProofStore`; group 3l: -> (116, 3, 116), the router's two wrap-limit ops
-        // round 3r (CTR-GOV-23): -> (127, 3, 127), the router's eleven admin rows; round 3s (CTR-GOV-24): -> (130, 3, 130), the
+        // round 3r (CTR-GOV-0023): -> (127, 3, 127), the router's eleven admin rows; round 3s (CTR-GOV-0024): -> (130, 3, 130), the
         // router's `UASetAllowed`, `UASetDenied`, `UAEnableFeature`; round 3t: -> (131, 3, 131), the router's `UASetVerifierFee`
         // owner 2026-11-12: -> (132, 3, 132), the router's `UACreateInstance` (its vector row's `init_call`)
-        // the three-key model (CTR-PQZ-41): -> (133, 3, 133), `PqzRollOver` (`mtxRollOverSigned` on the PQZ token)
-        // round 3zc (CTR-GOV-30): -> (135, 3, 135), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
-        // set-auditor (CTR-GOV-31): -> (137, 3, 137), the router's `UASetAuditorKey`, `UASetAuditorUA`
-        // CTR-GOV-33 Change: -> (138, 3, 138), the router's `UACancelNonceFor`
+        // the three-key model (CTR-PQZ-0041): -> (133, 3, 133), `PqzRollOver` (`mtxRollOverSigned` on the PQZ token)
+        // round 3zc (CTR-GOV-0030): -> (135, 3, 135), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
+        // set-auditor (CTR-GOV-0031): -> (137, 3, 137), the router's `UASetAuditorKey`, `UASetAuditorUA`
+        // CTR-GOV-0033 Change: -> (138, 3, 138), the router's `UACancelNonceFor`; CTR-GOV-0034: -> (140, 3, 140), the router's two
+        // pool exclusions; zether-pool T17 (ZAP-0084): -> (141, 3, 141), `ZetherPoolDepositPublic` (`mtxPoolDepositPublic`)
+        // zether-pool T18 (ZAP-0084): -> (142, 3, 142), `ZetherPoolDepositHidden` (`mtxPoolDepositHidden`); T20: -> (143, 3, 143),
+        // `ZetherPoolRagequit` (`mtxPoolRagequit`); T23: -> (144, 3, 144), `ZetherPoolAspRoot` (`mtxPoolSetAspRoot`)
         assert_eq!(
             (sent, relayed, refused),
-            (138, 3, 138),
+            (144, 3, 144),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -2869,20 +3090,25 @@ mod tests {
         // group 3f T47: -> 103, the router's three verifier ops; group 3h T61: -> 104, `UASetProofStore`
         // T93: 104 -> 116, `PqChat`'s twelve plain rows; group 3l: -> 118, the router's two wrap-limit ops; UA-7 P48:
         // -> 119, `remove`; ua-mtx-liquidity L6 (79c3501e, moved at L6d): -> 120, `mtxLiquidity`
-        // round 3r (CTR-GOV-23): -> 131, the router's eleven admin rows; round 3s (CTR-GOV-24): -> 134, the router's three list /
+        // round 3r (CTR-GOV-0023): -> 131, the router's eleven admin rows; round 3s (CTR-GOV-0024): -> 134, the router's three list /
         // enable rows; round 3t: -> 135, `UASetVerifierFee`; owner 2026-11-12: -> 137, `UACreateToken`, `UACreateDex` (no vector
         // walk: their vector rows carry filler `initArgs`; `typed::tests::creation_rows_encode_the_named_config`); -> 138,
         // `UACreateInstance`; the three-key model: -> 141, `PqzRollOver`, the registry's `setPqzScopedKey`, `storePqzScopedPop`;
-        // round 3zc (CTR-GOV-30): -> 143, the router's two cap setters; CTR-UA-44 (TODO 3ze): -> 144, the registry's `updateMsig`
-        // NODE-JOB-29 (TODO 3zh MD-14): -> 145, the registry's `cacheExpandedKey`; set-auditor (CTR-GOV-31): -> 147, the router's
+        // round 3zc (CTR-GOV-0030): -> 143, the router's two cap setters; CTR-UA-0044 (TODO 3ze): -> 144, the registry's `updateMsig`
+        // NODE-JOB-0029 (TODO 3zh MD-14): -> 145, the registry's `cacheExpandedKey`; set-auditor (CTR-GOV-0031): -> 147, the router's
         // `mtxSetAuditorKey`, `mtxSetAuditorUA`; bls-multi Task 10: -> 148, the registry's `registerBlsMulti`
-        // PqVault plan V8 (CTR-PQV-11): -> 156, `PqVault`'s eight plain rows; chains-arweave T9: -> 157, `PqChatStore`'s
-        // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-27): 157 -> 163, `PqChat`'s six tree writes
-        // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`
+        // PqVault plan V8 (CTR-PQV-0011): -> 156, `PqVault`'s eight plain rows; chains-arweave T9: -> 157, `PqChatStore`'s
+        // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-0027): 157 -> 163, `PqChat`'s six tree writes
+        // CTR-GOV-0033 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 166, the router's two pool exclusions;
+        // ZAP-0054 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`
+        // zether-pool T17 (ZAP-0084): 168 -> 169, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): 169 -> 170,
+        // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`; zether-pool T20
+        // (ZAP-0084): 171 -> 172, `ZetherPoolRagequit`; zether-pool T22 (ZAP-0084): 172 -> 173, the plain `mtxPoolWithdrawHidden`;
+        // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            164,
-            "table rows: 112 typed with an entry, 52 plain"
+            174,
+            "table rows: 118 typed with an entry, 56 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -2931,7 +3157,7 @@ mod tests {
                 assert!(matches!(&e, Refusal::Policy(r) if r.starts_with("CALL_TARGET_REFUSED")), "{s} on {kind}: {e:?}");
             }
         }
-        // the Change of CTR-GOV-28 in round 3zb + 3zc: the 25 router ops' old shapes (without the chain word, their calldata in
+        // the Change of CTR-GOV-0028 in round 3zb + 3zc: the 25 router ops' old shapes (without the chain word, their calldata in
         // vectors/typed/legacy/burner-wrap-caps/) are no row: refused by name on a listed router; a job naming one without
         // `chainUid` is `BAD_PAYLOAD` (`typed::tests::chain_word_rows_refuse_a_missing_word`)
         let old = format!(
@@ -2948,7 +3174,7 @@ mod tests {
             // the six rows `typed::testkit::vectors()` leaves out (`NO_NODE_ROW`, unchanged since 3fa153e4), not moved shapes of
             // this round: `UACreateToken` / `UACreateDex` are node rows built from a named config, which the vector's filler
             // `initArgs` is not (pinned by `typed::tests::creation_rows_encode_the_named_config`); the four release approvals
-            // are no node job by the owner's ruling (decisions.md CTR-GOV-23 "Release management is not a node job", `NOT_ROWS`; job-api.md, the router row)
+            // are no node job by the owner's ruling (decisions.md CTR-GOV-0023 "Release management is not a node job", `NOT_ROWS`; job-api.md, the router row)
             if typed::testkit::NO_NODE_ROW.contains(&name.as_str()) {
                 continue;
             }
@@ -3001,7 +3227,7 @@ mod tests {
         let d = &v["ops"]["UAPayeeFee"]["domains"]["token"];
         let uid: B256 = d["domain"]["salt"].as_str().unwrap().parse().unwrap();
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (mut w, _) =
             crate::submit::work_of_op(Some(1), &op_of("UAPayeeFee", "token", &v).unwrap(), None)
                 .unwrap();
@@ -3025,13 +3251,13 @@ mod tests {
         assert_eq!(w.meta.unwrap().digest, w.digest());
     }
 
-    /// A 64-byte Hedera signature (HIP-632, CTR-MTX-25) on a codeless account is the contract's to judge; the same account with a
+    /// A 64-byte Hedera signature (HIP-632, CTR-MTX-0025) on a codeless account is the contract's to judge; the same account with a
     /// wrong 65-byte one is `BAD_SIGNATURE` (the control), and no code is read for the 64 bytes.
     #[tokio::test]
     async fn a_signature_that_is_not_65_bytes_is_the_contracts() {
         let uid = B256::repeat_byte(0x24);
         let (cfg, seen) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let token = Address::repeat_byte(0x31);
         let g = Guard::new(&cfg, Arc::new(RwLock::new(vec![token]))).unwrap();
         let from = Address::repeat_byte(1);
@@ -3092,7 +3318,7 @@ mod tests {
             rpc_urls: vec!["http://127.0.0.1:9".into()],
             ..Default::default()
         };
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let g = Guard::new(&cfg, Default::default()).unwrap();
         let w = |data: Vec<u8>, entry: bool| Work {
             job_id: Some(1),
@@ -3121,7 +3347,7 @@ mod tests {
         ));
     }
 
-    /// An RPC for the service tests (proposed NODE-JOB-25): `eth_call` answered by selector from a `servicepull.json` row —
+    /// An RPC for the service tests (proposed NODE-JOB-0025): `eth_call` answered by selector from a `servicepull.json` row —
     /// `servicePullEntries()` (the row's, or `entries` when set), `eip712Domain()` of the service (the row's) and of the token
     /// (`SCaaS MetaToken` on the row's chain and salt), `chainUid()` the row's salt — and `eth_getCode` empty.
     async fn service_rpc(r: &serde_json::Value, entries: Option<Vec<u8>>) -> ChainCfg {
@@ -3137,7 +3363,7 @@ mod tests {
             fields: alloy::primitives::FixedBytes([0x1f]),
             name: "SCaaS MetaToken".into(),
             version: "1".into(),
-            chainId: alloy::primitives::U256::from(7622),
+            chainId: alloy::primitives::U256::from(22779),
             verifyingContract: tok,
             salt: uid,
             extensions: vec![],
@@ -3147,7 +3373,7 @@ mod tests {
             axum::routing::post(move |axum::Json(q): axum::Json<serde_json::Value>| {
                 let (entries, sdom, tdom) = (entries.clone(), sdom.clone(), tdom.clone());
                 async move {
-                    if let Some(b) = block0_of(&q, uid, 7622) {
+                    if let Some(b) = block0_of(&q, 22779) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": q["id"], "result": b}),
                         );
@@ -3225,7 +3451,7 @@ mod tests {
         let mut params = toml::Table::new();
         params.insert("relay_fee".into(), toml::Value::Table(rf));
         ChainCfg {
-            evm_chain_number: 7622,
+            evm_chain_number: 22779,
             rpc_urls: vec![url],
             chain_uid: Some(uid),
             services: vec![cfg],
@@ -3253,7 +3479,7 @@ mod tests {
         }
     }
 
-    /// Proposed NODE-JOB-25 through the guard, on the vectors' service (the RPC answers as the chain would): the startup read
+    /// Proposed NODE-JOB-0025 through the guard, on the vectors' service (the RPC answers as the chain would): the startup read
     /// (entries equal, both directions), the job built from named fields and checked (§3.3 steps 1-4, the pull token the
     /// contract's, registered, bound, the payer's signature over the pull in the token's domain), its in-flight digest and
     /// lane the pull's (the payer held on the pulled token), and every refusal next to its control: the unbound
@@ -3266,7 +3492,7 @@ mod tests {
         let tok: Address = r["token"]["address"].as_str().unwrap().parse().unwrap();
         let svc: Address = r["service"]["address"].as_str().unwrap().parse().unwrap();
         let cfg = service_rpc(r, None).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let g = Guard::new(&cfg, Arc::new(RwLock::new(vec![tok]))).unwrap();
         g.load_services(&chain).await.unwrap();
         let mut w = g.work(&sp_job(r["job"].clone()), None).unwrap();
@@ -3395,7 +3621,7 @@ mod tests {
         let cfg1 = service_rpc(r, Some(one)).await;
         let g1 = Guard::new(&cfg1, Arc::new(RwLock::new(vec![tok]))).unwrap();
         let e = g1
-            .load_services(&Chain::with_signer(&cfg1, signer()).unwrap())
+            .load_services(&crate::chain::tests::pinned_chain(&cfg1, signer()).unwrap())
             .await
             .unwrap_err()
             .to_string();
@@ -3412,7 +3638,7 @@ mod tests {
         );
     }
 
-    /// Startup bounds (proposed NODE-JOB-25): one kind per address against every configured kind, EVM only; the control.
+    /// Startup bounds (proposed NODE-JOB-0025): one kind per address against every configured kind, EVM only; the control.
     #[test]
     fn service_config_one_kind_per_address() {
         let s = Address::repeat_byte(0x5e);
@@ -3681,7 +3907,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(rule_of("pqchat"), Some(chat));
-        // PqVault plan V8 (CTR-PQV-13): class 4, its own rule; a class-3 listing is no PqVault and the reverse
+        // PqVault plan V8 (CTR-PQV-0013): class 4, its own rule; a class-3 listing is no PqVault and the reverse
         let vault = Rule::FactoryClass(CLASS_PQVAULT);
         assert_eq!(rule_of("pqvault"), Some(vault));
         assert!(allowed(
@@ -3776,7 +4002,7 @@ mod tests {
         }
     }
 
-    /// The kind of each contract of `selector_audit.json` (`DexPuller` is no target of a job: the DEX calls it).
+    /// The kind of each contract of `selector_audit/` (`DexPuller` is no target of a job: the DEX calls it).
     /// Plan T32: the regulated kinds 8-13 on their base kind's contract kind (regulated-kinds spec §7).
     const AUDIT_KINDS: &[(&str, &str)] = &[
         ("NormalToken", "token"),
@@ -3839,7 +4065,7 @@ mod tests {
     const ENV_UA: &str = "((bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
     const ENV_ADDR: &str = "((address,uint256,uint256,uint256,uint32,address,uint256,address)";
 
-    /// ua-mtx-merge T14 (review focus 8, AGENTS "Node"), both directions per kind against `selector_audit.json`: every row of a token
+    /// ua-mtx-merge T14 (review focus 8, AGENTS "Node"), both directions per kind against `selector_audit/`: every row of a token
     /// kind, the DEX and the router is a `SIGNED` entry of a contract of that kind (`mtxRelayFee` by its own selector: the node sends it
     /// through the router); every `SIGNED` entry of those contracts is a row of the kind, a `ua_metatx` struct job's entry
     /// (`mtxExecuteTransfer`, `mtxPayMeta`, the calldata [`crate::metatx::UaMtx`] builds), the inner operation an envelope row of the
@@ -3848,12 +4074,7 @@ mod tests {
     /// kind, so no governance op is relayable on it.
     #[test]
     fn allow_lists_equal_the_selector_audit_both_directions() {
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let sel = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         let kinds = [
             "token",
@@ -3890,7 +4111,7 @@ mod tests {
             .collect();
         let (mut rowed, mut exempt, mut governed) = (0, 0, 0);
         // Fable E N-10: + the registry and the account factory, whose writes anyone may relay: a row there is a SIGNED entry or a
-        // PERMISSIONLESS one (`storePqzPop`, `deploy`: a proof or the address fixes what they write; `cacheExpandedKey`, NODE-JOB-29:
+        // PERMISSIONLESS one (`storePqzPop`, `deploy`: a proof or the address fixes what they write; `cacheExpandedKey`, NODE-JOB-0029:
         // the registry derives what it writes from `pk`)
         // owner 2026-11-12: + the account (`SmartKeyAccount`; its guardian's `initiateRecovery` is class GUARDIAN, no row)
         for kind in [
@@ -3914,7 +4135,8 @@ mod tests {
                 .filter(|r| r["class"] == "SIGNED")
                 .map(|r| sel(r["sig"].as_str().unwrap()))
                 .collect();
-            let open_rows = matches!(kind, "registry" | "factory");
+            // zether-pool T19 (controller call 17): the Zether kinds' PERMISSIONLESS `mtxPoolWithdraw` is a row too
+            let open_rows = matches!(kind, "registry" | "factory" | "zether");
             let open: HashSet<[u8; 4]> = entries
                 .iter()
                 .filter(|r| {
@@ -4011,11 +4233,12 @@ mod tests {
         // group 3f T45 / T47: 30 -> 33, the three verifier ops; group 3h T61: -> 34, `mtxSetProofStore` (bit 24); group 3l: -> 36,
         // `mtxSetWrapLimits`, `mtxSetWrapMember`
         // round 3r: -> 47, the eleven admin ops of the factory and the compliance registry (the four approvals in NOT_ROWS)
-        // round 3s (CTR-GOV-24): -> 50, `mtxSetAllowed`, `mtxSetDenied`, `mtxEnableFeature`; round 3t: -> 51, `mtxSetVerifierFee`
-        // owner 2026-11-12: -> 53, `mtxCreateToken`, `mtxCreateDex`; -> 54, `mtxCreateInstance`; round 3zc (CTR-GOV-30): -> 56,
-        // `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` (the 25 ops of the Change of CTR-GOV-28 moved selector in place); set-auditor
-        // (CTR-GOV-31): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-33 Change: -> 59, `mtxCancelNonceFor`
-        assert_eq!(router.len(), 59, "19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops; the four release approvals (3r) in NOT_ROWS");
+        // round 3s (CTR-GOV-0024): -> 50, `mtxSetAllowed`, `mtxSetDenied`, `mtxEnableFeature`; round 3t: -> 51, `mtxSetVerifierFee`
+        // owner 2026-11-12: -> 53, `mtxCreateToken`, `mtxCreateDex`; -> 54, `mtxCreateInstance`; round 3zc (CTR-GOV-0030): -> 56,
+        // `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` (the 25 ops of the Change of CTR-GOV-0028 moved selector in place); set-auditor
+        // (CTR-GOV-0031): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-0033 Change: -> 59, `mtxCancelNonceFor`; CTR-GOV-0034:
+        // -> 61, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`
+        assert_eq!(router.len(), 61, "19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&"gov_router"))
@@ -4033,7 +4256,7 @@ mod tests {
     ///   `_uaAllowed` are `return super.<f>(…)` over `<Base>Core`; the module's `mtxSelectors()` returns `_mtxSelectorsBody()`;
     ///   and neither `RegulatedBase`, `RegulatedLib`, the face nor the modules define any of them, so the meta-tx allow-lists
     ///   are the base kind's;
-    /// - `selector_audit.json`: its `SIGNED` entries are the base kind's, each way; every other entry it adds is one of the eight
+    /// - `selector_audit/`: its `SIGNED` entries are the base kind's, each way; every other entry it adds is one of the eight
     ///   `BIT` controls (5, 6, 7, 10, 22), none a row of any node kind (relayed through the router only);
     /// - the node: the rows of the base's node kind on its `SIGNED` entries are the same set on the regulated kind, and the guard
     ///   allows each of them on that node kind, whose rule is a registered token.
@@ -4117,9 +4340,7 @@ mod tests {
                 );
             }
         }
-        let p = format!("{root}/test/vectors/selector_audit.json");
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let sel = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         let class = |c: &str| -> std::collections::BTreeMap<String, String> {
             audit[c]
@@ -4157,7 +4378,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
         let added: std::collections::BTreeMap<&String, &String> =
             k.iter().filter(|(s, _)| !b.contains_key(*s)).collect();
-        // the Change of CTR-GOV-28 in round 3zb + 3zc (O6): every control takes the token's chain word last
+        // the Change of CTR-GOV-0028 in round 3zb + 3zc (O6): every control takes the token's chain word last
         let controls = [
             "freeze(bytes32,bytes32,bytes32,bytes32)",
             "unfreeze(bytes32,bytes32,bytes32)",
@@ -4172,17 +4393,23 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "setTaxRecipient(bytes32,bytes32)",
             "payWithTax(bytes32,uint256,uint8,uint256,bytes32,(bytes32,bytes32,bool,uint16,bytes))",
             PAY_WITH_TAX,
-            // round 3s (CTR-GOV-24): the lists (bits 8, 9; on 10-13 setAllowed's row holds, no holder can exist) and the enable
+            // round 3s (CTR-GOV-0024): the lists (bits 8, 9; on 10-13 setAllowed's row holds, no holder can exist) and the enable
             "setAllowed(bytes32[],bool,bytes32)",
             "setDenied(bytes32[],bool,bytes32)",
             "enableFeature(uint8,bytes32)",
         ];
+        // zether-pool T24 (ZAP-0025): `freeze`'s pair on the association tree, kinds 10, 11 only (the router relays it)
+        let pool_exclude = ["poolExclude(bytes32,bytes32,bytes32[32],bytes32)"];
+        let zether_pool = kind.contains("Zether");
         assert_eq!(
             added
                 .keys()
                 .map(|s| s.as_str())
                 .collect::<std::collections::BTreeSet<_>>(),
-            controls.into_iter().collect(),
+            controls
+                .into_iter()
+                .chain(pool_exclude.into_iter().filter(|_| zether_pool))
+                .collect(),
             "{kind}"
         );
         for (s, c) in added.iter().filter(|(s, _)| s.as_str() != PAY_WITH_TAX) {
@@ -4302,7 +4529,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         "mtxUnshieldUnwrap",
     ];
 
-    /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit.json`, both directions: its proof-carrying entries
+    /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit/`, both directions: its proof-carrying entries
     /// are the `SIGNED` ones that end with the verdict (`n`: ten on 4 and 12, twelve on 5 and 13), half the signed `UAEnvelope`
     /// forms and half the direct forms they self-call, and no entry of a proof op is left without it (the pre-3f selectors gone);
     /// the node's PQZ rows of those ops are exactly the signed forms (each taking the node-built verdict last, the guard allowing
@@ -4310,12 +4537,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     /// owner stubs are in the audit, not `SIGNED`, no row of any kind; the seven-argument `verifyTransferAmount` (a view, the
     /// forge artifact's `0xe9748a12`) is no row of any kind.
     fn pqz_verdict_rows_equal_contract(contract: &str, n: usize) {
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let sel = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         let entries = audit[contract]
             .as_array()
@@ -4437,10 +4659,10 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 12);
     }
 
-    /// CTR-GOV-28: the three verifier ops and the fee op sign the token's `chainUid` last (selectors old -> new: 0x065bf7fd ->
+    /// CTR-GOV-0028: the three verifier ops and the fee op sign the token's `chainUid` last (selectors old -> new: 0x065bf7fd ->
     /// 0x690eea59, 0x681afa10 -> 0xd5c14210, 0x42242ae3 -> 0xe816ad71, 0xf0d8cbbf -> 0x280839e6).
     /// Group 3f (spec §4.2): the router's three verifier ops (and 3h T61's `UASetProofStore`) are rows of `gov_router` only, over the `UA*` structs the brief names,
-    /// their selectors the forge artifact's and the router's `SIGNED` entries in `selector_audit.json`, their vectors in
+    /// their selectors the forge artifact's and the router's `SIGNED` entries in `selector_audit/`, their vectors in
     /// `typed_ops.json` (struct hash, digest and calldata pinned by `typed_ops_kat_every_entry`); fee mode `NONE` like every router
     /// op (`mode` an envelope field, nothing else to pay).
     #[test]
@@ -4453,20 +4675,15 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 format!("mtxPqzCancelVerifier{env}address,bytes32,{UASIG_ABI})"), [0xd5, 0xc1, 0x42, 0x10]),
             ("UAPqzRevokeVerifier", "mtxPqzRevokeVerifier", "UAPqzRevokeVerifier(bytes32 from,address target,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
                 format!("mtxPqzRevokeVerifier{env}address,bytes32,{UASIG_ABI})"), [0xe8, 0x16, 0xad, 0x71]),
-            // group 3h T61 (PQZ proof path spec §5): bit 24's op, the same router row shape; the Change of CTR-GOV-28 in round
+            // group 3h T61 (PQZ proof path spec §5): bit 24's op, the same router row shape; the Change of CTR-GOV-0028 in round
             // 3zb + 3zc: + the chain word (0xa63e5886 -> 0x3b127180)
             ("UASetProofStore", "mtxSetProofStore", "UASetProofStore(bytes32 from,address target,uint8 next,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
                 format!("mtxSetProofStore{env}address,uint8,bytes32,{UASIG_ABI})"), [0x3b, 0x12, 0x71, 0x80]),
-            // round 3t (CTR-PQZ-36): the admin's verifier fee, the same router row shape
+            // round 3t (CTR-PQZ-0036): the admin's verifier fee, the same router row shape
             ("UASetVerifierFee", "mtxSetVerifierFee", "UASetVerifierFee(bytes32 from,address target,uint64 next,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
                 format!("mtxSetVerifierFee{env}address,uint64,bytes32,{UASIG_ABI})"), [0x28, 0x08, 0x39, 0xe6]),
         ];
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let router: HashSet<&str> = audit["GovernanceRouter"]
             .as_array()
             .unwrap()
@@ -4500,7 +4717,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             }
             assert!(
                 router.contains(sig.as_str()),
-                "{name}: {sig} is no SIGNED entry of the router in selector_audit.json"
+                "{name}: {sig} is no SIGNED entry of the router in selector_audit/"
             );
             assert_eq!(
                 v["ops"][*name]["typeString"].as_str(),
@@ -4510,12 +4727,109 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
+    /// CTR-GOV-0034: the router's two pool exclusions are rows of `gov_router` only, their selectors `SIGNED` entries of the
+    /// router in `selector_audit/`, their type strings `typed_ops.json`'s; no token row (`poolExclude` is a governance
+    /// direct entry of the tokens).
+    #[test]
+    fn router_pool_exclude_rows() {
+        let env = format!("{ENV_UA},");
+        let want = [
+            ("UAPqzPoolExclude", "mtxPqzPoolExclude",
+                "UAPqzPoolExclude(bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzPoolDigest(uint256 w0,uint256 w1)",
+                format!("mtxPqzPoolExclude{env}address,uint64,bytes32,(uint256,uint256)[],bytes32,{UASIG_ABI})")),
+            ("UAZetherPoolExclude", "mtxZetherPoolExclude",
+                "UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
+                format!("mtxZetherPoolExclude{env}address,bytes32,bytes32,bytes32[32],bytes32,{UASIG_ABI})")),
+        ];
+        let audit = crate::guard::selector_audit();
+        let signed: HashSet<&str> = audit["GovernanceRouter"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["class"] == "SIGNED")
+            .map(|r| r["sig"].as_str().unwrap())
+            .collect();
+        let v = typed::testkit::vectors();
+        for (name, entry, ty, sig) in &want {
+            let r = typed::testkit::row_of(name, "gov_router");
+            assert_eq!(
+                (r.entry, r.type_string().as_str(), r.contracts),
+                (*entry, *ty, &["gov_router"][..]),
+                "{name}"
+            );
+            assert_eq!(
+                alloy::primitives::keccak256(sig.as_bytes())[..4],
+                r.selector[..],
+                "{name}"
+            );
+            assert_eq!(
+                row(r.sent, "gov_router").map(|x| x.name),
+                Some(*name),
+                "{name}: allowed on a router"
+            );
+            for k in [
+                "token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory",
+            ] {
+                assert!(row(r.sent, k).is_none(), "{name} is a {k} row");
+            }
+            assert!(
+                signed.contains(sig.as_str()),
+                "{name}: {sig} is no SIGNED entry of the router"
+            );
+            assert_eq!(
+                v["ops"][*name]["typeString"].as_str(),
+                Some(*ty),
+                "{name}: typed_ops.json's row"
+            );
+        }
+    }
+
+    /// The vector row of `name` as a job, with `args.<list>` cut or grown to `n` members (each a copy of the first), parsed.
+    fn pool_exclude_with(name: &str, list: &str, n: usize) -> anyhow::Result<typed::Op> {
+        let v = typed::testkit::vectors();
+        let mut op = typed::testkit::op_of(name, "gov_router", &v).unwrap();
+        let a = op["args"][list].as_array().unwrap().clone();
+        op["args"][list] =
+            serde_json::Value::Array((0..n).map(|i| a[i.min(a.len() - 1)].clone()).collect());
+        typed::Op::parse(&op, None)
+    }
+
+    /// CTR-GOV-0034: a job's `path` is empty (`poolAssocStep() = 2`) or the tree's 32 digests; 31 and 33 are refused at the
+    /// length, before any member is read. The row's own 32 is the control.
+    #[test]
+    fn pool_exclude_path_is_empty_or_32() {
+        for n in [0, 32] {
+            pool_exclude_with("UAPqzPoolExclude", "path", n)
+                .unwrap_or_else(|e| panic!("{n}: {e:#}"));
+        }
+        for n in [1, 31, 33] {
+            let e = format!(
+                "{:#}",
+                pool_exclude_with("UAPqzPoolExclude", "path", n).unwrap_err()
+            );
+            assert_eq!(e, "BAD_PAYLOAD: args.path: empty or 32 digests", "{n}");
+        }
+    }
+
+    /// CTR-GOV-0034: a job's `siblings` holds exactly 32 words; 0, 31 and 33 are refused at the length.
+    #[test]
+    fn pool_exclude_siblings_are_32() {
+        pool_exclude_with("UAZetherPoolExclude", "siblings", 32).unwrap();
+        for n in [0, 31, 33] {
+            let e = format!(
+                "{:#}",
+                pool_exclude_with("UAZetherPoolExclude", "siblings", n).unwrap_err()
+            );
+            assert_eq!(e, "BAD_PAYLOAD: args.siblings: not 32 items", "{n}");
+        }
+    }
+
     /// Group 3l (wrap limits spec 2026-11-10 §9): the router's two ops on the hybrids are rows of `gov_router` only, over the
     /// `UA*` structs the spec names (the leg array's referenced types in EIP-712 order), their selectors the forge artifact's and
-    /// `SIGNED` entries of the router in `selector_audit.json`, their vectors in `typed_ops.json`; no token row moves (the
-    /// tokens' `setWrapLimits` / `setWrapMember` are governed, never on a token's allow-list). The Change of CTR-GOV-28 in round
+    /// `SIGNED` entries of the router in `selector_audit/`, their vectors in `typed_ops.json`; no token row moves (the
+    /// tokens' `setWrapLimits` / `setWrapMember` are governed, never on a token's allow-list). The Change of CTR-GOV-0028 in round
     /// 3zb + 3zc (O5, O6): both sign the token's chain word last (selectors old -> new: `mtxSetWrapLimits` 0x6178483c ->
-    /// 0x6564fc04, `mtxSetWrapMember` 0x3c0ed776 -> 0x438aef3c); round 3zc (CTR-GOV-30): the admin's two cap setters, the same
+    /// 0x6564fc04, `mtxSetWrapMember` 0x3c0ed776 -> 0x438aef3c); round 3zc (CTR-GOV-0030): the admin's two cap setters, the same
     /// row shape (`mtxSetMaxSupply` 0xf1d24225, `mtxSetMaxWrapSupply` 0xd60e02f5).
     #[test]
     fn router_wrap_limit_rows() {
@@ -4536,12 +4850,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 "UASetMaxWrapSupply(bytes32 from,address target,uint256 maxWrapSupply,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)".to_string(),
                 format!("mtxSetMaxWrapSupply{env}address,uint256,bytes32,{UASIG_ABI})"), [0xd6, 0x0e, 0x02, 0xf5]),
         ];
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let router: HashSet<&str> = audit["GovernanceRouter"]
             .as_array()
             .unwrap()
@@ -4575,7 +4884,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             }
             assert!(
                 router.contains(sig.as_str()),
-                "{name}: {sig} is no SIGNED entry of the router in selector_audit.json"
+                "{name}: {sig} is no SIGNED entry of the router in selector_audit/"
             );
             assert_eq!(
                 v["ops"][*name]["typeString"].as_str(),
@@ -4585,18 +4894,13 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
-    /// The Change of CTR-GOV-28 in round 3zb + 3zc (O3, O5, O6, spec 2026-11-13-burner-wrap-caps.md §3.5, §3.8, §3.9, §4): every
+    /// The Change of CTR-GOV-0028 in round 3zb + 3zc (O3, O5, O6, spec 2026-11-13-burner-wrap-caps.md §3.5, §3.8, §3.9, §4): every
     /// role holder's direct entry and the admin's `setWrapLimits` take the chain word last, keep their class in
-    /// `selector_audit.json` (the old forms gone), and are no row of any kind (relayed through the router only); the two new cap
+    /// `selector_audit/` (the old forms gone), and are no row of any kind (relayed through the router only); the two new cap
     /// setters are `ADMIN` on the six wrapped kinds, never on a token's allow-list.
     #[test]
     fn chain_word_entries_are_governed_and_no_row() {
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let class = |c: &str, s: &str| {
             audit[c]
                 .as_array()
@@ -4690,11 +4994,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     }
 
     /// Group 3h T61 / T63 (spec §10): bit 24's router op both directions: `UASetProofStore` is a row of `gov_router` only, its
-    /// selector the forge artifact's and a `SIGNED` entry of the router in `selector_audit.json`; the token's own
+    /// selector the forge artifact's and a `SIGNED` entry of the router in `selector_audit/`; the token's own
     /// `setProofStore(uint8)` (`BIT(24)` on the four PQZ kinds) is no row on any kind (relayed through the router only).
     #[test]
     fn proof_store_router_row_equal_contract() {
-        // the Change of CTR-GOV-28 in round 3zb + 3zc: + the chain word (router 0xa63e5886 -> 0x3b127180; direct
+        // the Change of CTR-GOV-0028 in round 3zb + 3zc: + the chain word (router 0xa63e5886 -> 0x3b127180; direct
         // `setProofStore(uint8)` -> `setProofStore(uint8,bytes32)`)
         let sig = format!("mtxSetProofStore{ENV_UA},address,uint8,bytes32,{UASIG_ABI})");
         let r = typed::testkit::row_of("UASetProofStore", "gov_router");
@@ -4715,12 +5019,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             row(r.sent, "gov_router").map(|x| x.name),
             Some("UASetProofStore")
         );
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let class = |c: &str, s: &str| {
             audit[c]
                 .as_array()
@@ -4764,11 +5063,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
-    /// Counted from the two files outside this code (python over `selector_audit.json` and `typed_ops.json`): 229 `SIGNED` entries
+    /// Counted from the two files outside this code (python over `selector_audit/` and `typed_ops.json`): 229 `SIGNED` entries
     /// of the eight contracts, 127 of them rows (120 vector rows, the token's invalidation, the DEX's six plain entries and its
     /// invalidation); 91 governance entries. Plan T32: (127, 102, 91) -> (234, 202, 217): + the router's eight regulated
     /// controls (rowed) and the six regulated kinds 8-13 (their base kind's entries again, and eight `BIT` controls each):
-    /// 436 `SIGNED` entries of the fourteen contracts, 217 governance entries (python over `selector_audit.json`).
+    /// 436 `SIGNED` entries of the fourteen contracts, 217 governance entries (python over `selector_audit/`).
     // pay-meta-tax T42: (234, 202, 217) -> (254, 178, 229), measured: mtxPay a row (no longer in NOT_ROWS), mtxPayWithTax on the
     // six regulated kinds, the router's two tax ops, the six kinds' two bit-23 powers governed (12)
     // group 3f T45 / T47: (254, 181, 229) -> (257, 181, 241), expected from the contracts: the router's three verifier ops rowed, the
@@ -4780,33 +5079,42 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // `setWrapLimits` (ADMIN) and `setWrapMember` (BIT(26)) governed on each of the six wrapped kinds
     // ua-mtx-liquidity L6: ROWED -> 261 (the DEX's `mtxLiquidity`), EXEMPT 181 -> 193 (`mtxLiquidityPull` on the twelve
     // kinds, NOT_ROWS)
-    // round 3r (CTR-GOV-23): (261, 193, 257) -> (272, 200, 274), measured and counted from selector_audit.json: the router's
+    // round 3r (CTR-GOV-0023): (261, 193, 257) -> (272, 200, 274), measured and counted from selector_audit/: the router's
     // eleven admin ops rowed; its four release approvals and `OpenFactory`'s three open deploys in NOT_ROWS; `OpenFactory`'s
     // 17 `ADMIN` / `HOLDER_OWN` entries governed
-    // round 3s (CTR-GOV-24): (272, 200, 274) -> (275, 200, 292), measured and counted from selector_audit.json: the router's three
+    // round 3s (CTR-GOV-0024): (272, 200, 274) -> (275, 200, 292), measured and counted from selector_audit/: the router's three
     // list / enable ops rowed (SIGNED); the six regulated kinds' setAllowed BIT(8), setDenied BIT(9), enableFeature ADMIN governed;
-    // round 3t (CTR-PQZ-36): -> (276, 200, 296): the router's `mtxSetVerifierFee` rowed; `setVerifierFee` (ADMIN) governed on each
+    // round 3t (CTR-PQZ-0036): -> (276, 200, 296): the router's `mtxSetVerifierFee` rowed; `setVerifierFee` (ADMIN) governed on each
     // of the four PQZ kinds
     // Fable E N-10: 276 -> 286, the registry's eight SIGNED rows and the two PERMISSIONLESS ones (`storePqzPop`, `deploy`)
     // owner 2026-11-12: -> 288, the router's `mtxCreateToken`, `mtxCreateDex`; EXEMPT 200 -> 198
     // owner 2026-11-12 (GUARDIAN): -> 296, the account's eight rows; EXEMPT -> 207, its six self-called operations and its three
     // generic entries; GOVERNED -> 297, its guardian's `initiateRecovery`
-    // owner 2026-11-12 ("both the generic row and the per-class ones"): -> 297, the router's `mtxCreateInstance`; EXEMPT -> 206
+    // owner 2026-11-12 (both the generic row and the per-class ones): -> 297, the router's `mtxCreateInstance`; EXEMPT -> 206
     // the three-key model: -> 303, `mtxRollOverSigned` on the four PQZ kinds (row `PqzRollOver`), the registry's
     // `setPqzScopedKey` (SIGNED) and `storePqzScopedPop` (PERMISSIONLESS)
     // round 3zb + 3zc: -> 305, the router's `mtxSetMaxSupply`, `mtxSetMaxWrapSupply`; GOVERNED 297 -> 309, `setMaxSupply`,
     // `setMaxWrapSupply` (ADMIN) on each of the six wrapped kinds (expected from the contracts; the 25 ops of the Change of
-    // CTR-GOV-28 and their direct entries moved selector in place, their classes kept)
-    // CTR-UA-44 (TODO 3ze): -> 306, the registry's `updateMsig` (SIGNED)
-    // NODE-JOB-29 (TODO 3zh MD-14): -> 307, the registry's `cacheExpandedKey` (PERMISSIONLESS)
-    // set-auditor (CTR-GOV-31): -> 309, the router's `mtxSetAuditorKey`, `mtxSetAuditorUA`; GOVERNED 309 -> 317, `setAuditorKey`
+    // CTR-GOV-0028 and their direct entries moved selector in place, their classes kept)
+    // CTR-UA-0044 (TODO 3ze): -> 306, the registry's `updateMsig` (SIGNED)
+    // NODE-JOB-0029 (TODO 3zh MD-14): -> 307, the registry's `cacheExpandedKey` (PERMISSIONLESS)
+    // set-auditor (CTR-GOV-0031): -> 309, the router's `mtxSetAuditorKey`, `mtxSetAuditorUA`; GOVERNED 309 -> 317, `setAuditorKey`
     // BIT(32) on the Zether kinds 2, 3, 10, 11 and `setAuditorUA` BIT(32) on the PQZ kinds 4, 5, 12, 13
-    // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-33 Change: -> 311, the router's
-    // `mtxCancelNonceFor` (SIGNED)
-    const ROWED: usize = 311;
+    // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-0033 Change: -> 311, the router's
+    // `mtxCancelNonceFor` (SIGNED); CTR-GOV-0034: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED);
+    // ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 313 -> 314, the registry's `setPaymentKemKey` (SIGNED);
+    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED); zether-pool T17 (ZAP-0084): 315 -> 319,
+    // `mtxPoolDepositPublic` on the four Zether kinds (SIGNED); zether-pool T18 (ZAP-0084): 319 -> 323, `mtxPoolDepositHidden` on
+    // the four Zether kinds (SIGNED); zether-pool T19 (ZAP-0084, controller call 17): 323 -> 327, `mtxPoolWithdraw` on the four
+    // Zether kinds (PERMISSIONLESS, rowed: the Zether kinds' open rows); zether-pool T20 (ZAP-0084): 327 -> 331, `mtxPoolRagequit`
+    // on the four Zether kinds (SIGNED); zether-pool T22 (ZAP-0084): 331 -> 335, `mtxPoolWithdrawHidden` on the four Zether kinds
+    // (PERMISSIONLESS, rowed); zether-pool T23 (ZAP-0084): 335 -> 339, `mtxPoolSetAspRoot` on the four Zether kinds (SIGNED);
+    // zether-pool T24 (ZAP-0025, ZAP-0084): GOVERNED 317 -> 319, `poolExclude` BIT(5) on the Zether kinds 10, 11 (no node row:
+    // the router's `mtxZetherPoolExclude` relays it)
+    const ROWED: usize = 339;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
-    const GOVERNED: usize = 317;
+    const GOVERNED: usize = 319;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {
@@ -4814,7 +5122,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "/",
             axum::routing::post(
                 move |axum::Json(r): axum::Json<serde_json::Value>| async move {
-                    if let Some(b) = block0_of(&r, uid, 31337) {
+                    if let Some(b) = block0_of(&r, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -4869,7 +5177,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .parse()
             .unwrap();
         let cfg = bound_with_registry(uid, Address::ZERO).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         (
             chain,
             Guard::new(&cfg, Arc::new(RwLock::new(vec![]))).unwrap(),
@@ -4960,7 +5268,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 r => panic!("{kind}: {r:?}"),
             }
         }
-        let down = Chain::with_signer(
+        let down = crate::chain::tests::pinned_chain(
             &ChainCfg {
                 evm_chain_number: 31337,
                 rpc_urls: vec!["http://127.0.0.1:9".into()],
@@ -5053,7 +5361,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .parse()
             .unwrap();
         let (cfg, seen) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         for (name, kind, merged) in [
             ("UAUnwrap", "token", true),
             ("UASetPayee", "wallet", true),
@@ -5155,7 +5463,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         let v = vectors();
         let uid = B256::repeat_byte(0x31);
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (rf, token, router) = (
             Address::repeat_byte(0xf4),
             Address::repeat_byte(0x11),
@@ -5262,7 +5570,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .parse()
             .unwrap();
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (w, _) = crate::submit::work_of_op(
             Some(1),
             &op_of("UAGrantRole", "gov_router", &v).unwrap(),
@@ -5295,7 +5603,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             );
         }
         let (other_uid, _) = bound(B256::repeat_byte(0x77)).await;
-        let unbound = Chain::with_signer(
+        let unbound = crate::chain::tests::pinned_chain(
             &ChainCfg {
                 chain_uid: Some(uid),
                 ..other_uid
@@ -5457,7 +5765,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             liquidity_too_large(9, 0x0999, 1).is_none(),
             "a kind the table does not name: the simulation's"
         );
-        // CTR-DEX-26's classical row (<= 50,000) holds secp256k1 too (the deploy's cap, DeployBase.sol)
+        // CTR-DEX-0026's classical row (<= 50,000) holds secp256k1 too (the deploy's cap, DeployBase.sol)
         assert_eq!(verify_cap(0x0108), Some(50_000), "secp256k1");
         // p256 and webauthn-p256 at the registry's 400,000 (DeployBase.sol, owner 2026-11-10): 40 SCaaS inputs need
         // 17,000,000 gas, above the 2^24 transaction cap; at the old 50,000 they fitted (3,000,000)
@@ -5529,7 +5837,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 let (answer, g) = (answer.clone(), g.clone());
                 async move {
                     // scaas-rpc T13 point 6 (fixture correction): chain 7's identity, not counted
-                    if let Some(b) = block0_of(&r, B256::ZERO, 7) {
+                    if let Some(b) = block0_of(&r, 7) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -5563,9 +5871,15 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             let cfg = ChainCfg {
                 evm_chain_number: 7,
                 rpc_urls: vec![url.into()],
+                // vector-pinned fixture: no block 0, the chain by its checkpoint and this pin (NET-ALL-0022)
+                chain_uid: Some(B256::repeat_byte(7)),
                 ..Default::default()
             };
-            Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random()).unwrap()
+            crate::chain::tests::pinned_chain(
+                &cfg,
+                alloy::signers::local::PrivateKeySigner::random(),
+            )
+            .unwrap()
         };
         let (to, data) = (
             Address::repeat_byte(0xd0),
@@ -5625,10 +5939,10 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         ));
     }
 
-    /// CTR-CHAT-27: `PqChatTree.treeCreate`, the module's creation step that `PqChat.createSession` calls; no row of any kind.
-    const TREE_CREATE: &str = "treeCreate((bytes32,uint64,bytes32,address,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],bytes,uint8),\
+    /// CTR-CHAT-0027: `PqChatTree.treeCreate`, the module's creation step that `PqChat.createSession` calls; no row of any kind.
+    const TREE_CREATE: &str = "treeCreate((bytes32,uint64,bytes32,address,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],bytes,uint8,uint32,bytes32,uint16),\
         (bytes32,uint64,bytes,bytes32,bytes)[],(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
-    /// `PqChat`'s unsigned writes (UA-7 P17; CTR-CHAT-27: the tree commit's three pieces), under `params.relay_unsigned_pqchat`.
+    /// `PqChat`'s unsigned writes (UA-7 P17; CTR-CHAT-0027: the tree commit's three pieces), under `params.relay_unsigned_pqchat`.
     const UNSIGNED_PQCHAT: [&str; 5] = [
         "storeMessage",
         "addWraps",
@@ -5721,18 +6035,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .collect()
     }
 
-    /// Fable code review of PqVault F10: `test/vectors/selector_audit.json`'s block of `name` (from the built artifact, every
+    /// Fable code review of PqVault F10: `test/vectors/selector_audit/`'s block of `name` (from the built artifact, every
     /// non-view external): the selectors of its `SIGNED` and `PERMISSIONLESS(unsigned …)` rows (the node's rows) and of the rest
     /// (`FACTORY`, `rescue`: no row).
     fn audited(name: &str) -> (HashSet<[u8; 4]>, HashSet<[u8; 4]>) {
-        let v: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(format!(
-                "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-                env!("CARGO_MANIFEST_DIR")
-            ))
-            .unwrap(),
-        )
-        .unwrap();
+        let v = crate::guard::selector_audit();
         let (mut rows, mut none) = (HashSet::new(), HashSet::new());
         for r in v[name].as_array().unwrap() {
             let sig = r["sig"].as_str().unwrap();
@@ -5751,7 +6058,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         (rows, none)
     }
 
-    /// PqVault plan V8 (CTR-PQV-11, CTR-PQV-13; AGENTS "Node"): the `pqvault` allow-list equals the contract's writes both
+    /// PqVault plan V8 (CTR-PQV-0011, CTR-PQV-0013; AGENTS "Node"): the `pqvault` allow-list equals the contract's writes both
     /// directions, the contract side derived from `IPqVault.sol` with `IPqChat`'s and `IUARegistry`'s types resolved (`initialize`
     /// is the factory's alone, no row); the selectors are forge's `methodIdentifiers`; each write is a row of `pqvault` and of no
     /// other kind; no write selector is `PqChat`'s; a view (one shares `PqChat`'s `versionAt` selector) and `initialize` are rows of
@@ -5778,7 +6085,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .collect();
         assert_eq!(ours, forge, "forge's IPqVault methodIdentifiers");
         let (audit_rows, audit_none) = audited("PqVault");
-        assert_eq!(ours, audit_rows, "selector_audit.json's PqVault: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
+        assert_eq!(ours, audit_rows, "selector_audit/'s PqVault: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
         for x in &audit_none {
             assert!(
                 !ours.contains(x),
@@ -5827,7 +6134,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         "1d4c2131",
     ];
 
-    /// PqVault plan V8 (CTR-PQV-13): a `PqVault` job runs only on an instance `token_factory` lists as class 4 with a release:
+    /// PqVault plan V8 (CTR-PQV-0013): a `PqVault` job runs only on an instance `token_factory` lists as class 4 with a release:
     /// `CALL_TARGET_REFUSED` on class 3, version 0, an address the factory did not make; a `PqChat` job on a class-4 instance too.
     /// Its unsigned `addVaultWraps` runs on the direct path only under `params.relay_unsigned_pqvault` (default off:
     /// `UNSIGNED_WRITE_NOT_PAID`, before any read; `relay_unsigned_pqchat` does not open it), and as a relay fee's inner call on a
@@ -5844,7 +6151,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         );
         let (cfg, reads) =
             factory_rpc(uid, factory, vec![(vault, 4, 1), (chat, 3, 1), (v0, 4, 0)]).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let work = |entry: &str, to: Address| {
             crate::submit::work_of_op(Some(1), &typed::testkit::pqvault_op(entry, to), None)
                 .unwrap()
@@ -6010,7 +6317,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .iter()
             .filter(|s| !s.starts_with("initialize("))
             .collect();
-        assert_eq!((all.len(), writes.len()), (20, 19), "{all:?}"); // CTR-CHAT-27: + the six tree writes
+        assert_eq!((all.len(), writes.len()), (20, 19), "{all:?}"); // CTR-CHAT-0027: + the six tree writes
         let theirs: HashSet<[u8; 4]> = writes.iter().map(|s| sel(s)).collect();
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
@@ -6019,17 +6326,20 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .collect();
         assert_eq!(ours, theirs, "the PqChat allow-list, both directions");
         let forge: HashSet<[u8; 4]> = [
-            "821d41ae", "1222a945", "2b9ab93a", "3c289881", "6035115c", "a52f4d6d", "95660a78",
+            // the path-less delta (C41-C43): createSession 821d41ae -> f2f10b9f, commit 9575f9cb -> 1af1cd19;
+            // ARCH-POS-0033 (the session's `uint16 treeLeaves`): createSession f2f10b9f -> ab7aba16
+            "ab7aba16", "1222a945", "2b9ab93a", "3c289881", "6035115c", "a52f4d6d", "95660a78",
             "47bee6d5", "c8de3d2d", "04857ea8", "1fd5aeac", "f3ee47ee", "5aee92d5",
-            // CTR-CHAT-27: commit, addPathList, addPathKeys, addPath, treeLeave, treeRemove
-            "9575f9cb", "0b9b356b", "de142cf8", "44889230", "12a4e9ac", "eb3f5236",
+            // CTR-CHAT-0027: commit, addPathList, addPathKeys, addPath, treeLeave, treeRemove; ARCH-POS-0033 (the list in pages):
+            // addPathList 0b9b356b -> af91bfb2
+            "1af1cd19", "af91bfb2", "de142cf8", "44889230", "12a4e9ac", "eb3f5236",
         ]
         .iter()
         .map(|h| alloy::hex::decode(h).unwrap().try_into().unwrap())
         .collect();
         assert_eq!(ours, forge, "forge's IPqChat methodIdentifiers");
         let (audit_rows, audit_none) = audited("PqChat");
-        assert_eq!(ours, audit_rows, "selector_audit.json's PqChat: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
+        assert_eq!(ours, audit_rows, "selector_audit/'s PqChat: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
         for x in &audit_none {
             assert!(
                 !ours.contains(x),
@@ -6060,7 +6370,15 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 );
             }
         }
-        // CTR-CHAT-27: `treeCreate` is the module's step under `createSession`, the tree views `PqChatTreeViews`' (read-only)
+        // CTR-CHAT-0027: `treeCreate` is the module's step under `createSession`, the tree views `PqChatTreeViews`' (read-only)
+        // the positive control (the path-less delta §13): the string is `PqChatTree.treeCreate`'s selector, forge's
+        // methodIdentifiers of out/PqChatTree.sol (0x86320c45 since the session's two fields; ARCH-POS-0033, `uint16
+        // treeLeaves`: -> 0x0e24bdbb), so "no row" checks a live one
+        assert_eq!(
+            sel(TREE_CREATE),
+            [0x0e, 0x24, 0xbd, 0xbb],
+            "PqChatTree.treeCreate"
+        );
         for s in [
             "initialize(bytes32,uint8)",
             "owner()",
@@ -6082,7 +6400,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     /// T93 (UA-7 P32, topics P45): an RPC whose `factory` lists `instances` as `(address, contractClass, version)` through `infoOf`
     /// (the reads counted), every other address unlisted; a listed address answers no `chainUid()` (a `PqChat` record is portable),
     /// every other `eth_call` `uid`; `eth_getCode` empty.
-    async fn factory_rpc(
+    pub(crate) async fn factory_rpc(
         uid: B256,
         factory: Address,
         instances: Vec<(Address, u16, u64)>,
@@ -6095,7 +6413,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             axum::routing::post(move |axum::Json(q): axum::Json<serde_json::Value>| {
                 let (instances, r2) = (instances.clone(), r2.clone());
                 async move {
-                    if let Some(b) = block0_of(&q, uid, 31337) {
+                    if let Some(b) = block0_of(&q, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": q["id"], "result": b}),
                         );
@@ -6153,6 +6471,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                         }
                         "eth_call" => Some(uid.to_vec()),
                         "eth_getCode" => Some(vec![]),
+                        // a gateway's simulation (NODE-GW-0009's test): the estimate
+                        "eth_estimateGas" => Some(vec![0x52, 0x08]),
                         _ => None,
                     };
                     let result = out.map_or(serde_json::Value::Null, |b| {
@@ -6209,7 +6529,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         );
         let (cfg, reads) =
             factory_rpc(uid, factory, vec![(chat, 3, 1), (v0, 3, 0), (c4, 4, 1)]).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let open = |c: &ChainCfg| {
             Guard::new(
                 &with_param(c, "relay_unsigned_pqchat", toml::Value::Boolean(true)),
@@ -6237,7 +6557,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             (entries.len(), *reads.lock().unwrap()),
             (19, 1),
             "infoOf read once, then cached"
-        ); // P48: + remove; CTR-CHAT-27: + the six tree writes
+        ); // P48: + remove; CTR-CHAT-0027: + the six tree writes
         for (to, c, what) in [
             (v0, cfg.clone(), "version 0"),
             (c4, cfg.clone(), "class 4"),
@@ -6362,7 +6682,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             Address::repeat_byte(0xb0),
         );
         let (cfg, reads) = factory_rpc(uid, factory, vec![(chat, 3, 1)]).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let work = |entry: &str| {
             crate::submit::work_of_op(Some(1), &typed::testkit::pqchat_op(entry, chat), None)
                 .unwrap()
@@ -6526,7 +6846,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
-    /// CTR-UA-65: what the fake line answers through its newest generation: `kindHome(kind)`, `holderOf(ua)`'s holder and PQZ home,
+    /// CTR-UA-0065: what the fake line answers through its newest generation: `kindHome(kind)`, `holderOf(ua)`'s holder and PQZ home,
     /// and the registries those two views were asked on.
     #[derive(Default)]
     struct LineFake {
@@ -6544,7 +6864,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             axum::routing::post(move |axum::Json(r): axum::Json<serde_json::Value>| {
                 let f = f.clone();
                 async move {
-                    if let Some(b) = block0_of(&r, uid, 31337) {
+                    if let Some(b) = block0_of(&r, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -6644,7 +6964,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         };
         (
             Guard::new(&cfg, Default::default()).unwrap(),
-            Chain::with_signer(&cfg, signer()).unwrap(),
+            crate::chain::tests::pinned_chain(&cfg, signer()).unwrap(),
         )
     }
 
@@ -6664,7 +6984,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
-    /// CTR-UA-65: a `register` (and `cacheExpandedKey`) of a kind sent to a generation where it is not registrable is refused
+    /// CTR-UA-0065: a `register` (and `cacheExpandedKey`) of a kind sent to a generation where it is not registrable is refused
     /// before sending, `UA_VERIFY_ONLY`, naming `kindHome(kind)`, read through the newest generation. Positive control: the same
     /// write on the home passes; a kind no generation registers (home 0) and a one-generation line are the simulation's.
     #[tokio::test]
@@ -6681,6 +7001,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             pqzPopHash: B256::ZERO,
             kem: kem(),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let register = R::registerCall {
             kind: 0x0131,
@@ -6745,6 +7066,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             pqzPopHash: B256::ZERO,
             kem: kem(),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let msig = R::registerMsigCall {
             structure: R::MsigStructure {
@@ -6779,7 +7101,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         );
     }
 
-    /// CTR-UA-65: a key write held in the holding generation (`setKemKey`, `acceptMembership`, `updateMsig`) sent to a generation
+    /// CTR-UA-0065: a key write held in the holding generation (`setKemKey`, `acceptMembership`, `updateMsig`) sent to a generation
     /// that does not hold the record is refused `UA_WRONG_GENERATION`, naming `holderOf(ua)`. Control: on the holder it passes; an
     /// id no generation holds is the simulation's.
     #[tokio::test]
@@ -6854,7 +7176,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         );
     }
 
-    /// CTR-UA-65, spec §11.2: a PQZ write (`setPqzKey`, `setPqzScopedKey`, `storePqzPop`, `storePqzScopedPop`) sent elsewhere than
+    /// CTR-UA-0065, spec §11.2: a PQZ write (`setPqzKey`, `setPqzScopedKey`, `storePqzPop`, `storePqzScopedPop`) sent elsewhere than
     /// the record's PQZ home, the holder included, is refused `UA_WRONG_GENERATION`, naming `pqzHomeOf(ua)`. Control: on the home.
     #[tokio::test]
     #[allow(non_snake_case)]
@@ -6919,7 +7241,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
-    /// CTR-UA-65 (F9): `Rule::UaRegistry` is the set of the line's addresses: a registry row runs on every generation of the line
+    /// CTR-UA-0065 (F9): `Rule::UaRegistry` is the set of the line's addresses: a registry row runs on every generation of the line
     /// and on no other address (a former generation dropped from the config included); every `REG` row of the call table has its
     /// line target but `registerMsig` (every generation registers an `msig`), so the generation rule covers each.
     #[tokio::test]
@@ -6944,7 +7266,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts == ["registry"])
             .collect();
-        assert_eq!(reg.len(), 14, "the registry rows");
+        // ZAP-0054 (Task 25a): 14 -> 15, `setPaymentKemKey`; Task 25b: 15 -> 16, `setPaymentRequest`
+        assert_eq!(reg.len(), 16, "the registry rows");
         for r in reg {
             let data = [&r.sent[..], &[0u8; 4096][..]].concat();
             // `registerMsig` alone has none: `msig` is registrable in every generation (Task 21 review P2-5)
@@ -6980,7 +7303,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             axum::routing::post(move |axum::Json(q): axum::Json<serde_json::Value>| {
                 let st = st.clone();
                 async move {
-                    if let Some(b) = block0_of(&q, uid, 31337) {
+                    if let Some(b) = block0_of(&q, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": q["id"], "result": b}),
                         );
@@ -7060,7 +7383,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         crate::submit::work_of_op(Some(1), &op, None).unwrap().0
     }
 
-    /// T9 (CTR-CHAT-22, CTR-CHAT-19): a `storeMessage` job of contract kind `pqchatstore` runs on the release data's address
+    /// T9 (CTR-CHAT-0022, CTR-CHAT-0019): a `storeMessage` job of contract kind `pqchatstore` runs on the release data's address
     /// whose runtime code hash is `PqChatStore`'s release (`release-data/PqChatStore.json`), under the operator's lane policy
     /// `params.relay_unsigned_pqchat`; another address is `CHATSTORE_ADDRESS`, other code `CHATSTORE_CODE_HASH`, no code yet
     /// `CHATSTORE_NOT_FINAL` (a retry), each by name; by default the unsigned write is `UNSIGNED_WRITE_NOT_PAID`, before any
@@ -7069,12 +7392,12 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     async fn a_pqchatstore_job_runs_on_the_pinned_code_under_the_lane_policy() {
         assert_eq!(
             format!("{:#x}", *PQCHATSTORE_RUNTIME_HASH),
-            "0xb7c149f0bd0016966b2ddb38eac3da410aca45ab4f24bfb966a4747eb2d23a58",
+            "0x889e64101b85d7f2ac86e94dc0880482267e9a11247646cc486fbbffe4d2d513",
             "the release data's runtime code hash"
         );
         assert_eq!(
             *PQCHATSTORE_ADDRESS,
-            "0x99c0548Cb7e59fEbE6Af924B6d5Bfa4AE2BdDe36"
+            "0x3869DEfAD9529dcfFcE3837d64438e30a8Fc84eC"
                 .parse::<Address>()
                 .unwrap(),
             "the release data's address"
@@ -7098,7 +7421,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             chain_uid: Some(uid),
             ..Default::default()
         };
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let with_code = |c: &ChainCfg, at: Address| {
             let mut g = Guard::new(c, Default::default()).unwrap();
             g.chatstore_code_hash = alloy::primitives::keccak256(&code);
@@ -7220,7 +7543,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "relay_unsigned_pqchat",
             toml::Value::Boolean(true),
         );
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let mut g = Guard::new(&cfg, Default::default()).unwrap();
         g.chatstore_code_hash = alloy::primitives::keccak256(&code);
         g.chatstore_address = store;
@@ -7300,7 +7623,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "relay_fee",
             toml::Value::Table(router),
         );
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let mut g = Guard::new(&cfg, Arc::new(RwLock::new(vec![token]))).unwrap();
         g.chatstore_code_hash = alloy::primitives::keccak256(&code);
         g.chatstore_address = store;

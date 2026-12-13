@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.near (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21): `wallet().balances` on a NEAR profile, against a
+//! Plan T24.near (spec §8.7; decisions CLI-SDK-0015's Change of 2026-11-21): `wallet().balances` on a NEAR chain profile, against a
 //! fake NEAR JSON-RPC endpoint (`tests/common/fake_http.rs`, local only) answering in the shapes of NEAR's RPC (`status`,
 //! `block`, `query` `view_account` / `call_function`). Every refusal beside its control.
 #![allow(
@@ -17,15 +17,16 @@ use fake_http::{serve, Seen, DOWN};
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::wallet::Balances;
 use scaas_sdk::{
-    ChainProfile, EndpointConfig, Family, Finality, Limits, ListedToken, RuntimeChoice, Sdk,
-    SdkConfig, SdkError,
+    ChainProfile, EndpointConfig, Family, FamilyParams, Finality, Limits, ListedToken,
+    RuntimeChoice, Sdk, SdkConfig, SdkError,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// The network's 32 bytes (`chain_uid`) and their base58 form, the `genesis_hash` NEAR's `status` names.
-const UID: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// The network's genesis hash, 0x11 × 32, in base58 (`FamilyParams::Near`, the `genesis_hash` NEAR's `status` names), and the
+/// word derived from it (`chain_uid`, NET-ALL-0022: `deploybook.py chain-uid-family near 11…11`).
+const UID: &str = "0xbd0bd6373761e30fb7877496b50b66a0056c9f2281a78e8e0de9c4ec3a72c2ec";
 const GENESIS: &str = "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2";
 const OTHER: &str = "3JF3sEqM796hk5WFqA6EtmEwJQ9quALszsfJyvXNQKy3";
 const USDC: &str = "usdc.scaas.testnet";
@@ -177,7 +178,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "near-testnet".into(),
         family: Family::Near,
@@ -202,13 +203,15 @@ fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
-        family_params: None,
+        family_params: Some(FamilyParams::Near {
+            genesis: GENESIS.into(),
+        }),
     }
 }
 
 async fn sdk(p: ChainProfile) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -222,7 +225,7 @@ async fn sdk(p: ChainProfile) -> Arc<Sdk> {
 }
 
 async fn balances(rpc: &[&str], id: &str) -> Result<Balances, SdkError> {
-    sdk(profile(rpc, scaas_rpc::Policy::Failover))
+    sdk(chain_profile(rpc, scaas_rpc::Policy::Failover))
         .await
         .wallet()
         .balances(id.into(), "near-testnet".into())
@@ -238,7 +241,7 @@ fn amounts(b: &Balances) -> Vec<&str> {
 }
 
 /// The positive control: the native balance (`view_account`'s `amount`) and each listed token's (`ft_balance_of`) read at the
-/// final block endpoint 0 names, every query pinned to it by `block_id`; the tokens as the profile lists them.
+/// final block endpoint 0 names, every query pinned to it by `block_id`; the tokens as the chain profile lists them.
 #[tokio::test(flavor = "multi_thread")]
 async fn near_balances_at_the_final_block() {
     let f = node();
@@ -296,7 +299,7 @@ async fn near_unknown_account_is_zero() {
     assert_eq!(b.native.as_deref(), Some("9"), "control");
 }
 
-/// Native NEAR (chain-support row 24; owner 2026-11-22): a plain account on a profile with no SCaaS contract and no listed
+/// Native NEAR (chain-support row 24; owner 2026-11-22): a plain account on a chain profile with no SCaaS contract and no listed
 /// token reads its native `amount` alone: one `view_account` query at the final block, no `call_function`, no tokens. A named
 /// account and an implicit 64-hex one read alike; a plain account NEAR does not know holds "0".
 #[tokio::test(flavor = "multi_thread")]
@@ -308,7 +311,7 @@ async fn near_native_plain_account() {
         .native
         .insert(implicit.clone(), "42".into());
     let (u, seen) = up(&f).await;
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.key = "near-native".into();
     p.tokens.clear();
     let s = sdk(p).await;
@@ -369,7 +372,7 @@ async fn near_holder_and_token_forms() {
     ] {
         assert_eq!(code(balances(&[&u], good).await), "Ok", "{good}");
     }
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("USDT.testnet", "USDT", 6));
     let s = sdk(p).await;
     assert_eq!(
@@ -461,7 +464,7 @@ async fn near_answer_at_another_height_is_refused() {
     assert_eq!(code(balances(&[&u], ALICE).await), "Ok", "control");
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers. Endpoint 0 answers when it is up (its value, not
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers. Endpoint 0 answers when it is up (its value, not
 /// the second's).
 #[tokio::test(flavor = "multi_thread")]
 async fn near_two_endpoints_one_down() {
@@ -485,7 +488,7 @@ async fn near_two_endpoints_one_down() {
     );
 }
 
-/// The profile's `chain_uid` is the genesis hash, base58 as `status` names it: an endpoint of another genesis is dropped.
+/// The chain profile's `chain_uid` is the genesis hash, base58 as `status` names it: an endpoint of another genesis is dropped.
 /// Control: the same endpoint list with the right one behind it answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn near_endpoint_of_another_genesis_is_dropped() {
@@ -503,7 +506,7 @@ async fn near_endpoint_of_another_genesis_is_dropped() {
 }
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    sdk(profile(urls, scaas_rpc::Policy::StrictMajority))
+    sdk(chain_profile(urls, scaas_rpc::Policy::StrictMajority))
         .await
         .wallet()
         .balances(ALICE.into(), "near-testnet".into())

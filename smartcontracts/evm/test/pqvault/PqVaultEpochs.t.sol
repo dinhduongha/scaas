@@ -10,7 +10,7 @@ import {PqVaultTypes} from "../../src/pqvault/PqVaultTypes.sol";
 import {PqVaultBase} from "./PqVaultBase.sol";
 
 /// PqVault plan V3: PqChat's epoch suite ported (the removal attack, the slot, replicas, leavers, removals, an `msig` admin) with
-/// PqVault's rule that every rekey is an admin's (CTR-PQV-13, VC16). Vaults of three members in mode 0: `ids[0]` creator and only
+/// PqVault's rule that every rekey is an admin's (CTR-PQV-0013, VC16). Vaults of three members in mode 0: `ids[0]` creator and only
 /// admin. Every refusal beside its positive control.
 contract PqVaultEpochsTest is PqVaultBase {
     bytes32 internal vid;
@@ -53,7 +53,7 @@ contract PqVaultEpochsTest is PqVaultBase {
         vault.rekeyVault(e, w, sig);
     }
 
-    // ----- every rekey is an admin's (CTR-PQV-13) -----
+    // ----- every rekey is an admin's (CTR-PQV-0013) -----
 
     /// A member who is no admin is refused `PqVaultNotAdmin` even for a rekey that keeps everyone (PqChat would call it plain);
     /// the admin's rekey lands, the record and its full `UASig` read back.
@@ -109,7 +109,7 @@ contract PqVaultEpochsTest is PqVaultBase {
         _rekey(vault, e, w, 0); // off: the control
     }
 
-    // ----- removal by an admin (CTR-CHAT-20 as PqVault's) -----
+    // ----- removal by an admin (CTR-CHAT-0020 as PqVault's) -----
 
     /// The race: after the admin removes `ids[2]` from epoch 0, an admin's child keeping it is refused `PqVaultRemovedKept` at
     /// completion; the admin's child without it lands; the record and its full `UASig` are in state.
@@ -462,7 +462,7 @@ contract PqVaultEpochsTest is PqVaultBase {
         p.updateMsig(ms, v, st, en, uint64(block.number + 100), q, chainUidA);
     }
 
-    /// A-1 of the Fable fix check (CTR-UA-74, CTR-PQV-14; controller call 2026-11-26): PqChat's replica copy of an `msig` admin's
+    /// A-1 of the Fable fix check (CTR-UA-0074, CTR-PQV-0014; controller call 2026-11-26): PqChat's replica copy of an `msig` admin's
     /// mode-0 epoch after `updateMsig` (one registry under both instances): the home's bytes `UAUnauthorized` in the replica, the
     /// replica's tag lands and is kept; A-2: a new record names version 1, the empty tag refused.
     function test_a1_replicaCopyCarriesTheReplicaTag() public {
@@ -504,7 +504,7 @@ contract PqVaultEpochsTest is PqVaultBase {
         );
     }
 
-    // ----- E-3 (CTR-PQV-06 with CTR-CHAT-10 / -20; Change 2026-11-24; owner: "Yes, both modes") -----
+    // ----- E-3 (CTR-PQV-0006 with CTR-CHAT-0010 / -0020; Change 2026-11-24; owner: "Yes, both modes") -----
 
     function _plain(PqVault c, uint64 n, uint64 number, bytes32 parent, IPqChat.MemberKey[] memory m)
         internal

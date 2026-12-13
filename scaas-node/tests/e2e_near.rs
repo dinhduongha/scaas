@@ -167,7 +167,7 @@ impl Pk {
         Pk(p256::ecdsa::SigningKey::from_bytes(&[seed; 32].into()).unwrap())
     }
     fn raw(&self) -> Vec<u8> {
-        self.0.verifying_key().to_encoded_point(false).as_bytes()[1..].to_vec()
+        self.0.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec()
     }
     fn id(&self) -> [u8; 32] {
         ua(
@@ -189,7 +189,7 @@ impl Pk {
             .0
             .sign_prehash(&sha(&[&ad[..], &sha(cd.as_bytes())].concat()))
             .unwrap();
-        let sig = sig.normalize_s().unwrap_or(sig).to_bytes();
+        let sig = sig.normalize_s().to_bytes();
         [
             &[2u8][..],
             &self.raw(),
@@ -396,7 +396,7 @@ impl Act {
 
 async fn rpc_at(url: &str, method: &str, params: Value) -> Value {
     let body = json!({"jsonrpc": "2.0", "id": "e2e", "method": method, "params": params});
-    let v: Value = reqwest::Client::new()
+    let v: Value = scaas_rpc::tls::client()
         .post(url)
         .json(&body)
         .send()
@@ -628,8 +628,8 @@ impl World {
 [relay_fee]
 router = "{}"
 executor = "{}"
-min_amount = 1
-min_yocto_value = {{ "{}" = "{PRICE}", "{}" = "{PRICE}" }}
+"{}" = {{ charge = true, convert = true, rate = "{PRICE}" }}
+"{}" = {{ charge = true, convert = true, rate = "{PRICE}" }}
 "#,
             self.router, self.exec, self.tka, self.tkb
         );
@@ -1006,7 +1006,7 @@ async fn lane_txs(w: &World, lane: &str, receiver: &str, method: &str, from: u64
 
 async fn rpc_try(url: &str, method: &str, params: Value) -> Result<Value, Value> {
     let body = json!({"jsonrpc": "2.0", "id": "e2e", "method": method, "params": params});
-    let v: Value = reqwest::Client::new()
+    let v: Value = scaas_rpc::tls::client()
         .post(url)
         .json(&body)
         .send()
@@ -1385,7 +1385,7 @@ async fn near_pay_relay_finalize() {
     );
 }
 
-/// CTR-MTX-26 pay-meta: `pay_ref = metaPayId(salt, meta)`, `lane = payLane`, nonce 0 ⇒ `mtx_pay_meta`, `PaymentMeta`
+/// CTR-MTX-0026 pay-meta: `pay_ref = metaPayId(salt, meta)`, `lane = payLane`, nonce 0 ⇒ `mtx_pay_meta`, `PaymentMeta`
 /// indexed with the meta bytes; a pay-meta whose `pay_ref` does not commit to them dies before simulation.
 #[tokio::test]
 #[ignore]
@@ -2163,7 +2163,7 @@ impl ChainAdapter for Held {
     }
 }
 
-/// Spec §3.7 / NET-ALL-03: X signed on lane 0 and held unsent; Y on lane 1 runs to `mined` meanwhile; then X passes.
+/// Spec §3.7 / NET-ALL-0003: X signed on lane 0 and held unsent; Y on lane 1 runs to `mined` meanwhile; then X passes.
 #[tokio::test]
 #[ignore]
 async fn near_lanes_do_not_block_each_other() {

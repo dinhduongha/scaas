@@ -7,7 +7,7 @@
 //!   store's read guard, so `lock()` revokes the handle (`KeyRevoked`, for good; spec §8.2).
 //! - **Commands** ([`COMMANDS`]): encrypt, the PoP, the auditor's proof of possession (`auditorPop`, set-auditor: over the
 //!   token's typed `AuditorConsent` of this key, built from `chainId`, `chainUid`, `token`, `epoch`), the owner and UA signatures, the shield calldata, the envelope, typed
-//!   digests and named calls (zether-prover's `api`), and the **words commands** (zether-prover's `state`; ARCH-POS-13, T14b):
+//!   digests and named calls (zether-prover's `api`), and the **words commands** (zether-prover's `state`; ARCH-POS-0013, T14b):
 //!   `balance`, `pendingBalance`, `checkBalance`, `proveTransfer`, `proveTransferMulti`, `proveBurn`, `openMemo`,
 //!   `recoverTransfer` (with the sender's openings `SENDER_S` / `SENDER_CP`), `openDisclosure` (the receiver's and the
 //!   auditor's openings, the amount decrypted inside). Not exposed: the verifiers, `keygen` (the handle gives `Y` and the UA).
@@ -15,11 +15,11 @@
 //!   **allow-list** (and each nested object against its own), so no `key` object and none of the prover's secret-returning
 //!   flags (`revealSecret`, `includeWitness`) can pass; the facade hands the key to zether-prover itself. A prover refusal is
 //!   `Argument` (its text is not passed on: it can name request values).
-//! - **No decryption oracle** (ARCH-POS-13, owner 2026-11-06; spec no-decryption-oracle §4.3, §4.7, T14b): a command that
+//! - **No decryption oracle** (ARCH-POS-0013, owner 2026-11-06; spec no-decryption-oracle §4.3, §4.7, T14b): a command that
 //!   decrypts takes a named location (`family`, `chainId`, `chainUid`, `token`, `block`, `ua`, the entry's `fromUA` and
 //!   `sendCounter`, a leg `index`) and the **raw** storage words the reading layer read at one block (the account struct's
 //!   slots, the `bytes` data slots, `entries` / `entryPtrs` / `memos` and the SSTORE2 code, the token's `psid`, `modes`, the
-//!   entry's `entryAuditorEpoch` word and the words of the key of the entry's auditor epoch, CTR-ZTH-95), never a ciphertext,
+//!   entry's `entryAuditorEpoch` word and the words of the key of the entry's auditor epoch, CTR-ZTH-0095), never a ciphertext,
 //!   an entry, a memo or a parsed state field. An auditor handle opens only the entries of its own epoch: `prepare` refuses
 //!   another epoch's entry before the key is used (set-auditor spec §9, T11). zether-prover's `state::prepare`
 //!   checks `psid` and the family, parses the words by the pinned layout (`ua-mtx-merge` T19c), checks them, binds the leg
@@ -100,9 +100,9 @@ const RECOVERY: &[&str] = &[
 
 /// The commands, in this order (the fuzz target `zether_cmd`, built with `vectors`, names them by index). `pickDecoys`
 /// `{candidates, exclude, count, weights?, recipient?}` → `{decoys}`, with `recipient` `{decoys, legs}` (`legs` the shuffled leg
-/// order to use) (T15n, CTR-UA-29: [`super::decoys`]; the multi-recipient transfer's decoys; the handle's key is not used).
+/// order to use) (T15n, CTR-UA-0029: [`super::decoys`]; the multi-recipient transfer's decoys; the handle's key is not used).
 ///
-/// ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; spec no-decryption-oracle §4.7, §4.8, T15c, T14b): a release
+/// ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; spec no-decryption-oracle §4.7, §4.8, T15c, T14b): a release
 /// build (no feature `vectors`) has no command that decrypts or opens a ciphertext its caller chose. The decrypting commands
 /// take raw words ([`zether_prover::state`]); their raw forms `decrypt`, `decryptPending` and `raw*` (zether-prover's raw
 /// commands, `hazmat`) exist only under the test feature `vectors`: in a release build they are unknown commands
@@ -230,7 +230,7 @@ fn allowed(cmd: &str, field: &str) -> bool {
         ]),
         "pickDecoys" => has(&["candidates", "exclude", "count", "weights", "recipient"]),
         "pop" => field == "curve",
-        // set-auditor (CTR-ZTH-95): this key's proof of possession over the token's `AuditorConsent`, built from named fields
+        // set-auditor (CTR-ZTH-0095): this key's proof of possession over the token's `AuditorConsent`, built from named fields
         "auditorPop" => has(&["curve", "chainId", "chainUid", "token", "epoch"]),
         "ownerAuth" => has(&["curve", "digest"]),
         "uaSig" => has(&["curve", "purpose", "digest"]),
@@ -474,12 +474,12 @@ impl ZetherKey {
     ) -> Result<String> {
         let c = ZetherCmd::from_json(cmd, request_json)?;
         if c.cmd == "pickDecoys" {
-            // T15n (CTR-UA-29): the multi-recipient transfer's decoys, by the OS CSPRNG; the key is not used
+            // T15n (CTR-UA-0029): the multi-recipient transfer's decoys, by the OS CSPRNG; the key is not used
             return super::decoys::Request::from_map(&c.v)?.pick();
         }
         let v = Value::Object(c.v);
         if words(c.cmd) {
-            // the words parsed, checked, bound to this handle's `Y` and rebuilt before the key is touched (ARCH-POS-13)
+            // the words parsed, checked, bound to this handle's `Y` and rebuilt before the key is touched (ARCH-POS-0013)
             let y = decode_point::<Bls12381>(&self.y).map_err(|_| Error::Argument)?;
             let p = zether_prover::state::prepare(c.cmd, &v, &y).map_err(|_| Error::Argument)?;
             return self.with_key(|k| {

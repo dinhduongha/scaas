@@ -113,7 +113,7 @@ abstract contract PqzVerdictKinds is PqzRegFixture {
         IFactoryToken.TokenConfig memory c = _regCfg();
         (vMode, vUA, vFixed) = (0, bytes32(0), false);
         tok = NormalPqzToken(factory.createToken(_kind(), 1, abi.encode(c), "pr-off"));
-        _holders(address(tok)); // the OFFCHAIN token's class `offchain-token`: its holders' records (CTR-UA-43)
+        _holders(address(tok)); // the OFFCHAIN token's class `offchain-token`: its holders' records (CTR-UA-0043)
         w = WrappedPqzToken(payable(address(tok)));
     }
 

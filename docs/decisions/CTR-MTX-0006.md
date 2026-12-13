@@ -1,0 +1,12 @@
+### CTR-MTX-0006 — Payee-fee shape; every tier of the one base
+- old: R193(shape) · status: current · owner: yes · date: 2026-10-08 · normative: contracts/metatx.md#CTR-MTX-0006 · superseded-by: —
+
+**Why.** The payee fee keeps its fixed shape (fee `NONE` on the payer, restricted relayer, pay lane with nonce 0, payee-signed absolute fee); with the v1 line deleted it is available on every tier of the one base, still not in `mtxBatch`.
+**Cost if wrong.** A looser shape would let a submitter attach the co-signature to another intent.
+**Source.** `history/specs/2026-10-06-tender-sponsorship-shredding.md:181`; `history/specs/2026-10-07-metatx-generic.md` §3 MG-9.
+Change (2026-10-08): the payer shape is a `MetaTransfer` with `entryRef ≠ 0`, fee `NONE`, relayer bound, `payLane`/0; not in `mtxBatchTransfer`. Source add: `history/specs/2026-10-08-metatx-generic-call-design.md` §3 GC-5.
+Change (2026-11-02, typed-signing CD; controller call; status: documented; built in typed-signing C6; the `main` merge commit is added when it lands): the shape rules are unchanged; only what the payee signs moved (CTR-MTX-0005). The node's in-flight key for a receiver fee is the outer `ReceiverFee` digest, and the job compares the payment's `MetaTransfer` digest, which is what the chain emits (N1).
+Change (2026-11-10, the `ua*` / `mtx*` merge, [CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030), spec row R21; status: BUILT on branch `ua-mtx-merge`, UNAUDITED): the payer shape is a `UAMetaTransfer` with the same constraints, nested in `UAReceiverFee` ([CTR-MTX-0005](../contracts/metatx.md#CTR-MTX-0005)'s Change).
+Change (owner ruling O3 2026-11-05, pay-meta-tax spec §2.5; status: BUILT on branch `ua-mtx-merge`, T37 `3740b85e`, UNAUDITED): the payer shape loses `batch = payLane(entryRef)` and `nonce = 0`; it keeps `entryRef ≠ 0` (now `entryRef == metaPayId(meta)`, the `PayMeta` last), fee `NONE` with `fee == 0`, the relayer bound, `feeRecipient ≠ 0`, `0 < fee ≤ value`, `feeRecipient ≠ payee`, the token and the pools refused. The co-signature stays single-use: `UAReceiverFee` nests the whole `UAMetaTransfer`, lane and nonce included. Tests: `test/ua/UAReceiverFee.t.sol` `test_uaPayReceiverFee_shapeErrors`, `test/metatx/PayLanes.t.sol` `test_receiverFee_freeLane`, `test_receiverFee_coSignDeadAfterNonceUsed`.
+
+Change (owner 2026-11-12, [CTR-MTX-0086](../contracts/metatx.md#CTR-MTX-0086); status: BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED): the shape is unchanged; it is named the payee-fee shape (`PayeeFeeShape`, `PayeeFeeExpired`, `PayeeFeeAmount`).

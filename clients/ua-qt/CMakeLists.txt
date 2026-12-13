@@ -11,7 +11,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml QuickTest Test)
 find_package(CxxQt QUIET)
 if(NOT CxxQt_FOUND)
     include(FetchContent)
-    FetchContent_Declare(CxxQt GIT_REPOSITORY https://github.com/kdab/cxx-qt-cmake.git GIT_TAG 0.9.1)
+    FetchContent_Declare(CxxQt GIT_REPOSITORY https://github.com/kdab/cxx-qt-cmake.git GIT_TAG 0.10.0)
     FetchContent_MakeAvailable(CxxQt)
 endif()
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""matrix.sh's parallel plan on a remote target (owner 2026-11-16: "many transactions per block, groups in parallel").
+"""matrix.sh's parallel plan on a remote target (owner 2026-11-16: many transactions per block, groups in parallel).
 Stdlib only (python3 -I).
   sched.py plan <group> [<group> ...]
       one line per group in run order: `<wave> <group> <keys>`, the groups of a wave run at the same time; <keys> is `none`
@@ -35,6 +35,7 @@ ALL = (
     "rescue",
     "pqzkeys",
     "pqzwallet",
+    "zetherpool",  # zether-pool L2 Task 36 (before views: no group with a mnemonic key set after it moves)
     "views",
     "wraplimits",
     "verify",
@@ -146,6 +147,15 @@ def self_test():
     want(refused("GROUP_ORDER", ["views", "tokens"]), "views before another group refused")
     want(refused("GROUP_ORDER", ["pqoff", "pq"]), "pqoff before pq refused")
     want(refused("GROUP_UNKNOWN", ["tokens", "nope"]), "an unknown group refused")
+    # zether-pool L2 Task 36: the pool group, its own key set in its wave, views after it
+    p = plan(["zether", "zetherpool", "views"])
+    pos = {g: w for w, g, _ in p}
+    want(
+        pos["zetherpool"] == pos["zether"] and pos["views"] > pos["zetherpool"], "zetherpool beside zether, views after"
+    )
+    ks = {g: k for _, g, k in p}
+    want(ks["zetherpool"].startswith("mnemonic:") and ks["zetherpool"] != ks["zether"], "zetherpool's own key set")
+    want(refused("GROUP_ORDER", ["views", "zetherpool"]), "views before zetherpool refused")
     os.environ.pop("MATRIX_FUND_ETH", None)
     want(budget("pqoff") == 20 * 10**18 and budget("gov") == FUND_MIN * 10**18, "the budget per group")
     os.environ["MATRIX_FUND_ETH"] = "0.5"

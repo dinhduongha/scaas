@@ -1,0 +1,37 @@
+PQZ anonymity spike R1: the pool relations in pqzh's Ligero (generic copy, src/lig.rs), q = 2^42 - 215 (n2048-kmax1024)
+command: CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2 --bin pool_measure
+tree: the R1 commit (base f4fceab84); full output local (runs/r1-measure.log, git-ignored); two runs on the final tree byte-identical
+tags: rows, triples, proof bytes [measured: proved and verified]; bound, soundness [computed: the crate's formulas]; calldata = proof
++ fields [estimate: listed in src/bin/pool_measure.rs]; regular gas = max(15,000 + 16 calldata + 3,322,000 + execution, 15,000 + 64
+calldata) [computed]; execution: the measured worst depth-32 insert 5,350,617 + 100,000 [measured + estimate] where a leaf is
+inserted, 0.234 M for the proven insert, 0.2 M for step B [estimate]; fits = regular + 1,000,000 <= 2^24. No timing.
+
+preset n 32756 k 817 t 121 l 695; precompile 3322000; cap 2^24 with 1000000 headroom
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits
+(a) withdraw, public amount, ALL | 41 | 26 | 170998 | 174486 | 127.23 | 171546 | 11532353 | yes
+(a) + proven insert | 68 | 44 | 190280 | 194088 | 127.23 | 190828 | 12227992 | yes
+(b) withdraw + association tree | 68 | 44 | 190728 | 194088 | 127.23 | 191276 | 12256664 | yes
+(a') hidden withdraw step A (c_w) | 44 | 28 | 173352 | 176664 | 127.23 | 173900 | 11570017 | yes
+(c) R_NOTE_IN | 67 | 58 | 189714 | 193362 | 127.23 | 193283 | 12385112 | yes
+(d) R_NOTE_OUT (step B) | 64 | 56 | 187984 | 191184 | 127.23 | 204820 | 13123480 | yes
+(e) merged hidden withdraw (A + B, one circuit) | 100 | 79 | 213864 | 217320 | 127.23 | 231052 | 14802328 | yes
+(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata 257319 | standard 20855145, floor 16483416 | regular gas 20855145 | fits false
+hidden withdraw as two transactions (a') + (d) [computed]: regular gas 24693497
+(f) R_NOTE_IN: target soundness 127.23 bits (the preset at 67 rows)
+(f) R_NOTE_IN candidate: bound 193344 at n 37066 k 817 t 120 rows 67
+(f) R_NOTE_IN candidate: bound 193362 at n 32756 k 817 t 121 rows 67
+(f) R_NOTE_IN candidate: bound 194090 at n 65512 k 817 t 117 rows 67
+(f) R_NOTE_IN candidate: bound 197384 at n 65512 k 862 t 117 rows 64
+(f) R_NOTE_IN candidate: bound 198080 at n 32756 k 431 t 117 rows 144
+(f) R_NOTE_IN candidate: bound 198638 at n 65512 k 431 t 115 rows 143
+(f) R_NOTE_IN: best n 37066 k 817 t 120 l 696 rows 67, bound 193344
+(f) R_NOTE_IN at n 37066 k 817 t 120 | 67 | 58 | 190240 | 193344 | 127.24 | 193809 | 12418776 | yes
+(f) R_NOTE_OUT: target soundness 127.23 bits (the preset at 64 rows)
+(f) R_NOTE_OUT candidate: bound 191184 at n 32756 k 817 t 121 rows 64
+(f) R_NOTE_OUT candidate: bound 191184 at n 37066 k 817 t 120 rows 64
+(f) R_NOTE_OUT candidate: bound 191984 at n 65512 k 817 t 117 rows 64
+(f) R_NOTE_OUT candidate: bound 195278 at n 65512 k 862 t 117 rows 61
+(f) R_NOTE_OUT candidate: bound 195974 at n 32756 k 431 t 117 rows 141
+(f) R_NOTE_OUT candidate: bound 197258 at n 65512 k 431 t 115 rows 141
+(f) R_NOTE_OUT: best n 32756 k 817 t 121 l 695 rows 64, bound 191184
+(f) R_NOTE_OUT at n 32756 k 817 t 121 | 64 | 56 | 187984 | 191184 | 127.23 | 204820 | 13123480 | yes

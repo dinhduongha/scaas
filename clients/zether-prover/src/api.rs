@@ -7,15 +7,15 @@
 //! or `{"seed": hex, "coin": n, "account": n}` (R33, `<use> = 7`). A custodian that holds the key itself (ua-rs's Zether
 //! facade, ua-rs-sign T14) calls [`call_with_key`] instead: the key is handed over, never a `key` object.
 //!
-//! ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T15c): the [`HAZMAT`] commands decrypt or open a
+//! ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T15c): the [`HAZMAT`] commands decrypt or open a
 //! ciphertext the caller hands over (`acc`, `ct`, `pending`, an entry, a memo); [`call`] and [`call_with_key`] refuse them
 //! unless the crate is built with feature `hazmat` (off by default and in every wasm build; tests, the vector tools and
 //! ua-rs's `vectors` turn it on) until they take proven state (ua-rs-sign T14b).
 
-use ark_ff::{UniformRand, Zero};
+use ark_ff::{PrimeField, Zero};
 use rand_core::{CryptoRng, OsRng, RngCore};
 use serde_json::{json, Value};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::abi::{self, Tok};
 use crate::bulletproofs::Gens;
@@ -43,7 +43,7 @@ use crate::zether::{
 
 type R<T> = Result<T, String>;
 
-/// The commands that decrypt or open a caller's ciphertext: feature `hazmat` only (ARCH-POS-13).
+/// The commands that decrypt or open a caller's ciphertext: feature `hazmat` only (ARCH-POS-0013).
 #[cfg_attr(
     not(feature = "hazmat"),
     doc = "Without `hazmat` neither are the helpers that would bypass the dispatcher (T15c2, Codex C3; `hazmat_pub!`):",
@@ -60,6 +60,15 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```compile_fail,E0603",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 #[cfg_attr(
@@ -78,6 +87,15 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```no_run",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 pub const HAZMAT: [&str; 9] = [
@@ -167,6 +185,16 @@ fn opt_num(v: &Value, k: &str) -> R<u64> {
 
 fn point<C: ZCurve>(v: &Value, k: &str) -> R<G<C>> {
     decode_point::<C>(&bytes(v, k)?).map_err(|x| format!("`{k}`: {x}"))
+}
+
+/// A public key `Y` to encrypt or shield to (core-l0 CZT-6): the identity `O` is refused (no one holds its secret, and an
+/// encryption to it is `C = [b]G` in the clear); [`decode_point`] keeps `O`, which account state needs.
+fn key_point<C: ZCurve>(v: &Value) -> R<G<C>> {
+    let y = point::<C>(v, "Y")?;
+    if y.is_zero() {
+        return Err("`Y` is the identity point: no key to encrypt to".into());
+    }
+    Ok(y)
 }
 
 /// The `key` field of a request (see the module doc).
@@ -287,7 +315,7 @@ fn opt_str<'a>(v: &'a Value, k: &str) -> R<Option<&'a str>> {
     }
 }
 
-/// The token's `disclosureMode()` (CTR-ZTH-48): `"bundle"` (the default) or `"compact"` (commit-reveal only).
+/// The token's `disclosureMode()` (CTR-ZTH-0048): `"bundle"` (the default) or `"compact"` (commit-reveal only).
 fn compact_token(v: &Value) -> R<bool> {
     match opt_str(v, "disclosureMode")? {
         None | Some("bundle") => Ok(false),
@@ -297,7 +325,7 @@ fn compact_token(v: &Value) -> R<bool> {
 }
 
 /// `yAud` (absent or null: the auditor left out, every `C_aud = O`), checked against the token's `auditorMode()`
-/// when the request names it (CTR-ZTH-42): `"full"` needs it, `"none"` refuses it, `"optional"` takes either; the
+/// when the request names it (CTR-ZTH-0042): `"full"` needs it, `"none"` refuses it, `"optional"` takes either; the
 /// token would revert `AuditorRequired` / `AuditorForbidden` after the proving work.
 fn y_aud<C: ZCurve>(v: &Value) -> R<G<C>> {
     let y = if v.get("yAud").is_some_and(|x| !x.is_null()) {
@@ -315,7 +343,7 @@ fn y_aud<C: ZCurve>(v: &Value) -> R<G<C>> {
     }
 }
 
-/// The entry of a stored form (CTR-ZTH-38): `mtxConfidentialTransfer` is the token's default (BUNDLE, or commit-reveal
+/// The entry of a stored form (CTR-ZTH-0038): `mtxConfidentialTransfer` is the token's default (BUNDLE, or commit-reveal
 /// on a COMPACT token), `mtxConfidentialTransferCompact` commit-reveal on every token, (NONE and `…NoBundle` retired, review C0-3).
 fn transfer_multi_name(mode: TransferMode, compact: bool) -> &'static str {
     match mode {
@@ -379,7 +407,7 @@ hazmat_pub! {
 /// when given): the statement's fee is `fee + M · decoyFee` (owner 2026-10-20); `mode`, the stored form: `bundle` | `compact`, by default the token's (`disclosureMode` `"bundle"`, the default: `bundle`; `"compact"`: `compact`, the only
 /// form it takes), so the calldata calls `mtxConfidentialTransfer` unless a gas-saving form is asked for. `yAud` absent or null leaves the auditor out (statement `Y_a = O`, every `C_aud = O`): required on a token
 /// without auditor, refused on a `FULL` one, the sender's choice on an `OPTIONAL` one (`auditorMode`, checked when
-/// given); the same holds for `proveTransfer`. Relayed like the single format (`envelopeBinding`, CTR-ZTH-34); a relayed build requires `uaSigner` (`"ecdsa"` | `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"mldsa87"` | `"fndsa1024"` | `"ed25519"` | `"p256"` | `"webauthn-p256"`, caps from accounts.md; or a numeric `uaSignerGas` for any other kind such as an msig; review2 C3-2) so the gas check counts `_uaAuthorize`.
+/// given); the same holds for `proveTransfer`. Relayed like the single format (`envelopeBinding`, CTR-ZTH-0034); a relayed build requires `uaSigner` (`"ecdsa"` | `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"mldsa87"` | `"fndsa1024"` | `"ed25519"` | `"p256"` | `"webauthn-p256"`, caps from accounts.md; or a numeric `uaSignerGas` for any other kind such as an msig; review2 C3-2) so the gas check counts `_uaAuthorize`.
 fn prove_transfer_multi_json<C: ZCurve, Rn: RngCore + CryptoRng>(gens: &Gens<C>, v: &Value, rng: &mut Rn) -> R<Value> {
     prove_transfer_multi_with::<C, Rn>(gens, None, v, rng)
 }
@@ -467,7 +495,7 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     Ok(out)
 }
 
-/// `recipient`: a 20-byte address (its padded id) or a 32-byte id, a derived SIGNING UA (CTR-ZTH-51; the statement's
+/// `recipient`: a 20-byte address (its padded id) or a 32-byte id, a derived SIGNING UA (CTR-ZTH-0051; the statement's
 /// word 12 either way).
 fn recipient_id(v: &Value) -> R<[u8; 32]> {
     let b = bytes(v, "recipient")?;
@@ -596,7 +624,7 @@ fn recovery_header(v: &Value, send_counter: u64) -> R<Header> {
 }
 
 hazmat_pub! {
-/// Step 1 of a storage-only recovery (CTR-ZTH-50): open the memo of a commit-reveal entry (`entry` =
+/// Step 1 of a storage-only recovery (CTR-ZTH-0050): open the memo of a commit-reveal entry (`entry` =
 /// `transferEntry(entryRef)`, `memo` = `transferMemo(entryRef)`, `sendCounter`, `chainId`, `chainUid`, `token`). Returns the `salt`, `auditorIncluded`
 /// (the flag) and the legs (`toUA`, `amount`). `recoverTransfer` takes no keys (the entry blob holds `R`). Unverified: a wrong key or a tampered memo gives
 /// garbage here, which `recoverTransfer` then refuses against the stored record.
@@ -622,7 +650,7 @@ pub(crate) fn open_memo_with<C: ZCurve>(given: Option<&ZetherKey<C>>, v: &Value)
 }
 
 hazmat_pub! {
-/// Recovery of one of the sender's transfers from its key and chain data only (CTR-ZTH-30, CTR-ZTH-50; disclosure
+/// Recovery of one of the sender's transfers from its key and chain data only (CTR-ZTH-0030, CTR-ZTH-0050; disclosure
 /// review G1/R7): no amount, recipient or log remembered. The source is either
 /// - `entry` = `transferEntry(entryRef)` with `sendCounter` (the sender walks `0 … sendCounter(fromUA) − 1`): the record
 ///   `R`, in state for every form (review C0-3), and, on a commit-reveal entry, `memo` = `transferMemo(entryRef)`: the
@@ -654,7 +682,9 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     } = recovery_source::<C>(v)?;
     let h = recovery_header(v, send_counter)?;
     let salt: [u8; 16] = rec[..16].try_into().unwrap();
-    let s = zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt);
+    // early audit CZT-3: the transfer's `s` is wiped on every exit
+    let s = Zeroizing::new(zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt));
+    let s = &*s;
     let g = generator::<C>();
     let d_out = g * s;
     let stride = if single { 4 * p } else { 5 * p };
@@ -692,7 +722,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
                 }
                 let a = cached_table::<C>(bp.table_bits).map_err(e)?.decrypt(
                     &Ciphertext { c: c_out, d: y },
-                    &s,
+                    s,
                     bp.bound_bits,
                 );
                 legs.push((y, a.map_err(e)?));
@@ -710,7 +740,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     // under its own `t_j` on a multi-recipient leg (review C0-1); `O` when the auditor is off.
     let aud_ct = |j: usize, a: u64| {
         let t = if single {
-            s
+            *s
         } else {
             zether::derive_t::<C>(&k.x, &h, &k.ua(), &salt, j)
         };
@@ -748,16 +778,16 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
             c_aud,
             d_aud,
         };
-        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, &s, rng).map_err(e)?));
+        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, s, rng).map_err(e)?));
     }
     let legs: Vec<Value> = legs
         .iter()
         .map(|(y, a)| json!({"toUA": hx(&ua_of::<C>(y)), "yTo": hx(&encode_point::<C>(y)), "amount": a.to_string()}))
         .collect();
     Ok(json!({
-        "s": sc::<C>(&s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
+        "s": sc::<C>(s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
         "auditorIncluded": !y_a.is_zero(), "bundles": hx(&bundles), "commitment": hx(&keccak256(&bundles)),
-        "senderS": hx(&schnorr::open_sender::<C>(&s)), "senderCp": cps,
+        "senderS": hx(&schnorr::open_sender::<C>(s)), "senderCp": cps,
     }))
 }
 
@@ -774,13 +804,15 @@ fn payload_record<C: ZCurve>(b: &[u8]) -> R<(Vec<u8>, Option<Vec<u8>>)> {
         }
         return Ok((r, None));
     }
-    let m = abi::word_u64(b, 112).ok_or("payload: M")? as usize;
+    // bounded as a u64 before the cast and any use (L0 M23: wasm32 read 2^32 + M as M; 4·P·M overflowed)
+    let m = abi::word_u64(b, 112).ok_or("payload: M")?;
+    if m == 0 || m > zether::MAX_RECIPIENTS as u64 {
+        return Err("payload: neither format".into());
+    }
+    let m = m as usize;
     // … ‖ be32(M) ‖ be32(decoyFee) ‖ Y_f ‖ D_out ‖ C_deb ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j)_j
     let end = 176 + 3 * p + 4 * p * m;
-    if m == 0
-        || m > zether::MAX_RECIPIENTS
-        || (b.len() != end && b.len() != end + zether::memo_len(m))
-    {
+    if b.len() != end && b.len() != end + zether::memo_len(m) {
         return Err("payload: neither format".into());
     }
     for j in 0..m {
@@ -863,7 +895,7 @@ fn ua_meta(v: &Value, ua: bool) -> R<UAMetaTx> {
     })
 }
 
-/// `RECEIVER_X` / `AUDITOR` (CTR-ZTH-43): the recipient's or the auditor's Chaum-Pedersen opening of leg `index` of a stored
+/// `RECEIVER_X` / `AUDITOR` (CTR-ZTH-0043): the recipient's or the auditor's Chaum-Pedersen opening of leg `index` of a stored
 /// entry with its own key (`kind` `"receiver"` | `"auditor"`; the sender's `SENDER_S` / `SENDER_CP` come from
 /// `recoverTransfer`). The fields are those of `ITransferDisclosure` (`entryRef`, `index`, `amount`, the leg's `Yt`, `Cout`,
 /// `Dout`, `Ya`, `Caud`, `Daud`) with `chainId`, `chainUid`, `token`.
@@ -916,12 +948,14 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             Ok(out)
         }
         "encrypt" => {
-            let r = Fr::<C>::rand(rng);
-            Ok(ct_json::<C>(&encrypt(
-                &point::<C>(v, "Y")?,
-                num(v, "amount")?,
-                &r,
-            )))
+            // early audit CZT-5: a failed RNG is `ZError::Rng`, never `Fr::rand`'s panic
+            let mut b = Zeroizing::new([0u8; 64]);
+            rng.try_fill_bytes(&mut b[..])
+                .map_err(|_| e(crate::ZError::Rng))?;
+            let r = Fr::<C>::from_be_bytes_mod_order(&b[..]);
+            Ok(ct_json::<C>(
+                &encrypt(&key_point::<C>(v)?, num(v, "amount")?, &r).map_err(e)?,
+            ))
         }
         // BSGS on `ct` (zether-limits §4): `tableBits`/`boundBits` default to the target's
         // (wasm 22/44, native 24–26/54 by RAM). `decryptPending` defaults to 22/44 everywhere.
@@ -968,10 +1002,10 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 "kind": zether_kind::<C>(), "Y": hx(&k.encoded_y()), "UA": hx(&k.ua()),
                 "popDigest": hx(&schnorr::zether_record_digest::<C>(&k.ua())), "registrationDigest": hx(&rd),
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::pop_tag(), &rd)),
-                "pop": hx(&schnorr::zether_pop(&k, rng)),
+                "pop": hx(&schnorr::zether_pop(&k, rng).map_err(e)?),
             }))
         }
-        // Set-auditor (CTR-ZTH-95, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
+        // Set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
         // `AuditorConsent` of this key's own UA, the epoch it takes and the token's chain word: named fields only, the digest
         // built here (never a caller's digest); `pop = R ‖ be32(z)`.
         "auditorPop" => {
@@ -983,7 +1017,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             let t = crate::typed::typed_digest("AuditorConsent", chain_id, &chain_uid, &token, &m)?;
             let d = fixed::<32>(&t, "digest")?;
             Ok(
-                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng))}),
+                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng).map_err(e)?)}),
             )
         }
         // A self account's owner op (roll-over, mode): `sig` is the raw R‖z of `UASig{signature: sig}` for `mtxRollOverSigned` / `mtxSetRollOverMode`.
@@ -992,7 +1026,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             let d = fixed::<32>(v, "digest")?;
             Ok(json!({
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::purpose_tag("zether-owner"), &d)),
-                "sig": hx(&schnorr::owner_auth(&k, &d, rng)),
+                "sig": hx(&schnorr::owner_auth(&k, &d, rng).map_err(e)?),
             }))
         }
         // The Zether UA signs every UA-ledger write (UA-6): `sig` = Schnorr by x over `ua_message(purpose, digest)`.
@@ -1005,7 +1039,8 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 fixed::<32>(v, "digest")?,
             );
             // the purposes a Zether UA signs (no `member`: the kind is SIGNING, not MEMBER; no `zether-auth`: no PQZ key); `pop` has its own command. `sig` is the raw R‖z: a token's `bytes auth` wants abi.encode(bytes(""), sig), `requireAuthorized` takes UASig{signature: sig}
-            const PURPOSES: [&str; 8] = [
+            // `zether-pool`: a hidden deposit's depositor and a pool's `aspUA` (ZAP-0015, ZAP-0026; review S-7)
+            const PURPOSES: [&str; 9] = [
                 "metatx",
                 "metatx-cancel",
                 "zether-owner",
@@ -1014,6 +1049,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 "vp",
                 "vc-anchor",
                 "trade",
+                "zether-pool",
             ];
             if !PURPOSES.contains(&purpose) {
                 return Err(format!(
@@ -1021,13 +1057,13 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 ));
             }
             let m = schnorr::ua_message::<C>(&schnorr::purpose_tag(purpose), &d);
-            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng))}))
+            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng).map_err(e)?)}))
         }
         "shieldCalldata" => {
-            // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-30)
+            // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-0030)
             let mut d = envelope::selector("mtxShield(bytes32,uint256)").to_vec();
             d.extend(abi::encode(&[
-                Tok::Word(ua_of::<C>(&point::<C>(v, "Y")?)),
+                Tok::Word(ua_of::<C>(&key_point::<C>(v)?)),
                 Tok::Word(abi::u256(num(v, "amount")?)),
             ]));
             Ok(json!({"calldata": hx(&d)}))
@@ -1036,19 +1072,37 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
     }
 }
 
-/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`.
+/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`. Early audit CZT-3: every string
+/// of the parsed request (a `key`'s `x`, `seed`, `mnemonic`, `passphrase`) and of the answer is wiped before return;
+/// `input` itself is the caller's to wipe.
 pub fn call(cmd: &str, input: &str) -> R<String> {
-    let v: Value = serde_json::from_str(input).map_err(e)?;
+    let mut v: Value = serde_json::from_str(input).map_err(e)?;
     let out = match cmd {
-        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v)?,
-        _ => match get(&v, "curve")?.as_str() {
+        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v),
+        _ => match get(&v, "curve").map(Value::as_str) {
             #[cfg(feature = "bn254")]
-            Some("bn254") => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng)?,
-            Some("bls12381") => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng)?,
-            _ => return Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Ok(Some("bn254")) => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng),
+            Ok(Some("bls12381")) => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng),
+            Ok(_) => Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Err(x) => Err(x),
         },
     };
-    Ok(out.to_string())
+    wipe(&mut v);
+    out.map(|mut o| {
+        let s = o.to_string();
+        wipe(&mut o);
+        s
+    })
+}
+
+/// Zeroize every string of a JSON value (numbers and keys stay: no secret is a number or a field name here).
+fn wipe(v: &mut Value) {
+    match v {
+        Value::String(s) => s.zeroize(),
+        Value::Array(a) => a.iter_mut().for_each(wipe),
+        Value::Object(o) => o.values_mut().for_each(wipe),
+        _ => {}
+    }
 }
 
 /// One command of [`call`] on a parsed request with the key handed over by a custodian that holds it (ua-rs's Zether
@@ -1075,7 +1129,7 @@ pub fn call_with_key<Rn: RngCore + CryptoRng>(
 /// The commands that take no key and no curve.
 fn keyless(cmd: &str, v: &Value) -> R<Value> {
     Ok(match cmd {
-        // `executeMetaTransaction`'s `MetaTransaction` (`from` an address): the address binding (CTR-ZTH-06) and its digest
+        // `executeMetaTransaction`'s `MetaTransaction` (`from` an address): the address binding (CTR-ZTH-0006) and its digest
         "envelope" => {
             let (chain, uid, token) = (
                 num(v, "chainId")?,
@@ -1086,7 +1140,7 @@ fn keyless(cmd: &str, v: &Value) -> R<Value> {
             json!({"binding": hx(&envelope::envelope_binding(chain, &uid, &token, &m)),
                    "digest": hx(&envelope::digest(chain, &uid, &token, &m))})
         }
-        // ua-mtx-merge (R35, CTR-ZTH-51): a `UAMetaTransaction` (`from` the 32-byte id, native padded or derived): the binding
+        // ua-mtx-merge (R35, CTR-ZTH-0051): a `UAMetaTransaction` (`from` the 32-byte id, native padded or derived): the binding
         // of every merged entry and `mtxExecute` (the token's `envelopeBinding` view) and `mtxDigest(UAMetaTransaction)`
         "uaEnvelope" => {
             let (chain, uid, token) = (
@@ -1116,4 +1170,21 @@ fn keyless(cmd: &str, v: &Value) -> R<Value> {
         "namedCall" => typed::named_call(v)?,
         _ => return Err(format!("unknown command `{cmd}`")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    /// L0 M23: the payload's `M` is bounded as a `u64` before any use (wasm32 read `2^32 + 1` as 1; a 64-bit build
+    /// overflowed `4·P·M`).
+    #[test]
+    fn payload_m_bounded_before_use() {
+        for m in [1u64 << 62, (1 << 32) + 1, 17, 0] {
+            let mut b = vec![0u8; 176];
+            b[112 + 24..112 + 32].copy_from_slice(&m.to_be_bytes());
+            assert!(
+                super::payload_record::<crate::curve::Bls12381>(&b).is_err(),
+                "M = {m}"
+            );
+        }
+    }
 }

@@ -5,7 +5,7 @@
 derived measurement, a row with no donor is refused, `second_party` is the second derived party over the first less the
 verify delta; I1 part 2 / K2: `per_item` keyed by `<kind>:<entry>` only (Zether's `mtxRollOver` has no count, PQZ's
 has), the new items `env_items` and `orders` taken, an unknown one refused, an overshoot pinned by the harness stated as an
-assumption; the registry line's verify rows (CTR-UA-65). Run: python3 clients/scaas-sdk/gas/test_generate.py"""
+assumption; the registry line's verify rows (CTR-UA-0065). Run: python3 clients/scaas-sdk/gas/test_generate.py"""
 
 import os
 import sys
@@ -18,7 +18,16 @@ V = "verify_0x0108_delta"
 TX = {"gas": 21_000, "per_byte": 64, "source": "t"}
 
 
-def table(m, kinds=("token", "zether"), entries=("mtxPay",), native=None, per_item=None, full=False, fresh_only=False):
+def table(
+    m,
+    kinds=("token", "zether"),
+    entries=("mtxPay",),
+    native=None,
+    per_item=None,
+    full=False,
+    fresh_only=False,
+    used_only=False,
+):
     inputs = {
         "per_item": per_item or {},
         "measurements": "m.json",
@@ -32,7 +41,14 @@ def table(m, kinds=("token", "zether"), entries=("mtxPay",), native=None, per_it
         "verify": [],
         "margin": {},
         "stand_in": {},
-        "base": [{"kinds": list(kinds), "entries": list(entries), **({"fresh_only": True} if fresh_only else {})}],
+        "base": [
+            {
+                "kinds": list(kinds),
+                "entries": list(entries),
+                **({"fresh_only": True} if fresh_only else {}),
+                **({"used_only": True} if used_only else {}),
+            }
+        ],
         "transaction": TX,
     }
     m = dict(m, verify_native_sig_bytes=96)
@@ -133,7 +149,7 @@ def main():
     assert (tx["entry"], tx["kind"], tx["gas"], tx["per_byte"]["gas"]) == ("transaction", "evm", 21_000, 64), tx
     got = {(x["kind"], x.get("stand_in")) for x in t["base"][1:]}
     assert got == {("pqz", "the PQZ precompile's stand-in"), ("zether", None)}, got
-    # CTR-UA-65: the line's rows, the kind's delta plus the line's figure less the holder's; the write path d times the
+    # CTR-UA-0065: the line's rows, the kind's delta plus the line's figure less the holder's; the write path d times the
     # dearest step; the kind's sig_bytes and margin, marked stand_in
     vl = {
         "forge": "f.t.sol",
@@ -192,6 +208,93 @@ def main():
     assert refused(
         lambda: table(f, kinds=("kem",), entries=("register",), native={"kinds": [], "entries": ["register"]})
     )
+    # a used-only group (an app's calls, no lane): its not-fresh rows alone; the control (no option) refuses the missing fresh
+    u = {"app_createSession_used_flat": 3_000, "app_createSession_used_flat_regular": 70}
+    nat = {"kinds": ["app"], "entries": []}
+    t = table(u, kinds=("app",), entries=("createSession",), native=nat, used_only=True)
+    assert (
+        list(t) == [("app", "createSession", False)] and t[("app", "createSession", False)]["regular"]["gas"] == 1_000
+    ), t
+    assert refused(lambda: table(u, kinds=("app",), entries=("createSession",), native=nat))
+    # review R2-B-5: the committed measurement's points inside the createSession grid are under the row's regular line; one
+    # raised above it refuses the table (the control: as measured, it builds)
+    import json
+
+    with open(os.path.join(generate.ROOT, "clients", "scaas-sdk", "gas", "inputs.json")) as f:
+        inputs = json.load(f)
+    real = generate.load_measurements(os.path.join(generate.ROOT, inputs["measurements"]))
+    key = "app_3_createSession_m8w8_used_flat_regular"
+    assert key in real and not refused(lambda: generate.table(inputs, real)), "control"
+    assert refused(lambda: generate.table(inputs, dict(real, **{key: real[key] * 10}))), "a point inside the grid above"
+    # owner 2026-12-01 (R4-C-2): the derived rekey row, all regular on the member keys, a wrap's state the smallest
+    # per-wrap slope (addWraps'); every pinned point (its slack on the regular) at or under the row
+    (r,) = generate.derived_rows(inputs)
+    d = inputs["derived"]["app_3:rekey"]
+    assert r["per_item_also"]["regular"] == 0 and r["per_item_also"]["gas"] == 2_680_560, r
+    for k, reg, st, _ in d["line"] + d["points"]:
+        assert r["regular"]["gas"] + r["per_item"]["regular"] * k >= reg + d["slack"]
+        assert r["gas"] + (r["per_item"]["gas"] + r["per_item_also"]["gas"]) * k >= reg + d["slack"] + st
+    # the fifth re-review's X-1: a typed point that differs from its forge pin (or names no pinned row) refuses the table
+    import copy
+
+    for i, bad in ((1, 384_775), (3, "rekey 2 members, plain, no such row")):
+        moved = copy.deepcopy(inputs)
+        moved["derived"]["app_3:rekey"]["line"][0][i] = bad
+        assert refused(lambda m=moved: generate.derived_rows(m)), ("a point off its forge pin", i)
+    # ARCH-POS-0041: the table split by measured contract and merged back is the same table, row for row; an unmapped row
+    # refuses the split
+    import tempfile
+
+    t = {
+        "format": "f",
+        "v": 2,
+        "base": [
+            {"kind": "token", "entry": "mtxPay"},
+            {"kind": "evm", "entry": "transaction"},
+            {"kind": "account", "entry": "registerBlsMulti"},
+            {"kind": "account", "entry": "mtxAddKey"},
+        ],
+        "verify": [{"signer": 0x0101}, {"signer": 0}],
+    }
+    files = generate.split_table(t)
+    assert sorted(files) == ["SmartKeyAccount.json", "Token.json", "Transaction.json", "UARegistry.json", "table.json"]
+    with tempfile.TemporaryDirectory() as d:
+        for n, text in files.items():
+            with open(os.path.join(d, n), "w") as f:
+                f.write(text)
+        u = generate.load_table(d)
+    key = lambda r: json.dumps(r, sort_keys=True)
+    assert sorted(map(key, u["base"])) == sorted(map(key, t["base"])) and u["verify"] == t["verify"], u
+    assert {k: u[k] for k in ("format", "v")} == {"format": "f", "v": 2}
+    assert refused(lambda: generate.split_table(dict(t, base=[{"kind": "nft", "entry": "mint"}])))
+    # review G-4: the measurement's files merged by one loader (generate.py, gas8037_table.py): a key in two files refused
+    with tempfile.TemporaryDirectory() as d:
+        for n, k in (("A.json", "x"), ("B.json", "y")):
+            with open(os.path.join(d, n), "w") as f:
+                json.dump({k: 1}, f)
+        assert generate.load_measurements(d) == {"x": 1, "y": 1}
+        with open(os.path.join(d, "C.json"), "w") as f:
+            json.dump({"x": 2}, f)
+        assert refused(lambda: generate.load_measurements(d))
+    # review X-6: `--out <file>.json` takes the one v2 document, unsplit, so a module's own entries need no contract
+    # (CLI-SDK-0009); any other path the reference directory
+    mod = dict(t, base=[{"kind": "nft", "entry": "mint"}])
+    assert not refused(lambda: generate.outputs(mod, "module.json")), "a module's document split by the contract map"
+    one = generate.outputs(mod, os.path.join("m", "module.json"))
+    assert list(one) == [os.path.join("m", "module.json")] and json.loads(one[os.path.join("m", "module.json")]) == mod
+    assert sorted(generate.outputs(t, "ref")) == sorted(os.path.join("ref", n) for n in files)
+    # review X-7: directory mode changes only a reference directory: one with `.json` files and no table.json is refused
+    # before anything in it changes; in a reference directory only a `.json` file the table no longer has is stale
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "inputs.json"), "w") as f:
+            f.write("{}")
+        assert refused(lambda: generate.stale(d, generate.outputs(t, d)))
+        assert os.path.exists(os.path.join(d, "inputs.json"))
+        for n in ("table.json", "Old.json"):
+            with open(os.path.join(d, n), "w") as f:
+                f.write("{}")
+        os.remove(os.path.join(d, "inputs.json"))
+        assert generate.stale(d, generate.outputs(t, d)) == [os.path.join(d, "Old.json")]
     print("[test_generate] ok")
 
 

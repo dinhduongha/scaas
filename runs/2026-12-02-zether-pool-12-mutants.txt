@@ -1,0 +1,31 @@
+# 12 mutants at commit 82f643ab2 (name | outcome | test)
+sig-reuse-ku-kv-deposit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma nonce_log_no_repeat
+sig-reuse-ku-kv-credit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma nonce_log_no_repeat
+sig-reuse-ku-kv-auditor | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma nonce_log_no_repeat
+sig-skip-entry-digest | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma pok_negatives
+sig-zero-challenge-ok | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma zero_challenge_refused
+sig-digest-reduced-credit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma hidden_withdraw_linked
+sig-digest-reduced-auditor | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma hidden_withdraw_linked
+sig-digest-reduced-deposit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma deposit_linked
+sig-digest-reduced-pok-deposit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma deposit_linked
+sig-digest-reduced-pok-withdraw | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma hidden_withdraw_linked
+sig-drop-eq-deposit-1 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma deposit_wrong_v
+sig-drop-eq-deposit-2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma cp_value_mismatch_deposit
+sig-drop-eq-auditor-1 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma audit_wrong_label
+sig-drop-eq-auditor-2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma audit_wrong_t
+sig-drop-eq-auditor-3 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma cp_value_mismatch_auditor
+sig-drop-eq-credit-1 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma credit_wrong_w
+sig-drop-eq-credit-2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma credit_wrong_s
+sig-drop-eq-credit-3 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma credit_copy_wrong_w
+sig-drop-eq-credit-4 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma credit_copy_wrong_t
+sig-drop-eq-credit-5 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma cp_value_mismatch_credit
+sig-skip-pok+sigma | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma cp_out_of_span
+c-free-ctx | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma retarget_refused
+pr-digest-skip-recipient | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma retarget_refused
+pr-digest-skip-fee | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma retarget_refused
+pr-digest-skip-relayer | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma retarget_refused
+pr-reuse-cp-v | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma calls_fresh_per_role
+pr-reuse-cp-w | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma calls_fresh_per_role
+pr-reuse-cp-label | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma calls_fresh_per_role
+pr-seed-plonk-only | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test sigma seeded_call_reproducible
+29 mutants, 29 killed, 0 survived (0 killed elsewhere), 0 not loaded

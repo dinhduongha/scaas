@@ -45,7 +45,10 @@ def Bound1():
     global Z
     global d
     # XXX compare B1 page 150 [1]
-    return mpf(2) * stdev1 * mp.sqrt(2 * (m1 + Z) * d)
+    # PQZ (early audit 2026-12-02, PQL-1): the verifiers accept l2(z1)^2 <= 962 / 400 2^(2 log2stdev1) 2 (m1 + Z) d
+    # (lnp-quad.c rounds 1.55^2 * 400 = 961 up to 962; quad.rs, pqz_sv.c, sv.rs the same), so B1 = 2 sqrt(that), not
+    # from stdev1 = 1.55 2^log2stdev1; the verifiers are not touched (a new proofSystemId for no gain)
+    return mpf(2) * mp.sqrt(mpf(962) / 400) * (stdev1 / mpf(1.55)) * mp.sqrt(2 * (m1 + Z) * d)
 
 
 # bound B2
@@ -85,7 +88,7 @@ if not loaded:
 if 'pqz_L' in globals():
     L = pqz_L        # X^d + 1 splits into L factors mod q
 if 'pqz_delta' in globals():
-    DELTA128 = pqz_delta  # root-Hermite target; 1.00366 ~ beta 450 (CTR-PQZ-03) instead of LaZer's 1.0044
+    DELTA128 = pqz_delta  # root-Hermite target; 1.00366 ~ beta 450 (CTR-PQZ-0003) instead of LaZer's 1.0044
 
 
 # default values if no norms are proven
@@ -259,7 +262,7 @@ while True:       # searching for right gamma
 # Find exact values for q, q1 and gamma:
 done = false
 if 'q_fixed' in globals():
-    # PQZ: the proof modulus is the encryption modulus q (pq-zero-knowledge.md CTR-PQZ-09
+    # PQZ: the proof modulus is the encryption modulus q (pq-zero-knowledge.md CTR-PQZ-0009
     # "Proof modulus = q"), not a prime searched near 2^log2q. gamma: the largest
     # even divisor of q - 1 not above the MSIS-derived gamma.
     q = q1 = Integer(q_fixed)
@@ -386,7 +389,7 @@ for i in range(len(B)):
 eknow = mpf(1)/mpf(2*Csize) + mpf(q1) ** (mpf(-d)/mpf(L)) + mpf(
     q1) ** (mpf(-lmbda)) + mpf(2) ** (mpf(-128)) + mpf(2) ** (mpf(-256))
 printv(
-    f"protocol is knowledge-sound with knowledge error <= 2^({nstr(mp.ceil(mp.log(eknow,2)),prec)}) under MSIS({kmsis},{m1+m2},2^({nstr(mp.log(Bound(),2), prec)}))")
+    f"protocol is knowledge-sound with knowledge error <= 2^({nstr(mp.ceil(mp.log(eknow,2)),prec)}) under MSIS({kmsis},{m1+Z+m2},2^({nstr(mp.log(Bound(),2), prec)}))")
 
 # print params
 printv(f"")

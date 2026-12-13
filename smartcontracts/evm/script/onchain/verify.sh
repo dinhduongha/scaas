@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# T66b Step 5b, NET-EVM-12 (owner 2026-11-10; the SCaaS testnet's specifics NET-EVM-09): the verification step on its
+# T66b Step 5b, NET-EVM-0012 (owner 2026-11-10; the SCaaS testnet's specifics NET-EVM-0009): the verification step on its
 # own. Every contract we deployed on the target's chain (vcheck.py's discovery: the deployment books, every broadcast,
 # the getters that name a child; on a chain of ours a whole-chain block scan) verified on its explorer, then the
 # completeness check: each address verified (a harness contract: a partial match accepted), a linked EIP-1167 clone
@@ -27,7 +27,7 @@ if [ "${VERIFY:-}" = none ]; then
     echo "[$tgt/verify] not verified: VERIFY=none (${VERIFY_REASON:?VERIFY=none needs VERIFY_REASON})"
     exit 0
 fi
-# deploy sets (owner 2026-11-16, "ok, option 2, one chain, two deploy sets"): DEPLOY_SET all (the default: every set of the
+# deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): DEPLOY_SET all (the default: every set of the
 # chain's book) or one label (vcheck.py reads that set's entries); an unknown label stops by name (DEPLOY_SET_UNKNOWN)
 [ "${DEPLOY_SET:-all}" = all ] || python3 -I script/deploybook.py set-check "$DEPLOY_SET" >/dev/null || exit 1
 python3 -I script/onchain/vcheck.py "$tgt" --config # VERIFY_NOT_CONFIGURED: exit 1
@@ -48,7 +48,7 @@ for r in ${*:-${VERIFY_REVS:-$revs}}; do
         rm -rf "$d"
         mkdir -p "$d"
         git -C ../.. archive "$(git rev-parse "$r^{commit}"):smartcontracts/evm" foundry.toml src script test | tar -x -C "$d"
-        cp -a lib "$d/lib"
+        cp -aL lib "$d/lib" # lib/<name> links into vendor/ (scripts/vendor.sh): the snapshot takes the files
         # shellcheck disable=SC2046
         (cd "$d" && CAPPED_SLOTS=3 "$CAPPED" forge build $(find src script -name '*.sol') test/helpers/Mocks.sol test/p6f/PqzPrecompileProbe.sol \
             >build.log 2>&1) || {

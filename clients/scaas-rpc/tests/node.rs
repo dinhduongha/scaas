@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-10, F8). The node's own conformance test
+//! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-0010, F8). The node's own conformance test
 //! is `scaas-node/tests/rpc_client.rs`.
 use scaas_rpc::node::{NodeClient, NodeOutcome, UaMetaTxReq, BODY_MAX, OP_BODY_MAX};
 use scaas_rpc::{Class, Endpoint, EndpointAuth, NodeList, Policy, RpcError, Secret};
@@ -73,9 +73,9 @@ async fn bodies_are_sent_byte_for_byte() {
     let (g, seen) = gateway(queued()).await;
     let c = client(&[(&g, None)]);
     let o = op();
-    c.submit_op_at(0, 7622, &o).await.unwrap();
+    c.submit_op_at(0, 22779, &o).await.unwrap();
     let want = format!(
-        r#"{{"chain":7622,"op":{}}}"#,
+        r#"{{"chain":22779,"op":{}}}"#,
         serde_json::to_string(&o).unwrap()
     );
     let s = seen.lock().unwrap()[0].clone();
@@ -84,7 +84,7 @@ async fn bodies_are_sent_byte_for_byte() {
         ("/v1/op", want)
     );
     let m = UaMetaTxReq {
-        chain: 7622,
+        chain: 22779,
         token: "0xaa".into(),
         contract: None,
         struct_: Some("transfer".into()),
@@ -118,7 +118,7 @@ async fn an_op_that_is_not_an_object_is_argument() {
     assert!(c.submit_op_at(0, 1, &op()).await.is_ok(), "control");
 }
 
-/// NODE-GW-08: `/v1/op` takes a body of `OP_BODY_MAX` bytes and refuses one byte more unsent; `/v1/ua-metatx` keeps
+/// NODE-GW-0008: `/v1/op` takes a body of `OP_BODY_MAX` bytes and refuses one byte more unsent; `/v1/ua-metatx` keeps
 /// `BODY_MAX` (64 KiB). Each bound with its positive control.
 #[tokio::test]
 async fn each_route_refuses_a_body_above_its_cap_unsent() {
@@ -145,7 +145,7 @@ async fn each_route_refuses_a_body_above_its_cap_unsent() {
         "control: at the cap"
     );
     let req = |pad: usize| UaMetaTxReq {
-        chain: 7622,
+        chain: 22779,
         token: "0xaa".into(),
         contract: None,
         struct_: Some("transfer".into()),
@@ -246,7 +246,7 @@ async fn revert_data_is_kept() {
     }
 }
 
-/// T13 S4 (CLI-RPC-11): a gateway's `intent_id` is endpoint text (cut to 256 bytes, control characters removed); its
+/// T13 S4 (CLI-RPC-0011): a gateway's `intent_id` is endpoint text (cut to 256 bytes, control characters removed); its
 /// `revert_data` is kept only as hex of at most 4 KiB (else none). Controls: `queued_202_and_duplicate_200`,
 /// `revert_data_is_kept`.
 #[tokio::test]
@@ -313,11 +313,11 @@ async fn a_gateways_intent_id_and_revert_data_are_bounded() {
     }
 }
 
-/// NODE-GW-02's HMAC: `X-Scaas-Timestamp`, a 16-byte base64url `X-Scaas-Nonce`, `X-Scaas-Signature = hex(HMAC-SHA256(secret, ts
+/// NODE-GW-0002's HMAC: `X-Scaas-Timestamp`, a 16-byte base64url `X-Scaas-Nonce`, `X-Scaas-Signature = hex(HMAC-SHA256(secret, ts
 /// "." nonce "." METHOD " " path?query "\n" body))`, recomputed here; another body gives another signature.
 #[tokio::test]
 async fn hmac_headers_follow_node_gw_02() {
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     let (g, seen) = gateway(queued()).await;
     let secret = "0123456789abcdef-secret";
     let c = client(&[(&g, Some(EndpointAuth::Hmac(Secret::new(secret))))]);
@@ -366,7 +366,7 @@ async fn a_second_gateway_receives_no_credential_of_the_first() {
         (&b, None),
     ]);
     assert_eq!(
-        c.dex_markets(7622).await.unwrap(),
+        c.dex_markets(22779).await.unwrap(),
         json!({"markets": []}),
         "the read fails over"
     );
@@ -457,7 +457,7 @@ async fn the_same_bytes_to_every_selected_node() {
     let (b, sb) = gateway(queued()).await;
     let (c, sc) = gateway(queued()).await;
     let cl = client(&[(&a, None), (&b, None), (&c, None)]);
-    cl.submit_op(7622, &op(), Fanout::All).await.unwrap();
+    cl.submit_op(22779, &op(), Fanout::All).await.unwrap();
     let bodies: Vec<Vec<u8>> = [sa, sb, sc]
         .iter()
         .map(|s| s.lock().unwrap()[0].body.clone())
@@ -466,7 +466,7 @@ async fn the_same_bytes_to_every_selected_node() {
     let (d, sd) = gateway(queued()).await;
     let (e, se) = gateway(queued()).await;
     client(&[(&d, None), (&e, None)])
-        .submit_op(7622, &op(), Fanout::First)
+        .submit_op(22779, &op(), Fanout::First)
         .await
         .unwrap();
     assert_eq!(

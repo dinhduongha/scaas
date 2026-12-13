@@ -162,7 +162,7 @@ fn frost(d: &[u8], point: fn(&[u8]) -> Result<()>, size: usize, order: &[u8; 32]
     Ok(())
 }
 
-/// `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-09).
+/// `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)` (CTR-UA-0009).
 fn msig(d: &[u8], hedera_native: bool) -> Result<()> {
     let (threshold, count) = (u16_at(d, 0)?, u16_at(d, 2)?);
     need((1..=16).contains(&count), "count")?;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T3 (CLI-PQC-11): the rows of `smartcontracts/vectors/pqchat/` that cross the SDK boundary, produced or checked through
+//! Plan T3 (CLI-PQC-0011): the rows of `smartcontracts/vectors/pqchat/` that cross the SDK boundary, produced or checked through
 //! the crate's own code and the SDK's surface (its vectors build: key import, fixed randomness): the Matrix event (its padded
 //! base64 exactly), the payload, the envelope and its record, the message content, its id, the wrap hashes, the P14 refusals
 //! by the crate's name, `sealedInfo`, the hint, a message sealed with the crate's `parents`, V1 over the record and topic
@@ -13,7 +13,7 @@
 #[path = "../../scaas-sdk/tests/common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, keccak_hex, serve, Fake};
+use fake_chain::{fake, keccak_hex, serve, uid_of, Fake};
 use pqchat_core::{matrix, order, DropReason, PqChatError};
 use scaas_sdk::app_core::{AppCore, AppKeyUsage, AppUaSig};
 use scaas_sdk::op::KeyRef;
@@ -74,11 +74,11 @@ async fn app() -> (Arc<AppCore>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: genesis,
+        chain_uid: uid_of(&genesis), // the word block 0 derives (NET-ALL-0022)
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,
@@ -106,7 +106,7 @@ async fn app() -> (Arc<AppCore>, String, Fake) {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -258,7 +258,7 @@ async fn message_rows() {
         )
     };
     assert!(v1("PqChatMessage", &rec["message"]).await.unwrap());
-    // CTR-CHAT-23: the control-plane rows are signed, as an `sstore2` home keeps them (CLI-PQC-15)
+    // CTR-CHAT-0023: the control-plane rows are signed, as an `sstore2` home keeps them (CLI-PQC-0015)
     for (name, row) in [
         ("PqChatSession", "session"),
         ("PqChatEpoch", "epoch"),
@@ -522,4 +522,48 @@ async fn file_rows() {
         );
     }
     drop(seed);
+}
+
+/// G5 (CTR-CHAT-0031): the `contentHash` a `ref` pins, rebuilt through the SDK from a version's fields, is each topic row's
+/// `typed`: the post's and the reply's `PqTopicEntry`, the edit's `PqTopicEdit`; the reply's `ref` pins the post's.
+#[tokio::test(flavor = "multi_thread")]
+async fn content_hash_rows() {
+    use scaas_sdk::pqchat_records::{PqEntryRef, PqTopicEdit, PqTopicEntry};
+    let _one = ONE.lock().await;
+    let (app, _seed, _chain) = app().await;
+    let t = pq("topics");
+    let entry = |r: &Value| PqTopicEntry {
+        topic_id: s(&r["topicId"]),
+        author: s(&r["author"]),
+        nonce: r["nonce"].as_u64().unwrap(),
+        parent_id: s(&r["parentId"]),
+        entry_ref: PqEntryRef {
+            chain_uid: s(&r["ref"]["chainUid"]),
+            pqchat: s(&r["ref"]["pqchat"]),
+            entry_id: s(&r["ref"]["entryId"]),
+            content_hash: s(&r["ref"]["contentHash"]),
+        },
+        media_type: s(&r["mediaType"]),
+        body: unhex(&r["body"]),
+    };
+    for row in ["post", "reply"] {
+        let h = app.pqchat_entry_hash(entry(&t[row]["record"])).unwrap();
+        assert_eq!(h, s(&t[row]["typed"]), "{row}");
+    }
+    assert_eq!(
+        s(&t["reply"]["record"]["ref"]["contentHash"]),
+        s(&t["post"]["typed"])
+    );
+    let e = &t["edit"]["record"];
+    let h = app
+        .pqchat_edit_hash(PqTopicEdit {
+            entry_id: s(&e["entryId"]),
+            author: s(&e["author"]),
+            nonce: e["nonce"].as_u64().unwrap(),
+            version: u32::try_from(e["version"].as_u64().unwrap()).unwrap(),
+            media_type: s(&e["mediaType"]),
+            body: unhex(&e["body"]),
+        })
+        .unwrap();
+    assert_eq!(h, s(&t["edit"]["typed"]));
 }

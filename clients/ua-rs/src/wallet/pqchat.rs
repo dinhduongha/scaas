@@ -31,7 +31,7 @@ pub const TYPE_STRINGS: &[(&str, &str)] = &[
     ),
     (
         "PqChatSession",
-        "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode)",
+        "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,uint16 treeLeaves)",
     ),
     (
         "PqChatEpoch",
@@ -85,7 +85,7 @@ pub const TYPE_STRINGS: &[(&str, &str)] = &[
     // tree's own operations (`tree`), so none is in RECORDS; the signed ones are TREE_RECORDS
     (
         "PqChatCommit",
-        "PqChatCommit(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32 treeId,bytes32 parentTreeHash,uint32 leaf,uint64 keyId,uint32 leaves,bytes32[] admins,TreeRemove[] removes,TreeAdd[] adds,bytes32[] wrapHashes,bytes32[] nodeKeyHashes,uint32 ctCount,bytes32 ctListHash,bytes32 treeHash,bytes sealedInfo)",
+        "PqChatCommit(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32 treeId,bytes32 parentTreeHash,uint32 leaf,uint64 keyId,uint32 leaves,bytes32[] admins,TreeRemove[] removes,TreeAdd[] adds,bytes32[] wrapHashes,bytes32[] nodeKeyHashes,uint32 ctCount,bytes32 ctListHash,bytes32 treeHash,bytes sealedInfo,bool pathless,bytes32 confirmTag)",
     ),
     (
         "TreeAdd",
@@ -107,7 +107,7 @@ pub const TYPE_STRINGS: &[(&str, &str)] = &[
     ),
     (
         "TreeGenesis",
-        "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode)",
+        "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound,uint16 treeLeaves)",
     ),
     (
         "TreeLeaf",
@@ -233,7 +233,7 @@ fn sign_typed(key: &dyn Signer, td: &TypedData) -> Result<UASig> {
     sign_digest(key, &td.digest()?, &purpose())
 }
 
-/// The tree's dedicated signing step (spec §15, CTR-CHAT-28): a single UA key's `UASig` over the tree record `td` (one of
+/// The tree's dedicated signing step (spec §15, CTR-CHAT-0028): a single UA key's `UASig` over the tree record `td` (one of
 /// [`TREE_RECORDS`], else `Argument`; built by the tree's prepared operations under their scope's typed data) under the
 /// scope's `purpose`, as [`sign`] signs a record.
 pub(crate) fn sign_tree(key: &dyn Signer, td: &TypedData, purpose: &[u8; 32]) -> Result<UASig> {
@@ -319,7 +319,7 @@ fn verify_typed(ua: &[u8; 32], td: &TypedData, sig: &UASig, state: &super::AppRe
 /// A Matrix user id's bound in bytes (the Matrix spec's).
 pub const MATRIX_ID_MAX: usize = 255;
 
-/// The signed contact card (UA-7 §14 O7, its Change of 2026-11-05; CLI-PQC-05): `PqChatCard(bytes32 ua, uint64 kemVersion,
+/// The signed contact card (UA-7 §14 O7, its Change of 2026-11-05; CLI-PQC-0005): `PqChatCard(bytes32 ua, uint64 kemVersion,
 /// string matrixId)` in `DS_C` under `PURPOSE_PQCHAT`, signed off chain and exchanged out of band; `matrix_id` empty when the
 /// UA has none. Vectors: `smartcontracts/vectors/pqchat/cards.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -362,7 +362,7 @@ pub fn sign_card(key: &dyn Signer, c: &Card) -> Result<UASig> {
     sign_typed(key, &card_typed(c)?)
 }
 
-/// Whether `c` counts for `ua` (CLI-PQC-05): its `ua` is `ua`, its Matrix id well formed, and `sig` is `ua`'s portable
+/// Whether `c` counts for `ua` (CLI-PQC-0005): its `ua` is `ua`, its Matrix id well formed, and `sig` is `ua`'s portable
 /// signature of it as [`verify`] judges a record on `state`. No detail.
 pub fn verify_card(ua: &[u8; 32], c: &Card, sig: &UASig, state: &super::AppRecordState) -> bool {
     c.ua == *ua && card_typed(c).is_ok_and(|td| verify_typed(ua, &td, sig, state))

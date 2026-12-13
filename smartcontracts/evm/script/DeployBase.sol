@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaselineRow} from "./SizeBaseline.sol";
 import {console} from "forge-std/Script.sol";
 import {DeployBook} from "./DeployBook.sol";
 import {Vm, VmSafe} from "forge-std/Vm.sol";
@@ -20,6 +21,12 @@ import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {TradeLib} from "../src/trade/TradeLib.sol";
 import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
+import {ZetherPoolLib} from "../src/zether/pool/ZetherPoolLib.sol";
+import {ZetherPoolSpendLib} from "../src/zether/pool/ZetherPoolSpendLib.sol";
+import {PoseidonBls} from "../src/zether/pool/PoseidonBls.sol";
+import {ZetherPoolVerifier} from "../src/zether/pool/ZetherPoolVerifier.sol";
+import {IZetherPoolVerifier} from "../src/zether/pool/IZetherPoolVerifier.sol";
+import {IZetherPool} from "../src/zether/pool/IZetherPool.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {NormalToken} from "../src/metatx/NormalToken.sol";
 import {WrappedToken} from "../src/metatx/WrappedToken.sol";
@@ -31,6 +38,7 @@ import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
 import {ComplianceRegistry} from "../src/regulated/ComplianceRegistry.sol";
 import {SCaaSDex} from "../src/dex/SCaaSDex.sol";
 import {PqChat} from "../src/pqchat/PqChat.sol";
+import {PqChatLib} from "../src/pqchat/PqChatLib.sol";
 import {IPqChat} from "../src/pqchat/IPqChat.sol";
 import {PqVault} from "../src/pqvault/PqVault.sol";
 import {IPqVault} from "../src/pqvault/IPqVault.sol";
@@ -39,6 +47,7 @@ import {IUARegistry} from "../src/ua/IUARegistry.sol";
 import {UARegistryCoreLib} from "../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../src/ua/UARegistryPayLib.sol";
 import {RelayFeeRouter, RelayFeeExecutor} from "../src/metatx/RelayFeeRouter.sol";
 import {UAKinds} from "../src/ua/UAKinds.sol";
 import {PqUA} from "../src/ua/PqUA.sol";
@@ -97,7 +106,7 @@ contract ReleaseProbe {
     }
 }
 
-/// @title Shared deploy steps (CTR-GEN-05, CTR-GEN-06, NET-EVM-05): `chain_uid` from the RPC, the deterministic CREATE2
+/// @title Shared deploy steps (CTR-GEN-0005, CTR-GEN-0006, NET-EVM-0005): `chain_uid` from the RPC, the deterministic CREATE2
 ///        deployer, the UA registry with its verifiers, the token factory with its implementations, the `chainUid()` gate.
 /// @notice `new X{salt: DEPLOY_SALT}(…)` inside a broadcast goes through the deterministic deployer at `CREATE2_FACTORY`
 ///         (forge-std), so an address depends only on the init code and the salt: a contract that takes `chain_uid`
@@ -106,12 +115,12 @@ contract ReleaseProbe {
 abstract contract DeployBase is DeployBook {
     /// @notice CREATE2 salt of every contract: `DEPLOY_SALT` env, default `keccak256("scaas.deploy.v1")`.
     bytes32 internal salt;
-    /// @notice The chain's genesis hash (`DeployBook._chainUid`).
+    /// @notice The chain's `chain_uid`, derived from the RPC's block 0 hash and chain id (`DeployBook._chainUid`).
     bytes32 internal uid;
     /// @notice `DEPLOY_ZETHER` env (default false): also deploy the Zether stack (`_deployZether`, any chain
     ///         but Hedera; owner ruling 2026-10-31).
     bool internal deployZether;
-    /// @notice `DEPLOY_WRAPPED` env (default false): also deploy the `WRAPPED` release (`_deployWrapped`, GD-12; CTR-GOV-19:
+    /// @notice `DEPLOY_WRAPPED` env (default false): also deploy the `WRAPPED` release (`_deployWrapped`, GD-12; CTR-GOV-0019:
     ///         every kind runs on the SCaaS testnet).
     bool internal deployWrapped;
     /// @notice `DEPLOY_REGULATED` env (default false): also deploy the regulated releases (`_deployRegulated`, regulated-kinds
@@ -120,7 +129,7 @@ abstract contract DeployBase is DeployBook {
     /// @notice `DEPLOY_PQCHAT` env (default false): also register `PqChat` (UA-7, D22: class 3, kind 0 on the generic path) and,
     ///         when the chain's notice period is 0, create one instance (`_deployPqChat`, plan 3c T92).
     bool internal deployPqChat;
-    /// @notice `DEPLOY_PQVAULT` env (default false): also register `PqVault` (CTR-PQV-02, CTR-PQV-13: class 4, kind 0 on the generic
+    /// @notice `DEPLOY_PQVAULT` env (default false): also register `PqVault` (CTR-PQV-0002, CTR-PQV-0013: class 4, kind 0 on the generic
     ///         path, no body module) and, when the chain's notice period is 0, create one instance (`_deployPqVault`, PqVault
     ///         plan V7).
     bool internal deployPqVault;
@@ -137,7 +146,7 @@ abstract contract DeployBase is DeployBook {
     address internal mldsa44Verifier;
     address internal mldsa65Verifier;
     address internal mldsa87Verifier;
-    /// @notice `MLDSA_PRECOMPILE` env, `on` (default) or `off` (owner 2026-11-15, CTR-UA-23 / CTR-UA-39; a runtime flag, no
+    /// @notice `MLDSA_PRECOMPILE` env, `on` (default) or `off` (owner 2026-11-15, CTR-UA-0023 / CTR-UA-0039; a runtime flag, no
     ///         codegen). The ML-DSA kinds have two paths only: `on` = the chain's EIP-8355 precompile where its probe passes
     ///         (the verifier from `MLDSA<x>_VERIFIER`, or one this run's EVM probes), else, where no precompile answers, pure
     ///         Solidity on the registry's expanded-key cache; `off` = pure Solidity with the cache on every ML-DSA kind, as on
@@ -147,7 +156,7 @@ abstract contract DeployBase is DeployBook {
     bool internal mldsaPrecompile;
     /// @notice `COMPLIANCE_ADMIN` env, a UA id (`bytes32`), required with `DEPLOY_REGULATED`, no default (round 3r, spec §6):
     ///         the canonical `ComplianceRegistry`'s first admin, native or derived (the router is its constructor argument;
-    ///         CTR-AS-07, regulated-kinds spec §6.1, F-21); the registry's constructor refuses 0 (`AdminZero`).
+    ///         CTR-AS-0007, regulated-kinds spec §6.1, F-21); the registry's constructor refuses 0 (`AdminZero`).
     bytes32 internal complianceAdmin;
     /// @notice `FACTORY_ADMIN_NEXT` env (optional `bytes32`, round 3r spec §6): the run's last transaction is the factory's
     ///         `transferAdmin(next, chainUid)`; `next` accepts by its own signed `mtxAcceptAdmin`, a separate step. JSON `factory_admin`,
@@ -164,8 +173,8 @@ abstract contract DeployBase is DeployBook {
     address internal complianceRegistry;
     address internal zetherStatements;
     /// @notice `OpenFactory.noticePeriod` (plan 5g-Z2; owner ruling 2026-10-20): `NOTICE_PERIOD` env. Safe by default:
-    ///         every chain not in `_isTestChain` is a mainnet (22776, Hedera 295, Ethereum, BSC, an unknown chain), with
-    ///         default and floor 3 days; 7622 defaults to 10 minutes, the other test / dev chains to 0. At most 30 days
+    ///         every chain not in `_isTestChain` is a mainnet (22777, Hedera 295, Ethereum, BSC, an unknown chain), with
+    ///         default and floor 3 days; 22779 defaults to 10 minutes, the other test / dev chains to 0. At most 30 days
     ///         (`MAX_NOTICE_PERIOD`, the factory's).
     uint64 internal noticePeriod;
     /// @notice The chain's per-transaction gas cap (owner X1, spec 2026-11-19-registry-verify-only-kinds §9): `TX_GAS_CAP`
@@ -190,7 +199,7 @@ abstract contract DeployBase is DeployBook {
     /// @notice How many `chain-uids.json` rows name this chain id (`_setup`; a test harness leaves it 0).
     uint256 internal chainSiblings;
 
-    /// @notice `UA_VERIFY_BUDGET = min(12 M, ⌊0.7 × the chain's per-transaction gas cap⌋)` (CTR-UA-23): EIP-7825
+    /// @notice `UA_VERIFY_BUDGET = min(12 M, ⌊0.7 × the chain's per-transaction gas cap⌋)` (CTR-UA-0023): EIP-7825
     ///         chains (16,777,216) 12 M, Hedera (15 M) 10.5 M.
     uint64 internal constant UA_VERIFY_BUDGET = 12_000_000;
     uint64 internal constant UA_VERIFY_BUDGET_HEDERA = 10_500_000;
@@ -206,7 +215,7 @@ abstract contract DeployBase is DeployBook {
     ///         exactly-ω-hint signature): 4,187,757 (44) and 5,910,464 (65, the ω row) measured 2026-11-15, under their caps.
     uint64 internal constant CAP_MLDSA44 = 4_250_000;
     uint64 internal constant CAP_MLDSA65 = 5_950_000;
-    /// @notice `mldsa87` without a precompile (CTR-UA-39 Q1 as rewritten by the owner 2026-11-15): `verifyCached` on its
+    /// @notice `mldsa87` without a precompile (CTR-UA-0039 Q1 as rewritten by the owner 2026-11-15): `verifyCached` on its
     ///         three-part cache; the worst accepting input (the exactly-ω-hint signature, three cold pointers) least working
     ///         8,772,934 ± 1,000 (`PqGas.t.sol`, 2026-11-15) plus the margin policy above: 8,850,000 (spec MD-11's 8,800,000 came
     ///         from one signature, F-2). 73.75 % of the 12 M budget (≤ 75 %, `_pqKindFits`): enabled on every EIP-7825 chain, not
@@ -220,12 +229,12 @@ abstract contract DeployBase is DeployBook {
     uint64 internal constant CAP_MLDSA65_PRECOMPILE = 200_000;
     uint64 internal constant CAP_FNDSA512 = 2_500_000;
     uint64 internal constant CAP_SLHDSA128S = 1_400_000;
-    /// @notice `fndsa1024` (CTR-UA-40, owner 2026-11-04): pure Solidity on every chain whose budget holds the cap at ≤ 66 % (every
+    /// @notice `fndsa1024` (CTR-UA-0040, owner 2026-11-04): pure Solidity on every chain whose budget holds the cap at ≤ 66 % (every
     ///         budget ≥ 7,954,546). PROVISIONAL until T-GAS: the largest NIST KAT verify measured (4,932,967) + 6.4 %, the margin of
     ///         `fndsa512`'s cap (spec 2026-11-04-fndsa1024 F6).
     uint64 internal constant CAP_FNDSA1024 = 5_250_000;
     uint64 internal constant CAP_MLDSA87_PRECOMPILE = 250_000;
-    /// @notice `pqz-mlwe` 0x0142 (CTR-PQZ-13): `PqzKeyVerifier`'s R_REG PoP through the `PQZ` precompile, the cap of
+    /// @notice `pqz-mlwe` 0x0142 (CTR-PQZ-0013): `PqzKeyVerifier`'s R_REG PoP through the `PQZ` precompile, the cap of
     ///         `script/pqz/e2e.py` (`CAP_PQZ`, the P6g gen-1 registry of the SCaaS testnet).
     uint64 internal constant CAP_PQZ_MLWE = 4_500_000;
     /// `bls12381-multi` (0x0121): `BlsMultiBls12381Verifier.CHECK_GAS` (300,000) + 1/63 + 5,000 plus the call around it with the
@@ -234,7 +243,7 @@ abstract contract DeployBase is DeployBook {
     /// path (`verifyMinimal`), both set by `CHECK_GAS`'s floor; 330,000 keeps 19,177 (6.2 %) over it.
     uint64 internal constant CAP_BLS12381_MULTI = 330_000;
 
-    /// @notice The ML-DSA precompile candidates, probed in order (CTR-UA-69, owner R9; CTR-UA-23 / CTR-UA-39): by default the
+    /// @notice The ML-DSA precompile candidates, probed in order (CTR-UA-0069, owner R9; CTR-UA-0023 / CTR-UA-0039): by default the
     ///         addresses of an EIP in Final status (none for ML-DSA today) and the chain's own, the SCaaS chains'
     ///         `0x…5caa0012` / `…0013` / `…0014`; EIP-8355's Draft `0x12` / `0x13` / `0x14` only after them and only under the
     ///         chain's `probe_draft_precompiles` flag with the owner's confirmation in the book (`_draftProbe`), probed then with
@@ -246,7 +255,7 @@ abstract contract DeployBase is DeployBook {
         if (draft) c[1] = address(uint160(0x12 + i));
     }
 
-    /// @notice CTR-UA-69 (owner R9, C5): the Draft candidates are probed only where the chain's row in `chain-uids.json` sets
+    /// @notice CTR-UA-0069 (owner R9, C5): the Draft candidates are probed only where the chain's row in `chain-uids.json` sets
     ///         `probe_draft_precompiles: true` and the chain's book records the owner's confirmation
     ///         (`probe_draft_precompiles_owner`, its reason); the flag without it refuses by name (`DRAFT_PROBE_UNCONFIRMED`).
     function _draftProbe() internal view returns (bool) {
@@ -283,12 +292,12 @@ abstract contract DeployBase is DeployBook {
             && bytes(vm.parseJsonString(b, ".probe_draft_precompiles_owner")).length != 0;
     }
 
-    /// @notice C5-1, NET-EVM-06. A release is one CREATE2 of the whole implementation in the registrar's transaction.
+    /// @notice C5-1, NET-EVM-0006. A release is one CREATE2 of the whole implementation in the registrar's transaction.
     ///         Under EIP-8037 the code deposit is state gas, `STATE_GAS_PER_BYTE` per byte of runtime, on top of the
     ///         regular gas, which EIP-7825 caps at the chain's `txGasCap` (2^24 there; owner X1: `TX_GAS_CAP`). Two gates, chosen by the declared
-    ///         `RELEASE_GAS_GATE` (`_publicGate`; Q4 of CTR-MTX-30, R40), each refusing by name before anything is sent:
+    ///         `RELEASE_GAS_GATE` (`_publicGate`; Q4 of CTR-MTX-0030, R40), each refusing by name before anything is sent:
     ///         the SCaaS testnet's (`testnet`, the default, the owner's formula): the transaction needs
-    ///         `runtime x 1,530 + 2^24` and may not exceed the block gas limit, runtime sizes from `size-baseline.json`
+    ///         `runtime x 1,530 + 2^24` and may not exceed the block gas limit, runtime sizes from `size-baseline/`
     ///         (the contracts over the EIP-170 limit; any other is priced at `EIP170_LIMIT`). At ua-mtx-merge T10:
     ///         `NormalToken` 32,089 B = 65.9 M, `WrappedToken` 42,669 B = 82.1 M, `NormalZetherToken` 40,543 B = 78.8 M,
     ///         `WrappedZetherToken` 51,031 B = 94.9 M, `NormalPqzToken` 46,384 B = 87.7 M, `WrappedPqzToken` 56,223 B =
@@ -302,12 +311,11 @@ abstract contract DeployBase is DeployBook {
     /// @notice EIP-7954's code size limit, the default of `CHAIN_CODE_LIMIT` (GD-4).
     uint256 internal constant EIP7954_CODE_LIMIT = 65_536;
 
-    /// @notice The runtime size of contract `name` by `size-baseline.json` (any contract outside it is priced at
+    /// @notice The runtime size of contract `name` by the size baseline (`size-baseline/`) (any contract outside it is priced at
     ///         `EIP170_LIMIT`: the size gate refuses one above that limit with no baseline row).
     function _baselineRuntime(string memory name) internal view returns (uint256) {
-        string memory key = string.concat(".", name);
-        string memory base = vm.readFile("./size-baseline.json");
-        return vm.keyExistsJson(base, key) ? vm.parseJsonUint(base, key) : EIP170_LIMIT;
+        (bool found, uint256 v) = sizeBaselineRow(name);
+        return found ? v : EIP170_LIMIT;
     }
 
     /// @notice The block gas limit the release of contract `name` needs.
@@ -315,7 +323,7 @@ abstract contract DeployBase is DeployBook {
         return _baselineRuntime(name) * STATE_GAS_PER_BYTE + txGasCap;
     }
 
-    /// @notice CTR-GOV-19, GD-4: the chain's code size limit is declared, never derived from a chain id. `CHAIN_CODE_LIMIT`
+    /// @notice CTR-GOV-0019, GD-4: the chain's code size limit is declared, never derived from a chain id. `CHAIN_CODE_LIMIT`
     ///         (env), default 65,536 B (EIP-7954); the SCaaS testnet's runbook sets 131,072 (`maxCodeSize` `0x20000`,
     ///         EIP-7954 left out). One rule on every chain. The chain's own limit stays the last word: a deploy it refuses
     ///         fails closed.
@@ -369,7 +377,7 @@ abstract contract DeployBase is DeployBook {
         _checkReleaseGas(name, _blockGasLimit());
     }
 
-    /// @notice Q4 (CTR-MTX-30, R40): the gate is declared per deploy, never derived from a chain id (one rule on every
+    /// @notice Q4 (CTR-MTX-0030, R40): the gate is declared per deploy, never derived from a chain id (one rule on every
     ///         chain): `RELEASE_GAS_GATE` env, `testnet` (default: the SCaaS testnet's formula, `_requireReleaseGas(name)`)
     ///         or `public` (the measured release transaction). Any other value refuses.
     function _publicGate() internal view virtual returns (bool) {
@@ -414,7 +422,7 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice The public-chain gate (Q4, R40): a release fits when `(regular + state) x 1.05` (the gas limit the deploy sends,
-    ///         `DeploySend.s.sol`, NET-EVM-11; EIP-8037: a transaction is included only if regular + state fits, never by
+    ///         `DeploySend.s.sol`, NET-EVM-0011; EIP-8037: a transaction is included only if regular + state fits, never by
     ///         a block's `gas_used`) is within the chain's block gas limit, and `regular x 1.05 < 2^24` (EIP-7825).
     function _checkMeasuredGas(string memory name, uint256 regular, uint256 state, uint256 limit) internal view {
         uint256 asked = (regular + state) * 105 / 100;
@@ -488,7 +496,10 @@ abstract contract DeployBase is DeployBook {
         releasesWrite = vm.envOr("RELEASES_WRITE", false);
         bool listedUid;
         (chainSiblings, listedUid) = _chainUidListed();
-        require(chainSiblings == 0 || listedUid, "chain_uid is not chain-uids.json's for this chain id (NET-ALL-22)");
+        require(
+            chainSiblings == 0 || listedUid,
+            "chain_uid is not chain-uids.json's derived word for this chain id (NET-ALL-22)"
+        );
         require(
             CREATE2_FACTORY.code.length != 0,
             "no deterministic CREATE2 deployer at 0x4e59b44847b379578588920ca78fbf26c0b4956c (runbook NET-EVM-05)"
@@ -496,7 +507,7 @@ abstract contract DeployBase is DeployBook {
     }
 
     function _defaultNotice(uint256 c) internal pure returns (uint256) {
-        return !_isTestChain(c) ? 3 days : c == 7622 ? 10 minutes : 0;
+        return !_isTestChain(c) ? 3 days : c == 22779 ? 10 minutes : 0;
     }
 
     /// @dev The period is immutable: a mainnet never gets a factory with a short notice (review 5g-Z2 P2-4, owner
@@ -510,11 +521,11 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice The test / dev chains (owner ruling 2026-10-20), a fixed list: local dev (31337, 1337), the node e2e's
-    ///         anvils (31900–31999), 7622, Hedera 296–298 and the public testnets of chain-uids.json (Ethereum Sepolia,
+    ///         anvils (31900–31999), 22779, Hedera 296–298 and the public testnets of chain-uids.json (Ethereum Sepolia,
     ///         Hoodi, Holesky; ETC Mordor; BSC, Gnosis Chiado, Polygon Amoy, Base, Celo Sepolia and Alfajores, OP,
     ///         Arbitrum, Avalanche Fuji, Linea). Every other chain is a mainnet.
     function _isTestChain(uint256 c) internal pure returns (bool) {
-        if (c == 31337 || c == 1337 || (c >= 31900 && c <= 31999) || c == 7622 || (c >= 296 && c <= 298)) return true;
+        if (c == 31337 || c == 1337 || (c >= 31900 && c <= 31999) || c == 22779 || (c >= 296 && c <= 298)) return true;
         uint32[14] memory t = [
             uint32(11155111),
             560048,
@@ -537,10 +548,10 @@ abstract contract DeployBase is DeployBook {
         return false;
     }
 
-    /// @notice The token factory (`noticePeriod`; its library `OpenFactoryLib`, G-3's size split) and the UA registry (`_deployUARegistry`, with its libraries `UARegistryCoreLib`, `UARegistryAuxLib` and `UARegistryRegLib`) by CREATE2; when the deployer
+    /// @notice The token factory (`noticePeriod`; its library `OpenFactoryLib`, G-3's size split) and the UA registry (`_deployUARegistry`, with its libraries `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib`) by CREATE2; when the deployer
     ///         is the registrar (plan 5g-Z2: only the factory deploys releases), env version 1 of `NORMAL` and of the DEX
     ///         (`_env`: the factory, `chain_uid`, the registry, the `SmartKeyAccount` implementation, Hedera, the linked
-    ///         libraries with their code hashes), then the `NORMAL` release (on that registry: the UA ledger, CTR-UA-18)
+    ///         libraries with their code hashes), then the `NORMAL` release (on that registry: the UA ledger, CTR-UA-0018)
     ///         and the `SCaaSDex` release, each version 1; otherwise the registrar publishes and deploys them later from
     ///         the same init code. Writes `token_factory`, `open_factory_lib`, `implementation_normal`, `dex_implementation`, `ua_registry`,
     ///         `ua_registry_core_lib`, `ua_registry_aux_lib`,
@@ -548,18 +559,17 @@ abstract contract DeployBase is DeployBook {
     ///         `DEPLOY_WRAPPED` also the `WRAPPED` release (`_deployWrapped`, GD-12), with `DEPLOY_ZETHER` the Zether stack
     ///         (`_deployZether`, not on Hedera). NORMAL and `WRAPPED` both exceed EIP-170 (the UA ledger).
     ///         Each release is refused first when its runtime exceeds the chain's declared `CHAIN_CODE_LIMIT`
-    ///         (`_checkCodeFits`, CTR-GOV-19, GD-4).
+    ///         (`_checkCodeFits`, CTR-GOV-0019, GD-4).
     function _deployTokenFactory(address registrar, bool register, address smartKeyAccountImpl, bool isHedera)
         internal
         returns (OpenFactory f)
     {
-        _requireKindHere("OpenFactory", uid); // NET-ALL-25 (C18), where the factory is created (review P3-1)
         if (deployZether) {
             require(!isHedera, "DEPLOY_ZETHER: not on Hedera (ZetherLayer refuses a Hedera env)");
-            (bool bls,) = _precompiles(); // fail before deploying anything (CTR-ZTH-52: the only chain requirement)
+            (bool bls,) = _precompiles(); // fail before deploying anything (CTR-ZTH-0052: the only chain requirement)
             require(bls, "DEPLOY_ZETHER: the chain has no EIP-2537 (BLS12-381 precompiles)");
         }
-        // round 3r (spec §6, §13.10) and G1 (CTR-GOV-33): the factory first (the registrar's native id is its only constructor
+        // round 3r (spec §6, §13.10) and G1 (CTR-GOV-0033): the factory first (the registrar's native id is its only constructor
         // argument, its first admin, and its address depends on nothing else), then the relay pair under RELAY_SALT (reused
         // when there), the UA registry, the router naming the factory, the compliance registry and ZetherStatements; this
         // chain's values are the factory's one-time `configureChain`, then the directory (`setChainEntries`). The admin
@@ -586,7 +596,7 @@ abstract contract DeployBase is DeployBook {
             );
             _gateInstance(f, none, f.tokenEnvOf(IOpenFactory.TokenKind.NORMAL, 1)); // one instance's chainUid (§6.2)
             vm.serializeAddress("deploy", "implementation_normal", none);
-            // The DEX release (CTR-DEX-24): clones come from `createDex`; DEX version 1.
+            // The DEX release (CTR-DEX-0024): clones come from `createDex`; DEX version 1.
             address[] memory dexLibs = new address[](2);
             (dexLibs[0], dexLibs[1]) = (address(GovernanceLib), address(TradeLib));
             // T66b §4.2, the liquidity spec §9.1: the DEX's governance and liquidity modules first, pinned in the DEX env beside
@@ -624,7 +634,7 @@ abstract contract DeployBase is DeployBook {
         vm.serializeBytes32("deploy", "chain_uid", uid);
     }
 
-    /// @notice DEX env 1: the libraries and the modules, under the factory's chain word (CTR-GOV-27; its own frame: the
+    /// @notice DEX env 1: the libraries and the modules, under the factory's chain word (CTR-GOV-0027; its own frame: the
     ///         caller's stack is full).
     function _publishDexEnv(
         OpenFactory f,
@@ -640,7 +650,7 @@ abstract contract DeployBase is DeployBook {
         );
     }
 
-    /// @notice The shared contracts after the factory, before `configureChain` (spec §13.10; G1, CTR-GOV-33): the relay pair under
+    /// @notice The shared contracts after the factory, before `configureChain` (spec §13.10; G1, CTR-GOV-0033): the relay pair under
     ///         `RELAY_SALT` (reused when there), the UA registry, the router naming `factory` (before every release: its
     ///         address is in the env), the `ComplianceRegistry` with
     ///         `DEPLOY_REGULATED`, `ZetherStatements` with `DEPLOY_ZETHER`.
@@ -699,21 +709,26 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice Plan 3c T92 (UA-7 D22, topics spec §11): `PqChat` on the factory's generic path, with no factory code: its
-    ///         body module `PqChatTopics` (CTR-TOK-30, 3C-D2) by CREATE2 with `DEPLOY_SALT` (`_module`, its own gate), the
+    ///         body module `PqChatTopics` (CTR-TOK-0030, 3C-D2) by CREATE2 with `DEPLOY_SALT` (`_module`, its own gate), the
     ///         class env 1 of `(3, 0)` (the registry; `params[0]` the chain's declared code-size limit, `CHAIN_CODE_LIMIT`;
     ///         the module pinned in `libs`), release 1 from the chain-neutral init code with `implArgs` naming the module,
     ///         the `(3, 0)` switch on, and one instance owned by no UA when the notice period lets it be created now (JSON
     ///         `pqchat_instance`; else created after the notice period by anyone, `createInstance`). JSON
-    ///         `pqchat_implementation`, `pqchat_topics`, `pqchat_tree` (CTR-CHAT-26), `pqchat_tree_views`, `pqchat_tree_members` (owner 2026-11-24). **UNAUDITED.**
+    ///         `pqchat_implementation`, `pqchat_record_lib` (CTR-CHAT-0032: the linked library, pinned first in `libs`),
+    ///         `pqchat_topics`, `pqchat_tree` (CTR-CHAT-0026), `pqchat_tree_views`, `pqchat_tree_members` (owner 2026-11-24).
+    ///         **UNAUDITED.**
     function _deployPqChat(OpenFactory f, address reg) internal {
-        _requireKindHere("PqChat", uid); // NET-ALL-25 (C18), where PqChat is created (review P3-1)
         address topics = _module("PqChatTopics.sol:PqChatTopics", abi.encode(address(f)), 3, 0);
-        address tree = _module("PqChatTree.sol:PqChatTree", abi.encode(address(f)), 3, 0); // CTR-CHAT-26
+        address tree = _module("PqChatTree.sol:PqChatTree", abi.encode(address(f)), 3, 0); // CTR-CHAT-0026
         address views = _module("PqChatTreeViews.sol:PqChatTreeViews", abi.encode(address(f)), 3, 0); // owner 2026-11-24
         address members = _module("PqChatTreeMembers.sol:PqChatTreeMembers", abi.encode(address(f)), 3, 0); // owner 2026-11-24
+        address[] memory pqLibs = new address[](1);
+        pqLibs[0] = address(PqChatLib); // CTR-CHAT-0032: the release's link closure, linked by forge
+        _libRows(pqLibs);
         f.publishClassEnv(3, 0, 1, f.chainUid(), _pqchatEnv(reg, topics, tree, views, members));
         address impl = _pqchatRelease(f, abi.encode(topics, tree, views, members));
         f.setClassKindEnabled(3, 0, true, f.chainUid());
+        vm.serializeAddress("deploy", "pqchat_record_lib", address(PqChatLib));
         vm.serializeAddress("deploy", "pqchat_topics", topics);
         vm.serializeAddress("deploy", "pqchat_tree", tree);
         vm.serializeAddress("deploy", "pqchat_tree_views", views);
@@ -728,13 +743,12 @@ abstract contract DeployBase is DeployBook {
         }
     }
 
-    /// @notice PqVault plan V7 (CTR-PQV-02, CTR-PQV-13): `PqVault` on the factory's generic path, as `PqChat` with no body module:
+    /// @notice PqVault plan V7 (CTR-PQV-0002, CTR-PQV-0013): `PqVault` on the factory's generic path, as `PqChat` with no body module:
     ///         the class env 1 of `(4, 0)` (the registry; `params[0]` the chain's declared code-size limit, `CHAIN_CODE_LIMIT`),
     ///         release 1 from the chain-neutral init code with empty `implArgs`, the `(4, 0)` switch on, and one instance owned by
     ///         no UA when the notice period lets it be created now (JSON `pqvault_instance`; else created after the notice period
     ///         by anyone). JSON `pqvault_implementation`. **UNAUDITED.**
     function _deployPqVault(OpenFactory f, address reg) internal {
-        _requireKindHere("PqVault", uid); // NET-ALL-25 (C18), where PqVault is created (review P3-1)
         IFactoryToken.Env memory e;
         e.registry = reg;
         e.params = new bytes32[](1);
@@ -769,7 +783,8 @@ abstract contract DeployBase is DeployBook {
         }
     }
 
-    /// @notice The class env 1 of `(3, 0)`: the registry, `params[0]` the declared code-size limit, the module in `libs`.
+    /// @notice The class env 1 of `(3, 0)`: the registry, `params[0]` the declared code-size limit; in `libs` the release's
+    ///         link closure (`PqChatLib`, CTR-CHAT-0032), then the body modules in `modules()` order (T66b §4.5).
     function _pqchatEnv(address reg, address topics, address tree, address views, address members)
         internal
         view
@@ -778,11 +793,12 @@ abstract contract DeployBase is DeployBook {
         e.registry = reg;
         e.params = new bytes32[](1);
         e.params[0] = bytes32(_chainCodeLimit());
-        e.libs = new address[](4);
-        (e.libs[0], e.libs[1], e.libs[2], e.libs[3]) = (topics, tree, views, members);
-        e.libCodeHashes = new bytes32[](4);
-        (e.libCodeHashes[0], e.libCodeHashes[1], e.libCodeHashes[2], e.libCodeHashes[3]) =
-        (topics.codehash, tree.codehash, views.codehash, members.codehash);
+        e.libs = new address[](5);
+        (e.libs[0], e.libs[1], e.libs[2], e.libs[3], e.libs[4]) = (address(PqChatLib), topics, tree, views, members);
+        e.libCodeHashes = new bytes32[](5);
+        for (uint256 i; i < 5; ++i) {
+            e.libCodeHashes[i] = e.libs[i].codehash;
+        }
     }
 
     /// @notice DEX release 1 on env 1 after its gate, with the factory's chain word (Fable recheck-2 P3-1); its release row.
@@ -830,7 +846,7 @@ abstract contract DeployBase is DeployBook {
         );
     }
 
-    /// @notice GD-12 (CTR-GOV-19: every kind runs on the SCaaS testnet), in the form of `_deployZether`: env version 1 of
+    /// @notice GD-12 (CTR-GOV-0019: every kind runs on the SCaaS testnet), in the form of `_deployZether`: env version 1 of
     ///         `WRAPPED` (the UA registry, the `SmartKeyAccount` implementation, Hedera, the link closure with `WrappedLib`, the
     ///         router), the release, version 1, refused first by `_requireReleaseGas`; the kind is on from the factory's start.
     ///         JSON `implementation_wrapped`. The release is above EIP-170: `CHAIN_CODE_LIMIT` must hold it.
@@ -898,7 +914,7 @@ abstract contract DeployBase is DeployBook {
     ///         its admin the native id of `COMPLIANCE_ADMIN` (none refused by the registry's own constructor, `AdminZero`;
     ///         any account, round 3r) and its router `govRouter`; its runtime the code every regulated release pins
     ///         (`COMPLIANCE_REGISTRY_CODEHASH`, F-11), equal for every admin and router. JSON `compliance_registry`,
-    ///         `compliance_registry_codehash`. Not a release: no factory; its `chainUid()` the run's (CTR-GOV-27); the code pin is its gate. The
+    ///         `compliance_registry_codehash`. Not a release: no factory; its `chainUid()` the run's (CTR-GOV-0027); the code pin is its gate. The
     ///         `ELIGIBLE_CONTRACT` rows of a DEX venue (`createDex`, after this deploy) and of its `puller()` are the admin's
     ///         own `setCompliance` call: this script holds no key of the admin.
     function _deployComplianceRegistry() internal returns (address) {
@@ -917,7 +933,7 @@ abstract contract DeployBase is DeployBook {
         return keccak256(type(ComplianceRegistry).runtimeCode);
     }
 
-    /// @notice `RelayFeeRouter` (CTR-MTX-27) by CREATE2 under `RELAY_SALT`, the same address on every chain and stack (no
+    /// @notice `RelayFeeRouter` (CTR-MTX-0027) by CREATE2 under `RELAY_SALT`, the same address on every chain and stack (no
     ///         constructor argument, no `chainUid()`: it is stateless), reused when its code is there (spec §13.2); its
     ///         executor is its CREATE at nonce 1. JSON `relay_fee_router`, `relay_fee_executor`.
     function _deployRelayFeeRouter() internal returns (address, address ex) {
@@ -931,7 +947,7 @@ abstract contract DeployBase is DeployBook {
         return (address(rf), ex);
     }
 
-    /// @notice The chain's `GovernanceRouter` (CTR-GOV-15 Change, owner 2026-11-04; plan T11) by CREATE2: no owner, no
+    /// @notice The chain's `GovernanceRouter` (CTR-GOV-0015 Change, owner 2026-11-04; plan T11) by CREATE2: no owner, no
     ///         state, `chain_uid` and the UA registry in its constructor, so one predictable address per chain. Deployed
     ///         before the releases, whose `Env.govRouter` names it. JSON `governance_router`. **UNAUDITED.**
     function _deployGovRouter(address reg, address smartKeyAccountImpl, bool isHedera, address factory) internal {
@@ -1035,13 +1051,13 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice Chain-neutral spec §3.1, §3.3 (Fable P1-1): this chain's values, once, the registrar's transaction on the
-    ///         factory: `chain_uid` (the RPC's genesis hash, `_chainUid`), the notice period, the router, and a reference block (the head's parent and
-    ///         its hash as this chain's RPC reports it; `_setup` checked the genesis hash against `chain-uids.json`), so the transaction is void on a sibling with the same chain id;
+    ///         factory: `chain_uid` (derived from the RPC's block 0 hash and chain id, `_chainUid`), the notice period, the router, and a reference block (the head's parent and
+    ///         its hash as this chain's RPC reports it; `_setup` checked the derived word against `chain-uids.json`), so the transaction is void on a sibling with the same chain id;
     ///         `NO_REF_BLOCK=true` on a chain whose `BLOCKHASH` is not its own block's (a pseudo-blockhash). `forge script`
     ///         without `--broadcast` is the dry run (the same call by `eth_call` against the RPC). On a chain id
     ///         `chain-uids.json` lists more than once (siblings), the run stops after this step until `SIBLINGS_CONFIGURED`
     ///         is set: the operator configures every sibling, each with its own reference, before any other registrar
-    ///         transaction on any of them. Then the gate: the factory's `chainUid()` the genesis hash, its address and the
+    ///         transaction on any of them. Then the gate: the factory's `chainUid()` the derived word, its address and the
     ///         registrar's code hash the release list's.
     function _configureChain(OpenFactory f, address registrar) internal {
         uint256 ref = vm.envOr("NO_REF_BLOCK", false) || block.number < 2 ? 0 : block.number - 1;
@@ -1143,7 +1159,7 @@ abstract contract DeployBase is DeployBook {
         );
     }
 
-    /// @notice Writes the release list (`RELEASES_WRITE`), after every row, behind this chain's book header (NET-EVM-13);
+    /// @notice Writes the release list (`RELEASES_WRITE`), after every row, behind this chain's book header (NET-EVM-0013);
     ///         call last in `run()`.
     function _writeReleases() internal {
         if (releasesWrite && releaseRows != 0) _writeBook(uid, releasesPath, releasesJson);
@@ -1164,22 +1180,22 @@ abstract contract DeployBase is DeployBook {
         e = IFactoryToken.Env(reg, ska, hedera, deps, new bytes32[](0), libs, h);
     }
 
-    /// @notice UA registry generation 1 (accounts.md §1.8, CTR-UA-22) on every chain, with per-chain enablement (§1.9):
+    /// @notice UA registry generation 1 (accounts.md §1.8, CTR-UA-0022) on every chain, with per-chain enablement (§1.9):
     ///         `webauthn-p256`, `p256`, `ed25519`, `bip340`, `secp256k1`, `schnorr-bn254`, the four group kinds and `msig`
     ///         everywhere;
     ///         `schnorr-bls12381` and `bls12381-minsig` where `UAPrecompileProbe` passes EIP-2537; `bls-bn254-minsig` where
     ///         it passes the bn254 G2 check (no chain-id lock, owner ruling 2026-10-31); `zether-bls12381` with
     ///         EIP-2537 on every chain but Hedera (owner ruling 2026-10-31; `zether-bn254` is in `legacy/ua6/`, UA-6 U10);
-    ///         `bls12381-multi` (spec 2026-11-19-bls12381-multi §7, ARCH-POS-18) where the probe passes EIP-2537, Hedera's profile
+    ///         `bls12381-multi` (spec 2026-11-19-bls12381-multi §7, ARCH-POS-0018) where the probe passes EIP-2537, Hedera's profile
     ///         excepted, and the deploy book names its path (`ua_kind_0x0121`): Hedera disabled (owner-confirmed 2026-11-19,
     ///         Q-SW1), any other chain without EIP-2537 refused (no software BLS12-381 path in this round; the owner decides); the PQ
-    ///         signing kinds (P6c; unaudited, CTR-UA-23) on every chain where the kind's cap is at most 75 % of the chain's
+    ///         signing kinds (P6c; unaudited, CTR-UA-0023) on every chain where the kind's cap is at most 75 % of the chain's
     ///         verify budget (`_pqKindFits`; owner rulings 2026-10-31: no chain-id lock; 2026-11-15: 75 % instead of 66 %) —
     ///         ML-DSA on the chain's precompile or on the registry's cached expanded key (`MLDSA_PRECOMPILE`, `_mldsaVerifier`);
     ///         `pqz-mlwe` on `PQZ_KEY_VERIFIER` only. Caps: the gen-1 defaults measured in
     ///         `test/ua/UAGas.t.sol` and `test/ua/PqGas.t.sol` (accounts.md §1.15). A disabled kind gets no verifier
-    ///         (never "registrable but unusable", CTR-UA-23). JSON `ua_registry`. **UNAUDITED.**
-    /// @notice The PQ signing kinds' deploy rule (CTR-UA-23; owner ruling 2026-10-31, threshold 66 % -> 75 % by the owner
+    ///         (never "registrable but unusable", CTR-UA-0023). JSON `ua_registry`. **UNAUDITED.**
+    /// @notice The PQ signing kinds' deploy rule (CTR-UA-0023; owner ruling 2026-10-31, threshold 66 % -> 75 % by the owner
     ///         2026-11-15): the kind's cap is at most 75 % of the chain's verify budget, integer-exact as
     ///         `cap * 100 <= budget * 75` (12 M: 9.0 M; Hedera 10.5 M: 7,875,000). One rule on every chain, no exception: Hedera's
     ///         budget disables the cached `mldsa87` by itself. The registry's own `cap <= budget` check is separate and unchanged.
@@ -1260,7 +1276,7 @@ abstract contract DeployBase is DeployBook {
 
     /// @notice MD-5 (owner 2026-11-15, F-5): an ML-DSA kind on the cache is enabled only if every part transaction fits this chain:
     ///         the least working regular gas x 1.05 < 2^24 (EIP-7825) and (regular + state) x 1.05 <= the block gas limit
-    ///         (EIP-8037 inclusion, NET-EVM-06), from `DeployGas` (measured). A deploy-time check of the chain's limit as it is now:
+    ///         (EIP-8037 inclusion, NET-EVM-0006), from `DeployGas` (measured). A deploy-time check of the chain's limit as it is now:
     ///         a later cut under it stops new keys of that kind from being cached (fail closed: no registration, so no funds), the
     ///         chain operator's change, named in the runbook. A part that does not fit: the kind is disabled (no verifier), by name.
     function _cacheFits(uint256 i) internal view returns (bool) {
@@ -1301,7 +1317,6 @@ abstract contract DeployBase is DeployBook {
     }
 
     function _deployUARegistry(address smartKeyAccountImpl, bool isHedera) internal returns (UARegistry reg) {
-        _requireKindHere("UARegistry", uid); // NET-ALL-25: UAMsigUpdate and the scoped keys bind chain_uid, no chain id
         require(txGasCap != 0, "TX_GAS_CAP: the chain's per-transaction gas cap from the deploy book (owner X1)");
         (bool bls, bool bnG2) = _precompiles();
         (bool pqz, bool[3] memory ml) = _pqPrecompiles();
@@ -1344,7 +1359,7 @@ abstract contract DeployBase is DeployBook {
         k[n++] =
             UARegistry.KindConfig(UAKinds.FROST_BN254, address(new FrostBn254Verifier{salt: salt}()), 50_000, false, 0);
         if (bls && !isHedera) {
-            // ARCH-POS-18: the probe chooses the path; the EIP-2537 one, the only one built (spec 2026-11-19-bls12381-multi §7)
+            // ARCH-POS-0018: the probe chooses the path; the EIP-2537 one, the only one built (spec 2026-11-19-bls12381-multi §7)
             k[n++] = UARegistry.KindConfig(
                 UAKinds.BLS12381_MULTI,
                 address(new BlsMultiBls12381Verifier{salt: salt}()),
@@ -1360,7 +1375,7 @@ abstract contract DeployBase is DeployBook {
                 UAKinds.ZETHER_BLS12381, address(new ZetherSchnorrBls12381Verifier{salt: salt}()), 70_000, false, 0
             );
         }
-        // the PQ signing kinds (CTR-UA-23): wherever the kind's cap is at most 75 % of the chain's verify budget; ML-DSA on
+        // the PQ signing kinds (CTR-UA-0023): wherever the kind's cap is at most 75 % of the chain's verify budget; ML-DSA on
         // the chain's precompile or on the registry's cache (`MLDSA_PRECOMPILE`)
         for (uint256 i; i < 2; ++i) {
             (address v, uint64 cap) = _mldsaVerifier(i, ml[i], budget);
@@ -1398,7 +1413,7 @@ abstract contract DeployBase is DeployBook {
         assembly ("memory-safe") {
             mstore(k, n)
         }
-        // `UARegistryCoreLib`, `UARegistryAuxLib` (T66b 3.1b) and `UARegistryRegLib` (owner 2026-11-19) are linked like every library: forge deploys each by CREATE2
+        // `UARegistryCoreLib`, `UARegistryAuxLib` (T66b 3.1b), `UARegistryRegLib` (owner 2026-11-19) and `UARegistryPayLib` (owner 2026-12-06) are linked like every library: forge deploys each by CREATE2
         // before the script's first transaction (`create2_library_salt`), so their addresses, and through the code that embeds
         // them the registry's, depend on the sources only. Each one's own transaction is a release like the registry's: the
         // same gate.
@@ -1426,11 +1441,12 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", "ua_registry_core_lib", address(UARegistryCoreLib));
         vm.serializeAddress("deploy", "ua_registry_aux_lib", address(UARegistryAuxLib));
         vm.serializeAddress("deploy", "ua_registry_reg_lib", address(UARegistryRegLib));
+        vm.serializeAddress("deploy", "ua_registry_pay_lib", address(UARegistryPayLib));
         _genBookCommon(reg);
     }
 
     /// @notice Spec 2026-11-19-registry-verify-only-kinds §9 (F14): the line fields every generation's book carries (generation 1's
-    ///         too, so a later deploy can check its walk against them): generation, predecessor, code hash, the three libraries
+    ///         too, so a later deploy can check its walk against them): generation, predecessor, code hash, the four libraries
     ///         with their code hashes, `tx_gas_cap`.
     function _genBookCommon(UARegistry reg) internal {
         vm.serializeUint("deploy", "ua_registry_generation", reg.generation());
@@ -1438,10 +1454,12 @@ abstract contract DeployBase is DeployBook {
         vm.serializeBytes32("deploy", "ua_registry_codehash", address(reg).codehash);
         vm.serializeUint("deploy", "tx_gas_cap", txGasCap);
         string memory l = "ua_registry_libraries";
-        address[3] memory a = [address(UARegistryCoreLib), address(UARegistryAuxLib), address(UARegistryRegLib)];
-        string[3] memory n = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib"];
+        address[4] memory a = [
+            address(UARegistryCoreLib), address(UARegistryAuxLib), address(UARegistryRegLib), address(UARegistryPayLib)
+        ];
+        string[4] memory n = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib", "UARegistryPayLib"];
         string memory o;
-        for (uint256 i; i < 3; ++i) {
+        for (uint256 i; i < 4; ++i) {
             vm.serializeAddress(n[i], "address", a[i]);
             o = vm.serializeString(l, n[i], vm.serializeBytes32(n[i], "codehash", a[i].codehash));
         }
@@ -1459,7 +1477,7 @@ abstract contract DeployBase is DeployBook {
         return vm.keyExistsJson(book, p) && bytes(vm.parseJsonString(book, p)).length != 0;
     }
 
-    /// @notice The later-generation mode (spec 2026-11-19-registry-verify-only-kinds §9, CTR-UA-64; owner W5, M9, M10 d, X1): generation
+    /// @notice The later-generation mode (spec 2026-11-19-registry-verify-only-kinds §9, CTR-UA-0064; owner W5, M9, M10 d, X1): generation
     ///         n + 1 over the book's registry `ua_registry` (generation n). Before anything is sent, each refused by name:
     ///         `GEN_NOT_LATEST` (the book's `ua_registry_latest` is another registry; only with the owner's override), `GEN_DEPTH`
     ///         (n + 1 over `MAX_GENERATION`), `GEN_WALK_MISMATCH <g>` (the walk from the predecessor to generation 1 against the
@@ -1469,7 +1487,6 @@ abstract contract DeployBase is DeployBook {
     ///         `0x0142` where a predecessor enables it, the book's `gen_verify_only` kinds. A kind no predecessor enables (an
     ///         ordinary later-generation kind) is not built in this mode. **UNAUDITED.**
     function _deployUARegistryGen(string memory book, address ska) internal returns (UARegistry reg) {
-        _requireKindHere("UARegistry", uid); // NET-ALL-25, as _deployUARegistry: before the book is read
         UARegistry pred = UARegistry(vm.parseJsonAddress(book, ".ua_registry"));
         address latest = vm.keyExistsJson(book, ".ua_registry_latest")
             ? vm.parseJsonAddress(book, ".ua_registry_latest")
@@ -1553,8 +1570,8 @@ abstract contract DeployBase is DeployBook {
         }
         require(p == address(0), "GEN_WALK_MISMATCH 1: generation 1 has a predecessor");
         if (!vm.keyExistsJson(book, ".ua_registry_libraries")) return;
-        string[3] memory names = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib"];
-        for (uint256 i; i < 3; ++i) {
+        string[4] memory names = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib", "UARegistryPayLib"];
+        for (uint256 i; i < 4; ++i) {
             string memory q = string.concat(".ua_registry_libraries.", names[i]);
             if (!vm.keyExistsJson(book, q)) continue;
             address l = vm.parseJsonAddress(book, string.concat(q, ".address"));
@@ -1739,7 +1756,7 @@ abstract contract DeployBase is DeployBook {
         return ok && r.length == 32 ? abi.decode(r, (address)) : address(0);
     }
 
-    /// @notice `bls12381-multi`'s line in the deploy book (spec 2026-11-19-bls12381-multi §7, §10; ARCH-POS-18): its path where the
+    /// @notice `bls12381-multi`'s line in the deploy book (spec 2026-11-19-bls12381-multi §7, §10; ARCH-POS-0018): its path where the
     ///         probe passes, else why the chain has none: on Hedera disabled by the owner's confirmation for that kind and chain
     ///         (2026-11-19, Q-SW1); anywhere else refused, the software BLS12-381 path not being built, a case for the owner.
     function _blsMultiPath(bool bls, bool isHedera) internal pure returns (string memory) {
@@ -1767,6 +1784,7 @@ abstract contract DeployBase is DeployBook {
         _requireReleaseGas("UARegistryCoreLib", address(0), vm.getCode("UARegistryCoreLib.sol:UARegistryCoreLib"));
         _requireReleaseGas("UARegistryAuxLib", address(0), vm.getCode("UARegistryAuxLib.sol:UARegistryAuxLib"));
         _requireReleaseGas("UARegistryRegLib", address(0), vm.getCode("UARegistryRegLib.sol:UARegistryRegLib"));
+        _requireReleaseGas("UARegistryPayLib", address(0), vm.getCode("UARegistryPayLib.sol:UARegistryPayLib"));
     }
 
     /// @notice The gen-1 kind gate (U8S-D9, owner ruling 2026-10-31, option (a)): every gen-1 deploy carries every kind the
@@ -1840,9 +1858,9 @@ abstract contract DeployBase is DeployBook {
         }
     }
 
-    /// @notice CTR-UA-23 / CTR-UA-39: the first candidate (`_mldsaCandidates`) that answers ML-DSA kind `i`'s probe exactly in
+    /// @notice CTR-UA-0023 / CTR-UA-0039: the first candidate (`_mldsaCandidates`) that answers ML-DSA kind `i`'s probe exactly in
     ///         this run's EVM, with the probe inputs the verifier checks again; else 0 (forge's EVM: none, unless a test mocks one).
-    ///         A Draft candidate (`0x12` + i) is taken only with the fuller probe of CTR-UA-69: the valid row, the flipped row and
+    ///         A Draft candidate (`0x12` + i) is taken only with the fuller probe of CTR-UA-0069: the valid row, the flipped row and
     ///         every `pq_kat.json` mutation row as its EIP-8355 input (`_mldsaEdgeRows`), each answered exactly.
     function _mldsaPrecompile(uint256 i) internal view returns (address p, bytes memory valid, bytes memory invalid) {
         (valid, invalid) = _mldsaProbe(i);
@@ -1899,28 +1917,40 @@ abstract contract DeployBase is DeployBook {
         } catch {}
     }
 
-    /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`.
+    /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`;
+    ///         `ZetherPoolLib`, linked by `ZetherLib` (zether-pool L2 Task 14), and `PoseidonBls`, linked by
+    ///         `ZetherPoolLib` (Task 17), and `ZetherPoolSpendLib`, linked by module O (the split by flow, controller call
+    ///         32), in both.
     function _zetherLibs(bool underlying) internal view returns (address[] memory l) {
-        l = new address[](underlying ? 6 : 4);
-        (l[0], l[1], l[2], l[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(ZetherLib));
-        if (underlying) (l[4], l[5]) = (address(WrappedLib), address(ZetherWrappedLib));
+        l = new address[](underlying ? 9 : 7);
+        (l[0], l[1], l[2], l[3], l[4], l[5], l[6]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(ZetherLib),
+            address(ZetherPoolLib),
+            address(PoseidonBls),
+            address(ZetherPoolSpendLib)
+        );
+        if (underlying) (l[7], l[8]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
-    /// @notice Any chain but Hedera (CTR-ZTH-52; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain
+    /// @notice Any chain but Hedera (CTR-ZTH-0052; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain
     ///         without EIP-2537 would revert at the inner-product verifier): `ZetherStatements`,
     ///         `ZetherDisclosure`, the BLS12-381 inner-product verifier (the generators, ~14 M gas) and the transfer and
-    ///         burn verifiers on it (classical Zether is BLS12-381 only, CTR-ZTH-32; the bn254 steps are in
+    ///         burn verifiers on it (classical Zether is BLS12-381 only, CTR-ZTH-0032; the bn254 steps are in
     ///         `legacy/ua6/`); when the deployer is the registrar, an env of `NORMAL_ZETHER` and `WRAPPED_ZETHER`
-    ///         (version 1; `deps` = transfer, burn, inner-product verifier, disclosure, CTR-ZTH-20) and the two releases
+    ///         (version 1; `deps` = transfer, burn, inner-product verifier, disclosure, CTR-ZTH-0020) and the two releases
     ///         on it, then the kinds enabled, then the regulated Zether releases 10, 11 (`_deployZetherRegulated`, plan
     ///         T30). JSON `zether_registry` (= `ua_registry`), `zether_statements`,
     ///         `zether_disclosure`, `zether_{inner_product_,,burn_}verifier_bls12381`,
     ///         `implementation_{normal,wrapped}_zether_bls12381`. **UNAUDITED.** The
     ///         implementations exceed EIP-170 and the BLS inner-product verifier takes ~14 M gas: anvil
     ///         `--code-size-limit 65536`, forge script `--disable-code-size-limit` (deploy.sh passes it; each transaction's
-    ///         gas limit is explicit, NET-EVM-11; docs/networks/evm.md). Each release is checked against `CHAIN_CODE_LIMIT` first (`_checkCodeFits`).
+    ///         gas limit is explicit, NET-EVM-0011; docs/networks/evm.md). Each release is checked against `CHAIN_CODE_LIMIT` first (`_checkCodeFits`).
     function _deployZether(OpenFactory f, bool register, address smartKeyAccountImpl, address reg) internal {
+        _checkPoolGasFit();
         address dis = address(new ZetherDisclosure{salt: salt}());
         IZetherInnerProductVerifier ip = new ZetherInnerProductVerifierBls12381{salt: salt}();
         address tv = address(new ZetherTransferVerifierBls12381{salt: salt}(ip));
@@ -1928,9 +1958,12 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", "zether_inner_product_verifier_bls12381", address(ip));
         vm.serializeAddress("deploy", "zether_verifier_bls12381", tv);
         vm.serializeAddress("deploy", "zether_burn_verifier_bls12381", bv);
+        address pool = _poolVerifierSet();
+        _checkPoolRelease(IZetherPoolVerifier(pool));
+        vm.serializeAddress("deploy", "zether_pool_verifier_set", pool);
         if (register) {
-            address[] memory deps = new address[](4);
-            (deps[0], deps[1], deps[2], deps[3]) = (tv, bv, address(ip), dis);
+            address[] memory deps = new address[](5);
+            (deps[0], deps[1], deps[2], deps[3], deps[4]) = (tv, bv, address(ip), dis, pool);
             _zetherReleases(f, reg, smartKeyAccountImpl, deps);
             f.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_ZETHER, true, f.chainUid());
             f.setTokenKindEnabled(IOpenFactory.TokenKind.WRAPPED_ZETHER, true, f.chainUid());
@@ -1939,6 +1972,134 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", "zether_disclosure", dis);
         vm.serializeAddress("deploy", "zether_registry", reg); // = ua_registry
         vm.serializeAddress("deploy", "zether_statements", zetherStatements);
+    }
+
+    /// @notice ZAP-0009: the sha256 of the pool release's final transcript (`POOL_TRANSCRIPT_SHA256`, the committed
+    ///         extraction `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`), the deploy's own pin.
+    bytes32 internal constant POOL_RELEASE_TRANSCRIPT =
+        0xfcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706;
+
+    /// @notice ZAP-0009's release key digests, `circuitId` 0..18, 32 bytes each: the deploy's own pins, equal to the
+    ///         committed release rows (`keys-release.json`, checked against the transcript by `zether-pool-setup keys
+    ///         --check`; `ZetherDeploy.t.sol` compares them).
+    bytes internal constant POOL_RELEASE_KEY_DIGESTS =
+        hex"aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054aca795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba10806bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec168e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a6612809b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe24c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c822e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cdcea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbcf484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf15604551558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a102e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8";
+
+    /// @notice The pool verifier set (zether-pool L2 Task 31; ZAP-0009, ZAP-0080), `deps[ENV_ZETHER_POOL]` of kinds 2, 3,
+    ///         10 and 11: `ZetherPoolVerifier` by CREATE2 with `DEPLOY_SALT`, forge linking its key libraries
+    ///         (`ZetherPoolKeys`, `ZetherPoolKeysPart0..2`). Tests put a test-key set here.
+    function _poolVerifierSet() internal virtual returns (address) {
+        return address(new ZetherPoolVerifier{salt: salt}());
+    }
+
+    /// @notice ZAP-0009's deploy-side refusal, before any env names the set: the set's transcript is the release's
+    ///         (`POOL_RELEASE_TRANSCRIPT`) and, per `circuitId` 0..18, `sha256` of the key bytes it serves and its pinned
+    ///         `POOL_KEY_DIGESTS` both equal the deploy's pin (`POOL_RELEASE_KEY_DIGESTS`), else `PoolKeyDigest(circuitId)`. A set whose keys agree
+    ///         with its own pins but are not the release's (a whole test-key set) is refused here; the token's creation
+    ///         checks only the set's own pins.
+    function _checkPoolRelease(IZetherPoolVerifier set) internal view {
+        require(
+            set.POOL_TRANSCRIPT_SHA256() == POOL_RELEASE_TRANSCRIPT,
+            "pool verifier set: POOL_TRANSCRIPT_SHA256 is not the release's (ZAP-0009)"
+        );
+        bytes memory pins = POOL_RELEASE_KEY_DIGESTS;
+        for (uint8 c; c < 19; ++c) {
+            bytes32 pin;
+            assembly ("memory-safe") {
+                pin := mload(add(add(pins, 32), mul(c, 32)))
+            }
+            if (_keyDigestOf(set, c) != pin || set.POOL_KEY_DIGESTS(c) != pin) revert IZetherPool.PoolKeyDigest(c);
+        }
+    }
+
+    /// @notice `sha256(set.keyBytes(c))` in one buffer above the free pointer, never kept: the deploy's frame holds every
+    ///         release's bytes already and the test EVM caps memory (forge `memory_limit`).
+    function _keyDigestOf(IZetherPoolVerifier set, uint8 c) private view returns (bytes32 d) {
+        bytes4 sel = IZetherPoolVerifier.keyBytes.selector;
+        bool ok;
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            mstore(p, sel)
+            mstore(add(p, 4), c)
+            ok := staticcall(gas(), set, p, 36, 0, 0)
+            let n := returndatasize()
+            if and(ok, gt(n, 63)) {
+                returndatacopy(p, 0, n)
+                let len := mload(add(p, 32))
+                ok := and(eq(mload(p), 32), iszero(gt(add(len, 64), n)))
+                if ok { ok := staticcall(gas(), 2, add(p, 64), len, 0, 32) }
+                d := mload(0)
+            }
+        }
+        if (!ok) revert IZetherPool.PoolKeyDigest(c);
+    }
+
+    /// @notice The pool's rows of the fit check (zether-pool L2 Task 32's measured rows): the token's creation with the
+    ///         property and the largest entry measured (the token's first hidden deposit, `CREATOR`, `CHAIN_DERIVED`, a
+    ///         delivery; `ZetherDeploy.t.sol` checks it is the largest pool row of the table).
+    function _poolGasFitRows() internal pure returns (string[] memory r) {
+        r = new string[](2);
+        (r[0], r[1]) = ("zether_createToken_fresh_pool", "zether_mtxPoolDepositHidden_fresh_creator_delivery_first");
+    }
+
+    /// @notice `_checkGasRowsFit` of `_poolGasFitRows` over `test/vectors/sdk_gas/ZetherToken.json`, before anything of the
+    ///         Zether stack is sent; the table's text is dropped after (the free pointer restored: the deploy's frame is
+    ///         near forge's memory limit).
+    function _checkPoolGasFit() internal view {
+        uint256 fmp;
+        assembly ("memory-safe") {
+            fmp := mload(0x40)
+        }
+        _checkGasRowsFit(
+            vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json")), _poolGasFitRows()
+        );
+        assembly ("memory-safe") {
+            mstore(0x40, fmp)
+        }
+    }
+
+    /// @notice ZAP-0080's fit check (Codex B-21) on the whole transaction (review S-4): each named row of the SDK gas
+    ///         table `table` (`<row>_regular`, `<row>_state`, `<row>_calldata` the call's bytes, as `test/vectors/sdk_gas/`
+    ///         holds them) fits this chain: its transaction gas, regular + the intrinsic 15,000 + the calldata at the floor
+    ///         (64 a byte, never below the standard 4 / 16 a byte), <= `txGasCap` (EIP-7825), and that + state <= the block
+    ///         gas limit (EIP-8037); a row that does not fit, or is missing a part, is refused by name before anything is
+    ///         sent.
+    function _checkGasRowsFit(string memory table, string[] memory rows) internal view {
+        uint256 block_ = _blockGasLimit();
+        for (uint256 i; i < rows.length; ++i) {
+            string memory r = string.concat(".", rows[i], "_regular");
+            string memory s = string.concat(".", rows[i], "_state");
+            string memory c = string.concat(".", rows[i], "_calldata");
+            if (!vm.keyExistsJson(table, r) || !vm.keyExistsJson(table, s) || !vm.keyExistsJson(table, c)) {
+                revert(string.concat("gas row ", rows[i], ": missing (sdk_gas)"));
+            }
+            (uint256 regular, uint256 state) = (vm.parseJsonUint(table, r), vm.parseJsonUint(table, s));
+            uint256 overhead = 15_000 + 64 * vm.parseJsonUint(table, c);
+            uint256 txGas = regular + overhead;
+            if (txGas > txGasCap || txGas + state > block_) {
+                revert(
+                    string.concat(
+                        string.concat(
+                            "gas row ",
+                            rows[i],
+                            ": transaction ",
+                            vm.toString(txGas),
+                            " (regular ",
+                            vm.toString(regular),
+                            " + intrinsic and calldata ",
+                            vm.toString(overhead),
+                            ")"
+                        ),
+                        " + state ",
+                        vm.toString(state),
+                        " does not fit TX_GAS_CAP ",
+                        vm.toString(txGasCap),
+                        " / block gas limit ",
+                        vm.toString(block_)
+                    )
+                );
+            }
+        }
     }
 
     /// @notice `_deployZether`'s two releases (`NORMAL_ZETHER`, `WRAPPED_ZETHER`) on `deps`, each with its body modules.
@@ -1996,10 +2157,10 @@ abstract contract DeployBase is DeployBook {
 
     /// @notice Owner 2026-11-15 (`DEPLOY_PQZ`): the PQZ releases on this factory as `script/pqz/e2e.py` publishes them on its own:
     ///         env version 1 of `NORMAL_PQZ` (4), `WRAPPED_PQZ` (5), `NORMAL_PQZ_REGULATED` (12), `WRAPPED_PQZ_REGULATED` (13), its one
-    ///         dependency `PQZ_KEY_VERIFIER` (CTR-ZTH-20; a PRECOMPILE token takes the precompile and proof system from it), the
+    ///         dependency `PQZ_KEY_VERIFIER` (CTR-ZTH-0020; a PRECOMPILE token takes the precompile and proof system from it), the
     ///         link closure `_pqzLibs` (the regulated kinds with `RegulatedLib`), the body modules (`_kindRelease`), `implArgs`
     ///         with `COMPLIANCE_REGISTRY_CODEHASH` on 12, 13; each release and module after its gate (`_requireReleaseGas`,
-    ///         NET-EVM-06); then the four kinds enabled. JSON `implementation_{normal,wrapped}_pqz`,
+    ///         NET-EVM-0006); then the four kinds enabled. JSON `implementation_{normal,wrapped}_pqz`,
     ///         `implementation_{normal,wrapped}_pqz_regulated`, `pqz_key_verifier`. **UNAUDITED.**
     function _deployPqz(OpenFactory f, address reg, address ska, bool isHedera) internal {
         require(
@@ -2133,7 +2294,8 @@ abstract contract DeployBase is DeployBook {
         return f.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), tokenSalt);
     }
 
-    /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the RPC's genesis hash.
+    /// @notice The deploy gate (CTR-GEN-0005): `chainUid()` of the deployed contract equals the chain's `chain_uid`, the word
+    ///         derived from the RPC's block 0 hash and chain id.
     function _gate(address c) internal view {
         (bool ok, bytes memory ret) = c.staticcall(abi.encodeWithSignature("chainUid()"));
         require(ok && ret.length == 32 && abi.decode(ret, (bytes32)) == uid, "chainUid() gate");

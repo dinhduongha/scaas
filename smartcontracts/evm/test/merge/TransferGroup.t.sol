@@ -193,7 +193,7 @@ contract RelayProbe {
     }
 }
 
-/// A `NORMAL` kind with a stand-in regulated hook in `_update` only (CTR-GOV-17 is SPECIFIED, not built).
+/// A `NORMAL` kind with a stand-in regulated hook in `_update` only (CTR-GOV-0017 is SPECIFIED, not built).
 contract HookedNormal is NormalToken {
     uint256 public hits;
 
@@ -980,7 +980,7 @@ contract TransferGroupTest is Test {
     /// last on every pay entry, `mtxPay` in its struct form, `mtxPayMeta` and `metaPayId(bytes32,bytes)` to legacy):
     /// IMetaTokenV2 0xfa5f874a -> 0xcd9d6940, IERC20Payment 0xcc624078 -> 0xced674ba. Plan T83 (`PayMeta` v3 in every pay
     /// entry's tuple; `paymentCount`, `paymentsOf`): IMetaTokenV2 0xcd9d6940 -> 0x62cce053, IERC20Payment 0xced674ba ->
-    /// 0x6a4938cb. Owner 2026-11-12, the payee-fee names (CTR-MTX-86: `mtxPayWithPayeeFee`, `payeeFeeDigest`):
+    /// 0x6a4938cb. Owner 2026-11-12, the payee-fee names (CTR-MTX-0086: `mtxPayWithPayeeFee`, `payeeFeeDigest`):
     /// IMetaTokenV2 0x62cce053 -> 0xcf2d21c0.
     function test_typedPathInterfaceIdsArePinned() public pure {
         // pay-meta-tax T38 (`mtxRelayFee` with `batch`, `nonce`): IERC20MetaTx 0x05c4a9ef -> 0x7513beba
@@ -993,7 +993,7 @@ contract TransferGroupTest is Test {
     // ------------------------------------------------------------------ the regulated hook's seat (spec §8 risk 2)
 
     /// A hook in `_update` alone sees a direct transfer and misses a relayed one: every signed transfer moves through
-    /// `_uaMove`, which calls `ERC20._update` directly. The stated risk, pinned: CTR-GOV-17 must hook `_uaMove` too.
+    /// `_uaMove`, which calls `ERC20._update` directly. The stated risk, pinned: CTR-GOV-0017 must hook `_uaMove` too.
     function test_regulatedHookSeatIsUaMove() public {
         address h = EnvKit.clone(
             address(new HookedNormal(address(this))), EnvKit.env(bytes32(uint256(7)), address(0), address(0), false)

@@ -37,6 +37,14 @@ pub const HOME: &str = "0x5ca00000000000000000000000000000000000c1";
 pub const REPLICA: &str = "0x5ca00000000000000000000000000000000000c2";
 pub const UNLISTED: &str = "0x5ca00000000000000000000000000000000000c3";
 pub const CHAIN: &str = "local";
+/// A second chain profile of the SDK on the same fake chain, a test chain of another chain id (C-Chain and Fuji share `chain_uid`,
+/// so a store entry names its chain by the pair, UA-7 §4.2 O3 (a)); no `ChainConf` serves it unless a test lists it.
+pub const TESTNET: &str = "fuji-testnet";
+pub const TESTNET_ID: u64 = 43113;
+/// the `PqChatStore` address the tests' chain pins (an app takes it from the release data)
+pub const STORE: &str = "0x5ca00000000000000000000000000000000000d1";
+/// the `PqChatStore` runtime code hash the tests' chain pins (an app takes it from the release data)
+pub const STORE_CODE: &str = "0xc0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0de";
 pub const KIND: u16 = 0x0131;
 /// One live scope declares PqChat's prefix at a time (the SDK refuses overlapping live prefixes): every test holds this.
 pub static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -45,12 +53,37 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
-pub fn profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
+/// The fake chain's word: derived from its block 0 hash `[7; 32]` on chain 31337 (NET-ALL-0022), the `ChainConf`'s and the
+/// store entries' `chainUid`.
+pub fn uid() -> String {
+    fake_chain::uid_of(&hex(&[7; 32]))
+}
+
+/// The word of block 0 `genesis` under `chain_id` (NET-ALL-0022).
+pub fn uid_on(genesis: &str, chain_id: u64) -> String {
+    let g: [u8; 32] = alloy::hex::decode(genesis.trim_start_matches("0x"))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    format!(
+        "0x{}",
+        alloy::hex::encode(scaas_ua::chain_uid(&g, chain_id))
+    )
+}
+
+/// The test chain profile's word (`fuji-testnet`, chain id 43113, on the same block 0 `[7; 32]`): one word names one chain.
+#[allow(dead_code)]
+pub fn testnet_uid() -> String {
+    uid_on(&hex(&[7; 32]), TESTNET_ID)
+}
+
+/// The chain profile over `rpc` of the fake chain whose block 0 hash is `genesis`: its `chain_uid` the word it derives.
+pub fn chain_profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
     ChainProfile {
         key: CHAIN.into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: genesis,
+        chain_uid: fake_chain::uid_of(&genesis),
         rpc,
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -94,8 +127,13 @@ pub fn discovered(url: String) -> EndpointConfig {
 
 /// The SDK over `rpc` (the fake chains' URLs), the repository mnemonic imported; its seed id.
 pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, String) {
+    let mut testnet = chain_profile(rpc.clone(), genesis.clone());
+    testnet.key = TESTNET.into();
+    testnet.chain_id = Some(TESTNET_ID);
+    // its own word: the same block 0 under chain id 43113 (NET-ALL-0022; one word names one chain)
+    testnet.chain_uid = uid_on(&genesis, TESTNET_ID);
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile(rpc, genesis)],
+        chain_profiles: vec![chain_profile(rpc, genesis), testnet],
         store: Vaults::new(),
         authenticator: None,
         rp_id: None,
@@ -207,15 +245,20 @@ pub struct Acc {
 }
 
 pub fn acc(seed: &str, account: u32) -> Acc {
+    acc_of(seed, account, KIND)
+}
+
+/// [`acc`] of the UA key kind `kind`.
+pub fn acc_of(seed: &str, account: u32, kind: u16) -> Acc {
     let wl = Wallet::from_mnemonic(REPO, "").unwrap();
-    let k = wl.ua_key(KIND, account, 0).unwrap();
+    let k = wl.ua_key(kind, account, 0).unwrap();
     let id = k.ua().unwrap();
     Acc {
         ua: hex(&id),
         id,
         key: KeyRef::Ua {
             seed: seed.into(),
-            kind: KIND,
+            kind,
             account,
             index: 0,
         },
@@ -225,15 +268,34 @@ pub fn acc(seed: &str, account: u32) -> Acc {
 
 /// `a` registered on the fake registry with its own key data (`with` another UA's: a signature of another key).
 pub fn register(c: &Fake, a: &Acc, with: &Acc) {
-    let wl = Wallet::from_mnemonic(REPO, "").unwrap();
-    let KeyRef::Ua { account, .. } = with.key else {
+    let (kind, key_data) = key_data(with);
+    reg(c, &a.id, kind, &key_data);
+}
+
+/// `a`'s signature of its KEM record at version `v` (`setKemKey`'s, `scaas-ua` `check_kem_record`).
+pub fn kem_sig(a: &Acc, v: u64) -> Vec<u8> {
+    let KeyRef::Ua { account, kind, .. } = a.key else {
         panic!()
     };
-    let k = wl.ua_key(KIND, account, 0).unwrap();
+    // the wallet held while its key signs (a dropped wallet locks its keys)
+    let wl = Wallet::from_mnemonic(REPO, "").unwrap();
+    let k = wl.ua_key(kind, account, 0).unwrap();
+    let digest = scaas_ua::ua_portable::kem_record_digest(&a.id, v, &kem_pk(a, v)).unwrap();
+    k.sign_ua(&scaas_ua::purpose_tag("kem").unwrap(), &digest)
+        .unwrap()
+}
+
+/// `a`'s key kind and key data, as the registry's `registrationOf` names them.
+pub fn key_data(a: &Acc) -> (u16, Vec<u8>) {
+    let wl = Wallet::from_mnemonic(REPO, "").unwrap();
+    let KeyRef::Ua { account, kind, .. } = a.key else {
+        panic!()
+    };
+    let k = wl.ua_key(kind, account, 0).unwrap();
     let scaas_ua::wallet::KeyRef::Ua { kind, key_data, .. } = k.key_ref() else {
         panic!()
     };
-    reg(c, &a.id, kind, &key_data);
+    (kind, key_data)
 }
 
 /// The world of a test: the SDK on a fake chain, the crate on a recording port, three UAs, one epoch key.
@@ -254,9 +316,12 @@ pub fn conf() -> PqChatConfig {
     PqChatConfig {
         chains: vec![ChainConf {
             chain: CHAIN.into(),
-            chain_uid: hex(&[7; 32]),
+            chain_uid: uid(),
+            chainstore_code_hash: Some(STORE_CODE.into()),
+            chainstore_address: Some(STORE.into()),
             registry: REGISTRY.into(),
             factory: FACTORY.into(),
+            tree_gas: None,
         }],
         ..PqChatConfig::default()
     }
@@ -264,6 +329,8 @@ pub fn conf() -> PqChatConfig {
 
 pub async fn world() -> World {
     let chain = fake();
+    // block 0's hash derives the tests' `chain_uid` (the `ChainConf` and the store entries name [`uid`]; review R-8, NET-ALL-0022)
+    chain.lock().unwrap().genesis = hex(&[7; 32]);
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
     let (sdk, seed) = sdk_on(vec![named(url)], genesis).await;
@@ -374,12 +441,12 @@ fn members_json(e: &Epoch) -> Vec<Value> {
 }
 
 /// `e` stored at `contract` as `sessionOf` / `epochOf` answer it (the SDK's named JSON); the instance keeps no signatures
-/// (`sigStore` `none`, CTR-CHAT-23: these records carry stand-in hashes; `tests/signed.rs` serves signed rows).
+/// (`sigStore` `none`, CTR-CHAT-0023: these records carry stand-in hashes; `tests/signed.rs` serves signed rows).
 pub fn put_record(net: &FakeNet, contract: &str, e: &Epoch) {
     net.answer(contract, "IPqChat.sigStore", json!({}), json!({"0": "0"}));
     if e.epoch == 0 {
-        let s = json!({"creator": e.author, "nonce": e.nonce.to_string(), "homeChain": hex(&[7; 32]),
-            "homeChatContract": HOME, "groupMode": "0", "admins": e.admins, "members": members_json(e), "wrapHashes": e.wrap_hashes,
+        let s = json!({"creator": e.author, "nonce": e.nonce.to_string(), "homeChain": uid(),
+            "homeChatContract": HOME, "groupMode": "0", "pathRefreshBound": "0", "confirmTag": format!("0x{}", "00".repeat(32)), "admins": e.admins, "members": members_json(e), "wrapHashes": e.wrap_hashes,
             "sealedInfo": hex(&e.sealed_info)});
         net.answer(
             contract,
@@ -416,7 +483,7 @@ pub fn put_record(net: &FakeNet, contract: &str, e: &Epoch) {
 }
 
 /// `contract` in the factory's listing as class `class`, version `version`; it keeps no signatures (`sigStore` `none`,
-/// CTR-CHAT-23) unless a test serves another setting after this.
+/// CTR-CHAT-0023) unless a test serves another setting after this.
 pub fn list(net: &FakeNet, contract: &str, class: u16, version: u64) {
     net.answer(contract, "IPqChat.sigStore", json!({}), json!({"0": "0"}));
     let i = json!({"addr": contract, "creatorId": hex(&[0; 32]), "contractClass": class.to_string(), "kind": "0",
@@ -572,4 +639,11 @@ pub fn child(net: &FakeNet, contract: &str, parent: &str, child: &str) {
         json!({ "parentEpochId": parent }),
         json!({ "0": child }),
     );
+}
+
+/// A payload under `hint` that decodes to no envelope (`decode` drop), a store's junk.
+pub fn empty_payload(hint: &[u8]) -> String {
+    let mut h = hint.to_vec();
+    h.resize(32, 0);
+    format!("0x{}{}{}{}", w(1), &hex(&h)[2..], w(0x60), w(0))
 }

@@ -56,8 +56,14 @@ void main() {
   });
 
   test('e2e smoke: a native send prepared, signed, sent and followed to Landed through the binding', () async {
-    final uid = ((await rpc(url, 'eth_getBlockByNumber', ['0x0', false])) as Map)['hash'] as String;
-    final profile = ChainProfile(
+    // chain_uid is the word block 0 and the chain id derive (NET-ALL-0022): keccak256("scaas.chain-uid.v1" || block 0 hash ||
+    // uint256(31337)), by `cast keccak` (anvil's foundry)
+    final genesis = ((await rpc(url, 'eth_getBlockByNumber', ['0x0', false])) as Map)['hash'] as String;
+    final tag = utf8.encode('scaas.chain-uid.v1').map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    final keccak = await Process.run('cast', ['keccak', '0x$tag${genesis.substring(2)}${31337.toRadixString(16).padLeft(64, '0')}']);
+    expect(keccak.exitCode, 0, reason: '${keccak.stderr}');
+    final uid = (keccak.stdout as String).trim();
+    final chainProfile = ChainProfile(
       key: 'anvil',
       family: Family.evm,
       chainId: BigInt.from(31337),
@@ -77,7 +83,7 @@ void main() {
       disabledKinds: const [],
       pinnedReads: true,
     );
-    final sdk = await openSdk(MemStore(), FakeAuth(), profiles: [profile]);
+    final sdk = await openSdk(MemStore(), FakeAuth(), chainProfiles: [chainProfile]);
     final seed = await sdk.vault().importWords(req: ImportWords(label: 'main', words: sec(repo), vaultPassphrase: sec(pass)));
     final key = KeyRef.native(seed: seed.id, network: 'evm', index: 0);
     final q = await sdk.wallet().prepareNativeSend(req: NativeSend(key: key, chain: 'anvil', to: to, value: '1'));

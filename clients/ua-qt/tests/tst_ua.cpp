@@ -121,6 +121,7 @@ class Fixture : public QObject {
         return w.size() > 100 && zero(w) && zero(p) && zero(bad);
     }
     // the load hook of scaas_ua.hpp: the QML singleton runs the same check
+    Q_INVOKABLE int abiVersion() const { return int(su::kAbiVersion); }
     Q_INVOKABLE void reportAbi(int abi) {
         g_abi = uint32_t(abi);
         su::detail::reportedAbiVersion = [] { return g_abi; };

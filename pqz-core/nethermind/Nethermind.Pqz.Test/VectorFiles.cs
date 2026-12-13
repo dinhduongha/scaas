@@ -85,6 +85,8 @@ public class Setup
         // the node loads Clique as a plugin before the chainspec; here TypeDiscovery must see it too
         _ = typeof(Nethermind.Consensus.Clique.CliqueChainSpecEngineParameters).Assembly;
         PqzNative.LibraryDirectory = Repo.FfiDir;
-        TestContext.Progress.WriteLine($"libpqz_ffi.so: {PqzNative.LibraryPath} sha256 {SelfTest.LibrarySha256()}");
+        string sha = SelfTest.LibrarySha256();
+        // review S2-4: the line run-tests.sh keeps, so a suite row names the library it ran against
+        TestContext.Progress.WriteLine($"libpqz_ffi.so: {PqzNative.LibraryPath} sha256 loaded {sha}, {SelfTest.Set} pinned {SelfTest.ExpectedLibrarySha256}: {(sha == SelfTest.ExpectedLibrarySha256 ? "equal" : "NOT equal")}");
     }
 }

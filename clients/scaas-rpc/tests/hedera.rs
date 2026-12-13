@@ -17,7 +17,7 @@ fn pool(urls: &[&str]) -> EvmPool {
     EvmPool::connect(
         NodeList::new(e, Policy::Failover, 2_000, 2_000, 60_000).unwrap(),
         296,
-        Some(genesis()),
+        Some(uid()),
     )
     .unwrap()
 }

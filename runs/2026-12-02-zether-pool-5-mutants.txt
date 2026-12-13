@@ -1,0 +1,4 @@
+# 5 mutants at commit 94b50eb66 (name | outcome | test)
+plonk-drop-masking | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test plonk masking_check
+plonk-usize-header | killed | CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped ./wasm-smoke.sh
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

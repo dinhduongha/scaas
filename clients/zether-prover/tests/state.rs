@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T14b (ARCH-POS-13; spec no-decryption-oracle §4.7, §5): Zether on raw storage words. The forge rows
+//! ua-rs-sign T14b (ARCH-POS-0013; spec no-decryption-oracle §4.7, §5): Zether on raw storage words. The forge rows
 //! (`smartcontracts/vectors/zether/state.json`, `ua-mtx-merge` `test/zether/ZetherStateVectors.t.sol`, real proofs) give the
 //! words a reading layer reads and the contract's own views; `state::prepare` rebuilds every `acc`, `pending`, record and leg
 //! from the words byte for byte, `state::run` decrypts them, opens the receiver's and the auditor's legs (openings that
@@ -83,7 +83,7 @@ fn entry_req(rows: &Value, k: &K, e: &Value) -> Value {
     v
 }
 
-/// The words of an entry's auditor key (CTR-ZTH-95): the token's `modes`, the entry's `entryAuditorEpoch` word, and the key
+/// The words of an entry's auditor key (CTR-ZTH-0095): the token's `modes`, the entry's `entryAuditorEpoch` word, and the key
 /// words of that epoch (here the current key: every entry of the main token is of epoch 0, its only epoch).
 fn aud_words(rows: &Value, e: &Value) -> Value {
     json!({"modes": rows["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": rows["auditorKeyWords"]})
@@ -817,7 +817,7 @@ fn the_sender_recovers_its_own_entries_from_words() {
     }
 }
 
-/// Set-auditor A3 (CTR-ZTH-95, spec §9, T11): the `epochs` rows, a token whose auditor was replaced once (epoch 0 the
+/// Set-auditor A3 (CTR-ZTH-0095, spec §9, T11): the `epochs` rows, a token whose auditor was replaced once (epoch 0 the
 /// auditor `m/12381/60/0/8`, epoch 1 `m/12381/60/1/8`). Each entry's auditor is its epoch's key: that key opens its legs; the
 /// other epoch's key is refused by `prepare`, before any key use; the entry's key words at the other epoch's slot are refused
 /// too; an entry epoch past the token's is refused.

@@ -7,8 +7,10 @@ import '../../frb_generated.dart';
 import 'account/smart.dart';
 import 'error.dart';
 import 'events.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+
 import 'wallet.dart';
 part 'op.freezed.dart';
 
@@ -43,20 +45,34 @@ abstract class Op implements RustOpaqueInterface {
     required BlsMultiPart part_,
   });
 
+  /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
+  /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
+  /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
+  /// it).
+  Future<void> dropUnsent({required String op});
+
+  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
+  /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
+  /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
+  /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
+  /// operation, or one not `imported`.
+  Future<void> followImported({required String op});
+
   /// The signer's side (spec §27.5 (c)): signs `prepared` once under its check, writes its row ahead (state `handed_off`,
   /// path `handoff`, its id `prepared.id()` for `Op::state`), sends nothing, and returns the blob for its payee. `PreparedUnknown`, `PreparedStale`; `Argument` for an
+  /// operation the payee's import refuses by its kind (a confidential one: core-l0 cx D-10), an
   /// operation with a fee (a hand-off is fee 0, (b)), a relay fee's paid call, an order's other contract or a
   /// `bls12381-multi` group (its aggregate is `submit_bls_multi`'s). The row ends on chain facts only.
   Future<SignedOpBlob> handOff({required ArcPrepared prepared});
 
   /// The payee's side (spec §27.5 (c)): the blob's checks in order, each its refusal, then an ordinary [`Prepared`] whose
-  /// signature is made, for `quote` and `submit` on `SubmitPath::SelfRelay` by `expect.payer`: the profile's `chain_uid` and
-  /// family (`ProfileMismatch`); the contract a listed token of the profile (`ProfileMismatch`); a confidential kind or a
+  /// signature is made, for `quote` and `submit` on `SubmitPath::SelfRelay` by `expect.payer`: the chain profile's `chain_uid` and
+  /// family (`ChainProfileMismatch`); the contract a listed token of the chain profile (`ChainProfileMismatch`); a confidential kind or a
   /// struct the token rows do not hold (`ImportKindRefused`); a pay or transfer to none of `expect.payee` (`ImportNotPayee`);
   /// a `relayer` bound to another address than the payer's (`ImportRelayerBound`); a fee (`ImportFeeRefused`); fewer than
   /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent (`ImportConsumed`); then `scaas-ua` rebuilds
   /// the typed data and the calldata from the named fields, and the calldata simulated from the payer must not revert
-  /// (`ImportedOpRefused`); a signer kind the profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
+  /// (`ImportedOpRefused`); a signer kind the chain profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
   /// `Argument` for a payer that is not an EVM native key.
   Future<ArcPrepared> importSigned({
     required SignedOpBlob blob,
@@ -72,7 +88,10 @@ abstract class Op implements RustOpaqueInterface {
   /// The quote of `prepared` on `path` (spec §13.3). `PreparedUnknown`, `PreparedStale` (expired or its lane nonce moved),
   /// `SubmitPathNone`, `PayerDelegated`, `GasUnquoted` (a self-relay with no gas figure for the operation's key; a gateway
   /// quote reports `gas: None` instead), `GasCountUnknown` (a row of the operation's key grows with a count the SDK cannot
-  /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`.
+  /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`. A decrypting operation's quote
+  /// (a confidential debit, core-l0 G-1, ARCH-POS-0013) makes no request: its inputs were read by `prepare` before the
+  /// decryption, its gateways are the chain profile's, its payer's nonce this session's floor; `submit` checks its
+  /// freshness, the gateways and the payer (`PayerDelegated`, the nonce) after the holder confirms.
   Future<SubmitQuote> quote({
     required ArcPrepared prepared,
     required SubmitPath path,
@@ -85,7 +104,7 @@ abstract class Op implements RustOpaqueInterface {
   /// row: no margin, owner 2026-11-20): the cost by n before the members' parts exist. The row is gas
   /// used; the PoP check's gas pre-check asks the verifier's whole `POP_GAS` up front, so a small group's transaction needs
   /// more gas than it uses: [`Op::register_bls_multi`] raises the limit to the simulation's. `GasUnquoted` without a row, `Argument` for invalid key data or
-  /// a profile without a registry; then as [`Op::quote`]'s self-relay.
+  /// a chain profile without a registry; then as [`Op::quote`]'s self-relay.
   Future<SubmitQuote> quoteRegisterBlsMulti({
     required String chain,
     required String keyData,
@@ -96,20 +115,29 @@ abstract class Op implements RustOpaqueInterface {
   /// when the tables lack its base or its verify row (owner 2026-11-19); the quote names it `App` for both. For
   /// `mtxExecute` (owner 2026-11-19, ruling 5) the figure is instead its inner call's, added to the wallet's rows (never a
   /// total; without the rows the operation is unquoted, and `quote` without a figure leaves it unquoted: a self-relay is
-  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `FeeAboveCap`.
+  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `GasAboveTxCap`.
   Future<SubmitQuote> quoteWithGas({
     required ArcPrepared prepared,
     required SubmitPath path,
     required BigInt gas,
   });
 
+  /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
+  /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
+  /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
+  /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
+  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
+  /// (`VerdictRefused`, `PreparedStale`, ...). `None` for an operation never refused so (an import's reason is dropped at
+  /// the import). `Argument`: no such operation.
+  Future<String?> refusal({required String op});
+
   /// `registerBlsMulti` of the group `key_data` (`0x` hex) on `chain` by the self-relay `quote`
   /// ([`Op::quote_register_bls_multi`]): the PoP aggregated from every member's part (`RegistrationPopInvalid` for a bad or
   /// missing one; [`Op::bls_multi_pop_part_ok`] names it), the calldata simulated from the payer (a revert sends nothing),
   /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
-  /// `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
+  /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
   /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
-  /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
+  /// the identical record or reverts (CTR-UA-0007). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
   Future<String> registerBlsMulti({
     required String chain,
     required String keyData,
@@ -123,23 +151,47 @@ abstract class Op implements RustOpaqueInterface {
   /// gateway's operation self-relayed: its gas recomputed from the row's stored signed calldata as `submit` does (owner
   /// 2026-11-19, Q5, G3's rule): never below `quote`'s, above `Limits::max_gas` `SignedGasAboveCap`, above the chain's
   /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
-  /// signer's kind and unsigned length (written before Q5): `Argument`.
+  /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
+  /// [`Op::follow_imported`]): `Argument`.
+  /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
+  /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
+  /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
+  /// An `OFFCHAIN` PQZ debit (module doc): its verdict attached first, asked again when none is attached or the attached one
+  /// expired or is of a past epoch, its self-relay transaction signed then at a fresh payer nonce (`VerdictRefused`:
+  /// still none, nothing sent; `PreparedStale`: the quote's fee cap below the chain's base fee); a path change keeps the
+  /// new path's quote beside the verdict request; a row still waiting for its verdict keeps its path (`Argument`, codex
+  /// G-2: its signed calldata goes to no endpoint before the verdict).
   Future<void> resend({required String op, required SubmitQuote quote});
+
+  /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
+  /// `contract` the payer's transaction calls with the import's calldata, as the client showed it (`ConfirmationMissing`
+  /// for another). Rust-only until plan W7's bindings.
+  Future<void> resendImported({
+    required String op,
+    required SubmitQuote quote,
+    required ConfirmImportedResign confirm,
+  });
 
   /// Sends every row still `signed` (a send cut by a restart), its first send, the same bytes; a row `sent` is not sent
   /// again (spec §13.4). Returns how many were sent.
   Future<int> resume();
 
   /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-  /// is final: it is not read again. `Argument`: no such operation.
+  /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
+  /// `InFlight { Imported }`. `Argument`: no such operation.
   Future<OpState> state({required String op});
 
   /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;
-  /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An `Err`
-  /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
-  /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ProfileMismatch`, a store failure; a self-relay's
+  /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An
+  /// `OFFCHAIN` PQZ debit's verdict is asked after the write: refused, unreachable, or its payer transaction refused at the
+  /// attach, the row's id is answered all the same, its state `InFlight { VerdictPending }` and `Op::refusal` the code,
+  /// nothing sent (module doc; core-l0 G-1). An `Err` means nothing was written or sent (a signature made before a failed
+  /// write never leaves the SDK): `PreparedUnknown`,
+  /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
   /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
-  /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`.
+  /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`. An earlier operation
+  /// of the same message on the lane answers with its id and nothing is signed or sent, an `imported` one too (review B-10:
+  /// its state stays `InFlight { Imported }` until [`Op::follow_imported`]).
   Future<String> submit({
     required ArcPrepared prepared,
     required SubmitQuote quote,
@@ -179,6 +231,24 @@ class BlsMultiPart {
           signature == other.signature;
 }
 
+/// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+/// calldata of the import (its origin "imported"), shown to the user.
+class ConfirmImportedResign {
+  final String contract;
+
+  const ConfirmImportedResign({required this.contract});
+
+  @override
+  int get hashCode => contract.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConfirmImportedResign &&
+          runtimeType == other.runtimeType &&
+          contract == other.contract;
+}
+
 @freezed
 sealed class GasFrom with _$GasFrom {
   const GasFrom._();
@@ -186,10 +256,10 @@ sealed class GasFrom with _$GasFrom {
   /// a row of the chain profile, measured on that chain
   const factory GasFrom.chain() = GasFrom_Chain;
 
-  /// a row of the named module table, the profile having opted in
+  /// a row of the named module table, the chain profile having opted in
   const factory GasFrom.module(String field0) = GasFrom_Module;
 
-  /// a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+  /// a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
   const factory GasFrom.reference() = GasFrom_Reference;
 
   /// the figure the app passed on the call
@@ -275,9 +345,9 @@ sealed class KeyRef with _$KeyRef {
   const factory KeyRef.key({required String seed, required String id}) =
       KeyRef_Key;
 
-  /// the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-  /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-  /// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+  /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+  /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+  /// CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
   const factory KeyRef.msig({
     required String ua,
     required List<MsigSlot> slots,
@@ -382,11 +452,11 @@ enum Source {
 sealed class SubmitPath with _$SubmitPath {
   const SubmitPath._();
 
-  /// a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+  /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
   /// given, else `SubmitPathNone`
   const factory SubmitPath.auto({KeyRef? payer}) = SubmitPath_Auto;
 
-  /// the profile's gateways, the same body to each
+  /// the chain profile's gateways, the same body to each
   const factory SubmitPath.gateway() = SubmitPath_Gateway;
 
   /// an EIP-1559 transaction from the holder's own native EVM key, which pays the gas
@@ -405,9 +475,10 @@ class SubmitQuote {
   /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
   final BigInt gasLimit;
 
-  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-  /// held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-  /// known (a native send's estimate, an app's figure); 0 on the gateway path
+  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
+  /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+  /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+  /// as the base; 0 on the gateway path
   final BigInt regularGas;
 
   /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -424,7 +495,7 @@ class SubmitQuote {
   /// the operation's own fee to its relayer, as signed
   final String feeToRelayer;
 
-  /// the gateways the body goes to, by index in the profile's list
+  /// the gateways the body goes to, by index in the chain profile's list
   final Uint32List gateways;
 
   /// the payer's transaction nonce

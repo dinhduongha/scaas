@@ -1,10 +1,10 @@
-// Post-quantum UA kinds (accounts.md CTR-UA-23, signers-clientkeys.md "PQ seeds"): mldsa44 / mldsa65 / mldsa87 (FIPS 204; mldsa87
-// CTR-UA-39),
-// fndsa512 / fndsa1024 (Falcon-512 / -1024, round 3, padded signatures: EIP-8052's 666 bytes / 1,280 bytes; fndsa1024 CTR-UA-40),
+// Post-quantum UA kinds (accounts.md CTR-UA-0023, signers-clientkeys.md "PQ seeds"): mldsa44 / mldsa65 / mldsa87 (FIPS 204; mldsa87
+// CTR-UA-0039),
+// fndsa512 / fndsa1024 (Falcon-512 / -1024, round 3, padded signatures: EIP-8052's 666 bytes / 1,280 bytes; fndsa1024 CTR-UA-0040),
 // slhdsa128s (FIPS 205 SLH-DSA-SHA2-128s).
 // Keys come from the BIP-39 seed by HKDF; ML-DSA and SLH-DSA sign pq_msg = keccak256(TAG(kind) ‖ ua_msg) with the empty
 // context, Falcon signs ua_msg (the 32-byte message of EIP-8052). There is no "sign this digest" entry: signUA takes the
-// purpose tag and the operation digest and builds ua_msg itself (CTR-UA-10 layer 1).
+// purpose tag and the operation digest and builds ua_msg itself (CTR-UA-0010 layer 1).
 import { ml_dsa44, ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { slh_dsa_sha2_128s } from "@noble/post-quantum/slh-dsa.js";
 import { falcon512padded, falcon1024padded } from "@noble/post-quantum/falcon.js";
@@ -49,11 +49,11 @@ export const uaId = (name, publicKey) => keccak_256(concatBytes(kindTag(name), p
 /** purposeTag = keccak256("scaas.ua.purpose.<p>.v1"). */
 export const purposeTag = (p) => keccak_256(utf8ToBytes(`scaas.ua.purpose.${p}.v1`));
 
-/** ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest) (CTR-UA-12). */
+/** ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest) (CTR-UA-0012). */
 export const uaMessage = (name, purpose, digest) =>
   keccak_256(concatBytes(MSG_TAG, kindTag(name), b32(purpose, "purposeTag"), b32(digest, "digest")));
 
-/** pq_msg = keccak256(TAG(kind) ‖ ua_msg) (CTR-UA-23). */
+/** pq_msg = keccak256(TAG(kind) ‖ ua_msg) (CTR-UA-0023). */
 export const pqMessage = (name, uaMsg) => keccak_256(concatBytes(kindTag(name), b32(uaMsg, "ua_msg")));
 
 /** ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 index). */
@@ -64,7 +64,7 @@ export function pqSeed(seed, name, account, index) {
   return hkdf(sha256, seed, utf8ToBytes("scaas.ua.pq.v1"), info, s.seedLen);
 }
 
-/** CTR-PQZ-13 with group 3g's C8: a single-key holder's PQZ key seed `seed32_v = HKDF-SHA256(ikm = BIP-39 seed, salt =
+/** CTR-PQZ-0013 with group 3g's C8: a single-key holder's PQZ key seed `seed32_v = HKDF-SHA256(ikm = BIP-39 seed, salt =
  *  "scaas.ua.pq.v1", info = utf8("scaas.ua.pqz-mlwe.v1") ‖ u32 account ‖ u32 index [‖ be64 version])`, 32 bytes; version 0 keeps
  *  the `info` without the suffix (today's keys stay), every version v ≥ 1 appends `be64(v)` (the map stays injective). An `msig`
  *  operator draws each version's `seed32` fresh instead, never from this. */
@@ -83,15 +83,15 @@ export function pqzKeySeed(seed, account, index, version = 0) {
   return hkdf(sha256, seed, utf8ToBytes("scaas.ua.pq.v1"), info, 32);
 }
 
-/** The vault v2 label of a registry-class PQZ leaf (CLI-SGN-55): `pqz:registry:<account>:<index>:<version>`, decimal; stored
- *  under `vault:` + the label (CLI-SGN-50's leaf key with class `registry`). */
+/** The vault v2 label of a registry-class PQZ leaf (CLI-SGN-0055): `pqz:registry:<account>:<index>:<version>`, decimal; stored
+ *  under `vault:` + the label (CLI-SGN-0050's leaf key with class `registry`). */
 export const pqzLeafLabel = ({ account, index, version = 0 }) => `pqz:registry:${account}:${index}:${BigInt(version)}`;
 
 const hardened = (v, what) => {
   if (!Number.isInteger(v) || v < 0 || v >= 2 ** 31) throw new Error(`${what} must be an integer in [0, 2^31)`);
 };
 
-/** Key worker (CTR-PQZ-13 seed custody, CLI-SGN-55): derives the registry-class leaf `seed32 = pqzKeySeed(seed, account, index,
+/** Key worker (CTR-PQZ-0013 seed custody, CLI-SGN-0055): derives the registry-class leaf `seed32 = pqzKeySeed(seed, account, index,
  *  version)` once and seals it as vault v2 (the `sealConfKey` pattern: `pin`, optional `prf`, `id` the seed vault's so the AAD
  *  binds the leaf to its seed). Returns the vault; the seed never leaves this call. */
 export async function sealPqKey({ seed, account, index, version = 0, pin, prf, id }) {
@@ -105,9 +105,9 @@ export async function sealPqKey({ seed, account, index, version = 0, pin, prf, i
   }
 }
 
-/** Zether worker / pqz-cli side (CLI-SGN-55): the 32-byte leaf of `vault`, which must be the leaf of `account` / `index` /
+/** Zether worker / pqz-cli side (CLI-SGN-0055): the 32-byte leaf of `vault`, which must be the leaf of `account` / `index` /
  *  `version`; never the seed. Every refusal is one class, `VaultOpen` (another leaf's label, the vault's version, parameters
- *  or id, a wrong passphrase or PRF output, an altered or truncated box, a payload of other than 32 bytes; ARCH-POS-13). The
+ *  or id, a wrong passphrase or PRF output, an altered or truncated box, a payload of other than 32 bytes; ARCH-POS-0013). The
  *  caller wipes the result. */
 export async function openPqKey(vault, { account, index, version = 0, pin, prfOutput }) {
   let leaf;

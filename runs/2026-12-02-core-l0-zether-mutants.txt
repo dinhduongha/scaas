@@ -1,0 +1,9 @@
+# zether mutants at commit 3b7c5f2c0 (name | outcome | test)
+M10: open_memo pub outside hazmat | killed | ../../scripts/capped cargo test --doc api::HAZMAT
+M24: sign_with_k pub outside hazmat | killed | ../../scripts/capped cargo test --doc api::HAZMAT
+M11: the nonce input without G, K, B, M (the 205-byte prefix before them) | killed | ../../scripts/capped cargo test --lib cp_nonce_covers_statement_points
+D-8: c = 0 accepted | killed | ../../scripts/capped cargo test --lib cp_zero_challenge_refused
+M22: the endpoint 2^bound_bits refused | killed | ../../scripts/capped cargo test --lib dlog_endpoint
+M23 (api): the payload's M used before its bound | killed | ../../scripts/capped cargo test --lib payload_m_bounded_before_use
+M23 (statement): M cast to usize before its bound | killed | ../../scripts/capped ./wasm-smoke.sh
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

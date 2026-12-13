@@ -11,6 +11,7 @@
     clippy::indexing_slicing
 )]
 mod common;
+use common::confirmed;
 
 use async_trait::async_trait;
 use common::chain::*;
@@ -52,8 +53,11 @@ impl Net for Counted {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
-        self.inner.prepare(chain, contract, item, args, payer).await
+        self.inner
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.inner.submit(call).await
@@ -87,8 +91,9 @@ async fn chain_recovery_from_state() {
         chain_uid: l.uid.clone(),
         contract: l.home.clone(),
     };
-    let b = pa
-        .create(CreateSession {
+    let b = confirmed(
+        &pa,
+        pa.create(CreateSession {
             me: alice.clone(),
             chain: CHAIN.into(),
             home: l.home.clone(),
@@ -103,16 +108,18 @@ async fn chain_recovery_from_state() {
             },
             payer: l.payer.clone(),
         })
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     land(&l, b.call.clone()).await;
     let s = SessionRef {
         chain: CHAIN.into(),
         home: l.home.clone(),
         session_id: b.session_id.clone(),
     };
-    let d_alice = pa.start_device(Some("alice-anchor".into())).unwrap();
-    pa.accept(&s, true).unwrap();
+    let d_alice = pa.start_device(Some("alice-anchor".into())).await.unwrap();
+    pa.accept(&s, true).await.unwrap();
     pa.open_session(&s, &alice).await.unwrap();
     let o = SendOpts {
         payer: l.payer.clone(),
@@ -142,7 +149,7 @@ async fn chain_recovery_from_state() {
     println!("[t9] session {} created, one message stored", s.session_id);
     // bob's fresh store: found from the factory's index and sessionsOf, pending, nothing opened, no store read
     let pb = device();
-    pb.start_device(Some("bob-anchor".into())).unwrap();
+    pb.start_device(Some("bob-anchor".into())).await.unwrap();
     net.reads.lock().unwrap().clear();
     let found = pb.sessions(&bob).await.unwrap();
     let ids: Vec<_> = found.iter().map(|f| &f.s).collect();
@@ -175,14 +182,17 @@ async fn chain_recovery_from_state() {
         ("t9".to_string(), alice.ua.as_str(), 1)
     );
     assert!(!net.reads.lock().unwrap().contains(&"IPqChat.storedRange"));
-    pb.accept(&s, false).unwrap();
+    pb.accept(&s, false).await.unwrap();
     let opened = pb.open_session(&s, &bob).await.unwrap();
     assert_eq!(opened.shown, 1);
     assert_eq!(pb.timeline(&s.session_id).len(), 1);
     println!("[t9] bob recovered the session from state and read its message after accepting");
     // alice's fresh device: asked again, a new device id
     let pa2 = device();
-    let d2 = pa2.start_device(Some("alice-anchor-2".into())).unwrap();
+    let d2 = pa2
+        .start_device(Some("alice-anchor-2".into()))
+        .await
+        .unwrap();
     assert_ne!(d2, d_alice);
     let f = pa2.sessions(&alice).await.unwrap();
     assert_eq!((f.len(), f[0].consent), (1, Consent::Pending));

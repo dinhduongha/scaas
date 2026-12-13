@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The EVM reader (spec §5.2): `EvmPool`, alloy providers per endpoint on the crate's bounded transport ([`BoundedRpc`],
-//! CLI-RPC-07: never `connect_reqwest`, which reads an answer whole), identity per endpoint (CLI-RPC-03), failover reads
-//! (CLI-RPC-04) and the first-endpoint reads that never fail over (F4). Lifted from the node's `chain.rs` with its rules; the node's
+//! CLI-RPC-0007: never `connect_reqwest`, which reads an answer whole), identity per endpoint (CLI-RPC-0003), failover reads
+//! (CLI-RPC-0004) and the first-endpoint reads that never fail over (F4). Lifted from the node's `chain.rs` with its rules; the node's
 //! lane keys, sends and typed contract reads stay in the node.
 
 use crate::endpoint::{NodeList, Purpose};
@@ -69,7 +69,7 @@ pub fn classify(e: &TransportError) -> SimError {
 pub fn classify_with(e: &TransportError, decode: fn(&[u8]) -> String) -> SimError {
     match e.as_error_resp() {
         Some(resp) => match resp.as_revert_data() {
-            // T13 S4 (CLI-RPC-11): the endpoint's text, capped and cleaned, a decoded reason too
+            // T13 S4 (CLI-RPC-0011): the endpoint's text, capped and cleaned, a decoded reason too
             Some(data) => SimError::Revert(endpoint_text(&decode(&data))),
             None if resp.message.contains("revert") => {
                 SimError::Revert(endpoint_text(&resp.message))
@@ -83,7 +83,7 @@ pub fn classify_with(e: &TransportError, decode: fn(&[u8]) -> String) -> SimErro
     }
 }
 
-/// The revert's data as bytes, when the error answer carries it (CLI-RPC-12 Q5: the verifier keeps it as bytes).
+/// The revert's data as bytes, when the error answer carries it (CLI-RPC-0012 Q5: the verifier keeps it as bytes).
 pub fn revert_data(e: &TransportError) -> Option<Bytes> {
     e.as_error_resp().and_then(|r| r.as_revert_data())
 }
@@ -151,8 +151,11 @@ pub struct EvmPool {
     simulators: Vec<DynProvider>,
     pinned_uid: Option<B256>,
     uid: Arc<OnceLock<B256>>,
+    /// per endpoint, the block 0 hash whose word was not the chain's and that word (NET-ALL-0022): the wrong-chain refusal
+    /// names them
+    misfit: Arc<std::sync::Mutex<std::collections::HashMap<usize, (B256, B256)>>>,
     decode: fn(&[u8]) -> String,
-    /// the profile's `pinnedReads` (default true): false refuses every pinned read ([`EvmPool::read_at_block`])
+    /// the chain profile's `pinnedReads` (default true): false refuses every pinned read ([`EvmPool::read_at_block`])
     pinned_reads: bool,
 }
 
@@ -164,8 +167,8 @@ fn is_local(url: &url::Url) -> bool {
 }
 
 impl EvmPool {
-    /// The pool of `list` for chain `chain_id`; `chain_uid` (block 0's hash) is required by `strict_majority` and by a read that
-    /// feeds a decryption (`Argument` otherwise).
+    /// The pool of `list` for chain `chain_id`; `chain_uid` (the chain's word, derived from block 0's hash and `chain_id`,
+    /// NET-ALL-0022) is required by `strict_majority` and by a read that feeds a decryption (`Argument` otherwise).
     pub fn connect(
         list: NodeList,
         chain_id: u64,
@@ -197,12 +200,13 @@ impl EvmPool {
             simulators,
             pinned_uid: chain_uid,
             uid: Default::default(),
+            misfit: Default::default(),
             decode: default_decode,
             pinned_reads: true,
         })
     }
 
-    /// With the profile's `pinnedReads` (chains-arweave, owner 2026-11-22): on a chain whose RPC answers a read pinned by a
+    /// With the chain profile's `pinnedReads` (chains-arweave, owner 2026-11-22): on a chain whose RPC answers a read pinned by a
     /// made-up block hash, `false` refuses every pinned read by name (`PinnedReadsUntrusted`), a read feeding a decryption
     /// included, before any request; plain reads still work.
     pub fn with_pinned_reads(mut self, on: bool) -> Self {
@@ -299,7 +303,7 @@ impl EvmPool {
         self.pool.failover_answers()
     }
 
-    /// The node's failover read (feature `node-internal`): one endpoint answers `f` whole (CLI-RPC-04).
+    /// The node's failover read (feature `node-internal`): one endpoint answers `f` whole (CLI-RPC-0004).
     #[cfg(feature = "node-internal")]
     pub async fn raw_read<T, F, Fut>(&self, f: F) -> Result<T, SimError>
     where
@@ -368,10 +372,24 @@ impl EvmPool {
         }
     }
 
-    fn failure_text(&self, l: &EndpointFailure) -> String {
+    /// An endpoint failure of this pool as the operator reads it: for an endpoint of another chain, what its block 0
+    /// derives, and that the pin is the raw block 0 hash when it is (NET-ALL-0022). Public words only, no URL.
+    pub fn failure_text(&self, l: &EndpointFailure) -> String {
         match l.kind {
             FailureKind::WrongChain => {
-                format!("endpoint {} is not chain {}", l.endpoint, self.number)
+                let (i, id) = (l.endpoint, self.number);
+                match self.misfit.lock().ok().and_then(|m| m.get(&i).copied()) {
+                    // short: the text is capped (TEXT_MAX)
+                    Some((g, p)) if g == p => format!(
+                        "endpoint {i} is not chain {id}: the pin is the raw block 0 hash; chain_uid is the derived word {:#x} (NET-ALL-22)",
+                        self.derive(g)
+                    ),
+                    Some((g, _)) => format!(
+                        "endpoint {i} is not chain {id}: its block 0 {g:#x} derives {:#x}, not chain_uid",
+                        self.derive(g)
+                    ),
+                    None => format!("endpoint {i} is not chain {id}"),
+                }
             }
             FailureKind::BehindHead => format!("endpoint {} {}", l.endpoint, l.text()),
             FailureKind::ChainIdentityUnreadable => {
@@ -459,8 +477,9 @@ impl EvmPool {
         })
     }
 
-    /// This chain's `chain_uid`: block 0's hash, which must equal the pinned one when set (a pruned RPC without block 0 trusts
-    /// the pin). Kept once read; an error is not kept.
+    /// This chain's `chain_uid` (NET-ALL-0022): `scaas_ua::chain_uid` of block 0's hash and the pool's configured chain id, which
+    /// must equal the pinned one when set (a pruned RPC without block 0 trusts the pin only by its checkpoint). Kept once read;
+    /// an error is not kept.
     pub async fn uid(&self) -> Result<B256, RpcError> {
         if let Some(u) = self.uid.get() {
             return Ok(*u);
@@ -483,13 +502,21 @@ impl EvmPool {
             })?;
         let (genesis, at) = (genesis.0.map(|b| b.header.hash), genesis.1);
         let u = match (self.pinned_uid, genesis) {
-            (Some(p), Some(g)) if p != g => {
+            // not reached while every endpoint is identity-checked before its first read (T13 point 6: `same_chain` drops
+            // an endpoint whose block 0 does not derive the pin); kept as a guard
+            (Some(p), Some(g)) if p != self.derive(g) => {
+                let (id, w) = (self.number, self.derive(g));
+                let raw = if p == g {
+                    "; the pin is the raw block 0 hash; chain_uid is the derived word (NET-ALL-22)"
+                } else {
+                    ""
+                };
                 return Err(RpcError::argument(&format!(
-                    "chain {}: RPC block 0 {g:#x} is not chain_uid {p:#x}",
-                    self.number
-                )))
+                    "chain {id}: RPC block 0 {g:#x} with chain id {id} derives {w:#x}, not chain_uid {p:#x}{raw}"
+                )));
             }
-            (None, Some(g)) | (Some(g), Some(_)) => g,
+            (Some(p), Some(_)) => p,
+            (None, Some(g)) => self.derive(g),
             // T13 S16: no block 0: the pin only when the answering endpoint matched its checkpoint (identity)
             (Some(p), None) if self.list.endpoints()[at].checkpoint().is_some() => p,
             (Some(_), None) => {
@@ -513,6 +540,11 @@ impl EvmPool {
             }
         };
         Ok(*self.uid.get_or_init(|| u))
+    }
+
+    /// NET-ALL-0022: the chain's word of block 0 hash `g` under this pool's configured chain id.
+    fn derive(&self, g: B256) -> B256 {
+        B256::from(scaas_ua::chain_uid(&g.0, self.number))
     }
 
     /// `who`'s runtime code, through the failover read.
@@ -608,7 +640,7 @@ impl EvmPool {
 
     // ------------------------------------------------------------ the SDK's head reads (failover; strict majority: plan T6)
 
-    /// A receipt, failed over: a value, never terminal (`tx_state` decides, CLI-RPC-09).
+    /// A receipt, failed over: a value, never terminal (`tx_state` decides, CLI-RPC-0009).
     pub async fn receipt(
         &self,
         id: B256,
@@ -765,8 +797,9 @@ fn transport(i: usize, e: &TransportError) -> EndpointFailure {
 impl Probe for EvmPool {
     type Hash = B256;
 
-    /// Endpoint `i`'s `eth_chainId` is the chain's and its block 0 hash is the chain's (the pinned `chain_uid`, else the one
-    /// [`EvmPool::uid`] read, else the first endpoint's block 0).
+    /// Endpoint `i`'s `eth_chainId` is the chain's and its block 0 hash is the chain's: the word it derives under the configured
+    /// chain id (which `eth_chainId` equals, checked first) is the pinned `chain_uid`, else the one [`EvmPool::uid`] kept
+    /// (NET-ALL-0022); with neither, its block 0 is the first endpoint's block 0 (raw against raw).
     async fn same_chain(
         &self,
         i: usize,
@@ -781,21 +814,42 @@ impl Probe for EvmPool {
             )
         };
         let id = p.get_chain_id().await.map_err(|_| unread("chain id"))?;
+        let misfit = |m: Option<(B256, B256)>| {
+            if let Ok(mut t) = self.misfit.lock() {
+                match m {
+                    Some(m) => t.insert(i, m),
+                    None => t.remove(&i),
+                };
+            }
+        };
         if id != self.number {
+            misfit(None);
             return Ok(false);
         }
-        let want = match self.pinned_uid.or(self.uid.get().copied()) {
-            Some(u) => u,
-            None => Self::block_hash_on(&self.at(0, deadline), 0)
-                .await
-                .ok_or_else(|| unread("the first endpoint's block 0"))?,
+        // (the word, true) or (the first endpoint's block 0, false)
+        let (want, word) = match self.pinned_uid.or(self.uid.get().copied()) {
+            Some(u) => (u, true),
+            None => (
+                Self::block_hash_on(&self.at(0, deadline), 0)
+                    .await
+                    .ok_or_else(|| unread("the first endpoint's block 0"))?,
+                false,
+            ),
         };
         match p.get_block_by_number(BlockNumberOrTag::Number(0)).await {
             Err(_) => Err(unread("block 0")),
+            Ok(Some(b)) if word => {
+                let ok = self.derive(b.header.hash) == want;
+                misfit((!ok).then_some((b.header.hash, want)));
+                Ok(ok)
+            }
             Ok(Some(b)) => Ok(b.header.hash == want),
             // T13 S16: no block 0: this chain only by the checkpoint its entry names, never by the pin alone
             Ok(None) => match self.list.endpoints()[i].checkpoint() {
-                Some(c) => Ok(self.header(i, c.number, deadline).await? == B256::from(c.hash)),
+                Some(c) => {
+                    misfit(None); // no block 0: a refusal here is the checkpoint's, never a derivation's
+                    Ok(self.header(i, c.number, deadline).await? == B256::from(c.hash))
+                }
                 None => Err(EndpointFailure::new(
                     i,
                     FailureKind::ChainIdentityUnreadable,
@@ -862,7 +916,7 @@ impl Probe for EvmPool {
     }
 }
 
-// ---------------------------------------------------------------- plan T6: pinned reads and strict majority (CLI-RPC-05)
+// ---------------------------------------------------------------- plan T6: pinned reads and strict majority (CLI-RPC-0005)
 
 /// The most blocks one [`EvmPool::logs_range`] covers (F23): a caller pages a longer history itself.
 pub const LOG_RANGE_MAX: u64 = 10_000;
@@ -986,9 +1040,9 @@ impl EvmPool {
         })
     }
 
-    /// [`EvmPool::read_at_block`] under strict majority whatever the list's policy (CLI-RPC-05 as a read's own option: an app
-    /// core asks it for the reads it chooses, never forced on the list; CTR-CHAT-23 option d). The agreed read's own checks
-    /// hold: two endpoints or more and a pinned `chain_uid` (`Argument`), CLI-RPC-06 for a read that feeds a decryption.
+    /// [`EvmPool::read_at_block`] under strict majority whatever the list's policy (CLI-RPC-0005 as a read's own option: an app
+    /// core asks it for the reads it chooses, never forced on the list; CTR-CHAT-0023 option d). The agreed read's own checks
+    /// hold: two endpoints or more and a pinned `chain_uid` (`Argument`), CLI-RPC-0006 for a read that feeds a decryption.
     pub async fn read_at_block_agreed<T, F, Fut>(
         &self,
         choice: BlockChoice,
@@ -1006,7 +1060,26 @@ impl EvmPool {
         self.pool.agree(self, choice, purpose, f).await
     }
 
-    /// Whether this pool's pinned reads are trusted (the profile's `pinnedReads`).
+    /// [`EvmPool::read_at_block_agreed`] over the list's `named` endpoints only ([`crate::pool::Pool::agree_named`]: at least 3,
+    /// a strict majority of them; discovered and default nodes do not count).
+    pub async fn read_at_block_agreed_named<T, F, Fut>(
+        &self,
+        choice: BlockChoice,
+        purpose: Purpose,
+        f: F,
+    ) -> Result<Agreed<T, B256>, RpcError>
+    where
+        T: Clone + PartialEq,
+        F: Fn(ReadAt<B256>) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
+        if !self.pinned_reads {
+            return Err(RpcError::PinnedReadsUntrusted);
+        }
+        self.pool.agree_named(self, choice, purpose, f).await
+    }
+
+    /// Whether this pool's pinned reads are trusted (the chain profile's `pinnedReads`).
     pub fn pinned_reads(&self) -> bool {
         self.pinned_reads
     }
@@ -1021,7 +1094,7 @@ impl EvmPool {
         }
     }
 
-    /// The sticky read (owner 2026-11-23, "Sticky endpoint"; a chain whose pinned reads are not trusted, the profile's
+    /// The sticky read (owner 2026-11-23; a chain whose pinned reads are not trusted, the chain profile's
     /// `pinnedReads` false): every call of `f` goes to one endpoint at its latest block (on such a pool each request names
     /// `latest`), that endpoint's head (number and hash) read before and after; a moved head retries the whole read, at most
     /// [`STICKY_TRIES`] times, then `HeadMoving`. It never mixes nodes: each try is one endpoint, failing over as a plain read.
@@ -1440,7 +1513,7 @@ impl EvmPool {
     }
 }
 
-/// The logs an endpoint answered to `filter` over `[from, to]`, each held to what was asked (T26 B2-4, CLI-RPC-07): its block,
+/// The logs an endpoint answered to `filter` over `[from, to]`, each held to what was asked (T26 B2-4, CLI-RPC-0007): its block,
 /// where named, in the range, its address and topics the filter's; an answer with another log is malformed (`Err`), the
 /// endpoint's failure.
 fn asked(filter: &Filter, from: u64, to: u64, logs: Vec<Log>) -> Result<Vec<Log>, &'static str> {
@@ -1468,7 +1541,7 @@ fn agreed_fees(mut max: Vec<u128>, mut prio: Vec<u128>, need: usize) -> Fees {
 
 // ---------------------------------------------------------------- plan T7: the same signed bytes to several endpoints, state
 
-/// The "already known" answers of the clients, each meaning the endpoint holds this very transaction (CLI-RPC-08, F24):
+/// The "already known" answers of the clients, each meaning the endpoint holds this very transaction (CLI-RPC-0008, F24):
 /// - geth (and its forks): `already known` (`core/txpool`, `ErrAlreadyKnown`);
 /// - Nethermind 2.2.0: `already known` (`Nethermind.TxPool.dll`, `AcceptTxResult.AlreadyKnown`, read from the local
 ///   `nethermind/nethermind:2.2.0` image);
@@ -1488,7 +1561,7 @@ pub enum SendOutcome {
     Unreachable { failure: EndpointFailure },
 }
 
-/// The merge of a send (CLI-RPC-08): never a final verdict on the transaction ([`EvmPool::tx_state`] decides).
+/// The merge of a send (CLI-RPC-0008): never a final verdict on the transaction ([`EvmPool::tx_state`] decides).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BroadcastOutcome {
     Sent {
@@ -1530,7 +1603,7 @@ fn blob_network_form(raw: &[u8]) -> bool {
     matches!(skip.and_then(|k| body.get(k)), Some(0xc0..=0xff))
 }
 
-/// A transaction's state (CLI-RPC-09): terminal only from a decisive read.
+/// A transaction's state (CLI-RPC-0009): terminal only from a decisive read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TxState {
     /// a receipt at or below the final block, its block hash the endpoint's header hash at its number (terminal)
@@ -1617,7 +1690,7 @@ struct TxFacts {
     known: bool,
 }
 
-/// A relayed operation's state (CLI-RPC-09): terminal only on chain facts at the final block from a decisive read.
+/// A relayed operation's state (CLI-RPC-0009): terminal only on chain facts at the final block from a decisive read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpState {
     /// its executed event at or below the final block
@@ -1643,7 +1716,7 @@ pub struct OpQuery {
 }
 
 impl EvmPool {
-    /// CLI-RPC-08: the same `raw` bytes to the first endpoint or to all, concurrently; the id is `keccak256(raw)`, computed before
+    /// CLI-RPC-0008: the same `raw` bytes to the first endpoint or to all, concurrently; the id is `keccak256(raw)`, computed before
     /// any request (a blob transaction in its network form is refused by name, `Argument`). `Sent` when one endpoint accepted,
     /// else `Rejected`; neither is final.
     pub async fn broadcast(
@@ -1723,7 +1796,7 @@ impl EvmPool {
         })
     }
 
-    /// CLI-RPC-09: `id` sent by `from` with `nonce`, read at the final block `f` (`choice`'s). Terminal only from a decisive read:
+    /// CLI-RPC-0009: `id` sent by `from` with `nonce`, read at the final block `f` (`choice`'s). Terminal only from a decisive read:
     /// agreed under `strict_majority`, or answered by endpoint 0 when it is not `discovered` under `failover`.
     pub async fn tx_state(
         &self,
@@ -1802,7 +1875,7 @@ impl EvmPool {
         .await
     }
 
-    /// CLI-RPC-09 for a relayed operation: at the final block `f`, by one decisive read, its executed event in `[from_block, f]`,
+    /// CLI-RPC-0009 for a relayed operation: at the final block `f`, by one decisive read, its executed event in `[from_block, f]`,
     /// its nonce view, and `f`'s timestamp.
     pub async fn op_state(&self, q: &OpQuery, choice: BlockChoice) -> Result<OpState, RpcError> {
         let a = self.op_facts(q, choice).await?;

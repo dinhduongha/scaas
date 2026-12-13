@@ -13,6 +13,7 @@ import {PqChatTopics} from "../../src/pqchat/PqChatTopics.sol";
 import {PqChatTree} from "../../src/pqchat/PqChatTree.sol";
 import {PqChatTreeViews} from "../../src/pqchat/PqChatTreeViews.sol";
 import {PqChatTreeMembers} from "../../src/pqchat/PqChatTreeMembers.sol";
+import {PqChatLib} from "../../src/pqchat/PqChatLib.sol";
 import {PqChatTypes} from "../../src/pqchat/PqChatTypes.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {UARegistryBase} from "../ua/UARegistryBase.sol";
@@ -91,8 +92,8 @@ abstract contract PqChatBase is UARegistryBase {
     UARegistry internal p;
     OpenFactory internal f;
     PqChatHasher internal h;
-    PqChatTopics internal topics; // the body module (CTR-TOK-30), pinned in the class env
-    PqChatTree internal treeModule; // the TreeKEM body module (CTR-CHAT-26), pinned in the class env
+    PqChatTopics internal topics; // the body module (CTR-TOK-0030), pinned in the class env
+    PqChatTree internal treeModule; // the TreeKEM body module (CTR-CHAT-0026), pinned in the class env
     PqChatTreeViews internal viewsModule; // the read-only tree views module (owner 2026-11-24), pinned in `libs` too
     PqChatTreeMembers internal membersModule; // the tree exits module (owner 2026-11-24), pinned in `libs` too
     address internal impl;
@@ -102,17 +103,20 @@ abstract contract PqChatBase is UARegistryBase {
     /// The registered members, sorted by id.
     bytes32[] internal ids;
     mapping(bytes32 => bytes) internal keyOf_;
+    /// A member's kind when it is not `ML` (ARCH-POS-0033's ML-DSA-87 signers).
+    mapping(bytes32 => uint16) internal kindOf_;
 
     function setUp() public virtual override {
         super.setUp();
         UARegistry.KindConfig[] memory base = _cfgs(address(mock));
-        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](base.length + 3);
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](base.length + 4);
         for (uint256 i; i < base.length; ++i) {
             c[i] = base[i];
         }
         c[base.length] = UARegistry.KindConfig(UAKinds.MLDSA65, address(mock), 50_000, false, 0);
         c[base.length + 1] = UARegistry.KindConfig(UAKinds.FNDSA512, address(mock), 50_000, false, 0);
         c[base.length + 2] = UARegistry.KindConfig(UAKinds.MLDSA44, address(mock), 50_000, false, 0);
+        c[base.length + 3] = UARegistry.KindConfig(UAKinds.MLDSA87, address(mock), 50_000, false, 0);
         p = _deploy(REG_P, chainUidA, address(0), false, BUDGET, address(0), true, c);
         h = new PqChatHasher();
         f = EnvKit.factory(REGISTRAR, chainUidA, 0);
@@ -141,22 +145,19 @@ abstract contract PqChatBase is UARegistryBase {
         }
     }
 
-    /// The class env: the registry, the code-size limit `params[0]`, the body modules pinned in `libs` (3C-D2).
+    /// The class env: the registry, the code-size limit `params[0]`, in `libs` the linked library `PqChatLib`
+    /// (CTR-CHAT-0032) and then the body modules (3C-D2), as the deploy pins them.
     function _classEnv(address registry, uint256 limit) internal view returns (IFactoryToken.Env memory e) {
         e.registry = registry;
         e.params = new bytes32[](1);
         e.params[0] = bytes32(limit);
-        e.libs = new address[](4);
-        (e.libs[0], e.libs[1], e.libs[2], e.libs[3]) =
-        (address(topics), address(treeModule), address(viewsModule), address(membersModule));
-        e.libCodeHashes = new bytes32[](4);
-        (e.libCodeHashes[0], e.libCodeHashes[1], e.libCodeHashes[2], e.libCodeHashes[3]) =
-        (
-            address(topics).codehash,
-            address(treeModule).codehash,
-            address(viewsModule).codehash,
-            address(membersModule).codehash
-        );
+        e.libs = new address[](5);
+        (e.libs[0], e.libs[1], e.libs[2], e.libs[3], e.libs[4]) =
+        (address(PqChatLib), address(topics), address(treeModule), address(viewsModule), address(membersModule));
+        e.libCodeHashes = new bytes32[](5);
+        for (uint256 i; i < 5; ++i) {
+            e.libCodeHashes[i] = e.libs[i].codehash;
+        }
     }
 
     /// The release's `implArgs`: its body modules.
@@ -170,7 +171,7 @@ abstract contract PqChatBase is UARegistryBase {
         c = _instanceWith(salt, ownerUA, 2);
     }
 
-    /// `_instance` with the signature-storage setting `sigStore` (CTR-CHAT-23: 0 `none`, 2 `sstore2`, the default).
+    /// `_instance` with the signature-storage setting `sigStore` (CTR-CHAT-0023: 0 `none`, 2 `sstore2`, the default).
     function _instanceWith(bytes32 salt, bytes32 ownerUA, uint8 sigStore) internal returns (PqChat c) {
         bool derived = ownerUA >> 160 != 0;
         if (derived) vm.mockCall(address(f), abi.encodeCall(IOpenFactory.creating, ()), abi.encode(ownerUA));
@@ -225,7 +226,9 @@ abstract contract PqChatBase is UARegistryBase {
         view
         returns (IUARegistry.UASig memory s)
     {
-        s.signature = _sig(keyOf_[ua], UAKinds.uaMessage(ML, UAKinds.PURPOSE_KEM, p.kemRecordDigest(ua, version, k)));
+        s.signature = _sig(
+            keyOf_[ua], UAKinds.uaMessage(_kindOf(ua), UAKinds.PURPOSE_KEM, p.kemRecordDigest(ua, version, k))
+        );
     }
 
     /// `ua`'s KEM versions `1..n` set (stand-in keys), so it may sit in an epoch with keyIds `0..n`.
@@ -236,7 +239,12 @@ abstract contract PqChatBase is UARegistryBase {
     }
 
     function _sig(bytes32 ua, bytes32 digest) internal view returns (IUARegistry.UASig memory s) {
-        s.signature = _sig(keyOf_[ua], UAKinds.uaMessage(ML, UAKinds.PURPOSE_PQCHAT, digest));
+        s.signature = _sig(keyOf_[ua], UAKinds.uaMessage(_kindOf(ua), UAKinds.PURPOSE_PQCHAT, digest));
+    }
+
+    function _kindOf(bytes32 ua) internal view returns (uint16 kind) {
+        kind = kindOf_[ua];
+        if (kind == 0) kind = ML;
     }
 
     // ----- session records -----

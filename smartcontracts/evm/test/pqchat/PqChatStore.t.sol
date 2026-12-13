@@ -14,8 +14,8 @@ contract ReadsSender {
     }
 }
 
-/// CTR-CHAT-22 (plan T5; spec 2026-11-21-avax-polkadot-arweave §5.3): `PqChatStore`, the store part of `PqChat` alone,
-/// with CTR-CHAT-13's behaviour. The store is deployed from its compiled artifact with no constructor argument, and every
+/// CTR-CHAT-0022 (plan T5; spec 2026-11-21-avax-polkadot-arweave §5.3): `PqChatStore`, the store part of `PqChat` alone,
+/// with CTR-CHAT-0013's behaviour. The store is deployed from its compiled artifact with no constructor argument, and every
 /// case is one call with fixed inputs, so a run on another fork can replay it as (calldata, expected) pairs.
 contract PqChatStoreTest is Test {
     using stdJson for string;
@@ -50,7 +50,7 @@ contract PqChatStoreTest is Test {
         assertEq(address(store).codehash, r.readBytes32(".runtimeCodeHash"), "deployed code");
     }
 
-    // ------------------------------------------------------------------ CTR-CHAT-13's behaviour
+    // ------------------------------------------------------------------ CTR-CHAT-0013's behaviour
 
     function test_storeMessage_appendsAndEmits() public {
         vm.expectEmit(true, false, false, true, address(store));
@@ -167,6 +167,8 @@ contract PqChatStoreTest is Test {
             IPqChat.storeMessage.selector ^ IPqChat.storedCount.selector ^ IPqChat.storedAt.selector
                 ^ IPqChat.storedRange.selector
         );
+        // the literal the clients ask (pqchat-core `IPQCHATSTORE_ID`; review C-1)
+        assertEq(id, bytes4(0xf33ad180));
         assertTrue(s.supportsInterface(0x01ffc9a7), "ERC-165");
         assertTrue(s.supportsInterface(id), "IPqChatStore");
         assertFalse(s.supportsInterface(0xffffffff));

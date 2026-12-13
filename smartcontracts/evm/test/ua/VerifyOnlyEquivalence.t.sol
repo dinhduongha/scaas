@@ -41,7 +41,7 @@ contract Eip8051Exact {
     }
 }
 
-/// Equivalence (spec 2026-11-19-registry-verify-only-kinds §7, CTR-UA-62; owner R5, P1; plan Task 10): the verify-only verifier
+/// Equivalence (spec 2026-11-19-registry-verify-only-kinds §7, CTR-UA-0062; owner R5, P1; plan Task 10): the verify-only verifier
 /// against the holder's `MldsaVerifier` (pure Solidity) on every row of `pq_kat.json` per level, the verifier-level differential
 /// (bytes flipped, lengths ± 1, trailing bytes), one lax stand-in per invalid row, and the form-1 cache layout. On forge the
 /// precompile is a stand-in backed by the holder's own code (`eip8355`), so these rows test the verify-only verifier's framing

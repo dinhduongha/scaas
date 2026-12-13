@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The chain's per-transaction gas cap for a registry's `txGasCap` (spec 2026-11-19-registry-verify-only-kinds §9; owner X1,
 P18; plan Task 13): `eth_call` of a cheap call at 2^24 and 2^24 + 1 through the node list under strict majority
-(ARCH-POS-15), then a binary search up to the block gas limit where 2^24 + 1 is accepted. No cap found -> GEN_TX_CAP_UNKNOWN
+(ARCH-POS-0015), then a binary search up to the block gas limit where 2^24 + 1 is accepted. No cap found -> GEN_TX_CAP_UNKNOWN
 unless the book holds an owner-set value; a book value other than the probe's -> GEN_TX_CAP_MISMATCH. No opcode exposes
 EIP-7825's cap, so the probe is off chain. `probe` takes callables `accepts(gas) -> bool`; `rpc_node(url)` is one over JSON-RPC
 (`eth_call` from and to the zero address, no data, at `latest`: accepted unless the node answers an error).

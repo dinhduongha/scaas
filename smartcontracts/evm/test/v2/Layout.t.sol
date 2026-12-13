@@ -15,6 +15,7 @@ import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
+import {ZetherPoolStore} from "../../src/zether/pool/ZetherPoolStore.sol";
 import {UAAdmin} from "../../src/governance/UAAdmin.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherVerifier} from "../../src/zether/IZetherVerifier.sol";
@@ -48,7 +49,7 @@ contract NamespaceProbe is UAMetaTxBase {
         (t.creator, t.version, t.kind, t.decimals, t.initialized) = (A, 0x71, 0x72, 0x73, true);
         (t.name, t.symbol) = ("N", "S");
         GovernanceLib.GovernanceStorage storage g = GovernanceLib.$();
-        // every governance identity a UA id (CTR-GOV-01 Change): the owner words and the mapping keys are `bytes32`
+        // every governance identity a UA id (CTR-GOV-0001 Change): the owner words and the mapping keys are `bytes32`
         (g.features, g.lockedFeatures, g.admin) = (0x81, 0x82, U);
         (g.grantDelay, g.adminGeneration) = (0x83, 0x84);
         (g.pendingAdmin, g.lastProposedAt, g.rescueTo) = (V, 0x85, B);
@@ -65,11 +66,12 @@ contract NamespaceProbe is UAMetaTxBase {
         w.pending = WrappedLib.PendingRate(0x96, 0x97, 0x98, 0x99);
         (w.legCount, w.rateDelay, w.maxRateStepBps, w.maxSupply) = (0x9a, 0x9b, 0x9c, 0x9d);
         l.ctl = 0x9e; // group 3l (wrap limits spec §5): byte 24 of slot a
-        // round 3zc (CTR-GOV-30): the wrap cap, the counter and the two pending caps, appended
+        // round 3zc (CTR-GOV-0030): the wrap cap, the counter and the two pending caps, appended
         (w.maxWrapSupply, w.totalWrapped) = (0x9f, 0xa0);
         w.pendingMaxSupply = WrappedLib.CapChange(0xa4, 0xa5, 0xa6);
         w.pendingMaxWrapSupply = WrappedLib.CapChange(0xa7, 0xa8, 0xa9);
         _pokeWrapLimit();
+        _pokeZetherPool();
         _ua().balance[bytes32(uint256(0xa1))] = 0xa2;
         _ua().cancelUsed[bytes32(uint256(0xa3))] = true;
         MtxPipelineLib._mtxStorage().nonce[bytes32(uint256(0xb1))][2] = 0xb2;
@@ -106,10 +108,10 @@ contract NamespaceProbe is UAMetaTxBase {
         (qa.lastDebit, q.debitRec[U][7]) = (0xdd, PqzCore.DebitRecord(0xde, 0xdf));
         q.proofStore = 1; // group 3h T60: byte 23 of slot 0
         (q.pqzOwnKey, q.pqzOpening, qa.rollSeq) = (true, true, 0xb7); // the three-key model: bytes 24, 25 of slot 0; beside lastDebit
-        // round 3t (CTR-PQZ-36, verifier fee spec §4): slots 20-22 appended
+        // round 3t (CTR-PQZ-0036, verifier fee spec §4): slots 20-22 appended
         (q.verifierFee, q.verifierFeeMax, q.verifierFeePending, q.verifierFeeEta) = (0xb1, 0xb2, 0xb3, 0xb4);
         (q.verifierFeeProposer, q.verifierFeeProposerGeneration) = (bytes32(uint256(0xb5)), 0xb6);
-        // set-auditor A4 (spec §6, CTR-PQZ-43): the epoch at byte 26 of slot 0, the proposal in slot 22's free bytes and after
+        // set-auditor A4 (spec §6, CTR-PQZ-0043): the epoch at byte 26 of slot 0, the proposal in slot 22's free bytes and after
         (q.auditorEpoch, q.auditorEta, q.auditorProposerRoleEpoch) = (0xa1a1, 0xa1a2, 0xa1a3);
         (q.auditorProposer, q.pendingAuditorUA) = (bytes32(uint256(0xa1a4)), bytes32(uint256(0xa1a5)));
         (q.auditorUAs[7], q.entryAuditorEpoch[V]) = (bytes32(uint256(0xa1a6)), 0xa1a7);
@@ -128,10 +130,38 @@ contract NamespaceProbe is UAMetaTxBase {
         z.entries[V] = NamespaceProbeIds.blob(200);
         z.entryPtrs[V] = B;
         (z.memos[V], z.memos[U]) = (NamespaceProbeIds.blob(33), NamespaceProbeIds.blob(20));
-        // set-auditor A2 (spec §6, CTR-ZTH-95): the epoch at byte 22 of slot 0, the proposal and the history appended
+        // set-auditor A2 (spec §6, CTR-ZTH-0095): the epoch at byte 22 of slot 0, the proposal and the history appended
         (z.auditorEpoch, z.auditorEta, z.auditorProposerRoleEpoch) = (0xf9a1, 0xf9a2, 0xf9a3);
         (z.auditorProposer, z.pendingAuditorKeyHash) = (bytes32(uint256(0xf9a4)), bytes32(uint256(0xf9a5)));
         (z.auditorKeys[7], z.entryAuditorEpoch[V]) = (NamespaceProbeIds.blob(129), 0xf9a6);
+    }
+
+    /// zether-pool L2 Task 4 (ZAP-0004): every field of `scaas.zether.pool`, a mapping at the probe's keys.
+    function _pokeZetherPool() internal {
+        ZetherPoolStore.Layout storage z = ZetherPoolStore.$();
+        (z.poolOn, z.ragequitMode, z.auditorLink, z.associationMode, z.depositProofSystem) =
+        (true, 0x11, true, 0x12, 0x13);
+        (z.aspUA, z.poolId, z.sinkKey) = (U, 0x14, NamespaceProbeIds.blob(128));
+        for (uint256 i; i < 3; ++i) {
+            z.denominations.push(uint64(i + 1));
+        }
+        (z.nextIndex, z.rootCount, z.spendCount, z.deliveryCount) = (0x15, 0x16, 0x17, 0x18);
+        (z.frontier[0], z.frontier[31], z.roots[0], z.roots[29]) =
+        (bytes32(uint256(0x19)), bytes32(uint256(0x1a)), bytes32(uint256(0x1b)), bytes32(uint256(0x1c)));
+        (z.leaves[uint256(U)], z.nullifiers[V], z.withdrawMemos[V]) =
+        (bytes32(uint256(0x1d)), 0x1e, bytes32(uint256(0x1f)));
+        z.spends[uint256(U)] = bytes32(uint256(0x20));
+        z.deposits[V] = ZetherPoolStore.Deposit(U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true);
+        z.depositLabels.push(bytes32(uint256(0x31)));
+        z.depositLabels.push(bytes32(uint256(0x32)));
+        z.poolNonce[U] = 0x24;
+        z.deliveries[uint256(U)] = ZetherPoolStore.Delivery(0x25, A);
+        (z.assocFrontier[0], z.assocFrontier[31], z.assocRoots[0], z.assocRoots[29]) =
+        (bytes32(uint256(0x26)), bytes32(uint256(0x27)), bytes32(uint256(0x28)), bytes32(uint256(0x29)));
+        (z.assocEpoch, z.assocWindow, z.aspSeq) = (0x2a, 0x2b, 0x2c);
+        (z.aspRoots[0], z.aspRoots[29]) = (bytes32(uint256(0x2d)), bytes32(uint256(0x2e)));
+        z.auditorLinks[V] = ZetherPoolStore.AuditorLink(B, 0x2f);
+        z.poolCredits[V] = ZetherPoolStore.Credit(A, 0x30, NamespaceProbeIds.blob(640));
     }
 
     /// Group 3l (wrap limits spec §5, R26): `scaas.wraplimit`, leg 1's two config words and two token-wide window words by
@@ -270,7 +300,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("legs[1].capped", 1, 0, 1, 1)); // governance T9 (spec §5.2): appended, `reserve` unmoved
         f = _more(f, F("maxSupply", 0, 0, 0x9d, 32));
         f = _more(f, F("legs[1].ctl", 1, 0, 0x9e, 1)); // group 3l: appended, slots b and c unmoved
-        // round 3zc (CTR-GOV-30): appended after `maxSupply`, nothing before them moved
+        // round 3zc (CTR-GOV-0030): appended after `maxSupply`, nothing before them moved
         f = _more(f, F("maxWrapSupply", 0, 0, 0x9f, 32));
         f = _more(f, F("totalWrapped", 0, 0, 0xa0, 32));
         f = _more(f, F("pendingMaxSupply.value", 0, 0, 0xa4, 32));
@@ -409,6 +439,54 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("auditorKeys[E]", 7, 0, 129, 32));
         f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xf9a6, 4));
         _ns(address(p), "zether", "scaas.zether", f);
+        // zether-pool L2 Task 4 (ZAP-0004): `scaas.zether.pool`, every field
+        f = new F[](45);
+        f[0] = F("poolOn", 0, 0, 1, 1);
+        f[1] = F("ragequitMode", 0, 0, 0x11, 1);
+        f[2] = F("auditorLink", 0, 0, 1, 1);
+        f[3] = F("associationMode", 0, 0, 0x12, 1);
+        f[4] = F("depositProofSystem", 0, 0, 0x13, 1);
+        f[5] = F("aspUA", 0, 0, u, 32);
+        f[6] = F("denominations.length", 0, 0, 3, 32);
+        f[7] = F("poolId", 0, 0, 0x14, 32);
+        f[8] = F("sinkKey", 0, 0, 128, 32);
+        f[9] = F("nextIndex", 0, 0, 0x15, 8);
+        f[10] = F("rootCount", 0, 0, 0x16, 8);
+        f[11] = F("spendCount", 0, 0, 0x17, 8);
+        f[12] = F("deliveryCount", 0, 0, 0x18, 8);
+        f[13] = F("frontier[0]", 0, 0, 0x19, 32);
+        f[14] = F("frontier[31]", 0, 0, 0x1a, 32);
+        f[15] = F("roots[0]", 0, 0, 0x1b, 32);
+        f[16] = F("roots[29]", 0, 0, 0x1c, 32);
+        f[17] = F("leaves[U]", u, 0, 0x1d, 32);
+        f[18] = F("nullifiers[V]", v, 0, 0x1e, 32);
+        f[19] = F("withdrawMemos[V]", v, 0, 0x1f, 32);
+        f[20] = F("spends[U]", u, 0, 0x20, 32);
+        f[21] = F("deposits[V].depositor", v, 0, u, 32);
+        f[22] = F("deposits[V].ref", v, 0, 0x21, 32);
+        f[23] = F("deposits[V].leafIndex", v, 0, 0x22, 4);
+        f[24] = F("deposits[V].depositIndex", v, 0, 0x23, 4);
+        f[25] = F("deposits[V].source", v, 0, 2, 1);
+        f[26] = F("deposits[V].excluded", v, 0, 1, 1);
+        f[27] = F("depositLabels.length", 0, 0, 2, 32);
+        f[28] = F("poolNonce[U]", u, 0, 0x24, 8);
+        f[29] = F("deliveries[U].leafIndex", u, 0, 0x25, 4);
+        f[30] = F("deliveries[U].pointer", u, 0, a, 20);
+        f[31] = F("assocFrontier[0]", 0, 0, 0x26, 32);
+        f[32] = F("assocFrontier[31]", 0, 0, 0x27, 32);
+        f[33] = F("assocRoots[0]", 0, 0, 0x28, 32);
+        f[34] = F("assocRoots[29]", 0, 0, 0x29, 32);
+        f[35] = F("assocEpoch", 0, 0, 0x2a, 4);
+        f[36] = F("assocWindow", 0, 0, 0x2b, 4);
+        f[37] = F("aspSeq", 0, 0, 0x2c, 8);
+        f[38] = F("aspRoots[0]", 0, 0, 0x2d, 32);
+        f[39] = F("aspRoots[29]", 0, 0, 0x2e, 32);
+        f[40] = F("auditorLinks[V].pointer", v, 0, b, 20);
+        f[41] = F("auditorLinks[V].keyEpoch", v, 0, 0x2f, 4);
+        f[42] = F("poolCredits[V].pointer", v, 0, a, 20);
+        f[43] = F("poolCredits[V].keyEpoch", v, 0, 0x30, 4);
+        f[44] = F("poolCredits[V].record", v, 0, 640, 32);
+        _ns(address(p), "zetherPool", "scaas.zether.pool", f);
         AdminProbe ap = new AdminProbe();
         ap.poke();
         f = new F[](3);
@@ -607,7 +685,8 @@ contract LayoutTest is V2Fixture {
         t.wrap(1_000);
         bytes32 NS = 0x38d6f7edefffa65376a58a6aced8a2c86698d3a0b5d15a785f69ed89d0cd1000;
         bytes32 leg0 = keccak256(abi.encode(uint256(0), NS));
-        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 1_000);
+        // the reserve holds `used` = ceil(floor(1000*3/7)*7/3) = 999 (CTR-TOK-0004 Change, owner 2026-12-04)
+        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 999);
         uint256 b = uint256(vm.load(address(t), bytes32(uint256(leg0) + 1)));
         assertEq(b & type(uint96).max, 3);
         assertEq(b >> 96, 7);

@@ -9,7 +9,7 @@ Reviewer: Claude Fable 5.1, 2026-11-05. Scratch note, not committed. UNAUDITED, 
 Read: the spec; `AGENTS.md`; `clients/ua-rs` (`Cargo.toml`, `lib.rs`, `pq.rs`, `verify.rs`, `ua8.rs`, `keydata.rs`,
 `musig2.rs`); `clients/clientkeys/src/{seed,pq,vault,backup,zether,zether-keys,seed-signer}.js` and `test/vault.test.js`;
 `clients/ua-c/include/scaas_ua.h`, `src/lib.rs`; `docs/clients/signers-clientkeys.md` §7, §9; `docs/contracts/accounts.md`
-CTR-UA-32; `smartcontracts/vectors/ua/*.json` (shapes); `smartcontracts/evm/src/common/MetaTxLib.sol` (`canon`);
+CTR-UA-0032; `smartcontracts/vectors/ua/*.json` (shapes); `smartcontracts/evm/src/common/MetaTxLib.sol` (`canon`);
 `pqz-core/ffi` (`Cargo.toml` features, `lib.rs`), `pqz-core/rust-toolchain.toml`; `clients/zether-prover/src/{keys,api}.rs`;
 UA-7 spec §3, §6, §12 on `ua7-research`; the pinned crates in the local registry (`ml-kem` 0.3.4, `ml-dsa` 0.1.1,
 `slh-dsa` 0.2.0-rc.5, `pqcrypto-falcon` 0.4.1, `bip39` 2.2.2, `x25519-dalek` 2.0.1, `scrypt` 0.11.0).
@@ -40,10 +40,10 @@ deterministic entry points (`aux`, `m`, `e`, `rnd`) exist only under feature `ve
 Mutant: "release build exposes an RNG parameter" must not compile.
 
 **F-02 · P0 · §8** — The vault opens with the scrypt parameters read from the untrusted JSON (`N, r, p`) and the spec says
-"old ones open". CLI-SGN-21 rules the opposite: on open, a pin envelope outside `N ∈ {2^15, 2^16, 2^17}, r = 8, p = 1` is
+"old ones open". CLI-SGN-0021 rules the opposite: on open, a pin envelope outside `N ∈ {2^15, 2^16, 2^17}, r = 8, p = 1` is
 **refused** (`dekFrom` bounds check). Honouring stored parameters unbounded is a memory bomb (`N = 2^30` → 128 GiB) that
 kills the app, and on this machine the terminal (`systemd-oomd`). The mutant list only has "stored parameters ignored",
-the opposite failure. **Fix:** bounds check as CLI-SGN-21, `N` a power of two (scrypt 0.11 takes `log_n: u8`), named
+the opposite failure. **Fix:** bounds check as CLI-SGN-0021, `N` a power of two (scrypt 0.11 takes `log_n: u8`), named
 error `VaultParams`; mutant "bounds check removed"; a `vault.json` row with `N = 2^31`, with `r = 16`, with `N = 3`.
 
 **F-03 · P0 · §14 Q7, §3 (`0x0104`, `0x0105`)** — The nonce rule is written `k = hashToScalar(keccak256("…" ‖ sk ‖ ua_msg ‖
@@ -132,13 +132,13 @@ hash; a reader builds the wrong `info`. Write `utf8(tag)`. Same in §10.2 (`"sca
 is not in the vault. `open_vault → Wallet` as written cannot be byte-compatible, and `vault.json` "byte-equal plaintext"
 would compare different objects. **Fix:** payload = entropy; define how a BIP-39 passphrase is handled (asked at every
 unlock, or stored in a named field of the `data` plaintext as a v1-compatible extension — pick one, write it in
-CLI-SGN-02); `Wallet` derives the seed on open.
+CLI-SGN-0002); `Wallet` derives the seed on open.
 
 **F-19 · P1 · §8** — Passphrase normalisation: `vault.js` runs `String(pin).normalize('NFKC')` before scrypt. Not in the
 spec; without it a JS-sealed vault with a non-ASCII passphrase never opens in Rust (`unicode-normalization` NFKC). Add
 the rule and a `vault.json` row with a composed/decomposed passphrase pair.
 
-**F-20 · P2 · §8** — clientkeys has **vault v2** (CLI-SGN-17: an outer AES-GCM layer under a browser device key around the
+**F-20 · P2 · §8** — clientkeys has **vault v2** (CLI-SGN-0017: an outer AES-GCM layer under a browser device key around the
 v1 JSON). `ua-rs` must recognise `v: 2` and refuse it with a named error (`VaultVersion`, "open in the browser and export
 v1"), not fail as "wrong passphrase". Also missing from §9.1: `rewrap_pin`, `needs_rewrap`, `enable_prf` (keep the DEK,
 replace one envelope), and the new-passphrase policy (≥ 8 chars, not digits only) — all BUILT in clientkeys.
@@ -177,7 +177,7 @@ SCaaS structs (from the vectors) with an explicit `AllowAnyTypedData` marker (it
 wallet, or the `check*` ports in `ua-rs` as the gate before `sign_typed`. State it.
 
 **F-27 · P1 · §2, §9** — `scaas-wallet` is "general EVM via alloy": it needs **transaction** signing. The only path in the
-spec is `sign_digest(raw, AllowRawDigest)` over a tx hash, which is exactly the class CLI-SGN-40 fences off (a type-4
+spec is `sign_digest(raw, AllowRawDigest)` over a tx hash, which is exactly the class CLI-SGN-0040 fences off (a type-4
 EIP-7702 tx or an authorization is a raw digest too). **Fix:** `sign_transaction(tx: TypedTx)` with named fields
 (EIP-2718 types 0, 1, 2, 3 only; type 4 refused by construction), RLP built inside `ua-rs` (alloy types are fine as the
 input), `ChainId` explicit; the raw-digest path stays for Merkle roots and `check*` digests.
@@ -297,13 +297,13 @@ replaces the T0 `cargo tree -d` spike as a permanent gate), `cargo audit` in CI,
 binding's Rust side, `--locked` in every build script, `cargo vet` or at least a recorded review note for the new crates
 (`ml-kem`, `x25519-dalek`, `aes-gcm-siv`, `scrypt`, `bip39`, `bip32`).
 
-**F-49 · P2 · (new §) Key import.** clientkeys tags an imported key with its family (CLI-SGN-11). `ua-rs` has no import of
+**F-49 · P2 · (new §) Key import.** clientkeys tags an imported key with its family (CLI-SGN-0011). `ua-rs` has no import of
 a raw native key (an existing EOA, a Stellar `S…` seed, a Solana keypair, a Hedera ed25519 key). Users arrive with keys.
 **Fix:** `import_native_key(network, bytes)` stored in the vault under `native-import:<network>:<n>`, tagged, refused for
 UA kinds (one key, one purpose), in the manifest and the backup.
 
 **F-50 · P3 · (new §) Key rotation, stated.** A UA id is the hash of its key: there is no signing-key rotation, only a new
-UA (and `msig` membership moves, CTR-UA-37); KEM keys rotate by version; the vault DEK by `rewrap`; FROST by a new DKG.
+UA (and `msig` membership moves, CTR-UA-0037); KEM keys rotate by version; the vault DEK by `rewrap`; FROST by a new DKG.
 One paragraph that says this, so wallet UIs do not promise "rotate key".
 
 **F-51 · P3 · (new §) Recovery beyond the phrase.** `backup_seal` to an organisation's UA and `msig` cover institutional
@@ -317,7 +317,7 @@ own stores: `--locked`, `SOURCE_DATE_EPOCH`, `cargo auditable`. `no_std` is not 
 
 - §6.2 combiner: X-Wing-style without `ct_M` in the hash is sound because ML-KEM's `K` already binds `c`; say so in one
   line, since a reader will ask why `ct_M` is absent while `E` is present.
-- §6.1: deriving the KEM key from the seed makes CTR-UA-32's client rule ("one key per version, the `register` key
+- §6.1: deriving the KEM key from the seed makes CTR-UA-0032's client rule ("one key per version, the `register` key
   included, on every chain") hold by construction; worth stating as the gain of Q2.
 - §3: `0x0010` is a native kind at the native path; the row sits among UA-tree rows and reads as one.
 - §8 `Why scrypt`: 128 MiB on wasm32 means the module's memory grows to ≥ 160 MiB; T9 should measure it on a phone browser.
@@ -342,7 +342,7 @@ own stores: `--locked`, `SOURCE_DATE_EPOCH`, `cargo auditable`. `no_std` is not 
 ## P0 / P1 in one line each
 
 - **P0 F-01** caller-supplied RNG in the release API breaks the "nonce 0, single-use key" argument (keystream reuse); use `OsRng` inside, inject only under `vectors`.
-- **P0 F-02** unbounded stored scrypt parameters on vault open = memory bomb and contradicts CLI-SGN-21; bounds check + `VaultParams`.
+- **P0 F-02** unbounded stored scrypt parameters on vault open = memory bomb and contradicts CLI-SGN-0021; bounds check + `VaultParams`.
 - **P0 F-03** Q7 nonce must use the 512-bit `hashToScalar` of `verify.rs`, not a 256-bit mod-r map (nonce bias → key recovery); say it, hash `Y` too.
 - **P1 F-04** decaps-side checks (ct length, `E`, contributory `ss_X`, implicit rejection) and their `kem.json` rows.
 - **P1 F-05** who holds an `msig` UA's KEM key (seed-binding to `ua` gives each member a different key).

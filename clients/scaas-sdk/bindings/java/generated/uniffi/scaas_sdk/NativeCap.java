@@ -5,7 +5,7 @@ package uniffi.scaas_sdk;
  */
 public class NativeCap {
     /**
-     * the profile's key
+     * the chain profile's key
      */
     private java.lang.String chain;
     /**

@@ -227,7 +227,7 @@ func frost(d []byte, point func([]byte) error, size int, order *big.Int) error {
 	return nil
 }
 
-// msig: u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight) (CTR-UA-09).
+// msig: u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight) (CTR-UA-0009).
 func msig(d []byte, hederaNative bool) error {
 	threshold, err := u16At(d, 0)
 	if err != nil {

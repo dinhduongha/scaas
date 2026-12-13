@@ -1,5 +1,5 @@
-"""Relay-fee router + executor LogicSig on localnet (near-algorand T15; spec §4.8, §4.9, §2 rows 8–15, CTR-MTX-16 /
-CTR-MTX-27; rulings R2, R3, R5, R7, R11, T15 pre-flight (a)–(j); NEAR router (Task 10) and TON router lessons).
+"""Relay-fee router + executor LogicSig on localnet (near-algorand T15; spec §4.8, §4.9, §2 rows 8–15, CTR-MTX-0016 /
+CTR-MTX-0027; rulings R2, R3, R5, R7, R11, T15 pre-flight (a)–(j); NEAR router (Task 10) and TON router lessons).
 
 One atomic group, no escrow: `[Payment → router]? [Payment → target]? [target call, sender = executor] [router.relay(
 token, op, auth)] [box / budget calls]`. The executor LogicSig sends the target (the target never sees the lane); the
@@ -359,7 +359,7 @@ def ping(target, x=7, **kw):
 
 # ---------------------------------------------------------------- plan Step 1
 def test_relay_open_mode_pays_lane(router, token, target, lane):
-    """Open mode (`to == relayer ==` the router, CTR-MTX-27 step 5): the lane that submitted the relay is paid,
+    """Open mode (`to == relayer ==` the router, CTR-MTX-0027 step 5): the lane that submitted the relay is paid,
     atomically with the call; the target saw the executor as its sender, never the lane; RelayFeePaid names the ref,
     target, token, payer, payee and amount, and the token's PaymentSettled the lane as payee."""
     alice = token.alice
@@ -394,7 +394,7 @@ def norm(evs):
 
 
 def test_relay_bound_payee(router, token, target, lane, make):
-    """A bound payee (`to` = an address or a UA id) is paid directly; the lane gets nothing (CTR-MTX-27 step 5)."""
+    """A bound payee (`to` = an address or a UA id) is paid directly; the lane gets nothing (CTR-MTX-0027 step 5)."""
     alice, bob, erin = token.alice, make(), EdKey("erin-bound")
     for i, payee in enumerate((native(bob), erin.ua())):
         t = ping(target, 100 + i)
@@ -408,7 +408,7 @@ def test_relay_bound_payee(router, token, target, lane, make):
 
 
 def test_target_failure_rejects_group(router, token, target, lane):
-    """CTR-MTX-16: a failing target fails the whole group — the payer pays nothing, its lane stays unused."""
+    """CTR-MTX-0016: a failing target fails the whole group — the payer pays nothing, its lane stays unused."""
     alice = token.alice
     t = Tgt(target, "fail")
     o = fee_op(token, router, alice, t)
@@ -910,7 +910,7 @@ def test_relay_every_target_kind(router, token, target, lane, dispenser, make):
 
 
 def test_dex_bound_order_via_router(router, pair, lane, make, dispenser):
-    """CTR-DEX-09 through the router (ruling (b)): a settle sent by the executor takes the sender of the router.relay
+    """CTR-DEX-0009 through the router (ruling (b)): a settle sent by the executor takes the sender of the router.relay
     right after it as its submitter — an order bound to the lane settles when that lane relays it, not when another
     lane does, nor through another router app, nor when another account sends the settle and the lane's next call to
     the router is not `relay`; an order bound to the executor never settles (it would be an open order)."""

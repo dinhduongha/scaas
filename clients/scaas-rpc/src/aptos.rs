@@ -146,8 +146,8 @@ impl Aptos {
     }
 
     /// The Indexer API's answer (its `data`) to `query`, through `Client::graphql_at`: its `errors` are `FamilyError::Graphql`,
-    /// an answer without `data` its `AnswerMalformed` (review T26 B-9, CLI-RPC-07). Before its first query the indexer names its
-    /// network (`ledger_infos`' `chain_id`, CLI-RPC-03), kept for the process: another is `WrongChain`, none `IdentityUnread`.
+    /// an answer without `data` its `AnswerMalformed` (review T26 B-9, CLI-RPC-0007). Before its first query the indexer names its
+    /// network (`ledger_infos`' `chain_id`, CLI-RPC-0003), kept for the process: another is `WrongChain`, none `IdentityUnread`.
     pub async fn graphql(&self, query: &str, variables: Value) -> Result<Value, FamilyError> {
         use std::sync::atomic::Ordering::Relaxed;
         if !self.indexer_known.load(Relaxed) {

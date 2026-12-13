@@ -41,7 +41,7 @@ contract GovHookERC20 is MockERC20 {
     }
 }
 
-/// An application in the top band (CTR-GOV-10's Change, owner 2026-11-04): bits 128 and 255, powers with no scalar or scope.
+/// An application in the top band (CTR-GOV-0010's Change, owner 2026-11-04): bits 128 and 255, powers with no scalar or scope.
 contract TopBandApp is GovernanceBase {
     uint256 internal constant BITS = (uint256(1) << 128) | (uint256(1) << 255);
     mapping(uint8 => uint256) public acted;
@@ -172,7 +172,7 @@ contract GovDexForwardHolder {
     }
 }
 
-/// @notice The prototype's `Grant` (CTR-GOV-02): every bound with its positive control, two levels, the epoch kill, spent
+/// @notice The prototype's `Grant` (CTR-GOV-0002): every bound with its positive control, two levels, the epoch kill, spent
 ///         carried on edit, `holderCount`, the renounce rule; a limited holder bound on a wrapped kind and on the DEX too.
 contract GovGrantTest is Test {
     bytes32 constant UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
@@ -459,7 +459,7 @@ contract GovGrantTest is Test {
     function test_refusals() public {
         vm.startPrank(OWNER);
         vm.expectRevert(abi.encodeWithSelector(IGovernance.NoSuchRole.selector, uint8(128)));
-        t.grantRole(128, nid(MANAGER), EnvKit.codeUidOf(address(t))); // an application bit this kind does not have, no band refusal (CTR-GOV-10)
+        t.grantRole(128, nid(MANAGER), EnvKit.codeUidOf(address(t))); // an application bit this kind does not have, no band refusal (CTR-GOV-0010)
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleAccountPool.selector, MINT, MetaTxLib.UA_POOL));
         t.grantRole(MINT, nid(MetaTxLib.UA_POOL), EnvKit.codeUidOf(address(t)));
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleAccountPool.selector, MINT, MetaTxLib.SHIELD_POOL));
@@ -469,7 +469,7 @@ contract GovGrantTest is Test {
         vm.stopPrank();
     }
 
-    /// CTR-GOV-10's Change (owner 2026-11-04): bits 128-255 are each application's and no band is refused. An application
+    /// CTR-GOV-0010's Change (owner 2026-11-04): bits 128-255 are each application's and no band is refused. An application
     /// takes 128 and 255, grants and uses them; a token kind refuses an application bit by its own mask, not by a band.
     function test_bitsAbove127AreApplicationBits() public {
         TopBandApp a = new TopBandApp(OWNER);
@@ -496,7 +496,7 @@ contract GovGrantTest is Test {
         f.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), "b");
     }
 
-    /// CTR-GOV-10's Change: bits 64-127 are SCaaS's, in the one global table; a kind without one refuses it as any SCaaS bit
+    /// CTR-GOV-0010's Change: bits 64-127 are SCaaS's, in the one global table; a kind without one refuses it as any SCaaS bit
     /// it lacks, and the role of a bit it lacks is no role.
     function test_bits64To127AreScaasBits() public {
         IFactoryToken.TokenConfig memory c;

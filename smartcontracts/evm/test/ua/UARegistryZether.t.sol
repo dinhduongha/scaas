@@ -10,7 +10,7 @@ import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
 import {UARegistryBase} from "./UARegistryBase.sol";
 import {UACall} from "./UACall.sol";
 
-/// accounts.md CTR-UA-07, CTR-UA-16, §1.8 for the Zether kind 0x0141 (UA-3; UA-6: the Zether key is the UA, no
+/// accounts.md CTR-UA-0007, CTR-UA-0016, §1.8 for the Zether kind 0x0141 (UA-3; UA-6: the Zether key is the UA, no
 /// `authRef`, a SIGNING UA through `requireAuthorized`, U8/U9; `zether-bn254` and `requireZetherAuthorized` are in
 /// `legacy/ua6/`, U10): the real Zether Schnorr verifier, the stand-in verifier for the classical kinds. T-AUTH-1b,
 /// T-ZET-1 (registry side).
@@ -67,7 +67,7 @@ contract UARegistryZetherTest is UARegistryBase {
 
     // ----- register -----
 
-    /// Record, stored `Y` (`keyOf`, CTR-ZTH-50), keyOwner, the event (no PQZ key).
+    /// Record, stored `Y` (`keyOf`, CTR-ZTH-0050), keyOwner, the event (no PQZ key).
     function test_registerSelf() public {
         bytes memory y = ZetherKeys.pub(X1, true);
         bytes32 ua = UAKinds.uaOf(ZK, y);
@@ -172,7 +172,7 @@ contract UARegistryZetherTest is UARegistryBase {
     }
 
     /// S13: the Zether tag and the UA Schnorr tag never accept each other's signature; the verifier deploys on any chain
-    /// (owner ruling 2026-10-31, CTR-ZTH-02 superseded): the SCaaS testnet 7622 and the mainnet 22776.
+    /// (owner ruling 2026-10-31, CTR-ZTH-0002 superseded): the SCaaS testnet 22779 and the mainnet 22777.
     function test_zetherVerifiers() public {
         SchnorrBls12381Verifier ua = new SchnorrBls12381Verifier();
         bytes memory y = ZetherKeys.pub(X1, true);
@@ -185,9 +185,10 @@ contract UARegistryZetherTest is UARegistryBase {
         assertFalse(zbls.verify(y, keccak256("n"), zsig));
         assertFalse(zbls.verify(ZetherKeys.pub(X1, false), m, ZetherKeys.schnorr(X1, m, false)), "a bn254 key");
         assertFalse(zbls.verify(y, m, new bytes(160)), "malformed: false, no revert");
-        for (uint256 c = 7622; c <= 22776; c += 22776 - 7622) {
-            vm.chainId(c);
-            assertTrue(new ZetherSchnorrBls12381Verifier().verify(y, m, zsig), "open on 7622 and 22776");
+        uint256[2] memory ids = [uint256(22779), 22777];
+        for (uint256 i; i < ids.length; ++i) {
+            vm.chainId(ids[i]);
+            assertTrue(new ZetherSchnorrBls12381Verifier().verify(y, m, zsig), "open on 22779 and 22777");
         }
     }
 }

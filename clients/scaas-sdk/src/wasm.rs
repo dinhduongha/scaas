@@ -77,6 +77,30 @@ pub mod handle {
     }
 }
 
+/// `serde(with)` for a record's `Option<Arc<T>>` field: its handle, or none.
+pub mod handle_opt {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::sync::Arc;
+
+    pub fn serialize<S: Serializer, T: 'static>(
+        v: &Option<Arc<T>>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        v.as_ref().map(|v| super::put(v.clone())).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>, T: 'static>(
+        d: D,
+    ) -> Result<Option<Arc<T>>, D::Error> {
+        match Option::<u32>::deserialize(d)? {
+            Some(id) => super::get(id)
+                .map(Some)
+                .ok_or_else(|| serde::de::Error::custom("Argument")),
+            None => Ok(None),
+        }
+    }
+}
+
 /// `scaas-rpc`'s `Class` for serde (its own derive reads lowercase text only).
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(remote = "scaas_rpc::Class")]

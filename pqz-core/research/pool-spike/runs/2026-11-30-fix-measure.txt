@@ -1,0 +1,92 @@
+PQZ anonymity spike, review fix round: the pool relations per set, each at its PQZH preset (Params::proven of the set)
+command: CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline
+-j2 --features <set feature>,fixed-seed[,matrix-p2] --bin pool_measure -- --insert <the set's first insert, runs/2026-11-30-fix-forge.txt>
+tree: 602969076; full output local (runs/fix-measure-<set>.log, git-ignored). fixed-seed: reproducible proof bytes (such proofs are not
+zero knowledge; the default prover seed is fresh). Rows, proof bytes [measured, proved and verified]; gas [computed] by the
+note section 6 formula; the precompile price is the R_REG row 3,322,000 at every set, an [estimate] for these circuits (A-1)
+until the calibration (src/bin/pool_calib.rs, written, not run). own rows / t own l: the verifier's dense work (A-1).
+tolerance = floor - standard side (> 0: the floor binds and the precompile price may rise by that much). No timing.
+
+== n2304-kmax4096 (the default set, the MDS default)
+set n2304-kmax4096; execution of an insert 5645492
+preset n 45752 k 952 t 120 l 831; precompile 3322000 [estimate: the R_REG row]; cap 2^24 with 1000000 headroom
+reference R_REG (crate) | rows 63 | own rows 8 | t own l 797760
+reference R_TX (crate) | rows 124 | own rows 16 | t own l 1595520
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | own rows | t own l | / R_REG | sparse terms | tolerance (floor - standard) | precompile price that still fits with headroom
+(a) withdraw, public amount, ALL | 38 | 24 | 186264 | 189688 | 127.40 | 186812 | 11971484 | yes | 27 | 2692440 | 3.38 | 469791 | -516 | 7127732
+(b) withdraw + association tree | 59 | 38 | 201960 | 204808 | 127.40 | 202508 | 12975512 | yes | 41 | 4088520 | 5.12 | 892885 | 752892 | 6876596
+(a') hidden withdraw step A (c_w) | 38 | 24 | 186808 | 189688 | 127.40 | 187356 | 12005784 | yes | 27 | 2692440 | 3.38 | 478831 | 25596 | 7119028
+(c) R_NOTE_IN | 67 | 58 | 207848 | 210568 | 127.40 | 211417 | 13545688 | yes | 12 | 1196640 | 1.50 | 18547 | 1180524 | 6734052
+(d) R_NOTE_OUT (step B) | 67 | 58 | 207464 | 210568 | 127.40 | 226348 | 14501272 | yes | 12 | 1196640 | 1.50 | 9654 | 7342704 | 11940648
+(e) merged hidden withdraw (A + B, one circuit) | 100 | 79 | 230584 | 234328 | 127.40 | 249820 | 16003480 | edge (< 1 M headroom) | 35 | 3490200 | 4.38 | 470265 | 3023868 | floor over the cap
+(g) ragequit, public payout (Lineage) | 7 | 4 | 165064 | 167368 | 127.40 | 168697 | 10811608 | yes | 5 | 498600 | 0.62 | 31802 | 4675456 | 12963064
+(g) ragequit, hidden payout (Lineage) | 70 | 60 | 209688 | 212728 | 127.40 | 232009 | 14863576 | yes | 14 | 1396080 | 1.75 | 32516 | 7614432 | 11850072
+(a) Creator | 35 | 22 | 184008 | 187528 | 127.40 | 184556 | 11935388 | yes | 25 | 2493000 | 3.12 | 464809 | -108804 | 7163828
+(e) Creator | 97 | 77 | 228744 | 232168 | 127.40 | 247980 | 15885720 | edge (< 1 M headroom) | 33 | 3290760 | 4.12 | 465283 | 2935548 | floor over the cap
+(g) ragequit, public payout (Creator) | 7 | 4 | 164136 | 167368 | 127.40 | 167769 | 10752216 | yes | 5 | 498600 | 0.62 | 22478 | 4630912 | 12977912
+(g) ragequit, hidden payout (Creator) | 70 | 60 | 210360 | 212728 | 127.40 | 232681 | 14906584 | yes | 14 | 1396080 | 1.75 | 23192 | 7646688 | 11839320
+(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata 281437 | standard 21520164, floor 18026968 | regular gas 21520164 | fits false
+hidden withdraw as two transactions (a') + (d) [computed]: regular gas 26507056
+
+== n2304-kmax4096-p2 (the Poseidon2-matrix variant)
+set n2304-kmax4096; execution of an insert 4088468
+preset n 45752 k 952 t 120 l 831; precompile 3322000 [estimate: the R_REG row]; cap 2^24 with 1000000 headroom
+reference R_REG (crate) | rows 63 | own rows 8 | t own l 797760
+reference R_TX (crate) | rows 124 | own rows 16 | t own l 1595520
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | own rows | t own l | / R_REG | sparse terms | tolerance (floor - standard) | precompile price that still fits with headroom
+(a) withdraw, public amount, ALL | 47 | 30 | 192520 | 196168 | 127.40 | 193068 | 12371352 | yes | 33 | 3290760 | 4.12 | 514527 | 1856796 | 8584660
+(b) withdraw + association tree | 77 | 50 | 213490 | 217768 | 127.40 | 214038 | 13713432 | yes | 53 | 5285160 | 6.62 | 971477 | 2863356 | 8249140
+(a') hidden withdraw step A (c_w) | 50 | 32 | 195544 | 198328 | 127.40 | 196092 | 12564888 | yes | 35 | 3490200 | 4.38 | 525743 | 2001948 | 8536276
+(c) R_NOTE_IN | 70 | 60 | 209944 | 212728 | 127.40 | 213513 | 13679832 | yes | 14 | 1396080 | 1.75 | 22899 | 2838156 | 8257540
+(d) R_NOTE_OUT (step B) | 67 | 58 | 207816 | 210568 | 127.40 | 226700 | 14523800 | yes | 12 | 1196640 | 1.50 | 11830 | 7359600 | 11935016
+(e) merged hidden withdraw (A + B, one circuit) | 109 | 85 | 237768 | 240808 | 127.40 | 257004 | 16463256 | edge (< 1 M headroom) | 41 | 4088520 | 5.12 | 515001 | 4925724 | floor over the cap
+(g) ragequit, public payout (Lineage) | 10 | 6 | 166232 | 169528 | 127.40 | 169865 | 10886360 | yes | 7 | 698040 | 0.88 | 39418 | 4731520 | 12944376
+(g) ragequit, hidden payout (Lineage) | 73 | 62 | 211656 | 214888 | 127.40 | 233977 | 14989528 | yes | 16 | 1595520 | 2.00 | 40132 | 7708896 | 11818584
+(a) Creator | 47 | 30 | 193128 | 196168 | 127.40 | 193676 | 12410264 | yes | 33 | 3290760 | 4.12 | 508457 | 1885980 | 8574932
+(e) Creator | 109 | 85 | 238120 | 240808 | 127.40 | 257356 | 16485784 | edge (< 1 M headroom) | 41 | 4088520 | 5.12 | 508931 | 4942620 | floor over the cap
+(g) ragequit, public payout (Creator) | 7 | 4 | 164200 | 167368 | 127.40 | 167833 | 10756312 | yes | 5 | 498600 | 0.62 | 27918 | 4633984 | 12976888
+(g) ragequit, hidden payout (Creator) | 70 | 60 | 209912 | 212728 | 127.40 | 232233 | 14877912 | yes | 14 | 1396080 | 1.75 | 28632 | 7625184 | 11846488
+(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata 283533 | standard 19996676, floor 18161112 | regular gas 19996676 | fits false
+hidden withdraw as two transactions (a') + (d) [computed]: regular gas 27088688
+
+== n2560-kmax16384
+set n2560-kmax16384; execution of an insert 5753468
+preset n 32756 k 817 t 122 l 694; precompile 3322000 [estimate: the R_REG row]; cap 2^24 with 1000000 headroom
+reference R_REG (crate) | rows 83 | own rows 10 | t own l 846680
+reference R_TX (crate) | rows 165 | own rows 21 | t own l 1778028
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | own rows | t own l | / R_REG | sparse terms | tolerance (floor - standard) | precompile price that still fits with headroom
+(a) withdraw, public amount, ALL | 44 | 28 | 196860 | 200932 | 127.55 | 197408 | 12649112 | yes | 31 | 2624708 | 3.10 | 478692 | 400116 | 6850220
+(b) withdraw + association tree | 71 | 46 | 220086 | 223990 | 127.55 | 220634 | 14135576 | yes | 49 | 4148732 | 4.90 | 908617 | 1514964 | 6478604
+(a') hidden withdraw step A (c_w) | 44 | 28 | 197604 | 200932 | 127.55 | 198152 | 12696728 | yes | 31 | 2624708 | 3.10 | 488146 | 435828 | 6838316
+(c) R_NOTE_IN | 90 | 78 | 236984 | 240216 | 127.55 | 240553 | 15410392 | yes | 16 | 1354688 | 1.60 | 19376 | 2471076 | 6159900
+(d) R_NOTE_OUT (step B) | 87 | 76 | 233782 | 237654 | 127.55 | 254714 | 16316696 | edge (< 1 M headroom) | 14 | 1185352 | 1.40 | 10069 | 8704272 | floor over the cap
+(e) merged hidden withdraw (A + B, one circuit) | 126 | 101 | 267344 | 270960 | 127.55 | 288628 | 18487192 | no | 41 | 3471388 | 4.10 | 479167 | 4778676 | floor over the cap
+(g) ragequit, public payout (Lineage) | 7 | 4 | 165649 | 169334 | 127.55 | 169282 | 10849048 | yes | 5 | 423340 | 0.50 | 33251 | 4703536 | 12953704
+(g) ragequit, hidden payout (Lineage) | 90 | 78 | 235300 | 240216 | 127.55 | 259669 | 16633816 | edge (< 1 M headroom) | 16 | 1354688 | 1.60 | 33966 | 8942112 | floor over the cap
+(a) Creator | 41 | 26 | 195458 | 198370 | 127.55 | 196006 | 12559384 | yes | 29 | 2455372 | 2.90 | 473503 | 332820 | 6872652
+(e) Creator | 123 | 99 | 263805 | 268398 | 127.55 | 285089 | 18260696 | no | 39 | 3302052 | 3.90 | 473978 | 4608804 | floor over the cap
+(g) ragequit, public payout (Creator) | 7 | 4 | 165430 | 169334 | 127.55 | 169063 | 10835032 | yes | 5 | 423340 | 0.50 | 23513 | 4693024 | 12957208
+(g) ragequit, hidden payout (Creator) | 90 | 78 | 236078 | 240216 | 127.55 | 260447 | 16683608 | edge (< 1 M headroom) | 16 | 1354688 | 1.60 | 24228 | 8979456 | floor over the cap
+(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata 316333 | standard 22274316, floor 20260312 | regular gas 22274316 | fits false
+hidden withdraw as two transactions (a') + (d) [computed]: regular gas 29013424
+
+== n2048-kmax1024
+set n2048-kmax1024; execution of an insert 5537540
+preset n 32756 k 817 t 121 l 695; precompile 3322000 [estimate: the R_REG row]; cap 2^24 with 1000000 headroom
+reference R_REG (crate) | rows 63 | own rows 8 | t own l 672760
+reference R_TX (crate) | rows 125 | own rows 17 | t own l 1429615
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | own rows | t own l | / R_REG | sparse terms | tolerance (floor - standard) | precompile price that still fits with headroom
+(a) withdraw, public amount, ALL | 41 | 26 | 171702 | 174486 | 127.23 | 172250 | 11630540 | yes | 29 | 2438755 | 3.62 | 461277 | -591540 | 7468676
+(b) withdraw + association tree | 68 | 44 | 191208 | 194088 | 127.23 | 191756 | 12287384 | yes | 47 | 3952465 | 5.88 | 877837 | 344748 | 7156580
+(a') hidden withdraw step A (c_w) | 44 | 28 | 173368 | 176664 | 127.23 | 173916 | 11657196 | yes | 31 | 2606945 | 3.88 | 469921 | -511572 | 7442020
+(c) R_NOTE_IN | 70 | 60 | 192148 | 195540 | 127.23 | 195717 | 12540888 | yes | 14 | 1177330 | 1.75 | 17755 | 534876 | 7093204
+(d) R_NOTE_OUT (step B) | 67 | 58 | 190002 | 193362 | 127.23 | 206838 | 13252632 | yes | 12 | 1009140 | 1.50 | 9258 | 6406224 | 12252808
+(e) merged hidden withdraw (A + B, one circuit) | 103 | 81 | 215480 | 219498 | 127.23 | 232668 | 14905752 | yes | 37 | 3111515 | 4.62 | 461751 | 2308524 | 6501988
+(g) ragequit, public payout (Lineage) | 7 | 4 | 147146 | 149802 | 127.23 | 150779 | 9664856 | yes | 5 | 420475 | 0.62 | 30416 | 3815392 | 13249752
+(g) ragequit, hidden payout (Lineage) | 70 | 60 | 192116 | 195540 | 127.23 | 212389 | 13607896 | yes | 14 | 1177330 | 1.75 | 31130 | 6672672 | 12163992
+(a) Creator | 41 | 26 | 170296 | 174486 | 127.23 | 170844 | 11608044 | yes | 29 | 2438755 | 3.62 | 456493 | -659028 | 7491172
+(e) Creator | 103 | 81 | 216024 | 219498 | 127.23 | 233212 | 14940568 | yes | 37 | 3111515 | 4.62 | 456967 | 2334636 | 6493284
+(g) ragequit, public payout (Creator) | 7 | 4 | 146538 | 149802 | 127.23 | 150171 | 9625944 | yes | 5 | 420475 | 0.62 | 21488 | 3786208 | 13259480
+(g) ragequit, hidden payout (Creator) | 70 | 60 | 192148 | 195540 | 127.23 | 212421 | 13609944 | yes | 14 | 1177330 | 1.75 | 22202 | 6674208 | 12163480
+(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata 259753 | standard 20981012, floor 16639192 | regular gas 20981012 | fits false
+hidden withdraw as two transactions (a') + (d) [computed]: regular gas 24909828

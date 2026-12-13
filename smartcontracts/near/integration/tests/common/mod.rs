@@ -68,7 +68,7 @@ impl Signer {
     pub fn raw(&self) -> Vec<u8> {
         match self {
             Signer::Ed(k) | Signer::K1(k) => b(&k.public_key())[1..].to_vec(),
-            Signer::Pk(k, _) => k.verifying_key().to_encoded_point(false).as_bytes()[1..].to_vec(),
+            Signer::Pk(k, _) => k.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec(),
         }
     }
     pub fn key(&self) -> KeyRecord {
@@ -121,7 +121,7 @@ impl Signer {
                     key: self.raw().try_into().unwrap(),
                     authenticator_data: ad,
                     client_data_json: cdj.into_bytes(),
-                    sig: sig.normalize_s().unwrap_or(sig).to_bytes().into(),
+                    sig: sig.normalize_s().to_bytes().into(),
                 }
             }
         }

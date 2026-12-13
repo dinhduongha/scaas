@@ -323,7 +323,7 @@ contract PqzStateTest is PqzSlots {
         assertEq(a.accUnits, 1);
     }
 
-    /// Review C0-6, accepted (owner ruling 2026-10-27; pq-zero-knowledge.md CTR-PQZ-08 (a)): `ROLL_AGE` counts from each
+    /// Review C0-6, accepted (owner ruling 2026-10-27; pq-zero-knowledge.md CTR-PQZ-0008 (a)): `ROLL_AGE` counts from each
     /// entry's own block, not from the proof. A debit proven at `p`, then `INLINE_MAX + 1 = 17` shields of 1 unit by a
     /// bystander in distinct blocks and two rollovers: `floor` rises past `p`, the debit reverts `PendingRange`, no state
     /// changes, and the victim gained exactly the 17 units. The wallet re-proves at the new `p`.
@@ -631,6 +631,30 @@ contract PqzStateTest is PqzSlots {
     }
 
     // ------------------------------------------------------------------ D1: the op blob is the bundle
+
+    /// Early audit 2026-12-02 PQH-2: the vectors' `bundle_bytes` / `bundle_keccak` (`statement_transfer.json` row 0, R_TX
+    /// with the auditor copy) are `R` of the vector's own transfer, replayed here: its `out` (the statement's tail) and its
+    /// salt; `R` ends in the recipient word (the fixture's `bob`), swapped for the row's `toUA` before the hash.
+    function test_vectorBundleIsTransferCiphertextHash() public {
+        string memory j = vm.readFile(string.concat(_vecDir(), "statement_transfer.json"));
+        salt = bytes16(vm.parseBytes(string.concat("0x", vm.parseJsonString(j, ".rows[0].header.salt"))));
+        bytes memory out = _slice(txStmt, txStmt.length - PqzCore.OUT_ON, PqzCore.OUT_ON);
+        bytes32 ref = tok.mtxConfidentialTransferSingle(
+            _ts(_payloadFor(tok, alice, bob, bytes32(0), out)), hex"c0de", _pqAuth(), "", noVerdict()
+        );
+        bytes memory r = tok.transferEntry(ref);
+        assertEq(tok.transferCiphertextHash(ref), keccak256(r));
+        bytes32 to = vm.parseBytes32(string.concat("0x", vm.parseJsonString(j, ".rows[0].header.toUA")));
+        assembly ("memory-safe") {
+            mstore(add(r, mload(r)), to)
+        }
+        assertEq(r.length, vm.parseJsonUint(j, ".rows[0].bundle_bytes"), "bundle_bytes");
+        assertEq(
+            keccak256(r),
+            vm.parseBytes32(string.concat("0x", vm.parseJsonString(j, ".rows[0].bundle_keccak"))),
+            "keccak"
+        );
+    }
 
     /// BUNDLE: `entryPtr` is the op blob (`R ‖ v_f`): no second SSTORE2, `transferEntry` = `R`, the hash unchanged.
     function test_opBlobIsTheBundle() public {

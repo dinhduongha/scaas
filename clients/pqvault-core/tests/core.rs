@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `pqvault-core` without a chain (plan V10): P1 before any other work (no SDK call recorded by a test seam), a pending or an
-//! unverified vault never unlocked, the dependency rule (C1, CLI-PQV-01), and no key byte in the crate's public surface.
+//! unverified vault never unlocked, the dependency rule (C1, CLI-PQV-0001), and no key byte in the crate's public surface.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -75,8 +75,21 @@ impl Net for Recorder {
         _: &str,
         _: Value,
         _: KeyRef,
+        _: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         self.0.lock().unwrap().push("call".into());
+        Err(SdkError::Argument)
+    }
+    async fn quote(
+        &self,
+        _: &str,
+        _: Addr,
+        _: &str,
+        _: Value,
+        _: KeyRef,
+        _: KeyRef,
+    ) -> Result<scaas_sdk::app_core::AppQuote, SdkError> {
+        self.0.lock().unwrap().push("quote".into());
         Err(SdkError::Argument)
     }
 }
@@ -85,7 +98,7 @@ static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn setup() -> (PqVault, Arc<Recorder>, String, String) {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -125,6 +138,18 @@ fn ua_key(seed: &str, kind: u16) -> KeyRef {
     }
 }
 
+/// A payer of `k`'s seed (its native EVM key).
+fn payer(k: &KeyRef) -> KeyRef {
+    let (KeyRef::Ua { seed, .. } | KeyRef::Native { seed, .. }) = k else {
+        unreachable!()
+    };
+    KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    }
+}
+
 fn at() -> Instance {
     Instance {
         chain: "anvil".into(),
@@ -142,7 +167,7 @@ fn info() -> VaultInfo {
     }
 }
 
-/// P1 (CLI-PQV-06): a 12-word set, a native key and a classical kind are refused before any SDK call; the positive control (a
+/// P1 (CLI-PQV-0006): a 12-word set, a native key and a classical kind are refused before any SDK call; the positive control (a
 /// PQ kind of the 24-word set) passes P1 and reaches the seam.
 #[tokio::test(flavor = "multi_thread")]
 async fn p1_refusals_before_any_call() {
@@ -174,7 +199,7 @@ async fn p1_refusals_before_any_call() {
             vec![]
         };
         let r = pv
-            .create_vault(&k, &info(), &m, &at(), Mode::Portable, &off)
+            .create_vault(&k, &info(), &m, &at(), Mode::Portable, &off, payer(&k))
             .await;
         assert_eq!(format!("{:?}", r.err().unwrap()), want);
         let r = pv.recover(&k, &at()).await;
@@ -183,7 +208,15 @@ async fn p1_refusals_before_any_call() {
     }
     let k = PqVault::vault_key(&full, 1);
     let r = pv
-        .create_vault(&k, &info(), &members(&pv, &k), &at(), Mode::Portable, &off)
+        .create_vault(
+            &k,
+            &info(),
+            &members(&pv, &k),
+            &at(),
+            Mode::Portable,
+            &off,
+            payer(&k),
+        )
         .await;
     assert!(matches!(r, Err(Error::Sdk(_))));
     assert_eq!(
@@ -207,13 +240,13 @@ async fn passphrase_length() {
     }];
     let short = Passphrase::On(sec("fifteen chars!!".as_bytes()));
     let r = pv
-        .create_vault(&k, &info(), &m, &at(), Mode::Portable, &short)
+        .create_vault(&k, &info(), &m, &at(), Mode::Portable, &short, payer(&k))
         .await;
     assert!(matches!(r, Err(Error::PassphraseTooShort)));
     assert!(rec.0.lock().unwrap().is_empty());
     let ok = Passphrase::On(sec("sixteen chars!!!".as_bytes()));
     let r = pv
-        .create_vault(&k, &info(), &m, &at(), Mode::Portable, &ok)
+        .create_vault(&k, &info(), &m, &at(), Mode::Portable, &ok, payer(&k))
         .await;
     assert!(matches!(r, Err(Error::Sdk(_))));
 }
@@ -275,7 +308,7 @@ async fn pending_and_unverified_never_unlock() {
     assert!(rec.0.lock().unwrap().is_empty());
 }
 
-/// CLI-PQV-01: `scaas-sdk` is the only SCaaS crate the library depends on (`cargo tree -e normal --depth 1`).
+/// CLI-PQV-0001: `scaas-sdk` is the only SCaaS crate the library depends on (`cargo tree -e normal --depth 1`).
 #[test]
 fn depends_on_the_sdk_only() {
     let out = std::process::Command::new(env!("CARGO"))
@@ -309,7 +342,7 @@ fn depends_on_the_sdk_only() {
     }
 }
 
-/// C1 (CLI-PQV-12): the library never calls the SDK's test entries that take or give key bytes, and no public item of it
+/// C1 (CLI-PQV-0012): the library never calls the SDK's test entries that take or give key bytes, and no public item of it
 /// carries a key: every key is an `AppKey` handle in a private field (a scan of `src/`).
 #[test]
 fn no_key_bytes_in_the_surface() {
@@ -340,8 +373,8 @@ fn no_key_bytes_in_the_surface() {
 /// the warning.
 #[test]
 fn migration_plan_and_warning() {
-    use pqvault_core::ItemVersion;
-    let v = |id: u8, value: Value| ItemVersion {
+    use pqvault_core::{Item, ItemVersion};
+    let v = |id: u8, value: Item| ItemVersion {
         item_id: B32([id; 32]),
         version: 1,
         version_count: 1,
@@ -352,11 +385,11 @@ fn migration_plan_and_warning() {
     let from = vec![(
         B32([1; 32]),
         vec![
-            v(1, serde_json::json!({"type": "login", "title": "a"})),
-            v(2, serde_json::json!({"type": "deleted"})),
+            v(1, Item::new("login")),
+            v(2, Item::deleted()),
             ItemVersion {
                 value: Err(Error::Unreadable),
-                ..v(3, Value::Null)
+                ..v(3, Item::new("login"))
             },
         ],
     )];
@@ -367,7 +400,7 @@ fn migration_plan_and_warning() {
     assert!(p.warning.contains("stay on chain") && p.warning.contains("changed at its service"));
 }
 
-/// Owner 2026-11-22 (CLI-PQV-15 (2)): `generate_passphrase` gives 6 BIP-39 English words, drawn below the SDK, with no
+/// Owner 2026-11-22 (CLI-PQV-0015 (2)): `generate_passphrase` gives 6 BIP-39 English words, drawn below the SDK, with no
 /// network call.
 #[tokio::test(flavor = "multi_thread")]
 async fn generated_passphrase_is_six_bip39_words() {
@@ -390,7 +423,7 @@ async fn generated_passphrase_is_six_bip39_words() {
     assert!(rec.0.lock().unwrap().is_empty());
 }
 
-/// CTR-PQV-18: the vector row `createTreeKem` (shared0's create record with groupMode 1, signed by its creator) is
+/// CTR-PQV-0018: the vector row `createTreeKem` (shared0's create record with groupMode 1, signed by its creator) is
 /// `ChainUnverified` at verify before any SDK call; the control, the same record with groupMode 0, reaches the seam's
 /// signature check.
 #[tokio::test(flavor = "multi_thread")]

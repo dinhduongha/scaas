@@ -1,4 +1,4 @@
-//! Value entries (spec §2 rows 4–7, 10, 12, 15; §3.4, §3.7; CTR-MTX-16, CTR-MTX-26; NET-ALL-28): `mtx_pay` (op 0, a
+//! Value entries (spec §2 rows 4–7, 10, 12, 15; §3.4, §3.7; CTR-MTX-0016, CTR-MTX-0026; NET-ALL-0028): `mtx_pay` (op 0, a
 //! `pay_ref`), `mtx_pay_meta` (op 0, `pay_ref = metaPayId(salt, meta)`, `lane = payLane(pay_ref)`, nonce 0),
 //! `mtx_transfer` (op 4, no `pay_ref`), `mtx_execute_transfer` (op 5, any `pay_ref`). Each consumes the payer's lane
 //! `(from, lane)` at `nonce` (lanes are per payer and never removed, so a `(from, pay_ref)` pays once through pay-meta and
@@ -51,7 +51,7 @@ fn pay_meta_shape(op: &MetaOp, salt: &[u8; 32], meta: &[u8]) -> R<()> {
     Ok(())
 }
 
-/// NET-ALL-23 item 3 (ruling R8): with `POLICY_PASSKEY_FOR_VALUE` a value op is signed by a passkey, or by an msig whose
+/// NET-ALL-0023 item 3 (ruling R8): with `POLICY_PASSKEY_FOR_VALUE` a value op is signed by a passkey, or by an msig whose
 /// members are all passkeys (no wallet key and no near-account weight can count).
 pub(crate) fn value_policy(s: &Subject, auth: &Auth) -> R<()> {
     let passkey = match auth {
@@ -102,7 +102,7 @@ impl Token {
     /// The only authorisation of a routed pay (Task 9 `relay_fee_<entry>`, Task 10 router hold): op 0 with `pay_ref =
     /// ref`, `lane = payLane(ref)`, nonce 0, `relayer == Some(marker)` (`signed` with `marker` as relayer: rule 7, so a
     /// plain entry can never settle it), the payee `open_payee` (the submitting relayer) when `op.to` is the marker (open
-    /// mode, CTR-MTX-27 step 5) else `op.to`, then the value policy, the lane, the balance (`pay_checks`). Callers do
+    /// mode, CTR-MTX-0027 step 5) else `op.to`, then the value policy, the lane, the balance (`pay_checks`). Callers do
     /// `open_lazily`, `settle_pay(op, &op.from, &routed.payee)`, `charge_storage` with what this returns.
     pub(crate) fn routed_plan(
         &self,
@@ -265,7 +265,7 @@ impl Token {
         self.value_entry(&op, &auth, OP_PAY, None);
     }
 
-    /// CTR-MTX-26: the plain pay of `pay_ref = metaPayId(salt, meta)` on `payLane(pay_ref)` at nonce 0 (the same signed
+    /// CTR-MTX-0026: the plain pay of `pay_ref = metaPayId(salt, meta)` on `payLane(pay_ref)` at nonce 0 (the same signed
     /// op), `payment_meta` before `payment_settled`. No contract cap on `meta` (bounded by NEAR's log limit).
     #[payable]
     pub fn mtx_pay_meta(

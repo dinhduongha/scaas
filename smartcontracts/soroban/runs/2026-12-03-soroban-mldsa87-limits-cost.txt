@@ -1,0 +1,20 @@
+# soroban-mldsa87: entry-limit edges and ML-DSA cost (review rows D-1, A-1; record for R-2)
+# tree: soroban-mldsa87 at 1845baf79; unit test host (Env::default(), SDK mainnet limits: entry 65,536 B)
+# full output in git-ignored logs; this file keeps the figures the docs quote
+
+## D-1 edges (real ML-DSA-87 signatures; slot 4,832 B)
+register_msig 13-of-13 0x0134: fits, pop 62,880 B
+register_msig 14 slots: refused, "contract data entry ... size: 68908 > 65536"
+set_pqz_key n2048-kmax1024: 10 fit; 11 refused, size 69,816 B
+set_pqz_key n2304-kmax4096:  9 fit; 10 refused, size 67,032 B
+set_pqz_key n2560-kmax16384: 9 fit; 10 refused, size 69,080 B
+set_pqz_key n2816-kmax65536: 8 fit;  9 refused, size 66,296 B
+tests: ua_portable_{register_msig,set_pqz_key_msig}_mldsa87_{largest_fits,over_limit*}: 10 passed
+
+## A-1 cost (host budget instructions; deterministic, not wall-clock)
+wasm 61,154 B (46.7 % of 131,072 B)
+kind      | release wasm register (cpu, mem) | require_authorized (cpu, mem) | native register | native require_authorized
+mldsa44   | 3,356,598 / 1,646,113 | 2,494,961 / 1,580,531 | 2,232,483 / 171,073 | 1,703,217 / 110,128
+mldsa65   | 4,448,373 / 1,681,216 | 3,459,797 / 1,607,725 | 3,325,967 / 206,176 | 2,674,907 / 137,322
+mldsa87   | 6,193,718 / 1,731,090 | 5,056,348 / 1,649,261 | 5,057,478 / 256,050 | 4,268,701 / 178,858
+tests: mldsa_register_and_authorize_cost, mldsa_register_and_authorize_cost_wasm (ignored in CI; needs build.sh soroban): 2 passed

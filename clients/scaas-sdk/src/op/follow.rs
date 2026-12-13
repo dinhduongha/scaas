@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Following (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final block `f` (an
+//! Following (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final block `f` (an
 //! agreed read, or under failover the first endpoint when it is not `discovered`): the executed event of the operation's digest
 //! (`Landed`), its lane nonce spent without that event (`Consumed`), `validUntil` below `f`'s timestamp with the nonce unspent
 //! (`Expired`). Everything else is `InFlight` with what is known: a gateway's refusal, every node giving up, a failed or
@@ -24,6 +24,7 @@ fn detail_of(s: &str) -> InFlight {
         "TxFinalFailed" => InFlight::TxFinalFailed,
         "TxReplaced" => InFlight::TxReplaced,
         "SimRefused" => InFlight::SimRefused,
+        "VerdictPending" => InFlight::VerdictPending,
         _ => InFlight::Signed,
     }
 }
@@ -44,6 +45,9 @@ fn stored(row: &Row) -> OpState {
         },
         ("expired", _) => OpState::Expired {
             basis: crate::events::Basis::parse(row.basis.as_deref()),
+        },
+        ("imported", _) => OpState::InFlight {
+            detail: InFlight::Imported,
         },
         _ => OpState::InFlight {
             detail: detail_of(&row.detail),
@@ -66,19 +70,61 @@ fn executed_topic(kind: &str) -> B256 {
 type Facts = (Option<(u64, String)>, bool, u64);
 
 impl Op {
+    /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
+    /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
+    /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
+    /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
+    /// operation, or one not `imported`.
+    pub async fn follow_imported(&self, op: String) -> Result<(), SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let mut row = state::row(&sdk, &op).await?;
+                if row.state != "imported" {
+                    return Err(SdkError::Argument);
+                }
+                row.state = "sent".into();
+                row.imported = true;
+                state::put(&sdk, &row).await
+            })
+            .await
+    }
+
+    /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
+    /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
+    /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
+    /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
+    /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
+    /// (`VerdictRefused`, `PreparedStale`, ...). `None` for an operation never refused so (an import's reason is dropped at
+    /// the import). `Argument`: no such operation.
+    pub async fn refusal(&self, op: String) -> Result<Option<String>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                Ok(state::row(&sdk, &op).await?.refusal.map(|r| {
+                    r.chars()
+                        .filter(|c| scaas_rpc::error::shown_char(*c))
+                        .take(state::REFUSAL_MAX)
+                        .collect()
+                }))
+            })
+            .await
+    }
+
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-    /// is final: it is not read again. `Argument`: no such operation.
+    /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
+    /// `InFlight { Imported }`. `Argument`: no such operation.
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
                 let mut row = state::row(&sdk, &op).await?;
                 let was = stored(&row);
-                if was.is_terminal() {
+                if was.is_terminal() || row.state == "imported" {
                     return Ok(was);
                 }
-                let (profile, _, pool) = evm(&sdk, &row.chain)?;
-                let choice = final_block(&profile);
+                let (chain_profile, _, pool) = evm(&sdk, &row.chain)?;
+                let choice = final_block(&chain_profile);
                 let now = if row.kind == "native" {
                     native_state(&pool, &row, choice).await
                 } else if row.kind == "registry" {
@@ -114,7 +160,7 @@ impl Op {
                         .unwrap_or(0);
                     let (kind, from_block) = (row.kind.clone(), row.from_block.max(scanned));
                     // a router op of a derived id reads the map the router checks it on, as prepare and submit did (G1,
-                    // CTR-GOV-33; review D-1: `mtxNonce` there read another map, a spent nonce of it `consumed` while in flight)
+                    // CTR-GOV-0033; review D-1: `mtxNonce` there read another map, a spent nonce of it `consumed` while in flight)
                     let target = super::gov_target(&row.message);
                     let (lane, filter, kind) = (&lane, &filter, kind.as_str());
                     let pool = &pool;
@@ -183,7 +229,7 @@ impl Op {
                     match landed {
                         Some((block, hash)) if decisive => OpState::Landed { block, hash },
                         _ if decisive && failed(spent, ts) => {
-                            // review T26 B-11 (CLI-RPC-09, owner 2026-11-17, T13 S7): under strict_majority a failed-for-good
+                            // review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under strict_majority a failed-for-good
                             // rests on the agreed read at `finalized`; a read at another depth that shows one reads it again
                             let (landed, spent, ts) = if strict && choice != BlockChoice::Finalized
                             {

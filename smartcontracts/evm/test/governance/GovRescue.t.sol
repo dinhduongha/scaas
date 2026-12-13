@@ -82,8 +82,8 @@ contract MainLeg is MockERC20 {
     }
 }
 
-/// @notice D6, rescue (spec §6.2; CTR-GOV-06, -14; A15, A16, R-16): `RESCUABLE` (17), always locked; `rescueTo` only with it
-///         (0 there: the constant dev address, CTR-GOV-25);
+/// @notice D6, rescue (spec §6.2; CTR-GOV-0006, -0014; A15, A16, R-16): `RESCUABLE` (17), always locked; `rescueTo` only with it
+///         (0 there: the constant dev address, CTR-GOV-0025);
 ///         `rescue(asset)`, anyone, `nonReentrant`, pays what the token does not owe to the immutable `rescueTo`, the first
 ///         row of §6.2 that matches deciding; `DexPuller.rescue` moves its whole balance of a token, and spends no allowance.
 ///         `NORMAL` and `WRAPPED` here (the test plays the factory); the DEX on a real factory; the confidential kinds below.
@@ -397,13 +397,13 @@ contract GovRescueTest is Test {
         assertEq(n.lockedFeatures() & RESCUABLE, RESCUABLE, "always locked");
     }
 
-    /// CTR-GOV-25 (owner 2026-11-12): the bit with `rescueTo` 0 stores the constant dev address; `rescueTo()` answers it
+    /// CTR-GOV-0025 (owner 2026-11-12): the bit with `rescueTo` 0 stores the constant dev address; `rescueTo()` answers it
     /// and a rescue (an ERC-20, the native coin) pays it, on `NORMAL` and `WRAPPED`. Without the bit: 0, no rescue.
     function test_rescueToZeroIsTheDevAddress() public {
         assertEq(
             RescueLib.SCAAS_DEV_RESCUE,
-            0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465,
-            "the vault (was the EOA 0x0389f77E846ff687d44db57bcC9DCB55dd6f4131, then the one-owner vault 0xc564b98ad818d5C870f4B2058C95435259D126cf, then 0xE20dddfCa81db0Bd8F1036189f20739e1605dF34 with ERC-5267 fields 0x0d)"
+            0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099,
+            "the vault (was the EOA 0x0389f77E846ff687d44db57bcC9DCB55dd6f4131, then the one-owner vault 0xc564b98ad818d5C870f4B2058C95435259D126cf, then 0xE20dddfCa81db0Bd8F1036189f20739e1605dF34 with ERC-5267 fields 0x0d, then 0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465, then 0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73 with admin 0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C)"
         );
         address dev = RescueLib.SCAAS_DEV_RESCUE;
         IFactoryToken.TokenConfig memory c = _base(address(0));
@@ -475,7 +475,7 @@ contract GovRescueDexTest is Test {
         assertEq(foo.balanceOf(address(p)), 0);
     }
 
-    /// CTR-GOV-25: `DexConfig.rescueTo` 0 is the constant dev address; the puller's rescue pays it.
+    /// CTR-GOV-0025: `DexConfig.rescueTo` 0 is the constant dev address; the puller's rescue pays it.
     function test_pullerRescueToZeroIsTheDevAddress() public {
         DexPuller p = DexPuller(_dex(address(0), "d").puller());
         assertEq(p.rescueTo(), RescueLib.SCAAS_DEV_RESCUE);
@@ -485,7 +485,7 @@ contract GovRescueDexTest is Test {
     }
 
     /// Fable D P3-5: a stray at the DEX goes to the same `rescueTo` by anyone (the puller's rule): the whole balance, the
-    /// event; with `rescueTo` 0 the constant dev address (CTR-GOV-25).
+    /// event; with `rescueTo` 0 the constant dev address (CTR-GOV-0025).
     function test_dexRescueWholeBalance() public {
         SCaaSDex d = _dex(TO, "d");
         foo.mint(address(d), 70);

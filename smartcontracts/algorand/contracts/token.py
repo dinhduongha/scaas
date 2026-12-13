@@ -59,7 +59,7 @@ BOX_BYTE = 400
 MBR_AMOUNT_BOX = BOX_FLAT + BOX_BYTE * (33 + 32)  # "b" / "u" / "a" boxes
 MBR_LANE_BOX = BOX_FLAT + BOX_BYTE * (33 + 8)  # also a "n" min_nonce box
 MBR_ORDER_BOX = BOX_FLAT + BOX_BYTE * (33 + 1)
-MIN_NONCE_CAP = 2**63  # CTR-DEX-10: min_nonce < 2^(w−1), w = 64
+MIN_NONCE_CAP = 2**63  # CTR-DEX-0010: min_nonce < 2^(w−1), w = 64
 FILLED = 1
 CANCELLED = 2
 
@@ -133,7 +133,7 @@ class Token(arc4.ARC4Contract):
 
     @arc4.abimethod
     def arc200_transferFrom(self, owner: Account, to: Account, value: arc4.UInt256) -> bool:
-        """CTR-TOK-01: only an app spends an allowance (the sender is the calling app's own address)."""
+        """CTR-TOK-0001: only an app spends an allowance (the sender is the calling app's own address)."""
         before = Global.current_application_address.min_balance
         assert called_by_app(), "transferFrom: only an app (CTR-TOK-01)"
         key = allowance_key(owner, Txn.sender)
@@ -147,7 +147,7 @@ class Token(arc4.ARC4Contract):
 
     @arc4.abimethod
     def arc200_approve(self, spender: Account, value: arc4.UInt256) -> bool:
-        """CTR-TOK-01 / README principle 4: an app approves an app. The spender's app id is the call's first foreign
+        """CTR-TOK-0001 / README principle 4: an app approves an app. The spender's app id is the call's first foreign
         app (`Txn.applications(1)`), whose address must equal `spender` (an address alone cannot show it is an app's)."""
         before = Global.current_application_address.min_balance
         assert called_by_app(), "approve: only an app (CTR-TOK-01)"
@@ -183,7 +183,7 @@ class Token(arc4.ARC4Contract):
     # ------------------------------------------------------------ signed entries (§3.4 names, op codes)
     @arc4.abimethod
     def mtx_pay(self, op: MetaOp, auth: Bytes, open_payee: Account) -> None:
-        """Op 0 with a pay_ref. Open mode (CTR-MTX-27 step 5): when the caller is an app and `op.to == op.relayer ==`
+        """Op 0 with a pay_ref. Open mode (CTR-MTX-0027 step 5): when the caller is an app and `op.to == op.relayer ==`
         its address (the router), `open_payee` (the relayer that submitted the outer group) is paid; else `op.to`."""
         before = Global.current_application_address.min_balance
         payee = op.to
@@ -199,7 +199,7 @@ class Token(arc4.ARC4Contract):
 
     @arc4.abimethod
     def mtx_pay_meta(self, op: MetaOp, auth: Bytes, salt: Bytes32, meta: Bytes) -> None:
-        """CTR-MTX-26: the plain pay of `pay_ref = metaPayId(salt, meta)` on `payLane(pay_ref)` at nonce 0; `meta`
+        """CTR-MTX-0026: the plain pay of `pay_ref = metaPayId(salt, meta)` on `payLane(pay_ref)` at nonce 0; `meta`
         never parsed, logged in `PaymentMeta` before `PaymentSettled`."""
         before = Global.current_application_address.min_balance
         assert (
@@ -230,7 +230,7 @@ class Token(arc4.ARC4Contract):
             return self._trade_need(op.to)
         return self._need(op.from_, op.lane, op.to)
 
-    # ------------------------------------------------------------ DEX legs (T14; §4.1, §4.7; CTR-DEX-09 / -10)
+    # ------------------------------------------------------------ DEX legs (T14; §4.1, §4.7; CTR-DEX-0009 / -0010)
     @arc4.abimethod
     def mtx_trade(self, op: MetaOp, auth: Bytes, order: Order) -> None:
         """Op 1, a settlement leg, pulled only by the order's DEX: an app (an inner call from it) whose address is
@@ -283,7 +283,7 @@ class Token(arc4.ARC4Contract):
 
     @arc4.abimethod
     def mtx_invalidate_nonces(self, op: MetaOp, auth: Bytes, lane: Bytes32, min_nonce: arc4.UInt64) -> None:
-        """Op 15: voids the holder's orders on `lane` below `min_nonce` (< 2^63, CTR-DEX-10; strictly increasing: a
+        """Op 15: voids the holder's orders on `lane` below `min_nonce` (< 2^63, CTR-DEX-0010; strictly increasing: a
         repeat is a no-op, refused). Moves no value (account `verify_key`). MBR: the min_nonce box once per lane."""
         before = Global.current_application_address.min_balance
         admin_shape(op, UInt64(OP_INVALIDATE_NONCES), lane.bytes + min_nonce.bytes)

@@ -26,7 +26,7 @@ pub enum Code {
     PrivateFromOpenPeer,
     Unsupported,
     /// R45: an address body (`meta_tx`) for an entry no contract has any more: an address `MetaTransfer`, or any address
-    /// body on a registered token (CTR-MTX-30; the job API's name, R43).
+    /// body on a registered token (CTR-MTX-0030; the job API's name, R43).
     OpKindMismatch,
     /// MD-10: a derived `from` in a UA body; no peer check of a derived `UASig` is ruled yet.
     DerivedFromUnsupported,

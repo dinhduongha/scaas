@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v6) by P/Invoke (spec 2026-11-05-ua-rs-sign §9.2, plan T13f). The
+// The ua-rs wallet through libscaas_ua_c (clients/ua-c, the C ABI of AbiVersionRequired) by P/Invoke (spec 2026-11-05-ua-rs-sign §9.2, plan T13f). The
 // identity port (Ua.cs) stays this assembly's own code and the independent cross-check; signing, KEM, seal, vault, backup, link
 // and the Zether and PQZ facades are the library's.
-// Load: every entry point checks once that scaas_ua_abi_version() is 7 and scaas_ua_features() a build this binding knows
+// Load: every entry point checks once that scaas_ua_abi_version() is 8 and scaas_ua_features() a build this binding knows
 // (LibraryMismatchException otherwise). Secrets: secret inputs are byte[] (a string cannot be wiped); the NUL-terminated copy this
 // binding makes of one is a pinned array zeroed by CryptographicOperations.ZeroMemory after the call; secret outputs are pinned
 // byte[] the caller wipes with UaLib.Wipe. Handles: SafeHandle (freed exactly once; a call in flight holds a reference, so
@@ -18,7 +18,7 @@ using System.Text;
 
 namespace Scaas.Ua;
 
-/// <summary>The library is not ABI 6, or its feature bits are not a build this binding knows.</summary>
+/// <summary>The library's ABI is not AbiVersionRequired, or its feature bits are not a build this binding knows.</summary>
 public sealed class LibraryMismatchException(string message) : Exception(message);
 
 /// <summary>A status of the library: <see cref="Code"/> is its name ("UASealOpen" ...), <see cref="Detail"/> its detail (never an input).</summary>
@@ -282,7 +282,7 @@ internal sealed unsafe class Args : IDisposable
 /// <summary>The library's module-level calls, constants, the load check and the secret helpers.</summary>
 public static unsafe class UaLib
 {
-    public const uint AbiVersionRequired = 7;
+    public const uint AbiVersionRequired = 8;
     public const ulong FeatureWallet = 1 << 0, FeaturePq = 1 << 1, FeatureFalcon = 1 << 2, FeatureZether = 1 << 3, FeaturePqz = 1 << 4,
         FeaturePqzSetN2048Kmax1024 = 1 << 5, FeaturePqzSetN2304Kmax4096 = 1 << 6, FeaturePqzSetN2560Kmax16384 = 1 << 7,
         FeaturePqzSetN2816Kmax65536 = 1 << 8, FeatureExternal = 1 << 9, FeatureMlock = 1 << 10;
@@ -562,7 +562,7 @@ public static unsafe class UaLib
         return OutStr(1024, (o, ref n) => Native.scaas_ua_pqz_set(o, ref n));
     }
 
-    /// <summary>P6h (3), CLI-SGN-55 (clientkeys <c>openPqKey</c>): the PQZ key of a leaf vault of <see cref="Wallet.SealPqKey"/>,
+    /// <summary>P6h (3), CLI-SGN-0055 (clientkeys <c>openPqKey</c>): the PQZ key of a leaf vault of <see cref="Wallet.SealPqKey"/>,
     /// with no wallet: exactly one of the passphrase and prf32; every refusal of the vault is UAVaultOpen.</summary>
     public static PqzKey PqzOpenLeaf(string vaultJson, uint account, uint index, ulong version = 0, byte[]? passphrase = null, byte[]? prf32 = null)
     {
@@ -771,7 +771,7 @@ public sealed unsafe class Wallet : IDisposable
         return new PqzKey(k);
     }
 
-    /// <summary>P6h (3), CLI-SGN-55 (clientkeys <c>sealPqKey</c>): the PQZ leaf of account / index / version sealed as a vault
+    /// <summary>P6h (3), CLI-SGN-0055 (clientkeys <c>sealPqKey</c>): the PQZ leaf of account / index / version sealed as a vault
     /// v2 JSON of label <c>pqz:registry:&lt;account&gt;:&lt;index&gt;:&lt;version&gt;</c> (a new vault each call).</summary>
     public string SealPqKey(uint account, uint index, ulong version, byte[] passphrase)
     {
@@ -811,7 +811,7 @@ public sealed unsafe class Wallet : IDisposable
 
     /// <summary>The wallet a backup container carries, or null when <paramref name="current"/> holds that generation already (an older one
     /// is UABackupRollback). <paramref name="msigCurrent"/>: <c>{"&lt;msig id&gt;": {msig, enabled}}</c>, the current structure of an
-    /// updated msig (CTR-UA-44); null = none updated.</summary>
+    /// updated msig (CTR-UA-0044); null = none updated.</summary>
     public static Wallet? RestoreBackup(KemKey kk, string container, string expect, string? members = null, string? accepted = null,
         string? msigCurrent = null, Wallet? current = null, byte[]? bip39Passphrase = null) =>
         Restore(false, kk, container, expect, members, accepted, msigCurrent, current, bip39Passphrase);

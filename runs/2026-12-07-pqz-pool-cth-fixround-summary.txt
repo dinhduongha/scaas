@@ -1,0 +1,9 @@
+# pqzh-ligero runs/ct.sh (ctgrind / memcheck), the L0+L1 review fix round's end, full mask 1048575 (the twelve PQZH
+# relations and the pool relations: per name C0 and C1 where it varies on C, both matrices; call 37), nprove 1, built
+# with feature ctgrind alone (no test-hooks, cx R-11 + Fable C-2). valgrind-3.22.0, rustc 1.100.1. Full logs local.
+# Closes Fable F-1 (the constant-time evidence of L1 Task 26a / L0 group 2 committed under runs/).
+step | commit | rc | counts
+cth n2304-kmax4096 | 522be691d | 0 | 40/40 relations proved and verified, secret-dependent reports 0
+cth n2048-kmax1024 | ef0235895 | 0 | 40/40 relations proved and verified, secret-dependent reports 0
+cth n2560-kmax16384 | ef0235895 | 0 | 40/40 relations proved and verified, secret-dependent reports 0
+# 522be691d -> ef0235895: docs only (the specs' status tags); the measured code is the same tree.

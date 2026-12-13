@@ -4,14 +4,17 @@
 // container is the C++ store's `keystore`. Valid rows list their seeds and every seed opens with the rows' passphrase (its
 // accounts listed); refused rows fail with their named error. Then: a C++ authenticator's PRF through the copy call (passkey
 // unlock), a panic as Internal, a C++ exception in the store and in the authenticator (Unexpected on the Rust side: no panic,
-// the SDK's error), a cancel token, `next_blocking`, the load check. Secrets go in and out only by the copy calls.
+// the SDK's error), a cancel token, `next_blocking`, the load check; the user profiles (plan W7). Secrets go in and out only by
+// the copy calls.
 #include "scaas_sdk.hpp"
 #include "scaas_sdk_ffi.hpp"
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <random>
 #include <sstream>
 
 #include "copycall.hpp"
@@ -294,6 +297,37 @@ int main(int argc, char **argv) {
     CHECK(ec == "Cancelled", "cancel: %s", ec.c_str());
     CHECK(sdk->vault()->seeds_blocking(nullptr).size() == 1, "control: after the panic and the cancel");
     std::printf("ok panic %s, cancel %s\n", ep.c_str(), ec.c_str());
+
+    // user-profiles plan W7: a temporary root (mode 0700); new, list shows "default", create, open, sdk, lock, open again;
+    // the refusals by code
+    {
+        namespace fs = std::filesystem;
+        auto root =
+            fs::temp_directory_path() / ("scaas-sdk-cpp-user-profiles-" + std::to_string(std::random_device{}()));
+        fs::create_directory(root);
+        fs::permissions(root, fs::perms::owner_all, fs::perm_options::replace);
+        auto ps = s::user_profiles_new_blocking(
+            s::ProfilesConfig{1, s::features(), root.string(), s::limits_default(), 1u << 20}, nullptr, nullptr);
+        auto listed = ps->list_blocking(nullptr);
+        CHECK(listed.size() == 1 && listed[0].name == "default", "user profiles: first run \"default\"");
+        auto work = ps->create_blocking("Work", nullptr);
+        CHECK(ps->list_blocking(nullptr).size() == 2, "user profiles: created");
+        auto p = ps->open_blocking(work.id, std::nullopt, nullptr);
+        auto inuse = failure([&] { ps->open_blocking(work.id, std::nullopt, nullptr); });
+        CHECK(inuse == "ProfileInUse", "user profiles: a second open %s", inuse.c_str());
+        auto unknown =
+            failure([&] { ps->open_blocking("01890000-0000-7000-8000-000000000000", std::nullopt, nullptr); });
+        CHECK(unknown == "ProfileUnknown", "user profiles: no such profile %s", unknown.c_str());
+        auto psdk = p->sdk_blocking(s::ProfileSdkConfig{{}, std::nullopt, {}, std::nullopt}, nullptr);
+        CHECK(psdk->vault()->seeds_blocking(nullptr).empty(), "user profiles: the user profile's Sdk answers");
+        p->lock_blocking(nullptr);
+        auto locked = failure([&] { psdk->vault()->seeds_blocking(nullptr); });
+        CHECK(locked == "ProfileLocked", "user profiles: the lock closed the Sdk %s", locked.c_str());
+        auto again = ps->open_blocking(work.id, std::nullopt, nullptr);
+        again->lock_blocking(nullptr);
+        fs::remove_all(root);
+        std::printf("ok user profiles: %s, %s, %s\n", inuse.c_str(), unknown.c_str(), locked.c_str());
+    }
     std::printf("%s (%d failures)\n", bad ? "FAIL" : "PASS", bad);
     return bad ? 1 : 0;
 }

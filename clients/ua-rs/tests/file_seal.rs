@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The generic file seal of the core (decisions CLI-SDK-33 (35); CLI-UAL-65): with `app-core` and without `fam-arweave` a file
+//! The generic file seal of the core (decisions CLI-SDK-0033 (35); CLI-UAL-0065): with `app-core` and without `fam-arweave` a file
 //! is sealed and opened (the gate step `ua-core` runs this file with `--no-default-features --features app-core`); the object
 //! is exactly bucket + 16 bytes; `open_file` refuses another length, another `size`, another `sha256` and another key, each
 //! beside its control; the file key is a `File` handle no other operation takes.

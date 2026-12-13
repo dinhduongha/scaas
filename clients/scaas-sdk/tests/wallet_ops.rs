@@ -85,7 +85,9 @@ async fn setup(gateways: usize) -> T {
             c.domains.insert(at.into(), (name.into(), salt.clone()));
         }
         c.gw_info["chains"][0]["chain_uid"] = json!(salt);
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint (Sdk::open_with_checkpoints)
+        c.no_block_0 = true;
         // the registry holds every receiver here (a pay to a derived UA needs a registry: owner 2026-11-19, R3)
         let sel = fake_chain::keccak_hex(b"isRegistered(bytes32)")[..10].to_string();
         c.answers
@@ -96,7 +98,7 @@ async fn setup(gateways: usize) -> T {
     for _ in 0..gateways {
         gws.push(endpoint(&serve(chain.clone()).await));
     }
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -127,16 +129,19 @@ async fn setup(gateways: usize) -> T {
         family_params: None,
     };
     let store = MemoryStore::new();
-    let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
-        store: store.clone(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(std::sync::Arc::new(|| 1_800_000_000)),
-        gas_tables: vec![],
-    })
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: store.clone(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(std::sync::Arc::new(|| 1_800_000_000)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[&url]),
+    )
     .await
     .unwrap();
     let seed = sdk
@@ -157,6 +162,7 @@ async fn setup(gateways: usize) -> T {
             network: "evm".into(),
             secret: sec(&private),
             vault_passphrase: sec(PASS.as_bytes()),
+            key_passphrase: None,
         })
         .await
         .unwrap();
@@ -180,12 +186,17 @@ async fn setup(gateways: usize) -> T {
 /// A signed operation of another party as a row of `sdk.state` (public data, the row's own form): its contract and calldata,
 /// its job `op` naming `token` (a relay fee's paid call). Returns its id.
 async fn plant_row(t: &T, contract: &str, calldata: &str) -> String {
+    plant_row_in(t, contract, calldata, "sent").await
+}
+
+/// [`plant_row`] with the row's state `state` (`imported`: as a user profile import marks it).
+async fn plant_row_in(t: &T, contract: &str, calldata: &str, state: &str) -> String {
     use scaas_sdk::vault::{SecureStore, StorePolicy};
     let op = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f";
     let row = json!({"op": op, "chain": "local", "entry": "mtxBurn", "struct": "UABurn", "kind": "token", "contract": contract,
         "from": "", "batch": "", "nonce": "", "valid_until": 0, "digest": format!("0x{}", "00".repeat(32)),
         "op_json": {"entry": "mtxBurn", "contract": "token", "token": contract, "struct": "UABurn"}, "calldata": calldata,
-        "raw": null, "tx_id": null, "tx_nonce": null, "path": "gateway", "payer": null, "from_block": 0, "state": "sent",
+        "raw": null, "tx_id": null, "tx_nonce": null, "path": "gateway", "payer": null, "from_block": 0, "state": state,
         "detail": "Queued", "landed": null, "relayer_bound": false});
     // under the store's lock, as the SDK's own writes of `sdk.state` (a send task may be writing a row)
     let _lock = t.store.lock("sdk.state".into()).await.unwrap();
@@ -540,7 +551,7 @@ fn leaves(prefix: &str, m: &Value, out: &mut Vec<(String, String)>) {
 
 /// The bodies the fake got, JSON-RPC and gateway, that carry `hex` (no `0x`).
 /// A gas row for every entry and domain kind (the transfer on ids too), signed by a native EVM key (the tests' imported key),
-/// on a fresh lane or not (owner 2026-11-19, ruling B: the profile's own rows).
+/// on a fresh lane or not (owner 2026-11-19, ruling B: the chain profile's own rows).
 fn gas_rows() -> GasRows {
     let mut keys: Vec<(String, String)> = scaas_ua::wallet::entries::entry_rows()
         .into_iter()
@@ -557,6 +568,7 @@ fn gas_rows() -> GasRows {
         .into_iter()
         .flat_map(|(entry, kind)| {
             [true, false].map(|fresh| GasBase {
+                per_item_also: None,
                 entry: entry.clone(),
                 kind: kind.clone(),
                 fresh,
@@ -1106,6 +1118,34 @@ async fn relay_fee_job_carries_its_call() {
     );
 }
 
+/// Review B-1 (CLI-UPR-0018, owner 2026-11-28 (4)): a relay fee's paid call that is an `imported` operation is `Argument`
+/// before `follow_imported` (its job would ride to the gateways inside the fee's); after the word it is prepared.
+#[tokio::test(flavor = "multi_thread")]
+async fn b1_relay_fee_refuses_an_imported_call() {
+    let t = setup(1).await;
+    let v = load("smartcontracts/vectors/typed/typed_ops.json");
+    let d = &v["ops"]["UARelayFee"]["domains"]["token"];
+    let m = &v["ops"]["UARelayFee"]["message"];
+    let call = plant_row_in(&t, &s(&m["target"]), &s(&d["relayedCall"]), "imported").await;
+    let req = || RelayFee {
+        signer: t.signer.clone(),
+        chain: "local".into(),
+        token: s(&d["domain"]["verifyingContract"]),
+        call: call.clone(),
+        payee: s(&m["payee"]),
+        value: s(&m["value"]),
+        batch: s(&m["batch"]),
+        valid_until: s(&m["validUntil"]).parse().unwrap(),
+        relayer: s(&m["relayer"]),
+    };
+    assert_eq!(
+        code(t.sdk.wallet().prepare_relay_fee(req()).await),
+        "Argument"
+    );
+    t.sdk.op().follow_imported(call.clone()).await.unwrap();
+    assert_eq!(code(t.sdk.wallet().prepare_relay_fee(req()).await), "Ok");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ua_execute_decoded_only() {
     let t = setup(0).await;
@@ -1228,7 +1268,7 @@ async fn domain_kind_from_the_contract() {
     t.chain.lock().unwrap().domains.get_mut(zether).unwrap().1 = format!("0x{}", "61".repeat(32));
     assert_eq!(
         code(t.sdk.wallet().prepare_burn(burn(zether)).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
 }
 
@@ -1346,7 +1386,11 @@ async fn smart_execute_decoded_only() {
         .to_ascii_lowercase();
     {
         let mut c = t.chain.lock().unwrap();
-        let salt = c.genesis.clone();
+        // the chain's word: the vectors' salt (vector-pinned), as the gateway announces it
+        let salt = c.gw_info["chains"][0]["chain_uid"]
+            .as_str()
+            .unwrap()
+            .to_string();
         c.domains
             .insert(account.clone(), ("SCaaS SmartKeyAccount".into(), salt));
     }
@@ -1521,6 +1565,7 @@ async fn smart_execute_decoded_only() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         fresh: false,

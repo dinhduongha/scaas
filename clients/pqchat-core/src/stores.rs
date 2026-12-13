@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! A session's stores (CLI-PQC-06; UA-7 P27, P29, P49, §6.5): one send builds one signed record and one envelope and delivers
+//! A session's stores (CLI-PQC-0006; UA-7 P27, P29, P49, §6.5): one send builds one signed record and one envelope and delivers
 //! the same bytes to every store of the epoch's list that its type may use (`typing` to the Matrix room only, none without
 //! one); a list naming a kind this build does not implement refuses the send before anything is signed (`StoreUnsupported`);
 //! chain-store gas is spent only under the session's consent (`ChainCostUnconfirmed`), `receipt` off by default while a chain
@@ -23,6 +23,9 @@ pub(crate) struct Prefs {
     pub chain_spend: bool,
     /// `None`: on unless a chain store is listed
     pub receipts: Option<bool>,
+    /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-0006)
+    #[serde(default)]
+    pub seen: Vec<StoreEntry>,
 }
 
 /// How one message goes on chain: the payer of its chain writes, and the user's choices for it.
@@ -73,55 +76,75 @@ fn prefs_key(session: &str) -> String {
     format!("prefs/{}", session.to_ascii_lowercase())
 }
 
-fn is_chain(e: &StoreEntry) -> bool {
-    matches!(e, StoreEntry::Chain { .. })
-}
-
 fn is_matrix(e: &StoreEntry) -> bool {
     matches!(e, StoreEntry::Matrix { .. })
 }
 
 impl PqChat {
     /// The user's choices for `session` on this device (its confirmed stores are `sealedInfo` plaintext: crate-only).
-    pub(crate) fn prefs(&self, session: &str) -> Result<Prefs, PqChatError> {
-        Ok(Items(&*self.store)
-            .get(&prefs_key(session))?
-            .unwrap_or_default())
+    pub(crate) async fn prefs(&self, session: &str) -> Result<Prefs, PqChatError> {
+        let key = prefs_key(session);
+        match Items(&*self.store).get(&key).await {
+            Ok(p) => Ok(p.unwrap_or_default()),
+            // rolled back: deleted unread, the defaults (CLI-PQC-0009)
+            Err(e) => self
+                .reset_rolled_back(&key, e)
+                .await
+                .map(|()| Prefs::default()),
+        }
     }
 
-    fn set_prefs(&self, session: &str, f: impl Fn(&mut Prefs)) -> Result<(), PqChatError> {
-        Items(&*self.store).update::<Prefs, _>(&prefs_key(session), |p| {
+    pub(crate) async fn set_prefs(
+        &self,
+        session: &str,
+        f: impl Fn(&mut Prefs),
+    ) -> Result<(), PqChatError> {
+        let key = prefs_key(session);
+        let g = |p: Option<Prefs>| {
             let mut p = p.unwrap_or_default();
             f(&mut p);
             Ok(p)
-        })?;
+        };
+        if let Err(e) = Items(&*self.store).update(&key, &g).await {
+            self.reset_rolled_back(&key, e).await?;
+            Items(&*self.store).update(&key, &g).await?;
+        }
         Ok(())
     }
 
     /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance).
-    pub fn consent_chain_spend(&self, session: &str, yes: bool) -> Result<(), PqChatError> {
-        self.set_prefs(session, |p| p.chain_spend = yes)
+    pub async fn consent_chain_spend(&self, session: &str, yes: bool) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| p.chain_spend = yes).await
     }
 
     /// The user's choice of read receipts for `session`.
-    pub fn set_receipts(&self, session: &str, on: bool) -> Result<(), PqChatError> {
-        self.set_prefs(session, |p| p.receipts = Some(on))
+    pub async fn set_receipts(&self, session: &str, on: bool) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| p.receipts = Some(on)).await
     }
 
-    /// Every store `ep`'s list names, confirmed by the user: written to and read from from now on.
-    pub fn confirm_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
+    /// Every store `ep`'s list names, confirmed by the user: written to and read from from now on. A chain store added to a
+    /// session that had stores confirmed already (a rekey's) clears the spend consent: asked again with the new figure
+    /// (CLI-PQC-0006).
+    pub async fn confirm_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
         let stores = self.info_of(ep)?.stores;
         self.set_prefs(&ep.epoch.session_id, |p| {
+            let later = !p.confirmed.is_empty();
             for s in &stores {
                 if !p.confirmed.contains(s) {
+                    p.chain_spend &= !(later && s.on_chain());
                     p.confirmed.push(s.clone());
                 }
             }
         })
+        .await
     }
 
-    /// `ep`'s `sealedInfo` opened (K5), its JSON only as the SDK's handle (owner 2026-11-22, spec §11).
+    /// `ep`'s `sealedInfo` opened (K5), its JSON only as the SDK's handle (owner 2026-11-22, spec §11); a tree epoch's
+    /// ([`PqChat::tree_open`]) is the info in force there from the replay (`TreeInfoMissing` when the device holds none).
     pub fn info(&self, ep: &OpenEpoch) -> Result<Arc<SecretBytes>, PqChatError> {
+        if let Some(i) = self.tree_epoch(&ep.epoch.id) {
+            return i.ok_or(PqChatError::TreeInfoMissing);
+        }
         Ok(Arc::new(self.app.pqchat_open_info(
             ep.k.clone(),
             ep.epoch.session_id.clone(),
@@ -135,15 +158,26 @@ impl PqChat {
         read_info(&*self.info(ep)?)
     }
 
-    /// The chain stores of `info` on a test chain the app serves (its profile key `…-testnet`): warned about, since a test
+    /// The chain stores of `info` on a test chain the app serves (its chain profile key `…-testnet`): warned about, since a test
     /// chain can be retired with its data (UA-7 P27).
     pub fn test_chain_stores(&self, info: &Info) -> Vec<StoreEntry> {
         info.stores
             .iter()
             .filter(|e| match e {
-                StoreEntry::Chain { chain_uid, .. } => self.conf.chains.iter().any(|c| {
-                    c.chain_uid.eq_ignore_ascii_case(chain_uid) && c.chain.ends_with("-testnet")
-                }),
+                StoreEntry::Chain {
+                    chain_id,
+                    chain_uid,
+                    ..
+                }
+                | StoreEntry::Chainstore {
+                    chain_id,
+                    chain_uid,
+                    ..
+                } => {
+                    self.conf.chains.iter().any(|c| {
+                        self.serves(c, chain_id, chain_uid) && c.chain.ends_with("-testnet")
+                    })
+                }
                 _ => false,
             })
             .cloned()
@@ -153,11 +187,11 @@ impl PqChat {
     /// A rekey's list naming a store the user has not confirmed: `StoresChanged`, with whether its author is an admin of the
     /// parent (`parent_admins`; the epoch's own when the parent is not in use). Nothing for a session the user has confirmed
     /// nothing of yet.
-    pub(crate) fn stores_changed(&self, ep: &OpenEpoch, parent_admins: Option<&[String]>) {
+    pub(crate) async fn stores_changed(&self, ep: &OpenEpoch, parent_admins: Option<&[String]>) {
         if ep.epoch.epoch == 0 {
             return;
         }
-        let (Ok(info), Ok(p)) = (self.info_of(ep), self.prefs(&ep.epoch.session_id)) else {
+        let (Ok(info), Ok(p)) = (self.info_of(ep), self.prefs(&ep.epoch.session_id).await) else {
             return;
         };
         if p.confirmed.is_empty() || info.stores.iter().all(|s| p.confirmed.contains(s)) {
@@ -172,7 +206,7 @@ impl PqChat {
     }
 
     /// The content whose JSON `content` holds ([`Content::from_json`]: the bindings send a content only as this handle, owner
-    /// 2026-11-23) sent by `me` to every store of `s`'s current epoch its type may use, the same bytes to each (CLI-PQC-06).
+    /// 2026-11-23) sent by `me` to every store of `s`'s current epoch its type may use, the same bytes to each (CLI-PQC-0006).
     /// Refused before anything is signed: a store list out of UA-7 §4.2's rules (`StoreListInvalid`) or naming a kind not
     /// implemented (`StoreUnsupported`), every store it would use unconfirmed (`StoreUnconfirmed`), a Matrix room without an
     /// attached client (`MatrixDetached`), chain writes without the session's spend consent (`ChainCostUnconfirmed`). A
@@ -216,7 +250,7 @@ impl PqChat {
         o: &SendOpts,
     ) -> Result<(SendReport, Option<FileUpload>), PqChatError> {
         crate::session::seed_of(&me.key)?;
-        self.require_accepted(&s.session_id)?;
+        self.require_accepted(&s.session_id).await?;
         match body {
             // a `file` only through `send_file`, which enters its key
             Body::Content(Content::File { .. }) => return Err(PqChatError::ContentInvalid),
@@ -228,16 +262,30 @@ impl PqChat {
             Body::File(_) => None,
         };
         let ep = self.send_under(s, me).await?;
+        let prefs = self.prefs(&ep.epoch.session_id).await?;
+        // R11: a tree session sends no automatic receipt, whatever its store list: only the user's own choice turns them on
+        if matches!(content, Some(Content::Receipt { .. }))
+            && self.tree_epoch(&ep.epoch.id).is_some()
+            && prefs.receipts != Some(true)
+        {
+            return Ok((
+                SendReport {
+                    message_id: None,
+                    stores: vec![],
+                    post: None,
+                },
+                None,
+            ));
+        }
         let info = self.info_of(&ep)?;
         check_stores(&info)?;
-        let prefs = self.prefs(&ep.epoch.session_id)?;
         let mut report = SendReport {
             message_id: None,
             stores: vec![],
             post: None,
         };
         let typing = matches!(content, Some(Content::Typing { .. }));
-        let chain_listed = info.stores.iter().any(is_chain);
+        let chain_listed = info.stores.iter().any(StoreEntry::on_chain);
         if matches!(content, Some(Content::Receipt { .. }))
             && !prefs.receipts.unwrap_or(!chain_listed)
         {
@@ -264,7 +312,7 @@ impl PqChat {
         if targets.iter().any(|e| is_matrix(e)) && self.matrix().is_none() {
             return Err(PqChatError::MatrixDetached);
         }
-        if (post || targets.iter().any(|e| is_chain(e))) && !prefs.chain_spend {
+        if (post || targets.iter().any(|e| e.on_chain())) && !prefs.chain_spend {
             return Err(PqChatError::ChainCostUnconfirmed);
         }
         let (v, key, upload) = match body {
@@ -313,8 +361,9 @@ impl PqChat {
     ) -> Result<String, PqChatError> {
         match e {
             StoreEntry::Matrix { room } => {
-                // only the room bound to this session (CLI-PQC-05)
-                if self.room_session(room)?.as_deref() != Some(out.epoch.epoch.session_id.as_str())
+                // only the room bound to this session (CLI-PQC-0005)
+                if self.room_session(room).await?.as_deref()
+                    != Some(out.epoch.epoch.session_id.as_str())
                 {
                     return Err(PqChatError::MatrixRoom);
                 }
@@ -326,7 +375,9 @@ impl PqChat {
                 .await?;
                 Ok(String::new())
             }
-            StoreEntry::Chain { .. } => self.store_message(e, out, payer).await,
+            StoreEntry::Chain { .. } | StoreEntry::Chainstore { .. } => {
+                self.deliver_chain(e, out, payer).await
+            }
             _ => Err(PqChatError::StoreUnsupported),
         }
     }

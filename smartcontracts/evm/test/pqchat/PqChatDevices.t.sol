@@ -7,7 +7,7 @@ import {PqChat} from "../../src/pqchat/PqChat.sol";
 import {PqChatTypes} from "../../src/pqchat/PqChatTypes.sol";
 import {PqChatBase} from "./PqChatBase.sol";
 
-/// Owner ruling (M) of 2026-11-23 (CTR-CHAT-24): a member may sit in an epoch with several KEM keys, `members` strictly sorted
+/// Owner ruling (M) of 2026-11-23 (CTR-CHAT-0024): a member may sit in an epoch with several KEM keys, `members` strictly sorted
 /// by `(ua, keyId)`, one wrap per entry, at most `KEYS_PER_UA_MAX` = 8 keys per UA; a single key behaves as before. Everything
 /// else stays per UA: the minimum member count, `sessionsOf`, the plain-rekey rule, leave and removal.
 contract PqChatDevicesTest is PqChatBase {

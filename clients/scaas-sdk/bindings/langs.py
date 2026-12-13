@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The bindings enabled per language (owner 2026-11-22, decisions CLI-SDK-33 (102)): `clients/scaas-sdk/bindings/langs`, one
+"""The bindings enabled per language (owner 2026-11-22, decisions CLI-SDK-0033 (102)): `clients/scaas-sdk/bindings/langs`, one
 name per line (`#` starts a comment), the one list the generator (runs/2026-11-17-scaas-sdk-gen.sh), the gate runner's
 `bind-*` steps and CI read. A language left out is neither generated, tested nor run in CI; its committed generated files
 stay as they are. A name outside KNOWN, or one named twice, is refused (exit 2).

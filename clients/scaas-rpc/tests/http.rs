@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T2: the bounded transport against in-process fakes on 127.0.0.1:0 (CLI-RPC-07, F8, CLI-RPC-11). Each refusal has its
+//! Plan T2: the bounded transport against in-process fakes on 127.0.0.1:0 (CLI-RPC-0007, F8, CLI-RPC-0011). Each refusal has its
 //! control beside it.
 use scaas_rpc::http::{Http, ANSWER_MAX};
 use scaas_rpc::{Class, Endpoint, EndpointAuth, FailureKind, NodeList, Policy, Secret};

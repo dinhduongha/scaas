@@ -1,2 +1,2 @@
-py_ecc==6.0.0
-pycryptodome==3.19.1
+py_ecc==8.0.0
+pycryptodome==4.6.0

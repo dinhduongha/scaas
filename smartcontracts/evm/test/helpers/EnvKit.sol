@@ -52,7 +52,7 @@ library EnvKit {
     }
 
     /// @dev The address of the caller's `k`-th CREATE from now (1: the next one). `configureChain` requires the router's
-    ///      `factory()` to be the factory (CTR-GOV-33, G-3), so a router built before its factory names this prediction:
+    ///      `factory()` to be the factory (CTR-GOV-0033, G-3), so a router built before its factory names this prediction:
     ///      `new GovernanceRouter(..., EnvKit.nextCreate(2))` then `EnvKit.factory(...)`, with no CREATE in between.
     function nextCreate(uint256 k) internal view returns (address) {
         return vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + k - 1);
@@ -94,7 +94,7 @@ library EnvKit {
     }
 
     /// @dev A `ComplianceRegistry`'s `chainUid` read from its storage slot 1 (after `govRouter` and `_lastId` in slot 0), not
-    ///      by a call: the `chainUid_` argument of `setKycProvider` / `setCompliance` right after a `vm.prank` (CTR-GOV-28).
+    ///      by a call: the `chainUid_` argument of `setKycProvider` / `setCompliance` right after a `vm.prank` (CTR-GOV-0028).
     ///      `test_regUidOf_slot` (RegistryAdmin.t.sol) pins the slot.
     function regUidOf(address r) internal view returns (bytes32) {
         return vm.load(r, bytes32(uint256(1)));
@@ -108,9 +108,11 @@ library EnvKit {
     /// @dev EIP-2935's history contract (forge runs it at Amsterdam): its ring buffer keeps block `n` at slot `n % 8191`.
     address internal constant HISTORY = 0x0000F90827F1C53a10cb7A02335B175320002935;
 
-    /// @dev This chain's genesis hash `uid`, as `BLOCKHASH(0)` answers it (within 256 blocks) and as EIP-2935 does.
-    function genesis(bytes32 uid) internal {
-        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, uid);
-        if (HISTORY.code.length != 0) vm.store(HISTORY, bytes32(0), uid);
+    /// @dev The chain of the fixed word `uid` (a test word with no genesis preimage, NET-ALL-0022): neither `BLOCKHASH(0)`
+    ///      nor EIP-2935 answers for block 0, so `configureChain` has nothing to compare and takes `uid` (chain-uid-derived
+    ///      spec §4). The provable path: `test/v2/ChainNeutralFactory.t.sol`, `DeployHarness.deployOnGenesis`.
+    function genesis(bytes32) internal {
+        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, bytes32(0));
+        if (HISTORY.code.length != 0) vm.store(HISTORY, bytes32(0), bytes32(0));
     }
 }

@@ -12,7 +12,7 @@ from mutants_lib import main
 
 G = "clients/scaas-sdk/src/op/gas.rs"
 C = "clients/scaas-sdk/src/config.rs"
-R = "clients/scaas-sdk/gas/reference.json"
+R = "clients/scaas-sdk/gas/reference"
 U = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --lib "
 UA_ADD = "            g = g.saturating_add(b.ua_extra.unwrap_or(0));\n"
 MUTANTS = [

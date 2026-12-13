@@ -21,7 +21,7 @@ contract AcceptedProbe {
     }
 }
 
-/// CTR-UA-37 (owner 2026-11-02): listing in `msigOf` is no consent, `memberAccepted` is; only accepted slots count at verify.
+/// CTR-UA-0037 (owner 2026-11-02): listing in `msigOf` is no consent, `memberAccepted` is; only accepted slots count at verify.
 contract UARegistryMembershipTest is UARegistryBase {
     uint16 internal constant ML = 0x0131; // PQ, stored: an `msig` of these is PQ-eligible
     uint16 internal constant P256 = 0x0101; // classical, not stored
@@ -324,7 +324,7 @@ contract UARegistryMembershipTest is UARegistryBase {
     }
 
     /// A portable record (`requirePortable`): the same record signed with the unaccepted slot is refused, and passes after it accepts.
-    /// T66a: was `setKemKey`'s, which an `msig` no longer reaches (CTR-UA-32: `UAKemHolder` whatever its slots).
+    /// T66a: was `setKemKey`'s, which an `msig` no longer reaches (CTR-UA-0032: `UAKemHolder` whatever its slots).
     function test_membershipUnacceptedRefusedPortable() public {
         (bytes memory d, bytes32 ua) = _pqRegistered(r);
         bytes memory pk = _kemPk(1);
@@ -495,7 +495,7 @@ contract UARegistryMembershipTest is UARegistryBase {
         );
     }
 
-    /// Non-empty `keyData`, native and derived (CTR-UA-33).
+    /// Non-empty `keyData`, native and derived (CTR-UA-0033).
     function test_membershipKeyDataRefused() public {
         (bytes memory d, bytes32 ua) = _classical();
         _regMsig(r, d, "");
@@ -717,7 +717,7 @@ contract UARegistryMembershipTest is UARegistryBase {
         (uint256 cold, uint256 warm) = new AcceptedProbe().cost(r, ua, i);
         emit log_named_uint("gen 1 memberAccepted, first slot (cold)", cold);
         emit log_named_uint("gen 1 memberAccepted, next slot (warm)", warm);
-        // CTR-UA-44 (TODO 3ze): 6,055 -> 8,572 (+2,517: the record's slot, read cold, for an updated msig's enabled word)
+        // CTR-UA-0044 (TODO 3ze): 6,055 -> 8,572 (+2,517: the record's slot, read cold, for an updated msig's enabled word)
         assertLt(cold, 9_000, "measured 8,572");
         assertLt(
             warm, 2_000, "measured 1,663 (3ze: 1,146 before, + the record's slot warm and the trailer's code read)"

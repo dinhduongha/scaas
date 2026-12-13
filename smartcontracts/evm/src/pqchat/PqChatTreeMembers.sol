@@ -7,7 +7,7 @@ import {PqChatCore} from "./PqChatCore.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
 /// @title `PqChatTreeMembers`: the body module of the exits, `treeLeave` and `treeRemove` of a tree session (spec §9, C9; owner
-///        2026-11-24, the pre-approved split out of `PqChatTree`) and mode 0's `leave` and `remove` (CTR-CHAT-10, CTR-CHAT-20;
+///        2026-11-24, the pre-approved split out of `PqChatTree`) and mode 0's `leave` and `remove` (CTR-CHAT-0010, CTR-CHAT-0020;
 ///        owner 2026-11-25, moved out of `PqChat` when E-3 took it over its size line).
 /// @notice `PqChat` forwards the four entries here by `DELEGATECALL`, in the clone's context, so it reads and writes PqChat's state
 ///         and env through the same hooks as `PqChatTree`; called directly it has no env (`PqChatEnv`). No `this`,
@@ -47,6 +47,7 @@ contract PqChatTreeMembers is PqChatCore {
         if (l.treeId != t.treeId) revert IPqChat.PqChatTreeHome();
         (, bytes32 hid, Epoch storage head) = _exitAt(t, l.sessionId, l.epochId);
         if (!_treeMember(t, l.member)) revert IPqChat.PqChatNotMember(l.member); // A-4: a gone UA too
+        _treeSigner(reg, t, l.member);
         _auth(reg, l.member, PqChatTypes.hashTreeLeave(l), sig);
         _useNonce(PqChatTypes.scopeEpoch(l.sessionId, l.member), l.nonce);
         _treeGo(l.sessionId, l.member, 1, head.epoch);
@@ -76,6 +77,7 @@ contract PqChatTreeMembers is PqChatCore {
                 revert IPqChat.PqChatNotMember(u); // A-4: a UA already gone refuses the whole record
             }
         }
+        _treeSigner(reg, t, r.admin);
         _auth(reg, r.admin, PqChatTypes.hashTreeRemove(r), sig);
         _useNonce(PqChatTypes.scopeEpoch(r.sessionId, r.admin), r.nonce);
         bool leafy = _treeLeafyAdmin(t);
@@ -84,7 +86,7 @@ contract PqChatTreeMembers is PqChatCore {
             _treeGo(r.sessionId, r.members[i], 2, at);
             head.removedOf[r.members[i]] = true;
         }
-        // C24 read with C38 (CTR-CHAT-27 Change 2026-11-24): refused only while a member that is not gone keeps a leaf
+        // C24 read with C38 (CTR-CHAT-0027 Change 2026-11-24): refused only while a member that is not gone keeps a leaf
         if (leafy && !_treeLeafyAdmin(t) && _treeHasMember(t)) revert IPqChat.PqChatTreeAdmins();
         _s().removals[hid].push(_put(_blob(abi.encode(r), sig), limit));
         emit IPqChat.PqChatRemoved(r.sessionId, hid, r.admin, r.members);
@@ -95,12 +97,12 @@ contract PqChatTreeMembers is PqChatCore {
     /// @dev `PqChat.REMOVE_MAX` (P48), which stays the public bound.
     uint256 internal constant REMOVE_MAX = 16;
 
-    /// @notice P12, CTR-CHAT-10: a member leaves; the next epoch may drop it as a plain rekey (3C-D8). At home it names the
+    /// @notice P12, CTR-CHAT-0010: a member leaves; the next epoch may drop it as a plain rekey (3C-D8). At home it names the
     ///         head or a complete ancestor within `EXIT_LAG_MAX` of which it is a member too (E-2) and applies at the head (C9,
     ///         E-3); a member already flagged at the head is refused (sc-E-5). In a replica it flags the epoch it names, a
     ///         repeat included (A-16: a flag only allows there).
     function leave(IPqChat.PqChatLeave calldata l, IUARegistry.UASig calldata sig) external {
-        if (_isTree(l.sessionId)) revert IPqChat.PqChatModeEntry(1); // C30: `treeLeave`
+        _flatOnly(l.sessionId); // C30: `treeLeave`
         (IUARegistry reg, uint256 limit,) = _env();
         (bytes32 at, Epoch storage ep,) = _exitAt(l.sessionId, l.epochId);
         (, IPqChat.MemberKey[] memory m,) = _lists(ep);
@@ -120,13 +122,13 @@ contract PqChatTreeMembers is PqChatCore {
         emit IPqChat.PqChatLeft(l.sessionId, at, l.member);
     }
 
-    /// @notice P48 (owner 2026-11-10), CTR-CHAT-20: an admin removes 1..REMOVE_MAX members, strictly sorted. At home it names
+    /// @notice P48 (owner 2026-11-10), CTR-CHAT-0020: an admin removes 1..REMOVE_MAX members, strictly sorted. At home it names
     ///         the head or a complete ancestor within `EXIT_LAG_MAX` and is checked and applied at the head (C9, E-3), the
     ///         admin and each UA named also in the epoch named's lists (E-2); a UA already removed at the head is refused
     ///         (A-4). In a replica it flags the complete epoch it names, a repeat included (A-16). The record and its
     ///         `sigHash` in state.
     function remove(IPqChat.PqChatRemove calldata r, IUARegistry.UASig calldata sig) external {
-        if (_isTree(r.sessionId)) revert IPqChat.PqChatModeEntry(1); // C30: `treeRemove`
+        _flatOnly(r.sessionId); // C30: `treeRemove`
         (IUARegistry reg, uint256 limit,) = _env();
         (bytes32 at, Epoch storage ep, uint64 named) = _exitAt(r.sessionId, r.epochId);
         if (ep.landed != ep.wraps) revert IPqChat.PqChatIncomplete(r.epochId); // a replica's epoch named

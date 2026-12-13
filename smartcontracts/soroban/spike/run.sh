@@ -30,7 +30,7 @@ for f in ml_dsa_44_verify ml_dsa_65_verify secp256r1_verify; do
     awk -v f="$f" '$0 ~ "pub fn "f"\\(" {p=1} p {printf "%s", $0} p && /\)/ {print ""; exit}' "$SDK/crypto.rs" | tr -s ' ' | sed 's/^/#   /'
 done
 grep -hE 'pub fn (g1_add|g1_mul|g1_msm|g2_add|g2_mul|g2_msm|pairing_check)\(' "$SDK/crypto/bls12_381.rs" | sed 's/ {$//; s/^ */#   /'
-echo "# figures from soroban-sdk =30.0.0-rc.1 over soroban-env-host 30.0.0 (S5: re-pin to 30.0.0 when it ships)"
+echo "# figures from soroban-sdk =30.0.0 over soroban-env-host 30.0.0 (S5; =30.0.0-rc.1 before the 2026-11-29 bump round)"
 echo "## unit tests (SDK testutils, protocol 30; full cargo output: runs/$DATE-$TAG-cargo.txt)"
 "$ROOT/scripts/capped" cargo test -j2 -- --nocapture --test-threads=1 2>&1 | tee "$RUNS/$DATE-$TAG-cargo.txt" |
     grep -E 'BUDGET|^test |^(ok|FAILED)$|test result|panicked|^warning|^error' # a result after --nocapture output stands alone

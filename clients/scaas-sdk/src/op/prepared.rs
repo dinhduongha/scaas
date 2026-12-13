@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Prepare and review (spec §13.1, CLI-SDK-08): the typed data and its check built by `scaas-ua` from a module's named fields,
+//! Prepare and review (spec §13.1, CLI-SDK-0008): the typed data and its check built by `scaas-ua` from a module's named fields,
 //! kept in the SDK's table as an opaque [`Prepared`]; nothing is signed here.
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
@@ -94,6 +94,11 @@ pub(crate) struct Typed {
     pub signed: Option<(Value, u16)>,
     /// an order row's closing fact: the contract, the event and the order hash (plan T17)
     pub fact: Option<([u8; 20], &'static str, [u8; 32])>,
+    /// an `OFFCHAIN` PQZ debit's verdict request (`PqzVerdictRequest` as JSON), asked by `submit` after the write ahead
+    /// (CTR-PQZ-0081, CLI-SDK-0010); `None` on every other operation
+    pub verdict: Option<Value>,
+    /// a decrypting operation's review-quote inputs, read before the decryption (core-l0 G-1); `None` on every other
+    pub quote: Option<super::quote::QuoteInputs>,
 }
 
 impl Typed {
@@ -155,7 +160,7 @@ impl Prepared {
 }
 
 /// The SCaaS reference table's coverage (owner 2026-11-19, part 3b): each `(entry, domain kinds)` here has a base row on both
-/// lane states (`gas/reference.json`, forge-measured); the SDK's coverage test holds the table to it. [`UNMEASURED`] lists
+/// lane states (`gas/reference/`, forge-measured); the SDK's coverage test holds the table to it. [`UNMEASURED`] lists
 /// what the SDK prepares without a row yet (PLANNED); the two lists are every entry the SDK prepares, none twice.
 #[cfg(test)] // the coverage test's
 pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
@@ -168,7 +173,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
         "mtxCancelNonce",
         &["token", "zether", "pqz", "wallet", "gov_router", "account"],
     ),
-    // CTR-GOV-33's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas.json)
+    // CTR-GOV-0033's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas/GovernanceRouter.json)
     ("mtxCancelNonceFor", &["gov_router"]),
     ("mtxBurn", TOKEN_KINDS),
     ("mtxWrap", TOKEN_KINDS),
@@ -232,6 +237,8 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxOperatorTransfer", &["gov_router"]),
     ("mtxPause", &["gov_router"]),
     ("mtxPqzCancelVerifier", &["gov_router"]),
+    // CTR-GOV-0034: the router-and-stub floor rows (no SDK entry point yet, `surface::PLANNED`)
+    ("mtxPqzPoolExclude", &["gov_router"]),
     ("mtxPqzRevokeVerifier", &["gov_router"]),
     ("mtxPqzSetVerifier", &["gov_router"]),
     ("mtxProposeRate", &["gov_router"]),
@@ -270,18 +277,29 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxTransferAdmin", &["gov_router"]),
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
+    ("mtxZetherPoolExclude", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
 /// What the SDK prepares without a reference row yet (PLANNED: their fixtures), each on the domain kinds listed.
 #[cfg(test)] // the coverage test's
 pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
-    // U1 (owner 2026-11-19, "approved"): a follow-up after PR A. PQZ's multi transfers (P2: one line over the legs): the
+    // U1 (owner 2026-11-19): a follow-up after PR A. PQZ's multi transfers (P2: one line over the legs): the
     // PQZ precompile's stand-in at each auditor-group count not built yet; PQZ's signed rollover (P1: entries = min(n,
     // ROLL_MAX) + len(skip)): an opening token and the holder's ML-DSA authorization not built yet
     ("mtxConfidentialTransfer", &["pqz"]),
     ("mtxConfidentialTransferCompact", &["pqz"]),
     ("mtxRollOverSigned", &["pqz"]),
+    // zether-pool L2 Task 17 (ZAP-0017): the Zether pool's public deposit, no SDK entry point yet (`surface::PLANNED`); its
+    // sdk_gas rows and the three below's are measured since Task 32; no reference row until the entry point (the pool's
+    // nonce is the depositor's, not an envelope lane: its fresh / used split is the entry point's call)
+    ("mtxPoolDepositPublic", &["zether"]),
+    // zether-pool L2 Task 18 (ZAP-0015): the hidden deposit, likewise
+    ("mtxPoolDepositHidden", &["zether"]),
+    // zether-pool L2 Task 20 (ZAP-0022): the ragequit, likewise
+    ("mtxPoolRagequit", &["zether"]),
+    // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
+    ("mtxPoolSetAspRoot", &["zether"]),
 ];
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";
@@ -377,39 +395,126 @@ impl Prepared {
     }
 }
 
+/// What `prepare` reads from the chain (CLI-SDK-0010's order; core-l0 T5a): the lane's next nonce where the message names none,
+/// and the chain's time. A decrypting operation takes it before the facade's prove call ([`Op::reads`]) and builds offline after
+/// it ([`Op::build`]); every other operation does both in [`Op::prepare_signed`].
+pub(crate) struct Reads {
+    nonce: Option<U256>,
+    now: u64,
+    quote: Option<super::quote::QuoteInputs>,
+}
+
+impl Reads {
+    /// The lane's next nonce read (`None`: no lane was asked).
+    pub(crate) fn nonce(&self) -> Option<U256> {
+        self.nonce
+    }
+
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    /// With a decrypting operation's review-quote inputs ([`super::quote::quote_inputs`]), read before its decryption (core-l0
+    /// G-1, ARCH-POS-0013): its quote then makes no request.
+    pub(crate) async fn with_quote(
+        mut self,
+        sdk: &Sdk,
+        chain: &str,
+        signer: &KeyRef,
+        to: [u8; 20],
+    ) -> Result<Self, SdkError> {
+        let kind = super::quote::key_kind(sdk, signer, None).await?;
+        self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
+        Ok(self)
+    }
+}
+
+/// The lane a nonce is read on: the contract, the subject's id bytes, the batch and a governance target.
+pub(crate) type Lane<'a> = ([u8; 20], &'a [u8], U256, Option<[u8; 20]>);
+
 impl Op {
     /// [`Op::prepare_signed`] of an operation this SDK signs.
     pub(crate) async fn prepare(sdk: &Arc<Sdk>, d: Draft) -> Result<Arc<Prepared>, SdkError> {
         Op::prepare_signed(sdk, d, None).await
     }
 
-    /// Builds and keeps a [`Prepared`] (spec §13.1): the lane's nonce and the chain's time read, the typed data and its check
-    /// built by `scaas-ua`, every field listed for review. `WalletLocked`: the signer's seed is locked; `Argument`: a field the
-    /// struct refuses.
+    /// Builds and keeps a [`Prepared`] (spec §13.1): the lane's nonce and the chain's time read ([`Op::reads`]), then the typed
+    /// data and its check built by `scaas-ua` offline ([`Op::build`]). `WalletLocked`: the signer's seed is locked;
+    /// `Argument`: a field the struct refuses.
     pub(crate) async fn prepare_signed(
         sdk: &Arc<Sdk>,
         d: Draft,
         signed: Option<(Value, u16)>,
     ) -> Result<Arc<Prepared>, SdkError> {
-        let (profile, chain_id, pool) = evm(sdk, &d.chain)?;
-        // a kind the chain's profile disables (owner 2026-11-22): a PQZ operation, a UA signer of that kind
-        if d.kind == "pqz" {
-            super::kind_enabled(&profile, "pqz")?;
+        // an order (`UAWrapOrder`) has `from`, `batch` and `validUntil` but its nonce is an order lane's (`minNonce`, signed
+        // as given), not an envelope lane's: no lane is read or checked for it
+        let lane = match envelope(&d.message).filter(|_| d.name != "UAWrapOrder") {
+            Some(e) if e.get("nonce").is_none() => Some((
+                super::unhex(
+                    e.get("from")
+                        .and_then(Value::as_str)
+                        .ok_or(SdkError::Argument)?,
+                )?,
+                dec(e.get("batch").ok_or(SdkError::Argument)?)?,
+            )),
+            _ => None,
+        };
+        let target = super::gov_target(&d.message);
+        let lane = lane
+            .as_ref()
+            .map(|(from, batch)| (d.contract, from.as_slice(), *batch, target));
+        let r = Op::reads(sdk, &d.chain, d.kind, &d.signer, lane).await?;
+        Op::build(sdk, d, signed, r, None)
+    }
+
+    /// The read half of `prepare` (CLI-SDK-0010's order): the chain profile's refusals of the kind and the signer, a locked seed,
+    /// then the lane's next nonce (when `lane` names one) and the chain's time. Nothing of it depends on a decryption.
+    pub(crate) async fn reads(
+        sdk: &Arc<Sdk>,
+        chain: &str,
+        kind: &str,
+        signer: &KeyRef,
+        lane: Option<Lane<'_>>,
+    ) -> Result<Reads, SdkError> {
+        let (chain_profile, _, pool) = evm(sdk, chain)?;
+        // a kind the chain profile disables (owner 2026-11-22): a PQZ operation, a UA signer of that kind
+        if kind == "pqz" {
+            super::kind_enabled(&chain_profile, "pqz")?;
         }
-        if let KeyRef::Ua { kind, .. } = &d.signer {
-            super::ua_kind_enabled(&profile, *kind)?;
+        if let KeyRef::Ua { kind, .. } = signer {
+            super::ua_kind_enabled(&chain_profile, *kind)?;
         }
         // a locked seed refuses before any read (an `msig`'s slot keys are opened when it signs)
-        if !matches!(d.signer, KeyRef::Msig { .. } | KeyRef::Signed { .. }) {
-            drop(super::key_opened(sdk, &d.signer).await?);
+        if !matches!(signer, KeyRef::Msig { .. } | KeyRef::Signed { .. }) {
+            drop(super::key_opened(sdk, signer).await?);
         }
-        let uid: [u8; 32] = super::unhex(&profile.chain_uid)?
+        let nonce = match lane {
+            Some((contract, from, batch, target)) => {
+                Some(lane_nonce(&pool, Address::from(contract), kind, from, batch, target).await?)
+            }
+            None => None,
+        };
+        let (_, now) = super::head(&pool).await?;
+        Ok(Reads {
+            nonce,
+            now,
+            quote: None,
+        })
+    }
+
+    /// The offline half of `prepare` (spec §13.1): the typed data and its check built by `scaas-ua` from the draft and the read
+    /// half's values `r`, every field listed for review; no request. `verdict`: an `OFFCHAIN` PQZ debit's verdict request,
+    /// asked by `submit` (CTR-PQZ-0081). `Argument`: a field the struct refuses.
+    pub(crate) fn build(
+        sdk: &Arc<Sdk>,
+        d: Draft,
+        signed: Option<(Value, u16)>,
+        r: Reads,
+        verdict: Option<Value>,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        let (chain_profile, chain_id, _) = evm(sdk, &d.chain)?;
+        let uid: [u8; 32] = super::unhex(&chain_profile.chain_uid)?
             .try_into()
             .map_err(|_| SdkError::Argument)?;
         let mut message = d.message;
         let mut lane = None;
-        // an order (`UAWrapOrder`) has `from`, `batch` and `validUntil` but its nonce is an order lane's (`minNonce`, signed
-        // as given), not an envelope lane's: no lane is read or checked for it
         if let Some(e) = envelope(&message).filter(|_| d.name != "UAWrapOrder") {
             let from = super::unhex(
                 e.get("from")
@@ -419,24 +524,15 @@ impl Op {
             let batch = dec(e.get("batch").ok_or(SdkError::Argument)?)?;
             let nonce = match e.get("nonce") {
                 Some(n) => dec(n)?,
-                None => {
-                    lane_nonce(
-                        &pool,
-                        Address::from(d.contract),
-                        d.kind,
-                        &from,
-                        batch,
-                        super::gov_target(&message),
-                    )
-                    .await?
-                }
+                None => r.nonce().ok_or(SdkError::Internal)?,
             };
             if let Some(e) = envelope_mut(&mut message) {
                 e.insert("nonce".into(), Value::String(nonce.to_string()));
             }
             lane = Some((from, batch, nonce));
         }
-        let (_, now) = super::head(&pool).await?;
+        let now = r.now;
+        let quote = r.quote;
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = if d.name == "UAPqzRollOver" {
@@ -543,7 +639,7 @@ impl Op {
         }
         for t in &touched {
             let a = hex(t);
-            let listed = profile
+            let listed = chain_profile
                 .tokens
                 .iter()
                 .find(|l| l.address.eq_ignore_ascii_case(&a));
@@ -590,11 +686,13 @@ impl Op {
             .map(dec)
             .transpose()?
             .map_or(u64::MAX, |v| u64::try_from(v).unwrap_or(u64::MAX));
-        // the signing window on the SDK's clock (T13b ruling 1): not already past, not further than the chain's window, so an
-        // endpoint's clock cannot stretch a signature's life
+        // the signing window (T13b ruling 1; the wave-2 fix round's EXTRA (k): one clock, the chain's): not already past on the
+        // chain's latest block time `now` (read above; a chain behind the device still signs, as its signing policy checks it),
+        // not further than the window from the earlier of that time and the SDK's clock, so an endpoint whose clock runs ahead
+        // cannot stretch a signature's life (it can only refuse)
         if env.contains_key("validUntil") {
-            let wall = sdk.now();
-            if expires_at <= wall || expires_at > wall.saturating_add(sdk.window(&d.chain)) {
+            let start = now.min(sdk.now());
+            if expires_at <= now || expires_at > start.saturating_add(sdk.window(&d.chain)) {
                 return Err(SdkError::ValidUntilRefused);
             }
         }
@@ -622,6 +720,8 @@ impl Op {
                 target: d.target,
                 signed,
                 fact,
+                verdict,
+                quote,
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);

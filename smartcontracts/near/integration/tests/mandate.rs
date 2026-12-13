@@ -1,4 +1,4 @@
-//! Task 7 (spec §3.6, README §3 item 2, CTR-ACC-06 / CTR-ACC-12, ruling R9): the mandate in the token. The owner opens
+//! Task 7 (spec §3.6, README §3 item 2, CTR-ACC-0006 / CTR-ACC-0012, ruling R9): the mandate in the token. The owner opens
 //! it with a value op on its own lane (op 13: `amount` = `terms.funding` moves into the token ledger under the mandate
 //! id, `to = Ua(id)`, `extra = sha256(Borsh(id, terms))`); the delegate signs each `mtx_mandate_pay` (op 2, `from =
 //! Ua(id)`, the mandate's lane `payLane(pay_ref)` at nonce 0: each `pay_ref` once per mandate) within the per-payment

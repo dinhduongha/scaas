@@ -148,7 +148,7 @@ fn unlock_does_not_revive_a_zether_handle() {
     );
 }
 
-/// ARCH-POS-13 (T15c, T14b; F6 / F7 / F8): a release build lists none of the raw commands and refuses each, with its vector
+/// ARCH-POS-0013 (T15c, T14b; F6 / F7 / F8): a release build lists none of the raw commands and refuses each, with its vector
 /// request, as `Argument` (an unknown command, before the key); under `vectors` they are there and zether-prover runs them
 /// (`hazmat`). The words commands are in every build and refuse a raw ciphertext field (`acc`, `ct`, `pending`, `entry`).
 #[test]
@@ -450,6 +450,31 @@ fn numbers_other_than_u64_are_refused() {
         )
         .is_ok(),
         "positive control"
+    );
+    // core-l0 CZT-6: the identity as `Y` is refused through the facade too (an encryption to `O` is the amount in the clear)
+    let w = wallet();
+    let k = w.zether_key(60, 0, 7).unwrap();
+    assert!(
+        k.call(
+            "encrypt",
+            json!({"curve": "bls12381", "Y": y, "amount": 5})
+                .to_string()
+                .as_bytes()
+        )
+        .is_ok(),
+        "the facade's encrypt, control"
+    );
+    let o = json!(format!("0x{}", "00".repeat(128)));
+    assert_eq!(
+        k.call(
+            "encrypt",
+            json!({"curve": "bls12381", "Y": o, "amount": 5})
+                .to_string()
+                .as_bytes()
+        )
+        .err(),
+        Some(Error::Argument),
+        "Y = O"
     );
     for bad in ["1.5", "-1", "1e22", "17592189870442189000000"] {
         let r = format!("{{\"Y\":{y},\"amount\":{bad}}}");
@@ -791,7 +816,7 @@ fn zether_prover_vectors_through_the_facade() {
     }
 }
 
-/// T15n (CTR-UA-29, owner 2026-11-07): `pickDecoys` through the Zether facade, the multi-recipient transfer's decoys from the
+/// T15n (CTR-UA-0029, owner 2026-11-07): `pickDecoys` through the Zether facade, the multi-recipient transfer's decoys from the
 /// reading layer's candidates (the `0x0141` list up to the sync point): distinct, never excluded, too few refused; the
 /// allow-list and shapes as every command; no key (a revoked handle still answers).
 #[test]
@@ -894,7 +919,7 @@ fn ua_envelope_through_the_facade() {
     );
 }
 
-/// Set-auditor (CTR-ZTH-95, spec §5.2): the handle's `auditorPop` over the token's typed `AuditorConsent` of its own UA (from named
+/// Set-auditor (CTR-ZTH-0095, spec §5.2): the handle's `auditorPop` over the token's typed `AuditorConsent` of its own UA (from named
 /// fields; the digest the prover builds for that message), verifying under its `Y` and only over that digest; a caller's digest or
 /// key object is not a field of the command.
 #[test]
@@ -907,13 +932,13 @@ fn auditor_pop_from_named_fields() {
         format!("0x{}", "c1".repeat(32)),
     );
     let r =
-        json!({"curve": "bls12381", "chainId": 7622, "chainUid": uid, "token": token, "epoch": 2});
+        json!({"curve": "bls12381", "chainId": 22779, "chainUid": uid, "token": token, "epoch": 2});
     let out = call(&k, "auditorPop", &r).unwrap();
     let m = json!({"token": token, "auditor": format!("0x{}", hex::encode(k.ua())), "epoch": 2, "chainUid": uid});
     let t: Value = serde_json::from_str(
         &zether_prover::api::call(
             "typedDigest",
-            &json!({"op": "AuditorConsent", "chainId": 7622,
+            &json!({"op": "AuditorConsent", "chainId": 22779,
         "chainUid": uid, "token": token, "message": m})
             .to_string(),
         )

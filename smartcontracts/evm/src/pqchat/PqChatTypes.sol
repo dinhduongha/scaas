@@ -18,7 +18,8 @@ library PqChatTypes {
         keccak256("Wrap(bytes32 member,uint64 keyId,bytes mlkemCt,bytes32 x25519Eph,bytes sealedKey)");
     bytes32 internal constant SESSION_TYPEHASH = keccak256(
         "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,"
-        "MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
+        "MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,"
+        "uint16 treeLeaves)" "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
     );
     bytes32 internal constant EPOCH_TYPEHASH = keccak256(
         "PqChatEpoch(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32[] admins,"
@@ -52,13 +53,13 @@ library PqChatTypes {
     bytes32 internal constant TOPIC_VOTE_TYPEHASH =
         keccak256("PqTopicVote(bytes32 entryId,bytes32 voter,int8 value,uint64 seq)");
 
-    /// @notice The TreeKEM mode's tree hash (CTR-CHAT-26, spec §4): `PqGroupTree`'s leaf and parent typehashes for PqChat,
+    /// @notice The TreeKEM mode's tree hash (CTR-CHAT-0026, spec §4): `PqGroupTree`'s leaf and parent typehashes for PqChat,
     ///         hashed, never signed.
     bytes32 internal constant TREE_LEAF_TYPEHASH =
         keccak256("TreeLeaf(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 kemHash)");
     bytes32 internal constant TREE_PARENT_TYPEHASH =
         keccak256("TreeParent(bytes32 keyHash,bytes32 left,bytes32 right)");
-    /// @dev The tree records (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-27); `TREE_GENESIS_TYPEHASH` is hashed by clients
+    /// @dev The tree records (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-0027); `TREE_GENESIS_TYPEHASH` is hashed by clients
     ///      (`genesisCtx`, C29), never signed.
     bytes32 internal constant TREE_ADD_TYPEHASH =
         keccak256("TreeAdd(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 via,bytes32 kemHash)");
@@ -66,7 +67,8 @@ library PqChatTypes {
     bytes32 internal constant COMMIT_TYPEHASH = keccak256(
         "PqChatCommit(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32 treeId,"
         "bytes32 parentTreeHash,uint32 leaf,uint64 keyId,uint32 leaves,bytes32[] admins,TreeRemove[] removes,TreeAdd[] adds,"
-        "bytes32[] wrapHashes,bytes32[] nodeKeyHashes,uint32 ctCount,bytes32 ctListHash,bytes32 treeHash,bytes sealedInfo)"
+        "bytes32[] wrapHashes,bytes32[] nodeKeyHashes,uint32 ctCount,bytes32 ctListHash,bytes32 treeHash,bytes sealedInfo,"
+        "bool pathless,bytes32 confirmTag)"
         "TreeAdd(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 via,bytes32 kemHash)TreeRemove(uint32 leaf,bytes32 ua,uint64 keyId)"
     );
     bytes32 internal constant PATH_LIST_TYPEHASH = keccak256("PathList(uint32[] ctTargets,bytes32[] ctHashes)");
@@ -80,7 +82,8 @@ library PqChatTypes {
     );
     bytes32 internal constant TREE_GENESIS_TYPEHASH = keccak256(
         "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,"
-        "MemberKey[] members,uint8 groupMode)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
+        "MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound,uint16 treeLeaves)"
+        "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
     );
 
     /// @notice Id tags (spec §4.3, topics P36) and nonce-scope tags (3C-D5).
@@ -126,7 +129,10 @@ library PqChatTypes {
                 hashMembers(s.members),
                 keccak256(abi.encodePacked(s.wrapHashes)),
                 keccak256(s.sealedInfo),
-                s.groupMode
+                s.groupMode,
+                s.pathRefreshBound,
+                s.confirmTag,
+                s.treeLeaves
             )
         );
     }
@@ -185,7 +191,9 @@ library PqChatTypes {
             c.ctCount,
             c.ctListHash,
             c.treeHash,
-            keccak256(c.sealedInfo)
+            keccak256(c.sealedInfo),
+            c.pathless,
+            c.confirmTag
         );
         return keccak256(bytes.concat(a, b));
     }
@@ -204,6 +212,30 @@ library PqChatTypes {
             h[i] = keccak256(abi.encode(TREE_ADD_TYPEHASH, a[i].leaf, a[i].ua, a[i].keyId, a[i].via, a[i].kemHash));
         }
         return keccak256(abi.encodePacked(h));
+    }
+
+    /// @dev ARCH-POS-0033 (owner 2026-11-30): a commit's target list in pages of `PATH_PAGE` entries (the last fewer), page
+    ///      `p` the entries `p * PATH_PAGE..`; the signed `ctListHash` is `keccak256` of the page hashes, each page's
+    ///      `hashPathList`, so each page is checked when it lands (`keccak256("")` for `ctCount` 0).
+    uint256 internal constant PATH_PAGE = 128;
+
+    /// @dev The page hashes of a whole list (`ctTargets.length == ctHashes.length`).
+    function pathPages(uint32[] calldata ctTargets, bytes32[] calldata ctHashes)
+        internal
+        pure
+        returns (bytes32[] memory p)
+    {
+        uint256 n = ctTargets.length;
+        p = new bytes32[]((n + PATH_PAGE - 1) / PATH_PAGE);
+        for (uint256 k; k < p.length; ++k) {
+            (uint256 a, uint256 b) = (k * PATH_PAGE, k * PATH_PAGE + PATH_PAGE < n ? k * PATH_PAGE + PATH_PAGE : n);
+            p[k] = hashPathList(ctTargets[a:b], ctHashes[a:b]);
+        }
+    }
+
+    /// @dev A whole list's `ctListHash`: `keccak256` of its page hashes.
+    function hashPathPages(uint32[] calldata ctTargets, bytes32[] calldata ctHashes) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked(pathPages(ctTargets, ctHashes)));
     }
 
     function hashPathList(uint32[] calldata ctTargets, bytes32[] calldata ctHashes) internal pure returns (bytes32) {

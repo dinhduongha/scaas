@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""T66b Step 5b, NET-EVM-09 (owner 2026-11-10): every contract on a chain verified on its Blockscout.
+"""T66b Step 5b, NET-EVM-0009 (owner 2026-11-10): every contract on a chain verified on its Blockscout.
 
 Discovery over the whole chain, to a fixed point: every top-level creation (a CREATE transaction, a CREATE2 through the
 deterministic deployer), every transaction's `to`, every log's emitter and the address-shaped words of its topics and
 data (a block scan, cached in cache/vcheck-<chain>-<genesis>.json), the deployment books (deployments/<key>.json and its
-releases json by the chain's key, NET-EVM-13, their headers checked; onchain-<net>-*.json), every broadcast of the chain (broadcast/*/<chain>/*.json), then the getters that
+releases json by the chain's key, NET-EVM-0013, their headers checked; onchain-<net>-*.json), every broadcast of the chain (broadcast/*/<chain>/*.json), then the getters that
 name a child: puller(), EXECUTOR(), modules(), an EIP-1167 clone's implementation, and per factory its releases, its
 envs' registry / account implementation / dependencies / libraries and contractsPage per class.
 
@@ -26,11 +26,11 @@ a memory scope with no slot (VERIFY_MEM, default 1G), bounded by VERIFY_TIMEOUT 
 artifact's creation bytecode; a child created inside a call has no creation code on Blockscout, which then matches the
 deployed code. Any forge output that compiles aborts the run (exit 2): the snapshot build is stale.
   python3 -I script/onchain/vcheck.py <net> [--config] [--root <snapshot> ...] [--fix] [--only a,b]
-The explorer (NET-EVM-12) from the environment: VERIFY_EXPLORER blockscout | etherscan (the v2 API, the chain by
+The explorer (NET-EVM-0012) from the environment: VERIFY_EXPLORER blockscout | etherscan (the v2 API, the chain by
 `chainid`) | sourcify, VERIFY_URL its API, VERIFY_RPC the chain's RPC, VERIFY_API_KEY_ENV the NAME of the env var that
 holds the API key (required for etherscan; forge gets it in its environment, never as an argument), VERIFY_SCAN=1 the
 whole-chain scan (a chain of ours only). scaas-testnet defaults: its Blockscout and RPC on loopback (BLOCKSCOUT_API,
-RPC_7622), the scan on. A target without an explorer: VERIFY_NOT_CONFIGURED, exit 1. --config checks that and stops.
+RPC_SCAAS_TESTNET), the scan on. A target without an explorer: VERIFY_NOT_CONFIGURED, exit 1. --config checks that and stops.
 On Etherscan and Sourcify a clone's own code is its link (no proxy link to read there).
 Rows: <state> | <name> | <address> [| note]. Test chains only."""
 
@@ -52,7 +52,7 @@ sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
 
 CLONE_HEAD, CLONE_TAIL = "363d3d373d3d3d363d73", "5af43d82803e903d91602b57fd5bf3"
-DEPLOYER = "0x4e59b44847b379578588920ca78fbf26c0b4956c"  # the deterministic CREATE2 deployer (NET-EVM-05)
+DEPLOYER = "0x4e59b44847b379578588920ca78fbf26c0b4956c"  # the deterministic CREATE2 deployer (NET-EVM-0005)
 CREATE3_PROXY = "0x363d3d37363d34f0"  # src/factory/Create3.sol: the proxy that CREATEs its calldata
 GENESIS_OURS = "genesis alloc (ours, NET-EVM-14)"
 STATES = (
@@ -70,7 +70,7 @@ STATES = (
 
 
 def ours_at_genesis(chain):
-    """NET-EVM-14: the genesis accounts that are ours, {address: expected runtime code}: the RescueVault of a test network's
+    """NET-EVM-0014: the genesis accounts that are ours, {address: expected runtime code}: the RescueVault of a test network's
     alloc (vectors/governance/rescue_vault_testnet_alloc.json, whose code test_testnetGenesisAlloc proves equal to the
     CREATE2 deploy of the committed init code), on the chain the vector names; nothing elsewhere."""
     v = json.load(open(os.path.join(EVM, "../vectors/governance/rescue_vault_testnet_alloc.json")))
@@ -147,10 +147,12 @@ def harness(hit, sc):
     return bool(hit) and hit[2].startswith("script/") and sc.get("name") == hit[3]
 
 
-def classify(code, sc, impl_verified=False, genesis=False, harness=False, ours=None):
+def classify(code, sc, impl_verified=False, genesis=False, harness=False, ours=None, shown=()):
     """(state, note) of one address from its code, Blockscout's smart-contracts answer, for a clone whether its
     implementation is verified, and whether it is a harness contract (harness()). `ours`: for a genesis account that is
-    ours (ours_at_genesis), its expected runtime code: it passes only verified on the explorer or equal byte for byte."""
+    ours (ours_at_genesis), its expected runtime code: it passes only verified on the explorer or equal byte for byte.
+    `shown`: the linked libraries' addresses the explorer must list among the contract's external libraries
+    (ARCH-POS-0029, CTR-CHAT-0032; `linked_shown()`)."""
     c = (code or "0x").lower()
     if c in ("0x", "0x0", ""):
         return "no code", ""
@@ -183,6 +185,10 @@ def classify(code, sc, impl_verified=False, genesis=False, harness=False, ours=N
             f"implementation verified {bool(impl_verified)}"
         )
     if full(sc):
+        listed = {(x.get("address_hash") or x.get("address") or "").lower() for x in sc.get("external_libraries") or []}
+        missing = [x for x in shown if x.lower() not in listed]
+        if missing:
+            return "unverified", f"verified, its linked libraries not shown (ARCH-POS-29): {', '.join(missing)}"
         return "verified", ""
     if harness and sc.get("is_verified") is True and sc.get("is_partially_verified") is True:
         return "verified (partial, harness)", "partial match (the metadata hash differs) of a script/ harness contract"
@@ -238,7 +244,7 @@ def page_addrs(hexdata):
         return []
 
 
-# ---------------------------------------------------------------- explorer kinds (NET-EVM-12)
+# ---------------------------------------------------------------- explorer kinds (NET-EVM-0012)
 
 KINDS = ("blockscout", "etherscan", "sourcify")
 
@@ -259,10 +265,10 @@ def config(net, env):
         "key_env": env.get("VERIFY_API_KEY_ENV", ""),
         "scan": env.get("VERIFY_SCAN", "0") == "1",
     }
-    if net == "scaas-testnet":  # its own Blockscout and RPC, loopback (NET-EVM-09)
+    if net == "scaas-testnet":  # its own Blockscout and RPC, loopback (NET-EVM-0009)
         c["kind"] = c["kind"] or "blockscout"
         c["url"] = c["url"] or env.get("BLOCKSCOUT_API", "http://127.0.0.1:8548/api")
-        c["rpc"] = c["rpc"] or env.get("RPC_7622", "http://127.0.0.1:8545")
+        c["rpc"] = c["rpc"] or env.get("RPC_SCAAS_TESTNET", "http://127.0.0.1:8545")
         c["scan"] = env.get("VERIFY_SCAN", "1") == "1"
     if not c["kind"]:
         raise NotConfigured(
@@ -452,7 +458,7 @@ def scan(chain, genesis, head):
 
 
 def set_books(books, ds):
-    """Deploy sets (owner 2026-11-16, "ok, option 2, one chain, two deploy sets"): DEPLOY_SET `all` (verify.sh's default)
+    """Deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): DEPLOY_SET `all` (verify.sh's default)
     reads every set of the chain's book (`sets.<label>`) and each set's releases book (`releases_json`) beside the books;
     a label reads that set only (its entries, its releases book); an unknown label DEPLOY_SET_UNKNOWN, a label the book
     lacks DEPLOY_SET_MISSING. A book without sets is read as it is (DEPLOY_SET `all` only)."""
@@ -609,8 +615,26 @@ def tx_init(st, a):
     return inp if kind == "create" else "0x" + inp[66:]
 
 
-def forge_verify(a, hit, args, chain):
-    """One forge verify-contract; (ok, reason, seconds). Raises SystemExit(2) when forge compiles."""
+def linked_libraries(hit, deployed):
+    """ARCH-POS-0029, CTR-CHAT-0032 (owner 2026-11-28: the library shown on the verified contract): for an artifact named in
+    VERIFY_LIBRARIES (default PqChat), each library it links as (source, name, address), the address read from the
+    deployed code at the artifact's first link offset; empty for any other contract (its placeholders are matched as
+    library transformations)."""
+    if not hit or hit[3] not in os.environ.get("VERIFY_LIBRARIES", "PqChat").split():
+        return []
+    with open(hit[1]) as f:
+        refs = json.load(f)["deployedBytecode"].get("linkReferences") or {}
+    d = (deployed or "0x")[2:]
+    return [
+        (f, lib, "0x" + d[2 * spots[0]["start"] : 2 * spots[0]["start"] + 40])
+        for f, libs in sorted(refs.items())
+        for lib, spots in sorted(libs.items())
+    ]
+
+
+def forge_verify(a, hit, args, chain, deployed=None):
+    """One forge verify-contract; (ok, reason, seconds). Raises SystemExit(2) when forge compiles. A contract of
+    VERIFY_LIBRARIES declares its linked libraries (`--libraries`), so the explorer lists them."""
     root, _, src, name = hit
     cmd = [
         "systemd-run",
@@ -638,6 +662,8 @@ def forge_verify(a, hit, args, chain):
         "--skip-is-verified-check",
     ]
     cmd += ["--constructor-args", "0x" + args] if args else []
+    for f, lib, at in linked_libraries(hit, deployed):
+        cmd += ["--libraries", f"{f}:{lib}:{at}"]
     env = forge_env(os.environ, CFG["key"])
     t0, lim = time.time(), int(os.environ.get("VERIFY_TIMEOUT", "600"))
     p = subprocess.Popen(cmd, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -703,7 +729,7 @@ def main():
         if bs(f"blocks/{n}").get("hash", "").lower() != h.lower():
             say(f"FAIL the explorer's block {n} is not the RPC's ({h[:18]}…): another chain, or a copy of this one")
             sys.exit(1)
-    try:  # NET-EVM-13: the chain's books by its key (an unknown chain needs DEPLOY_NAME), headers checked, before the scan
+    try:  # NET-EVM-0013: the chain's books by its key (an unknown chain needs DEPLOY_NAME), headers checked, before the scan
         rel = os.environ.get("RELEASES_JSON") or deploybook.find(
             chain, genesis, "-t66b-releases.json" if NET == "scaas-testnet" else "-releases.json"
         )
@@ -716,7 +742,7 @@ def main():
         sys.exit(1)
     st = scan(chain, genesis, head) if CFG["scan"] else {"creates": {}, "seen": {}}
     code, listed, inits, hint, first = discover(chain, books, NET, head, st)
-    for a in ours_at_genesis(chain):  # NET-EVM-14: ours at block 0 is listed even before any transaction touches it
+    for a in ours_at_genesis(chain):  # NET-EVM-0014: ours at block 0 is listed even before any transaction touches it
         code.setdefault(a, rpc("eth_getCode", [a, "latest"]))
         listed.add(a)
         hint.setdefault(a, "RescueVault (genesis alloc)")
@@ -743,8 +769,15 @@ def main():
         impl = clone_impl(code[a])
         iv = full(sc.get(impl) or lookup(impl, code.get(impl, ""), chain)) if impl else False
         j = sc.get(a, {})
+        hit = idx.get(cbor(code[a]))
         return classify(
-            code[a], j, iv, a in gen, harness(idx.get(cbor(code[a])), j), ours.get(a.lower()) if a in gen else None
+            code[a],
+            j,
+            iv,
+            a in gen,
+            harness(hit, j),
+            ours.get(a.lower()) if a in gen else None,
+            [x[2] for x in linked_libraries(hit, code[a])],
         )
 
     for a, c in code.items():
@@ -790,12 +823,15 @@ def main():
                     if bs(f"addresses/{a}").get("is_contract") is True:
                         break
                     time.sleep(3)
-                good = lambda j: classify(code[a], j, harness=harness(hit, j))[0] != "unverified"
+                shown = [x[2] for x in linked_libraries(hit, code[a])]
+                good = lambda j, shown=shown: (
+                    classify(code[a], j, harness=harness(hit, j), shown=shown)[0] != "unverified"
+                )
                 for attempt in (
                     1,
                     2,
                 ):  # forge "Pass - Verified" with nothing on the explorer was seen once per ~10: retry once
-                    ok, why, s = forge_verify(a, hit, args or "", chain)
+                    ok, why, s = forge_verify(a, hit, args or "", chain, code[a])
                     j = {}
                     for _ in range(6):
                         j = lookup(a, code[a], chain)
@@ -806,7 +842,7 @@ def main():
                         break
                     say(f"{hit[3]} {a}: {why}, not on the explorer; attempt 2")
                 sc[a] = j
-                st_, note = classify(code[a], j, harness=harness(hit, j))
+                st_, note = classify(code[a], j, harness=harness(hit, j), shown=shown)
                 rows[a] = (
                     (st_, hit[3], note)
                     if st_ != "unverified"

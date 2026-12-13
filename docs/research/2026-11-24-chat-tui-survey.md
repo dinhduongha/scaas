@@ -3,7 +3,7 @@
 # Chat apps with a terminal UI: what scaas-tui can learn
 
 Research of 2026-11-24, after the owner's answer to `scaas-tui` spec §16 Q-T2 (the TUI links `pqchat-core` and `pqvault-core`,
-[CLI-TUI-01](../clients/scaas-tui.md#CLI-TUI-01); its Change of 2026-11-24 in [decisions](../decisions.md)). It surveys current terminal chat clients and maps what they do
+[CLI-TUI-0001](../clients/scaas-tui.md#CLI-TUI-0001); its Change of 2026-11-24 in [decisions](../decisions.md)). It surveys current terminal chat clients and maps what they do
 to the TUI's rules (CLI-TUI-*, [clients/scaas-tui.md](../clients/scaas-tui.md)) and plan tasks
 ([plan](../superpowers/plans/2026-11-17-scaas-tui.md): T2 view models and golden frames, T3 secret fields, T14 app cores).
 Nothing here is built or specified; every recommendation is a proposal and **UNAUDITED**.
@@ -118,7 +118,7 @@ Repository [gomuks/gomuks](https://github.com/gomuks/gomuks) ([README](https://g
 - **Clipboard.** OS clipboard (clipboard and primary registers); no OSC 52.
 - **Tests.** Two Go test files outside the UI; no TUI render tests.
 - **Lesson.** A UI process separate from the key-holding backend is the shape SCaaS already has (TUI over the SDK,
-  CLI-TUI-17), but gomuks shows the cost: two frontends, one of them always behind.
+  CLI-TUI-0017), but gomuks shows the cost: two frontends, one of them always behind.
 
 ### matrix-commander
 
@@ -129,7 +129,7 @@ Repository [8go/matrix-commander](https://github.com/8go/matrix-commander),
 - Credentials with the access token in `credentials.json`; a `./store/` directory (encryption not stated). `--password` exists
   on the command line (argv and shell history); its own CI passes the password that way.
 - Tests: shell and Python integration scripts against a real homeserver; no unit tests.
-- **Lesson.** The CLI/TUI split SCaaS has (CLI-SDK-17 vs CLI-TUI-17); the argv password is what CLI-TUI-16 forbids.
+- **Lesson.** The CLI/TUI split SCaaS has (CLI-SDK-0017 vs CLI-TUI-0017); the argv password is what CLI-TUI-0016 forbids.
 
 ### weechat-matrix and weechat-matrix-rs
 
@@ -321,7 +321,7 @@ on the `stable` branch (`src/Simplex/Chat/Terminal/Input.hs`, `Help.hs`, `View.h
 - NIP-44 v2 states it has no forward secrecy, no post-compromise security and "No post-quantum security"
   ([NIP-44](https://github.com/nostr-protocol/nips/blob/master/44.md)).
 - **Lesson.** The remote-signer split (NIP-46) is the SCaaS shape already: keys behind the SDK and `ua-rs`, never in the UI's
-  config (CLI-SDK-02, CLI-TUI-17).
+  config (CLI-SDK-0002, CLI-TUI-0017).
 
 ## 8. Zalo
 
@@ -405,21 +405,21 @@ only the OA API is a sanctioned path, and it is for businesses, not for a user's
 
 | # | What Vietnamese users expect (Zalo) | Maps to | Note |
 |---|---|---|---|
-| Z1 | recall / unsend | `redact` content (CLI-PQC-02, UA-7 §6.4.1); T14 part B | the TUI says "recalled by the sender" and that the ciphertext stays in the chain store and the Matrix room (never lose ciphertext): recall hides, it does not erase. Zalo's recall viewers show the same truth |
-| Z2 | reactions, edit | `react`, `edit` (CLI-PQC-02); T14 part B | built in the crate; the TUI draws them |
+| Z1 | recall / unsend | `redact` content (CLI-PQC-0002, UA-7 §6.4.1); T14 part B | the TUI says "recalled by the sender" and that the ciphertext stays in the chain store and the Matrix room (never lose ciphertext): recall hides, it does not erase. Zalo's recall viewers show the same truth |
+| Z2 | reactions, edit | `react`, `edit` (CLI-PQC-0002); T14 part B | built in the crate; the TUI draws them |
 | Z3 | pinned messages (3 per chat) | **new** | no PqChat content type: a new type is a UA-7 byte format, so every client and vector at once (AGENTS.md "Clients and vectors"); not a TUI-only feature |
-| Z4 | polls in groups | **new** for sessions; `PqTopicVote` exists for public topics (CTR-CHAT-03) | a session poll needs a content type (as Z3); a vote counted from decrypted messages must not trigger any send (ARCH-POS-13) |
-| Z5 | "My Cloud" notes to self, synced to every device | PqVault personal vault `note` items (CLI-PQV-02); T14 part A | the vault is the state-only, encrypted place for it; no plaintext cloud |
-| Z6 | QR login of the PC from the phone | device link with a short code (UA-7 P6); spec §5.3 shows the code as text | a QR in the TUI would be a spec change (spec §2) and, if it carries a link secret, CLI-TUI-04's concern |
-| Z7 | full history on every new device | CLI-PQC-09: recovery from contract state; chain stores and the Matrix room's history | PqChat recovers sessions and the latest messages from state with the seed alone; no server-held plaintext |
-| Z8 | groups to 100, communities to 1,000; hide the member list; `@all` for admins only | flat sessions and the tree mode (CTR-CHAT-26, CLI-PQC-17); **new** for the rest | large groups are what TreeKEM is for; whether a member list can be hidden depends on what the epoch records reveal on chain, a protocol question, not a UI switch |
-| Z9 | official accounts and broadcast channels | PqChat public topics (CLI-PQC-02; `PqTopic*`, CTR-CHAT-03) | a topic is the SCaaS analogue; mini apps have none |
-| Z10 | pay inside a chat (ZaloPay) | SCaaS send and pay (`mtxPay` with `PayMeta`) through the review (CLI-TUI-02, CLI-TUI-08; spec §5.5) | **new** as an in-chat action: it opens the normal pay form and review; nothing is signed from a message's content |
-| Z11 | stickers, images, voice | `file` content sealed for Arweave (CLI-PQC-02); stickers **new** | the TUI shows a file as a row and fetches on the user's key; inline images conflict with the byte-stream scan (section 15) |
-| Z12 | find friends by phone number | **not to copy**; identity is the UA, a Matrix id bound by a signed contact card (UA-7 §14 O7, CLI-PQC-05) | a phone directory links a real-world number to a UA for whoever runs it; contacts are added by UA id or contact card |
-| Z13 | E2EE as an opt-in switch per chat | **not to copy**; PqChat has no plaintext mode (CLI-PQC-03, CLI-PQC-04) | every session is encrypted; the TUI shows the mode (flat or tree), not an on/off |
-| Z14 | a browser-imitating client for a personal account (zca-js family) | **not to copy**; no Zalo bridge in scaas-tui | breaks Zalo's terms (as reported) and would bring a second identity and a plaintext path into a SCaaS-only program (CLI-TUI-01) |
-| Z15 | an app that reads the clipboard by itself (alleged, iOS) | CLI-TUI-14, CLI-TUI-08 (4) | the TUI never reads the clipboard; a paste arrives only as the user's bracketed paste |
+| Z4 | polls in groups | **new** for sessions; `PqTopicVote` exists for public topics (CTR-CHAT-0003) | a session poll needs a content type (as Z3); a vote counted from decrypted messages must not trigger any send (ARCH-POS-0013) |
+| Z5 | "My Cloud" notes to self, synced to every device | PqVault personal vault `note` items (CLI-PQV-0002); T14 part A | the vault is the state-only, encrypted place for it; no plaintext cloud |
+| Z6 | QR login of the PC from the phone | device link with a short code (UA-7 P6); spec §5.3 shows the code as text | a QR in the TUI would be a spec change (spec §2) and, if it carries a link secret, CLI-TUI-0004's concern |
+| Z7 | full history on every new device | CLI-PQC-0009: recovery from contract state; chain stores and the Matrix room's history | PqChat recovers sessions and the latest messages from state with the seed alone; no server-held plaintext |
+| Z8 | groups to 100, communities to 1,000; hide the member list; `@all` for admins only | flat sessions and the tree mode (CTR-CHAT-0026, CLI-PQC-0017); **new** for the rest | large groups are what TreeKEM is for; whether a member list can be hidden depends on what the epoch records reveal on chain, a protocol question, not a UI switch |
+| Z9 | official accounts and broadcast channels | PqChat public topics (CLI-PQC-0002; `PqTopic*`, CTR-CHAT-0003) | a topic is the SCaaS analogue; mini apps have none |
+| Z10 | pay inside a chat (ZaloPay) | SCaaS send and pay (`mtxPay` with `PayMeta`) through the review (CLI-TUI-0002, CLI-TUI-0008; spec §5.5) | **new** as an in-chat action: it opens the normal pay form and review; nothing is signed from a message's content |
+| Z11 | stickers, images, voice | `file` content sealed for Arweave (CLI-PQC-0002); stickers **new** | the TUI shows a file as a row and fetches on the user's key; inline images conflict with the byte-stream scan (section 15) |
+| Z12 | find friends by phone number | **not to copy**; identity is the UA, a Matrix id bound by a signed contact card (UA-7 §14 O7, CLI-PQC-0005) | a phone directory links a real-world number to a UA for whoever runs it; contacts are added by UA id or contact card |
+| Z13 | E2EE as an opt-in switch per chat | **not to copy**; PqChat has no plaintext mode (CLI-PQC-0003, CLI-PQC-0004) | every session is encrypted; the TUI shows the mode (flat or tree), not an on/off |
+| Z14 | a browser-imitating client for a personal account (zca-js family) | **not to copy**; no Zalo bridge in scaas-tui | breaks Zalo's terms (as reported) and would bring a second identity and a plaintext path into a SCaaS-only program (CLI-TUI-0001) |
+| Z15 | an app that reads the clipboard by itself (alleged, iOS) | CLI-TUI-0014, CLI-TUI-0008 (4) | the TUI never reads the clipboard; a paste arrives only as the user's bracketed paste |
 
 ## 9. Post-quantum messaging in a terminal
 
@@ -436,9 +436,9 @@ only the OA API is a sanctioned path, and it is for businesses, not for a user's
 - **Small experimental terminal chats** (vendor claims, unaudited, not reviewed): why2-chat (Rust, ECC + ML-KEM,
   [docs.rs](https://docs.rs/crate/why2-chat/2.0.0)), QuantTerm (Go, Kyber-1024 and Dilithium-5), ftw-cli (Kyber), NullNode
   (ML-KEM through GnuPG 2.5).
-- **Where PqChat stands apart.** PqChat's key directory, sessions and epochs are on chain (CTR-CHAT-01,
-  [contracts/pqchat.md](../contracts/pqchat.md#CTR-CHAT-01)), with ML-KEM-1024 wraps (UA-7 spec P4, P14). No surveyed client
-  has a post-quantum group mode; PqChat specifies a TreeKEM mode over KEM keys (CTR-CHAT-26, CLI-PQC-17, SPECIFIED). The status
+- **Where PqChat stands apart.** PqChat's key directory, sessions and epochs are on chain (CTR-CHAT-0001,
+  [contracts/pqchat.md](../contracts/pqchat.md#CTR-CHAT-0001)), with ML-KEM-1024 wraps (UA-7 spec P4, P14). No surveyed client
+  has a post-quantum group mode; PqChat specifies a TreeKEM mode over KEM keys (CTR-CHAT-0026, CLI-PQC-0017, SPECIFIED). The status
   lesson from SimpleX is the one to take: say the mode in words, including when it is weaker (section 13, A9).
 
 ## 10. Ratatui wallets, briefly
@@ -471,26 +471,26 @@ TODO item 11 already lists Solace, den, hodl, gm-tui and ledger-tui as prior art
 From [clients/pqchat-core.md](../clients/pqchat-core.md), [contracts/pqchat.md](../contracts/pqchat.md) and the UA-7 spec
 ([`2026-10-25-ua7-pq-e2e-sessions.md`](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md)):
 
-- **Sessions and epochs are on chain.** The chain holds identity, the KEM key directory and the control plane (CTR-CHAT-01);
-  rekeys are epochs, and members, rekey, remove and leave are signed records reviewed before signing (CLI-PQC-04). A room list
-  is a session list, with states a Matrix client does not have: **pending** until accepted (CLI-PQC-08), and per epoch
+- **Sessions and epochs are on chain.** The chain holds identity, the KEM key directory and the control plane (CTR-CHAT-0001);
+  rekeys are epochs, and members, rekey, remove and leave are signed records reviewed before signing (CLI-PQC-0004). A room list
+  is a session list, with states a Matrix client does not have: **pending** until accepted (CLI-PQC-0008), and per epoch
   "followed" or "not followed".
-- **Recovery is from state only** (CLI-PQC-09, CTR-CHAT-14): a fresh device finds its sessions from contract reads, never
+- **Recovery is from state only** (CLI-PQC-0009, CTR-CHAT-0014): a fresh device finds its sessions from contract reads, never
   events; the local store is a cache with no secret and **no plaintext** until the sealed local history lands (PLANNED). So
   offline history in the TUI is what the chain stores and the Matrix room's history return, not a local message database.
-- **Flat and tree modes.** `groupMode = 0` is the flat wrap mode (BUILT); `groupMode = 1` is TreeKEM (CTR-CHAT-26, CLI-PQC-17,
+- **Flat and tree modes.** `groupMode = 0` is the flat wrap mode (BUILT); `groupMode = 1` is TreeKEM (CTR-CHAT-0026, CLI-PQC-0017,
   SPECIFIED), refused by name until built, with the owner's rulings of 2026-11-23: a compromise warning, a warning before an
   Add of a key registered to another UA, freshness before a changed session info, "conflicting head" shown when reads disagree.
-- **Receipts.** No automatic receipt in a tree session (CLI-PQC-17); `receipt` off by default while a chain store is listed
-  (CLI-PQC-06); a failed record is no error, no receipt, no retry (CLI-PQC-07). In a bound Matrix room the transport sends **no
-  Matrix read receipt, read marker, typing notice or presence** (CLI-PQC-05, UA-7 P15). So unread state is local only.
+- **Receipts.** No automatic receipt in a tree session (CLI-PQC-0017); `receipt` off by default while a chain store is listed
+  (CLI-PQC-0006); a failed record is no error, no receipt, no retry (CLI-PQC-0007). In a bound Matrix room the transport sends **no
+  Matrix read receipt, read marker, typing notice or presence** (CLI-PQC-0005, UA-7 P15). So unread state is local only.
 - **Transport.** Matrix carries the content (`net.scaas.pqchat.v1` events, without Megolm, so a device with the seed alone reads
   the room's history), the chain carries control and optionally messages (`storeMessage`, `postMessage`); one Matrix stack and one
-  login per app (CLI-PQC-05; spec O6). Matrix's own device verification (emoji SAS, cross-signing) therefore protects nothing in
+  login per app (CLI-PQC-0005; spec O6). Matrix's own device verification (emoji SAS, cross-signing) therefore protects nothing in
   PqChat: identity is the UA, bound to a Matrix id by a signed contact card (UA-7 §14 O7).
 - **Fingerprints.** UA-7 P4 item 4: a client shows a fingerprint of each member's `kemPkHash` and warns when two UAs list the same
   KEM key; device linking (UA-7 P6) uses an ephemeral key and a short code (QR in the spec).
-- **Secrets.** Every key stays in `ua-rs` behind handles; only decrypted plaintext leaves, as `SecretBytes` (CLI-PQC-03).
+- **Secrets.** Every key stays in `ua-rs` behind handles; only decrypted plaintext leaves, as `SecretBytes` (CLI-PQC-0003).
 
 ## 13. What scaas-tui should adopt
 
@@ -500,62 +500,62 @@ Each lesson maps to a rule or task, or is marked **new** (a proposal for the spe
 |---|---|---|---|
 | A1 | Render tests on `TestBackend` for every screen (gurk-rs `src/ui/draw.rs`); none of the others has them | T2 golden frames; spec §14; Q-T9 (plain files) | gurk-rs proves the approach at Ratatui 0.30; keep plain golden files, no snapshot crate |
 | A2 | Drive the real binary against a stub server (profanity's stabber) | T1 PTY harness; T11 e2e; T14 part B with `pqchat-core`'s Matrix fake | the same shape: the real binary, a PTY, a fake transport, plus the local Synapse e2e `pqchat-core` already has |
-| A3 | A key-hint bar on every screen (nchat), `/help <cmd>` (WeeChat), searchable help (senpai `/HELP search`) | CLI-TUI-07 (every action a key in the footer), T2 `footer_lists_the_keys` | add a searchable help screen: **new**, small; action names equal the CLI's subcommands (Q-T10) |
-| A4 | Modal keys made visible (iamb's Vim modes; gurk's per-mode bindings) | CLI-TUI-16 (modal fields, the footer names the mode), CLI-TUI-07 | keep the TUI's own small modal map; no full Vim emulation (modalkit would be a new dependency) |
+| A3 | A key-hint bar on every screen (nchat), `/help <cmd>` (WeeChat), searchable help (senpai `/HELP search`) | CLI-TUI-0007 (every action a key in the footer), T2 `footer_lists_the_keys` | add a searchable help screen: **new**, small; action names equal the CLI's subcommands (Q-T10) |
+| A4 | Modal keys made visible (iamb's Vim modes; gurk's per-mode bindings) | CLI-TUI-0016 (modal fields, the footer names the mode), CLI-TUI-0007 | keep the TUI's own small modal map; no full Vim emulation (modalkit would be a new dependency) |
 | A5 | Unread and highlight levels with jumps (WeeChat hotlist, senpai `Shift+Left/Right`, nchat `Ctrl+f`) | T14 part B | **new** for the chat screens: unread is local only (section 12), from the crate's read positions; never a Matrix receipt |
-| A6 | Mute per room and what a notification may show (gurk `show_message_text`) | T14 part B; CLI-TUI-04 | **new**: the TUI has no notifications; if one is added it carries no body, no name and no room id (bell only) |
-| A7 | A paste confirmed when large or binary (irssi 5 lines, iamb image paste) | CLI-TUI-08 (4) (paste never keys, no newline submits) | T14 part B: a paste into compose is text only, never sends; a file is attached by its own action |
+| A6 | Mute per room and what a notification may show (gurk `show_message_text`) | T14 part B; CLI-TUI-0004 | **new**: the TUI has no notifications; if one is added it carries no body, no name and no room id (bell only) |
+| A7 | A paste confirmed when large or binary (irssi 5 lines, iamb image paste) | CLI-TUI-0008 (4) (paste never keys, no newline submits) | T14 part B: a paste into compose is text only, never sends; a file is attached by its own action |
 | A8 | Security code as plain text, a verify command, "security code changed" on a key change (SimpleX) | UA-7 P4 item 4 (fingerprint of `kemPkHash`, warn on a shared KEM key); T14 part B | **new** for the TUI: show each member's KEM fingerprint in the members view and a visible mark when a member's KEM version rises (UA-7 P10 rekey reason) |
-| A9 | Say the protection level in words, also when weaker (SimpleX prints "quantum resistant" only when on; better to print both) | CLI-TUI-07 (no colour-only meaning) | **new** for chat: each session shows its mode (`flat` or `tree`), its home and its stores in words; a tree session's compromise warning (CLI-PQC-17) |
-| A10 | A mandatory passphrase for any local store (gurk-rs SQLCipher; zeroized type) | CLI-PQC-09 (the store encrypted at rest by the app, device-bound); CLI-SDK-02 | the TUI keeps no store of its own; `pqchat-core`'s cache needs the app's store key on a terminal: spec §5.10 "depends" |
-| A11 | Panic hook restores the tty (iamb); decoding in a guarded worker (gurk `catch_unwind` around images) | CLI-TUI-10 (restore, clear, abort) | the TUI goes further (abort, no unwind); keep it |
-| A12 | Secrets referenced by name, never as values (WeeChat `${sec.data.x}`, senpai `password-cmd`) | CLI-TUI-06 (credentials by file or env name), CLI-TUI-16 (no secret in argv, env or config) | the Matrix password of T14 part B is a secret field, never a config value |
-| A13 | Logs off by default and compiled out on request (iamb `max_level_*`) | CLI-TUI-16 (`--log` only, `0600`, no form value) | T14 adds no message body, room id or Matrix id to a log line (`no_body_in_log`) |
-| A14 | Layout: list pane, timeline, compose at the bottom, member pane toggled (senpai F7/F8) | spec §5.10, T14 part B | fits 80 × 24 with the member pane off; CLI-TUI-07's size floor holds |
-| A15 | A CLI beside the TUI on one store (tg CLI mode, matrix-commander) | CLI-SDK-17, CLI-TUI-17 (shared data directory under the keystore lock) | already the design |
-| A16 | Backend split from the UI (gomuks hicli; WeeChat relay; NIP-46 signers) | CLI-TUI-17, CLI-SDK-02 | already the design: the SDK and `ua-rs` hold every key |
+| A9 | Say the protection level in words, also when weaker (SimpleX prints "quantum resistant" only when on; better to print both) | CLI-TUI-0007 (no colour-only meaning) | **new** for chat: each session shows its mode (`flat` or `tree`), its home and its stores in words; a tree session's compromise warning (CLI-PQC-0017) |
+| A10 | A mandatory passphrase for any local store (gurk-rs SQLCipher; zeroized type) | CLI-PQC-0009 (the store encrypted at rest by the app, device-bound); CLI-SDK-0002 | the TUI keeps no store of its own; `pqchat-core`'s cache needs the app's store key on a terminal: spec §5.10 "depends" |
+| A11 | Panic hook restores the tty (iamb); decoding in a guarded worker (gurk `catch_unwind` around images) | CLI-TUI-0010 (restore, clear, abort) | the TUI goes further (abort, no unwind); keep it |
+| A12 | Secrets referenced by name, never as values (WeeChat `${sec.data.x}`, senpai `password-cmd`) | CLI-TUI-0006 (credentials by file or env name), CLI-TUI-0016 (no secret in argv, env or config) | the Matrix password of T14 part B is a secret field, never a config value |
+| A13 | Logs off by default and compiled out on request (iamb `max_level_*`) | CLI-TUI-0016 (`--log` only, `0600`, no form value) | T14 adds no message body, room id or Matrix id to a log line (`no_body_in_log`) |
+| A14 | Layout: list pane, timeline, compose at the bottom, member pane toggled (senpai F7/F8) | spec §5.10, T14 part B | fits 80 × 24 with the member pane off; CLI-TUI-0007's size floor holds |
+| A15 | A CLI beside the TUI on one store (tg CLI mode, matrix-commander) | CLI-SDK-0017, CLI-TUI-0017 (shared data directory under the keystore lock) | already the design |
+| A16 | Backend split from the UI (gomuks hicli; WeeChat relay; NIP-46 signers) | CLI-TUI-0017, CLI-SDK-0002 | already the design: the SDK and `ua-rs` hold every key |
 
 ## 14. What not to copy
 
 | # | Seen in | Why not | SCaaS rule |
 |---|---|---|---|
-| N1 | a store with no key (iamb), a constant key (gomuks `"meow"`, weechat-matrix-rs `"DEFAULT_PASSPHRASE"`), plaintext history (profanity, scli `--save-history`, nchat cache) | at-rest encryption in name only | CLI-PQC-09 (no plaintext stored; encrypted by the app); CLI-SDK-02 |
-| N2 | decrypted message bodies logged by default (profanity `PREF_OMEMO_LOG = on`, WeeChat `auto_log` on), body dumps at debug (scli envelopes, gurk `dev` `messages.json`) | a log is a plaintext copy outside every rule | CLI-TUI-04, CLI-TUI-16; CLI-PQC-03 (no plaintext in a log) |
-| N3 | a recovery key or passphrase typed on the visible command line (iamb `:verify recover <key>`, `:keys export … <passphrase>`; SimpleX `/db encrypt <key>`, inference) | it is drawn, kept in scrollback and in command history | CLI-TUI-04, CLI-TUI-16 (secret fields only) |
-| N4 | passwords and keys in argv or env (matrix-commander `--password`, SimpleX `-k`, `WEECHAT_PASSPHRASE`, `$ALGIA_PASSWORD`) | `/proc`, shell history, children | CLI-TUI-16 (never argv, the environment or the config) |
-| N5 | a linking secret printed to stdout as a QR and saved as a PNG (gurk-rs, scli) | scrollback and a file outside the store | CLI-TUI-04; spec §2 (no QR codes in this frame) |
-| N6 | identity changes trusted automatically (gurk `OnNewIdentity::Trust`), blind trust modes (profanity `trustmode blind`) | a changed key passes silently | UA-7 P4 (highest KEM version, fingerprint, shared-key warning); CLI-PQC-13 (trusted reads) |
-| N7 | OSC 52 for anything but a public value; a clipboard copy of a secret (CLI-PQV-04's "copy" in the app) | a write any pane can make; tmux `set-clipboard on` lets every program set it | CLI-TUI-14 (public values only, off by default); CLI-TUI-04 |
-| N8 | Matrix read receipts, read markers, typing and presence (iamb, gomuks, every Matrix client) | plaintext ephemeral events about the user's reading | CLI-PQC-05, UA-7 P15 |
-| N9 | Matrix emoji SAS or cross-signing as the trust step | PqChat rooms carry no Megolm; identity is the UA | CLI-PQC-05 (a Matrix id counts only when bound) |
-| N10 | automatic receipts or retries when a message fails to decrypt | a decryption oracle | ARCH-POS-13; CLI-PQC-07 |
-| N11 | a secret key in the UI's config file (nostui `config.json`, TUIstr TOML) | key outside the signer | CLI-SDK-02, CLI-TUI-17 |
-| N12 | the window title or a notification set from message data | an escape or a leak outside the screen | CLI-TUI-16 (title never from data); CLI-TUI-05 |
-| N13 | full mouse support as the primary path (senpai) | not wrong, but outside the frame | CLI-TUI-07 (no mouse needed) |
-| N14 | a remote UI to a key-holding daemon (WeeChat relay, gomuks bouncer) | a new network path to the SDK | CLI-TUI-01 (one binary, local or over SSH) |
+| N1 | a store with no key (iamb), a constant key (gomuks `"meow"`, weechat-matrix-rs `"DEFAULT_PASSPHRASE"`), plaintext history (profanity, scli `--save-history`, nchat cache) | at-rest encryption in name only | CLI-PQC-0009 (no plaintext stored; encrypted by the app); CLI-SDK-0002 |
+| N2 | decrypted message bodies logged by default (profanity `PREF_OMEMO_LOG = on`, WeeChat `auto_log` on), body dumps at debug (scli envelopes, gurk `dev` `messages.json`) | a log is a plaintext copy outside every rule | CLI-TUI-0004, CLI-TUI-0016; CLI-PQC-0003 (no plaintext in a log) |
+| N3 | a recovery key or passphrase typed on the visible command line (iamb `:verify recover <key>`, `:keys export … <passphrase>`; SimpleX `/db encrypt <key>`, inference) | it is drawn, kept in scrollback and in command history | CLI-TUI-0004, CLI-TUI-0016 (secret fields only) |
+| N4 | passwords and keys in argv or env (matrix-commander `--password`, SimpleX `-k`, `WEECHAT_PASSPHRASE`, `$ALGIA_PASSWORD`) | `/proc`, shell history, children | CLI-TUI-0016 (never argv, the environment or the config) |
+| N5 | a linking secret printed to stdout as a QR and saved as a PNG (gurk-rs, scli) | scrollback and a file outside the store | CLI-TUI-0004; spec §2 (no QR codes in this frame) |
+| N6 | identity changes trusted automatically (gurk `OnNewIdentity::Trust`), blind trust modes (profanity `trustmode blind`) | a changed key passes silently | UA-7 P4 (highest KEM version, fingerprint, shared-key warning); CLI-PQC-0013 (trusted reads) |
+| N7 | OSC 52 for anything but a public value; a clipboard copy of a secret (CLI-PQV-0004's "copy" in the app) | a write any pane can make; tmux `set-clipboard on` lets every program set it | CLI-TUI-0014 (public values only, off by default); CLI-TUI-0004 |
+| N8 | Matrix read receipts, read markers, typing and presence (iamb, gomuks, every Matrix client) | plaintext ephemeral events about the user's reading | CLI-PQC-0005, UA-7 P15 |
+| N9 | Matrix emoji SAS or cross-signing as the trust step | PqChat rooms carry no Megolm; identity is the UA | CLI-PQC-0005 (a Matrix id counts only when bound) |
+| N10 | automatic receipts or retries when a message fails to decrypt | a decryption oracle | ARCH-POS-0013; CLI-PQC-0007 |
+| N11 | a secret key in the UI's config file (nostui `config.json`, TUIstr TOML) | key outside the signer | CLI-SDK-0002, CLI-TUI-0017 |
+| N12 | the window title or a notification set from message data | an escape or a leak outside the screen | CLI-TUI-0016 (title never from data); CLI-TUI-0005 |
+| N13 | full mouse support as the primary path (senpai) | not wrong, but outside the frame | CLI-TUI-0007 (no mouse needed) |
+| N14 | a remote UI to a key-holding daemon (WeeChat relay, gomuks bouncer) | a new network path to the SDK | CLI-TUI-0001 (one binary, local or over SSH) |
 
 ## 15. Conflicts with SCaaS rules
 
-- **Clipboard copy of vault secrets.** CLI-PQV-04 (controller call) lets an app copy a secret field with a sensitive clipboard
-  and a 30 s clear; CLI-TUI-04 and CLI-TUI-14 (owner) allow only public values on the clipboard. The TUI follows the owner
+- **Clipboard copy of vault secrets.** CLI-PQV-0004 (controller call) lets an app copy a secret field with a sensitive clipboard
+  and a 30 s clear; CLI-TUI-0004 and CLI-TUI-0014 (owner) allow only public values on the clipboard. The TUI follows the owner
   rules: no copy of a secret field (spec §5.10, plan T14 `no_copy_of_a_secret`). A terminal has no sensitive-clipboard flag
-  and OSC 52 cannot be cleared reliably, so the TUI cannot meet CLI-PQV-04's means anyway.
-- **Copying a message body.** gurk-rs, gomuks and nchat copy messages; a decrypted body is not a public value, so CLI-TUI-14
+  and OSC 52 cannot be cleared reliably, so the TUI cannot meet CLI-PQV-0004's means anyway.
+- **Copying a message body.** gurk-rs, gomuks and nchat copy messages; a decrypted body is not a public value, so CLI-TUI-0014
   forbids it. Users select text with the terminal's own selection, which the TUI does not control (state it in the help).
-- **Unread state from receipts.** Every Matrix client reads and sends receipts; CLI-PQC-05 forbids them in bound rooms, so the
+- **Unread state from receipts.** Every Matrix client reads and sends receipts; CLI-PQC-0005 forbids them in bound rooms, so the
   TUI's unread marks are this device's only and do not follow the user to another device.
 - **Inline images.** `ratatui-image` (iamb, gurk) writes sixel, kitty or iTerm2 sequences into the byte stream; the TUI's
   byte-stream scan (plan T3 `secret_scan`, T11) refuses OSC, DCS, APC and PM, which sixel (DCS) and the kitty protocol (APC)
   are. Images would need a rule change; the frame has none (spec §2: no themes, mouse or QR; files fetched on the user's key
-  only, CLI-PQC-02's `file`).
+  only, CLI-PQC-0002's `file`).
 - **QR codes in the terminal.** profanity draws its own fingerprint and gurk-rs / scli their link URL as QR codes; the TUI spec
   §2 excludes QR codes, while UA-7 P6's device link uses a short code "(QR)". The TUI's device link shows the short code as text
-  (spec §5.3); a QR would be a spec change, and a linking secret drawn as a QR is CLI-TUI-04's concern.
-- **Local plaintext history.** Offline reading in every surveyed client rests on a local message store; CLI-PQC-09 stores no
+  (spec §5.3); a QR would be a spec change, and a linking secret drawn as a QR is CLI-TUI-0004's concern.
+- **Local plaintext history.** Offline reading in every surveyed client rests on a local message store; CLI-PQC-0009 stores no
   plaintext until the sealed local history (PLANNED), so the TUI re-reads from chain stores and the Matrix room after a lock.
-- **Zalo's model.** Server-held plaintext history and multi-device sync from the server (section 8) against CLI-PQC-09's
-  recovery from contract state with no plaintext stored and CLI-PQC-03's plaintext only for the user; phone-number identity and
-  discovery against the UA as identity (UA-7 §14 O7, CLI-PQC-05: a Matrix id counts only when bound); E2EE as an opt-in switch
+- **Zalo's model.** Server-held plaintext history and multi-device sync from the server (section 8) against CLI-PQC-0009's
+  recovery from contract state with no plaintext stored and CLI-PQC-0003's plaintext only for the user; phone-number identity and
+  discovery against the UA as identity (UA-7 §14 O7, CLI-PQC-0005: a Matrix id counts only when bound); E2EE as an opt-in switch
   against PqChat's always-encrypted sessions; unofficial clients against Zalo's own terms. A Zalo-like history experience comes
   from the chain stores, the Matrix room and the sealed local history (PLANNED), not from a server copy.
 - **Verification by commands on the input line** (iamb, SimpleX `/verify @name <code>`): a typed code is not secret, so this

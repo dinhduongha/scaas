@@ -55,12 +55,12 @@ contract BaseTest is V2Fixture {
     // ------------------------------------------------------------------ domain, init
 
     function test_domainIsSaltedV1AndTheClone() public {
-        vm.chainId(7622);
+        vm.chainId(22779);
         (bytes1 f, string memory n, string memory v, uint256 cid, address vc, bytes32 salt,) = t.eip712Domain();
         assertEq(f, hex"1f");
         assertEq(n, "SCaaS MetaToken");
         assertEq(v, "1");
-        assertEq(cid, 7622);
+        assertEq(cid, 22779);
         assertEq(vc, address(t));
         assertEq(salt, UID_);
         assertEq(t.name(), "Harness");
@@ -115,7 +115,7 @@ contract BaseTest is V2Fixture {
         assertEq(t.mtxNonce(MetaTxLib.pad(alice), 9), 1);
     }
 
-    // ------------------------------------------------------------------ R26, CTR-TOK-01
+    // ------------------------------------------------------------------ R26, CTR-TOK-0001
 
     /// Caller and spender must both be contracts (the holder here is this test contract).
     function test_allowanceOnlyBetweenContracts() public {

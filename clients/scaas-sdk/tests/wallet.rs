@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T11: `wallet` profiles' checks, tokens, balances, the EVM native send (spec §8), against the fake chain and gateway of
+//! Plan T11: `wallet` chain profiles' checks, tokens, balances, the EVM native send (spec §8), against the fake chain and gateway of
 //! `tests/common/fake_chain.rs` (local only) and, ignored, `anvil`. Every refusal beside its control.
 #![allow(
     clippy::unwrap_used,
@@ -11,7 +11,7 @@
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, hash_of, serve, Fake, CHAIN_ID};
+use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use scaas_sdk::op::{KeyRef, OpState, SubmitPath};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::wallet::NativeSend;
@@ -45,7 +45,7 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-fn profile(rpc: Vec<String>, gateways: Vec<String>, uid: &str) -> ChainProfile {
+fn chain_profile(rpc: Vec<String>, gateways: Vec<String>, uid: &str) -> ChainProfile {
     ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -92,8 +92,7 @@ fn tokens(c: &Fake) {
         (USD, "Dollar", "USD", 6),
         (ODD, "Odd\u{202e}dsu\u{200b} token", "U\u{202e}SD\u{7}", 18),
     ] {
-        c.tokens
-            .insert(a.into(), (n.into(), s.into(), d, hash_of(0)));
+        c.tokens.insert(a.into(), (n.into(), s.into(), d, uid()));
     }
     c.balances.insert(VND.into(), 1_000);
     c.balances.insert(USD.into(), 5_000_000);
@@ -102,7 +101,7 @@ fn tokens(c: &Fake) {
 
 async fn sdk(p: ChainProfile) -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -137,7 +136,7 @@ async fn one(gateways: usize) -> (Arc<Sdk>, String, Fake) {
     for _ in 0..gateways {
         gws.push(serve(c.clone()).await);
     }
-    let (s, seed) = sdk(profile(vec![url], gws, &hash_of(0))).await;
+    let (s, seed) = sdk(chain_profile(vec![url], gws, &uid())).await;
     (s, seed, c)
 }
 
@@ -179,7 +178,7 @@ async fn token_chain_uid_mismatch_is_refused() {
     c2.lock().unwrap().tokens.get_mut(USD).unwrap().3 = format!("0x{}", "61".repeat(32));
     assert_eq!(
         code(s.wallet().tokens("local".into(), false).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     drop(c);
 }
@@ -199,7 +198,7 @@ async fn factory_index_token_off_list_is_unlisted() {
 }
 
 /// T26 B2-14: an index entry whose metadata does not read (an unregistered implementation's `name()` that answers nothing,
-/// CTR-TOK-27's `createTokenUnregistered`) is listed as `[unreadable]`, never ending the whole list (a listed token that does
+/// CTR-TOK-0027's `createTokenUnregistered`) is listed as `[unreadable]`, never ending the whole list (a listed token that does
 /// not read still fails the call). Control: the readable entries as before.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreadable_index_token_is_marked() {
@@ -227,7 +226,7 @@ async fn unlisted_name_is_sanitised() {
     c.lock()
         .unwrap()
         .tokens
-        .insert(USD.into(), (long.clone(), "USD".into(), 6, hash_of(0)));
+        .insert(USD.into(), (long.clone(), "USD".into(), 6, uid()));
     c.lock().unwrap().index = vec![ODD.into()];
     let t = s.wallet().tokens("local".into(), true).await.unwrap();
     let odd = t.iter().find(|t| t.address == ODD).unwrap();
@@ -272,7 +271,7 @@ async fn strict_majority_profile_reads_agree() {
         serve(liar.clone()).await,
         serve(b.clone()).await,
     ];
-    let mut p = profile(urls, vec![], &hash_of(0));
+    let mut p = chain_profile(urls, vec![], &uid());
     p.rpc_policy = scaas_rpc::Policy::StrictMajority;
     let (s, _) = sdk(p).await;
     let bal = s
@@ -526,7 +525,7 @@ async fn native_send_quoted_and_lands() {
         serde_json::json!([address(), "0xde0b6b3a7640000"]),
     )
     .await;
-    let mut p = profile(vec![a.1.clone()], vec![], &genesis);
+    let mut p = chain_profile(vec![a.1.clone()], vec![], &genesis);
     p.tokens = vec![];
     p.finality = Finality::Depth(0);
     let (s, seed) = sdk(p).await;

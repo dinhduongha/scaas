@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title A position reader (CTR-DEX-31, spec 2026-11-10-dex-liquidity.md §7.1): read-only, one per position-manager family,
+/// @title A position reader (CTR-DEX-0031, spec 2026-11-10-dex-liquidity.md §7.1): read-only, one per position-manager family,
 ///        no state, no admin; signed in a `LiquidityOrder` and listed by a holder of `LISTING` (`setExchangeTarget`).
 interface IPositionReader {
     /// @notice The one position manager it reads (immutable).

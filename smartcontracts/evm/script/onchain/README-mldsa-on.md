@@ -2,7 +2,7 @@
 
 Status: groups `mldsa`, `tokens`, `pqchat` **BUILT** (green on local anvil, set `mldsa-off`; the precompile path on an own Nethermind copy, set `mldsa-on`, see the commits); `pqzkeys`, `pqzwallet` **BUILT** (`mldsa_on_pqz.py`, green on the own Nethermind copy, set `mldsa-on`; not yet on local anvil, set `mldsa-off`). Their run on the live set waits for reset 5. Test chains only. **UNAUDITED.**
 
-Owner 2026-11-16 ("Ok, cách 2, một chain hai bộ deploy"; "Ok, cách 1, bắt đầu viết ngay"): reset 5 deploys the same build twice on
+Owner 2026-11-16 (option 2: one chain, two deploy sets; option 1, written at once): reset 5 deploys the same build twice on
 the SCaaS testnet, set `mldsa-off` (`MLDSA_PRECOMPILE=off`, the registry's expanded-key cache) for the whole forge matrix
 ([README.md](README.md)) and set `mldsa-on` (the shipped default: `MldsaVerifier` on the chain's ML-DSA precompiles) checked by
 real transactions. Forge's EVM has neither the ML-DSA nor the PQZ precompile: a forge script runs every call in that EVM before
@@ -105,7 +105,8 @@ ua-rs `pqz3k::PqzKeyHandle`) is driven as forge drives it, by its JSON on stdin.
   the forge rows, or a forge-compiled helper run by `eth_call` with a state override (`PqChatDigests`); the typed `pqzAuth` by
   e2e's `K.auth_digest` / clientkeys (`_ck`), as e2e.py's rows.
 - **The set by name:** `--set mldsa-on` (or `mldsa-off`, for the local test) is required. The book is
-  `deployments/<chain key>.json` (deploybook.py: the key from `chain-uids.json` by chain id and genesis hash, or `DEPLOY_NAME`),
+  `deployments/<chain key>.json` (deploybook.py: the key from `chain-uids.json` by the `chain_uid` derived from block 0 and
+  the chain id (NET-ALL-0022), or `DEPLOY_NAME`),
   its set the entry `sets.<label>` (reset 5's `deploybook.set_book`); an unknown label `DEPLOY_SET_UNKNOWN`, a book without the
   set `DEPLOY_SET_MISSING`, a set whose `mldsa_precompile` is not the label's `DEPLOY_SET_MISMATCH`; a flat book (no `sets`, a
   single deploy: local anvil) is that one set only if its `mldsa_precompile` is the label's. Nothing is sent before these checks.
@@ -138,7 +139,7 @@ ua-rs `pqz3k::PqzKeyHandle`) is driven as forge drives it, by its JSON on stdin.
   (matrix.sh's local Nethermind copy has both precompiles: a local deploy of set `mldsa-on` on it would check them before the
   testnet.)
 
-## Decisions (owner 2026-11-16, "ĐỒNG Ý")
+## Decisions (owner 2026-11-16)
 
 - **D1** PqzKeysSetup split: `PqzKeysPublic.pub()` holds the rows with no ML-DSA signer and no `R_REG` proof (above), a run of
   its own before `setup()` (pqzkeys.sh `PQZK_PHASES`, default `public setup roll`; matrix.sh runs `public` alone on a remote

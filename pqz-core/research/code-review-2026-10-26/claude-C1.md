@@ -110,7 +110,7 @@ Scope: on-chain cryptographic verifier code. This covers `smartcontracts/evm/src
 - `WebAuthnP256Verifier._bytesAt` bounds offset and length with no overflow.
 
 **6. Message encoding (context strings, domain tags)**
-- ML-DSA and SLH-DSA sign M' = 0x00‖0x00‖keccak256(TAG(kind)‖ua_msg); Falcon signs ua_msg. This matches PqUA.sol:36-43, accounts.md CTR-UA-23 and clients/clientkeys/src/pq.js:47-81.
+- ML-DSA and SLH-DSA sign M' = 0x00‖0x00‖keccak256(TAG(kind)‖ua_msg); Falcon signs ua_msg. This matches PqUA.sol:36-43, accounts.md CTR-UA-0023 and clients/clientkeys/src/pq.js:47-81.
 - PoP is separated from authorization by `PURPOSE_POP` (UAKinds.sol:44), which differs from all ten other purpose tags. Every `requireAuthorized` caller passes a constant non-POP purpose (ERC20MetaTx.sol:146/160/171/347/359/386, ZetherLib.sol:641, PqzCore.sol:817). So `verifyPop == verify` cannot turn a PoP into an authorization.
 - `GEN_DST` (ZetherVerifier.sol:643) differs from `DST_SIG` / `DST_POP` (PairingVerifiers.sol:85-86) and from the FROST DSTs.
 - The 130 NUMS messages (h/0, U/0, G/0..63, H/0..63) are distinct.

@@ -169,7 +169,7 @@ contract SdkGasWalletTest is SdkGasLedger {
 }
 
 /// The `gov_router` domain kind's `mtxCancelNonce` (variant `router`): the ordered cancel on the router, by a native key; and
-/// the keyed cancel `mtxCancelNonceFor` (CTR-GOV-33 Change) by the same key, on the router's own map (a native id: one map
+/// the keyed cancel `mtxCancelNonceFor` (CTR-GOV-0033 Change) by the same key, on the router's own map (a native id: one map
 /// for every target).
 contract SdkGasRouterTest is SdkGasRouterFix {
     /// The keyed cancel's target (A-3 of the Fable fix check, 2026-11-26): a contract nothing else in the row touches, so its

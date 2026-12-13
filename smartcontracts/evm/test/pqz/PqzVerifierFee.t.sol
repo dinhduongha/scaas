@@ -32,7 +32,7 @@ import {MockERC20} from "../helpers/Mocks.sol";
 import {ZetherFixture} from "../zether/helpers/ZetherFixture.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 
-/// Round 3t (CTR-PQZ-36, verifier fee spec §15 (1)-(6)): the verifier fee of an `OFFCHAIN` PQZ token. Init (the mode rows, the
+/// Round 3t (CTR-PQZ-0036, verifier fee spec §15 (1)-(6)): the verifier fee of an `OFFCHAIN` PQZ token. Init (the mode rows, the
 /// cap, the range row with the cap, the order); the fee word of every proof-carrying form (`txFee + vf (+ M·d)`, `vf` once per
 /// op), the `PRECOMPILE` bytes and slot 20 untouched, the direct binding word 544 folding `vf` (Fable P1-1); the payouts and
 /// conservation per form; the setter (decrease at once, increase after the notice, cancel, the refusals, the router); a built
@@ -657,7 +657,7 @@ contract PqzVerifierFeeTest is PqzOffchainBase {
     }
 
     /// `UASetVerifierFee(from, target, next, chainUid, …)` signed by `NKEY` for `signedNext`, `signedTarget` and its chain
-    ///  word (CTR-GOV-28).
+    ///  word (CTR-GOV-0028).
     function _routerAuth(
         GovernanceRouter router,
         MetaTxLib.UAEnvelope memory u,
@@ -682,7 +682,7 @@ contract PqzVerifierFeeTest is PqzOffchainBase {
         );
     }
 
-    /// Relayed at fee 0 by a stranger relayer; `next`, `target` and the chain word bound (B1, CTR-GOV-28): another `next`,
+    /// Relayed at fee 0 by a stranger relayer; `next`, `target` and the chain word bound (B1, CTR-GOV-0028): another `next`,
     /// target or word under the same signature refused, the signed one lands.
     function test_router_setVerifierFee() public {
         (GovernanceRouter router, NormalPqzToken t) = _router();
@@ -723,13 +723,13 @@ contract PqzVerifierFeeTest is PqzOffchainBase {
 
     // ------------------------------------------------------------------ (5) a built op after a fee change
 
-    /// The `PqzAuth` digest of statement `st` of op byte `op` on `t` (PqzCore.authDigest, recomputed).
+    /// The `PqzAuth` digest of statement `st` of op byte `op` on `t` with the proof `VPROOF` (PqzCore.authDigest, recomputed).
     function _authD(address t, uint8 op, bytes memory st) internal view returns (bytes32) {
         bytes32 h = keccak256(
             bytes.concat(
                 abi.encode(PqzCore.AUTH_TYPEHASH, uint256(op)),
                 _slice(st, 0, 640),
-                abi.encode(keccak256(_slice(st, 640, st.length - 640)))
+                abi.encode(keccak256(_slice(st, 640, st.length - 640)), keccak256(VPROOF))
             )
         );
         return MessageHashUtils.toTypedDataHash(_sepOf(t), h);
@@ -749,6 +749,21 @@ contract PqzVerifierFeeTest is PqzOffchainBase {
             ),
             ""
         );
+    }
+
+    /// ARCH-POS-0033 (owner 2026-11-30), `OFFCHAIN`: the holder's `PqzAuth` binds the proof (`proofHash`): signed over `VPROOF`,
+    /// another proof with a verdict of the token's verifier over it is `AuthRejected`; the control: `VPROOF` lands.
+    function test_pqzAuthBindsTheProof() public {
+        bytes memory st = _stmt(SINGLE, off, 0);
+        IPqzToken.PqzTransferArgs memory a = _singleA(off, false, 0);
+        _authOnly(address(off), 1, st);
+        bytes memory other = hex"c0df";
+        IPqzToken.PqzSignedVerdict memory sv = _sign(off, VKEY, _verdict(off, st, other));
+        uint256 snap = vm.snapshotState();
+        vm.expectRevert(IPqzToken.AuthRejected.selector);
+        off.mtxConfidentialTransferSingle(a, other, _pqAuth(), "", sv);
+        vm.revertToState(snap);
+        off.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", _sv(off, st));
     }
 
     /// A built op 1 refuses `AuthRejected` after a decrease, and with a re-signed `pqzAuth` `PqzVerdictMismatch(3)`; the
@@ -905,7 +920,7 @@ contract PqzVerifierFeeZetherTest is ZetherFixture {
         vm.expectRevert(abi.encodeWithSelector(IFactoryToken.ConfigFieldForOtherKind.selector, 4));
         factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "z-cap");
         c.conf.verifierFeeMax = 0;
-        // the three-key model (CTR-PQZ-37): the key-class flags are the PQZ kinds' (Zether ≠ PQZ)
+        // the three-key model (CTR-PQZ-0037): the key-class flags are the PQZ kinds' (Zether ≠ PQZ)
         c.conf.pqzOwnKey = true;
         vm.expectRevert(abi.encodeWithSelector(IFactoryToken.ConfigFieldForOtherKind.selector, 4));
         factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "z-own");

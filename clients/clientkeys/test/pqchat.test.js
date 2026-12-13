@@ -27,7 +27,7 @@ const SPEC = {
   MemberKey: "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   Wrap: "Wrap(bytes32 member,uint64 keyId,bytes mlkemCt,bytes32 x25519Eph,bytes sealedKey)",
   PqChatSession:
-    "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
+    "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,uint16 treeLeaves)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   PqChatEpoch:
     "PqChatEpoch(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   PqChatLeave: "PqChatLeave(bytes32 sessionId,bytes32 epochId,bytes32 member,uint64 nonce)",
@@ -50,6 +50,18 @@ const STRUCT_OF = {
   session: "PqChatSession",
   sessionTreeKem: "PqChatSession",
   sessionMode2: "PqChatSession",
+  sessionMode3: "PqChatSession",
+  sessionBound0: "PqChatSession",
+  sessionBound24: "PqChatSession",
+  sessionBound510: "PqChatSession",
+  sessionBound511: "PqChatSession",
+  sessionMode0Bound1: "PqChatSession",
+  sessionMode0Tag: "PqChatSession",
+  sessionSize1024: "PqChatSession",
+  sessionSize1024Bound1023: "PqChatSession",
+  sessionSize0Mode1: "PqChatSession",
+  sessionSize256: "PqChatSession",
+  sessionMode0Size512: "PqChatSession",
   epoch: "PqChatEpoch",
   epochDevices: "PqChatEpoch",
   leave: "PqChatLeave",
@@ -136,7 +148,7 @@ function checkRow(name, row, kept = false) {
     );
     assert.equal(h(pc.sigHash(row.uaSig)), row.sigHash, name);
     assert.equal(h(pc.recordBlob(struct, row.record, row.uaSig)), row.blob, name);
-    // CTR-CHAT-23: an `sstore2` instance keeps abi.encode(record, sigHash, UASig) of a session record; a `none` one the blob
+    // CTR-CHAT-0023: an `sstore2` instance keeps abi.encode(record, sigHash, UASig) of a session record; a `none` one the blob
     // above (topic records are outside the setting)
     if (!kept) return assert.equal(row.blobSigned, undefined, name);
     assert.equal(h(pc.recordBlob(struct, row.record, row.uaSig, pc.SIG_STORE.sstore2)), row.blobSigned, name);
@@ -160,7 +172,7 @@ function checkRow(name, row, kept = false) {
 test("session records: digests, ids, scopes, the message signature and blob", () => {
   const { session: S, epoch: E, leave: L, message: Mg } = R;
   for (const n of ["session", "epoch", "epochDevices", "leave", "remove", "message"]) checkRow(n, R[n], true);
-  // owner (M) 2026-11-23 (CTR-CHAT-24): a member with two keys, (ua, keyId) strictly ascending, one wrap hash per entry, the
+  // owner (M) 2026-11-23 (CTR-CHAT-0024): a member with two keys, (ua, keyId) strictly ascending, one wrap hash per entry, the
   // MemberKey typehash unchanged
   const D = R.epochDevices.record;
   const keys = D.members.map((m) => [m.ua, m.keyId]);
@@ -181,7 +193,7 @@ test("session records: digests, ids, scopes, the message signature and blob", ()
   assert.equal(L.scope, h(pc.scopeEpoch(L.record.sessionId, L.record.member)));
   assert.equal(Mg.id, Mg.typed);
   assert.equal(Mg.scope, h(pc.scopeMessage(Mg.record.epochId, Mg.record.sender, Mg.record.device)));
-  // CTR-CHAT-23: every control-plane record is signed in the vectors, as a client verifies it from an `sstore2` home
+  // CTR-CHAT-0023: every control-plane record is signed in the vectors, as a client verifies it from an `sstore2` home
   assert.ok(Mg.uaSig && S.uaSig && E.uaSig && L.uaSig && R.remove.uaSig);
   // shapes: members and admins strictly sorted, the creator in both, one non-zero via, two sorted parents, non-zero fields
   for (const rec of [S.record, E.record]) {
@@ -198,18 +210,52 @@ test("session records: digests, ids, scopes, the message signature and blob", ()
   assert.ok(S.record.members.some((m) => m.via !== Z32));
   assert.equal(Mg.record.parents.length, 2);
   assert.deepEqual(Mg.record.parents, [...Mg.record.parents].sort());
-  // CTR-CHAT-25, CTR-CHAT-26: groupMode is 0 in every flat row; the sessionTreeKem row's is 1, no longer refused
+  // CTR-CHAT-0025, CTR-CHAT-0026: groupMode is 0 in every flat row; the sessionTreeKem row's is 1, no longer refused
   assert.equal(S.record.groupMode, 0);
   assert.equal(R.sessionTreeKem.record.groupMode, 1);
   assert.equal(R.sessionTreeKem.error, undefined);
   checkRow("sessionTreeKem", R.sessionTreeKem);
-  // review C-5: the reserved mode 2 (with 3, after the freeze) is a signed record refused by name
+  // ARCH-POS-0033: mode 2 (path-less Adds) is accepted; review C-5 moved: the reserved mode 3 (with 4) is a signed record
+  // refused by name
   assert.equal(R.sessionMode2.record.groupMode, 2);
-  assert.equal(R.sessionMode2.error, "PqChatModeUnsupported");
+  assert.equal(R.sessionMode2.error, undefined);
   checkRow("sessionMode2", R.sessionMode2);
+  assert.equal(R.sessionMode3.record.groupMode, 3);
+  assert.equal(R.sessionMode3.error, "PqChatModeUnsupported");
+  checkRow("sessionMode3", R.sessionMode3);
+  // the path-less delta §3.1: both new fields 0 in mode 0; the bound rows accepted or refused by PqChatShape
+  assert.equal(S.record.pathRefreshBound, 0);
+  assert.equal(S.record.confirmTag, Z32);
+  assert.equal(R.sessionTreeKem.record.pathRefreshBound, 20);
+  for (const [name, mode, bound, error] of [
+    ["sessionBound0", 1, 0, undefined],
+    ["sessionBound24", 1, 24, undefined],
+    ["sessionBound510", 1, 510, undefined],
+    ["sessionBound511", 1, 511, "PqChatShape"],
+    ["sessionMode0Bound1", 0, 1, "PqChatShape"],
+    ["sessionMode0Tag", 0, 0, "PqChatShape"],
+    // ARCH-POS-0033: the tree's size
+    ["sessionSize1024", 2, 1022, undefined],
+    ["sessionSize1024Bound1023", 1, 1023, "PqChatShape"],
+    ["sessionSize0Mode1", 1, 0, "PqChatShape"],
+    ["sessionSize256", 1, 0, "PqChatShape"],
+    ["sessionMode0Size512", 0, 0, "PqChatShape"],
+  ]) {
+    assert.equal(R[name].record.groupMode, mode, name);
+    assert.equal(R[name].record.pathRefreshBound, bound, name);
+    assert.equal(R[name].error, error, name);
+    assert.equal(R[name].record.confirmTag === Z32, ["sessionMode0Bound1", "sessionMode0Size512"].includes(name), name);
+    const size = { sessionSize1024: 1024, sessionSize1024Bound1023: 1024, sessionSize0Mode1: 0, sessionSize256: 256 };
+    assert.equal(
+      R[name].record.treeLeaves,
+      size[name] ?? (mode === 0 && name !== "sessionMode0Size512" ? 0 : 512),
+      name,
+    );
+    checkRow(name, R[name]);
+  }
   for (const rec of [S.record, E.record, L.record, Mg.record]) {
     for (const [f, v] of Object.entries(rec))
-      if (f !== "groupMode")
+      if (!["groupMode", "pathRefreshBound", "confirmTag", "treeLeaves"].includes(f))
         assert.ok(
           v !== 0 && v !== Z32 && v !== "0x" && v !== hex(new Uint8Array(20)) && !(Array.isArray(v) && !v.length),
           f,
@@ -521,7 +567,7 @@ test("a peer counter is bounded: a safe integer, at most WALK_MAX steps stateles
   const isCounter = (e) => e.code === "counter";
   for (const c of ["5", 1.5, -1, 2 ** 53, 10n])
     assert.throws(() => pc.decryptMessage(K, { ...msg, counter: c }), isCounter, String(c));
-  // the stateless path walks from ck_0 up to the walk bound of CLI-PQC-14 (2^20), past MAX_SKIP
+  // the stateless path walks from ck_0 up to the walk bound of CLI-PQC-0014 (2^20), past MAX_SKIP
   assert.equal(pc.WALK_MAX, 2 ** 20);
   assert.equal(h(pc.decryptMessage(K, at(pc.MAX_SKIP + 1))), M.message.pt, "stateless past MAX_SKIP");
   assert.equal(h(pc.decryptMessage(K, at(pc.WALK_MAX))), M.message.pt, "stateless at the walk bound");
@@ -671,6 +717,11 @@ test("canonical JSON rows: UTF-16 key order, escapes, the safe-integer bound; re
     );
 });
 
+test("canonical JSON: integer-like keys stay in UTF-16 order (review C-9, 2026-11-27; the Rust writers give the same)", () => {
+  assert.equal(pc.canonicalJson({ 2: 2, 10: 1, " ": 3, a: 4 }), '{" ":3,"10":1,"2":2,"a":4}');
+  assert.equal(pc.canonicalJson({ b: [{ 1: 1, 0: 0 }], a: undefined }), '{"b":[{"0":0,"1":1}]}');
+});
+
 test("unpad refusal rows: each refused, its positive twin opens", () => {
   assert.deepEqual(
     M.unpadRefused.map((r) => r.name),
@@ -768,7 +819,7 @@ test("file content: the app id, the row reseals and opens after the length and c
     let o = s.object;
     if (r.change === "drop-last") o = o.slice(0, -1);
     if (r.change === "append-zero") o = concatBytes(o, Uint8Array.of(0));
-    if (r.change === "flip-1000") (o = o.slice()), (o[1000] ^= 1);
+    if (r.change === "flip-1000") ((o = o.slice()), (o[1000] ^= 1));
     const c = canonical(r.content ?? JSON.parse(F.content));
     if (r.code) assert.throws(() => pc.openFileContent(c, o), { code: r.code }, r.name);
     else assert.equal(h(pc.openFileContent(c, o)), F.file, r.name);

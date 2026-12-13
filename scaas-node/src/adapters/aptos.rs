@@ -25,7 +25,7 @@ const OP_PAY: u8 = 0;
 const DEFAULT_TTL: u64 = 600;
 const DEFAULT_MAX_GAS: u64 = 200_000;
 /// `params.max_gas_unit_price`'s default (octas per gas unit; mainnet's minimum is 100): the most a lane pays per gas unit,
-/// whatever an endpoint quotes (CLI-RPC-05, scaas-rpc T24.4).
+/// whatever an endpoint quotes (CLI-RPC-0005, scaas-rpc T24.4).
 const DEFAULT_MAX_GAS_PRICE: u64 = 10_000;
 const PROCESSOR: &str = "user_transaction_processor";
 const BCS_SIGNED_TX: &str = "application/x.aptos.signed_transaction+bcs";
@@ -306,7 +306,7 @@ pub fn relay_pay_payload(package: &Addr, op: &MetaOp, auth: &Auth) -> Vec<u8> {
     entry_payload(package, "meta", "relay_pay", &args)
 }
 
-/// CTR-MTX-26: `meta::relay_pay_meta(lane, owner, asset, to, amount, salt, meta, valid_until, relayer, extra,
+/// CTR-MTX-0026: `meta::relay_pay_meta(lane, owner, asset, to, amount, salt, meta, valid_until, relayer, extra,
 /// public_key, sig, envelope)`; `pay_ref`, `lane`, `nonce` are derived on chain.
 pub fn relay_pay_meta_payload(
     package: &Addr,
@@ -330,7 +330,7 @@ pub fn relay_pay_meta_payload(
     entry_payload(package, "meta", "relay_pay_meta", &args)
 }
 
-/// CTR-MTX-27: `relayfee::relay_<entry>(lane, <the call's arguments>, payer, asset, to, amount, valid_until, extra,
+/// CTR-MTX-0027: `relayfee::relay_<entry>(lane, <the call's arguments>, payer, asset, to, amount, valid_until, extra,
 /// public_key, sig, envelope)`; `pay_ref`, `lane`, `nonce`, `relayer` are derived on chain from the call.
 pub fn relay_fee_payload(package: &Addr, op: &MetaOp, auth: &Auth, call: &RelayCall) -> Vec<u8> {
     let mut args = call.args.clone();
@@ -346,13 +346,13 @@ pub fn relay_fee_payload(package: &Addr, op: &MetaOp, auth: &Auth, call: &RelayC
     entry_payload(package, "relayfee", call.wrapper, &args)
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 / -27 (spec §6.2, §7.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
 fn keccak(parts: &[&[u8]]) -> [u8; 32] {
     alloy::primitives::keccak256(parts.concat()).0
 }
 
-/// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (`meta::meta_pay_id`).
+/// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (`meta::meta_pay_id`).
 pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
@@ -550,7 +550,7 @@ fn hex_field(v: &Value, what: &str) -> Result<Vec<u8>> {
 /// `lane == payLane(ref)`, `nonce == 0`. No `op.kind` is `relay_pay`; any other kind is refused (a typo must not burn
 /// the `(payer, payId)` lane as a plain pay). A plain pay or pay-meta to the router marker is refused whether or not a
 /// router is configured (the marker is derived from the package): nobody can spend from it, so the funds would be
-/// stranded (CTR-MTX-27: never pay the marker; the router's open mode pays the submitting lane instead).
+/// stranded (CTR-MTX-0027: never pay the marker; the router's open mode pays the submitting lane instead).
 pub fn entry(package: &Addr, policy: &RelayFeePolicy, op: &MetaOp, o: &Value) -> Result<Entry> {
     let kind = crate::adapter::op_kind(o, &crate::adapter::PAY_KINDS)?;
     if kind != Some("relay_fee") && op.to == relay_marker(package) {
@@ -618,12 +618,7 @@ pub fn entry(package: &Addr, policy: &RelayFeePolicy, op: &MetaOp, o: &Value) ->
 /// marker, which pays the submitting lane) or bound to the lane, and then must be at least `min_amount`; a fee bound
 /// to anyone else only with `relay_bound_payee` (sponsored). Checked per lane in `build`.
 pub fn relay_payee(policy: &RelayFeePolicy, op: &MetaOp, lane: &Addr) -> Result<()> {
-    crate::adapter::relay_fee_ours(
-        policy.router == Some(op.to),
-        op.to == *lane,
-        op.amount,
-        &policy.params,
-    )
+    crate::adapter::relay_fee_ours(policy.router == Some(op.to), op.to == *lane, &policy.params)
 }
 
 /// `RawTransaction` BCS.
@@ -772,7 +767,7 @@ pub fn normalize(
             out["from"] = json!(canon(d.get("from")?)?);
             out["digest"] = json!(b32("digest")?);
         }
-        // CTR-MTX-26 / -27: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
+        // CTR-MTX-0026 / -0027: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
         ("meta", "PaymentMeta") => {
             out["event"] = json!("PaymentMeta");
             out["entry_ref"] = json!(b32("pay_id")?);
@@ -807,7 +802,7 @@ pub struct AptosAdapter {
     package: Addr,
     ttl: u64,
     max_gas: u64,
-    /// the gas unit price cap (CLI-RPC-05, T24.4)
+    /// the gas unit price cap (CLI-RPC-0005, T24.4)
     max_gas_price: u64,
     quorum: usize,
     lanes: Vec<Lane>,
@@ -976,7 +971,7 @@ impl AptosAdapter {
     }
 
     /// A request (GET, or POST `post`'s body and type): `build`'s fail over, any other is endpoint 0's (F3: a status,
-    /// `op_consumed`, the lane sequence, the landed fee, the lane balance). ARCH-POS-15 (CLI-RPC-04, scaas-rpc T19b):
+    /// `op_consumed`, the lane sequence, the landed fee, the lane balance). ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T19b):
     /// endpoint 0, then each next endpoint of this network (ledger info `chain_id`) not behind the block height endpoint 0 last
     /// showed. A 400 (a view's abort, a refused simulate) is endpoint 0's to classify as before, a later endpoint's no verdict
     /// (the next is asked); any other status fails over (T24.3); every endpoint failing is a transport error that carries no later
@@ -1176,7 +1171,7 @@ impl AptosAdapter {
         }
     }
 
-    /// CLI-RPC-05 (scaas-rpc T24.4): a gas unit price above `params.max_gas_unit_price` is never paid: `Transport` (no verdict,
+    /// CLI-RPC-0005 (scaas-rpc T24.4): a gas unit price above `params.max_gas_unit_price` is never paid: `Transport` (no verdict,
     /// the job is requeued), whichever endpoint quoted it.
     fn capped_price(&self, price: u64) -> std::result::Result<u64, SimError> {
         if price > self.max_gas_price {
@@ -1429,7 +1424,7 @@ impl ChainAdapter for AptosAdapter {
             )
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
@@ -1624,7 +1619,7 @@ mod tests {
     const ALICE_PK: &str = "d5bf4a3fcce717b0388bcc2749ebc148ad9969b23f45ee1b605fd58778576ac4";
     const ALICE_ACCOUNT: &str =
         "0x1ca0afea08a65090449eac9c077fca180ea47d12664cc7adb773c23ba5e98202";
-    // @aptos-labs/ts-sdk 7.3.0 (`smartcontracts/move/aptos/scripts/tx_vector.mjs`): lane 0 of ART24, sequence 7, max gas 200000,
+    // @aptos-labs/ts-sdk 7.5.0 (`smartcontracts/move/aptos/scripts/tx_vector.mjs`): lane 0 of ART24, sequence 7, max gas 200000,
     // price 100, expiry 1700000000, chain 4, package 0xb0b.
     const TX_SIGNED: &str = "226b5b5c15d19946b1fd26c3e4ad36833fd8c9c11c612b1327e608f824a5f2d40700000000000000020000000000000000000000000000000000000000000000000000000000000b0b046d6574610972656c61795f706179000d20376a224a674671b33d8dfb3ba382aca22eeffb39bbcb285ec45e8407cad34faa200f52836b9e4baedcc626ae27b9dbad9b9e1ed624576d899f41168bb985c3a39220000000000000000000000000000000000000000000000000000000000000beef1064000000000000000000000000000000212001010101010101010101010101010101010101010101010101010101010101012120a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a108000000000000000008e803000000000000200000000000000000000000000000000000000000000000000000000000000000212000000000000000000000000000000000000000000000000000000000000000002120d5bf4a3fcce717b0388bcc2749ebc148ad9969b23f45ee1b605fd58778576ac44140910771997fd6987009daa1361b2546cdfc549cb663142b01e71466129e20a238f37032a98dd451c321ee48b118e22a96e9bdc7e86cc25023d8eef4af0627110bab01a9014150544f530a6d6573736167653a2073636161732e6d6574616f702e76313a3078356238336361373662663135393564633065646339616136316434663065626631646438643630366163313965353964316530326233303934356535313335330a6e6f6e63653a2061316131613161316131613161316131613161316131613161316131613161316131613161316131613161316131613161316131613161316131613161316131400d030000000000640000000000000000f1536500000000040020ba489e5562452afe9b4d4b4fdb0a1abcd4ddce7401276675a71715de5d6d16c240d50a04877df6362de4eb49178e68579213607709992b5231885e007c5ff2dfca389bd919f2661e0f2b562dae9f8770aa65ffde420af027571dd68a0141a62000";
     const TX_HASH: &str = "0x804567dba010d7ae0374636c383407e4e4a0d6490987181eabc3a70d7e1babd7";
@@ -2056,7 +2051,7 @@ mod tests {
         assert_eq!(m["digest"], json!(format!("0x{}", "ab".repeat(32))));
     }
 
-    // ---------------------------------------------------------------- CTR-MTX-26 / -27 (spec §6.2, §7.2)
+    // ---------------------------------------------------------------- CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
     const VECTORS: &str = include_str!("../../../smartcontracts/move/aptos/tests/vectors.move");
 
@@ -2288,10 +2283,7 @@ mod tests {
         RelayFeePolicy {
             router: Some(mva("relay_fee_marker")),
             tokens: vec![mva("eur")],
-            params: crate::config::RelayParams {
-                min_amount: 5,
-                ..Default::default()
-            },
+            params: Default::default(),
         }
     }
 
@@ -2400,17 +2392,9 @@ mod tests {
             }
         )
         .contains("registered"));
-        // the payee rule (T17), per lane: open mode at min_amount, a fee bound to the lane, elsewhere only sponsored
+        // the payee rule (T17), per lane: open mode, a fee bound to the lane, elsewhere only sponsored
         let lane = [0x1e; 32];
         relay_payee(&pol, &op, &lane).unwrap();
-        let dear = RelayFeePolicy {
-            params: crate::config::RelayParams {
-                min_amount: 11,
-                ..Default::default()
-            },
-            ..pol.clone()
-        };
-        assert!(format!("{:#}", relay_payee(&dear, &op, &lane).unwrap_err()).contains("min_amount"));
         relay_payee(
             &pol,
             &MetaOp {
@@ -2431,7 +2415,6 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1 << 100,
                 ..Default::default()
             },
             ..pol.clone()
@@ -2585,16 +2568,14 @@ mod tests {
         .unwrap()
     }
 
-    /// A configured but unparsable or foreign `params.relay_fee.router`, a bad `min_amount` or a malformed token fails
-    /// at startup.
+    /// A configured but unparsable or foreign `params.relay_fee.router`, an old fee key, a conversion (no quote on Aptos)
+    /// or a malformed token fails at startup.
     #[test]
     fn relay_fee_config_must_parse() {
         let k = [LocalSigner::new(crate::signer::Curve::Ed25519, &[1; 32]).unwrap()];
         let marker = addr_hex(&relay_marker(&pkg()));
-        let eur = format!(
-            "{{ address = \"{}\", decimals = 6 }}",
-            addr_hex(&mva("eur"))
-        );
+        let eur_id = addr_hex(&mva("eur"));
+        let eur = format!("{{ address = \"{eur_id}\", decimals = 6 }}");
         for (t, tokens, what) in [
             (
                 ", relay_fee = { router = \"0xzz\" }".to_string(),
@@ -2612,14 +2593,14 @@ mod tests {
                 "marker",
             ),
             (
-                format!(", relay_fee = {{ router = \"{marker}\", min_amount = \"9\" }}"),
+                format!(", relay_fee = {{ router = \"{marker}\", min_amount = 9 }}"),
                 eur.clone(),
-                "min_amount",
+                "RELAY_FEE_OLD_KEY",
             ),
             (
-                format!(", relay_fee = {{ router = \"{marker}\", min_amount = -1 }}"),
+                format!(", relay_fee = {{ router = \"{marker}\", \"{eur_id}\" = {{ charge = true, convert = true, rate = 1 }} }}"),
                 eur.clone(),
-                "min_amount",
+                "RELAY_FEE_CONVERT_UNSUPPORTED",
             ),
             (
                 String::new(),
@@ -2634,7 +2615,7 @@ mod tests {
         }
         let a = AptosAdapter::new(
             &relay_cfg(
-                &format!(", relay_fee = {{ router = \"{marker}\", min_amount = 9 }}"),
+                &format!(", relay_fee = {{ router = \"{marker}\", \"{eur_id}\" = {{ min_amount = 9 }} }}"),
                 &eur,
             ),
             &k,
@@ -2643,7 +2624,7 @@ mod tests {
         assert_eq!(
             (
                 a.relay_fee.router,
-                a.relay_fee.params.min_amount,
+                a.relay_fee.params.tokens[&eur_id].rule.min_amount,
                 a.relay_fee.tokens.clone()
             ),
             (Some(relay_marker(&pkg())), 9, vec![mva("eur")])
@@ -2681,7 +2662,7 @@ mod tests {
             let job = json!({"kind": kind_s, "salt": hexb, "meta": s, "ref": hexb,
                              "extra": {"call": if kind == 1 { alloy::hex::encode(&c) } else { s.clone() }}});
             let op = MetaOp { relayer, ..vector_op() };
-            let pol = RelayFeePolicy { router: Some(relayer), tokens: vec![op.asset], params: crate::config::RelayParams { min_amount: 0, ..Default::default() } };
+            let pol = RelayFeePolicy { router: Some(relayer), tokens: vec![op.asset], params: Default::default() };
             let _ = entry(&pkg(), &pol, &op, &job);
         }
 
@@ -2753,7 +2734,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T19b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T19b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -2877,7 +2858,7 @@ mod tests {
         assert_eq!(a.lane_balance(0).await.unwrap(), Some(100));
     }
 
-    /// ARCH-POS-15: `build`'s reads (the sequence and gas price for the simulate, the Account, the pay check, the simulate)
+    /// ARCH-POS-0015: `build`'s reads (the sequence and gas price for the simulate, the Account, the pay check, the simulate)
     /// fail over: endpoint 0 down, endpoint 1 builds. A refusal read while a failover endpoint answered is no verdict
     /// (FAILOVER_ANSWER, requeued); a failover endpoint's abort decides nothing (transport); the same on endpoint 0 is the job's.
     #[tokio::test]
@@ -3013,7 +2994,7 @@ mod tests {
         assert!(a.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at block 9 (or its head there), endpoint 1, at block 3, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn aptos_a_mined_status_and_the_head_raise_the_floor() {
@@ -3047,7 +3028,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (chain id 5) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (chain id 5) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn aptos_endpoint_0_of_another_network_answers_no_read() {
@@ -3079,7 +3060,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.4 (CLI-RPC-05, owner 2026-11-18): a gas unit price above `params.max_gas_unit_price` is no verdict
+    /// scaas-rpc T24.4 (CLI-RPC-0005, owner 2026-11-18): a gas unit price above `params.max_gas_unit_price` is no verdict
     /// (`Transport`); at the cap the job is built.
     #[tokio::test]
     async fn aptos_a_gas_price_above_the_cap_is_refused() {

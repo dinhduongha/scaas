@@ -1,0 +1,28 @@
+[package]
+name = "pool-insert-spike"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../../LICENSE"
+publish = false
+
+# Research (2026-12-07, owner-approved measurement): the pool tree's depth-32 append as one batched precompile op with
+# the same hash (pqzh-ligero's pool module), its native time, its vectors for the forge differential test
+# (sol/InsertSpike.t.sol). Nothing here is linked by a product crate. Research code, UNAUDITED.
+[dependencies]
+pqzh-ligero = { path = "../../pqzh/ligero", default-features = false }
+pqz-stmt = { path = "../../stmt" }
+
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqzh-ligero/set-n2048-kmax1024", "pqz-stmt/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqzh-ligero/set-n2304-kmax4096", "pqz-stmt/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqzh-ligero/set-n2560-kmax16384", "pqz-stmt/set-n2560-kmax16384"]
+
+# release with LTO (the spike's timing build)
+[profile.release]
+lto = "fat"
+codegen-units = 1
+debug = 1
+panic = "unwind"
+
+[workspace]

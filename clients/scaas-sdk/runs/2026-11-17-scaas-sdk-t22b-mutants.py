@@ -10,7 +10,7 @@ from mutants_lib import main
 M = "clients/scaas-cli/src/main.rs"
 F = "clients/scaas-cli/src/flex.rs"
 K = "clients/scaas-cli/src/calls.rs"
-D = "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --features dev-profiles --test cli -- --exact "
+D = "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --features dev-chain-profiles --test cli -- --exact "
 MUTANTS = [
     # the brief's mutant: one signing command's confirm removed
     (

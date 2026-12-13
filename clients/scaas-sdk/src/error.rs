@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `SdkError` (spec §15, CLI-SDK-13): `code()` is the variant's name, stable and appended only. The SDK's own variants carry
+//! `SdkError` (spec §15, CLI-SDK-0013): `code()` is the variant's name, stable and appended only. The SDK's own variants carry
 //! nothing; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
 //! `scaas-rpc`'s send, shown in an operation's state), so no variant has that name.
 
@@ -14,7 +14,7 @@ macro_rules! own_codes {
             $($(#[$m])* $v,)*
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
-            /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+            /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
             Rpc(scaas_rpc::RpcError),
         }
 
@@ -60,7 +60,7 @@ own_codes! {
     OriginSignature,
     AuthenticatorRefused,
     ChainUnknown,
-    ProfileMismatch,
+    ChainProfileMismatch,
     FeatureMissing,
     PreparedStale,
     PreparedUnknown,
@@ -94,10 +94,10 @@ own_codes! {
     /// A relayed operation's quote found no row of the gas table for its key (entry, domain kind, signer kind, fresh lane;
     /// owner 2026-11-18, ruling 1; owner 2026-11-19, ruling B).
     GasUnquoted,
-    /// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-    /// T13b ruling 1).
+    /// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+    /// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
     ValidUntilRefused,
-    /// A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+    /// A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
     /// factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
     TokenUncatalogued,
     /// A UA whose registry record does not hold the key the read expects: the holder's leg not the handle's key, or a recipient's
@@ -105,7 +105,7 @@ own_codes! {
     LegKeyMismatch,
     /// A `SmartKeyAccount` entry's signer that is not a key of the account (owner 2026-11-19, P2).
     SignerNotAccountKey,
-    /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+    /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
     /// handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
     PqzOpeningUnsupported,
     /// An `msig` slot (or an inner leaf) that is not both enabled and accepted: it cannot sign (spec §15; M2, owner 2026-11-19).
@@ -128,21 +128,21 @@ own_codes! {
     /// unknown part is refused, never dropped from a quote.
     GasFieldUnknown,
     /// A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-    /// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+    /// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
     RegistrationVerifyOnly,
     /// A UA no generation of the bound registry's line holds (`holderOf(ua)` answers no holder, §11.1).
     UaUnregistered,
     /// A PQZ write or read of a UA whose record has no PQZ home on the bound registry's walk (`pqzHomeOf(ua)` 0, §11.2).
     PqzHomeNone,
     /// An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-    /// wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+    /// wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
     DexNotListed,
     /// A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-    /// holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+    /// holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
     PqzAuditorNative,
-    /// A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-    /// registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-    /// sent.
+    /// A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+    /// 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+    /// refused, nothing sent.
     GasAboveBlockShare,
     /// An imported operation (spec §27.5 (c), owner 2026-11-22, Q-R3) of a kind the importer's family cannot show and check
     /// before sending, a confidential one (Zether, PQZ), or a struct or entry the family's rows do not hold.
@@ -162,7 +162,7 @@ own_codes! {
     /// An imported operation the simulation from the payer refused: the chain's judgement of the signature and the effect.
     ImportedOpRefused,
     /// An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-    /// off (NODE-SPN-05; CLI-SDK-21).
+    /// off (NODE-SPN-0005; CLI-SDK-0021).
     PayerUnavailable,
     /// An Arweave upload the bundler refused for payment (HTTP 402): the user's own credits, or a payer's approval, are missing.
     PaymentRequired,
@@ -171,33 +171,67 @@ own_codes! {
     /// A kept Arweave upload still unsettled after its last re-post (C20): shown; the bytes stay kept.
     UploadUnsettled,
     /// A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-    /// tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+    /// tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
     ArweaveItem,
-    /// A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+    /// A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
     FileTooLarge,
-    /// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+    /// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
     FileHashMismatch,
     /// a `*_blocking` call whose cancel token fired (spec §16.1, feature `sync-api`); the work goes on as a dropped future
     Cancelled,
+    // user-profiles spec §11 "New codes" (CLI-UPR-0022); none carries an id, a name, a passphrase or a path
+    ProfileInUse,
+    ProfileOpen,
+    /// a `--profile` name or id with no visible profile
+    ProfileUnknown,
+    ProfileNameTaken,
+    ProfileNameInvalid,
+    ProfileLimit,
+    ProfileHiddenLimit,
+    ProfilePartFull,
+    ProfileRootUnsafe,
+    ProfilePassphraseRequired,
+    ProfilePassphraseWeak,
+    ProfileFormat,
+    ProfileVersion,
+    ProfileKdfTooLarge,
+    ProfileKdfOutOfMemory,
+    ProfileSearchTooLarge,
+    ProfileImportOpen,
+    ProfileExportTooLarge,
+    ProfileLocked,
+    /// a writer that waited 120 s on a re-seal
+    ProfileBusy,
+    KeyLocked,
+    /// user-profiles spec §7.2 "Errors": the store codes `StoreError::ProfileRollback` and `ProfileDamaged`, by name
+    ProfileRollback,
+    ProfileDamaged,
+    /// a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
+    ProfileHiddenAmbiguous,
+    /// a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+    CredentialMissing,
+    /// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+    /// world-readable (review B-3, plan W7)
+    CredentialFileReadable,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
 pub const SHARED_CODES: &[&str] = &[
     "Argument",
     "VaultVersion",
-    // the app-core refusals (spec §12, T21): `scaas-ua` raises them for its checks, the SDK for the profile's
+    // the app-core refusals (spec §12, T21): `scaas-ua` raises them for its checks, the SDK for the chain profile's
     "AppDomainRefused",
     "AppPurposeRefused",
     "AppSaltMismatch",
     "AppHandleForeign",
     "AppKeyUsage",
     "AppArenaFull",
-    // plan T42 (CLI-SDK-33 (37) (a)): a family this build leaves out, `scaas-ua`'s refusal mapped one to one
+    // plan T42 (CLI-SDK-0033 (37) (a)): a family this build leaves out, `scaas-ua`'s refusal mapped one to one
     "FeatureMissing",
-    // T41.arweave (CLI-UAL-65): the file seal's refusals, raised by `scaas-ua`'s `open_file` and the SDK's reads alike
+    // T41.arweave (CLI-UAL-0065): the file seal's refusals, raised by `scaas-ua`'s `open_file` and the SDK's reads alike
     "FileTooLarge",
     "FileHashMismatch",
-    // an Arweave data item its verifying parser refused (CLI-UAL-64): `scaas-ua` for an item it built, the SDK for a kept one
+    // an Arweave data item its verifying parser refused (CLI-UAL-0064): `scaas-ua` for an item it built, the SDK for a kept one
     "ArweaveItem",
 ];
 

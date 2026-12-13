@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""G1 (CTR-GOV-33, owner 2026-11-24): each new check of the router's per-target registry, mutated alone on a clean tree, then
+"""G1 (CTR-GOV-0033, owner 2026-11-24): each new check of the router's per-target registry, mutated alone on a clean tree, then
 `forge test` of `test/governance/RouterPerRelease.t.sol` through `scripts/capped`; the file restored byte-equal after each
-(scripts/mutant_guard.py, ARCH-POS-23). One line per mutant: `mutant | red tests | rc` (rc 1 = killed). Full output in
+(scripts/mutant_guard.py, ARCH-POS-0023). One line per mutant: `mutant | red tests | rc` (rc 1 = killed). Full output in
 git-ignored `.log` files under `<runs>/mutants/`.
 
-The G1 four (runs/2026-11-24-router-g1/mutants.txt); then branch router-cancel: the keyed cancel's checks (CTR-GOV-33 Change,
+The G1 four (runs/2026-11-24-router-g1/mutants.txt); then branch router-cancel: the keyed cancel's checks (CTR-GOV-0033 Change,
 owner 2026-11-24) and the keyed path's own checks Fable's G-2 (2026-11-24) found killed by gas pins only or not at all.
 
 usage (from smartcontracts/evm): python3 script/governance/g1_mutants.py <runs dir> [name ...]   UNAUDITED tooling."""

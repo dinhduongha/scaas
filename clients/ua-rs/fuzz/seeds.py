@@ -194,7 +194,7 @@ def pqz_seeds():
 
     def header(r):
         f = r["header"]
-        o = {k: f[k] for k in ("chainId", "fee", "sendCounter", "p", "validUntilBlock", "plainUsed")}
+        o = {k: f[k] for k in ("chainId", "fee", "sendCounter", "p", "validUntilBlock", "shieldIn")}
         o.update({k: "0x" + f[k] for k in ("token", "registry")})
         o.update({k: word(f[k]) for k in ("fromUA", "beneficiaryUA", "chainUid", "envelopeBinding") if k in f})
         return o

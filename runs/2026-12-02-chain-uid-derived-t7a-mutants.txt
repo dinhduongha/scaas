@@ -1,0 +1,10 @@
+# t7a mutants at commit 604944e29 (name | outcome | test)
+the chain_uid check removed | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+a profile without its params accepted | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+the helper hashes the label solana whatever its argument | killed | ../../scripts/capped cargo test --locked --test chain_uid
+the label without its separator | killed | ../../scripts/capped cargo test --locked --test chain_uid
+chain id 1 instead of 0 | killed | ../../scripts/capped cargo test --locked --test chain_uid
+Soroban compared without the derivation | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+the exact-32 check loosened | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+the duplicate-word check removed | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

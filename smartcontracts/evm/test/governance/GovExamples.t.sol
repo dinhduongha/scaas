@@ -202,7 +202,7 @@ contract GroupLedger is ExampleApp {
     }
 }
 
-/// @notice The three examples of CTR-GOV-10 on the final rules (spec §1.9): each owner grants in two calls, each delegable
+/// @notice The three examples of CTR-GOV-0010 on the final rules (spec §1.9): each owner grants in two calls, each delegable
 ///         holder at once, and the leaf debits its parent on the same scalar.
 contract GovExamplesTest is Test {
     address constant OWNER = address(0x0A);

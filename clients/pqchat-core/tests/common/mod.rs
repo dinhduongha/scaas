@@ -89,14 +89,14 @@ impl Faulty {
 impl PqChatStore for Faulty {
     fn load(&self, key: &str) -> Result<Option<Item>, StoreFault> {
         if self.fail_load {
-            return Err(StoreFault);
+            return Err(StoreFault::Io);
         }
         self.inner.load(key)
     }
     fn replace(&self, key: &str, expected: u64, value: &[u8]) -> Result<bool, StoreFault> {
         self.replaces.fetch_add(1, Ordering::SeqCst);
         if self.fail_replace {
-            return Err(StoreFault);
+            return Err(StoreFault::Io);
         }
         if self.race {
             // another writer lands first
@@ -104,6 +104,61 @@ impl PqChatStore for Faulty {
             assert!(self.inner.replace(key, cur, b"\"other\"")?);
         }
         self.inner.replace(key, expected, value)
+    }
+}
+
+/// A store whose items with `part` in their name fail `ProfileLocked` while armed: a profile locked part-way through a read
+/// (review C-3).
+#[derive(Default)]
+pub struct Locking {
+    inner: MemoryStore,
+    part: Mutex<Option<&'static str>>,
+}
+
+impl Locking {
+    /// Items whose name contains `part` fail from now on (`None`: none).
+    pub fn arm(&self, part: Option<&'static str>) {
+        *self.part.lock().unwrap() = part;
+    }
+    fn check(&self, key: &str) -> Result<(), StoreFault> {
+        match *self.part.lock().unwrap() {
+            Some(p) if key.contains(p) => Err(StoreFault::ProfileLocked),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl PqChatStore for Locking {
+    fn load(&self, key: &str) -> Result<Option<Item>, StoreFault> {
+        self.check(key)?;
+        self.inner.load(key)
+    }
+    fn replace(&self, key: &str, expected: u64, value: &[u8]) -> Result<bool, StoreFault> {
+        self.check(key)?;
+        self.inner.replace(key, expected, value)
+    }
+}
+
+/// A write prepared, then confirmed at once (the tests whose subject is not the review): its output.
+pub async fn confirmed<W: pqchat_core::confirm::Then>(
+    pq: &pqchat_core::PqChat,
+    p: Result<pqchat_core::confirm::Prepared<W>, pqchat_core::PqChatError>,
+) -> Result<W::Out, pqchat_core::PqChatError> {
+    Ok(pq.confirm(p?).await?.out)
+}
+
+/// A record write prepared, confirmed and its call prepared on the payer's path: `(id, call)`.
+pub async fn called(
+    pq: &pqchat_core::PqChat,
+    p: Result<
+        pqchat_core::confirm::Prepared<pqchat_core::confirm::RecordWrite>,
+        pqchat_core::PqChatError,
+    >,
+) -> Result<(Option<String>, scaas_sdk::app_core::AppCall), pqchat_core::PqChatError> {
+    let w = confirmed(pq, p).await?;
+    match pq.dispatch(&w).await? {
+        pqchat_core::confirm::Sent::Call(c) => Ok((w.id, *c)),
+        pqchat_core::confirm::Sent::Relayed(_) => Err(pqchat_core::PqChatError::Internal),
     }
 }
 

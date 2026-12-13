@@ -22,7 +22,7 @@ import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Relaying (CTR-PQZ-15 / -21, P6g plan D4): the address path binds the envelope into the statement (header word 17), the
+/// Relaying (CTR-PQZ-0015 / -0021, P6g plan D4): the address path binds the envelope into the statement (header word 17), the
 /// UA path with an `mldsa65` fee UA likewise with its own tag, PQZ selectors are never batched, `PERCENT` is refused.
 contract PqzRelayTest is PqzFixture {
     uint256 internal constant KEY = 0xA11CE;
@@ -59,7 +59,7 @@ contract PqzRelayTest is PqzFixture {
     function test_uaBindingOfAnEoaKat() public {
         address at = address(0x5CAa01);
         vm.etch(at, address(tok).code);
-        vm.chainId(7622);
+        vm.chainId(22779);
         MetaTxLib.UAMetaTransaction memory m = MetaTxLib.UAMetaTransaction(
             MetaTxLib.pad(0x1111111111111111111111111111111111111111),
             hex"c0de",
@@ -73,11 +73,11 @@ contract PqzRelayTest is PqzFixture {
         );
         assertEq(NormalPqzToken(at).chainUid(), PQZ_UID);
         assertEq(
-            NormalPqzToken(at).envelopeBinding(m), 0x2bf9ed02f291a24e973d7013c788d50aae3bb9844c40c4c3ca5e9a37419abd33
+            NormalPqzToken(at).envelopeBinding(m), 0xbf40b3658daa449a3561396f8d4503b0f4ed5f9b3578916b1de8219b5709dfce
         );
     }
 
-    /// recheck2 P2-2 (CTR-ACC-02): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, relay a PQZ shield in
+    /// recheck2 P2-2 (CTR-ACC-0002): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, relay a PQZ shield in
     /// ERC-7739 `TypedDataSign` over the token's `MetaTransaction`; the raw digest is refused.
     function test_erc7739RealWallets_relayShield() public {
         (address ska, address mw) = Erc7739Kit.wallets(0x7739, PQZ_UID);

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The EVM probe runner: NET-EVM-19's probes H1-H8 on any EVM profile (chains-arweave plan CA-T12's runner, built in SDK plan
-T40) and T40's profile probes. Public reads only: no key, no send, a few JSON-RPC requests per probe and endpoint, one
+"""The EVM probe runner: NET-EVM-19's probes H1-H8 on any EVM chain profile (chains-arweave plan CA-T12's runner, built in SDK plan
+T40) and T40's chain profile probes. Public reads only: no key, no send, a few JSON-RPC requests per probe and endpoint, one
 foreground sample per invocation; the 24-h and 7-day windows are the operator's scheduler calling it, never a loop here.
 
-  python3 -I clients/scaas-rpc/runs/2026-11-22-evm-probes.py --probe <P>[,<P>…]|all --profile <key>[,<key>…] [--rpc <url>,…]
+  python3 -I clients/scaas-rpc/runs/2026-11-22-evm-probes.py --probe <P>[,<P>…]|all --chain-profile <key>[,<key>…] [--rpc <url>,…]
   python3 -I clients/scaas-rpc/runs/2026-11-22-evm-probes.py --summary
 
-The endpoints are the profile's row `sources` in smartcontracts/evm/chain-uids.json (two independent providers) unless --rpc
+The endpoints are the chain profile's row `sources` in smartcontracts/evm/chain-uids.json (two independent providers) unless --rpc
 names others. Each sample is one JSON line appended to `2026-11-22-evm-probes-<key>-<P>.log` beside this file (git-ignored by
 `*.log`; an endpoint is named by its host, never its URL, which may hold a key); --summary rewrites the committed
 `2026-11-22-evm-probes-summary.txt` from those logs. A progress line per probe on stdout. Exit 1 when a probe FAILs.
@@ -321,7 +321,7 @@ def h8(ctx):
                "replaced": replaced}
 
 
-# ---- the profile probes
+# ---- the chain profile probes
 
 
 def creation(u, code, gas=None):
@@ -519,7 +519,7 @@ def log_path(logdir, key, probe):
 
 
 def run(probe, row, endpoints, logdir):
-    """One sample of `probe` on the profile `row` (a chain-uids.json row) through `endpoints`, appended to its log."""
+    """One sample of `probe` on the chain profile `row` (a chain-uids.json row) through `endpoints`, appended to its log."""
     p = log_path(logdir, row["key"], probe)
     prev = [json.loads(x)["facts"] for x in open(p)] if p.exists() else []
     say(f"[probes] {row['key']} {probe} start ({len(endpoints)} endpoints)")
@@ -618,15 +618,15 @@ def main(argv):
         summary(logdir, SUMMARY)
         print(f"[probes] summary written: {SUMMARY.name}")
         return 0
-    if "--probe" not in args or "--profile" not in args:
+    if "--probe" not in args or "--chain-profile" not in args:
         print(__doc__)
         return 2
     probes = list(PROBES) if args["--probe"] == "all" else args["--probe"].split(",")
     rows = {r["key"]: r for r in json.load(open(CHAIN_UIDS))["chains"]}
     worst = 0
-    for key in args["--profile"].split(","):
+    for key in args["--chain-profile"].split(","):
         if key not in rows or any(p not in PROBES for p in probes):
-            print(f"[probes] unknown profile or probe: {key} {probes}")
+            print(f"[probes] unknown chain profile or probe: {key} {probes}")
             return 2
         eps = args["--rpc"].split(",") if "--rpc" in args else rows[key]["sources"]
         for p in probes:

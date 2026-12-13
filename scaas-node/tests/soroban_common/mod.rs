@@ -147,7 +147,7 @@ pub fn secret(i: u32) -> String {
 
 pub async fn rpc(method: &str, params: Value) -> Value {
     let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-    let r: Value = reqwest::Client::new()
+    let r: Value = scaas_rpc::tls::client()
         .post(rpc_url())
         .json(&body)
         .send()
@@ -167,7 +167,9 @@ pub async fn latest_ledger() -> u64 {
 }
 
 pub async fn fund(addr: &str) {
-    let r = reqwest::get(format!("{}?addr={addr}", friendbot()))
+    let r = scaas_rpc::tls::client()
+        .get(format!("{}?addr={addr}", friendbot()))
+        .send()
         .await
         .unwrap();
     let st = r.status();

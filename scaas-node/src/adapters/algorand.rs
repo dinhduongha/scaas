@@ -1,4 +1,4 @@
-//! Algorand (near-algorand spec §5 Algorand column; §2 rows 1–17, §4; CTR-MTX-26 / -27; plan Task 17). A `signed_op`
+//! Algorand (near-algorand spec §5 Algorand column; §2 rows 1–17, §4; CTR-MTX-0026 / -0027; plan Task 17). A `signed_op`
 //! job carries `payload` = the `MetaOp` v1 encoding (`"scaas.metaop.v1"` ‖ the ARC-4 static tuple, the vectors'
 //! `encoding`), `signature` = the entry's `auth: byte[]` (a native payer's 64-byte wallet signature, else tag ‖ body,
 //! account.py), both hex, and `contract` = the token app id (decimal). Lane = an ed25519 account at
@@ -63,7 +63,7 @@ const ROUND_SAMPLE: u64 = 100;
 /// `simulate` extra budget of a read-only query (as the contract tests' `sim`): no inner budget call, no fee credit.
 const QUERY_BUDGET: u64 = 20_000;
 /// `params.max_min_fee`'s default, µALGO (ten times the protocol's 1,000): the most a lane pays as algod's `min-fee`
-/// (CLI-RPC-05, scaas-rpc T24.4).
+/// (CLI-RPC-0005, scaas-rpc T24.4).
 const DEFAULT_MAX_MIN_FEE: u64 = 10_000;
 /// `params.max_fee_per_byte`'s default, µALGO per byte (algod's `fee` is 0 outside congestion).
 const DEFAULT_MAX_FEE_PER_BYTE: u64 = 100;
@@ -361,7 +361,7 @@ impl MetaOp {
     }
 }
 
-// ------------------------------------------------------------------ CTR-MTX-27 (spec §2 row 8, §4.8)
+// ------------------------------------------------------------------ CTR-MTX-0027 (spec §2 row 8, §4.8)
 
 /// `keccak256("scaas.relayfee" ‖ GenesisHash ‖ target app address ‖ keccak256(call) ‖ salt)` (common.py `relay_ref`).
 pub fn relay_ref(network: &[u8; 32], target: &[u8; 32], call: &[u8], salt: &[u8; 32]) -> [u8; 32] {
@@ -415,8 +415,8 @@ pub fn parse_router_call(call: &[u8]) -> Result<(u64, Vec<Vec<u8>>)> {
 
 /// What the node accepts (T17 uniform keys): `params = { account_app, mandate_app, dex_app, relayfee_app }` (app ids,
 /// TOML integers; `account_app` required, the others optional: no router = no relay-fee jobs), `params.relay_fee = {
-/// min_amount, relay_bound_payee, min_microalgo_value, targets }`, `params.max_pay_meta_bytes`, the chain's `tokens` (app
-/// ids).
+/// relay_bound_payee, targets }`, the fee file's tables (NODE-JOB-0037), `params.max_pay_meta_bytes`, the chain's `tokens`
+/// (app ids).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub tokens: Vec<u64>,
@@ -425,8 +425,8 @@ pub struct RelayFeePolicy {
     pub dex_app: Option<u64>,
     pub router: Option<u64>,
     pub params: crate::config::RelayParams,
-    /// `min_microalgo_value = { "<token app id>" = <µALGO per base unit> }`: the node's floor price of a fee token.
-    pub min_microalgo_value: HashMap<u64, u128>,
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in µALGO per base unit.
+    pub fees: HashMap<u64, crate::config::TokenFee>,
     /// `targets = { "<app id>" = ["method(sig)ret", …] }`: third-party router targets the operator vouches for, per method.
     pub targets: BTreeMap<u64, Vec<[u8; 4]>>,
 }
@@ -441,8 +441,8 @@ fn app_id_str(s: &str) -> Result<u64> {
 
 impl RelayFeePolicy {
     /// A set but malformed or inconsistent value is a startup error: an app id that is not a positive TOML integer, one
-    /// app in two roles, `relay_fee.router` (the router is `relayfee_app`), a price that names no configured token or is
-    /// not a non-negative integer, a target that is an app of the deployment, an empty method list, a method that is not
+    /// app in two roles, `relay_fee.router` (the router is `relayfee_app`), a fee table that names no configured token, a
+    /// target that is an app of the deployment, an empty method list, a method that is not
     /// an ARC-4 signature or is `add_key_native`.
     pub fn from_cfg(cfg: &ChainCfg) -> Result<Self> {
         let params = cfg.relay_params()?;
@@ -484,33 +484,12 @@ impl RelayFeePolicy {
             bail!("algorand: an app id appears twice among tokens, account_app, mandate_app, dex_app and relayfee_app");
         }
         let t = cfg.params.get("relay_fee").and_then(|v| v.as_table());
-        let mut min_microalgo_value = HashMap::new();
-        if let Some(v) = t.and_then(|t| t.get("min_microalgo_value")) {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!(
-                    "params.relay_fee.min_microalgo_value must be a table of token app id = µALGO"
-                )
-            })?;
-            for (k, n) in table {
-                let id = app_id_str(k)
-                    .ok()
-                    .filter(|id| tokens.contains(id))
-                    .ok_or_else(|| {
-                        anyhow!("params.relay_fee.min_microalgo_value.{k}: not a configured token")
-                    })?;
-                let price = match n {
-                    toml::Value::Integer(i) => u128::try_from(*i).ok(),
-                    toml::Value::String(s)
-                        if !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) =>
-                    {
-                        s.parse().ok()
-                    }
-                    _ => None,
-                };
-                let price = price.ok_or_else(|| anyhow!("params.relay_fee.min_microalgo_value.{k} must be a non-negative integer, not {n}"))?;
-                min_microalgo_value.insert(id, price);
-            }
-        }
+        let fees = params.fee_tokens(|k| {
+            app_id_str(k)
+                .ok()
+                .filter(|id| tokens.contains(id))
+                .ok_or_else(|| anyhow!("not a configured token"))
+        })?;
         let mut targets = BTreeMap::new();
         if let Some(v) = t.and_then(|t| t.get("targets")) {
             let table = v.as_table().ok_or_else(|| {
@@ -537,7 +516,7 @@ impl RelayFeePolicy {
             dex_app,
             router,
             params,
-            min_microalgo_value,
+            fees,
             targets,
         })
     }
@@ -1122,7 +1101,7 @@ pub fn target_check(
     Ok(info)
 }
 
-/// account.py `client_origin` (NET-ALL-04 item 4), byte for byte (fix 1, ruling (a); `vectors/webauthn-origin.json`
+/// account.py `client_origin` (NET-ALL-0004 item 4), byte for byte (fix 1, ruling (a); `vectors/webauthn-origin.json`
 /// runs against both): `{"type":"webauthn.get","challenge":"` b64url(d) (canonical) `","origin":"` origin `"` — the
 /// origin up to the first `"`, 1 to 128 bytes, no `\` — then `}`, or `,"crossOrigin":false}`, or `,"crossOrigin":false,`
 /// ‖ at least one byte ‖ `}` with no `"topOrigin"` / `"crossOrigin"` after crossOrigin. Unlike NEAR, the tail
@@ -2245,7 +2224,7 @@ pub fn block_events(ids: &Ids, block: &Mp, block_hash: &str) -> Result<Vec<Value
 
 // ------------------------------------------------------------------ adapter
 
-/// algod's raw JSON answer through the crate's bounded decode (scaas-rpc T24.9, CLI-RPC-07: 16 MiB, depth 64).
+/// algod's raw JSON answer through the crate's bounded decode (scaas-rpc T24.9, CLI-RPC-0007: 16 MiB, depth 64).
 fn json_of(what: &str, b: &[u8]) -> Result<Value> {
     scaas_rpc::http::decode(b, scaas_rpc::family::ANSWER_MAX)
         .map_err(|k| anyhow!("{what}: the answer: {k:?}"))
@@ -2302,7 +2281,7 @@ pub struct AlgorandAdapter {
     pks: Vec<[u8; 32]>,
     signers: Vec<LocalSigner>,
     policy: RelayFeePolicy,
-    /// algod's `min-fee` and `fee` (per byte) caps, µALGO (CLI-RPC-05, scaas-rpc T24.4)
+    /// algod's `min-fee` and `fee` (per byte) caps, µALGO (CLI-RPC-0005, scaas-rpc T24.4)
     max_min_fee: u64,
     max_fee_per_byte: u64,
     /// Derived at `start_check` from the router's salt global.
@@ -2418,7 +2397,7 @@ impl AlgorandAdapter {
             .await
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T18b): endpoint 0, then each next endpoint of this network (its genesis hash) not
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T18b): endpoint 0, then each next endpoint of this network (its genesis hash) not
     /// behind the round endpoint 0 last showed. A 404 (an absent box or app) or a 400 to a POST (a refused simulate) is
     /// endpoint 0's to classify as before (`AlgodError`), a later endpoint's no verdict (the next is asked); any other status
     /// (a rate limit, a 5xx) and a transport failure move on (T24.3); what a failover endpoint's answer refuses `build`
@@ -2488,7 +2467,7 @@ impl AlgorandAdapter {
             );
         }
         let n = |k: &str| v[k].as_u64().ok_or_else(|| anyhow!("params without {k}"));
-        // CLI-RPC-05 (scaas-rpc T24.4): the lane never pays a fee above the configured caps, whichever endpoint quoted it
+        // CLI-RPC-0005 (scaas-rpc T24.4): the lane never pays a fee above the configured caps, whichever endpoint quoted it
         let (min_fee, fpb) = (n("min-fee")?, n("fee")?);
         ensure!(
             min_fee <= self.max_min_fee,
@@ -3083,7 +3062,7 @@ impl AlgorandAdapter {
                     .ok_or_else(|| SimError::Revert("no router".into()))?;
                 let open = w.op.to == Holder::addr(app_address(router));
                 let to_lane = w.op.to == Holder::addr(lane_pk);
-                crate::adapter::relay_fee_ours(open, to_lane, w.op.amount, &self.policy.params)
+                crate::adapter::relay_fee_ours(open, to_lane, &self.policy.params)
                     .map_err(revert)?;
                 fee_ours = open || to_lane;
                 if self.app(*target_app).await.map_err(transport)?.is_none() {
@@ -3287,22 +3266,20 @@ impl AlgorandAdapter {
                 }
             })
             .sum();
-        if fee_ours {
-            let price = self
-                .policy
-                .min_microalgo_value
-                .get(&w.token)
-                .ok_or_else(|| {
-                    SimError::Revert(format!(
-                        "params.relay_fee.min_microalgo_value has no price for token {}",
-                        w.token
-                    ))
-                })?;
+        // NODE-JOB-0037: converted only when the token's rule sets `convert = true`
+        let rate = crate::config::conversion(
+            &self.policy.fees,
+            self.policy.params.default.as_ref(),
+            &w.token,
+        );
+        if let Some(rate) = rate.filter(|_| fee_ours) {
             let quote = u128::from(g.fee) + u128::from(g.mbr);
-            let value = w.op.amount.saturating_mul(*price);
-            if value < quote {
-                return Err(SimError::Revert(format!("fee {} × min_microalgo_value {price} = {value} µALGO is below the {quote} µALGO the group costs \
-                                                     (fee {} + MBR {})", w.op.amount, g.fee, g.mbr)));
+            if !rate.covers(w.op.amount, quote) {
+                return Err(SimError::Revert(format!(
+                    "fee {} × rate {}/{} µALGO is below the {quote} µALGO the group costs \
+                                                     (fee {} + MBR {})",
+                    w.op.amount, rate.units, rate.per, g.fee, g.mbr
+                )));
             }
         }
         let meta = serde_json::to_value(&g).map_err(|e| SimError::Revert(e.to_string()))?;
@@ -3472,7 +3449,7 @@ impl ChainAdapter for AlgorandAdapter {
             }
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
@@ -3790,11 +3767,11 @@ mod tests {
             mandate_app: Some(MANDATE),
             dex_app: Some(DEX),
             router: Some(ROUTER),
-            params: crate::config::RelayParams {
-                min_amount: 1,
-                ..Default::default()
-            },
-            min_microalgo_value: HashMap::from([(TOKEN, 1_000)]),
+            params: Default::default(),
+            fees: HashMap::from([(
+                TOKEN,
+                crate::config::TokenFee::of(crate::config::FeeRule::at(1_000)),
+            )]),
             targets: BTreeMap::from([(
                 TARGET,
                 vec![selector(&format!(
@@ -4101,7 +4078,7 @@ tokens = [{{ address = "{TOKEN}", decimals = 6 }}, {{ address = "{TOKEN_B}", dec
 params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, relayfee_app = {ROUTER}{relay_fee} }}
 "#)).unwrap()
     }
-    const FEE_CFG: &str = ", relay_fee = { min_amount = 1, min_microalgo_value = { \"1001\" = 1000 }, targets = { \"1003\" = [\"ping(uint64)void\"] } }";
+    const FEE_CFG: &str = ", relay_fee = { \"1001\" = { charge = true, convert = true, rate = 1000 }, targets = { \"1003\" = [\"ping(uint64)void\"] } }";
 
     async fn adapter(w: World) -> (AlgorandAdapter, Arc<M<World>>) {
         let w = Arc::new(M::new(w));
@@ -4194,7 +4171,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
     }
 
-    /// CTR-MTX-26: pay_ref = metaPayId(salt, meta), lane = payLane(pay_ref), nonce 0; the cap is Task 11's measured
+    /// CTR-MTX-0026: pay_ref = metaPayId(salt, meta), lane = payLane(pay_ref), nonce 0; the cap is Task 11's measured
     /// MAX_PAY_META_BYTES (507, the 1,024 B log limit), below `max_pay_meta_bytes`.
     #[test]
     fn algorand_pay_meta_job_checks_commitment() {
@@ -5242,8 +5219,9 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         RelayFeePolicy::from_cfg(&c(FEE_CFG)).unwrap();
         for bad in [
             ", relay_fee = { router = \"1002\" }",
-            ", relay_fee = { min_microalgo_value = { \"9\" = 1 } }",
-            ", relay_fee = { min_microalgo_value = { \"1001\" = -1 } }",
+            ", relay_fee = { \"9\" = { charge = true, convert = true, rate = 1 } }",
+            ", relay_fee = { \"1001\" = { charge = true, convert = true, rate = -1 } }",
+            ", relay_fee = { min_microalgo_value = { \"1001\" = 1000 } }",
             ", relay_fee = { targets = { \"1003\" = [] } }",
             ", relay_fee = { targets = { \"1003\" = [\"add_key_native((uint16,byte[]),byte[])void\"] } }",
             ", relay_fee = { targets = { \"1001\" = [\"ping(uint64)void\"] } }",
@@ -5281,7 +5259,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
     }
 
     /// T17 fee-covers-cost: a fee that is the node's (open mode or bound to the lane) must be worth, at
-    /// `min_microalgo_value`, the group's fee + every MBR payment (no resend: a group lands once or costs nothing).
+    /// its token's `rate` (`convert = true`, NODE-JOB-0037), the group's fee + every MBR payment (no resend: a group lands once or costs nothing).
     #[tokio::test]
     async fn quote_covers_fees_and_mbr() {
         let t = target_op(
@@ -6049,7 +6027,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
     /// not priced (amount 1 would not cover the group).
     #[tokio::test]
     async fn sponsored_bound_payee_is_built_unpriced() {
-        let sponsored = ", relay_fee = { min_amount = 1, relay_bound_payee = true, min_microalgo_value = { \"1001\" = 1000 } }";
+        let sponsored = ", relay_fee = { relay_bound_payee = true, \"1001\" = { charge = true, convert = true, rate = 1000 } }";
         let w = Arc::new(M::new(world()));
         let url = serve(w.clone()).await;
         let a = AlgorandAdapter::new(&cfg(&url, sponsored), &[lane0()]).unwrap();
@@ -6574,7 +6552,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
     }
 
-    // ---- scaas-rpc T18b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T18b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -6645,7 +6623,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         a.start_check().await.unwrap();
     }
 
-    /// ARCH-POS-15: `build`'s reads (params, rounds, boxes, the simulates) fail over: endpoint 0 down, endpoint 1 builds the
+    /// ARCH-POS-0015: `build`'s reads (params, rounds, boxes, the simulates) fail over: endpoint 0 down, endpoint 1 builds the
     /// group. A refusal read while a failover endpoint answered is no verdict (requeued, FAILOVER_ANSWER); the same refusal on
     /// endpoint 0 is the job's, as before.
     #[tokio::test]
@@ -6692,7 +6670,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert!(a.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at round 5001 (or its head there), endpoint 1, at round 5000, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn algorand_a_mined_status_and_the_head_raise_the_floor() {
@@ -6757,7 +6735,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert_eq!(w.lock().unwrap().submitted.len(), 1, "control");
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn algorand_endpoint_0_of_another_network_answers_no_read() {
@@ -6788,7 +6766,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         );
     }
 
-    /// scaas-rpc T24.9 (CLI-RPC-07): algod's raw JSON answers (`get`, a box) are decoded through the crate's bounded decode: one
+    /// scaas-rpc T24.9 (CLI-RPC-0007): algod's raw JSON answers (`get`, a box) are decoded through the crate's bounded decode: one
     /// nested 100 deep (which serde_json alone would read) is refused. Control: a shallow one is read.
     #[tokio::test]
     async fn algorand_a_raw_json_answer_deeper_than_64_is_refused() {
@@ -6831,7 +6809,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         assert_eq!(shallow.box_value(1, b"x").await.unwrap(), Some(vec![1]));
     }
 
-    /// scaas-rpc T24.4 (CLI-RPC-05, owner 2026-11-18): algod's `min-fee` above `params.max_min_fee`, or its `fee` above
+    /// scaas-rpc T24.4 (CLI-RPC-0005, owner 2026-11-18): algod's `min-fee` above `params.max_min_fee`, or its `fee` above
     /// `params.max_fee_per_byte`, is no verdict (`Transport`); at the caps the group is built.
     #[tokio::test]
     async fn algorand_a_fee_above_the_caps_is_refused() {

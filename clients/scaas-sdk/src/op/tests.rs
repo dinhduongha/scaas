@@ -32,7 +32,10 @@ const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spr
 const TOKEN: &str = "0x5ca00000000000000000000000000000000000a1";
 const OTHER: &str = "0x5ca00000000000000000000000000000000000b2";
 const ZERO: &str = "0x0000000000000000000000000000000000000000";
-const UID: &str = "0x6060606060606060606060606060606060606060606060606060606060606060";
+/// The fake chain's `chain_uid`: the word its block 0 and chain id derive (NET-ALL-0022), what its gateway announces.
+fn uid() -> String {
+    fake_chain::uid()
+}
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.map_or_else(|e| e.code(), |_| "Ok")
@@ -79,7 +82,7 @@ struct T {
     store: Arc<Flaky>,
     chain: Fake,
     seed: String,
-    profile: ChainProfile,
+    chain_profile: ChainProfile,
 }
 
 fn endpoint(url: &str) -> EndpointConfig {
@@ -91,27 +94,27 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-async fn open(store: Arc<Flaky>, profile: ChainProfile, limits: Limits) -> Arc<Sdk> {
-    open_at(store, profile, limits, 1_800_000_000, None).await
+async fn open(store: Arc<Flaky>, chain_profile: ChainProfile, limits: Limits) -> Arc<Sdk> {
+    open_at(store, chain_profile, limits, 1_800_000_000, None).await
 }
 
 /// `open` on a clock fixed at `now`.
 async fn open_at(
     store: Arc<Flaky>,
-    profile: ChainProfile,
+    chain_profile: ChainProfile,
     limits: Limits,
     now: u64,
     auth: Option<Arc<dyn crate::platform::Authenticator>>,
 ) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store,
         rp_id: auth.as_ref().map(|_| RP_ID.to_string()),
         authenticator: auth,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         limits,
         clock: Some(std::sync::Arc::new(move || now)),
-        // a module table every test SDK holds; read only by a profile that opts in to `vault`
+        // a module table every test SDK holds; read only by a chain profile that opts in to `vault`
         gas_tables: vec![crate::GasTable {
             name: "vault".into(),
             family: "evm".into(),
@@ -139,11 +142,11 @@ async fn setup_with(
     for _ in 0..gateways {
         gws.push(endpoint(&serve(chain.clone()).await));
     }
-    let mut profile = ChainProfile {
+    let mut chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: UID.into(),
+        chain_uid: uid(),
         rpc: vec![endpoint(&url)],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: gws,
@@ -170,9 +173,16 @@ async fn setup_with(
         family_params: None,
     };
     let mut limits = Limits::default();
-    edit(&mut profile, &mut limits);
+    edit(&mut chain_profile, &mut limits);
     let store = Arc::new(Flaky::default());
-    let sdk = open_at(store.clone(), profile.clone(), limits, 1_800_000_000, auth).await;
+    let sdk = open_at(
+        store.clone(),
+        chain_profile.clone(),
+        limits,
+        1_800_000_000,
+        auth,
+    )
+    .await;
     let words =
         Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(REPO.as_bytes().to_vec())).unwrap());
     let pass =
@@ -192,7 +202,7 @@ async fn setup_with(
         store,
         chain,
         seed,
-        profile,
+        chain_profile,
     }
 }
 
@@ -204,6 +214,7 @@ fn gas_rows(g: u64) -> crate::GasRows {
         for k in r.kinds {
             for fresh in [true, false] {
                 base.push(crate::GasBase {
+                    per_item_also: None,
                     entry: r.entry.into(),
                     kind: (*k).into(),
                     fresh,
@@ -431,6 +442,34 @@ async fn review_lists_every_named_field_with_its_source() {
     // ponytail: the PQZ half (the plaintext amount and recipient as `Request`) comes with the PQZ entries, plan T16
 }
 
+/// T5a property 2 (CLI-SDK-0010's order; core-l0 X-PQZ-1): the read half then the offline build is `prepare`: for the same
+/// chain time and lane nonce it gives the same `Prepared` (id, review, check, lane, expiry), and the build makes no request.
+#[tokio::test(flavor = "multi_thread")]
+async fn read_half_then_build_is_prepare() {
+    let t = setup(1, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let d = cancel(&t, "token", TOKEN, "5", "0");
+    let from = super::unhex(d.message["from"].as_str().unwrap()).unwrap();
+    let lane = (
+        d.contract,
+        from.as_slice(),
+        alloy::primitives::U256::from(7),
+        None,
+    );
+    let r = Op::reads(&t.sdk, "local", "token", &d.signer, Some(lane))
+        .await
+        .unwrap();
+    let before = t.chain.lock().unwrap().requests.len();
+    let q = Op::build(&t.sdk, d, None, r, None).unwrap();
+    assert_eq!(t.chain.lock().unwrap().requests.len(), before, "no request");
+    assert_eq!(q.id(), p.id());
+    assert_eq!(q.review(), p.review());
+    assert_eq!(q.t.expect, p.t.expect);
+    assert_eq!(q.t.lane, p.t.lane);
+    assert_eq!(q.expires_at(), p.expires_at());
+    assert!(q.t.verdict.is_none());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn prepared_is_opaque() {
     let a = setup(1, |_, _| {}).await;
@@ -574,7 +613,7 @@ async fn in_estimate_adds_the_l1_component() {
     }
 }
 
-/// T26 B2-1: the transaction's own gas is table data: a profile whose tables carry no transaction row quotes nothing
+/// T26 B2-1: the transaction's own gas is table data: a chain profile whose tables carry no transaction row quotes nothing
 /// (`GasUnquoted`; a gateway quote `gas: None`), the control with it quotes.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_transaction_row_no_figure() {
@@ -638,7 +677,7 @@ async fn quote_shows_and_caps() {
     );
     t.chain.lock().unwrap().prio = 1;
     let t2 = setup(0, |p, l| {
-        l.max_gas = 1_000_000;
+        l.max_gas = Some(1_000_000);
         p.gas = gas_rows(2_000_000);
     })
     .await;
@@ -650,8 +689,8 @@ async fn quote_shows_and_caps() {
                 .quote(p2, SubmitPath::SelfRelay { payer: payer(&t2) })
                 .await
         ),
-        "FeeAboveCap",
-        "a huge gas figure"
+        "GasAboveTxCap",
+        "a huge gas figure above the app's total cap (ARCH-POS-33)"
     );
 }
 
@@ -694,7 +733,7 @@ async fn tx_cap_holds_the_regular_part() {
             for b in &mut p.gas.base {
                 b.regular = Some(regular);
             }
-            l.max_gas = 1 << 26;
+            l.max_gas = Some(1 << 26);
         }
     };
     let t = setup(0, split(at)).await;
@@ -724,6 +763,79 @@ async fn tx_cap_holds_the_regular_part() {
     );
 }
 
+/// ARCH-POS-0033: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole gas limit
+/// (regular + state) to the block gas limit, never the whole to 2^24; the maximum cost counts the whole. A row of 15 M with
+/// 1 M regular quotes (its gas limit above 2^24); the block gas limit one below the gas limit is `GasAboveTxCap`.
+#[tokio::test(flavor = "multi_thread")]
+async fn default_limits_hold_the_whole_to_the_block_only() {
+    let split = |p: &mut ChainProfile, _: &mut Limits| {
+        p.gas = gas_rows(15_000_000);
+        for b in &mut p.gas.base {
+            b.regular = Some(1_000_000);
+        }
+    };
+    let t = setup(0, split).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path.clone()).await.unwrap();
+    assert!(q.gas_limit > 1 << 24 && q.regular_gas < 1 << 24, "{q:?}");
+    let fee: u128 = q.max_fee_per_gas.parse().unwrap();
+    assert_eq!(q.max_cost, (u128::from(q.gas_limit) * fee).to_string());
+    t.chain.lock().unwrap().block_gas_limit = q.gas_limit - 1;
+    assert_eq!(code(t.sdk.op().quote(p, path).await), "GasAboveTxCap");
+}
+
+/// ARCH-POS-0033: `Limits::max_regular_gas` and `Limits::max_gas` lower the regular and the total cap, on a chain profile with a
+/// per-transaction cap and on one without; each one below the quote's figure is `GasAboveTxCap`, at it the quote stands; a
+/// regular cap above the chain's never raises it.
+#[tokio::test(flavor = "multi_thread")]
+async fn limits_lower_the_regular_and_the_total_cap() {
+    let rows = |p: &mut ChainProfile| {
+        p.gas = gas_rows(15_000_000);
+        for b in &mut p.gas.base {
+            b.regular = Some(1_000_000);
+        }
+    };
+    let t = setup(0, |p, _| rows(p)).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p, path).await.unwrap();
+    let (regular, whole) = (q.regular_gas, q.gas_limit);
+    for tx_cap in [Some(1u64 << 24), None] {
+        for (d, want) in [(1, "GasAboveTxCap"), (0, "Ok")] {
+            for total in [false, true] {
+                let t = setup(0, |p, l| {
+                    rows(p);
+                    p.tx_gas_cap = tx_cap;
+                    if total {
+                        l.max_gas = Some(whole - d);
+                    } else {
+                        l.max_regular_gas = Some(regular - d);
+                    }
+                })
+                .await;
+                let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+                let path = SubmitPath::SelfRelay { payer: payer(&t) };
+                assert_eq!(
+                    code(t.sdk.op().quote(p, path).await),
+                    want,
+                    "{tx_cap:?} {d} total {total}"
+                );
+            }
+        }
+    }
+    // a higher `max_regular_gas` never raises the chain's cap
+    let t = setup(0, |p, l| {
+        rows(p);
+        p.tx_gas_cap = Some(regular - 1);
+        l.max_regular_gas = Some(regular);
+    })
+    .await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    assert_eq!(code(t.sdk.op().quote(p, path).await), "GasAboveTxCap");
+}
+
 /// EIP-8037: `submit`'s re-quote after signing (G3) adds the signature's growth to the regular bound (calldata is regular gas)
 /// and holds it to the cap: a quote whose regular bound sits within the growth of the cap is `GasAboveTxCap` once signed,
 /// nothing sent; one gas lower, sent.
@@ -746,7 +858,7 @@ async fn signed_gas_regular_is_held_to_the_cap() {
             for b in &mut p.gas.base {
                 b.regular = Some(x - 21_000 - 64 * len);
             }
-            l.max_gas = 1 << 26;
+            l.max_gas = Some(1 << 26);
         })
         .await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
@@ -806,7 +918,7 @@ async fn the_fake_chain_holds_the_regular_gas_to_the_cap() {
 /// when nothing grew. Each row one change from the control.
 #[tokio::test(flavor = "multi_thread")]
 async fn signed_quote_never_lowers_the_regular_bound() {
-    let t = setup(0, |_, l| l.max_gas = 1 << 26).await;
+    let t = setup(0, |_, l| l.max_gas = Some(1 << 26)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let mut q = t
         .sdk
@@ -1015,13 +1127,13 @@ async fn write_ahead_then_send() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "signed");
     t.store.fail_sent.store(false, SeqCst);
-    let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(again.op().resume().await.unwrap(), 1);
     let sent = sent_txs(&t, 2).await;
     assert_eq!(sent[1], first[0], "the same bytes");
     assert_eq!(state::row(&again, &op).await.unwrap().state, "sent");
     // a row `sent` is not sent again at restart; `resend` sends the same bytes
-    let third = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let third = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(third.op().resume().await.unwrap(), 0);
     assert_eq!(t.chain.lock().unwrap().sent.len(), 2);
     third.op().resend(op.clone(), q).await.unwrap();
@@ -1216,13 +1328,13 @@ async fn gateway_chain_uid_mismatch_is_refused() {
     assert_eq!(
         code(t.sdk.op().quote(p.clone(), SubmitPath::Gateway).await),
         "Ok",
-        "control: the gateway's chain_uid is the profile's"
+        "control: the gateway's chain_uid is the chain profile's"
     );
     t.chain.lock().unwrap().gw_info["chains"][0]["chain_uid"] =
         format!("0x{}", "61".repeat(32)).into();
     assert_eq!(
         code(t.sdk.op().quote(p.clone(), SubmitPath::Gateway).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     assert_eq!(
         code(
@@ -1231,7 +1343,7 @@ async fn gateway_chain_uid_mismatch_is_refused() {
                 .quote(p.clone(), SubmitPath::Auto { payer: None })
                 .await
         ),
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "Auto too"
     );
     t.chain.lock().unwrap().gw_info["chains"][0]
@@ -1240,7 +1352,7 @@ async fn gateway_chain_uid_mismatch_is_refused() {
         .remove("chain_uid");
     assert_eq!(
         code(t.sdk.op().quote(p, SubmitPath::Gateway).await),
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "none announced: refused too"
     );
     assert!(
@@ -1378,7 +1490,7 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
         ),
         "Ok"
     );
-    // the reference table, only on the profile's opt-in: the router's ordered cancel by a native EVM key on a used lane
+    // the reference table, only on the chain profile's opt-in: the router's ordered cancel by a native EVM key on a used lane
     // (`mtxCancelNonce_router`)
     for opt_in in [false, true] {
         let t = setup(0, |p, _| {
@@ -1410,7 +1522,7 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
         let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
         // the reference table's row of the router's cancel on a used lane (the generated file's figure: 55,000 for the old
         // seed pin, regular gas only; since part 3b's measurement regular + state gas)
-        let rows = crate::GasTable::parse(gas::REFERENCE_FILE).unwrap().rows;
+        let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
         let row = rows
             .base
             .iter()
@@ -1464,7 +1576,7 @@ async fn a_newly_measured_entry_quotes_from_the_reference_table() {
         }
         let q = r.unwrap();
         let len = submit::unsigned(&p).unwrap().calldata.len() as u64;
-        let rows = crate::GasTable::parse(gas::REFERENCE_FILE).unwrap().rows;
+        let rows = crate::GasTable::parse(gas::reference_file()).unwrap().rows;
         let row = rows
             .base
             .iter()
@@ -1566,7 +1678,9 @@ async fn a_counted_row_quotes_its_count_or_refuses() {
 #[tokio::test(flavor = "multi_thread")]
 async fn quote_names_its_gas_source_in_order() {
     let src = |opt: &'static [&'static str], chain: bool| {
-        move |p: &mut ChainProfile, _: &mut Limits| {
+        move |p: &mut ChainProfile, l: &mut Limits| {
+            // an app's total cap below the block gas limit (ARCH-POS-0033: the default is the block's)
+            l.max_gas = Some(1 << 24);
             if !chain {
                 // the chain's transaction row only (T26 B2-1: the transaction's own gas is data, the app's figure its execution)
                 p.gas = gas::with_tx(Default::default());
@@ -1594,7 +1708,7 @@ async fn quote_names_its_gas_source_in_order() {
         q.gas_limit,
         gas::with_margin(100_000 + 21_000 + 64 * len(&p))
     );
-    // the module table the profile opts in to
+    // the module table the chain profile opts in to
     let t = setup(0, src(&["vault"], false)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = quote(&t, p.clone(), Some(500_000)).await.unwrap();
@@ -1636,10 +1750,10 @@ async fn quote_names_its_gas_source_in_order() {
     );
     assert_eq!(q.gas, Some(q.gas_limit));
     // ... refused above `max_gas` (control: at it), and without it the self-relay is unquoted
-    let max = t.sdk.limits.max_gas;
+    let max = t.sdk.limits.max_gas.unwrap();
     assert_eq!(
         code(quote(&t, p.clone(), Some(max + 1)).await),
-        "FeeAboveCap"
+        "GasAboveTxCap"
     );
     assert_ne!(code(quote(&t, p.clone(), Some(max)).await), "GasUnquoted");
     assert_eq!(code(quote(&t, p, None).await), "GasUnquoted");
@@ -1648,9 +1762,16 @@ async fn quote_names_its_gas_source_in_order() {
 
 /// The gas-table rulings (owner 2026-11-19): the gateway quote carries the gas figure and its source for the user and the app
 /// (`gas_limit` and `max_cost` stay 0: the holder sends no transaction), and without a figure it reports the gas as unquoted
-/// (`gas: None`) and is not refused.
+/// (`gas: None`) and is not refused; an app's figure above `Limits::max_gas` is `GasAboveTxCap` there too.
 #[tokio::test(flavor = "multi_thread")]
 async fn gateway_quote_carries_gas_or_reports_it_unquoted() {
+    // an app's figure above `Limits::max_gas` is refused on the gateway path too, by name (the total cap; control: at it)
+    let t = setup(1, |_, l| l.max_gas = Some(1 << 24)).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let op = t.sdk.op();
+    let app = |g: u64| op.quote_with_gas(p.clone(), SubmitPath::Gateway, g);
+    assert_eq!(code(app((1 << 24) + 1).await), "GasAboveTxCap");
+    assert_eq!(code(app(1 << 24).await), "Ok");
     let t = setup(1, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = gateway_quote(&t, &p).await;
@@ -1710,7 +1831,34 @@ async fn sim_refused_is_written_and_followed() {
             (row.digest.as_str(), row.state.as_str(), row.detail.as_str()),
             (p.id().as_str(), "signed", "SimRefused")
         );
+        // EXTRA (i): the reason kept: the endpoint's revert text, or the gas above the signed limit
+        let why = t
+            .sdk
+            .op()
+            .refusal(op.clone())
+            .await
+            .unwrap()
+            .expect("a reason");
+        if revert {
+            assert!(!why.is_empty() && !why.contains("gas limit"), "{why}");
+        } else {
+            assert!(why.contains("above the signed gas limit"), "{why}");
+        }
         assert!(row.gas_limit < Some(q.gas_limit * 2));
+        // EXTRA (l): nothing was broadcast, so the payer's next quote takes the refused nonce again (no gap)
+        {
+            let mut c = t.chain.lock().unwrap();
+            c.call_revert = false;
+            c.gas = 100_000;
+        }
+        let p2 = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+        let q2 = t
+            .sdk
+            .op()
+            .quote(p2, SubmitPath::SelfRelay { payer: payer(&t) })
+            .await
+            .unwrap();
+        assert_eq!(q2.tx_nonce, q.tx_nonce, "the refused nonce given back");
         // what the endpoint saw: the signed calldata, after the row was written
         assert!(t
             .chain
@@ -1720,7 +1868,7 @@ async fn sim_refused_is_written_and_followed() {
             .iter()
             .any(|b| b.contains("eth_call") && b.contains(&row.calldata[2..])));
         assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
-        let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+        let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
         assert_eq!(again.op().resume().await.unwrap(), 0, "not sent at restart");
         // another relayer lands the recorded calldata: the operation follows to the chain fact
         {
@@ -1768,6 +1916,241 @@ async fn sim_refused_is_written_and_followed() {
     t.chain.lock().unwrap().gas = q.gas_limit;
     t.sdk.op().submit(p, q).await.unwrap();
     sent_txs(&t, 1).await;
+}
+
+/// Reviews R2-B-1, R2-X-1 (EXTRA (l)'s give-back): a refused self-relay's `resend` that is broadcast holds its nonce again;
+/// a broadcast row whose `resend` is refused at its simulation keeps it (it may be in a mempool); a refused row whose nonce
+/// another write took since is not broadcast again (`PreparedStale`). The fake endpoint's pending nonce is always 0, so the
+/// session's floor decides each quote's nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_given_back_nonce_is_held_again_once_broadcast() {
+    let t = setup(0, |_, _| {}).await;
+    // `submit` sends in a task of its own: each send's event is awaited before the next quote
+    let sub = t.sdk.subscribe();
+    let quote = |p: Arc<Prepared>| {
+        let sdk = t.sdk.clone();
+        let payer = payer(&t);
+        async move {
+            sdk.op()
+                .quote(p, SubmitPath::SelfRelay { payer })
+                .await
+                .unwrap()
+        }
+    };
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q = quote(p.clone()).await;
+    t.chain.lock().unwrap().call_revert = true;
+    let a = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    event(&sub, &a).await;
+    let n = q.tx_nonce;
+    // control: given back
+    let p2 = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+    assert_eq!(
+        quote(p2.clone()).await.tx_nonce,
+        n,
+        "the refused nonce given back"
+    );
+    // the condition clears: its resend broadcasts the stored bytes, nonce n, and the next quote is above it
+    t.chain.lock().unwrap().call_revert = false;
+    t.sdk.op().resend(a.clone(), q.clone()).await.unwrap();
+    sent_txs(&t, 1).await;
+    assert_eq!(
+        quote(p2.clone()).await.tx_nonce,
+        n + 1,
+        "a broadcast resend holds its nonce"
+    );
+    // the broadcast row resent again and refused at its simulation: its nonce stays held
+    t.chain.lock().unwrap().call_revert = true;
+    t.sdk.op().resend(a.clone(), q.clone()).await.unwrap();
+    let row = state::row(&t.sdk, &a).await.unwrap();
+    assert_eq!(
+        (row.state.as_str(), row.detail.as_str()),
+        ("sent", "SimRefused")
+    );
+    assert_eq!(
+        quote(p2).await.tx_nonce,
+        n + 1,
+        "a sent row's refused resend gives nothing back"
+    );
+    // another refused row (nonce n + 1, given back), then a write that takes n + 1: the refused row is not broadcast again
+    let p3 = prepare(&t, cancel(&t, "token", TOKEN, "7", "0")).await;
+    let q3 = quote(p3.clone()).await;
+    let b = t.sdk.op().submit(p3, q3.clone()).await.unwrap();
+    event(&sub, &b).await;
+    assert_eq!(q3.tx_nonce, n + 1);
+    t.chain.lock().unwrap().call_revert = false;
+    let p4 = prepare(&t, cancel(&t, "token", TOKEN, "8", "0")).await;
+    let q4 = quote(p4.clone()).await;
+    assert_eq!(q4.tx_nonce, n + 1, "given back");
+    t.sdk.op().submit(p4, q4).await.unwrap();
+    sent_txs(&t, 2).await;
+    assert_eq!(
+        code(t.sdk.op().resend(b, q3).await),
+        "PreparedStale",
+        "its nonce taken by a later write"
+    );
+    assert_eq!(t.chain.lock().unwrap().sent.len(), 2, "nothing more sent");
+}
+
+/// Reviews R3-B-1, R3-X-1: a refused row whose nonce was never given back (a later write of its payer was signed before its
+/// refusal came, so the floor was above its nonce plus one) and never taken is broadcast again by its `resend`: its stored
+/// transaction is the only one that can fill the gap; `PreparedStale` is for a given-back nonce a later write took.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_nonce_never_given_back_is_resent() {
+    let t = setup(0, |_, _| {}).await;
+    let sub = t.sdk.subscribe();
+    let quote = |p: Arc<Prepared>| {
+        let sdk = t.sdk.clone();
+        let payer = payer(&t);
+        async move {
+            sdk.op()
+                .quote(p, SubmitPath::SelfRelay { payer })
+                .await
+                .unwrap()
+        }
+    };
+    // a first write sent: the session holds the payer's floor
+    let p0 = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q0 = quote(p0.clone()).await;
+    t.sdk.op().submit(p0, q0).await.unwrap();
+    sent_txs(&t, 1).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+    let q = quote(p.clone()).await;
+    let n = q.tx_nonce;
+    // a later write of the payer signed at n + 1 before this one's simulation answers: the floor n + 2
+    {
+        let mut f = t.sdk.sent_nonces.lock().unwrap();
+        assert_eq!(f.len(), 1);
+        for v in f.values_mut() {
+            *v = n + 2;
+        }
+    }
+    t.chain.lock().unwrap().call_revert = true;
+    let a = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    event(&sub, &a).await;
+    let row = state::row(&t.sdk, &a).await.unwrap();
+    assert_eq!(
+        (row.state.as_str(), row.detail.as_str()),
+        ("signed", "SimRefused")
+    );
+    // nothing took n: the resend broadcasts the stored bytes
+    t.chain.lock().unwrap().call_revert = false;
+    t.sdk.op().resend(a, q).await.unwrap();
+    sent_txs(&t, 2).await;
+}
+
+/// Reviews R2-E-1, R2-F-1: `Op::refusal` answers at most [`state::REFUSAL_MAX`] characters and no control character, whatever
+/// the row holds (a row of a crafted import, a store written by another build); the control, an endpoint's plain words as kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_is_cut_and_cleaned_on_read() {
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q = t
+        .sdk
+        .op()
+        .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
+        .await
+        .unwrap();
+    t.chain.lock().unwrap().call_revert = true;
+    let sub = t.sdk.subscribe();
+    let op = t.sdk.op().submit(p, q).await.unwrap();
+    event(&sub, &op).await;
+    let mut row = state::row(&t.sdk, &op).await.unwrap();
+    row.refusal = Some("MissingRole(1)".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("MissingRole(1)"),
+        "control"
+    );
+    // review R3-E-1: the format characters a lying endpoint may send (a right-to-left override, an isolate, zero-width)
+    row.refusal = Some("send\u{202e}lla\u{2066}x\u{2069}\u{200b}y\u{feff}".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("sendllaxy")
+    );
+    // review R4-E-1: the Arabic letter mark and the line and paragraph separators (a forged second log line)
+    row.refusal = Some("a\u{061c}b\u{2028}forged\u{2029}c".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("abforgedc")
+    );
+    row.refusal = Some(format!(
+        "\u{1b}]52;c;x\u{7}{}",
+        "a".repeat(state::REFUSAL_MAX * 4)
+    ));
+    state::put(&t.sdk, &row).await.unwrap();
+    let why = t.sdk.op().refusal(op).await.unwrap().unwrap();
+    assert!(
+        why.chars().count() <= state::REFUSAL_MAX && !why.chars().any(char::is_control),
+        "{} {:?}",
+        why.len(),
+        &why[..8]
+    );
+}
+
+/// Reviews R2-B-2, R2-X-3, R2-B-3: the chain's ML-DSA verify path (X-1) read per kind, each at its own verifier, cached when
+/// any one is; without a registry to read, cached (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode,
+/// cached. The controls: every kind on its precompile, and no ML-DSA kind (never cached, nothing read).
+#[tokio::test(flavor = "multi_thread")]
+async fn mldsa_verify_path_is_read_per_kind() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
+    const V65: &str = "0x00000000000000000000000000000000000000c1";
+    const V87: &str = "0x00000000000000000000000000000000000000c2";
+    let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
+    let (_, _, pool) = evm(&t.sdk, "local").unwrap();
+    let set = |to: &str, prefix: String, out: String| {
+        let mut c = t.chain.lock().unwrap();
+        c.answers.retain(|(a, p, _)| !(a == to && *p == prefix));
+        c.answers.push((to.into(), prefix, out));
+    };
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let verifier = |kind: u16, out: String| {
+        set(
+            REG,
+            format!("{}{kind:064x}", sel("verifierOf(uint16)")),
+            out,
+        )
+    };
+    let precompile = |v: &str, p: u64| set(v, sel("PRECOMPILE()"), format!("0x{p:064x}"));
+    verifier(0x0131, format!("0x{:0>64}", &V65[2..]));
+    verifier(0x0134, format!("0x{:0>64}", &V87[2..]));
+    precompile(V65, 0x13);
+    precompile(V87, 0x14);
+    let cached = |reg: Option<&'static str>, kinds: &'static [u16]| {
+        let pool = pool.clone();
+        async move { crate::line::mldsa_cached(&pool, reg, kinds).await }
+    };
+    assert!(
+        !cached(Some(REG), &[0x0131, 0x0134]).await,
+        "control: both kinds on their precompiles"
+    );
+    assert!(!cached(None, &[0x0001]).await, "control: no ML-DSA kind");
+    assert!(
+        cached(None, &[0x0131]).await,
+        "R2-B-2 (a): no registry read"
+    );
+    precompile(V87, 0);
+    assert!(
+        cached(Some(REG), &[0x0131, 0x0134]).await,
+        "R2-B-2 (b): the second kind on the cached path"
+    );
+    assert!(
+        !cached(Some(REG), &[0x0131]).await,
+        "control: the first kind alone"
+    );
+    precompile(V87, 0x14);
+    // R2-B-3: a read that does not decode is the cached path
+    set(V65, sel("PRECOMPILE()"), "0x".into());
+    assert!(
+        cached(Some(REG), &[0x0131]).await,
+        "PRECOMPILE() unreadable"
+    );
+    precompile(V65, 0x13);
+    verifier(0x0131, "0x".into());
+    assert!(cached(Some(REG), &[0x0131]).await, "verifierOf unreadable");
 }
 
 /// P2-5: the scan starts at the final block when the operation was signed, never the head: an operation landing between
@@ -1875,7 +2258,7 @@ async fn one_prepared_submits_once() {
 }
 
 /// P3: a hand-built gateway quote is checked as `quote` checks it: a non-door-A entry is `SubmitPathNone`, gateways that do not
-/// announce the profile's `chain_uid` are `ProfileMismatch`; nothing is signed.
+/// announce the chain profile's `chain_uid` are `ChainProfileMismatch`; nothing is signed.
 #[tokio::test(flavor = "multi_thread")]
 async fn hand_built_gateway_quote_is_checked() {
     let t = setup(1, |_, _| {}).await;
@@ -1905,11 +2288,11 @@ async fn hand_built_gateway_quote_is_checked() {
         json!(format!("0x{}", "61".repeat(32)));
     assert_eq!(
         code(t.sdk.op().submit(p.clone(), by_hand(1)).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     assert_eq!(signs(&t), 0);
     assert!(t.chain.lock().unwrap().bodies.is_empty(), "nothing posted");
-    t.chain.lock().unwrap().gw_info["chains"][0]["chain_uid"] = json!(UID);
+    t.chain.lock().unwrap().gw_info["chains"][0]["chain_uid"] = json!(uid());
     assert_eq!(
         code(t.sdk.op().submit(p, by_hand(1)).await),
         "Ok",
@@ -2045,9 +2428,10 @@ async fn the_prepared_table_drops_expired_entries() {
     assert!(table.contains_key(&live.id()), "control: kept");
 }
 
-/// Owner 2026-11-19, T13b ruling 1: an operation's `validUntil` is held to the SDK's clock (a fixed one here): one already past,
-/// or further ahead than the chain's window (the profile's, else the limits' default), is `ValidUntilRefused`, so an
-/// endpoint whose clock runs ahead cannot stretch a signature's life; inside the window it prepares (the controls).
+/// Owner 2026-11-19, T13b ruling 1, with the wave-2 round's EXTRA (k): an operation's `validUntil` already past on the chain's
+/// latest block time, or further ahead than the chain's window from the earlier of that time and the SDK's clock (a fixed one
+/// here), is `ValidUntilRefused`, so an endpoint whose clock runs ahead cannot stretch a signature's life and a chain behind the
+/// device still signs; inside the window it prepares (the controls).
 #[tokio::test(flavor = "multi_thread")]
 async fn valid_until_is_held_to_the_sdk_clock() {
     const NOW: u64 = 1_800_000_000; // the tests' fixed clock
@@ -2078,12 +2462,25 @@ async fn valid_until_is_held_to_the_sdk_clock() {
         code(Op::prepare(&t.sdk, until(&t, NOW + 30 * 86_400 + 60)).await),
         "ValidUntilRefused"
     );
-    // the profile's own window
+    // EXTRA (k): a chain a month behind the SDK's clock (anvil at its fixed genesis): a validUntil a minute after the chain's
+    // time prepares (one clock, the chain's, as its signing policy); already past on the chain's time is still refused
+    t.chain.lock().unwrap().timestamp = NOW - 30 * 86_400;
+    assert_eq!(
+        code(Op::prepare(&t.sdk, until(&t, NOW - 30 * 86_400 + 60)).await),
+        "Ok",
+        "a lagging chain signs"
+    );
+    assert_eq!(
+        code(Op::prepare(&t.sdk, until(&t, NOW - 30 * 86_400)).await),
+        "ValidUntilRefused",
+        "past on the chain's time"
+    );
+    // the chain profile's own window
     let t2 = setup(1, |p, _| p.max_valid_secs = Some(600)).await;
     assert_eq!(
         code(Op::prepare(&t2.sdk, until(&t2, NOW + 601)).await),
         "ValidUntilRefused",
-        "the profile's window"
+        "the chain profile's window"
     );
     assert_eq!(
         code(Op::prepare(&t2.sdk, until(&t2, NOW + 600)).await),
@@ -2113,7 +2510,7 @@ async fn terminal_rows_pruned_after_retention() {
     let day = 86_400;
     let soon = open_at(
         t.store.clone(),
-        t.profile.clone(),
+        t.chain_profile.clone(),
         Limits::default(),
         1_800_000_000 + 90 * day - 1,
         None,
@@ -2128,7 +2525,7 @@ async fn terminal_rows_pruned_after_retention() {
     );
     let late = open_at(
         t.store.clone(),
-        t.profile.clone(),
+        t.chain_profile.clone(),
         Limits::default(),
         1_800_000_000 + 90 * day,
         None,
@@ -2140,7 +2537,7 @@ async fn terminal_rows_pruned_after_retention() {
     assert!(state::row(&late, &ended).await.is_err(), "pruned");
     let much_later = open_at(
         t.store.clone(),
-        t.profile.clone(),
+        t.chain_profile.clone(),
         Limits::default(),
         1_800_000_000 + 900 * day,
         None,
@@ -2630,7 +3027,7 @@ async fn passkey_rp_id_from_config() {
         "the configured RP ID"
     );
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![t.profile.clone()],
+        chain_profiles: vec![t.chain_profile.clone()],
         store: MemoryStore::new(),
         rp_id: None,
         authenticator: Some(auth),
@@ -2693,8 +3090,8 @@ async fn operator_transfer_quote_counts_a_derived_holder() {
         m.insert("account".into(), json!(account));
         m.insert("to".into(), json!(native));
         m.insert("amount".into(), json!("5"));
-        m.insert("ref".into(), json!(UID));
-        m.insert("chainUid".into(), json!(UID));
+        m.insert("ref".into(), json!(uid()));
+        m.insert("chainUid".into(), json!(uid()));
         let p = prepare(&t, d).await;
         let q = t
             .sdk
@@ -2750,7 +3147,7 @@ async fn signed_gas_is_recomputed_from_the_signature() {
     assert_eq!(sent_with, [12_288, 2_688, 0, 0]);
     // above the cap: refused by name, nothing written or sent, the operation put back; control: at the cap it is sent
     for (over, max) in [(true, quoted[0] + 12_288 - 1), (false, quoted[0] + 12_288)] {
-        let t = setup(0, |_, l| l.max_gas = max).await;
+        let t = setup(0, |_, l| l.max_gas = Some(max)).await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
         let q = t
             .sdk
@@ -2821,7 +3218,7 @@ async fn signed_gas_is_held_to_the_block_limit() {
 #[tokio::test(flavor = "multi_thread")]
 async fn resend_as_self_relay_takes_the_rows_own_figure() {
     let more = gas::with_margin(64 * 128);
-    let g1 = json!({"x0": UID, "x1": UID, "y0": UID, "y1": UID});
+    let g1 = json!({"x0": uid(), "x1": uid(), "y0": uid(), "y1": uid()});
     for higher in [false, true] {
         let t = setup(1, |p, _| {
             // the lane state is part of the key: the fresh lane's row (the transfer's) above the used lane's
@@ -2909,7 +3306,7 @@ async fn resend_as_self_relay_recomputes_the_signed_gas() {
                 v.sig_bytes = 100;
             }
             if let Some(d) = max {
-                l.max_gas = (quoted + more as i64 + d) as u64;
+                l.max_gas = Some((quoted + more as i64 + d) as u64);
             }
         })
         .await;
@@ -3251,7 +3648,7 @@ async fn bls_multi_register_quote_by_n() {
     })
     .await;
     let op = t.sdk.op();
-    let reference = crate::GasTable::parse(gas::REFERENCE_FILE).unwrap();
+    let reference = crate::GasTable::parse(gas::reference_file()).unwrap();
     let row = reference
         .rows
         .base
@@ -3291,7 +3688,7 @@ async fn bls_multi_register_quote_by_n() {
     let big = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
-        l.max_gas = 1 << 26;
+        l.max_gas = Some(1 << 26);
     })
     .await;
     big.chain.lock().unwrap().block_gas_limit = 200_000_000;
@@ -3318,13 +3715,14 @@ async fn bls_multi_register_quote_by_n() {
         .await
         .unwrap();
     sent_txs(&big, 1).await;
-    // T26 B2-3: a chain without a per-transaction cap holds the registration to half its block gas limit, at the quote and at
-    // `register_bls_multi`, before anything is signed; the control above (200 M, a cap of 2^24) sent it
+    // T26 B2-3: a chain without a per-transaction cap holds the registration to 66 % of its block gas limit (owner 2026-12-02,
+    // was half), at the quote and at `register_bls_multi`, before anything is signed; the control above (200 M, a cap of
+    // 2^24) sent it
     let uncapped = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
         p.tx_gas_cap = None;
-        l.max_gas = 1 << 26;
+        l.max_gas = Some(1 << 26);
     })
     .await;
     uncapped.chain.lock().unwrap().block_gas_limit = 200_000_000;
@@ -3334,8 +3732,16 @@ async fn bls_multi_register_quote_by_n() {
         .quote_register_bls_multi("local".into(), d64.clone(), payer(&uncapped))
         .await
         .unwrap();
-    let half = q.gas_limit * 2 - 2;
-    uncapped.chain.lock().unwrap().block_gas_limit = half;
+    // the smallest block whose 66 % (rounded down) reaches the gas limit quotes it (the control); one below is refused
+    let fits = (q.gas_limit * 100).div_ceil(66);
+    uncapped.chain.lock().unwrap().block_gas_limit = fits;
+    uncapped
+        .sdk
+        .op()
+        .quote_register_bls_multi("local".into(), d64.clone(), payer(&uncapped))
+        .await
+        .unwrap();
+    uncapped.chain.lock().unwrap().block_gas_limit = fits - 1;
     assert_eq!(
         code(
             uncapped
@@ -3391,7 +3797,7 @@ async fn bls_multi_register_quote_by_n() {
     );
 }
 
-/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-65): a group registration goes to `kindHome(0x0121)` of the profile's
+/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-0065): a group registration goes to `kindHome(0x0121)` of the chain profile's
 /// registry, which must be that registry: another home (the registry carries the kind verify-only) is `RegistrationVerifyOnly`,
 /// none `RegistrationKindDisabled`, nothing quoted or sent; control: the registry its own home quotes.
 #[tokio::test(flavor = "multi_thread")]
@@ -3424,9 +3830,11 @@ async fn bls_multi_register_target_is_kind_home() {
 #[tokio::test(flavor = "multi_thread")]
 async fn bls_multi_register_sends_the_pop() {
     use alloy::sol_types::SolCall;
-    let t = setup(0, |p, _| {
+    let t = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
+        // an app's total cap (ARCH-POS-0033: the default is the block gas limit), for `SignedGasAboveCap` below
+        l.max_gas = Some(1 << 24);
     })
     .await;
     let op = t.sdk.op();
@@ -3572,7 +3980,7 @@ async fn resend_of_a_self_relay_to_the_gateways_posts_to_them() {
     assert_eq!(state::row(&t.sdk, &op).await.unwrap().path, "gateway");
 }
 
-/// Review T26 B-6 (CLI-RPC-09, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
+/// Review T26 B-6 (CLI-RPC-0009, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
 /// `signed`, so `resume` posts it again; every gateway refusing is `sent` with `GivenUpByEveryNode` (the twin,
 /// `submit_returns_after_the_row_write`).
 #[tokio::test(flavor = "multi_thread")]
@@ -3610,7 +4018,7 @@ async fn a_simulation_down_in_transport_is_sent_at_the_next_resume() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     t.store.fail_sent.store(false, SeqCst);
     t.chain.lock().unwrap().sim_down = true;
-    let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(again.op().resume().await.unwrap(), 1);
     let row = state::row(&again, &op).await.unwrap();
     assert_eq!(
@@ -3629,7 +4037,7 @@ async fn a_simulation_down_in_transport_is_sent_at_the_next_resume() {
     assert_eq!(state::row(&again, &op).await.unwrap().state, "sent");
 }
 
-/// Review T26 B-8 (spec §13.4): `Op::resume` sends only rows of an EVM profile; a row of another family (a Soroban row cut
+/// Review T26 B-8 (spec §13.4): `Op::resume` sends only rows of an EVM chain profile; a row of another family (a Soroban row cut
 /// between its write-ahead and its send) is left as it is, never marked `sent`. The twin: an EVM row is sent
 /// (`write_ahead_then_send`).
 #[tokio::test(flavor = "multi_thread")]
@@ -3652,7 +4060,7 @@ async fn resume_leaves_another_familys_row() {
     other.chain = "soroban-local".into();
     other.name = "soroban".into();
     state::put(&t.sdk, &other).await.unwrap();
-    let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(again.op().resume().await.unwrap(), 1, "the EVM row only");
     let r = state::row(&again, "sor-0001").await.unwrap();
     assert_eq!(
@@ -3661,7 +4069,7 @@ async fn resume_leaves_another_familys_row() {
     );
 }
 
-/// Review T26 B-7 (ARCH-POS-15, spec §4: a source that differs is not used): a gateway that cannot be read, or announces
+/// Review T26 B-7 (ARCH-POS-0015, spec §4: a source that differs is not used): a gateway that cannot be read, or announces
 /// another `chain_uid`, is left out; the quote names the others and the operation is posted to them only. None left:
 /// refused. The twin: two good gateways both take it.
 #[tokio::test(flavor = "multi_thread")]
@@ -3697,7 +4105,7 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     assert_eq!(
         code(t.sdk.op().quote(p, SubmitPath::Gateway).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     // the twin: two good gateways
     let t = setup(2, |_, _| {}).await;
@@ -3705,8 +4113,8 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
     assert_eq!(gateway_quote(&t, &p).await.gateways, vec![0, 1]);
 }
 
-/// Review T26 B-11 (CLI-RPC-09, owner 2026-11-17, T13 S7): under `strict_majority` a relayed operation's failed-for-good
-/// (`Consumed`, `Expired`) rests on the agreed read at the `finalized` block; a profile whose final block is a depth reads the
+/// Review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under `strict_majority` a relayed operation's failed-for-good
+/// (`Consumed`, `Expired`) rests on the agreed read at the `finalized` block; a chain profile whose final block is a depth reads the
 /// finalized block again when its own read shows one. The nonce spent at the depth's block but not at `finalized`: in
 /// flight; spent at `finalized` too: `Consumed`. The twin under `failover` ends at the depth (one endpoint's basis).
 #[tokio::test(flavor = "multi_thread")]
@@ -3756,7 +4164,7 @@ async fn strict_majority_ends_a_failed_operation_at_the_finalized_block() {
     }
 }
 
-/// Review D-1 (G1, CTR-GOV-33): a router op of a derived id is followed on the map the router checks it on, `mtxNonceFor`, as
+/// Review D-1 (G1, CTR-GOV-0033): a router op of a derived id is followed on the map the router checks it on, `mtxNonceFor`, as
 /// prepare and submit read it. A UA administering targets of two generations: the router's one map (`mtxNonce`) at 5, the
 /// target's keyed map at 0. The op signed at keyed nonce 0 stays in flight while the keyed map is at 0, whatever the one map
 /// says, and is `Consumed` once the keyed map passes it.
@@ -3800,7 +4208,7 @@ async fn a_router_ops_follow_reads_the_target_keyed_nonce() {
     );
 }
 
-/// G1 (CTR-GOV-33): a router op of a derived id reads `mtxNonceFor(target, from, lane)`; a native id, another kind or no target
+/// G1 (CTR-GOV-0033): a router op of a derived id reads `mtxNonceFor(target, from, lane)`; a native id, another kind or no target
 /// `mtxNonce(bytes32,uint256)`.
 #[test]
 fn a_router_ops_derived_lane_reads_the_target_keyed_nonce() {
@@ -3830,4 +4238,218 @@ fn a_router_ops_derived_lane_reads_the_target_keyed_nonce() {
         super::nonce_call("gov_router", &derived, U256::ZERO, None)[..4],
         plain
     );
+}
+
+// --- user-profiles plan W4: an operation marked `imported` (spec §10.1, §14; CLI-UPR-0018; owner 2026-11-28 (4)) ---
+
+/// The fake chain's JSON-RPC requests so far.
+fn reads(t: &T) -> usize {
+    t.chain.lock().unwrap().requests.len()
+}
+
+/// Row `op`'s state set to `s` (as a profile import marks it: `scaas-profile` `export.rs` `mark_imported`).
+async fn mark(t: &T, op: &str, s: &str) {
+    let mut r = state::row(&t.sdk, op).await.unwrap();
+    r.state = s.into();
+    state::put(&t.sdk, &r).await.unwrap();
+}
+
+/// A gateway operation submitted and `sent`, with its quote.
+async fn sent_op(t: &T) -> (String, SubmitQuote) {
+    let p = prepare(t, cancel(t, "token", TOKEN, "5", "0")).await;
+    let q = gateway_quote(t, &p).await;
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    row_state(&t.sdk, &op, "sent").await;
+    (op, q)
+}
+
+const IMPORTED: OpState = OpState::InFlight {
+    detail: InFlight::Imported,
+};
+
+/// An `imported` row is not read without the user's word: `state` answers `InFlight { Imported }` and the chain sees no
+/// request. The control first: the same row `sent` reads the chain.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_imported_not_read_without_the_word() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let n = reads(&t);
+    t.sdk.op().state(op.clone()).await.unwrap();
+    assert!(reads(&t) > n, "control: a sent row reads the chain");
+    mark(&t, &op, "imported").await;
+    let n = reads(&t);
+    assert_eq!(t.sdk.op().state(op.clone()).await.unwrap(), IMPORTED);
+    assert_eq!(reads(&t), n, "no request without the word");
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "imported");
+}
+
+/// `follow_imported` is the word: the row becomes `sent`, the call itself sends and reads nothing, and `state` then reads its
+/// chain facts as any sent row's, to its end (`Landed` on the executed event).
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_follow_then_state_reads() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    mark(&t, &op, "imported").await;
+    let seen = |t: &T| {
+        let c = t.chain.lock().unwrap();
+        (c.requests.len(), c.bodies.len(), c.sent.len())
+    };
+    let before = seen(&t);
+    t.sdk.op().follow_imported(op.clone()).await.unwrap();
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "sent");
+    assert_eq!(
+        seen(&t),
+        before,
+        "the word follows; it sends and reads nothing"
+    );
+    let digest = state::row(&t.sdk, &op).await.unwrap().digest;
+    let n = t.chain.lock().unwrap().finalized;
+    t.chain
+        .lock()
+        .unwrap()
+        .logs
+        .push(executed_log(TOKEN, &digest, n, false));
+    assert!(matches!(
+        t.sdk.op().state(op).await.unwrap(),
+        OpState::Landed { .. }
+    ));
+    assert!(seen(&t).0 > before.0, "followed: the chain read");
+}
+
+/// `resume` never sends an `imported` row. The control first: the same row `signed` is sent again.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_resume_skips_imported() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    mark(&t, &op, "signed").await;
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1, "control: signed");
+    bodies(&t, 2).await;
+    row_state(&t.sdk, &op, "sent").await;
+    mark(&t, &op, "imported").await;
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(t.chain.lock().unwrap().bodies.len(), 2, "nothing sent");
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "imported");
+}
+
+/// T13b ruling 7 with an `imported` earlier operation on the lane: a retry is that operation, counted as earlier without a read
+/// (past its `validUntil` with its nonce unspent, a read would find it `Expired` and sign the retry anew; the control is
+/// `retry_on_a_lane_waits_for_expired`, the same steps on a `sent` row).
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_earlier_on_lane_counts_imported_unread() {
+    let t = setup(1, |_, _| {}).await;
+    let (first, _) = sent_op(&t).await;
+    mark(&t, &first, "imported").await;
+    t.chain.lock().unwrap().timestamp += 3_601;
+    let mut d = cancel(&t, "token", TOKEN, "5", "0");
+    d.message["validUntil"] = json!((t.chain.lock().unwrap().timestamp + 3600).to_string());
+    let p = prepare(&t, d).await;
+    let q = gateway_quote(&t, &p).await;
+    assert_eq!(t.sdk.op().submit(p, q).await.unwrap(), first);
+    assert_eq!(signs(&t), 1, "nothing signed again");
+    assert_eq!(state::row(&t.sdk, &first).await.unwrap().state, "imported");
+}
+
+/// `follow_imported` takes an `imported` row only: `signed`, `sent`, a terminal row or an unknown id is `Argument`, the row
+/// unchanged. The control: the same row `imported` is followed.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_follow_refuses_other_states() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    for s in [
+        "signed", "sent", "landed", "reverted", "consumed", "expired",
+    ] {
+        mark(&t, &op, s).await;
+        assert_eq!(
+            code(t.sdk.op().follow_imported(op.clone()).await),
+            "Argument",
+            "{s}"
+        );
+        assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, s);
+    }
+    assert_eq!(
+        code(t.sdk.op().follow_imported("nope".into()).await),
+        "Argument"
+    );
+    mark(&t, &op, "imported").await;
+    t.sdk.op().follow_imported(op).await.unwrap();
+}
+
+/// Review B-2: a followed imported gateway operation self-relayed by `resend` would have the payer's key sign a transaction
+/// to the import's own `contract` with its `calldata` (every field the export author's): `ConfirmationMissing`, nothing
+/// signed, written or sent. The control: an operation of this SDK's own self-relays as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn b2_followed_import_not_resigned_without_its_confirm() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    mark(&t, &op, "imported").await;
+    t.sdk.op().follow_imported(op.clone()).await.unwrap();
+    let p2 = prepare(&t, cancel(&t, "token", TOKEN, "7", "0")).await;
+    let q2 = t
+        .sdk
+        .op()
+        .quote(p2, SubmitPath::SelfRelay { payer: payer(&t) })
+        .await
+        .unwrap();
+    let before = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!(
+        code(t.sdk.op().resend(op.clone(), q2.clone()).await),
+        "ConfirmationMissing"
+    );
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!((row.path, row.raw), (before.path, None), "nothing signed");
+    assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
+    let other = super::ConfirmImportedResign {
+        contract: format!("0x{}", "11".repeat(20)),
+    };
+    assert_eq!(
+        code(
+            t.sdk
+                .op()
+                .resend_imported(op.clone(), q2.clone(), other)
+                .await
+        ),
+        "ConfirmationMissing",
+        "another contract named"
+    );
+    assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
+    let named = super::ConfirmImportedResign {
+        contract: before.contract.to_ascii_uppercase().replace("0X", "0x"),
+    };
+    t.sdk
+        .op()
+        .resend_imported(op.clone(), q2, named)
+        .await
+        .unwrap();
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().path, "self");
+    sent_txs(&t, 1).await;
+    // the control: the same steps on this SDK's own row
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let p2 = prepare(&t, cancel(&t, "token", TOKEN, "7", "0")).await;
+    let q2 = t
+        .sdk
+        .op()
+        .quote(p2, SubmitPath::SelfRelay { payer: payer(&t) })
+        .await
+        .unwrap();
+    t.sdk.op().resend(op, q2).await.unwrap();
+    sent_txs(&t, 1).await;
+}
+
+/// `resend` stays the user's own call: refused on an `imported` row (nothing sent), the same bytes once the row is followed.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_resend_after_follow() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, q) = sent_op(&t).await;
+    mark(&t, &op, "imported").await;
+    assert_eq!(
+        code(t.sdk.op().resend(op.clone(), q.clone()).await),
+        "Argument"
+    );
+    assert_eq!(t.chain.lock().unwrap().bodies.len(), 1, "nothing sent");
+    t.sdk.op().follow_imported(op.clone()).await.unwrap();
+    t.sdk.op().resend(op, q).await.unwrap();
+    let b = bodies(&t, 2).await;
+    assert_eq!(b[1], b[0], "the same bytes");
 }

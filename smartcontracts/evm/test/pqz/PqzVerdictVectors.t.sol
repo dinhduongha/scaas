@@ -17,7 +17,7 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 contract PqzVerdictVectorsTest is Test {
     using stdJson for string;
 
-    /// T-05 (owner 2026-11-13, CTR-PQZ-37's Change): the file of the build's set in that set's own directory,
+    /// T-05 (owner 2026-11-13, CTR-PQZ-0037's Change): the file of the build's set in that set's own directory,
     /// `pqz/verdict.json` at `n2048-kmax1024`, `pqz/<set>/verdict.json` at every other set (as `state.json`).
     function _rel() internal pure returns (string memory) {
         return keccak256(bytes(PqzSet.NAME)) == keccak256("n2048-kmax1024")
@@ -30,7 +30,7 @@ contract PqzVerdictVectorsTest is Test {
     }
     address internal constant TOKEN = 0x7A7a7A7a7a7a7a7A7a7a7a7A7a7A7A7A7A7A7a7A;
     address internal constant REGISTRY = 0x5ca5000000000000000000000000000000000001;
-    uint256 internal constant CHAIN_ID = 7622;
+    uint256 internal constant CHAIN_ID = 22779;
     bytes32 internal constant CHAIN_UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
     uint256 internal constant VKEY = 0xA77E57;
     bytes32 internal constant DOMAIN_TYPEHASH =

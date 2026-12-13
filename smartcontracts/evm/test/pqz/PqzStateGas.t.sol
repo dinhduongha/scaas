@@ -39,7 +39,7 @@ contract GasBurner {
     }
 }
 
-/// Plan 5h Task 8d part 2b: the `PQZ` precompile at a schedule row's price, `row + 3 · ⌈len / 32⌉` (CTR-PQZ-11), less
+/// Plan 5h Task 8d part 2b: the `PQZ` precompile at a schedule row's price, `row + 3 · ⌈len / 32⌉` (CTR-PQZ-0011), less
 /// 2,900 (this stand-in is a cold account, 3,000 gas; a precompile is warm, 100): answers 1.
 contract RowBurner {
     uint256 internal immutable ROW;
@@ -185,12 +185,7 @@ contract PqzStatePinGasTest is PqzSlots {
         k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(pqv), 12_000_000, false, 0);
         regL = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
         verL = pqv;
-        if (PqzSet.HAS_PQZH) {
-            verH = _newPqzVerifier(PqzSet.PQZH_ID);
-            k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(verH), 12_000_000, false, 0);
-            regH = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
-            vm.mockCall(PQZ, abi.encodePacked(uint8(3)), abi.encode(uint256(1)));
-        }
+        if (PqzSet.HAS_PQZH) vm.mockCall(PQZ, abi.encodePacked(uint8(3)), abi.encode(uint256(1)));
     }
 
     /// `STOP ‖ salt(16) ‖ P(u ‖ v_t) ‖ toUA ‖ P(v_f)` (P46), every coefficient `q − 1` (the lane-overflow worst case).
@@ -293,12 +288,12 @@ contract PqzStatePinGasTest is PqzSlots {
     }
 
     /// Plan 5h Task 8d part 2b fix round (review I1): `_fullTx` on either relay path, `ua` = `uaExecute` (`_envelopeVia`),
-    /// with ML-DSA-65 at 100,006 [estimate] (`GasBurner`, as the gas table): its mocks are cleared, so the precompile is
+    /// with ML-DSA-65 at 151,718 [estimate] (`GasBurner`, as the gas table): its mocks are cleared, so the precompile is
     /// not available in the call (a rollover or a prepare does not use it).
     function _fullTxVia(bool ua, bytes memory data, uint256 fee) internal returns (uint256 reg, uint256 st) {
         if (ua) {
             vm.clearMockedCalls();
-            vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+            vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         }
         bytes memory call = _envelopeVia(ua, data, fee);
         uint256 zeros;
@@ -531,10 +526,10 @@ contract PqzStatePinGasTest is PqzSlots {
     /// chain, and the EIP-7976 floor is compared with the whole of it. Loop granularity ≈ ±40 gas.
     function _precompiles(uint256 pqzGas) internal {
         if (vm.envOr("PQZ_PRECOMPILE", uint256(1)) == 0) return;
-        console2.log("  [estimate] precompile gas PQZ / ML65 (burnt by stand-ins)", pqzGas, uint256(100_006));
+        console2.log("  [estimate] precompile gas PQZ / ML65 (burnt by stand-ins)", pqzGas, uint256(151_718));
         vm.clearMockedCalls();
         vm.etch(PQZ, address(new GasBurner(pqzGas - 2_900)).code);
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
     }
 
     function test_gas_op1_relayedFullTx_freshRef() public {
@@ -731,10 +726,8 @@ contract PqzStatePinGasTest is PqzSlots {
     bytes32 internal discRef7; // _tableSetUp's op 7 M = 8 (gus, auditor): the op 7 disclosure rows
     bytes32 internal gus;
     bytes32[8] internal ys;
-    UARegistry internal regL; // the register rows: PQZ verify cap 12 M, the PQZL / PQZH verifier
-    UARegistry internal regH;
+    UARegistry internal regL; // the register rows: PQZ verify cap 12 M, the PQZL verifier
     PqzKeyVerifier internal verL;
-    PqzKeyVerifier internal verH;
     string internal gj; // test/vectors/pqz-gas/<set>.json (script/pqz/gas-inputs.py)
 
     /// One row per relation and form at the build's set and proof system, each its own transaction after `setUp` under
@@ -742,7 +735,7 @@ contract PqzStatePinGasTest is PqzSlots {
     /// outer fee 7) for every `mtx*` write, a direct call for `UARegistry.register`, the verifier's `verifyPop` and the
     /// disclosure view (an `eth_call`, priced as a transaction). The proof is pseudo-random bytes of the set's length
     /// (`test/vectors/pqz-gas/<set>.json`: PQZL the vector proof, PQZH its bound); the `PQZ` precompile burns its
-    /// provisional row + 3 · ⌈input / 32⌉ (`RowBurner`, `chain/engine-pqz-provisional-<n>.json`), ML-DSA-65 100,006
+    /// provisional row + 3 · ⌈input / 32⌉ (`RowBurner`, `chain/engine-pqz-provisional-<n>.json`), ML-DSA-65 151,718
     /// ([estimate], `GasBurner`). Columns: calldata bytes (zero bytes), standard calldata gas (4 / 16), the EIP-7976 floor
     /// (15,000 + 64 per byte), the precompile, execution (`GasMeter`: the call less the precompile and the state gas, the
     /// callee warm as a transaction's `to`; ML-DSA included), the transaction's regular gas (forge: max(15,000 + calldata + execution +
@@ -1187,13 +1180,15 @@ contract PqzStatePinGasTest is PqzSlots {
         _row(sys, key, string.concat("disclosure ", kn, ", ", entry, " (verifyTransferAmount)"), address(tok), d, false);
     }
 
+    /// PQZH has no register row: the registry's `0x0142` verifier is the build's PQZL one only (CTR-UA-0043, core-l0 CPZ-5).
     function _registerRows(string memory sys, bool h) internal {
+        if (h) return;
         bytes memory proof = _pf(sys, "REGISTER");
-        UARegistry r = h ? regH : regL;
+        UARegistry r = regL;
         IUARegistry.UAAttrs memory a = UACall.attrs(_pk(60), keccak256(proof), "");
         bytes memory d = abi.encodeCall(r.register, (UAKinds.MLDSA65, _mlPk(60), a, new bytes(ML65_SIG), proof));
         _row(sys, "REGISTER", "register (UARegistry.register: mldsa65 UA with a PQZ key)", address(r), d, false);
-        PqzKeyVerifier v = h ? verH : verL;
+        PqzKeyVerifier v = verL;
         d = abi.encodeCall(v.verifyPop, (_pk(60), bytes32(uint256(1)), proof));
         _row(
             sys,
@@ -1214,7 +1209,7 @@ contract PqzStatePinGasTest is PqzSlots {
         uint256 pqzGas = row + 3 * ((vm.parseJsonUint(gj, string.concat(k, ".input")) + 31) / 32);
         vm.clearMockedCalls();
         vm.etch(PQZ, address(new RowBurner(row)).code);
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         if (relay) data = _envelopeVia(viaUA, data, 7);
         uint256 snap = vm.snapshotState();
         vm.prank(RELAYER);

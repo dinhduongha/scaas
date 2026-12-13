@@ -7,7 +7,7 @@ import {IUAPopVerifier} from "../../../src/ua/IUAVerifier.sol";
 import {Secp256k1Verifier} from "../../../src/ua/verifiers/Secp256k1Verifier.sol";
 import {Ed25519Verifier} from "../../../src/ua/verifiers/Ed25519Verifier.sol";
 
-/// ua-rs-sign T20c (owner 2026-11-08, the CLI-SGN-29 Change): an imported native key's UA, the derived kind of its own scheme
+/// ua-rs-sign T20c (owner 2026-11-08, the CLI-SGN-0029 Change): an imported native key's UA, the derived kind of its own scheme
 /// (secp256k1 0x0108, ed25519 0x0102), as the registry's verifiers check it, read from vectors/ua/sign.json `imported`
 /// (clientkeys scripts/ua-wallet-vectors.mjs; ua-rs and clientkeys reproduce the same rows). A test only: no contract changes.
 /// The separation rows: the key's native signature over an operation's own digest is no UA signature, the UA signature is (the

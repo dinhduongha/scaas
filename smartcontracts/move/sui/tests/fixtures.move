@@ -82,9 +82,12 @@ public fun fund<T>(sc: &mut Scenario, owner: address, amount: u64) {
     sc.next_tx(s);
 }
 
+/// Since Sui 1.85 the test Clock is global and only moves forward (each `next_tx` adds 1 ms), so a
+/// `seconds` already passed keeps the current time; it must still be in the same second.
 public fun clock_at(sc: &mut Scenario, seconds: u64): Clock {
     let mut c = clock::create_for_testing(sc.ctx());
-    c.set_for_testing(seconds * 1000);
+    let ms = seconds * 1000;
+    if (ms >= c.timestamp_ms()) c.set_for_testing(ms) else assert!(c.timestamp_ms() / 1000 == seconds);
     c
 }
 

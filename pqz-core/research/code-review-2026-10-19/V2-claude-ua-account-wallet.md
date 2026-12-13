@@ -6,8 +6,8 @@ Scope: `ua/**` (24 files, ~3.5 k lines), `account/SmartKeyAccount{,Factory}.sol`
 read the code those call, as far as part 2 needs it: `common/{WebAuthnClientData,SigCheck,SaltedEIP712,SSTORE2,CurveSigs}.sol`,
 the head of `common/Ed25519.sol`, `metatx/MetaTxBase.sol` (guard, ticket, `_msgSender`), the registry consumers in
 `metatx/ERC20MetaTx.sol:425-455` and `pqz/PqzLib.sol:779-791`, and the vendored OZ `ECDSA` / `P256` / `MerkleProof`.
-Spec: `docs/contracts/accounts.md` §1.3–1.16, §2, §3; `docs/contracts/mandates.md` CTR-ACC-06/07; `docs/decisions.md`
-CTR-UA-06.
+Spec: `docs/contracts/accounts.md` §1.3–1.16, §2, §3; `docs/contracts/mandates.md` CTR-ACC-0006/0007; `docs/decisions.md`
+CTR-UA-0006.
 
 **Summary:** I found no P0 or P1. The registry's generation rules, keyHash groups, PoP binding, msig bound and per-kind
 verifiers match the spec, and every verifier I checked fails closed. I found one P2 (a privacy weakness in how decoys
@@ -15,11 +15,11 @@ are chosen) and five P3s.
 
 ---
 
-### V2-1 — P2 — Anyone can flood the per-kind decoy list (CTR-UA-29) for free on the SCaaS testnet and shrink the anonymity of PQZ / Zether multi-recipient transfers
+### V2-1 — P2 — Anyone can flood the per-kind decoy list (CTR-UA-0029) for free on the SCaaS testnet and shrink the anonymity of PQZ / Zether multi-recipient transfers
 
 **Locations:**
 - `ua/UARegistry.sol:229-234` (`_list`), `:348` (every `register` appends), `:242-262` (`uaCount` / `uaAt` / `uaPage`).
-- `docs/contracts/accounts.md:1086` (CTR-UA-29: "wallets pick decoys … from the UAs registered under the token's kind
+- `docs/contracts/accounts.md:1086` (CTR-UA-0029: "wallets pick decoys … from the UAs registered under the token's kind
   … how a wallet reads the list (all, ranges, random) is its own decision").
 - `smartcontracts/evm/foundry.toml:36` (SCaaS testnet: "base fee stuck at 0, so gas is free").
 
@@ -60,7 +60,7 @@ are chosen) and five P3s.
 - `ua/verifiers/Secp256k1Verifier.sol:14-22`: `ecrecover(message, v, r, s)` over the bare 32-byte `ua_msg`, with no
   EIP-191 or EIP-712 wrapper.
 - `docs/contracts/accounts.md:342`: "the same id for a MetaMask key on every chain".
-- `docs/contracts/accounts.md:157-161`: CTR-UA-06 as amended 2026-10-17.
+- `docs/contracts/accounts.md:157-161`: CTR-UA-0006 as amended 2026-10-17.
 - `docs/contracts/accounts.md:270-274` (layer 4: "EOAs … sign only their wallet-native formats … never a raw hash")
   and the S23 row ("none on our paths").
 
@@ -112,7 +112,7 @@ signer. All SCaaS digests bind `from` / `verifyingContract`, so none of ours rep
 **Confirmed or hypothesis:** the mechanism is confirmed. Its reach depends on W interacting with such protocols.
 
 **Suggested fix:**
-- Add the CTR-ACC-05 "Documented limitation" paragraph to `mandates.md` (CTR-ACC-06).
+- Add the CTR-ACC-0005 "Documented limitation" paragraph to `mandates.md` (CTR-ACC-0006).
 - Or wrap the hash ERC-7739-style, as the spec already rejected for `SmartKeyAccount` because it changes every KAT.
 
 ---
@@ -134,7 +134,7 @@ by `maxPerPayment`, the approved payees and single-use `entryRef`s.
 window is fixed or rolling.
 
 **Suggested fix:**
-- Document the fixed-window semantics in CTR-ACC-06, so owners set `maxPerPeriod` as half of the burst they accept.
+- Document the fixed-window semantics in CTR-ACC-0006, so owners set `maxPerPeriod` as half of the burst they accept.
 - Or align the window: `periodStart += periodSeconds * ((now − periodStart) / periodSeconds)`, instead of `= now`.
   That is a bytecode change only.
 
@@ -201,7 +201,7 @@ hypothesis.
 
 ### `ua/UARegistry.sol`
 
-- **Admin-free and monotonic (CTR-UA-15).**
+- **Admin-free and monotonic (CTR-UA-0015).**
   - There is no owner, setter or `payable`.
   - Records are written once at `:348`. A second registration reverts `UAAlreadyRegistered`, checked in this
     generation and the predecessor (`:342`).
@@ -244,7 +244,7 @@ hypothesis.
   - `member_digest = keccak(ua ‖ ua_msg(MSIG, …))`.
   - Native members must carry empty `keyData` and are checked under `UAAuth(memberId, PURPOSE_MEMBER, md)`.
   - A same-curve BLS member inside an msig `authRef` is a known residual (S12) and is not re-raised here.
-- **Native path** (`:609-629`, CTR-UA-24).
+- **Native path** (`:609-629`, CTR-UA-0024).
   - Signatures are always over `uaAuthDigest`. Empty code ⇒ ECDSA. The 7702 designator ⇒ ECDSA, else ERC-1271.
   - OZ `tryRecover` refuses high-s and `address(0)`.
   - ERC-1271 needs exactly 32 bytes equal to the left-aligned selector (`:622-628`).
@@ -366,9 +366,9 @@ hypothesis.
     pre-checks low-s and the key on the native path.
   - Recovery is add-only after 2 days. `setGuardian` and `cancelRecovery` clear it, and `completeRecovery` must name
     exactly the pending key.
-  - The unwrapped ERC-1271 is documented (CTR-ACC-05) and not re-raised here.
+  - The unwrapped ERC-1271 is documented (CTR-ACC-0005) and not re-raised here.
 - **`SmartKeyAccountFactory`.**
-  - The salt includes the guardian (CTR-ACC-01), and clone plus initialize happen in one transaction.
+  - The salt includes the guardian (CTR-ACC-0001), and clone plus initialize happen in one transaction.
   - Redeploys are idempotent.
   - An attacker's own clone of the implementation, deployed by another deployer, gets the 400 k cap but can never be
     initialized, so it always answers invalid.
@@ -376,7 +376,7 @@ hypothesis.
 ### `wallet/MandateWallet.sol`
 
 - **Payments.**
-  - Epoch binding: every `setMandate` and every revoke increments the epoch (CTR-ACC-07).
+  - Epoch binding: every `setMandate` and every revoke increments the epoch (CTR-ACC-0007).
   - The pay lane is derived from `entryRef` with nonce 0, and `refUsed` makes each `entryRef` pay once.
   - State is updated before the external `payWithFee`, all under `nonReentrant`.
   - A delegate revoke is bound to `(token, epoch)`.

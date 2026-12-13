@@ -1,0 +1,25 @@
+PQZ anonymity spike R1: negative tests, mutants, cross-checks (CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path
+pqz-core/research/pool-spike/Cargo.toml --release --offline -j2 -- --test-threads=2 --nocapture); full log local (runs/r1-tests.log)
+
+step | commit | rc | counts
+tests/hash.rs | R1 | 0 | 4 passed
+tests/lig.rs (the copy against the crate: copy proof -> crate verify, crate proof -> copy verify, bound, soundness, bit flip) | R1 | 0 | 1 passed
+tests/neg.rs (positive control first in each) | R1 | 0 | 8 passed
+tests/mutants.rs | R1 | 0 | 1 passed, 9 mutant records
+
+mutant (src/rel.rs Mutant) | negative test it turns red (the cheat verifies under it, is refused without it)
+DropRoot (no root equality) | wrong path bit
+DropRoot | wrong sibling
+DropNf (no nullifier equality) | unbound nullifier (a fresh nf for the same note, to dodge the nullifier set)
+DropLo (no low-limb conservation) | amount off by one
+DropCtx (context word neither in the statement bytes nor constrained) | context word changed after proving
+DropAsp (no aspRoot equality) | label outside the association tree
+DropVRow (no v rows: the Delta d terms) | R_NOTE_IN wrong sink opening
+DropVRow | R_NOTE_OUT wrong opening
+DropVRow | merged hidden withdraw wrong opening
+9/9 killed
+
+manual mutant of the Ligero copy (src/lig.rs: u_lin's sum over H_k made nonzero, `v[0] = -v[k] + 1`) | 1 | tests/lig.rs FAIL at
+"the crate rejects the copy's proof"; restored, tests/lig.rs and tests/neg.rs pass
+reused nullifier: tests/neg.rs reused_nullifier_refused (the contract model's nullifier set: first withdraw accepted, the same
+proof again refused); a contract-level check, no circuit mutant applies

@@ -65,7 +65,7 @@ fn sha256(parts: &[&[u8]]) -> [u8; 32] {
 }
 
 async fn rpc(method: &str, params: Value) -> Value {
-    let v: Value = reqwest::Client::new()
+    let v: Value = scaas_rpc::tls::client()
         .post(RPC)
         .json(&json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
         .send()

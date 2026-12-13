@@ -10,10 +10,10 @@ independent proof systems, the code that reads and checks statements, and the on
 calls to verify a proof. Each operation (transfer, burn, register, …) has its own fixed relation; PQZ is not a
 general-purpose zero-knowledge system.
 
-> **Status:** built, **unaudited**. Current ids: PQZL `…/v5` and PQZH `…/v3`, one pair per
-> parameter set (R0 review fix, 2026-10-25). Four parameter sets: `n2048-kmax1024`, `n2304-kmax4096` (the default),
+> **Status:** built, **unaudited**. Current ids, three per parameter set (PQZL since the header regeneration of 2026-12-02, PQZH since the three-key
+> round of 2026-11-13): PQZL `…/v7`, `PQZL_SPLIT_ID` `…/split-v2` (opening tokens, off chain only) and PQZH `…/v4`. Four parameter sets: `n2048-kmax1024`, `n2304-kmax4096` (the default),
 > `n2560-kmax16384` and `n2816-kmax65536` (no PQZH) ([params/sets/README.md](params/sets/README.md)). The SCaaS testnet
-> runs `n2304-kmax4096` (image `scaas/nethermind-pqz:2.2.0-pqz5`, since 2026-10-26). Sizes and gas at every set are
+> runs `n2304-kmax4096` (image and ids: [nethermind/README.md](nethermind/README.md)). Sizes and gas at every set are
 > measured ([params/sets/README.md](params/sets/README.md#pqzl-per-set-proof-sizes-and-size-limits-bytes)); the
 > testnet's precompile prices are provisional, and new prove / verify times wait for the calibration of plan 5h Task 9
 > (§5). The times in §5's history are PQZL `proofSystemId` **v2** (frozen run of 2026-10-17), retired on 2026-10-19
@@ -51,7 +51,7 @@ general-purpose zero-knowledge system.
 | `proofSystemId` | the 32-byte id in every statement that says which proof system (PQZL or PQZH) made the proof, and at which parameter set |
 | SV | the specialised verifier `verify_fast` (Rust `pqzl`; C `pqz_verify_fast`), the fast PQZL verifier used on chain; the generic verifier is its reference |
 | `pqz-stmt`, `pqz-ffi` | the shared statement codec, and the library the node loads (the `PQZ` precompile) |
-| SCaaS testnet / 22776 | the SCaaS testnet (chain id 7622, may be reset) / the future mainnet |
+| SCaaS testnet / SCaaS mainnet | the SCaaS testnet (chain id 22779, may be reset) / the future mainnet (chain id 22777) |
 | `scripts/capped` | the repository's machine lock: heavy jobs run under it, two at a time by default (`CAPPED_SLOTS`) |
 
 ## 1. At a glance
@@ -85,7 +85,7 @@ The gas row uses the testnet's provisional precompile price (§3). The verify li
 times in [§5](#5-measurements) met it, and Task 9 re-measures them. One precompile verifies both systems:
 the `proofSystemId` inside the statement selects the system and the parameter set.
 
-**Live on the SCaaS testnet** (chain 7622): image `2.2.0-pqz5` at `n2304-kmax4096` since 2026-10-26, probe 420 ok and
+**Live on the SCaaS testnet**: image `2.2.0-pqz5` at `n2304-kmax4096` since 2026-10-26, probe 420 ok and
 e2e 84 ok ([nethermind/runs/2026-10-26-pqz5-live.txt](nethermind/runs/2026-10-26-pqz5-live.txt)). The PQZ contracts
 (a fresh factory, real proofs from `pqz_prove`) passed their testnet e2e on 2026-10-26: 217 ok / 0 FAIL (plan 5h Task
 8d part 2b, [smartcontracts/evm/runs/2026-10-26-t8d2b-e2e-7622.txt](../smartcontracts/evm/runs/2026-10-26-t8d2b-e2e-7622.txt)). See [§3](#3-two-proof-systems-one-precompile) for the precompile and its gas prices.
@@ -108,7 +108,7 @@ problems. A quantum computer can then neither read balances later nor forge proo
   checked against an independent Python implementation (`smartcontracts/vectors/pqz/pqz_kat.py`).
 - **Accounts** ([protocol](../docs/contracts/pq-zero-knowledge.md#protocol)): one registered public key per account and
   token. The ciphertexts themselves are kept in contract state (SSTORE2 op blobs and the account's `acc`, packed
-  `⌈log2 q⌉` bits per coefficient), never only their hashes (owner rulings, decisions.md CTR-PQZ-07, Changes 2026-10-19
+  `⌈log2 q⌉` bits per coefficient), never only their hashes (owner rulings, decisions.md CTR-PQZ-0007, Changes 2026-10-19
   and 2026-10-25).
 - **What each proof shows** ([protocol](../docs/contracts/pq-zero-knowledge.md#protocol)): that the prover knows the
   secrets behind the statement and that every hidden value is in range:
@@ -126,7 +126,7 @@ problems. A quantum computer can then neither read balances later nor forge proo
 | | **PQZL** (lattice) | **PQZH** (hash-based) |
 |---|---|---|
 | Proof | LNP22 (ABDLOP + tbox) through a fork of [LaZer](https://github.com/lazer-crypto/lazer) `3330e48` (MIT, IBM), six layers rewritten | Ligero over F_q (radix-431 domains, Keccak-256 Merkle + transcript, zero knowledge) |
-| Parameters | per set: MSIS / MLWE β ≥ 450 for every spec (`params/sets/<set>/e-s1.txt`); one recorded exception, `n2048-kmax1024`'s encryption with op 7's hints (dual_hybrid ≈ 444 [estimate]), so that set is not recommended (owner 2026-10-25, decisions.md CTR-PQZ-03) | per set, a proven (unique-decoding) Ligero preset: `n2048-kmax1024` n = 32,756, k = 817, t = 121 (127.23 bits); `n2304-kmax4096` n = 45,752, k = 952, t = 120 (127.40 bits); `n2560-kmax16384` n = 32,756, k = 817, t = 122 (127.55 bits); none at `n2816-kmax65536` ([params/sets/README.md](params/sets/README.md#pqzh-per-set-preset-proof-sizes-and-size-limits-bytes-plan-5h-task-8c-part-2)) |
+| Parameters | per set: MSIS / MLWE β ≥ 450 for every spec (`params/sets/<set>/e-s1.txt`); one recorded exception, `n2048-kmax1024`'s encryption with op 7's hints (dual_hybrid ≈ 444 [estimate]), so that set is not recommended (owner 2026-10-25, decisions.md CTR-PQZ-0003) | per set, a proven (unique-decoding) Ligero preset: `n2048-kmax1024` n = 32,756, k = 817, t = 121 (127.23 bits); `n2304-kmax4096` n = 45,752, k = 952, t = 120 (127.40 bits); `n2560-kmax16384` n = 32,756, k = 817, t = 122 (127.55 bits); none at `n2816-kmax65536` ([params/sets/README.md](params/sets/README.md#pqzh-per-set-preset-proof-sizes-and-size-limits-bytes-plan-5h-task-8c-part-2)) |
 | Code | Rust crate `pqzl` — `pqzl/rust/`, the production core of the precompile (owner 2026-10-18; port merged 2026-10-19, `pqz-ffi`'s default backend). C — `pqzl/src/`, `pqzl/lazer/`: the original core, kept as the reference the Rust crate is checked against (`pqz-ffi` feature `pqzl-c`); native and freestanding wasm32. Parameter headers of both: `params/sets/<set>/` | Rust crate `pqzh-ligero` — `pqzh/ligero/`; native and wasm32 |
 | On-chain verifier | the specialised verifier (SV): `Ctx::verify_fast` in the Rust crate `pqzl` (`pqzl/rust/src/sv.rs`, feature `sv`); the C `pqz_verify_fast` (`pqzl/src/pqz_sv.c`) with feature `pqzl-c`. The generic verifier is the reference | `pqzh_ligero::verify` |
 | Backup | — | the Plonky3 STARK crate `pqzh/stark-backup/`, kept as a record, never linked |
@@ -151,7 +151,10 @@ the challenges that check them, so v2 proofs are forgeable; the reason for `proo
 prover-side zero-knowledge fixes, D-2 and D-3). Two later bumps came from this project's own reviews: PQZL v4 / PQZH v2
 (plan 5h Task 8: the transcript fixes B-1 and A-2, the `R_REG` message, the new parameters, one id pair per set) and
 PQZL v5 / PQZH v3 (the R0 review fix of 2026-10-25: R0-1 the auditor copies' randomness groups, R0-C2 `Bprime`, R0-C3
-the η-filtered final challenge; [params/sets/README.md](params/sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)).
+the η-filtered final challenge), then PQZL v6 / PQZH v4 with the new `PQZL_SPLIT_ID` (the three-key round of
+2026-11-13: T-35 role tags in Ligero's Merkle tree and transcript, T-36 the disclosure `kind` byte tied to the form, the
+split relation `R_TXS` / `R_TXS0` of opening tokens;
+[params/sets/README.md](params/sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)).
 
 **Shared by both systems:**
 
@@ -167,13 +170,29 @@ the η-filtered final challenge; [params/sets/README.md](params/sets/README.md#p
     set the library was built for are accepted; retired ids and other sets' ids are refused. Ops 1–5 and op 7 verify a
     proof; op 6 returns the self-test hash. A shape that is not built returns `…00` (invalid). `pqz_max_input()`
     returns the set's `MAX_INPUT` (524,288 B at every set), and the node takes its input limit from it.
+  - **The PQZ pool's ops** (UNAUDITED; at the three sets with a pool, none at `n2816-kmax65536`; specs
+    `docs/superpowers/specs/2026-11-30-pqz-anonymity-core.md` and `…-verify.md`):
+
+    | op | What | Code | Tests |
+    |---|---|---|---|
+    | 8–12, 14 | the pool proofs (`R_NOTE_IN`, withdraw, merged hidden withdraw, `R_NOTE_OUT`, ragequit, the link), PQZH under the set's two pool ids | `ffi/src/pool.rs`, `pqzh/ligero/src/pool/` | `ffi/tests/pool.rs`, `pool_precompile.rs`, `pool_vectors.rs` |
+    | 13 | `OP_POOL_MERKLE_HASH`: 32 compressions of one tree update, modes `APPEND` and `PATH`, both matrices; no statement, no proof; a result of 64, 128 or 2,048 bytes, or the 32-byte zero word for a refusal | `ffi/src/merkle.rs`, `pqzh/ligero/src/pool/hash.rs` (`compress_opt`, `empty_subtrees`) | `ffi/tests/pool_merkle.rs`, `pqzh/ligero/tests/pool_hash.rs`; rows `<set>/merkle-op.json` |
+    | 15 | the pool self-test: the digest over the pool ids, `pool_kat`, `merkle_kat` and four verify results | `ffi/src/selftest.rs` | `ffi/tests/pool_precompile.rs`, `pool_once.rs`, `pool_fault.rs` |
+
+    Op 13's results are longer than a word, so the node calls the counted entry `pqz_precompile_bytes(input, len, out,
+    cap, written)`; a capacity below the result is status 5 with nothing written.
+  - **The Falcon export** `pqz_fndsa_verify(logn, input, len)` (UNAUDITED; `ffi/src/fndsa.rs`, tests `ffi/tests/fndsa.rs`
+    and `fndsa_vectors.rs`; rows `smartcontracts/vectors/fndsa/verify.json` from `src/bin/fndsa-vectors.rs`): the verdict
+    of the plugin's `FNDSA512` / `FNDSA1024` precompiles, over the vendored falcon-rs (round-3 Falcon, not FIPS 206).
   - The answer is a 32-byte word, `…01` (valid) or `…00` (invalid). The status code says what happened: 0 ok, 1 input
     over `MAX_INPUT` (the call reverts), 2 bad arguments, 3 the input caused a panic (treated as invalid), 4 a fault in
     the node (no answer; the node stops instead of guessing).
   - One parameter set per build: feature `set-<set>`, default `set-n2304-kmax4096` (`ffi/Cargo.toml`). PQZH is
     compiled in only at the sets that have it.
   - Inside: the PQZL backend is the Rust crate `pqzl` by default (feature `pqzl-rust`); with feature `pqzl-c` it is
-    libpqz, built by `build.rs` with `pqzl/build.sh`'s flags. One process-wide lock and one worker thread with a
+    libpqz, built by `build.rs` with `pqzl/build.sh`'s flags (the oracle: its self-test does not build every relation's
+    specialised-verifier tables first, the Rust backend's does; `OP_SELFTEST` in pq-zero-knowledge.md, cx A-4). One
+    process-wide lock and one worker thread with a
     16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 512 MiB
     for verifying, a per-set area for proving and the generic verifier (`set.toml` `[pqzl_c] prove_arena_mib`:
     2,304 / 2,304 / 1,792 / 2,048 MiB at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`),
@@ -186,29 +205,46 @@ the η-filtered final challenge; [params/sets/README.md](params/sets/README.md#p
   - `src/bin/pqz-vectors.rs` generates the test vectors: `smartcontracts/vectors/pqz/` for `n2048-kmax1024`,
     `smartcontracts/vectors/pqz/<set>/` for the other sets.
 
-**Live on the SCaaS testnet** (chain 7622, reset on path B on 2026-10-31 and again on 2026-11-04, reset 1; genesis hash `0xf1f491ab…3164`): the
-Nethermind plugin `Nethermind.Pqz` ([nethermind/README.md](nethermind/README.md), image
-`scaas/nethermind-pqz:2.2.0-pqz7` since reset 1, `2.2.0-pqz6` before, built locally, never pushed) loads `libpqz_ffi.so` (the Rust PQZL backend, set
-`n2304-kmax4096`, reviewed library `dd0e7668…`) and adds three precompiles at 32-bit addresses (live since image
+**Live on the SCaaS testnet** (reset 5 of 2026-11-16, genesis hash `0x9ae9048b…5b13`; earlier resets in
+[nethermind/chain/RUNBOOK.md](nethermind/chain/RUNBOOK.md)): the Nethermind plugin `Nethermind.Pqz`
+([nethermind/README.md](nethermind/README.md), image `scaas/nethermind-pqz:2.2.0-pqz11` since reset 5, `2.2.0-pqz9` at
+reset 4, `2.2.0-pqz7` from reset 1; built locally, never pushed) loads `libpqz_ffi.so` (the Rust PQZL backend, set
+`n2304-kmax4096`, reviewed library `f397d9c1…`, the three-key ids) and adds three precompiles at 32-bit addresses (live since image
 `2.2.0-pqz4`, 2026-10-25; the earlier images served `0x5caa5000…0f01` / `…0012` / `…0013`):
 
 | Precompile | Address | Gas (calibrated, plan 5h Task 9 / fs3 Task 13, 2026-10-31) |
 |---|---|---|
 | `PQZ` (ops 1–7, both systems) | `0x000000000000000000000000000000005caa0f01` | per (op, `proofSystemId`, statement length) row: 1,721,000–4,634,000 + 3 per input word; the multi-recipient transfer (op 7) per (`proofSystemId`, M, auditorOn): 3,158,000–6,242,000; `OP_SELFTEST` 1,721,000; an input without a row pays the smallest row and gets `…00` without calling `pqz-ffi` |
-| `MLDSA44` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0012` | 59,000 + 6 per message word (calibrated 2026-11-15; was 49,000) |
-| `MLDSA65` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0013` | 100,000 + 6 per message word (calibrated 2026-11-15, TODO 3zg; was 68,000) |
-| `MLDSA87` (EIP-8355 layout; CTR-UA-39, plugin built, not on the SCaaS testnet yet) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 135,000 (calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
+| `MLDSA44` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0012` | 111,712 + 6 per message word (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 59,000 calibrated 2026-11-15; was 49,000) |
+| `MLDSA65` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0013` | 151,712 + 6 per message word (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 100,000 calibrated 2026-11-15, TODO 3zg; was 68,000) |
+| `MLDSA87` (EIP-8355 layout; CTR-UA-0039) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 203,712 (raised 2026-12-13 by CTR-PQZ-0011 calibration-raise; 135,000 calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
 
-The `PQZ` rows are provisional: the retired calibration's row of the same rank × 1.3, because the new sets' larger n
-and q verify more slowly (`nethermind/chain/engine-pqz-provisional-n2304.json`, log
-`nethermind/runs/2026-10-26-r01b-provisional-n2304-kmax4096.txt`; one file per set). Final prices come from the
-calibration of plan 5h Task 9. The ML-DSA prices are the calibrated ones of [nethermind/README.md](nethermind/README.md).
+**On this branch, not live** (UNAUDITED; `nethermind/chain/engine-pqz.json`, which a chain takes at the owner's next
+reset): the genesis schedule carries the raised ML-DSA prices of the table above, and schedule 1 adds the pool's
+priced rows (ops 8–12 and 14), `poolSelftestGas`, op 13's four prices and two Falcon precompiles, calibrated in the
+owner's run of 2026-12-13 (`nethermind/runs/2026-12-13-t13-pool-schedule.md`):
+
+| Precompile | Address | Gas |
+|---|---|---|
+| `PQZ` ops 8–12, 14 (pool proofs) | `0x000000000000000000000000000000005caa0f01` | per (op, pool id, statement length) row: 2,439,000–11,004,000 + 3 per input word; op 15 `poolSelftestGas` 2,439,000 |
+| `PQZ` op 13 (Merkle hash) | the same | fixed per mode and matrix, no length term: `APPEND` 78,000 (Cauchy MDS) / 90,000 (Poseidon2), `PATH` 71,000 / 87,000 |
+| `FNDSA512` (`pk ‖ sig ‖ msg`, 897 + 666 B) | `0x000000000000000000000000000000005caa0015` | `fndsa512Gas` 18,000 + 64 per message word; inactive under a schedule without the key |
+| `FNDSA1024` (1,793 + 1,280 B) | `0x000000000000000000000000000000005caa0016` | `fndsa1024Gas` 21,904 + 64 per message word; inactive under a schedule without the key |
+
+No deployed verifier calls the Falcon precompiles yet: the contract and deploy side is SPECIFIED
+(`docs/superpowers/specs/2026-12-08-fndsa-precompile.md`), and both Falcon kinds verify in Solidity.
+
+The table's `PQZ` figures are the calibration of 2026-10-31 under the retired ids PQZL v5 / PQZH v3; since reset 5 the
+chain runs the calibration of 2026-11-15 under the three-key ids
+([nethermind/README.md](nethermind/README.md#prices-calibrated-2026-11-15)). History: the rows of 2026-10-26 were
+provisional, the retired calibration's row of the same rank × 1.3 (`nethermind/chain/engine-pqz-provisional-n2304.json`,
+log `nethermind/runs/2026-10-26-r01b-provisional-n2304-kmax4096.txt`; one file per set). The ML-DSA prices are the calibrated ones of [nethermind/README.md](nethermind/README.md).
 The prices live in the chainspec section `engine.Pqz` (a new price, or a new op as op 7 was, takes effect as a new
 schedule at a future timestamp). At start-up the plugin refuses a schedule whose ids differ from the library's set,
 and a library other than the reviewed one. Status 4 (a node fault) makes the node log `PQZ-NODE-FAULT` and exit with
 code 120; it never turns into a verdict. Live run: probe 420 ok / 0 FAIL, e2e 84 ok / 0 FAIL
 (`nethermind/runs/2026-10-26-pqz5-live.txt`); roll-out and rollback: [nethermind/chain/RUNBOOK.md](nethermind/chain/RUNBOOK.md).
-Chain 22776 (the future mainnet) gets the precompiles only after the production gates: the external audit and the
+The SCaaS mainnet (chain id 22777) gets the precompiles only after the production gates: the external audit and the
 licence clearance ([RUNBOOK.md](nethermind/chain/RUNBOOK.md), chain roles).
 
 ## 4. Statement forms, ids, limits
@@ -231,7 +267,7 @@ Statement sizes depend on the parameter set. The table gives the default `n2304-
 | 6 | SELFTEST | — | 0 | input exactly `06 00000000`; returns the set's self-test hash (`n2304-kmax4096`: `d6c01fbc…d6c4f68d`, `smartcontracts/vectors/pqz/<set>/selftest.json`) |
 | 7 | TRANSFER-MULTI (M legs, auditor on / off) | `R_TXM` | 74,752–260,992 | sender debit, M leg credits (decoys receive Enc(0)), per-leg auditor copies, fee, balance digits |
 
-**The multi-recipient transfer (`R_TXM`, op 7)** (spec CTR-PQZ-23, [plan](../docs/superpowers/plans/2026-10-14-p6-anon.md)):
+**The multi-recipient transfer (`R_TXM`, op 7)** (spec CTR-PQZ-0023, [plan](../docs/superpowers/plans/2026-10-14-p6-anon.md)):
 
 - **What it is:** one transfer with **one proof** and M legs. The sender is visible and debited once. The real
   recipients are hidden among the M legs; a decoy leg receives an encryption of 0, so an observer cannot tell it from a
@@ -265,13 +301,17 @@ Statement sizes depend on the parameter set. The table gives the default `n2304-
     at `n2816-kmax65536`; §3).
 
 The proof system ids (a change to either proof system needs a new id): since plan 5h Task 8d one PQZL and one PQZH id
-per parameter set, from the set's `set.toml` labels. The table gives the default set and the retired ids (all sets:
+per parameter set, and since the three-key round a third, `PQZL_SPLIT_ID`, from the set's `set.toml` labels. The table gives the default set and the retired ids (all sets:
 [params/sets/README.md](params/sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)):
 
 | `proofSystemId` | keccak256 of | Value | Status |
 |---|---|---|---|
-| PQZL, `n2304-kmax4096` (default) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5` | `0xef1ffbcbd05394f8276e50a6c254022edf53bbd08a56e22aadddac2b9b90336e` | current (R0 review fix, 2026-10-25) |
-| PQZH, `n2304-kmax4096` | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3` | `0x046859a8592a38d374195f4cddc102ff54656c6e14c6dcfa2eeafd2724944ead` | current (R0 review fix, 2026-10-25) |
+| PQZL, `n2304-kmax4096` (default) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v7` | `0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2` | current (the 16 headers regenerated, comment lines only; owner 2026-12-02) |
+| `PQZL_SPLIT_ID`, `n2304-kmax4096` | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v2` | `0x63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194` | current: opening tokens, `R_TXS` / `R_TXS0`, burn / refresh, `R_DS`; off chain only (`pqz-offchain`) |
+| PQZH, `n2304-kmax4096` | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4` | `0x13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6` | current (three-key round, 2026-11-13) |
+| PQZL v6 (retired 2026-12-02) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v6` | `0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc` | was current from the three-key round (2026-11-13); `split-v1` `0xbcebf7a099a5a1398e0be05c15ca9dd5ea9bcec4819f950b6946735eb9d87a43` with it |
+| PQZL v5 (retired by the three-key round) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5` | `0xef1ffbcbd05394f8276e50a6c254022edf53bbd08a56e22aadddac2b9b90336e` | was current from the R0 review fix (2026-10-25) |
+| PQZH v3 (retired by the three-key round) | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3` | `0x046859a8592a38d374195f4cddc102ff54656c6e14c6dcfa2eeafd2724944ead` | was current from the R0 review fix (2026-10-25) |
 | PQZL v4 (retired by the R0 fix) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v4` | `0x15d16d775baed2374e6e41fd153eb6d0cfc75b3b59a7057943be2338e0cb608a` | was current from plan 5h Task 8d part 1 |
 | PQZH v2 (retired by the R0 fix) | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v2` | `0xe4bc6d17ac1395670158d149b01898476ea32ffa482ce3f4c3f495d6b9885730` | was current from plan 5h Task 8d part 1 |
 | PQZL v3 (retired by 8d) | `scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3` | `0x8079d65b5e5c15e330f7e65c875776dfc1b0f6c93ced90c045e83865d116baef` | was frozen at vectors `8af584b` (branch `pqzl-fs3`) |
@@ -279,7 +319,7 @@ per parameter set, from the set's `set.toml` labels. The table gives the default
 
 Retired: PQZL v2 (`…/v2`, `0x2e07e6ed…798c2f`, frozen at gate A), **forgeable** (lazer#28), removed from the accepted
 set and from `pqz-stmt` on 2026-10-19. Every retired id is refused (`gen_set.py` `RETIRED`, `pqz-stmt`
-`RETIRED_IDS`). The SCaaS testnet runs the current `n2304-kmax4096` ids since image `2.2.0-pqz5` (2026-10-26). At
+`RETIRED_IDS`). Which image and ids the SCaaS testnet runs: [nethermind/README.md](nethermind/README.md). At
 the production freeze every set switches to the labels `scaas/pqz/<set>/pqzl/v1` / `…/pqzh/v1` (owner 2026-10-25).
 
 Size and time limits:
@@ -288,7 +328,7 @@ Size and time limits:
 |---|---|
 | `MAX_INPUT` (a larger input makes the call revert) | the set's, `pqz_max_input()`: 524,288 B at all four sets (`n2048-kmax1024` since the R0 review fix of 2026-10-25; it was 393,216 B) |
 | `MAX_PROOF`, PQZL | 98,304 B at every set |
-| `MAX_PROOF`, PQZH | the set's `MAX_PROOF_PQZH`: 327,680 B at the three PQZH sets (owner 2026-10-23 for `n2560-kmax16384`, 2026-10-25 for the other two, decisions.md CTR-PQZ-10; it was 262,144 B); none at `n2816-kmax65536`, which has no PQZH. Largest proof bound: 279,756 / 296,248 / 305,120 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` |
+| `MAX_PROOF`, PQZH | the set's `MAX_PROOF_PQZH`: 327,680 B at the three PQZH sets (owner 2026-10-23 for `n2560-kmax16384`, 2026-10-25 for the other two, decisions.md CTR-PQZ-0010; it was 262,144 B); none at `n2816-kmax65536`, which has no PQZH. Largest proof bound: 279,756 / 296,248 / 305,120 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` |
 | Largest possible input | PQZH, proof at `MAX_PROOF_PQZH`: 477,061 / 495,493 / 493,445 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384`. `n2816-kmax65536` (PQZL only): 394,117 B (R_TXM M = 8 with the auditor: 5 + 295,808 + 98,304). Per relation: [params/sets/README.md](params/sets/README.md#pqzh-per-set-preset-proof-sizes-and-size-limits-bytes-plan-5h-task-8c-part-2) |
 | Proof length | `1 ≤ len(proof) ≤ MAX_PROOF(id)` |
 | Verify time | **≤ 60 ms at p99** on the chain host, and also in wasm32 (owner decision 2026-10-14); checked again at the current ids in plan 5h Task 9 |
@@ -298,7 +338,7 @@ Size and time limits:
 
 <a id="5-measurements-frozen-2026-10-17"></a>
 
-### Current state (PQZL v5 / PQZH v3, four parameter sets)
+### Current state (four parameter sets)
 
 What is measured at the current ids, and where the numbers are. This README does not copy the tables; the sources
 below are kept up to date.
@@ -307,7 +347,7 @@ below are kept up to date.
 |---|---|---|
 | Proof sizes per relation and set: PQZL, PQZH bounds and honest proofs | measured after the R0 review fix (gate benches, logs of 2026-10-26; the Ligero crate's exact bounds) | [params/sets/README.md](params/sets/README.md), "PQZL per set" and "PQZH per set"; each set's `SET.md` |
 | Gas of one transaction per relation and set (calldata, regular and EIP-8037 state gas) | measured (forge 1.8.5, Amsterdam; plan 5h Task 8d part 2b), with the provisional precompile rows | [params/sets/README.md](params/sets/README.md), "One transaction's gas per relation"; [pq-zero-knowledge.md](../docs/contracts/pq-zero-knowledge.md) §9.3; `smartcontracts/evm/runs/2026-10-26-t8d2b-gas-<set>.txt` |
-| `ROLL_MAX` per set | measured on both relay paths (`mtxExecute`, `uaExecute`): 96 / 80 / 64 / 32 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536` (controller proposal, owner may override) | `set.toml` `roll_max`; decisions.md CTR-PQZ-07, Change 2026-10-26 |
+| `ROLL_MAX` per set | measured on both relay paths (`mtxExecute`, `uaExecute`): 96 / 80 / 64 / 32 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536` (controller proposal, owner may override) | `set.toml` `roll_max`; decisions.md CTR-PQZ-0007, Change 2026-10-26 |
 | Memory: C prover arena, C verify arena, C wasm32 leg limit | measured | [params/sets/README.md](params/sets/README.md) (C prover arena peak); [ffi/README.md](ffi/README.md), "Arenas" |
 | Prove and verify times, both cores, native and wasm32 | **not measured at the current ids** | plan 5h Task 9, the calibration, which also replaces the provisional precompile prices (it needs the owner's go for timing runs) |
 
@@ -537,8 +577,8 @@ Built shapes, auditor on (auditor off is a little smaller and faster). Run: the 
   over the browser's 256 MiB limit, so the C backend proves M ≤ 4 in wasm32 and M = 8 is for native or desktop
   wallets. The Rust core needs 117.4 MiB of wasm32 linear memory at M = 8 (auditor on; 105.9 MiB off) and 115.5 MB of
   native heap (one relation per process; a process holding every relation's keys reaches 219.0 MiB), so on
-  `pqz-ffi`'s Rust backend (the default) wasm32 proves M = 8 too (owner 2026-10-18 "if it is
-  enough, raise it", decisions.md CTR-PQZ-09; [pqzl/rust/README.md](pqzl/rust/README.md#the-wasm32-op-7-limit-owner-2026-10-18-if-it-is-enough-raise-it)).
+  `pqz-ffi`'s Rust backend (the default) wasm32 proves M = 8 too (owner 2026-10-18: raised if
+  the measurement is enough, decisions.md CTR-PQZ-0009; [pqzl/rust/README.md](pqzl/rust/README.md#the-wasm32-op-7-limit-owner-2026-10-18-if-it-is-enough-raise-it)).
   C core native proving uses 343 MiB at M = 4 and 664 MiB at M = 8. PQZH proving needs ≤ 44 MB native and ≤ 49 MiB wasm32.
 - The node's verify arena (512 MiB, S3) holds every multi-recipient shape's keys and tables with a 2× margin (§5.3).
 - One transfer to 4 recipients (M = 4, auditor on) instead of 4 single transfers: about 3.5× fewer bytes and 3.5× less
@@ -576,7 +616,7 @@ The rejected backends' code and runs are kept in `pqzh/stark-backup/` as the rec
 
 ## 6. Build, test, run
 
-**Requirements:** clang / lld 18 (`wasm-ld-18`), node ≥ 26 for wasm32, Rust 1.97.1 (pinned for the repository by the root
+**Requirements:** clang / lld 18 (`wasm-ld-18`), node ≥ 26 for wasm32, Rust 1.100.1 (pinned for the repository by the root
 `rust-toolchain.toml`), Python 3 (stdlib only, run with `-I`).
 
 > **Run every heavy step under `scripts/capped`**, the repository's machine lock (at most two heavy jobs at a time by
@@ -590,7 +630,7 @@ The rejected backends' code and runs are kept in `pqzh/stark-backup/` as the rec
 
 | Want to… | Run |
 |---|---|
-| run the full gate A / B checklist at one set (KAT, fix checks, the provers' constant-time check `ct` and the C core's sanitizer run `ub`, differential, C = Rust = wasm32, vectors, `pqz-ffi`, the Rust PQZL core's tests with the C oracle, cargo tests, PQZH cross-checks, fuzz smoke; `sh pqz-core/gate-controls.sh`: the negative controls of its scripts) | `[PQZ_SET=<set>] scripts/capped pqz-core/gate.sh [<label>]` (resumes an interrupted run; `--last` re-runs the latest) |
+| run the full gate A / B checklist at one set (KAT, fix checks, the PQZL provers' constant-time check `ct`, the PQZH prover's `cth` (Ligero `runs/ct.sh` and the wasm32 division count, at a set with PQZH) and the C core's sanitizer run `ub`, differential, C = Rust = wasm32, vectors, `pqz-ffi`, the Rust PQZL core's tests with the C oracle, cargo tests, PQZH cross-checks, fuzz smoke; `sh pqz-core/gate-controls.sh`: the negative controls of its scripts) | on CI, the gate's record: the workflow `pqz-gate.yml` (below); locally, the fallback: `[PQZ_SET=<set>] scripts/capped pqz-core/gate.sh [<label>]` (resumes an interrupted run; `--last` re-runs the latest) |
 | build PQZL (native + wasm) | `[PQZ_SET=<set>] pqzl/build.sh all` |
 | check the PQZL arithmetic against upstream LaZer | `pqzl/build/native/kat_dump > pqzl/build/native/kat-pqz.json`, then `python3 -I pqzl/kat/check.py params/sets/<set>/lazer-3330e48-kat.json pqzl/build/native/kat-pqz.json` (must print 19/19) |
 | test PQZH | `(cd pqzh/ligero && cargo test --release --offline [--features set-<set>])` |
@@ -599,6 +639,37 @@ The rejected backends' code and runs are kept in `pqzh/stark-backup/` as the rec
 | add a parameter set, or regenerate one | write `params/sets/<set>/set.toml`, then `params/sets/make.sh <set> all` ([params/README.md](params/README.md)) |
 | reproduce the 2026-10-17 freeze (§5 history; the package is stale since plan 5h Task 8a) | `OUT=<dir> scripts/capped pqz-core/artifact/reproduce.sh [--full]` |
 | build / test the node plugin and image | `[PQZ_SET=<set>] scripts/capped pqz-core/nethermind/run-tests.sh`, `[PQZ_SET=<set>] scripts/capped pqz-core/nethermind/build-image.sh pqz<n>` ([nethermind/README.md](nethermind/README.md)) |
+
+**The full gate on CI** ([decisions ARCH-POS-0026](../docs/decisions/ARCH-POS-0026.md)). The full gate (`gate.sh`, every
+step) runs at the four sets in the GitHub Actions workflow [`.github/workflows/pqz-gate.yml`](../.github/workflows/pqz-gate.yml),
+**only when asked**, never on a push to `dev` or `main` or on a pull request. It is a **post-check**: no other job needs it, it
+is no required status, merges and other streams do not wait for it, and a red run is a finding fixed after. What blocks a
+merge stays as before: the affected steps (kat, tbox, sv, fnv, rust, fuzz, `pqz-vectors --check`, `pqz_kat.py --check`, as
+AGENTS.md "Cryptography" lists them) and the `pqz` job of `ci.yml`. "Gate once on the final core tree" still holds: the CI
+run on that tree is the gate.
+
+- **Ask for a run:** push the commit to a branch `pqz-gate/<name>`, e.g. `git push origin <sha>:refs/heads/pqz-gate/2026-11-27`
+  (all four sets; works before the workflow is on the default branch), or, once it is on the default branch, Actions >
+  pqz-gate > Run workflow (input `sets`: `all` or one set), `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`.
+  A newer push to the same branch cancels the run in progress.
+- **Jobs:** two per set on `ubuntu-26.04` (6 h each at most): part `a` runs `kat tbox sv ct cth ub diff`, part `b` runs
+  `fnv vectors ffi rust cargo xcheck fuzz`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
+  the owner's 8-core machine) took about 5 h at `n2816-kmax65536` before `ct` and `ub` existed (`diff` 2 h 23 min,
+  `vectors` 53 min, `rust` 46 min, `fnv` 33 min), and the 2026-11-27 `n2304-kmax4096` run's steps took about 4 h 20 min with them
+  (`diff` 1 h 58 min, `rust` 1 h 1 min, `ct` 29 min); a hosted runner (4 vCPU, cold builds) is no faster. Estimated per job:
+  part `a` 1.5 h (`n2048-kmax1024`) to 4 h (`n2816-kmax65536`), part `b` 1.5 h to 3 h. The parts are chosen with the
+  gate's own resume: the job records the other part's steps as passed at the tree `gate.sh` computes (`resume.sh`
+  `gate_tree`), so `gate.sh` reports them "resumed" and runs only its own; neither script is changed for it. A step in
+  neither list runs in both parts. Nothing waits for a slot: `gate.sh` calls no `scripts/capped` itself (the differential
+  runs with `CAPPED=env`), and each job has its runner to itself.
+- **Output:** each job uploads `runs/gate/<set>-*`, the step scripts' `gate-<set>` logs and the wallet module's logs (30
+  days) and writes its step table to the job summary; the job `summary` merges each set's two parts, with the tree id, and
+  says PASS only when both parts end PASS at one tree and every step ran in one of them
+  (`.github/pqz_gate_summary.py`). A part's own `gate.sh` summary lists the other part's steps as "resumed": read the merged
+  table. The logs are public; the jobs read no secret and print no environment.
+- **Record:** copy the `summary` job's table (rows `step | commit | rc | time | parts`) and the run URL into
+  `runs/<date>-pqz-gate-<sets>-summary.txt` (for example `runs/2026-11-27-pqz-gate-n2304-summary.txt`, kept in the same
+  form), with the gate's tree id and its verdict per set.
 
 <details>
 <summary><b>PQZL core (C)</b> — builds, bench, KAT, fix checks, keys</summary>
@@ -662,8 +733,7 @@ tools; their `pqz_*_params.h` outputs now live in `params/sets/n2048-kmax1024/`
 ([pqzl/params/README.md](pqzl/params/README.md)).
 
 ```sh
-pqzl/params/codegen/run.sh <LaZer 3330e48 checkout> pqzl/params/tx_params.sage > pqzl/params/pqz_tx_params.h   # also reg
-pqzl/params/regen.sh <LaZer 3330e48 checkout> <out dir> > pqzl/params/codegen-<label>.txt   # every spec, diffed against git
+pqzl/params/codegen/run.sh <LaZer 3330e48 checkout> pqzl/params/legacy/tx_params.sage > <out>/pqz_tx_params.h   # also reg; per set: params/sets/make.sh <set> codegen
 pqzl/params/run_e_s1.sh <LaZer 3330e48 checkout> <lattice-estimator 53da598 checkout> > pqzl/params/estimator-e-s1.txt
 pqzl/kat/build-lazer-dump.sh <work dir> v4      # upstream golden dump (v3 = AVX2 build); needs docker and network
 ```
@@ -766,7 +836,7 @@ run files keep the paths of their day.
 | `pqzl/check_tbox_fixes.sh` | fails if either LaZer tbox fix (lazer#24, #25) or the z21 norm check (lazer#26, `docs/research/pqz-z21-norm.md`, verifier only) is gone; runs `pqzl/sz/`, `pqzl/l2dom/`, `pqzl/sv/review/review.sh norm` |
 | `pqzl/lazer/` | LaZer `3330e48` subset. The pristine copy is commit `c91b3ab`; changes are in place, marked `PQZ:`; SHAKE256 added to `shake128.c`. Licence `pqzl/lazer/LICENSE` |
 | `pqzl/src/` | the rewritten layers and the C ABI (`pqz.h`): `pqz_mpn.h`, `pqz_ntt.c`, `pqz_fixexp.h`, `pqz_arena.c`, `pqz_rt.h`, `pqz_aes_gen.h` (from `gen_aes.py`); relations `R_REG`, `R_TX`, `R_TX0` (op 1 by statement length), `R_BURN`, `R_DS`, `R_DR` (`pqz_rel.c`); KeyGen / Enc / Dec from seeds (`pqz_keys.c`, deterministic); the specialised verifier (`pqz_sv.c`); wasm runtime (`pqz_wasm_rt.c`), `freestanding/` headers |
-| `pqzl/params/` | LaZer codegen (`codegen/`), relation specs `{reg,tx,tx0,burn,ds,dr,txm*}_params.sage` of `n2048-kmax1024` (the headers moved to `params/sets/n2048-kmax1024/` in plan 5h Task 8b), `regen.sh`, `to_rust.py`, parameter sizing (`e_s0.py`, `e_s1_proof.sage`, `estimator*.txt`), `anon/` (multi-recipient transfer sizing and the `s_aud` hint study), research records `n-study/`, `p16k/`, `aprime/`; [pqzl/params/README.md](pqzl/params/README.md) |
+| `pqzl/params/` | LaZer codegen (`codegen/`), the first relation specs `{reg,tx,tx0,burn,ds,dr,txm*}_params.sage` of `n2048-kmax1024` and `regen.sh` in `legacy/` (the record; core L0 review A-7: every set's specs and headers are in `params/sets/<set>/`), `to_rust.py`, parameter sizing (`e_s0.py`, `e_s1_proof.sage`, `estimator*.txt`), `anon/` (multi-recipient transfer sizing and the `s_aud` hint study), research records `n-study/`, `p16k/`, `aprime/`; [pqzl/params/README.md](pqzl/params/README.md) |
 | `pqzl/kat/` | arithmetic-layer KAT: `lazer_dump.c` (one source, upstream or pqz-core backend), `check.py`, `build-lazer-dump.sh` (the golden files per set: `params/sets/<set>/lazer-3330e48-kat.json`) |
 | `pqzl/test/` | `pqz_bench.c` (prove, verify, tamper checks, the hedging check, timings, a hash of the proofs), `run_wasm.mjs` (the same under node), `pqz_keys_kat.c` (SHAKE256 / KeyGen / Enc / Dec KAT and round trip, checked by `pqz_kat.py --c-keys`), `pqz_sv_diff.c`, `pqz_sv_fuzz.c`, runs `runs/` |
 | `pqzl/sv/` | specialised verifier checks (`docs/research/pqz-specialised-verifier.md`): `diff.sh` (differential test against `pqz_verify`), `bench.sh` (portable, x86-64-v3, wasm), `fuzz.sh` (ASan + UBSan, libFuzzer), `research/pqzl-measure.sh` (all relations in one capped job: diff, bench, wasm both, ASan, KAT, both fix checks, memory per op), `check_sv_fixes.sh` (fails unless the differential test catches either tbox fix reverted in `pqz_sv.c`), runs `runs/`; `review/` the independent review's reproducers (`review.sh dom | norm | zdiff | fuzz`: cheating provers past the final hash, the z21 differential `z21diff.c`; never compiled by `pqzl/build.sh`) |
@@ -815,14 +885,14 @@ run files keep the paths of their day.
 | 2026-10-14 | relations round: hedged provers, keys from seeds, `R_TX0`, `pqz-stmt`, PQZH on Ligero (all six forms), `pqz-ffi`, the frozen test vectors, serialization v1 |
 | 2026-10-16 | the precompile live on the SCaaS testnet for ops 1–6; the PQZ contracts deployed there, end to end with real PQZL proofs |
 | 2026-10-17 | the multi-recipient transfer (op 7) in both systems, `pqz-stmt`, `pqz-ffi`, vectors, fuzzing, the package, live on the SCaaS testnet and in the PQZ tokens; the directory layout |
-| 2026-10-17 | **gate A (PQZL) and gate B (PQZH) passed** (`gate.sh`, runs `runs/gate/2026-10-17-*`, decisions.md CTR-PQZ-09): KAT 19/19, fix checks, differential with 0 disagreements, vector checks, wasm32 replay byte-equal, `pqz-ffi` tests, clean fuzzing; for PQZH also every proof ≤ 262,144 B, every verify ≤ 60 ms p99, and the review of the modified Ligero zero-knowledge construction. Both ids were frozen (both retired since: PQZL v2 on 2026-10-19, PQZH v1 by plan 5h Task 8d). |
+| 2026-10-17 | **gate A (PQZL) and gate B (PQZH) passed** (`gate.sh`, runs `runs/gate/2026-10-17-*`, decisions.md CTR-PQZ-0009): KAT 19/19, fix checks, differential with 0 disagreements, vector checks, wasm32 replay byte-equal, `pqz-ffi` tests, clean fuzzing; for PQZH also every proof ≤ 262,144 B, every verify ≤ 60 ms p99, and the review of the modified Ligero zero-knowledge construction. Both ids were frozen (both retired since: PQZL v2 on 2026-10-19, PQZH v1 by plan 5h Task 8d). |
 | 2026-10-17 | **the freeze**: `artifact/runs/freeze-2026-10-17/` (233 checks ok), `expected-results.json` frozen |
 | 2026-10-19 | **PQZL v3** (merged `361a86b9`): the Fiat–Shamir fix for lazer#28 in all four PQZL verifiers and both provers, the z2 rejection and β sign fixes, `proofSystemId` v3, regenerated vectors; v2 retired (STATUS.md, section "PQZL v3") |
 | 2026-10-19 | **PQZL in Rust** merged (`5952951a`, [plan](../docs/superpowers/plans/2026-10-17-pqzl-rust-port.md)): crate `pqzl` in `pqzl/rust/`, byte-for-byte equal to the C core (same proofs from the same seeds), the production PQZL core of the precompile (owner 2026-10-18); `pqz-ffi` builds it by default and keeps the C core as the opt-in reference (feature `pqzl-c`); run `d6` compared the two cores' speed and memory in one session (§5 history) |
 | 2026-10-22 | **parameter sets** (plan 5h Task 8b, branch `pqz-16k`): one directory per set under [`params/sets/`](params/README.md), chosen at compile time (C `PQZ_SET`, Rust feature `set-<set>`), one set per build; the PQZL C and Rust cores, `pqz-stmt`, `pqz-ffi`, `pqz-vectors`, the fuzz targets and `pqz_kat.py` set-generic; `n2048-kmax1024` (the frozen set, byte-identical), `n2304-kmax4096` (the default, owner 2026-10-21: its own vectors, PQZH compiled out until 8c), `n2560-kmax16384` (shippable: its own vectors, PQZH from 8c) and `n2816-kmax65536` (core only, no PQZH); add a set = `set.toml` + `params/sets/make.sh <set> all` |
-| 2026-10-23 | **PQZH per parameter set** (plan 5h Task 8c, merged `eec5d510` / `6f0c0b03`): the radix-7/17 preset at `n2304-kmax4096`, `MAX_PROOF_PQZH` 327,680 B at `n2560-kmax16384` (decisions.md CTR-PQZ-10) |
+| 2026-10-23 | **PQZH per parameter set** (plan 5h Task 8c, merged `eec5d510` / `6f0c0b03`): the radix-7/17 preset at `n2304-kmax4096`, `MAX_PROOF_PQZH` 327,680 B at `n2560-kmax16384` (decisions.md CTR-PQZ-0010) |
 | 2026-10-25 | **plan 5h Task 8d part 1 / 1b** (merged `6d6b4455` / `46069582`): one `proofSystemId` pair per set (then PQZL v4 / PQZH v2), `pqz-ffi`'s default set `n2304-kmax4096`, `pqz_max_input()`, the 32-bit precompile addresses; `n2816-kmax65536` a full PQZL set (no PQZH). SCaaS testnet on image `2.2.0-pqz4` |
-| 2026-10-25 | **plan 5h Task 8d part 2a**: every PQZ contract reads its set from the generated `PqzSet.sol` (committed: `n2304-kmax4096`), the stored ciphertexts packed (P46); every forge suite passes at all four sets (decisions.md CTR-PQZ-07, Change 2026-10-25) |
+| 2026-10-25 | **plan 5h Task 8d part 2a**: every PQZ contract reads its set from the generated `PqzSet.sol` (committed: `n2304-kmax4096`), the stored ciphertexts packed (P46); every forge suite passes at all four sets (decisions.md CTR-PQZ-0007, Change 2026-10-25) |
 | 2026-10-26 | **R0 review fix** of the whole-core review of 2026-10-25 ([research/code-review-2026-10-25/](research/code-review-2026-10-25/README.md)): PQZL `…/v5` / PQZH `…/v3` at all four sets, the `s_aud` randomness groups, `MAX_PROOF_PQZH` 327,680 B at the PQZH sets and `MAX_INPUT` 524,288 B at `n2048-kmax1024` too; full gates at all four sets, the failed parts fixed and re-run one by one; review approved with fixes (HANDOFF.md, notes of 2026-10-26). SCaaS testnet on image `2.2.0-pqz5` (`n2304-kmax4096`); merged into `main` (`d07d0057`) |
 
 **In progress:** **plan 5h Task 8d part 2b** (branch `pqz-8d2b`): `ROLL_MAX` per set and the gas per relation and set

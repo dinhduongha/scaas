@@ -227,7 +227,7 @@ impl ChainAdapter for HederaAdapter {
             .lane_addrs
             .get(lane)
             .ok_or_else(|| SimError::Transport(format!("no lane {lane}")))?;
-        // scaas-rpc T14b (ARCH-POS-15): the balance fails over like the build's other reads; a balance 0 is transport either way
+        // scaas-rpc T14b (ARCH-POS-0015): the balance fails over like the build's other reads; a balance 0 is transport either way
         let chain = self
             .inner
             .lane(lane)
@@ -289,7 +289,7 @@ impl ChainAdapter for HederaAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             if let Ok(c) = self.inner.lane(0) {
                 c.saw_block(*height);
@@ -435,7 +435,7 @@ mod tests {
         reports: Vec<Value>,
         /// `relay_claim` calls.
         claims: u32,
-        /// `eth_getBlockByNumber` (Null: block 0 with the pinned word as its hash).
+        /// `eth_getBlockByNumber` (Null: block 0 hashed [`genesis`], which derives the pinned word [`uid`]).
         block0: Value,
         /// `eth_getBlockByNumber` answers this JSON-RPC error instead; `block0_reads` counts the asks.
         block0_err: Option<Value>,
@@ -446,6 +446,16 @@ mod tests {
         invalidate_revert: Option<Vec<u8>>,
     }
     type Shared = Arc<Mutex<Net>>;
+
+    /// The fake relay's block 0 hash.
+    fn genesis() -> B256 {
+        B256::repeat_byte(0x48)
+    }
+
+    /// The fake chain's word: derived from [`genesis`] and chain id 296 (NET-ALL-0022).
+    fn uid() -> B256 {
+        B256::from(scaas_ua::chain_uid(&genesis().0, 296))
+    }
     const GAS_PRICE: u128 = 0xca900a7c00; // testnet eth_gasPrice (spec §4)
 
     async fn fake_relay(
@@ -469,15 +479,15 @@ mod tests {
                 n.block0_reads += 1;
                 match n.block0_err.clone() {
                     Some(e) => json!({"jsonrpc": "2.0", "id": id, "error": e}),
-                    // scaas-rpc T13 S16: unset, block 0 is the pinned word's (a fixture correction: a node that serves no block 0
-                    // is refused now, never trusted on the pin alone)
+                    // scaas-rpc T13 S16: unset, block 0 derives the pinned word (a fixture correction: a node that serves no
+                    // block 0 is refused now, never trusted on the pin alone; NET-ALL-0022)
                     None if n.block0.is_null() => {
                         let mut b = serde_json::from_str::<Value>(include_str!(
                             "../../tests/vectors/hedera_testnet.json"
                         ))
                         .unwrap()["block"]
                             .clone();
-                        b["hash"] = json!(format!("{:#x}", B256::from(U256::from(n.mtx_nonce))));
+                        b["hash"] = json!(format!("{:#x}", genesis()));
                         ok(b)
                     }
                     None => ok(n.block0.clone()),
@@ -509,6 +519,16 @@ mod tests {
                     {
                         json!(
                         {"jsonrpc": "2.0", "id": id, "error": {"code": 3, "message": "execution reverted", "data": format!("0x{}", alloy::hex::encode(d))}})
+                    }
+                    // `chainUid()` answers the chain's word (NET-ALL-0022)
+                    _ if input.starts_with(&format!(
+                        "0x{}",
+                        alloy::hex::encode(
+                            <IToken::chainUidCall as alloy::sol_types::SolCall>::SELECTOR
+                        )
+                    )) =>
+                    {
+                        ok(json!(format!("{:#x}", uid())))
                     }
                     _ => ok(json!(format!("0x{:064x}", n.mtx_nonce))),
                 }
@@ -603,8 +623,8 @@ mod tests {
             .map(|u| u.to_string())
             .chain([url.clone()])
             .collect();
-        // every `eth_call` of the fake answers the same word: `chainUid()` too, so the pinned chain_uid is that word
-        cfg.chain_uid = Some(B256::from(U256::from(s.lock().unwrap().mtx_nonce)));
+        // the fake's `chainUid()` answers the word derived from its block 0 (NET-ALL-0022), the pinned chain_uid
+        cfg.chain_uid = Some(uid());
         let signer = LocalSigner::new(crate::signer::Curve::Secp256k1, &[7u8; 32]).unwrap();
         let a = HederaAdapter::from_cfg(&cfg, &[signer]).unwrap();
         let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"evm_chain_number": 296, "finality_mode": "instant",
@@ -755,6 +775,36 @@ mod tests {
         assert_eq!(states, ["queued"]);
     }
 
+    /// Review round 3 fix check R3-1 / R3-2 (NODE-LANE-0023's payment writes, one rule on every runner): on the Hedera lane
+    /// a refusal the node writes itself keeps its verdict. Each payment write past its deadline is `dead` "expired before
+    /// inclusion"; one the guard refuses (no `ua_registries` here: `CALL_TARGET_REFUSED`) is `dead`; nothing is sent.
+    #[tokio::test]
+    async fn the_hedera_lane_ends_payment_writes_the_node_refuses() {
+        let reg = Address::repeat_byte(0x5e);
+        for (name, data) in crate::submit::tests::payment_writes() {
+            for (until, why) in [
+                (now() - 10, "expired before inclusion"),
+                (now() + 600, "CALL_TARGET_REFUSED"),
+            ] {
+                let j = crate::submit::tests::payment_job(reg, data.clone(), until);
+                let (states, s) = step_with(
+                    Net {
+                        balance: "0x1",
+                        ..Default::default()
+                    },
+                    j,
+                )
+                .await;
+                assert_eq!(states, ["dead"], "{name} {why}: {}", last_error(&s));
+                assert!(last_error(&s).contains(why), "{name}: {}", last_error(&s));
+                assert!(
+                    s.lock().unwrap().sent.is_empty(),
+                    "{name} {why}: zero sends"
+                );
+            }
+        }
+    }
+
     /// T17: the Hedera lane runs the EVM job rules (`work_from_job` + the guard): one job-kind rule, and a job of
     /// another kind is dead before any chain read.
     #[tokio::test]
@@ -833,7 +883,7 @@ mod tests {
     }
 
     /// Review T4 I2: the Hedera lane path keeps N6 (an invalidation already in force is done, never dead), N2 (a lane
-    /// whose RPC block 0 is not the pinned chain_uid never starts) and I1 (only registered tokens).
+    /// whose RPC block 0 does not derive the pinned chain_uid never starts) and I1 (only registered tokens).
     #[tokio::test]
     async fn the_hedera_lane_keeps_n6_n2_and_registration() {
         let inv = |token: Address| {
@@ -866,7 +916,7 @@ mod tests {
             "{}",
             last_error(&s)
         );
-        // N2: the recorded testnet block 0 is not the pinned word: the lane never takes a job (and its task, so the
+        // N2: the recorded testnet block 0 does not derive the pinned word: the lane never takes a job (and its task, so the
         // node, keeps running: review P5 m1)
         let block: Value =
             serde_json::from_str::<Value>(include_str!("../../tests/vectors/hedera_testnet.json"))
@@ -905,11 +955,11 @@ mod tests {
             ..Default::default()
         })
         .await;
-        a.start_check().await.expect("a pruned RPC trusts the pin");
+        a.start_check().await.expect("block 0 derives the pin");
     }
 
     /// Review P5 m1: with a pinned chain_uid, an RPC that errors on block 0 keeps the lane stopped, never the node: the
-    /// lane asks again with backoff and starts once block 0 reads (here pruned, so the pin is trusted).
+    /// lane asks again with backoff and starts once block 0 reads (here block 0 derives the pin).
     #[tokio::test]
     async fn a_block_zero_rpc_error_keeps_the_lane_stopped_and_retries() {
         let err = json!({"code": -32603, "message": "block 0 unavailable"});
@@ -1082,7 +1132,7 @@ mod tests {
         }
     }
 
-    // ---- scaas-rpc T14b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T14b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -1166,7 +1216,7 @@ mod tests {
         assert_eq!(a.sequence(0).await.unwrap(), 7, "control");
     }
 
-    /// ARCH-POS-15: `build`'s reads (the lane balance, the simulation and views) fail over: endpoint 0 down, the Relay behind it
+    /// ARCH-POS-0015: `build`'s reads (the lane balance, the simulation and views) fail over: endpoint 0 down, the Relay behind it
     /// answers and the job is built. Control: a lane of balance 0 there is still refused as unfunded (transport, requeued).
     #[tokio::test]
     async fn hedera_build_reads_fail_over_when_the_first_endpoint_is_down() {
@@ -1194,7 +1244,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at block 0x20 (or its head there), endpoint 1, at block 0x10, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn hedera_a_mined_status_raises_the_floor() {
@@ -1208,7 +1258,7 @@ mod tests {
                     ))
                     .unwrap()["block"]
                         .clone();
-                    b["hash"] = json!(format!("{:#x}", B256::ZERO));
+                    b["hash"] = json!(format!("{:#x}", genesis())); // the chain's block 0 (NET-ALL-0022)
                     Some(b)
                 }
                 "eth_getTransactionReceipt" => Some(

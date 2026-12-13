@@ -14,7 +14,7 @@ contract SSTORE2Harness {
     }
 }
 
-/// `SSTORE2` (CTR-UA-17 `keyPtr`): code = STOP ‖ data, read back exactly, inert, a failed CREATE reverts.
+/// `SSTORE2` (CTR-UA-0017 `keyPtr`): code = STOP ‖ data, read back exactly, inert, a failed CREATE reverts.
 contract SSTORE2Test is Test {
     function test_sstore2() public {
         SSTORE2Harness h = new SSTORE2Harness();

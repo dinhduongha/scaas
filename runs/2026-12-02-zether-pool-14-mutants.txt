@@ -1,0 +1,4 @@
+# 14 mutants at commit a5ad637e1 (name | outcome | test)
+setup-skip-rlc | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test setup update_checks
+keys-preimage-no-role | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test setup digest_moves_with_role
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

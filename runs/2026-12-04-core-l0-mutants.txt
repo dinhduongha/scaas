@@ -1,0 +1,69 @@
+# core-l0 gate 11, the round's mutants at b6786e2b6 (runs/2026-12-04-core-l0-mutants.py)
+id | finding | file | test | result | commit
+T1a-A1 | PQP-1 retired-id scan: hex compared without lowering | scripts/retired_ids_check.py | test_retired_ids_check.py | killed | b6786e2b6
+T1a-A2 | PQP-1 retired-id scan: raw bytes not scanned | scripts/retired_ids_check.py | test_retired_ids_check.py | killed | b6786e2b6
+T1a-A3 | PQP-1 retired-id scan: the allow-list ignored | scripts/retired_ids_check.py | test_retired_ids_check.py | killed | b6786e2b6
+T1a-A4 | PQP-1 retired-id scan: untracked files scanned | scripts/retired_ids_check.py | test_retired_ids_check.py | killed | b6786e2b6
+T1a-A5 | PQP-1 retired-id scan: a hit not a failure | scripts/retired_ids_check.py | test_retired_ids_check.py | killed | b6786e2b6
+T1b-M1 | F-PQP-2 no Miller-Rabin | pqz-core/params/sets/gen_set.py | test_gen_set.py 'composite' | killed | b6786e2b6
+T1b-M2 | PQP-6 hint record not bound to q | pqz-core/params/sets/gen_set.py | test_gen_set.py 'untouched copy: gen_set' | killed | b6786e2b6
+T1b-M3 | PQP-7 n >= 4k after the t search | pqz-core/params/sets/gen_set.py | test_gen_set.py 'PQP-7' | killed | b6786e2b6
+T1b-M4 | PQP-2 no STALE on absent vectors | pqz-core/params/sets/gen_set.py | test_gen_set.py 'PQP-2' | killed | b6786e2b6
+T1b-M5 | PQP-4 unknown flags accepted | pqz-core/params/sets/gen_set.py | test_gen_set.py 'PQP-4' | killed | b6786e2b6
+T1b-M6 | F-PQP-2 e-s0 set line unchecked | pqz-core/params/sets/gen_set.py | test_gen_set.py 'e-s0.txt of another q' | killed | b6786e2b6
+T1b-M7 | F-PQP-2 e-s0 GATE line unchecked | pqz-core/params/sets/gen_set.py | test_gen_set.py 'GATE' | killed | b6786e2b6
+T1b-M8 | F-PQP-3 max_input out of the PQZL digest | pqz-core/params/sets/gen_set.py | test_gen_set.py 'untouched copy: gen_set' | killed | b6786e2b6
+T1b-M9 | F-PQP-3 max_proof out of the PQZH digest | pqz-core/params/sets/gen_set.py | test_gen_set.py 'untouched copy: gen_set' | killed | b6786e2b6
+T1b-M10 | F-I-4 unknown set.toml keys accepted | pqz-core/params/sets/gen_set.py | test_gen_set.py 'F-I-4' | killed | b6786e2b6
+T1b-M11 | PQP-10 ks_check: no per-set count | pqz-core/params/sets/ks_check.py | test_gen_set.py 'PQP-10' | killed | b6786e2b6
+T1b-M12 | F-PQP-1 codegen without ks_check | pqz-core/params/sets/make.sh | test_gen_set.py 'F-PQP-1' | killed | b6786e2b6
+T1b-M13 | PQP-9 failing mv ignored | pqz-core/params/sets/make.sh | test_gen_set.py 'PQP-9' | killed | b6786e2b6
+T1b-M14 | PQP-5 dirty PQZ_TOOLS accepted | pqz-core/params/sets/make.sh | test_gen_set.py 'PQP-5' | killed | b6786e2b6
+T1c-P1 | PQP-3 PQZL_ID dropped from verify_offchain's PQZL arm | pqz-core/ffi/offchain/src/lib.rs | replay_wasm.mjs n2304-kmax4096 | killed | b6786e2b6
+T1c-P2 | F-PQP-4 the split id accepted without its verifier | pqz-core/ffi/offchain/src/lib.rs | offchain split_rows_refused_offchain | killed | b6786e2b6
+T1c-P3 | F-PQP-4 a decode refusal under the split id's bytes accepted | pqz-core/ffi/offchain/src/lib.rs | offchain split_rows_refused_offchain | killed | b6786e2b6
+T1d-D1 | F-CPZ-2 the loop skips the last relation | pqz-core/pqzl/rust/src/lib.rs | pqz-ffi selftest_setup | killed | b6786e2b6
+T1d-D2 | F-CPZ-2 a refusal mapped to Ok in pqz-ffi | pqz-core/ffi/src/pqzl/rust.rs | pqz-ffi selftest_setup | killed | b6786e2b6
+T1d-D3 | F-CPZ-2 the self-test ignores the result | pqz-core/ffi/src/selftest.rs | pqz-ffi selftest_setup | killed | b6786e2b6
+T1d-D4 | F-CPZ-2 the tables not kept | pqz-core/pqzl/rust/src/sv.rs | pqzl memory sv_setup_all_kept | killed | b6786e2b6
+T1f-R9 | F-CPZ-1 public_key: bytes after the seed accepted | pqz-core/ffi/wallet-wasm/lib.rs | clientkeys pqz-wallet-wasm.test.js (n2304, n2048) | killed | b6786e2b6
+T1f-R10 | F-CPZ-1 public_key: another key in the output | pqz-core/ffi/wallet-wasm/lib.rs | clientkeys pqz-wallet-wasm.test.js (n2304, n2048) | killed | b6786e2b6
+T1f-J10 | F-CPZ-1 the handle verifies under the caller's pk | clients/clientkeys/src/pqzopen.js | clientkeys pqz-wallet-wasm.test.js (n2304, n2048) | killed | b6786e2b6
+T1f-J11 | CPZ-2 the auditor kemPk check dropped (CPZ-2) | clients/clientkeys/src/pqzopen.js | clientkeys pqz-wallet-wasm.test.js (n2304, n2048) | killed | b6786e2b6
+T2a-1 | CPZ-5 registry: drop the id comparison | smartcontracts/evm/src/ua/UARegistry.sol | forge test/ua/UARegistryPqzId.t.sol | killed | b6786e2b6
+T2a-2 | CPZ-5 registry: compare with the PQZH id | smartcontracts/evm/src/ua/UARegistry.sol | forge test/ua/UARegistryPqzId.t.sol | killed | b6786e2b6
+T2c-1 | PQP-1 forge disclosure copy under the retired /v6 id (NOTE: the anchor occurs more than once (every row of the copy); all replaced, as T2's runner did) | smartcontracts/evm/test/vectors/pqz-disclosures/n2304-kmax4096.json | forge PqzMulti test_multi_disclosureKindWord_vectors | killed | b6786e2b6
+T2d-1 | T2d wrap pulls `amount` again | smartcontracts/evm/src/metatx/WrappedLib.sol | forge test/v2 WrapRemainder + MtxWrap | killed | b6786e2b6
+T2d-2 | T2d signature wrap fills `o.amount` again | smartcontracts/evm/src/metatx/WrappedLib.sol | forge test/v2 WrapRemainder + MtxWrap | killed | b6786e2b6
+T3b-B1 | NODE-JOB-22 no source is dead at once (Policy) | scaas-node/src/pqz.rs | scaas-node lib: the three T3b tests | killed | b6786e2b6
+T3b-B2 | NODE-JOB-22 an expired own verdict waits as MISSING | scaas-node/src/pqz.rs | scaas-node lib: the three T3b tests | killed | b6786e2b6
+T3b-B3 | NODE-JOB-22 the door answers no source 503 | scaas-node/src/gateway.rs | scaas-node lib: the three T3b tests | killed | b6786e2b6
+T3b-B4 | NODE-JOB-22 no deadline check before the fill | scaas-node/src/submit.rs | scaas-node lib: the three T3b tests | killed | b6786e2b6
+T4-1 | CPZ-3 kind 2 reads auditorUA() again | scaas-pqz-verifier/src/lib.rs | service auditor_disclosure_names_the_entrys_auditor | killed | b6786e2b6
+T4-2 | CPZ-4 the opening flag ignored | scaas-pqz-verifier/src/lib.rs | service disclosure_names_the_leg_owner_on_an_opening_token | killed | b6786e2b6
+T4-3 | CPZ-4 one opening subtracted instead of n | scaas-pqz-verifier/src/lib.rs | service disclosure_names_the_leg_owner_on_an_opening_token | killed | b6786e2b6
+T4-4 | CPZ-6 generation 1..=15 | scaas-pqz-verifier/src/lib.rs | service registry_generation_is_1_to_16 | killed | b6786e2b6
+T4-5 | CPZ-6 generation 0..=16 | scaas-pqz-verifier/src/lib.rs | service registry_generation_is_1_to_16 | killed | b6786e2b6
+T5a-1 | X-PQZ-1 + ZP-CZT-1 head read back after the prove call | clients/scaas-sdk/src/confidential/pqz_debit.rs | confidential_pqz prepare_requests_equal_for_every_outcome | killed | b6786e2b6
+T5a-2 | X-PQZ-1 + ZP-CZT-1 verdict request back into prepare | clients/scaas-sdk/src/confidential/pqz_debit.rs | confidential_pqz offchain_verdict_asked_at_submit | killed | b6786e2b6
+T5a-3 | X-PQZ-1 + ZP-CZT-1 read half dropped from zether.rs only | clients/scaas-sdk/src/confidential/zether.rs | confidential zether_prepare_requests_equal_for_every_outcome | killed | b6786e2b6
+T5a-4 | X-PQZ-1 + ZP-CZT-1 the structural guard blind to the prove call | clients/scaas-sdk/src/confidential/mod.rs | confidential::order::the_guard_finds_a_request_after_the_call | killed | b6786e2b6
+T5a-5 | X-PQZ-1 + ZP-CZT-1 a row without its verdict sent | clients/scaas-sdk/src/op/submit.rs | confidential_pqz offchain_verdict_asked_at_submit | killed | b6786e2b6
+T5a-6 | X-PQZ-1 + ZP-CZT-1 the verdict not attached at submit | clients/scaas-sdk/src/op/submit.rs | confidential_pqz offchain_verdict_asked_at_submit | killed | b6786e2b6
+T5a-7 | XPQZ2-2 shared scope accepted | clients/scaas-sdk/src/confidential/pqz.rs | confidential_pqz offchain_shared_scope_or_opening_refused | killed | b6786e2b6
+T5a-8 | XPQZ2-2 opening accepted | clients/scaas-sdk/src/confidential/pqz.rs | confidential_pqz offchain_shared_scope_or_opening_refused | killed | b6786e2b6
+T5b-1 | CZT-7 a burn takes the auditor key again | clients/scaas-sdk/src/confidential/zether.rs | confidential zether_auditor_choice | killed | b6786e2b6
+T5b-2 | CZT-7 the choice ignored (the mode decides) | clients/scaas-sdk/src/confidential/zether.rs | confidential zether_auditor_choice | killed | b6786e2b6
+T5b-3 | CZT-8 the auditor's exclusion dropped | clients/scaas-sdk/src/confidential/zether.rs | confidential zether_auditor_never_a_decoy | killed | b6786e2b6
+T5b-4 | ZP-CZT-3 cap 17 | clients/scaas-sdk/src/confidential/zether.rs | confidential zether_leg_count_refused_before_any_request | killed | b6786e2b6
+T5b-5 | ZP-CZT-6 a COMPACT token's single transfer accepted | clients/scaas-sdk/src/confidential/zether.rs | confidential zether_compact_token_refuses_the_single_transfer | killed | b6786e2b6
+T5c-1 | CZT-6 the identity accepted as Y | clients/zether-prover/src/api.rs | call_with_key encrypt_and_shield_refuse_the_identity_key | killed | b6786e2b6
+T5c-2 | CZT-9 a multi payload of 0 or 17 legs accepted | clients/zether-prover/src/envelope.rs | typed_ops named_call_refuses_a_leg_count_out_of_range | killed | b6786e2b6
+T5c-3 | ZP-CZT-7 the wasm request unbounded | clients/zether-prover/src/wasm.rs | ./wasm-smoke.sh | killed | b6786e2b6
+T5d-1 | CPZ-2 the auditor's KEM key unchecked | clients/ua-rs/src/pqz3k/handle.rs | pqz3k handle::opening_rejects_through_the_handle | killed | b6786e2b6
+T5d-2 | CPZ-5 the handle proves R_REG under the PQZH id | clients/ua-rs/src/pqz3k/handle.rs | pqz3k handle::prove_reg_proves_the_handles_own_record | killed | b6786e2b6
+T5d-3 | CPZ-5 the facade takes the PQZH id for R_REG | clients/ua-rs/src/facade/pqz.rs | facade_pqz set_mismatch_refused | killed | b6786e2b6
+T6-M1 | CPZ-1 drop the probe (NOTE: PQZ_FFI_DIR re-anchored from bin/pins-head to bin/pins (the re-pinned HEAD library)) | pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs | plugin Startup_binds / Probe_uses (n2304, bin/pins) | killed | b6786e2b6
+T6-M2 | CPZ-1 probe with the statement's own id (NOTE: PQZ_FFI_DIR re-anchored from bin/pins-head to bin/pins (the re-pinned HEAD library)) | pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs | plugin Startup_binds / Probe_uses (n2304, bin/pins) | killed | b6786e2b6
+T6-M3 | CPZ-1 the flipped proof not checked (NOTE: PQZ_FFI_DIR re-anchored from bin/pins-head to bin/pins (the re-pinned HEAD library)) | pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs | plugin Startup_binds / Probe_uses (n2304, bin/pins) | killed | b6786e2b6
+66 mutants, 66 killed

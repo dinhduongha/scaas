@@ -1,0 +1,10 @@
+PQZ anonymity spike R3: the tests and the mutant records rerun at the default set n2304-kmax4096
+command: CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/research/pool-spike/Cargo.toml --release
+--offline -j2 --features set-n2304-kmax4096 -- --test-threads=2 --nocapture; full log local (runs/r3-tests-n2304-kmax4096.log)
+
+step | commit | rc | counts
+tests/hash.rs (the n2304 vectors file is this build's) | R3 relations | 0 | 4 passed
+tests/lig.rs (the copy against the crate's R_DS circuit at n2304's preset B, both ways) | R3 relations | 0 | 1 passed
+tests/neg.rs (positive control first in each) | R3 relations | 0 | 8 passed
+tests/mutants.rs | R3 relations | 0 | 1 passed; 9 mutant records, 9/9 killed (the same mutant -> negative test map as
+runs/2026-11-30-r1-mutants.txt: DropRoot x2, DropNf, DropLo, DropCtx, DropAsp, DropVRow x3)

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Owner (M) 2026-11-23 (CTR-CHAT-24, PqVault on the shared base): a member UA may hold several of its own KEM keys in an epoch,
+//! Owner (M) 2026-11-23 (CTR-CHAT-0024, PqVault on the shared base): a member UA may hold several of its own KEM keys in an epoch,
 //! members strictly ascending by `(ua, keyId)`, one wrap each, at most 8 keys per UA. `pqvault-core` keeps every key a caller
 //! names (sorted, a repeated `(ua, keyId)` once), refuses a ninth key of one UA before any SDK call, opens each own key's
 //! wrap, and reads rights per UA (a member's added key is no new member). Offline: a seam that wraps to the repository seed's
-//! KEM keys and signs nothing.
+//! KEM keys and signs with a dummy signer, counting its signing calls (CLI-SDK-0036: nothing is signed before the confirm).
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -13,14 +13,20 @@
 
 use pqvault_core::records::*;
 use pqvault_core::{
-    keys, EpochState, Error, Instance, Link, Mode, Net, Passphrase, PqVault, VaultInfo, VaultState,
+    keys, EpochState, Error, Field, Instance, Item, ItemVersion, Link, Mode, Net, Passphrase,
+    PqVault, Prepared, VaultInfo, VaultState,
 };
-use scaas_sdk::app_core::{AppCall, AppCore, AppKey, AppPath, AppSigned, AppWrap, SecretBytes};
+use scaas_sdk::app_core::{
+    AppCall, AppCore, AppKey, AppPath, AppQuote, AppSigned, AppWrap, SecretBytes,
+};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig, SdkError};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
+
+#[path = "../../scaas-sdk/tests/common/fake_http.rs"]
+mod fake_http;
 
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 const UID: B32 = B32([1; 32]);
@@ -32,11 +38,22 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 }
 
 /// The chain's side: `factoryInfo`'s `chainUid`, a wrap to the repository seed's KEM key of the vault UA at the version asked
-/// (`kemKeyAt` as the registry answers it), every signature accepted and a dummy signer; each wrap's `(ua, keyId)` recorded.
+/// (`kemKeyAt` as the registry answers it), every signature accepted and a dummy signer; each wrap's `(ua, keyId)` recorded,
+/// each signing call and each quote counted, each prepared call's arguments kept (its answer an empty call).
 struct Seam {
     core: Arc<AppCore>,
     kem: Vec<(B32, u64, Vec<u8>)>,
     calls: Mutex<Vec<(B32, u64)>>,
+    signs: Mutex<u32>,
+    quotes: Mutex<u32>,
+    called: Mutex<Vec<Value>>,
+    /// review C-2-open: whether each prepared call named the record's signer (its gas rows then bound the regular gas)
+    named: Mutex<Vec<bool>>,
+    /// each quote's arguments, each signing call's typed data and path (review B-1)
+    quoted: Mutex<Vec<Value>>,
+    signed: Mutex<Vec<(String, String)>>,
+    /// the next prepared call fails (a node that did not answer)
+    fail_call: Mutex<bool>,
 }
 #[async_trait::async_trait]
 impl Net for Seam {
@@ -48,12 +65,18 @@ impl Net for Seam {
         &self,
         _: &str,
         _: &KeyRef,
-        _: AppPath,
-        _: String,
+        path: AppPath,
+        typed: String,
     ) -> Result<AppSigned, SdkError> {
+        self.signed
+            .lock()
+            .unwrap()
+            .push((typed, format!("{path:?}")));
+        let mut n = self.signs.lock().unwrap();
+        *n += 1;
         Ok(AppSigned {
             key_data: vec![],
-            signature: vec![1],
+            signature: vec![1, u8::try_from(*n).unwrap()],
             members: vec![],
             digest: String::new(),
             review: vec![],
@@ -89,13 +112,73 @@ impl Net for Seam {
     }
     async fn call(
         &self,
+        chain: &str,
+        _: Addr,
+        _: &str,
+        args: Value,
+        payer: KeyRef,
+        signer: Option<KeyRef>,
+    ) -> Result<AppCall, SdkError> {
+        self.named.lock().unwrap().push(signer.is_some());
+        if std::mem::take(&mut *self.fail_call.lock().unwrap()) {
+            return Err(SdkError::Argument);
+        }
+        self.called.lock().unwrap().push(args);
+        Ok(app_call(chain, &payer, submit_quote(&payer, "0", None)))
+    }
+    async fn quote(
+        &self,
         _: &str,
         _: Addr,
         _: &str,
-        _: Value,
+        args: Value,
         _: KeyRef,
-    ) -> Result<AppCall, SdkError> {
-        Err(SdkError::Argument)
+        _: KeyRef,
+    ) -> Result<AppQuote, SdkError> {
+        *self.quotes.lock().unwrap() += 1;
+        self.quoted.lock().unwrap().push(args);
+        Ok(AppQuote {
+            review: vec![],
+            quote: None,
+        })
+    }
+}
+
+/// A payer's quote of `max_cost` (wei, decimal) by `from` (its address, `None` unknown).
+fn submit_quote(payer: &KeyRef, max_cost: &str, from: Option<&str>) -> scaas_sdk::op::SubmitQuote {
+    scaas_sdk::op::SubmitQuote {
+        path: scaas_sdk::op::SubmitPath::SelfRelay {
+            payer: payer.clone(),
+        },
+        payer: from.map(Into::into),
+        gas_limit: 0,
+        regular_gas: 0,
+        gas: None,
+        gas_from: None,
+        max_fee_per_gas: "0".into(),
+        max_priority_fee_per_gas: "0".into(),
+        max_cost: max_cost.into(),
+        fee_to_relayer: "0".into(),
+        gateways: vec![],
+        tx_nonce: 0,
+        tx_type: 2,
+    }
+}
+
+/// A prepared call carrying `quote`.
+fn app_call(chain: &str, payer: &KeyRef, quote: scaas_sdk::op::SubmitQuote) -> AppCall {
+    AppCall {
+        review: vec![],
+        quote: scaas_sdk::wallet::NativeQuote {
+            key: payer.clone(),
+            chain: chain.into(),
+            from: String::new(),
+            to: String::new(),
+            value: "0".into(),
+            data: String::new(),
+            quote,
+            delegated: false,
+        },
     }
 }
 
@@ -106,6 +189,7 @@ struct World {
     seam: Arc<Seam>,
     core: Arc<AppCore>,
     me: KeyRef,
+    payer: KeyRef,
     a: B32,
     b: B32,
     c: B32,
@@ -114,7 +198,7 @@ struct World {
 /// The vault UAs 1 (`a`, the user), 2 (`b`) and 3 (`c`) of the repository seed, each with KEM keys 1 to 9.
 async fn world() -> World {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -153,15 +237,28 @@ async fn world() -> World {
         core: core.clone(),
         kem,
         calls: Mutex::new(vec![]),
+        signs: Mutex::new(0),
+        quotes: Mutex::new(0),
+        called: Mutex::new(vec![]),
+        named: Mutex::new(vec![]),
+        quoted: Mutex::new(vec![]),
+        signed: Mutex::new(vec![]),
+        fail_call: Mutex::new(false),
     });
     let pv = PqVault::with_net(sdk, core.clone(), seam.clone());
     let me = PqVault::vault_key(&seed, 1);
     assert_eq!(pv.ua(&me).unwrap(), uas[0]);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
     World {
         pv,
         seam,
         core,
         me,
+        payer,
         a: uas[0],
         b: uas[1],
         c: uas[2],
@@ -197,9 +294,10 @@ fn keys_of(m: &[MemberKey]) -> Vec<(B32, u64)> {
     m.iter().map(|m| (m.ua, m.key_id.0)).collect()
 }
 
-/// The state a node would answer for `s` (epoch 0 only), the user's own wraps by member index.
-fn state(w: &World, s: &Signed<VaultCreate>, wraps: &[Wrap]) -> VaultState {
-    let c = &s.record;
+/// The state a node would answer for the vault `p` creates (epoch 0 only, the seam's verifier accepts any signature), the
+/// user's own wraps by member index.
+fn state(w: &World, p: &Prepared<VaultCreate>) -> VaultState {
+    let (c, wraps) = (p.record(), p.wraps());
     let vid = vault_id(c.creator, c.nonce.0, 0, c.home_chain, c.home_vault_contract);
     VaultState {
         at: at(),
@@ -218,7 +316,7 @@ fn state(w: &World, s: &Signed<VaultCreate>, wraps: &[Wrap]) -> VaultState {
             pass_salt: B32::default(),
             sealed_info: c.sealed_info.0.clone(),
             nonce: c.nonce.0,
-            sig: s.sig.clone(),
+            sig: UaSig::default(),
             removals: vec![],
             own_wraps: c
                 .members
@@ -242,7 +340,7 @@ async fn each_own_key_is_kept_and_its_wrap_opens() {
     let _one = ONE.lock().await;
     let w = world().await;
     let given = [key(w.a, 2), key(w.b, 1), key(w.a, 1), key(w.a, 2)];
-    let (s, wraps) =
+    let s =
         w.pv.create_vault(
             &w.me,
             &info(),
@@ -250,13 +348,14 @@ async fn each_own_key_is_kept_and_its_wrap_opens() {
             &at(),
             Mode::Portable,
             &Passphrase::Off,
+            w.payer.clone(),
         )
         .await
         .unwrap();
     let mut want = vec![(w.a, 1), (w.a, 2), (w.b, 1)];
     want.sort();
     assert_eq!(
-        keys_of(&s.record.members),
+        keys_of(&s.record().members),
         want,
         "every key, (ua, keyId) ascending"
     );
@@ -266,13 +365,13 @@ async fn each_own_key_is_kept_and_its_wrap_opens() {
         "one wrap per key, to that key"
     );
     assert_eq!(
-        wraps
+        s.wraps()
             .iter()
             .map(|x| (x.member, x.key_id.0))
             .collect::<Vec<_>>(),
         want
     );
-    let st = w.pv.verify(state(&w, &s, &wraps)).await.unwrap();
+    let st = w.pv.verify(state(&w, &s)).await.unwrap();
     let own = &st.epochs[0].own_wraps;
     assert_eq!(own.len(), 2, "both of the user's wraps read");
     let vid = st.vault_id;
@@ -285,7 +384,7 @@ async fn each_own_key_is_kept_and_its_wrap_opens() {
         "one K_e under both keys"
     );
     // the control: a wrap of another member's key does not open by the user's
-    let theirs = wraps.iter().find(|x| x.member == w.b).unwrap();
+    let theirs = s.wraps().iter().find(|x| x.member == w.b).unwrap();
     assert!(keys::unwrap(&w.core, &w.me, theirs, vid, vid).is_err());
     // unlocked by either own wrap alone: each key's wrap is enough
     for keep in 0..2 {
@@ -316,6 +415,7 @@ async fn at_most_eight_keys_per_ua() {
             &at(),
             Mode::Portable,
             &Passphrase::Off,
+            w.payer.clone(),
         )
         .await;
     assert!(matches!(r, Err(Error::Shape)), "{:?}", r.err());
@@ -324,7 +424,7 @@ async fn at_most_eight_keys_per_ua() {
         "no wrap before the refusal"
     );
     nine.remove(8);
-    let (s, wraps) =
+    let s =
         w.pv.create_vault(
             &w.me,
             &info(),
@@ -332,16 +432,19 @@ async fn at_most_eight_keys_per_ua() {
             &at(),
             Mode::Portable,
             &Passphrase::Off,
+            w.payer.clone(),
         )
         .await
         .unwrap();
-    assert_eq!(s.record.members.len(), 9, "8 keys of a and b's one");
-    let st = w.pv.verify(state(&w, &s, &wraps)).await.unwrap();
+    assert_eq!(s.record().members.len(), 9, "8 keys of a and b's one");
+    let st = w.pv.verify(state(&w, &s)).await.unwrap();
     let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
     let mut more: Vec<MemberKey> = (1..=9).map(|k| key(w.a, k)).collect();
     more.push(key(w.b, 1));
     w.seam.calls.lock().unwrap().clear();
-    let r = w.pv.rekey(&u, &more, &[w.a], None, Link::None).await;
+    let r =
+        w.pv.rekey(&u, &more, &[w.a], None, Link::None, w.payer.clone())
+            .await;
     assert!(matches!(r, Err(Error::Shape)), "a rekey's ninth key");
     assert!(w.seam.calls.lock().unwrap().is_empty());
 }
@@ -352,7 +455,7 @@ async fn at_most_eight_keys_per_ua() {
 async fn rights_stay_per_ua() {
     let _one = ONE.lock().await;
     let w = world().await;
-    let (s, wraps) =
+    let s =
         w.pv.create_vault(
             &w.me,
             &info(),
@@ -360,41 +463,468 @@ async fn rights_stay_per_ua() {
             &at(),
             Mode::Portable,
             &Passphrase::Off,
+            w.payer.clone(),
         )
         .await
         .unwrap();
-    let st = w.pv.verify(state(&w, &s, &wraps)).await.unwrap();
+    let st = w.pv.verify(state(&w, &s)).await.unwrap();
     let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
-    let (e, ew, x) =
+    let (e, x) =
         w.pv.rekey(
             &u,
             &[key(w.a, 1), key(w.b, 1), key(w.b, 2)],
             &[w.a],
             None,
             Link::None,
+            w.payer.clone(),
         )
         .await
         .unwrap();
-    assert_eq!(keys_of(&e.record.members), {
+    assert_eq!(keys_of(&e.record().members), {
         let mut v = vec![(w.a, 1), (w.b, 1), (w.b, 2)];
         v.sort();
         v
     });
-    assert_eq!(ew.len(), 3);
+    assert_eq!(e.wraps().len(), 3);
     assert!(!x.weaker, "b's second key: no new member");
-    let (_, _, x) =
+    let (_, x) =
         w.pv.rekey(
             &u,
             &[key(w.a, 1), key(w.b, 1), key(w.c, 1)],
             &[w.a],
             None,
             Link::None,
+            w.payer.clone(),
         )
         .await
         .unwrap();
     assert!(x.weaker, "the control: c is a new member");
     // the admin right is a's (the UA), a removal names b's UA once
-    let (r, _) = w.pv.remove(&u, &[w.b, w.b]).await.unwrap();
-    assert_eq!(r.record.members, vec![w.b]);
-    assert_eq!(r.record.admin, w.a);
+    let (r, _) = w.pv.remove(&u, &[w.b, w.b], w.payer.clone()).await.unwrap();
+    assert_eq!(r.record().members, vec![w.b]);
+    assert_eq!(r.record().admin, w.a);
+}
+
+fn signs(w: &World) -> u32 {
+    *w.seam.signs.lock().unwrap()
+}
+
+/// Two prepared twins of one write, `n` signing calls before either was prepared (`kept` prepared last): preparing signed
+/// nothing, the dropped review signs nothing, its confirmed twin signs once; what is signed is the reviewed record's typed
+/// data on the portable path, and its call is the quoted call with that signature (review B-1).
+async fn dropped_then_confirmed<R: pqvault_core::records::Record>(
+    w: &World,
+    n: u32,
+    dropped: Prepared<R>,
+    kept: Prepared<R>,
+    what: &str,
+) -> Signed<R> {
+    assert_eq!(signs(w), n, "{what}: prepared, nothing signed");
+    drop(dropped);
+    assert_eq!(signs(w), n, "{what}: a review left signs nothing");
+    let quoted = w.seam.quoted.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(
+        quoted["sig"],
+        json!({"keyData": "0x", "signature": "0x", "members": []}),
+        "{what}: quoted with the signature empty"
+    );
+    let typed = typed_json(kept.record(), Domain::Portable).unwrap();
+    let c = w.pv.confirm(kept).await.unwrap();
+    assert_eq!(signs(w), n + 1, "{what}: the confirm signs once");
+    assert_eq!(
+        w.seam.signed.lock().unwrap().last().cloned().unwrap(),
+        (typed, "Portable".to_string()),
+        "{what}: the reviewed record's typed data signed"
+    );
+    assert!(c.call.is_ok(), "{what}");
+    let s = c.signed;
+    let mut last = w.seam.called.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(
+        last["sig"]["signature"],
+        json!(hex(&s.sig.signature)),
+        "{what}: its call carries that signature"
+    );
+    last["sig"] = quoted["sig"].clone();
+    assert_eq!(last, quoted, "{what}: the call is the quoted call");
+    s
+}
+
+/// CLI-SDK-0036 (rule 23): every write of `pqvault-core` is built for its review and quoted without a signing call; a review
+/// left makes zero signing calls, its confirmed twin one. A vault, an item, an edit, a tombstone, a batch, a share (a rekey
+/// adding a member), a rekey by a named author (`rekey_by`), a passphrase change, a removal, a leave, an accept and a
+/// decline. `resolve` is `edit_item` after a read of the history: the anvil e2e's conflict runs it.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_signed_before_the_confirm() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let pay = || w.payer.clone();
+    let off = Passphrase::Off;
+    let members = [key(w.a, 1), key(w.b, 1)];
+    let (vi, here) = (info(), at());
+    let mk = || {
+        w.pv.create_vault(&w.me, &vi, &members, &here, Mode::Portable, &off, pay())
+    };
+    let (a, b) = (mk().await.unwrap(), mk().await.unwrap());
+    let st = w.pv.verify(state(&w, &b)).await.unwrap();
+    assert_eq!(
+        *w.seam.quotes.lock().unwrap(),
+        2,
+        "each prepared write quoted"
+    );
+    dropped_then_confirmed(&w, 0, a, b, "a vault").await;
+    let u = w.pv.unlock(&w.me, st.clone(), &off).await.unwrap();
+    let mut login = Item::new("login");
+    login
+        .set("title", Field::Plain(json!("mail")))
+        .set("password", Field::secret(b"correct-horse").unwrap());
+    let n = signs(&w);
+    let (a, b) = (
+        w.pv.create_item(&u, &login, pay()).await.unwrap(),
+        w.pv.create_item(&u, &login, pay()).await.unwrap(),
+    );
+    let created = dropped_then_confirmed(&w, n, a, b, "an item").await;
+    let base = ItemVersion {
+        item_id: item_id(st.vault_id, w.a, created.record.nonce.0),
+        version: 1,
+        version_count: 1,
+        epoch_id: st.vault_id,
+        author: w.a,
+        value: Ok(login.clone()),
+    };
+    let n = signs(&w);
+    let (a, b) = (
+        w.pv.edit_item(&u, &base, &login, pay()).await.unwrap(),
+        w.pv.edit_item(&u, &base, &login, pay()).await.unwrap(),
+    );
+    dropped_then_confirmed(&w, n, a, b, "an edit").await;
+    let n = signs(&w);
+    let tomb = Item::deleted();
+    let (a, b) = (
+        w.pv.edit_item(&u, &base, &tomb, pay()).await.unwrap(),
+        w.pv.edit_item(&u, &base, &tomb, pay()).await.unwrap(),
+    );
+    dropped_then_confirmed(&w, n, a, b, "a tombstone").await;
+    let limits = pqvault_core::ChainLimits {
+        max_gas: 30_000_000,
+        base_gas: 400_000,
+        item_gas: 150_000,
+        byte_gas: 700,
+    };
+    let n = signs(&w);
+    let two = [login.clone(), login.clone()];
+    let mut a = w.pv.create_items(&u, &two, &limits, pay()).await.unwrap();
+    let mut b = w.pv.create_items(&u, &two, &limits, pay()).await.unwrap();
+    assert_eq!((a.len(), b.len()), (1, 1));
+    dropped_then_confirmed(&w, n, a.remove(0), b.remove(0), "a batch").await;
+    let n = signs(&w);
+    let share = [key(w.a, 1), key(w.b, 1), key(w.c, 1)];
+    let admins = [w.a];
+    let rk = || w.pv.rekey(&u, &share, &admins, None, Link::Prev, pay());
+    let ((a, x), (b, _)) = (rk().await.unwrap(), rk().await.unwrap());
+    assert!(x.weaker, "a share adds a member");
+    dropped_then_confirmed(&w, n, a, b, "a share").await;
+    let n = signs(&w);
+    let rb = || {
+        w.pv.rekey_by(&u, &w.me, w.a, &share, &admins, None, Link::Prev, pay())
+    };
+    let ((a, _), (b, _)) = (rb().await.unwrap(), rb().await.unwrap());
+    dropped_then_confirmed(&w, n, a, b, "a rekey by a named author").await;
+    let n = signs(&w);
+    let pass = Passphrase::On(sec("a new vault passphrase".as_bytes()));
+    let ch = || {
+        w.pv.rekey(&u, &members, &admins, Some(&pass), Link::Prev, pay())
+    };
+    let ((a, _), (b, _)) = (ch().await.unwrap(), ch().await.unwrap());
+    dropped_then_confirmed(&w, n, a, b, "a passphrase change").await;
+    let n = signs(&w);
+    let ((a, _), (b, _)) = (
+        w.pv.remove(&u, &[w.b], pay()).await.unwrap(),
+        w.pv.remove(&u, &[w.b], pay()).await.unwrap(),
+    );
+    dropped_then_confirmed(&w, n, a, b, "a removal").await;
+    let n = signs(&w);
+    let (a, b) = (
+        w.pv.leave(&u, pay()).await.unwrap(),
+        w.pv.leave(&u, pay()).await.unwrap(),
+    );
+    dropped_then_confirmed(&w, n, a, b, "a leave").await;
+    for yes in [true, false] {
+        let n = signs(&w);
+        let (a, b) = (
+            w.pv.accept(&u, &st, yes, None, pay()).await.unwrap(),
+            w.pv.accept(&u, &st, yes, None, pay()).await.unwrap(),
+        );
+        dropped_then_confirmed(&w, n, a, b, if yes { "an accept" } else { "a decline" }).await;
+    }
+    // review D-5: once signed, a failed call returns the signed record; calling it again signs nothing more
+    let n = signs(&w);
+    let p = w.pv.create_item(&u, &login, pay()).await.unwrap();
+    *w.seam.fail_call.lock().unwrap() = true;
+    let c = w.pv.confirm(p).await.unwrap();
+    assert!(c.call.is_err(), "the call failed");
+    assert_eq!(signs(&w), n + 1, "signed once");
+    let named = || w.seam.named.lock().unwrap().last().copied();
+    assert_eq!(
+        named(),
+        Some(true),
+        "C-2-open: a confirmed record's call names its signer"
+    );
+    let again = w.pv.prepare_signed(&at(), &c.signed, &c.wraps, pay()).await;
+    assert!(again.is_ok(), "the same signed record called again");
+    assert_eq!(
+        named(),
+        Some(false),
+        "C-2-open: a signed record called again names none"
+    );
+    assert_eq!(signs(&w), n + 1, "no second signature");
+}
+
+/// CLI-PQV-0018 (owner 2026-11-27): after the confirm, the call is sent on that confirm only when the fresh quote's payer is
+/// the reviewed one and its `max_cost` at most the reviewed one; a higher cost, another payer, an unquoted review, a failed
+/// call or a figure that does not parse asks a second confirm.
+#[test]
+fn a_fresh_quote_within_the_review_needs_no_second_confirm() {
+    let payer = KeyRef::Native {
+        seed: "s".into(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let a = Some("0x00000000000000000000000000000000000000a1");
+    let b = Some("0x00000000000000000000000000000000000000b2");
+    let leave = VaultLeave {
+        vault_id: B32([1; 32]),
+        epoch_id: B32([2; 32]),
+        member: B32([3; 32]),
+        nonce: Num(1),
+    };
+    let within = |reviewed: Option<(&str, Option<&str>)>, fresh: Option<(&str, Option<&str>)>| {
+        pqvault_core::Confirmed {
+            signed: Signed {
+                record: leave.clone(),
+                sig: UaSig::default(),
+            },
+            wraps: vec![],
+            call: fresh
+                .map(|(c, f)| app_call("anvil", &payer, submit_quote(&payer, c, f)))
+                .ok_or(Error::Unreadable),
+            reviewed: AppQuote {
+                review: vec![],
+                quote: reviewed.map(|(c, f)| submit_quote(&payer, c, f)),
+            },
+        }
+        .within_review()
+    };
+    assert!(within(Some(("100", a)), Some(("100", a))), "the same cost");
+    assert!(within(Some(("100", a)), Some(("99", a))), "a lower cost");
+    assert!(!within(Some(("100", a)), Some(("101", a))), "a higher cost");
+    assert!(!within(Some(("100", a)), Some(("100", b))), "another payer");
+    assert!(
+        !within(Some(("100", None)), Some(("100", None))),
+        "no payer named"
+    );
+    assert!(!within(None, Some(("100", a))), "an unquoted review");
+    assert!(!within(Some(("100", a)), None), "a failed call");
+    assert!(
+        !within(Some(("1e3", a)), Some(("100", a))),
+        "a figure that does not parse"
+    );
+}
+
+/// The objects a fake gateway serves, `(id, bytes)`.
+type Served = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
+
+/// An Arweave gateway serving `objects` (`id` → bytes) on `/raw/<id>`, its `/info` naming the network; and the SDK's
+/// `ArweaveFiles` over it with no bundler and no payer (only the gateway read is used here).
+async fn gateway(objects: Served) -> scaas_sdk::arweave::ArweaveFiles {
+    let (url, _) = fake_http::serve(Arc::new(move |_: &str, p: &str, _: &[u8]| {
+        if p == "/info" {
+            return (
+                200,
+                json!({"network": "arweave.N.1", "height": 1})
+                    .to_string()
+                    .into_bytes(),
+            );
+        }
+        let o = objects.lock().unwrap();
+        match o.iter().find(|(id, _)| p == format!("/raw/{id}")) {
+            Some((_, b)) => (200, b.clone()),
+            None => (404, vec![]),
+        }
+    }))
+    .await;
+    let cfg: scaas_sdk::arweave::ArweaveConfig = serde_json::from_value(json!({
+        "gateways": {"rpc": [{"url": url, "class": "default"}]},
+        "operators": ["op0"],
+        "bundlers": {"rpc": [{"url": fake_http::DOWN, "class": "default"}]},
+        "max_object": (1u64 << 17) + 16,
+    }))
+    .unwrap();
+    scaas_sdk::arweave::ArweaveFiles::new(&cfg, |_| None).unwrap()
+}
+
+/// The object an upload's signed item carries (its last `bucket + 16` bytes) and its id.
+fn object_of(u: &pqvault_core::file::FileUpload) -> (String, Vec<u8>) {
+    let n = scaas_ua::file::object_len(u.size, scaas_ua::file::CAP).unwrap() as usize;
+    (
+        u.url.strip_prefix("ar://").unwrap().to_string(),
+        u.item[u.item.len() - n..].to_vec(),
+    )
+}
+
+/// C14 (owner 2026-11-28): a `file` item is prepared without a signature, confirmed only after one gateway read of its object
+/// passed the `ctSha256` check (`FileNotRead` before, nothing signed; a gateway serving other bytes: `FileHashMismatch`, still
+/// unread), and its file opens from the object under the version's `kFile`; an edit re-seals the key for the new version (the
+/// old version's context no longer opens the new wrap); a tampered object does not open.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_item_is_signed_only_after_its_object_was_read() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let pay = || w.payer.clone();
+    let s =
+        w.pv.create_vault(
+            &w.me,
+            &info(),
+            &[key(w.a, 1)],
+            &at(),
+            Mode::Portable,
+            &Passphrase::Off,
+            pay(),
+        )
+        .await
+        .unwrap();
+    let st = w.pv.verify(state(&w, &s)).await.unwrap();
+    let u =
+        w.pv.unlock(&w.me, st.clone(), &Passphrase::Off)
+            .await
+            .unwrap();
+    let bytes: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();
+    let f = |title: &str| pqvault_core::file::FileToSave {
+        file: zeroize::Zeroizing::new(bytes.clone()),
+        title: title.into(),
+        media_type: "application/pdf".into(),
+        name: "passport.pdf".into(),
+        max_object: (1u64 << 17) + 16,
+    };
+    // the cheap refusals come before the seal (review E-5)
+    assert!(matches!(
+        w.pv.prepare_file(&u, f(""), pay()).await,
+        Err(Error::Shape)
+    ));
+    let n = signs(&w);
+    let unread =
+        w.pv.prepare_file(&u, f("Passport scan"), pay())
+            .await
+            .unwrap();
+    assert!(unread.upload().url.starts_with("ar://"));
+    assert!(matches!(
+        w.pv.confirm_file(&unread).await,
+        Err(Error::FileNotRead)
+    ));
+    assert_eq!(signs(&w), n, "nothing signed before the read");
+    let mut p =
+        w.pv.prepare_file(&u, f("Passport scan"), pay())
+            .await
+            .unwrap();
+    let (id, object) = object_of(p.upload());
+    let served = Arc::new(Mutex::new(vec![(id.clone(), vec![0u8; object.len()])]));
+    let files = gateway(served.clone()).await;
+    assert!(matches!(
+        w.pv.check_uploaded(&mut p, &files).await,
+        Err(Error::Sdk(SdkError::FileHashMismatch))
+    ));
+    assert!(!p.read_back(), "other bytes: still unread");
+    served.lock().unwrap()[0].1 = object.clone();
+    w.pv.check_uploaded(&mut p, &files).await.unwrap();
+    assert!(p.read_back());
+    let rec = p.prepared().record().clone();
+    let c = w.pv.confirm_file(&p).await.unwrap();
+    assert_eq!(signs(&w), n + 1, "signed once, after the read");
+    assert_eq!(c.signed.record, rec);
+    // the prepared file stays the caller's: a retry signs the same record, no second object (review E-4)
+    assert_eq!(w.pv.confirm_file(&p).await.unwrap().signed.record, rec);
+    // the stored version, opened as a reader opens it, and its file
+    let vid = st.vault_id;
+    let iid = item_id(vid, w.a, rec.nonce.0);
+    let version_at = |item: B32, epoch: B32, n: u32, ct: &[u8]| {
+        let x = pqvault_core::keys::ItemAt {
+            vault: vid,
+            epoch,
+            item,
+            version: n,
+            author: w.a,
+            home_chain: st.create.home_chain,
+            home: st.create.home_vault_contract,
+        };
+        ItemVersion {
+            item_id: item,
+            version: n,
+            version_count: n,
+            epoch_id: epoch,
+            author: w.a,
+            value: pqvault_core::keys::decrypt_item(&w.core, &u.epoch_key(epoch).unwrap(), &x, ct),
+        }
+    };
+    let v1 = version_at(iid, vid, 1, &rec.ciphertext.0);
+    let item = v1.value.as_ref().unwrap().clone();
+    let fi = pqvault_core::file::file_info(&item).unwrap();
+    assert_eq!(
+        (fi.size, fi.url.as_str()),
+        (1000, format!("ar://{id}").as_str())
+    );
+    let opened = w.pv.open_file(&u, &v1, object.clone()).unwrap();
+    assert_eq!(opened.with(|b| b.to_vec()), bytes);
+    // a `file` item is written by `prepare_file` only: not by create_item / create_items (review E-1)
+    assert!(matches!(
+        w.pv.create_item(&u, &item, pay()).await,
+        Err(Error::Shape)
+    ));
+    // an edit never names another object (review E-2)
+    for (k, val) in [
+        ("url", json!(format!("ar://{}", "B".repeat(43)))),
+        ("size", json!(999)),
+        ("sha256", json!(format!("0x{}", "00".repeat(32)))),
+        ("ctSha256", json!(format!("0x{}", "00".repeat(32)))),
+    ] {
+        let mut other = item.clone();
+        other.set(k, Field::Plain(val));
+        assert!(
+            matches!(
+                w.pv.edit_item(&u, &v1, &other, pay()).await,
+                Err(Error::Shape)
+            ),
+            "{k}"
+        );
+    }
+    // a note edited into a `file` item has no wrap to move
+    let mut note = Item::new("note");
+    note.set("title", Field::Plain(json!("n")));
+    let as_note = ItemVersion {
+        value: Ok(note),
+        ..version_at(iid, vid, 1, &rec.ciphertext.0)
+    };
+    assert!(matches!(
+        w.pv.edit_item(&u, &as_note, &item, pay()).await,
+        Err(Error::Shape)
+    ));
+    let mut bad = object.clone();
+    bad[20] ^= 1;
+    assert!(w.pv.open_file(&u, &v1, bad).is_err(), "a tampered object");
+    // an edit (the title) re-seals the file key for version 2
+    let mut renamed = item.clone();
+    renamed.set("title", Field::Plain(json!("Passport (2031)")));
+    let e = w.pv.edit_item(&u, &v1, &renamed, pay()).await.unwrap();
+    let v2 = version_at(iid, vid, 2, &e.record().ciphertext.0);
+    let item2 = v2.value.as_ref().unwrap();
+    assert_ne!(item2.plain("keyWrap"), item.plain("keyWrap"), "a new wrap");
+    let opened = w.pv.open_file(&u, &v2, object.clone()).unwrap();
+    assert_eq!(opened.with(|b| b.to_vec()), bytes);
+    let stale = ItemVersion {
+        version: 1,
+        version_count: 1,
+        ..version_at(iid, vid, 2, &e.record().ciphertext.0)
+    };
+    assert!(
+        matches!(w.pv.open_file(&u, &stale, object), Err(Error::Unreadable)),
+        "the old version's kFile does not open the new wrap"
+    );
 }

@@ -176,7 +176,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
     let alg = c.algorand.as_ref().ok_or(SdkError::Internal)?;
     let who = holder(id)?;
     let apps: Vec<u64> = c
-        .profile
+        .chain_profile
         .tokens
         .iter()
         .map(|t| app_id(&t.address).ok_or(SdkError::Argument))
@@ -193,7 +193,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

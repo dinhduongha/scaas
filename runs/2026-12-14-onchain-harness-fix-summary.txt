@@ -1,0 +1,17 @@
+On-chain harness fix (groups misc, pqzkeys, pqzwallet, wraplimits), 2026-12-14
+matrix.sh local on anvil (chain 31337, Amsterdam), TX_GAS_CAP=16777216, MATRIX_GROUPS as listed; deploy.sh 117 txs each run.
+Fix commit 7b4093ef5 (scripts only); before = dev 8b20e9008. Full output in the git-ignored smartcontracts/evm/runs/ logs.
+
+group | commit | rc | counts
+misc | 8b20e9008 | 1 | RouterFactoryMismatch (f2 configured with the deploy's router)
+pqzkeys | 8b20e9008 | 1 | public: RouterFactoryMismatch (fp configured with the deploy's router)
+wraplimits | 8b20e9008 | 1 | setup: vm.getCode: no bytecode for contract; is it abstract or unlinked?
+pqzkeys | 7b4093ef5 without the _authDigest change | 1 | public ok 424/424 txs, 3/3 negatives; setup: AuthRejected (PqzAuth.proofHash missing)
+pqzwallet | 7b4093ef5 without the _authDigest change | 1 | setup: no pqzkeys state (".bob")
+misc | 7b4093ef5 | 0 | txs 104/104, negatives 25/25
+pqzkeys | 7b4093ef5 | 0 | txs 736/736, negatives 29/29
+pqzwallet | 7b4093ef5 | 0 | txs 35/35
+wraplimits | 7b4093ef5 | 0 | txs 166/166, negatives 63/63
+
+misc and wraplimits ran on the tree before the _authDigest line and forge fmt of Misc.s.sol (format only); neither
+group reads _authDigest. No anvil or container left running.

@@ -44,7 +44,7 @@ const ENV: [&str; 7] = [
     "feeRecipient",
 ];
 const E_FIELDS: &str = "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient";
-/// Bounds of an untrusted list: an `msig` level holds at most 16 slots (CTR-UA-09), anything else at most 256.
+/// Bounds of an untrusted list: an `msig` level holds at most 16 slots (CTR-UA-0009), anything else at most 256.
 const MSIG_MAX_SLOTS: usize = 16;
 const MAX_LIST: usize = 256;
 /// A `bytes` / `string` value, and a `PayMeta` body, at most this long.
@@ -77,7 +77,8 @@ const NESTED: &[(&str, &str)] = &[
     // the registry's writes (scaas-sdk T13): `UARegistry`'s named arguments, the node's `NESTED`
     ("SubjectKey", "uint8 kind,bytes32 x,bytes32 y,bytes32 rpIdHash,bytes32 originHash"),
     ("KemKey", "uint8 scheme,bytes mlkemEk,bytes32 x25519"),
-    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash"),
+    ("UAPaymentKemAttr", "uint8 family,uint64 version,KemKey kem,UASig sig"),
+    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash,UAPaymentKemAttr[] paymentKems"),
     ("MsigMember", "uint16 kind,bytes32 id,uint16 weight"),
     ("MsigStructure", "uint16 threshold,MsigMember[] members"),
     ("WebAuthnKey", "bytes32 x,bytes32 y,bytes32 rpIdHash"),
@@ -89,10 +90,23 @@ const NESTED: &[(&str, &str)] = &[
     ("GrantTerms", "uint128 min,uint128 max,uint128 total,uint128 perWindow,uint32 window,uint64 validUntil,uint32 maxUses,bool delegable,bytes32 scope"),
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
+    ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     ("TokenRoles", "bytes32 minter,bytes32 rateAdmin,bytes32 guardian,bytes32 issuer,bytes32 compliance,bytes32 burner"),
     ("TokenLeg", "address underlying,uint256 num,uint256 den"),
     ("TokenRate", "uint32 rateDelay,uint16 maxRateStepBps"),
-    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening"),
+    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"),
+    // PQP-0001, ZAP-0001: the two anonymity designs' pool fields, after `pqzOpening`, `pqzPool` then `zetherPool`; every field named
+    // (`mode` too: a config without it is refused by name, never read as 0 `DEFAULT`)
+    ("PqzPoolConfig", "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"),
+    ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
+    // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash`
+    ("ZetherPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // ZAP-0015, ZAP-0084: the hidden deposit's signed statement, its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067)
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
+    ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
+    ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZAP-0022, ZAP-0084: the ragequit's signed statement
+    ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -313,10 +327,20 @@ enum Val {
     List(Vec<Val>),
 }
 
-/// The component types of a tuple type: a `(a,b,…)` list, a nested struct's fields, `PayMeta`'s five; `None` for an atom or a list.
+/// `T[k]`: the item type and k (CTR-GOV-0034's `bytes32[32] siblings`); `T[]` or any other type `None`.
+fn sized(ty: &str) -> Option<(&str, usize)> {
+    let (el, k) = ty.strip_suffix(']')?.rsplit_once('[')?;
+    Some((el, k.parse().ok()?))
+}
+
+/// The component types of a tuple type: a `(a,b,…)` list, a nested struct's fields, `PayMeta`'s five, `T[k]`'s k items
+/// (encoded as a tuple); `None` for an atom or a list.
 fn components(ty: &str) -> Result<Option<Vec<String>>> {
     if ty.ends_with("[]") {
         return Ok(None);
+    }
+    if let Some((el, k)) = sized(ty) {
+        return Ok(Some(vec![el.to_string(); k]));
     }
     if ty == "PayMeta" {
         return Ok(Some(
@@ -352,6 +376,9 @@ fn components(ty: &str) -> Result<Option<Vec<String>>> {
 fn abi_type(ty: &str) -> Result<String> {
     if let Some(el) = ty.strip_suffix("[]") {
         return Ok(format!("{}[]", abi_type(el)?));
+    }
+    if let Some((el, k)) = sized(ty) {
+        return Ok(format!("{}[{k}]", abi_type(el)?));
     }
     match components(ty)? {
         Some(c) => Ok(format!(
@@ -396,6 +423,15 @@ fn parse(ty: &str, j: &Value) -> Result<Val> {
     }
     if ty == "PayMeta" {
         return pay_meta(j);
+    }
+    if let Some((el, k)) = sized(ty) {
+        let a = j
+            .as_array()
+            .filter(|a| a.len() == k)
+            .ok_or(Error::Argument)?;
+        return Ok(Val::Tuple(
+            a.iter().map(|x| parse(el, x)).collect::<Result<_>>()?,
+        ));
     }
     if let Some(f) = nested(ty) {
         let o = j.as_object().ok_or(Error::Argument)?;
@@ -549,7 +585,9 @@ fn to_json(ty: &str, v: &Val) -> Result<Value> {
     if ty == "PayMeta" {
         return Err(Error::Argument); // kept as the canonical named form instead (`Built::meta`)
     }
-    if let (Some(el), Val::List(a)) = (ty.strip_suffix("[]"), v) {
+    if let (Some(el), Val::List(a) | Val::Tuple(a)) =
+        (ty.strip_suffix("[]").or_else(|| sized(ty).map(|x| x.0)), v)
+    {
         return Ok(Value::Array(
             a.iter().map(|x| to_json(el, x)).collect::<Result<_>>()?,
         ));
@@ -750,6 +788,22 @@ fn build(
             .map(|f| f.0.clone())
             .ok_or(Error::Argument)
     };
+    // a plan field, a dotted `a.b` (ZAP-0084) member `b` of the struct field `a`: its type and value
+    let field = |n: &str| -> Result<(String, Val)> {
+        let mut parts = n.split('.');
+        let head = parts.next().ok_or(Error::Argument)?;
+        let (mut ty, mut v) = (ty_of(head)?, get(head)?);
+        for k in parts {
+            let f = fields_of(nested(&ty).ok_or(Error::Argument)?)?;
+            let i = f.iter().position(|x| x.1 == k).ok_or(Error::Argument)?;
+            let Val::Tuple(t) = v else {
+                return Err(Error::Argument);
+            };
+            v = t.get(i).cloned().ok_or(Error::Argument)?;
+            ty = f.get(i).map(|x| x.0.clone()).ok_or(Error::Argument)?;
+        }
+        Ok((ty, v))
+    };
     let mut tys = Vec::new();
     let mut args = Vec::new();
     for t in &r.plan {
@@ -769,7 +823,7 @@ fn build(
                     Val::Tuple(e),
                 )
             }
-            Tok::Field(n) => (ty_of(n)?, get(n)?),
+            Tok::Field(n) => field(n)?,
             Tok::Extra(n, ty) => (ty.clone(), get(n)?),
             Tok::Group(g) => {
                 let t: Vec<String> = g.iter().map(|n| ty_of(n)).collect::<Result<_>>()?;
@@ -1033,7 +1087,7 @@ fn pay_meta_json(v: &Value) -> Result<Value> {
     Ok(out)
 }
 
-// --- the relay fee (CTR-MTX-27; pay-meta-tax spec §4) ---
+// --- the relay fee (CTR-MTX-0027; pay-meta-tax spec §4) ---
 
 /// `RelayFeeRouter.relayRef(target, callData) = keccak256("scaas.relayfee" ‖ uint256 chainId ‖ target ‖ keccak256(callData))`.
 pub fn relay_ref(chain_id: u64, target: &[u8; 20], call_data: &[u8]) -> [u8; 32] {

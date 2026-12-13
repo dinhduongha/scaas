@@ -28,7 +28,7 @@ public class AccountInfo {
     private boolean verified;
     /**
      * An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-     * transaction, so it cannot offer to clear it (CLI-SDK-31).
+     * transaction, so it cannot offer to clear it (CLI-SDK-0031).
      */
     private boolean delegated;
 

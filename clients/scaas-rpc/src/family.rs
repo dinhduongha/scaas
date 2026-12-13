@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 /// The family clients' request timeout: today's adapters' 20 s, kept (spec §11.1 step 2), not the list's `timeout_ms`.
 pub const FAMILY_TIMEOUT_MS: u64 = 20_000;
-/// The longest answer a family endpoint may send (CLI-RPC-07).
+/// The longest answer a family endpoint may send (CLI-RPC-0007).
 pub const ANSWER_MAX: usize = 16 << 20;
 
 /// Why a quorum read (`agreed`) gave no answer: endpoint 0's own error, or too few endpoints repeating it.
@@ -60,7 +60,7 @@ impl std::fmt::Display for FamilyError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FamilyError::Failure(e) => write!(f, "{e}"),
-            // the text a caller logs: the endpoint's words, capped and redacted (CLI-RPC-11)
+            // the text a caller logs: the endpoint's words, capped and redacted (CLI-RPC-0011)
             FamilyError::Rpc { method, error } => {
                 write!(
                     f,
@@ -89,7 +89,7 @@ impl From<EndpointFailure> for FamilyError {
     }
 }
 
-/// CLI-RPC-03 (T24.8): endpoint 0 passes its identity (`probe.same_chain`, cached once read) before any read of it outside the
+/// CLI-RPC-0003 (T24.8): endpoint 0 passes its identity (`probe.same_chain`, cached once read) before any read of it outside the
 /// failover, which checks every endpoint itself; a later endpoint's read here (a quorum read) is not checked: its answer only
 /// counts towards agreement with endpoint 0's.
 pub async fn admit_first<P: Probe>(
@@ -315,7 +315,7 @@ impl Client {
             .await?)
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04): `f` on endpoint 0, then on each next endpoint that is this network (`probe.same_chain`) and not
+    /// ARCH-POS-0015 (CLI-RPC-0004): `f` on endpoint 0, then on each next endpoint that is this network (`probe.same_chain`) and not
     /// behind the head endpoint 0 last showed ([`Pool::saw_block`]); a later endpoint's `ReadError::Revert` is no verdict.
     pub async fn failover<T, P, F, Fut>(&self, probe: &P, f: F) -> Result<Answer<T>, RpcError>
     where
@@ -337,7 +337,7 @@ mod tests {
     }
 }
 
-/// One endpoint's answer to a family send (CLI-RPC-08; plan T30): it holds the transaction (its id answered, or the family's
+/// One endpoint's answer to a family send (CLI-RPC-0008; plan T30): it holds the transaction (its id answered, or the family's
 /// already-known answer), a well-formed refusal with its reason capped and redacted, or a failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SendOutcome {

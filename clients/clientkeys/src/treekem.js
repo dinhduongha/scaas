@@ -4,7 +4,7 @@
 // init chain, K, the tree wrap, the info and the marker) and §10 (replay, not followed, the compromise warning). The tree is
 // app-agnostic (owner 2026-11-23): every label and the app's derivation above K are a scope's (`treeScope`); PqChat's is
 // one instance (`PQCHAT_TREE`). The records are the tree's of src/pqchat-tree.js. The bytes of
-// smartcontracts/vectors/pqchat/tree-secrets.json; clients/ua-rs is held to them (T2).
+// smartcontracts/vectors/pqchat/tree-secrets/; clients/ua-rs is held to them (T2).
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { gcm, gcmsiv } from "@noble/ciphers/aes.js";
@@ -45,6 +45,11 @@ export function treeScope(prefix, { infoKey, typed, purpose }) {
     joiner: l("joiner"),
     epoch: l("epoch"),
     key: l("key"),
+    // the path-less delta §4.1 (R20, C43, C47)
+    next: l("next"),
+    addJoiner: l("add-joiner"),
+    confirm: l("confirm"),
+    addNonce: l("add-nonce"),
     wrap: `${prefix}/wrap`,
     tagPath: keccak_256(l("path-context")),
     tagContext: keccak_256(l("context")),
@@ -54,7 +59,7 @@ export function treeScope(prefix, { infoKey, typed, purpose }) {
   });
 }
 /** PqChat's instance: `scaas/pqchat/v1/tree/…`, mode 0's `infoKey` above K (spec §5), its records signed as every PqChat
- *  record (`typed` under DS_C, PURPOSE_PQCHAT; CTR-CHAT-03). */
+ *  record (`typed` under DS_C, PURPOSE_PQCHAT; CTR-CHAT-0003). */
 export const PQCHAT_TREE = treeScope("scaas/pqchat/v1/tree", {
   infoKey: pc.infoKey,
   typed: (name, s) => (tr.TREE_TYPES[name] ? tr.treeTyped(name, s) : pc.typed(name, s)),
@@ -157,11 +162,46 @@ export const epochContext = (sc, x) =>
   );
 export const joinerSecret = (sc, commitSecret, treeId, epochId) =>
   H(commitSecret, concatBytes(sc.joiner, b(treeId), b(epochId)));
-/** `S_e = H(joiner, …/epoch ‖ ctx_e)`, `K_e = H(S_e, …/key)`. */
+/** A path-less Add's joiner (the delta §4.1, R20): `H(next_e, …/add-joiner ‖ treeId ‖ epochId ‖ hash(adds))`. */
+export const addJoinerSecret = (sc, next, treeId, epochId, addsHash) =>
+  H(next, concatBytes(sc.addJoiner, b(treeId), b(epochId), b(addsHash)));
+/** `S_e = H(joiner, …/epoch ‖ ctx_e)`, `K_e = H(S_e, …/key)`, `next_e = H(S_e, …/next)` and the confirmation
+ *  `confirmTag = H(S_e, …/confirm ‖ ctx_e)`, at epoch 0 over `genesisCtx` (the delta §4.1, C43): four branches of one `S`. */
 export function schedule(sc, joiner, fields) {
   const ctx = epochContext(sc, fields);
   const S = H(joiner, concatBytes(sc.epoch, ctx));
-  return { ctx, joiner: b(joiner), S, K: H(S, sc.key) };
+  const tagCtx = fields.epoch === 0 ? b(fields.treeId) : ctx;
+  return {
+    ctx,
+    joiner: b(joiner),
+    S,
+    K: H(S, sc.key),
+    next: H(S, sc.next),
+    tag: H(S, concatBytes(sc.confirm, tagCtx)),
+  };
+}
+/** The most tries of a path-less Add's nonce (C47). */
+export const ADD_NONCE_TRIES = 8;
+/** A path-less Add's nonce (C47): the first 8 B, big-endian, of `H(kemSeed, …/add-nonce ‖ treeId ‖ parentEpochId ‖
+ *  parentTreeHash ‖ hash(adds) ‖ u32be(try))`, a BigInt (a uint64). */
+export function addNonce(sc, kemSeed, { treeId, parentEpochId, parentTreeHash, addsHash }, tryN) {
+  if (!(Number.isInteger(tryN) && tryN >= 0 && tryN < ADD_NONCE_TRIES)) refuse("TreeAddNonce");
+  const h = H(
+    kemSeed,
+    concatBytes(sc.addNonce, b(treeId), b(parentEpochId), b(parentTreeHash), b(addsHash), u32(tryN)),
+  );
+  return h.subarray(0, 8).reduce((a, x) => (a << 8n) | BigInt(x), 0n);
+}
+/** The `try` < ADD_NONCE_TRIES whose `addNonce` is the record's `nonce`, or -1 (the own-commit test, C47, the delta §6.5). */
+export function addNonceTry(sc, kemSeed, c) {
+  const x = {
+    treeId: c.treeId,
+    parentEpochId: c.parentEpochId,
+    parentTreeHash: c.parentTreeHash,
+    addsHash: tr.arrayHash("TreeAdd", c.adds),
+  };
+  for (let t = 0; t < ADD_NONCE_TRIES; t++) if (addNonce(sc, kemSeed, x, t) === BigInt(c.nonce)) return t;
+  return -1;
 }
 /** The context fields of epoch 0 (C29) and of a commit. */
 export const genesisFields = (session) => ({
@@ -238,6 +278,10 @@ export function openTreeWrap(sc, { wrap, ctxId, epochId, kemPk }, key) {
  *  the randomness. In order: genesisCtx → joiner_0, K_0 → the wraps and sealedInfo → the record → treeId (the signature is the
  *  caller's). */
 export function createGenesis(sc, { session, kems, uaRecordOf, accepted, info, rand }) {
+  // C41: a bound above 510 is a record the contract refuses: nothing built or signed (the path-less review's E-3 = C-5)
+  // ARCH-POS-0033: the size 512 or 1,024 and the bound under it, else refused likewise
+  if (!tr.TREE_SIZES.includes(session.treeLeaves)) refuse("PqChatShape");
+  if ((session.pathRefreshBound ?? 0) > tr.pathRefreshBoundMax(session.treeLeaves)) refuse("PqChatShape");
   const kemPks = session.members.map((m, i) => recordKey(m.ua, m.keyId, kems[i], uaRecordOf, accepted));
   const fields = genesisFields(session);
   const joiner0 = rand("joiner-0", 32);
@@ -255,7 +299,13 @@ export function createGenesis(sc, { session, kems, uaRecordOf, accepted, info, r
     }),
   );
   const sealedInfo = sealTreeInfo(sc, sch.K, fields.epochId, fields.epochId, info, rand("sealed-info-nonce", 12));
-  const record = { ...session, wrapHashes: wraps.map((w) => w.hash), sealedInfo };
+  // the record in the type's field order, epoch 0's tag last (C43)
+  const record = Object.fromEntries(
+    pc.TYPES.PqChatSession.map((f) => [
+      f.name,
+      { ...session, wrapHashes: wraps.map((w) => w.hash), sealedInfo, confirmTag: hex(sch.tag) }[f.name],
+    ]),
+  );
   return {
     record,
     sessionId: hex(fields.epochId),
@@ -286,26 +336,46 @@ export function pathFromList(authorLeaf, ctTargets, leaves) {
 /** Builds a commit on `tree` (the parent tree, src/pqchat-tree.js form) at `parent` (`{ epochId, epoch, treeHash }`).
  *  `adds[i]` is a `TreeAdd` with its `kemPk` and `sig` (its registry record, authenticated by `uaRecordOf` and `accepted`,
  *  C-1); `keyOf(node)` the key of a target the parent tree holds (a leaf's registry key
- *  or a node key); `info` a full info or null (the marker); `rand(name, n)` the randomness. `faults` is for refusal rows
+ *  or a node key); `info` a full info or null (the marker); `rand(name, n)` the randomness. `pathless` (the delta §4.1, §6.5):
+ *  a path-less Add on the head handle `head` (`{ epochId, treeHash, next }` of the replay, `TreeHandle` unless it is
+ *  `parent`'s), its nonce `addNonce` at `try` (default 0) unless `nonce` is given. `faults` is for refusal rows
  *  only (a commit whose author signs what it built wrong: `nodeKeys`, `ct[j]` a `sealedSecret`, `eph[j]` a small-order
- *  `x25519Eph` of ciphertext j, `welcomeJoiner`, `welcomeEph[i]` the same in Welcome i, `infoK`);
+ *  `x25519Eph` of ciphertext j, `welcomeJoiner`, `welcomeEph[i]` the same in Welcome i, `infoK`, `tag` a confirmTag);
  *  a foreign `kemSeed` is a commit that seed did not build. Returns the record (unsigned), its pieces, the tree after
  *  it and the secrets. */
 export function buildCommit(sc, a, faults = {}) {
   const adds = a.adds ?? [];
   const removes = a.removes ?? [];
+  const pathless = a.pathless === true;
   const addRecs = adds.map(({ kemPk, sig, ...x }) => x);
   // C-1: each added key authenticated by its registry record, and the Add's kemHash its hash, before it is used
   for (const x of adds) {
     const k = recordKey(x.ua, x.keyId, x, a.uaRecordOf, a.accepted);
     if (kemHashOf(k) !== hex(x.kemHash)) refuse("TreeKeyHash");
   }
-  const p = tr.filteredPathAfter(a.tree, a.leaf, { removes, adds: addRecs });
+  const addsHash = tr.arrayHash("TreeAdd", addRecs);
+  if (pathless) {
+    // claude-19: the head handle is the record's parent, else nothing is built
+    const hd = a.head;
+    if (!hd?.next || hex(hd.epochId) !== hex(a.parent.epochId) || hex(hd.treeHash) !== hex(a.parent.treeHash))
+      refuse("TreeHandle");
+  }
+  const nonce =
+    a.nonce ??
+    (pathless
+      ? addNonce(
+          sc,
+          a.kemSeed,
+          { treeId: a.treeId, parentEpochId: a.parent.epochId, parentTreeHash: a.parent.treeHash, addsHash },
+          a.try ?? 0,
+        )
+      : refuse("TreeNonce"));
+  const p = pathless ? [] : tr.filteredPathAfter(a.tree, a.leaf, { removes, adds: addRecs });
   const ctTargets = p.flatMap((q) => q.targets);
   const head = {
     sessionId: a.sessionId,
     author: a.author,
-    nonce: a.nonce,
+    nonce,
     epoch: a.parent.epoch + 1,
     parentEpochId: a.parent.epochId,
     treeId: a.treeId,
@@ -313,11 +383,11 @@ export function buildCommit(sc, a, faults = {}) {
     leaf: a.leaf,
     keyId: a.keyId,
   };
-  const ctx = pathContext(sc, { ...head, removes, adds: addRecs }, ctTargets);
-  const ps = pathSecrets(sc, firstPathSecret(sc, a.kemSeed, ctx), p.length);
+  const ctx = pathless ? null : pathContext(sc, { ...head, removes, adds: addRecs }, ctTargets);
+  const ps = pathless ? [] : pathSecrets(sc, firstPathSecret(sc, a.kemSeed, ctx), p.length);
   const nodeKeys = faults.nodeKeys ?? ps.slice(0, p.length).map((s) => hex(nodeKeyOf(sc, s).kemPk));
   const nodeKeyHashes = nodeKeys.map((k) => hex(keccak_256(b(k))));
-  const epochId = hex(pc.epochId(a.sessionId, a.author, a.nonce));
+  const epochId = hex(pc.epochId(a.sessionId, a.author, nonce));
   const added = new Map(addRecs.map((x, i) => [2 * x.leaf, adds[i].kemPk]));
   const cts = [];
   p.forEach((q, k) =>
@@ -340,7 +410,7 @@ export function buildCommit(sc, a, faults = {}) {
     }),
   );
   const ctHashes = cts.map((c) => hex(tr.treeStructHash("PathCt", c.ct)));
-  const applied = tr.applyCommit(a.tree, { ...head, removes, adds: addRecs, nodeKeyHashes });
+  const applied = tr.applyCommit(a.tree, { ...head, pathless, removes, adds: addRecs, nodeKeyHashes });
   const rec = {
     ...head,
     leaves: applied.tree.leaves,
@@ -352,8 +422,11 @@ export function buildCommit(sc, a, faults = {}) {
     ctListHash: hex(tr.pathListHash(ctTargets, ctHashes)),
     treeHash: applied.treeHash,
   };
-  const commitSecret = ps[p.length];
-  const sch = schedule(sc, joinerSecret(sc, commitSecret, a.treeId, epochId), commitFields(rec));
+  const commitSecret = pathless ? null : ps[p.length];
+  const joiner = pathless
+    ? addJoinerSecret(sc, a.head.next, a.treeId, epochId, addsHash)
+    : joinerSecret(sc, commitSecret, a.treeId, epochId);
+  const sch = schedule(sc, joiner, commitFields(rec));
   const wraps = adds.map((x, i) => {
     const w = sealTreeWrap(sc, {
       joiner: faults.welcomeJoiner ?? sch.joiner,
@@ -377,17 +450,18 @@ export function buildCommit(sc, a, faults = {}) {
     a.info,
     a.rand("sealed-info-nonce", 12),
   );
+  const confirmTag = hex(faults.tag ?? sch.tag);
   // the record in the type's field order
   const record = Object.fromEntries(
     tr.TREE_TYPES.PqChatCommit.map((f) => [
       f.name,
-      { ...rec, wrapHashes: wraps.map((w) => w.hash), sealedInfo }[f.name],
+      { ...rec, wrapHashes: wraps.map((w) => w.hash), sealedInfo, pathless, confirmTag }[f.name],
     ]),
   );
   return {
     record,
     epochId,
-    pathContext: hex(ctx),
+    pathContext: ctx === null ? null : hex(ctx),
     ps: ps.map(hex),
     ctTargets,
     ctHashes,
@@ -402,19 +476,24 @@ export function buildCommit(sc, a, faults = {}) {
 // ------------------------------------------------------------------ the home's state, as the contract keeps it (a model)
 
 const kemHashOf = (kemPk) => hex(keccak_256(b(kemPk)));
-const clone = (v) => JSON.parse(JSON.stringify(v));
+const clone = (v) => structuredClone(v);
 /** An exit's record as the contract's `leaveAt` / `removalAt` serve it: without `treeId` (the session's, `treeOf`). */
 const keptExit = ({ treeId, ...r }) => r;
 
 /** A model of one home's state for a tree session (spec §6, §7): the records with their signatures, the pieces, the exits kept
  *  under each epoch, the leaves' `joinEpoch` and wrap index, the node keys, `gone` and the key periods. `kems`: `"<ua>/<keyId>"`
  *  → `{ kemPk, sig }` (the registry's `kemKeyAt`), `uaRecords`: ua → its registry record `{ kind, keyData }`, an updated
- *  `msig`'s with `versions` (its `msigAt` answers, CTR-UA-74; an `msig`'s members by their own). The
+ *  `msig`'s with `versions` (its `msigAt` answers, CTR-UA-0074; an `msig`'s members by their own). The
  *  contract's checks are pqchat-tree.js's `applyCommit` and the pieces' hashes; the model lands what it is given, as an
  *  endpoint that lies would serve it. */
 export function newHome({ genesis, sig, kems, uaRecords }) {
   const s = genesis.record;
-  const tree = tr.coldTree(s.members.map((m) => ({ ...m, kemHash: kemHashOf(kems.get(`${m.ua}/${m.keyId}`).kemPk) })));
+  const tree = tr.coldTree(
+    s.members.map((m) => ({ ...m, kemHash: kemHashOf(kems.get(`${m.ua}/${m.keyId}`).kemPk) })),
+    s.pathRefreshBound,
+    s.groupMode === 2,
+    s.treeLeaves,
+  );
   return {
     sessionId: genesis.sessionId,
     treeId: genesis.treeId,
@@ -426,6 +505,7 @@ export function newHome({ genesis, sig, kems, uaRecords }) {
     join: new Map(s.members.map((_, i) => [i, { joinEpoch: 0, wrapIndex: i }])),
     nodeKey: new Map(),
     gone: new Map(),
+    owed: 0,
     periods: new Map(),
     kems,
     uaRecords,
@@ -459,6 +539,7 @@ export function landCommit(h, built, sig) {
   );
   for (const ua of applied.tree.goneUa) if (!h.gone.has(ua)) h.gone.set(ua, { kind: 2, epoch: c.epoch });
   h.tree = applied.tree;
+  h.owed = 0;
   h.epochs.push({
     id: built.epochId,
     record: c,
@@ -478,6 +559,8 @@ export function landGone(h, kind, struct, record, sig) {
   const uas = kind === 1 ? [record.member] : record.members;
   const head = h.epochs.at(-1);
   (kind === 1 ? head.leaves : head.removals).push({ record: keptExit(record), sig });
+  // the contract's `owed`: the live leaves of each UA not gone before, owed by the next commit
+  for (const ua of uas) if (!h.gone.has(ua)) h.owed += leavesOf(h.tree, ua);
   h.tree = tr.markGone(h.tree, uas);
   for (const ua of uas) if (!h.gone.has(ua)) h.gone.set(ua, { kind, epoch: h.epochs.length - 1 });
   return h;
@@ -508,6 +591,8 @@ export function reader(h, tamper = (_, v) => v) {
       used: h.tree.used,
       treeHash: headHash(h),
       genesisTreeHash: h.genesisTreeHash,
+      sincePath: h.tree.sincePath,
+      owed: h.owed,
     })),
     treeLeaves: view("treeLeaves", () =>
       Array.from({ length: h.tree.leaves }, (_, i) => {
@@ -579,8 +664,13 @@ const isNat = (v) => Number.isSafeInteger(v) && v >= 0;
 const notVerifiable = (e) => {
   if (e?.code === "UANotVerifiable") refuse("UANotVerifiable");
 };
+/** ARCH-POS-0033: a session of 1,024 takes no ML-DSA-87 signer on its tree records (the contract's `PqChatTreeSigner`): a
+ *  served one is a lying read. */
+function signerFits(rd, S0, signer, read) {
+  if (S0.treeLeaves > 512 && rd.uaRecordOf(hex(signer))?.kind === tr.KIND_MLDSA87) corrupt(read);
+}
 /** A record's signature for its signer's kind, as the contract's `requirePortable` judges it (F-3): a single key of each holder
- *  kind, an `msig` by its kept members over its structure at the version its `signature` (the tag) names (CTR-UA-74, the reader
+ *  kind, an `msig` by its kept members over its structure at the version its `signature` (the tag) names (CTR-UA-0074, the reader
  *  rule: the reader's `uaRecordOf` gives its `versions`; never another version), WebAuthn. Returns every `[msig, version]` the
  *  signature names (C-4, R-1: the signer's tag and each signing `msig` member slot's, `uv.namedVersions`; none for a single key),
  *  for the walk's order check (step 6). */
@@ -600,7 +690,7 @@ function verified(sc, rd, struct, record, signer, sig, read) {
   if (v === null) corrupt(read);
   return v;
 }
-/** CTR-UA-74 step 6: each `[msig, v]` a record names (`verified`: its signer's and each signing `msig` member's) against `floor`
+/** CTR-UA-0074 step 6: each `[msig, v]` a record names (`verified`: its signer's and each signing `msig` member's) against `floor`
  *  (the versions before its slot), raised into `slot` (versions ≥ 1 only); one below: a lying read. */
 const versionUp = (floor, slot, named, read) => {
   for (const [ua, v] of named) {
@@ -654,8 +744,9 @@ const holds = (t, ua) => t.nodes.some((n, x) => x % 2 === 0 && n?.ua === ua);
 const leavesOf = (t, ua) => t.nodes.filter((n, x) => x % 2 === 0 && n?.ua === ua).length;
 /** The most epochs an exit may name below the head it is applied at (C9, the spec check sc-E-2). */
 export const EXIT_LAG_MAX = 16;
-/** The most exits one head keeps: each newly flags a UA with a leaf or a keyless admin (A-4); ua-rs `EXITS_MAX` (C-6). */
-export const EXITS_MAX = tr.TREE_LEAVES_MAX + tr.TREE_ADMINS_MAX;
+/** The most exits one head keeps: each newly flags a UA with a leaf or a keyless admin (A-4); ua-rs `exits_max` (C-6): in
+ *  a session of `size` leaves (ARCH-POS-0033) `size + TREE_ADMINS_MAX`. */
+export const exitsMax = (size) => size + tr.TREE_ADMINS_MAX;
 const isPow2 = (n) => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
 
 /** §8 step 2, §10 steps 2, 4 and 5: the session record, the snapshot, then every record from the cold tree of the signed
@@ -673,16 +764,22 @@ function walk(sc, rd, pin = null, keep = []) {
     (r) =>
       isB32(r.creator) &&
       Array.isArray(r.members) &&
-      r.members.length <= tr.TREE_LEAVES_MAX &&
+      tr.TREE_SIZES.includes(r.treeLeaves) &&
+      r.members.length <= r.treeLeaves &&
       r.members.every((m) => isObj(m) && isB32(m.ua) && isNat(m.keyId)) &&
       Array.isArray(r.admins) &&
       isHex(r.sealedInfo) &&
       b(r.sealedInfo).length >= 1 &&
-      b(r.sealedInfo).length <= TREE_INFO_MAX,
+      b(r.sealedInfo).length <= TREE_INFO_MAX &&
+      isNat(r.pathRefreshBound) &&
+      r.pathRefreshBound <= tr.pathRefreshBoundMax(r.treeLeaves) &&
+      isB32(r.confirmTag),
     "sessionOf()",
   );
   const v0 = verified(sc, rd, "PqChatSession", S0, S0.creator, s.sig, "sessionOf()");
-  if (S0.groupMode !== 1) refuse("PqChatModeEntry");
+  // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-0033)
+  if (S0.groupMode !== 1 && S0.groupMode !== 2) refuse("PqChatModeEntry");
+  signerFits(rd, S0, S0.creator, "sessionOf()");
   const sid = hex(pc.sessionId(S0.creator, S0.nonce));
   const treeId = hex(tr.treeId(S0));
   const t = served(rd.treeOf(), isObj, "treeOf()");
@@ -713,7 +810,7 @@ function walk(sc, rd, pin = null, keep = []) {
   const kept = (n) => keep === "all" || n === a.n0 || n === head || keep.includes(n);
   let tree;
   let gone = new Map();
-  // CTR-UA-74 step 6: per `msig` the highest version its records named so far (never below the pin's)
+  // CTR-UA-0074 step 6: per `msig` the highest version its records named so far (never below the pin's)
   let versions = new Map();
   if (pin) {
     if (pin.treeId !== treeId || head < pin.epoch) refuse("TreeCheckpoint");
@@ -726,7 +823,7 @@ function walk(sc, rd, pin = null, keep = []) {
     versionUp(new Map(), versions, v0, "sessionOf()");
     const cold = S0.members.map((m) => ({ ...m, kemHash: kemHashOf(kemAt(rd, m.ua, m.keyId)) }));
     try {
-      tree = tr.coldTree(cold);
+      tree = tr.coldTree(cold, S0.pathRefreshBound, S0.groupMode === 2, S0.treeLeaves);
     } catch (e) {
       // a signed member list the contract refuses (one key at two leaves): a lying read
       if (e instanceof pc.PqChatError) corrupt("sessionOf()");
@@ -781,7 +878,11 @@ function walk(sc, rd, pin = null, keep = []) {
     t.treeId === treeId &&
     t.leaves === w.leaves &&
     t.used === w.used &&
+    t.sincePath === w.sincePath &&
     t.treeHash === tr.treeHash(w) &&
+    // R2-D-1 of the T4-T9 re-check: `owed` equals the leaves the head's exits the walk read owe, so a strict-majority `treeOf`
+    // covers the exits (an endpoint serving the true `treeOf` and hiding an exit record is a lying read)
+    t.owed === a.exits[head].reduce((sum, x) => sum + leavesOf(w, x.ua), 0) &&
     (pin || t.genesisTreeHash === tr.treeHash(a.trees[0])) &&
     leaves.length >= w.used &&
     leaves.length <= w.leaves &&
@@ -830,10 +931,10 @@ function commitAt(sc, rd, a, n) {
       hex(pc.epochId(a.sid, r.author, r.nonce)) === a.ids[n] &&
       r.treeId === a.treeId &&
       isPow2(r.leaves) &&
-      r.leaves <= tr.TREE_LEAVES_MAX &&
+      r.leaves <= a.S0.treeLeaves &&
       Number.isInteger(r.leaf) &&
       r.leaf < r.leaves &&
-      len(r.removes) + len(r.adds) <= tr.TREE_CHANGES_MAX &&
+      len(r.removes) + len(r.adds) <= tr.changesMax(a.S0.treeLeaves) &&
       len(r.admins) <= tr.TREE_ADMINS_MAX &&
       len(r.nodeKeyHashes) <= Math.log2(r.leaves) &&
       len(r.wrapHashes) === len(r.adds) &&
@@ -841,9 +942,13 @@ function commitAt(sc, rd, a, n) {
       isHex(r.sealedInfo) &&
       b(r.sealedInfo).length >= 1 &&
       b(r.sealedInfo).length <= TREE_INFO_MAX &&
+      typeof r.pathless === "boolean" &&
+      (r.pathless === false || a.S0.groupMode === 2) &&
+      isB32(r.confirmTag) &&
       [...r.removes, ...r.adds].every((x) => isObj(x) && Number.isInteger(x.leaf) && x.leaf < r.leaves),
     where,
   );
+  signerFits(rd, a.S0, ok.author, where);
   const v = verified(sc, rd, "PqChatCommit", ok, ok.author, sig, where);
   return { c, v };
 }
@@ -854,7 +959,7 @@ function commitAt(sc, rd, a, n) {
  *  from verified data (C-3); a leave by a UA live at `h`; a removal by an admin of `h`, of UAs live at `h` or in its admins;
  *  nobody gone before `h`. Together (B2-6): no UA exits twice under one head (A-4), the leaves they owe fit one commit (C21),
  *  and the last admin with a leaf goes by a removal only when no member keeps a leaf (C24 read with C38). Each signer's structure
- *  version at or above `versions` before them (CTR-UA-74 step 6), which they raise. */
+ *  version at or above `versions` before them (CTR-UA-0074 step 6), which they raise. */
 function exitsAt(sc, rd, a, h, tree, gone, versions) {
   const out = [];
   const floor = new Map(versions);
@@ -864,7 +969,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
     for (let m = h; m >= 0 && m >= h - EXIT_LAG_MAX; m--) if (idAt(sc, rd, a, m) === hex(r.epochId)) return m;
     return corrupt(read);
   };
-  const count = (v, read) => served(v, (x) => isNat(x) && x <= EXITS_MAX, read);
+  const count = (v, read) => served(v, (x) => isNat(x) && x <= exitsMax(a.S0.treeLeaves), read);
   const exit = (v, ok, read) =>
     served(
       v,
@@ -883,6 +988,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
     };
     named(r, read);
     if (!holds(tree, r.member) || before(r.member)) corrupt(read);
+    signerFits(rd, a.S0, r.member, read);
     versionUp(floor, versions, verified(sc, rd, "PqChatTreeLeave", r, r.member, sig, read), read);
     out.push({ ua: r.member, kind: 1 });
   }
@@ -895,7 +1001,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
         isNat(r.nonce) &&
         isB32(r.admin) &&
         Array.isArray(r.members) &&
-        r.members.length <= EXITS_MAX &&
+        r.members.length <= exitsMax(a.S0.treeLeaves) &&
         r.members.every(isB32),
       read,
     );
@@ -917,6 +1023,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
       !before(r.admin) &&
       r.members.every((m) => (holds(tree, m) || a.admins[h].includes(m)) && !before(m));
     if (!ok) corrupt(read);
+    signerFits(rd, a.S0, r.admin, read);
     versionUp(floor, versions, verified(sc, rd, "PqChatTreeRemove", r, r.admin, sig, read), read);
     for (const m of r.members) out.push({ ua: m, kind: 2 });
   }
@@ -926,7 +1033,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
   const memberStays = tree.nodes.some((x, i) => i % 2 === 0 && x && stays(x.ua));
   if (
     goes.size !== out.length ||
-    out.reduce((sum, x) => sum + leavesOf(tree, x.ua), 0) > tr.TREE_CHANGES_MAX ||
+    out.reduce((sum, x) => sum + leavesOf(tree, x.ua), 0) > tr.changesMax(a.S0.treeLeaves) ||
     (a.admins[h].some(leafyAdmin) &&
       !a.admins[h].some((u) => leafyAdmin(u) && stays(u)) &&
       memberStays &&
@@ -941,7 +1048,7 @@ const recordHash = (a, n) =>
 /** The checkpoint at epoch `n` of a walk (C26, the spec check sc-F-3): the treeId, the number, the hash of the record that won
  *  there, the public tree after its commit with its no-return sets, the `gone` register before its exits (`[ua, kind, epoch]`),
  *  the exits applied at it (`[ua, kind]`) and, before its exits, each `msig`'s highest structure version its records named
- *  (`[ua, version]`, versions ≥ 1 only; CTR-UA-74 step 6), each list sorted. `n` an epoch the walk kept. */
+ *  (`[ua, version]`, versions ≥ 1 only; CTR-UA-0074 step 6), each list sorted. `n` an epoch the walk kept. */
 export function pinAt(a, n) {
   const byUa = (x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] - y[1]);
   return {
@@ -1060,7 +1167,8 @@ export function replay(sc, rd, dev, store = null, from = null) {
     }
   }
   const adminsAt = (n) => a.admins[n];
-  // 6. the secret range's pieces, by public data only, all read before anything is opened (C22)
+  // 6. the secret range's pieces, by public data only, all read before anything is opened (C22); a record whose `ctCount`
+  // is 0 (a path-less Add, the last live leaf's commit) has no list: the record and, at the join, the wrap (the delta §6)
   const plan = [];
   for (let n = first; n <= last; n++) {
     if (n === 0) {
@@ -1071,17 +1179,20 @@ export function replay(sc, rd, dev, store = null, from = null) {
     }
     const c = recs[n];
     const p = { n, own: c.author === dev.ua && c.keyId === dev.keyId && c.leaf === leaf, j: -1 };
-    p.list = served(
-      rd.pathListOf(n),
-      (x) => isObj(x) && Array.isArray(x.ctTargets) && Array.isArray(x.ctHashes),
-      `pathListOf(${n})`,
-    );
-    if (
-      JSON.stringify(p.list.ctTargets) !== JSON.stringify(a.targets[n]) ||
-      p.list.ctHashes.length !== c.ctCount ||
-      hex(tr.pathListHash(p.list.ctTargets, p.list.ctHashes)) !== c.ctListHash
-    )
-      corrupt(`pathListOf(${n})`);
+    if (c.ctCount === 0) p.list = { ctTargets: [], ctHashes: [] };
+    else {
+      p.list = served(
+        rd.pathListOf(n),
+        (x) => isObj(x) && Array.isArray(x.ctTargets) && Array.isArray(x.ctHashes),
+        `pathListOf(${n})`,
+      );
+      if (
+        JSON.stringify(p.list.ctTargets) !== JSON.stringify(a.targets[n]) ||
+        p.list.ctHashes.length !== c.ctCount ||
+        hex(tr.pathListHash(p.list.ctTargets, p.list.ctHashes)) !== c.ctListHash
+      )
+        corrupt(`pathListOf(${n})`);
+    }
     if (!p.own) {
       const mine = new Set([2 * leaf, ...tr.directPath(2 * leaf, c.leaves)]);
       p.j = p.list.ctTargets.findIndex((x) => mine.has(x));
@@ -1096,26 +1207,43 @@ export function replay(sc, rd, dev, store = null, from = null) {
     }
     plan.push(p);
   }
-  // the secrets, from those bytes only
+  // the secrets, from those bytes only; `chain` the previous epoch's `next` and whether the device is anchored in the run
+  // (the delta §6.2, C45): null when it did not follow (or hold the chain's key of) the previous epoch
   const held = from ? new Map(from.heldKeys) : new Map([[2 * leaf, { kemPk: hex(dev.kemPk), key: dev.key }]]);
-  const was = from?.epochs.at(-1);
-  let inForce = was ? was.inForce : null;
-  let flagged = was ? was.flagged : false;
+  // R2-D-6 of the T4-T9 re-check (C-4, as ua-rs): the info in force, its flag and whether the device followed the head are
+  // the replay's own, kept by a resume that finds no new epoch
+  let inForce = from ? from.inForce : null;
+  let flagged = from ? from.flagged : false;
+  let headFollowed = from ? from.headFollowed : false;
+  let chain = from ? from.chain : null;
   const epochs = [];
-  const warnings = [];
+  // a resume carries `from`'s warnings and C45 states (the leaves under review, F-3), their leaves left recomputed at the new
+  // head (fable-C-2 = G-1 of the path-less review, as ua-rs)
+  const leftAt = (adds) =>
+    adds
+      .filter((x) => {
+        const y = a.trees[head].nodes[2 * x.leaf];
+        return y?.ua === x.ua && y.keyId === x.keyId;
+      })
+      .map((x) => x.leaf);
+  const warnings = (from?.warnings ?? []).map((w) => ({ ...w, leavesLeft: leftAt(w.adds) }));
+  const suspects = (from?.suspects ?? []).map((x) => ({ ...x, leavesLeft: leftAt(x.adds) }));
   for (const p of plan) {
     const n = p.n;
     const c = recs[n];
     let res;
     if (n === 0) res = openGenesis(sc, a, dev, p);
+    else if (c.pathless) res = pathlessCommit(sc, a, dev, p, chain, n === joinEpoch && wrapIndex >= 0);
     else res = (p.own ? ownCommit : othersCommit)(sc, a, dev, p, held);
+    chain = res.chain ?? null;
     if (n > 0) {
-      for (const x of [c.leaf, ...c.removes.map((r) => r.leaf), ...c.adds.map((r) => r.leaf)])
-        for (const y of tr.directPath(2 * x, c.leaves)) held.delete(y);
+      // a path-less Add blanks only its new leaves' direct paths, the root included (C6); a path commit also the author's
+      const moved = c.pathless ? c.adds : [c, ...c.removes, ...c.adds];
+      for (const x of moved) for (const y of tr.directPath(2 * x.leaf, c.leaves)) held.delete(y);
       for (const [x, k] of res.derived ?? []) held.set(x, { kemPk: hex(k.kemPk), key: k });
     }
     let info = null;
-    if (res.state === "followed") {
+    if (res.state === "followed" && res.info) {
       const admin = n === 0 || adminsAt(n - 1).includes(c.author);
       if (res.info.marker) info = "marker";
       else if (inForce === null) {
@@ -1128,16 +1256,18 @@ export function replay(sc, rd, dev, store = null, from = null) {
         info = "full";
       }
     } else {
-      // a device that did not follow an epoch has no info in force from that epoch on (fable-r3-1)
+      // a device that did not follow an epoch, or did not take its info, has no info in force from that epoch on
+      // (fable-r3-1; the delta's F-8: "followed, info not taken"; C45)
       [inForce, flagged] = [null, false];
+      if (res.state === "followed") info = "not taken";
     }
+    // C-2, B2-7: an added leaf is left when the walk's head tree still holds that Add's key at its leaf (a pair has one
+    // period, C28); the served `joinEpoch` decides nothing
+    const live = (x) => {
+      const y = a.trees[head].nodes[2 * x.leaf];
+      return y?.ua === x.ua && y.keyId === x.keyId && y.kemHash === x.kemHash;
+    };
     if (res.state === "compromise") {
-      // C-2, B2-7: an added leaf is left when the walk's head tree still holds that Add's key at its leaf (a pair has one
-      // period, C28); the served `joinEpoch` decides nothing
-      const live = (x) => {
-        const y = a.trees[head].nodes[2 * x.leaf];
-        return y?.ua === x.ua && y.keyId === x.keyId && y.kemHash === x.kemHash;
-      };
       warnings.push({
         epoch: n,
         adds: c.adds.map((x) => ({ leaf: x.leaf, ua: x.ua, keyId: x.keyId })),
@@ -1146,12 +1276,26 @@ export function replay(sc, rd, dev, store = null, from = null) {
         leavesLeft: c.adds.filter(live).map((x) => x.leaf),
       });
     }
+    if (res.state === "author did not hold") {
+      // C45: the epoch, its author and the leaves it added, shown to every member; those still live are under review
+      suspects.push({
+        epoch: n,
+        author: c.author,
+        adds: c.adds.map((x) => ({ leaf: x.leaf, ua: x.ua, keyId: x.keyId })),
+        leavesLeft: c.adds.filter(live).map((x) => x.leaf),
+      });
+    }
+    headFollowed = n === head && res.state === "followed";
     const row = { epoch: n, epochId: ids[n], state: res.state };
     if (res.reason) row.reason = res.reason;
     if (res.K) row.K = hex(res.K);
     Object.assign(row, { info, inForce, flagged });
     epochs.push(row);
   }
+  // the leaves under review (F-3): every still-live leaf a compromise warning or a C45 state names
+  const review = [...new Set([...warnings, ...suspects].flatMap((x) => x.leavesLeft))].sort((x, y) => x - y);
+  const headTree = a.trees[head];
+  const isAdmin = a.admins[head].includes(hex(dev.ua));
   return {
     inSession: true,
     reads: rd.log,
@@ -1161,11 +1305,28 @@ export function replay(sc, rd, dev, store = null, from = null) {
     rosters,
     epochs,
     warnings,
+    suspects,
+    review,
+    // the admins' warning (R18, C46): from `sincePath ≥ W(N)`, shown on an admin's device only
+    sincePath: headTree.sincePath,
+    pathWarning: isAdmin && endEpoch === null && headTree.sincePath >= warnAt(headTree.pathBound),
     held: [...held.keys()].sort((x, y) => x - y),
     heldKeys: held,
+    chain,
+    // the head's handle (the delta §6.5): its `next` only while the device holds the head's epoch
+    head:
+      chain && last === head ? { epochId: ids[head], treeHash: tr.treeHash(headTree), next: hex(chain.next) } : null,
     pin: pinAt(a, head),
+    inForce,
+    flagged,
+    // the key's period ended before the head: the device does not follow it
+    headFollowed: headFollowed && last === head,
   };
 }
+
+/** The admins' warning threshold (C46, the delta §6.4): `W(0)` = 20 (PATHLESS_WARN_LEAVES), `W(N) = max(1, N − ⌈N/4⌉)`. */
+export const PATHLESS_WARN_LEAVES = 20;
+export const warnAt = (N) => (N === 0 ? PATHLESS_WARN_LEAVES : Math.max(1, N - Math.ceil(N / 4)));
 
 /** What a holder of node secrets alone (`held`: node → `{ kemPk, key }`, a leaked set) gets from commit `n`: its `K`, or the
  *  reason it gets none (fable-6, codex-15). An analysis of the leaked-set rows: no device calls it. */
@@ -1177,15 +1338,27 @@ export function withHeld(sc, rd, n, held) {
   return othersCommit(sc, a, null, p, new Map(held));
 }
 
+const sameTag = (sch, tag) => hex(sch.tag) === hex(tag);
+/** The tail of every kind: the tag decides the key state, `sealedInfo` only the info (C12 as amended, F-8): a good tag with
+ *  an info that does not open is "followed" with no info (`info` null: "followed, info not taken"). */
+const taken = (sc, a, epochId, sealed, sch, anchored) => ({
+  state: "followed",
+  K: sch.K,
+  info: openTreeInfo(sc, sch.K, a.sid, epochId, sealed),
+  chain: { next: sch.next, anchored },
+});
+
 function openGenesis(sc, a, dev, p) {
   const joiner = openTreeWrap(sc, { wrap: p.wrap, ctxId: a.gctx, epochId: a.sid, kemPk: dev.kemPk }, dev.key);
   if (!joiner) return { state: "not followed", reason: "opening failed" };
   const sch = schedule(sc, joiner, genesisFields(a.S0));
-  const info = openTreeInfo(sc, sch.K, a.sid, a.sid, a.S0.sealedInfo);
-  return info ? { state: "followed", K: sch.K, info } : { state: "not followed", reason: "info does not open" };
+  // epoch 0's tag in the session record (C43, F-7): a genesis wrap that does not match it is not followed
+  if (!sameTag(sch, a.S0.confirmTag)) return { state: "not followed", reason: "tag" };
+  return taken(sc, a, a.sid, a.S0.sealedInfo, sch, true);
 }
 
-/** The tail of a commit's processing: the joiner, the Welcome when there is one, the schedule, the confirmation (C12). */
+/** The tail of a path commit's processing: the joiner, the Welcome when there is one, the schedule, the tag (claude-21: "not
+ *  followed (tag)"), then the info. */
 function finish(sc, a, c, p, dev, commitSecret) {
   const epochId = a.ids[c.epoch];
   const joiner = joinerSecret(sc, commitSecret, a.treeId, epochId);
@@ -1194,8 +1367,42 @@ function finish(sc, a, c, p, dev, commitSecret) {
     if (!w || hex(w) !== hex(joiner)) return { state: "not followed", reason: "welcome disagrees" };
   }
   const sch = schedule(sc, joiner, commitFields(c));
-  const info = openTreeInfo(sc, sch.K, a.sid, epochId, c.sealedInfo);
-  return info ? { state: "followed", K: sch.K, info } : { state: "not followed", reason: "info does not open" };
+  if (!sameTag(sch, c.confirmTag)) return { state: "not followed", reason: "tag" };
+  return taken(sc, a, epochId, c.sealedInfo, sch, true);
+}
+
+/** A path-less Add (the delta §4.1, §6.2, §6.3, §6.5). Its own `(ua, keyId)` first: reproduced only when a `try` of the seed
+ *  gives its nonce, else the compromise warning (C47), with or without the epoch state. A joiner at its join opens its wrap
+ *  (unanchored); a device that holds the parent's `next` (`chain`) derives the joiner secret; the tag then decides: good,
+ *  followed; failing on the device's own record, the compromise warning with no key and no chain (F-1, owner 2026-11-28);
+ *  failing at an anchored device, "author did not hold" with the chain's key kept (C45); at an unanchored one, "not
+ *  followed" ("welcome may not match"); at the join, "not followed" ("tag"). */
+function pathlessCommit(sc, a, dev, p, chain, joining) {
+  const c = a.recs[p.n];
+  const epochId = a.ids[p.n];
+  // a device with a random key reproduces nothing of its own: "not followed" as for its own path commit (fable-C-10)
+  if (p.own && !dev.kemSeed) return { state: "not followed", reason: "random key" };
+  if (p.own && addNonceTry(sc, dev.kemSeed, c) < 0) return { state: "compromise" };
+  if (joining) {
+    const joiner = openTreeWrap(sc, { wrap: p.wrap, ctxId: a.treeId, epochId, kemPk: dev.kemPk }, dev.key);
+    if (!joiner) return { state: "not followed", reason: "opening failed" };
+    const sch = schedule(sc, joiner, commitFields(c));
+    if (!sameTag(sch, c.confirmTag)) return { state: "not followed", reason: "tag" };
+    return taken(sc, a, epochId, c.sealedInfo, sch, false);
+  }
+  if (!chain) return { state: "not followed", reason: "parent not followed" };
+  const sch = schedule(
+    sc,
+    addJoinerSecret(sc, chain.next, a.treeId, epochId, tr.arrayHash("TreeAdd", c.adds)),
+    commitFields(c),
+  );
+  if (sameTag(sch, c.confirmTag)) return taken(sc, a, epochId, c.sealedInfo, sch, chain.anchored);
+  // F-1 (owner 2026-11-28): its own record, the nonce reproduced, a tag this device could not have written: someone holding
+  // its UA's signing key signed it, the nonce copied from an own record that has not landed (or made from the seed), without
+  // the epoch state; the compromise warning, anchored or not, no key and no chain until a path commit (fail closed)
+  if (p.own) return { state: "compromise" };
+  if (!chain.anchored) return { state: "not followed", reason: "welcome may not match" };
+  return { state: "author did not hold", K: sch.K, chain: { next: sch.next, anchored: true } };
 }
 
 /** Another member's commit: the one ciphertext over its leaf, upward with the key comparison (§10). */
@@ -1228,8 +1435,9 @@ function othersCommit(sc, a, dev, p, held) {
   return r.state === "followed" ? { ...r, derived } : r;
 }
 
-/** Its own commit: `ps[0]` from the seed; reproduced is both tests, the node keys and the info (codex-r3-4), else the
- *  compromise warning, never "not followed" (R10, fable-r2-1). */
+/** Its own commit: `ps[0]` from the seed; reproduced is both tests, the node keys and the tag (codex-r3-4, claude-21; for the
+ *  last live leaf the tag alone), else the compromise warning, never "not followed" (R10, fable-r2-1); the info then as any
+ *  member's. */
 function ownCommit(sc, a, dev, p) {
   const c = a.recs[p.n];
   if (!dev.kemSeed) return { state: "not followed", reason: "random key" };
@@ -1252,10 +1460,7 @@ function ownCommit(sc, a, dev, p) {
 /** The info a device seals in a commit of its own (C33): the full info in force only when it followed the parent (the head)
  *  and holds one not flagged; otherwise the marker (null). A changed info is the admin's own action, never this. */
 export function infoToSeal(r) {
-  const e = r.epochs.at(-1);
-  return e && e.epoch === r.pin.epoch && e.state === "followed" && e.inForce !== null && !e.flagged
-    ? JSON.parse(e.inForce)
-    : null;
+  return r.headFollowed && r.inForce !== null && !r.flagged ? JSON.parse(r.inForce) : null;
 }
 
 /** The public tree a commit is built on (§8 steps 1 to 3, C25, C26): the forward walk from the checkpoint `store` (its tree and

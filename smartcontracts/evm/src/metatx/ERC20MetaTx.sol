@@ -20,15 +20,15 @@ import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {MtxPipelineLib} from "./MtxPipelineLib.sol";
 
-/// @title The token base of every SCaaS token (CTR-MTX-07): ERC-20 on `MetaTxBase`.
+/// @title The token base of every SCaaS token (CTR-MTX-0007): ERC-20 on `MetaTxBase`.
 /// @notice Adds to the generic base: the fee in this token (amount by fee class checked in `MtxPipelineLib.preCall`
-///         before the self-call, moved after it, CTR-MTX-20, owner 2026-10-27), the typed
-///         `UAMetaTransfer` path (`mtxExecuteTransfer`, `mtxBatchTransfer`, CTR-MTX-23/24; ua-mtx-merge T2: one form for
+///         before the self-call, moved after it, CTR-MTX-0020, owner 2026-10-27), the typed
+///         `UAMetaTransfer` path (`mtxExecuteTransfer`, `mtxBatchTransfer`, CTR-MTX-0023/0024; ua-mtx-merge T2: one form for
 ///         native and derived ids, the address `MetaTransfer` path in legacy/ua-mtx-merge/) on the same lanes, the
-///         allowance rule (CTR-TOK-01) and "no tokens at the token's own address" (CTR-MTX-18). Domain
-///         `("SCaaS MetaToken", "1", chainId, clone, chain_uid)` for every kind (CTR-MTX-02). The sell side of a
-///         `UATradeOrder` (CTR-DEX-15, -25; T6: the token's only order form) through `TradeLib`. The UA ledger
-///         (CTR-UA-18/19/26): `bytes32` balances of derived UAs, shown as the holder `UA_POOL`, and the `ua*`
+///         allowance rule (CTR-TOK-0001) and "no tokens at the token's own address" (CTR-MTX-0018). Domain
+///         `("SCaaS MetaToken", "1", chainId, clone, chain_uid)` for every kind (CTR-MTX-0002). The sell side of a
+///         `UATradeOrder` (CTR-DEX-0015, -0025; T6: the token's only order form) through `TradeLib`. The UA ledger
+///         (CTR-UA-0018/0019/0026): `bytes32` balances of derived UAs, shown as the holder `UA_POOL`, and the `ua*`
 ///         pipelines on the same lanes. Every signature (the
 ///         relayed paths, trade, cancel, invalidate, payee-fee) is checked in `MtxPipelineLib` (`requireSignature`
 ///         / `authorize`; a derived UA by the registry's `requireAuthorized`), never here (owner 2026-10-27).
@@ -36,13 +36,13 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
     using MetaTxLib for MetaTxLib.UAMetaTransaction;
     using MetaTxLib for MetaTxLib.UAMetaTransfer;
 
-    /// @dev A factory-made token (`MetaTokenBase`, CTR-TOK-29) passes 0s and reads its clone's code instead.
+    /// @dev A factory-made token (`MetaTokenBase`, CTR-TOK-0029) passes 0s and reads its clone's code instead.
     constructor(bytes32 chainUid_, address registry_, address smartKeyAccountImpl_, bool hedera_)
         ERC20("", "")
         UAMetaTxBaseCore(_domainName(), chainUid_, registry_, smartKeyAccountImpl_, hedera_)
     {}
 
-    /// @notice The EIP-712 domain name (CTR-MTX-02): `"SCaaS MetaToken"`; a confidential kind overrides it.
+    /// @notice The EIP-712 domain name (CTR-MTX-0002): `"SCaaS MetaToken"`; a confidential kind overrides it.
     function _domainName() internal pure virtual returns (string memory) {
         return "SCaaS MetaToken";
     }
@@ -77,7 +77,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         return _pipeTransferDigest(_domainSeparatorV4(), t);
     }
 
-    // ------------------------------------------------------------------ trade orders (CTR-DEX-15, -25, -02)
+    // ------------------------------------------------------------------ trade orders (CTR-DEX-0015, -0025, -0002)
     // ua-mtx-merge T6 (R12, R38): one form, `UATradeOrder`, for every subject; the address `TradeOrder` entries and
     // views (`mtxTrade(TradeOrder, bytes, …)`, `mtxCancelOrder(TradeOrder, bytes)`, `mtxInvalidateNonces(address, …)`,
     // `restorePulled(TradeOrder, …)`, the address digests and `minNonce(address, …)`) are in legacy/ua-mtx-merge/.
@@ -103,12 +103,12 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         return TradeLib.$().minNonce[from][batch];
     }
 
-    /// @notice Only `o.dex` calls (a direct read of the caller, CTR-MTX-18); never allowlisted. Moves the fill from
+    /// @notice Only `o.dex` calls (a direct read of the caller, CTR-MTX-0018); never allowlisted. Moves the fill from
     ///         `o.from` to `o.dex` and nowhere else; the UA rule under purpose `trade` (a native id signs `h` itself,
     ///         no registry call); the fill moves through the UA ledger (a derived seller: `Transfer(UA_POOL, dex)` +
     ///         `UATransfer`). A registry is needed only for a derived seller (C, R9: `authorize` refuses it
     ///         `UALedgerOff` by name). The signature is checked once: a later fill of an order already pulled
-    ///         (`pulled[h] ≠ 0`, `h` binds every field) skips it (CTR-DEX-15 step 4).
+    ///         (`pulled[h] ≠ 0`, `h` binds every field) skips it (CTR-DEX-0015 step 4).
     function _mtxTradeBody(
         ITradeToken.UATradeOrder calldata o,
         IUARegistry.UASig calldata auth,
@@ -121,7 +121,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         _uaMove(o.from, TradeLib.pad(o.dex), TradeLib._record(c, f, h, true));
     }
 
-    /// @notice CTR-DEX-30, CTR-DEX-15 Change (spec 2026-11-10-dex-liquidity.md §5): a liquidity-capable DEX pulls exactly
+    /// @notice CTR-DEX-0030, CTR-DEX-0015 Change (spec 2026-11-10-dex-liquidity.md §5): a liquidity-capable DEX pulls exactly
     ///         `amount` of this token from `o.from` for the liquidity order `o`, once. Checks T1-T10 in order: the caller is
     ///         a contract and not this token, `o.from` not this token; `relayer`; expiry; this token's order lane; this
     ///         token is exactly one input, `0 < amount <= its maximum`; the caller answers `liquidityOrderDigest(o)` with the
@@ -174,15 +174,15 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
     }
 
     /// @notice DX7: only `o.dex`, at most what it pulled for the order in this transaction (`TradeLib.restore`); a
-    ///         direct read of the caller, never allowlisted. The restore is the refund (Fable B P2-1, CTR-DEX-27 Change):
+    ///         direct read of the caller, never allowlisted. The restore is the refund (Fable B P2-1, CTR-DEX-0027 Change):
     ///         `amount` moves from `o.dex` back to `o.from` with the capacity, so a dex looping pull, restore, pull takes
-    ///         at most the signed `amount` (CTR-DEX-19).
+    ///         at most the signed `amount` (CTR-DEX-0019).
     function _restorePulledBody(ITradeToken.UATradeOrder calldata o, uint256 amount) internal {
         TradeLib._restore(o, _tradeOrderDigestBody(o), amount, msg.sender);
         _uaMove(TradeLib.pad(o.dex), o.from, amount);
     }
 
-    /// @notice Cancel signatures never expire (CTR-DEX-02); anyone may submit one. A native id needs no registry (C).
+    /// @notice Cancel signatures never expire (CTR-DEX-0002); anyone may submit one. A native id needs no registry (C).
     function _mtxCancelOrderBody(ITradeToken.UATradeOrder calldata o, IUARegistry.UASig calldata auth) internal {
         _pipeAuthorize(_mtxCtx(), o.from, UAKinds.PURPOSE_TRADE, _cancelOrderDigestBody(o), auth);
         TradeLib._cancel(_tradeOrderDigestBody(o), o.amount, o.from, true);
@@ -197,7 +197,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
 
     // ------------------------------------------------------------------ the generic pipeline on MtxPipelineLib
 
-    /// @dev CTR-MTX-17 on the library: 1-4 and the fee amount in `preCall` (the fee is checked before the call, owner
+    /// @dev CTR-MTX-0017 on the library: 1-4 and the fee amount in `preCall` (the fee is checked before the call, owner
     ///      2026-10-27), 5 the self-call, 6 the fee move, 7 the event. `data` stays here: the library gets its hash.
     function _execute(MetaTxLib.MetaTransaction memory m, bytes calldata signature)
         internal
@@ -242,7 +242,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         emit IMetaTx.MetaTransactionExecuted(m.from, msg.sender, m.batch, m.nonce, o.digest, o.feeTo, o.fee); // 7
     }
 
-    // ------------------------------------------------------------------ allowance (CTR-TOK-01)
+    // ------------------------------------------------------------------ allowance (CTR-TOK-0001)
 
     /// @notice Caller and spender must both be contracts: no EOA grants or holds an allowance.
     function approve(address spender, uint256 value) public virtual override returns (bool) {
@@ -262,8 +262,8 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
 
     // ------------------------------------------------------------------ internals
 
-    /// @dev Tokens parked at the token's own address are what a spoofed self-call would spend (CTR-MTX-18). `UA_POOL`'s
-    ///      slot is Σ of the UA balances and only `_uaMove` writes it (CTR-UA-18): no native move, mint or burn reaches
+    /// @dev Tokens parked at the token's own address are what a spoofed self-call would spend (CTR-MTX-0018). `UA_POOL`'s
+    ///      slot is Σ of the UA balances and only `_uaMove` writes it (CTR-UA-0018): no native move, mint or burn reaches
     ///      it, except a self-call under a derived UA (`mtxExecute`), which spends that UA's own balance through it.
     function _update(address from, address to, uint256 value) internal virtual override {
         if (to == address(this)) revert IERC20MetaTx.TransferToSelf();
@@ -281,7 +281,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         super._update(from, to, value);
     }
 
-    // ------------------------------------------------------------------ the UA ledger (CTR-UA-18, CTR-UA-19, CTR-UA-26)
+    // ------------------------------------------------------------------ the UA ledger (CTR-UA-0018, CTR-UA-0019, CTR-UA-0026)
 
     /// @notice Native `msg.sender` → a registered SIGNING UA: `Transfer(sender, UA_POOL)` and `UATransfer`.
     function transferToUA(bytes32 to, uint256 amount) external nonReentrant returns (bool) {
@@ -290,7 +290,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         return true;
     }
 
-    // ------------------------------------------------------------------ typed path (CTR-MTX-23, CTR-MTX-24)
+    // ------------------------------------------------------------------ typed path (CTR-MTX-0023, CTR-MTX-0024)
 
     /// @notice The typed transfer or payment of any id (ua-mtx-merge T2: today's `uaExecuteTransfer` under this name): a
     ///         native `from` signs `UAMetaTransfer` with its own key and moves its ERC-20 balance, a derived one through
@@ -303,7 +303,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         return true;
     }
 
-    /// @notice Atomic, items in order; never mixed with `UAMetaTransaction`s (CTR-MTX-24).
+    /// @notice Atomic, items in order; never mixed with `UAMetaTransaction`s (CTR-MTX-0024).
     function _mtxBatchTransferBody(MetaTxLib.UAMetaTransfer[] calldata ts, IUARegistry.UASig[] calldata auths)
         internal
         returns (bool)
@@ -323,7 +323,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
     }
 
     /// @dev Every typed entry (struct, batch, the named builders, payee fee, the relay fee) goes through here
-    ///      (CTR-MTX-23 on ids): steps 1-4 in `MtxPipelineLib.preTransferUA` (`have` read here), everything checked
+    ///      (CTR-MTX-0023 on ids): steps 1-4 in `MtxPipelineLib.preTransferUA` (`have` read here), everything checked
     ///      before the nonce and the moves, which cannot fail afterwards. `signed`: the struct the signer signed when it
     ///      is not `t` (`UARelayFee`), else 0. Returns the digest. A native side moves in the ERC-20 ledger and emits
     ///      `Transfer`; the events are the `UA…` ones for every subject (R18). `withheld` of `t.value` goes from the payer to
@@ -352,7 +352,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         if (withheld != 0) _uaMove(from, withheldTo, withheld);
     }
 
-    /// @dev The receiver of every `…ToUA` function (CTR-UA-28): the ledger on and a registered SIGNING derived id; a
+    /// @dev The receiver of every `…ToUA` function (CTR-UA-0028): the ledger on and a registered SIGNING derived id; a
     ///      native id belongs to the address twin (`UANotRegistered`).
     function _requireDerivedReceiver(bytes32 to) internal view {
         _uaOn();
@@ -360,7 +360,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
         MtxPipelineLib._checkTo(_registry(), to); // the one receiver rule (internal: inlined, no DELEGATECALL)
     }
 
-    /// @dev A mint into a derived UA (CTR-UA-28): a UA-ledger move from 0, `Transfer(0, UA_POOL)` and `UATransfer(0, to)`.
+    /// @dev A mint into a derived UA (CTR-UA-0028): a UA-ledger move from 0, `Transfer(0, UA_POOL)` and `UATransfer(0, to)`.
     function _uaMint(bytes32 to, uint256 v) internal {
         _requireDerivedReceiver(to);
         _uaMove(bytes32(0), to, v);
@@ -384,10 +384,10 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
     function _poolMove(bytes32 from, bytes32 to, uint256 value) internal {
         bool fromUA = !UAKinds.inNativeSpace(from);
         bool toUA = !UAKinds.inNativeSpace(to);
-        // a native `UA_POOL` side would credit or debit the pool's slot without the ledger (Fable B P3-1, CTR-UA-18)
+        // a native `UA_POOL` side would credit or debit the pool's slot without the ledger (Fable B P3-1, CTR-UA-0018)
         bytes32 pool = MetaTxLib.pad(MetaTxLib.UA_POOL);
         if (from == pool || to == pool) revert IUALedger.UAPoolNotPayable();
-        if (!toUA && address(uint160(uint256(to))) == address(this)) revert IERC20MetaTx.TransferToSelf(); // CTR-MTX-18
+        if (!toUA && address(uint160(uint256(to))) == address(this)) revert IERC20MetaTx.TransferToSelf(); // CTR-MTX-0018
         if (fromUA) _uaDebit(from, value);
         if (toUA) _ua().balance[to] += value;
         if (!(fromUA && toUA)) {
@@ -414,7 +414,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
     }
 
     // ------------------------------------------------------------------ regulated hooks (regulated-kinds spec §2.2)
-    // Empty here (CTR-GOV-11, "+0"): only a regulated kind overrides them; raw arguments the caller holds (F-10).
+    // Empty here (CTR-GOV-0011, "+0"): only a regulated kind overrides them; raw arguments the caller holds (F-10).
 
     /// @notice Every ledger move: `_update` (the sender resolved from `UA_POOL` to the ticket's UA) and `_uaMove`, the
     ///         UA -> UA branch included; never `_poolMove`. A mint has `from` 0, a burn `to` 0.

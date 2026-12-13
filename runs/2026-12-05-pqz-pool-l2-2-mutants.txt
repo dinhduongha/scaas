@@ -1,0 +1,10 @@
+# 2 mutants at commit a259094a9 (name | outcome | test)
+router-path-hash-skips-member | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/governance FOUNDRY_OUT=out/t-governance FOUNDRY_CACHE_PATH=cache/t-governance "$CAPPED" forge test --match-path test/governance/GovRouterPoolExclude.t.sol --match-test test_pqzExclude_forwardsNamedArgs
+router-siblings-hash-of-31 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/governance FOUNDRY_OUT=out/t-governance FOUNDRY_CACHE_PATH=cache/t-governance "$CAPPED" forge test --match-path test/governance/GovRouterPoolExclude.t.sol --match-test test_zetherExclude_forwardsNamedArgs
+router-chainword-unsigned | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/governance FOUNDRY_OUT=out/t-governance FOUNDRY_CACHE_PATH=cache/t-governance "$CAPPED" forge test --match-path test/governance/GovRouterPoolExclude.t.sol --match-test test_exclude_siblingChainWord_refused
+router-forwards-other-selector | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/governance FOUNDRY_OUT=out/t-governance FOUNDRY_CACHE_PATH=cache/t-governance "$CAPPED" forge test --match-path test/governance/GovRouterPoolExclude.t.sol --match-test test_pqzExclude_forwardsNamedArgs
+router-relayer-in-digest | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/governance FOUNDRY_OUT=out/t-governance FOUNDRY_CACHE_PATH=cache/t-governance "$CAPPED" forge test --match-path test/governance/GovRouterPoolExclude.t.sol --match-test test_relayedDigest_nonZeroRelayerAndFeeRecipient_equalsZeroedForm
+guard-path-31-accepted | killed | "$CAPPED" cargo test -j 2 --lib -- guard::tests::pool_exclude_path_is_empty_or_32 --exact
+guard-path-33-accepted | killed | "$CAPPED" cargo test -j 2 --lib -- guard::tests::pool_exclude_path_is_empty_or_32 --exact
+guard-siblings-31-accepted | killed | "$CAPPED" cargo test -j 2 --lib -- guard::tests::pool_exclude_siblings_are_32 --exact
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

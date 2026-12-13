@@ -30,7 +30,7 @@ pub struct GwChain {
     pub breaker: Option<Arc<Mutex<Breaker>>>,
     /// `[[chains]] fee_recipient` (R84): đích của phí khi người ký không ràng buộc `feeRecipient`.
     pub fee_recipient: Option<Address>,
-    /// The lanes' guard (PAY-FIX2, NODE-GW-07, NODE-JOB-20), run before the simulation (review P5 m2).
+    /// The lanes' guard (PAY-FIX2, NODE-GW-0007, NODE-JOB-0020), run before the simulation (review P5 m2).
     pub guard: Arc<crate::guard::Guard>,
 }
 
@@ -54,7 +54,7 @@ pub struct AppState {
 }
 
 /// `POST /v1/metatx {chain, token, contract?, m, signature}`: an address `MetaTransfer`. No token and no mandate wallet has that
-/// entry left (CTR-MTX-30, Q6): refused by name, the rest of the body never read (legacy/ua-mtx-merge/gateway.rs built it).
+/// entry left (CTR-MTX-0030, Q6): refused by name, the rest of the body never read (legacy/ua-mtx-merge/gateway.rs built it).
 #[derive(Deserialize)]
 pub struct SignedReq {
     pub chain: u64,
@@ -91,7 +91,7 @@ pub struct OpsReq {
     pub op: Value,
 }
 
-/// `POST /v1/dex/orders`: the order and its sell token, in the leg's form (CTR-DEX-26, ua-mtx-merge T17): a SCaaS sell
+/// `POST /v1/dex/orders`: the order and its sell token, in the leg's form (CTR-DEX-0026, ua-mtx-merge T17): a SCaaS sell
 /// token's `UATradeOrder` (`from`, `destination` ids) with `auth` (a `UASig`, the token's domain, purpose `trade`); an
 /// outside token's `TradeOrder` with `signature` (a `DexOrder` in the DEX's domain).
 #[derive(Deserialize)]
@@ -161,6 +161,8 @@ fn bad(msg: impl ToString) -> Reply {
 /// such a job queued (a decrease may restore the word); another rule 400, the chain 503.
 fn fill_reply(e: crate::guard::Refusal) -> Reply {
     match e {
+        // NODE-JOB-0022: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
+        crate::guard::Refusal::Transport(r) if r.ends_with(crate::pqz::NO_SOURCE) => bad(r),
         crate::guard::Refusal::Transport(r) if r.starts_with("PQZ_FEE_MISMATCH") => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"error": crate::chain::redact_urls(&r)})),
@@ -182,7 +184,7 @@ fn unavailable(msg: impl ToString) -> Reply {
 /// The body cap of every gateway route but `/v1/op`.
 pub const BODY_MAX: usize = 64 * 1024;
 
-/// NODE-GW-08: the body cap of a job submission (`POST /v1/op`), on every chain: the largest PQZ debit as JSON with headroom.
+/// NODE-GW-0008: the body cap of a job submission (`POST /v1/op`), on every chain: the largest PQZ debit as JSON with headroom.
 /// A debit's proof and ciphertexts are at most pqz-stmt's `MAX_INPUT` (524,288 B, every set: 5 + statement + proof), 1,048,576
 /// hex characters; with the largest single-key `auth` and `pqzAuth` (7,872 B each, 31,488 hex) and the named fields the body is
 /// under 1,088,000 B. 1.25 MiB leaves ≈ 20 % above that. The decode stays bounded: this length, and serde_json's nesting limit
@@ -317,7 +319,7 @@ async fn post_metatx(State(s): State<AppState>, Json(r): Json<SignedReq>) -> Rep
         Ok(c) => c,
         Err(e) => return e,
     };
-    // R43 / R44 (CTR-MTX-30): the address `mtxExecuteTransfer(MetaTransfer, bytes)` is no token's and no mandate wallet's entry
+    // R43 / R44 (CTR-MTX-0030): the address `mtxExecuteTransfer(MetaTransfer, bytes)` is no token's and no mandate wallet's entry
     if r.contract.as_deref() == Some("wallet")
         || c.tokens
             .read()
@@ -342,6 +344,25 @@ async fn post_ua_metatx(State(s): State<AppState>, Json(r): Json<UaReq>) -> Repl
     }
 }
 
+/// NODE-GW-0009: the six signed `PqChat` topic records door A takes besides a token's entries (CLI-PQC-0018 F3: a topic write is
+/// relayed by default, fee 0 allowed). Every other `PqChat` write stays a job of a namespace with the grant.
+pub const PQCHAT_TOPIC_ENTRIES: [&str; 6] = [
+    "createTopic",
+    "updateTopic",
+    "setTopicWriter",
+    "postEntry",
+    "editEntry",
+    "voteEntry",
+];
+
+fn pqchat_topic(op: &Value) -> bool {
+    op.get("contract").and_then(Value::as_str) == Some("pqchat")
+        && op
+            .get("entry")
+            .and_then(Value::as_str)
+            .is_some_and(|e| PQCHAT_TOPIC_ENTRIES.contains(&e))
+}
+
 async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
     let c = match open_chain(&s, r.chain) {
         Ok(c) => c,
@@ -351,10 +372,14 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
         Ok(x) => x,
         Err(e) => return bad(format!("{e:#}")),
     };
-    // door A: a registered token (NODE-GW-01, NODE-GW-03), its merged entries (`auth` a `UASig`, R44) and the address ones left.
+    // door A: a registered token (NODE-GW-0001, NODE-GW-0003), its merged entries (`auth` a `UASig`, R44) and the address ones left;
+    // and a `PqChat` topic record (NODE-GW-0009, CLI-PQC-0018 F3), its instance judged by the guard (a class-3 factory listing).
     // A deploy, a registry write, a DEX settlement, a wallet, a relay fee or a router op goes as a job of a namespace with the grant
-    if let Err(e) = chain_of(&s, r.chain, w.to) {
-        return e;
+    let topic = pqchat_topic(&r.op);
+    if !topic {
+        if let Err(e) = chain_of(&s, r.chain, w.to) {
+            return e;
+        }
     }
     // the bound of `/v1/metatx` on an address entry's `signature`
     if let Some(Err(e)) = r.op.get("signature").and_then(Value::as_str).map(sig_bytes) {
@@ -363,12 +388,25 @@ async fn post_op(State(s): State<AppState>, Json(r): Json<OpReq>) -> Reply {
     if let Err(e) = fresh(U256::from(w.valid_until)) {
         return e;
     }
-    relay(c, w).await
+    // NODE-GW-0009: the operator's switch, the signing key's hourly bucket, a call taken this hour answered as queued
+    if topic {
+        match c.guard.topic_intake(&r.op, &w.data, now(), false) {
+            Ok(true) => {}
+            Ok(false) => return (StatusCode::OK, Json(json!({"status": "queued"}))),
+            Err(e) => return bad(e),
+        }
+    }
+    let (op, data) = (r.op, w.data.clone());
+    let out = relay(c, w).await;
+    if topic && out.0 == StatusCode::ACCEPTED {
+        let _ = c.guard.topic_intake(&op, &data, now(), true);
+    }
+    out
 }
 
 // ------------------------------------------------------------------- `/v1/ops` (plan T28, gateway.md)
 
-/// NODE-GW-06's error contract: `{error, code, detail}`, `error` the code, the detail bounded and free of endpoint URLs.
+/// NODE-GW-0006's error contract: `{error, code, detail}`, `error` the code, the detail bounded and free of endpoint URLs.
 fn refuse(status: StatusCode, code: &str, detail: impl ToString) -> Reply {
     let d: String = crate::chain::redact_urls(&detail.to_string())
         .chars()
@@ -409,7 +447,7 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         );
     }
     let family = c.adapter.family();
-    // NET-TON-14 (blocking): no gateway path reaches a GRAM lane until the node half of the forward cap is in code
+    // NET-TON-0014 (blocking): no gateway path reaches a GRAM lane until the node half of the forward cap is in code
     if family == Family::Ton {
         return refuse(
             StatusCode::BAD_REQUEST,
@@ -473,7 +511,7 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         );
     }
     // 6.–8. the family's verify, the bound relayer and the simulation: the lane's own build (a signature the node cannot check
-    // is the simulation's to judge, NET-ALL-14), on lane 0
+    // is the simulation's to judge, NET-ALL-0014), on lane 0
     let built = c.adapter.build(&job, 0).await;
     match built {
         Ok(_) => {}
@@ -481,10 +519,15 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
             return refuse(StatusCode::SERVICE_UNAVAILABLE, "RPC_UNAVAILABLE", e)
         }
         Err(SimError::Revert(e)) => {
-            let code = ["BAD_SIGNATURE", "RELAYER_NOT_OURS", "TOKEN_NOT_SERVED"]
-                .into_iter()
-                .find(|k| e.starts_with(k))
-                .unwrap_or("SIMULATION_REVERT");
+            let code = [
+                "BAD_SIGNATURE",
+                "RELAYER_NOT_OURS",
+                "TOKEN_NOT_SERVED",
+                "BAD_PAYLOAD",
+            ]
+            .into_iter()
+            .find(|k| e.starts_with(k))
+            .unwrap_or("SIMULATION_REVERT");
             return refuse(StatusCode::UNPROCESSABLE_ENTITY, code, e);
         }
     }
@@ -789,6 +832,22 @@ mod tests {
             fill_reply(Refusal::Policy("BAD_PAYLOAD: no pqz_fee".into())).0,
             StatusCode::BAD_REQUEST
         );
+        // NODE-JOB-0022: no source configured, 400 (the lane's job waits); a configured source that gives none, 503
+        let none = format!(
+            "PQZ_VERDICT_MISSING: the job names no pqz_verdict; {}",
+            crate::pqz::NO_SOURCE
+        );
+        assert_eq!(
+            fill_reply(Refusal::Transport(none)).0,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            fill_reply(Refusal::Transport(
+                "PQZ_VERDICT_MISSING: no endpoint answered (endpoint 1: refused)".into()
+            ))
+            .0,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
     }
     use crate::metatx::{Domain, UaMtx, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER};
     use alloy::primitives::B256;
@@ -805,7 +864,7 @@ mod tests {
         b
     }
 
-    /// NODE-GW-08: `/v1/op` takes a body of `OP_BODY_MAX` bytes (read and decoded: here an unknown chain, 400) and refuses one
+    /// NODE-GW-0008: `/v1/op` takes a body of `OP_BODY_MAX` bytes (read and decoded: here an unknown chain, 400) and refuses one
     /// byte more unread (413); every other route keeps `BODY_MAX`; a body nested past serde_json's depth limit is a 4xx, not a
     /// crash.
     #[tokio::test]
@@ -916,7 +975,7 @@ mod tests {
             Json(match r["method"].as_str().unwrap() {
                 // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: chain 7's `eth_chainId`
                 "eth_chainId" => json!({"jsonrpc": "2.0", "id": r["id"], "result": "0x7"}),
-                // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction: a node that serves no block 0 is
+                // scaas-rpc T13 S16: block 0 derives the pinned chain_uid (a fixture correction: a node that serves no block 0 is
                 // refused now, never trusted on the pin alone)
                 "eth_getBlockByNumber" if r["params"][0] == "0x0" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
                     block0(B256::repeat_byte(0x24))}),
@@ -931,7 +990,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec![url],
-            chain_uid: Some(B256::repeat_byte(0x24)),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-0022)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -996,7 +1055,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec!["http://127.0.0.1:9".into(), url],
-            chain_uid: Some(B256::repeat_byte(0x24)),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-0022)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -1182,10 +1241,10 @@ mod tests {
                 l2.lock().unwrap().push(m.clone());
                 let input = r["params"][0]["input"].as_str().or(r["params"][0]["data"].as_str()).unwrap_or("0x").to_string();
                 Json(match m.as_str() {
-                    // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction, as above)
-                    "eth_getBlockByNumber" if r["params"][0] == "0x0" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
-                        block0(uid.as_str().unwrap().parse().unwrap())}),
-                    "eth_getBlockByNumber" => json!({"jsonrpc": "2.0", "id": r["id"], "result": null}),
+                    // plan 2026-12-02-chain-uid-derived T4 (vector-pinned): the pin is the vector's salt, which no block 0
+                    // derives: no block 0, the checkpoint block the endpoint names
+                    "eth_getBlockByNumber" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
+                        crate::chain::tests::checkpoint_answer(&r).unwrap_or(Value::Null)}),
                     "eth_call" if input.starts_with(&reg) => json!({"jsonrpc": "2.0", "id": r["id"], "result": format!("{:#x}", B256::ZERO)}),
                     "eth_call" if crate::typed::testkit::domain_answer(&input, r["params"][0]["to"].as_str().unwrap_or_default().parse().unwrap_or_default()).is_some() =>
                         json!({"jsonrpc": "2.0", "id": r["id"], "result": crate::typed::testkit::domain_answer(&input,
@@ -1215,8 +1274,11 @@ mod tests {
         let (tx, rx) = mpsc::channel(4);
         let gw = GwChain {
             chain: Arc::new(
-                Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random())
-                    .unwrap(),
+                crate::chain::tests::pinned_chain(
+                    &cfg,
+                    alloy::signers::local::PrivateKeySigner::random(),
+                )
+                .unwrap(),
             ),
             tx,
             tokens: tokens.clone(),
@@ -1407,7 +1469,7 @@ mod tests {
     }
 
     /// The old `/v1/metatx` request (an address `MetaTransfer` on a registered token): no token has that entry left
-    /// (CTR-MTX-30), refused by name toward `/v1/ua-metatx`, before any chain read, nothing queued.
+    /// (CTR-MTX-0030), refused by name toward `/v1/ua-metatx`, before any chain read, nothing queued.
     #[tokio::test]
     async fn metatx_door_refuses_a_token_by_name() {
         let (chain, token, _, _) = served();
@@ -1428,7 +1490,7 @@ mod tests {
 
     /// Q6: a mandate wallet has no address entry left either: refused by name, no chain read. The control, one change: the same
     /// body claiming a `SmartKeyAccount` is not a merged-entry refusal; this door serves no account (its named entries are
-    /// `metatx` op jobs of the job API, NODE-GW-03), so it is not served.
+    /// `metatx` op jobs of the job API, NODE-GW-0003), so it is not served.
     #[tokio::test]
     async fn metatx_door_refuses_a_mandate_wallet_by_name() {
         let (chain, token, _, _) = served();
@@ -1448,6 +1510,154 @@ mod tests {
                 "{contract}: no chain read"
             );
         }
+    }
+
+    /// NODE-GW-0009 (CLI-PQC-0018 F3): door A takes the six signed `PqChat` topic records on an instance the chain's factory lists
+    /// as class 3, fee 0, through the guard and the simulation, and queues them; the body the SDK's `relay_app_call` posts
+    /// (its test's literal: an `int8` as a JSON number, a `uint64` as a string, `sig.members` empty) is taken; every other
+    /// `PqChat` write stays a namespace's job ("token not served", nothing read); a topic record on an address the factory
+    /// does not list is the guard's `CALL_TARGET_REFUSED`. The intake (review C-1 = E-3, C-2): the operator's switch
+    /// (`params.relay_pqchat_topics`, off: `PQCHAT_TOPICS_NOT_RELAYED`; default off on a `public` chain), the signing key's
+    /// hourly bucket (`params.pqchat_topics_per_hour`: `PQCHAT_TOPICS_RATE` past it, another key still taken), and a call
+    /// queued this hour answered `200 queued` without a second queueing. Nothing queued on a refusal.
+    #[tokio::test]
+    async fn door_a_takes_a_pqchat_topic_write() {
+        let (uid, factory, chat, other) = (
+            B256::repeat_byte(0x31),
+            Address::repeat_byte(0xfa),
+            Address::repeat_byte(0xc3),
+            Address::repeat_byte(0xb0),
+        );
+        let (cfg, _) = crate::guard::tests::factory_rpc(uid, factory, vec![(chat, 3, 1)]).await;
+        let door = |cfg: &crate::config::ChainCfg| {
+            let (tx, rx) = mpsc::channel(16);
+            let gw = GwChain {
+                // vector-pinned fixture (`guard::tests::factory_rpc`): the chain by its checkpoint (NET-ALL-0022)
+                chain: Arc::new(
+                    crate::chain::tests::pinned_chain(
+                        cfg,
+                        alloy::signers::local::PrivateKeySigner::random(),
+                    )
+                    .unwrap(),
+                ),
+                tx,
+                tokens: Default::default(),
+                dex: None,
+                breaker: None,
+                fee_recipient: None,
+                guard: Arc::new(crate::guard::Guard::new(cfg, Default::default()).unwrap()),
+            };
+            (
+                router(AppState {
+                    chains: Arc::new([(cfg.evm_chain_number, gw)].into_iter().collect()),
+                    ..Default::default()
+                }),
+                rx,
+            )
+        };
+        let with = |k: &str, v: toml::Value| {
+            let mut c = cfg.clone();
+            c.params.insert(k.into(), v);
+            c
+        };
+        let op = |entry: &str, to: Address| {
+            let mut o = crate::typed::testkit::pqchat_op(entry, to);
+            o["validUntil"] = json!((now() + 300).to_string());
+            o
+        };
+        let n = cfg.evm_chain_number;
+        for entry in PQCHAT_TOPIC_ENTRIES {
+            let (app, mut rx) = door(&cfg);
+            let (st, body) = post_op_body(app, n, &op(entry, chat)).await;
+            assert_eq!(st, StatusCode::ACCEPTED, "{entry}: {body}");
+            let w = rx.try_recv().unwrap();
+            assert_eq!(w.to, chat, "{entry}: queued for the instance");
+        }
+        // the SDK's body (scaas-sdk tests/app_core.rs `relay_app_call_posts_the_job_to_the_gateways`), one router for the rest
+        let (app, mut rx) = door(&cfg);
+        let sdk = json!({"entry": "voteEntry", "contract": "pqchat", "token": format!("{chat:#x}"),
+            "validUntil": (now() + 300).to_string(),
+            "args": {"v": {"entryId": format!("0x{}", "11".repeat(32)), "voter": format!("0x{}", "a1".repeat(32)),
+                "value": -1, "seq": "3"}, "sig": {"keyData": "0x01", "signature": "0xabcd", "members": []}}});
+        let (st, body) = post_op_body(app.clone(), n, &sdk).await;
+        assert_eq!(st, StatusCode::ACCEPTED, "the SDK's body: {body}");
+        assert!(rx.try_recv().is_ok());
+        // the same call again within the hour: answered queued, not queued twice (C-2)
+        let (st, body) = post_op_body(app, n, &sdk).await;
+        assert_eq!(
+            (st, body.contains("queued")),
+            (StatusCode::OK, true),
+            "{body}"
+        );
+        assert!(rx.try_recv().is_err(), "queued once");
+        // every other PqChat write: a namespace's job, refused unread
+        let others: Vec<&str> = crate::typed::rows()
+            .iter()
+            .filter(|r| r.contracts.contains(&"pqchat") && !PQCHAT_TOPIC_ENTRIES.contains(&r.entry))
+            .map(|r| r.entry)
+            .collect();
+        assert_eq!(others.len(), 13, "the nineteen less the six");
+        for e in others {
+            let (app, mut rx) = door(&cfg);
+            let (st, body) = post_op_body(app, n, &op(e, chat)).await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{e}: {body}");
+            assert!(body.contains("token not served"), "{e}: {body}");
+            assert!(rx.try_recv().is_err(), "{e}: nothing queued");
+        }
+        // an unlisted instance; the switch off; a public chain by default; a key past its hourly bucket
+        let public = crate::config::ChainCfg {
+            profile: "public".into(),
+            ..cfg.clone()
+        };
+        for (what, c, o, why) in [
+            (
+                "an unlisted instance",
+                cfg.clone(),
+                op("postEntry", other),
+                "CALL_TARGET_REFUSED",
+            ),
+            (
+                "the switch off",
+                with("relay_pqchat_topics", toml::Value::Boolean(false)),
+                op("postEntry", chat),
+                "PQCHAT_TOPICS_NOT_RELAYED",
+            ),
+            (
+                "a public chain",
+                public,
+                op("postEntry", chat),
+                "PQCHAT_TOPICS_NOT_RELAYED",
+            ),
+        ] {
+            let (app, mut rx) = door(&c);
+            let (st, body) = post_op_body(app, n, &o).await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{what}: {body}");
+            assert!(body.contains(why), "{what}: {body}");
+            assert!(rx.try_recv().is_err(), "{what}: nothing queued");
+        }
+        let (app, mut rx) = door(&with("pqchat_topics_per_hour", toml::Value::Integer(2)));
+        let keyed = |entry: &str, key: &str| {
+            let mut o = op(entry, chat);
+            o["args"]["sig"]["keyData"] = json!(key);
+            o
+        };
+        for (i, entry) in ["postEntry", "editEntry", "voteEntry"]
+            .into_iter()
+            .enumerate()
+        {
+            let (st, body) = post_op_body(app.clone(), n, &keyed(entry, "0x0101")).await;
+            if i < 2 {
+                assert_eq!(st, StatusCode::ACCEPTED, "{entry}: {body}");
+                assert!(rx.try_recv().is_ok());
+            } else {
+                assert_eq!(st, StatusCode::BAD_REQUEST, "{entry}: {body}");
+                assert!(body.contains("PQCHAT_TOPICS_RATE"), "{body}");
+                assert!(rx.try_recv().is_err(), "past the bucket: nothing queued");
+            }
+        }
+        // another signing key: its own bucket
+        let (st, body) = post_op_body(app, n, &keyed("voteEntry", "0x0102")).await;
+        assert_eq!(st, StatusCode::ACCEPTED, "another key: {body}");
     }
 
     /// The pre-merge `/v1/metatx` body: an address `MetaTransfer` with a placeholder signature.
@@ -1475,7 +1685,8 @@ mod tests {
         let until = (now() + 300).to_string();
         let z = format!("{:#x}", B256::ZERO);
         let zero = format!("{:#x}", Address::ZERO);
-        let none = json!({"pqzKey": "0x", "pqzPopHash": z, "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z});
+        let none = json!({"pqzKey": "0x", "pqzPopHash": z, "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z,
+            "paymentKems": []});
         let deploy = json!({"entry": "deploy", "token": format!("{FACTORY:#x}"), "validUntil": until, "args": {
             "firstKey": {"kind": 0, "x": z, "y": z, "rpIdHash": z, "originHash": z}, "guardian": zero}});
         let register = json!({"entry": "register", "token": format!("{REGISTRY:#x}"), "validUntil": until, "args": {
@@ -1905,6 +2116,12 @@ mod ops_tests {
                 SimError::Revert("RELAYER_NOT_OURS: wasm1x".into()),
                 "RELAYER_NOT_OURS",
             ),
+            (
+                SimError::Revert(
+                    "BAD_PAYLOAD: op.valid_until 9 is later than the signed valid_until 8".into(),
+                ),
+                "BAD_PAYLOAD",
+            ),
             (SimError::Revert("out of gas".into()), "SIMULATION_REVERT"),
             (SimError::Transport("timeout".into()), "RPC_UNAVAILABLE"),
         ] {
@@ -1925,7 +2142,7 @@ mod ops_tests {
         }
     }
 
-    /// NET-TON-14 (blocking): a GRAM chain is served but refused by name, before anything is read; every other family's
+    /// NET-TON-0014 (blocking): a GRAM chain is served but refused by name, before anything is read; every other family's
     /// control passes.
     #[tokio::test]
     async fn ton_is_refused_by_name() {

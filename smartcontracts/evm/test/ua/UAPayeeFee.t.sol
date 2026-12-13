@@ -30,7 +30,7 @@ import {nid} from "../helpers/Ids.sol";
 import {Erc7739Kit} from "../helpers/Erc7739Kit.sol";
 import {MtxHash} from "../helpers/MtxHash.sol";
 
-/// Payee fee on the UA path (metatx.md CTR-MTX-05/06, the `mtxPayWithPayeeFee` paragraph): the payer's
+/// Payee fee on the UA path (metatx.md CTR-MTX-0005/0006, the `mtxPayWithPayeeFee` paragraph): the payer's
 /// `UAMetaTransfer` runs untouched through the typed UA pipeline, then the payee — a native id signing the token's
 /// `UAPayeeFee` itself, or a derived UA through `requireAuthorized` under `payee-fee` — pays `fee` out of what it
 /// received, in the same transaction. Payers: native (alice), `p256`, `bip340`; payees: native (bob), `ed25519`,
@@ -479,7 +479,7 @@ contract UAPayeeFeeTest is UALedgerBase {
         assertEq(t400.balanceOf(FEE_TO), 2_000);
     }
 
-    /// recheck2 P2-2 (CTR-ACC-02): real wallet payees, a `SmartKeyAccount` clone and a `MandateWallet`, co-sign in ERC-7739
+    /// recheck2 P2-2 (CTR-ACC-0002): real wallet payees, a `SmartKeyAccount` clone and a `MandateWallet`, co-sign in ERC-7739
     /// `TypedDataSign` over `UAPayeeFee` nesting `UAMetaTransfer` (explicit `contentsDescription`, the longest SCaaS type
     /// a wallet signs here; the `MandateWallet` at the 50 k cap); the raw digest is refused.
     function test_erc7739RealWallets_payeeFee() public {
@@ -524,7 +524,7 @@ contract UAPayeeFeeTest is UALedgerBase {
         assertEq(tok.balanceOf(w), N - 2_000, "positive control: the ERC-7739 co-signature settles");
     }
 
-    /// An EIP-7702 delegated payee (CTR-UA-24, owner ruling 2026-10-30 D1): its own key only; the delegate's ERC-1271
+    /// An EIP-7702 delegated payee (CTR-UA-0024, owner ruling 2026-10-30 D1): its own key only; the delegate's ERC-1271
     /// is refused.
     function test_uaPayWithPayeeFee_7702Payee() public {
         address carol = vm.addr(0xCA401);

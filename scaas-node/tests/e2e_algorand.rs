@@ -140,7 +140,7 @@ fn arr_hdr(n: usize) -> Vec<u8> {
 // their own runtimes, the world is shared)
 
 async fn http(method: reqwest::Method, url: String, body: Option<(Vec<u8>, &str)>) -> (u16, Value) {
-    let c = reqwest::Client::new();
+    let c = scaas_rpc::tls::client();
     let mut r = c
         .request(method, &url)
         .header("X-Algo-API-Token", api_token())
@@ -521,7 +521,7 @@ impl Pk {
         Pk(p256::ecdsa::SigningKey::from_bytes(&[seed; 32].into()).unwrap())
     }
     fn raw(&self) -> Vec<u8> {
-        self.0.verifying_key().to_encoded_point(false).as_bytes()[1..].to_vec()
+        self.0.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec()
     }
     fn id(&self) -> [u8; 32] {
         ua(
@@ -548,7 +548,7 @@ impl Who for Pk {
             .0
             .sign_prehash(&sha(&[&ad[..], &sha(cd.as_bytes())].concat()))
             .unwrap();
-        let sig = sig.normalize_s().unwrap_or(sig).to_bytes();
+        let sig = sig.normalize_s().to_bytes();
         [
             &[3u8][..],
             &self.raw(),
@@ -954,7 +954,7 @@ impl World {
     fn cfg_with(&self, k: u32, tokens: &[u64]) -> ChainCfg {
         let prices: Vec<String> = tokens
             .iter()
-            .map(|t| format!("\"{t}\" = {PRICE}"))
+            .map(|t| format!("\"{t}\" = {{ charge = true, convert = true, rate = {PRICE} }}"))
             .collect();
         let t = format!(
             r#"account_app = {}
@@ -963,16 +963,15 @@ dex_app = {}
 relayfee_app = {}
 algod_token_env = "{TOKEN_ENV}"
 [relay_fee]
-min_amount = 1
-min_microalgo_value = {{ {} }}
 targets = {{ "{}" = ["ping(uint64)void", "fail()void"] }}
+{}
 "#,
             self.account,
             self.mandate,
             self.dex,
             self.router,
-            prices.join(", "),
-            self.target
+            self.target,
+            prices.join("\n"),
         );
         ChainCfg {
             family: "algorand".into(),
@@ -1805,7 +1804,7 @@ async fn algorand_pay_relay_finalize() {
     let _ = g;
 }
 
-/// CTR-MTX-26 pay-meta by an ed25519 UA payer (its record opened lazily): `pay_ref = metaPayId(salt, meta)`, `lane =
+/// CTR-MTX-0026 pay-meta by an ed25519 UA payer (its record opened lazily): `pay_ref = metaPayId(salt, meta)`, `lane =
 /// payLane`, nonce 0 ⇒ `mtx_pay_meta`, the PaymentSettled row carries `meta`; a pay-meta whose `pay_ref` does not commit to
 /// it dies before simulation and costs the lane nothing.
 #[tokio::test]

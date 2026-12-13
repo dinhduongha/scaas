@@ -17,7 +17,7 @@ import {StubUARegistry} from "../helpers/Mocks.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Plan T32 (owner 2026-11-05, CTR-GOV-20; regulated-kinds spec §3.1, §3.4; CTR-GOV-08's refusals, CTR-GOV-13): bit 22
+/// Plan T32 (owner 2026-11-05, CTR-GOV-0020; regulated-kinds spec §3.1, §3.4; CTR-GOV-0008's refusals, CTR-GOV-0013): bit 22
 /// `OPERATOR_TRANSFER` on kinds 8 and 9. Any holder (here an EOA clerk), `WHOLE` or `LIMITED` with a daily `perWindow`; the
 /// move is `_uaMove`, hooked, so `P`, `F(from)` and `R(to)` apply; the refusals: 0, `from == to`, 0 / pools / the token on
 /// either side, a native `from` with code, an unregistered or non-SIGNING derived `to`, `ref` 0. Bit 21 `MODERATE` has no
@@ -101,7 +101,7 @@ contract OperatorTransferTest is RegFixture {
         }
     }
 
-    /// `LIMITED` (CTR-GOV-20, the point-of-sale case): 100 a day over a 1-day window; 60 + 40, then 1 refused
+    /// `LIMITED` (CTR-GOV-0020, the point-of-sale case): 100 a day over a 1-day window; 60 + 40, then 1 refused
     /// `GrantExhausted(3)` (the window), the next day 100 again.
     function test_limitedDailyWindow() public {
         address pos = address(0x9050);
@@ -128,7 +128,7 @@ contract OperatorTransferTest is RegFixture {
         }
     }
 
-    /// The refusals of CTR-GOV-08 and `ref`, each next to a call that passes.
+    /// The refusals of CTR-GOV-0008 and `ref`, each next to a call that passes.
     function test_refusals() public {
         for (uint256 i; i < 2; ++i) {
             address t = ts[i];
@@ -170,7 +170,7 @@ contract OperatorTransferTest is RegFixture {
         }
     }
 
-    /// Fable A-2: an EIP-7702 designator account (23 bytes `0xef0100 ‖ delegate`) is an EOA (CTR-UA-24, `SigCheck.isContract`):
+    /// Fable A-2: an EIP-7702 designator account (23 bytes `0xef0100 ‖ delegate`) is an EOA (CTR-UA-0024, `SigCheck.isContract`):
     /// it stays within the operator's reach. Negative control: a real contract `from` is refused (the test above).
     function test_designatorFromIsAnEoa() public {
         for (uint256 i; i < 2; ++i) {
@@ -220,7 +220,7 @@ contract OperatorTransferTest is RegFixture {
         }
     }
 
-    /// `R(to)` (CTR-GOV-18) with `KYC`'s deny mask: a denied receiver is refused, an unlisted one passes; a denied `from` still sends.
+    /// `R(to)` (CTR-GOV-0018) with `KYC`'s deny mask: a denied receiver is refused, an unlisted one passes; a denied `from` still sends.
     function test_receiverCheckApplies() public {
         for (uint256 i; i < 2; ++i) {
             address t = _opToken(i, SANCTIONED, bytes32(uint256(100 + i)));

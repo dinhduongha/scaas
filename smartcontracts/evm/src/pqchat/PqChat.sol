@@ -8,6 +8,7 @@ import {PqChatTopics} from "./PqChatTopics.sol";
 import {PqChatTree} from "./PqChatTree.sol";
 import {PqChatTreeViews} from "./PqChatTreeViews.sol";
 import {PqChatTreeMembers} from "./PqChatTreeMembers.sol";
+import {PqChatLib} from "./PqChatLib.sol";
 import {IPqChatTreeViews} from "./IPqChatTreeViews.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
@@ -17,16 +18,18 @@ import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {RescueLib} from "../governance/RescueLib.sol";
 
-/// @title `PqChat` (UA-7, CTR-CHAT-01; D22: class 3, kind 0 on the factory's generic path): sessions, epochs in chunks, the
+/// @title `PqChat` (UA-7, CTR-CHAT-0001; D22: class 3, kind 0 on the factory's generic path): sessions, epochs in chunks, the
 ///        home-instance slot, admins, leave, on-chain and stored messages, public topics and votes.
 /// @notice One release, many EIP-1167 clones; each clone reads its chain values from its own code (`ChainEnv`, 3C-D1): the
 ///         registry, `chain_uid`, the code-size limit `params[0]`. State in the ERC-7201 namespace `scaas.pqchat`.
 ///         Records are stored in SSTORE2 blobs (3C-D3), never only in an event. The public topics and votes run in the
-///         body module `PqChatTopics` by `DELEGATECALL` (CTR-TOK-30, 3C-D2); the sessions, messages and the store, the 1:1
-///         path, stay here. The TreeKEM mode (`groupMode = 1`, CTR-CHAT-26) runs in the body module `PqChatTree`; its
-///         views (`IPqChatTreeViews`) in the read-only body module `PqChatTreeViews`, reached by the `fallback`.
-///         **UNAUDITED.**
-contract PqChat is IPqChat, PqChatCore {
+///         body module `PqChatTopics` by `DELEGATECALL` (CTR-TOK-0030, 3C-D2); the sessions, messages and the store, the 1:1
+///         path, stay here. The TreeKEM mode (`groupMode = 1`, CTR-CHAT-0026) runs in the body module `PqChatTree`; its
+///         views (`IPqChatTreeViews`) are declared here and run in the read-only body module `PqChatTreeViews`. No
+///         `fallback`, no `receive`: every entry is in this contract's ABI (CTR-CHAT-0032, owner 2026-11-28). The signed-record
+///         step of `createSession`, `rekey` and `postMessage` (the signature check and the record's encoding) is the linked
+///         external library `PqChatLib` (the size split, CTR-CHAT-0032). **UNAUDITED.**
+contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
     uint16 internal constant CLASS = 3;
     uint16 internal constant KIND = 0;
     /// @inheritdoc IPqChat
@@ -37,12 +40,18 @@ contract PqChat is IPqChat, PqChatCore {
     uint256 public constant EPOCHS_RANGE_MAX = 128;
     /// @inheritdoc IPqChat
     uint256 public constant REMOVE_MAX = 16;
+    /// @notice CTR-CHAT-0030: the largest `entryRows` batch (`PqChatTopics.ENTRY_ROWS_MAX`, which enforces it).
+    uint256 public constant ENTRY_ROWS_MAX = 64;
+    /// @inheritdoc IPqChatTreeViews
+    uint256 public constant TREE_RANGE_MAX = 256;
+    /// @inheritdoc IPqChatTreeViews
+    uint256 public constant TREE_LEAF_PAGE_MAX = 64;
 
     address public immutable FACTORY;
     uint64 internal immutable VERSION;
-    /// @notice The body module of the topics (`PqChatTopics`, CTR-TOK-30), named in `implArgs`.
+    /// @notice The body module of the topics (`PqChatTopics`, CTR-TOK-0030), named in `implArgs`.
     address internal immutable TOPICS;
-    /// @notice The body module of the TreeKEM mode (`PqChatTree`, CTR-CHAT-26), named in `implArgs`.
+    /// @notice The body module of the TreeKEM mode (`PqChatTree`, CTR-CHAT-0026), named in `implArgs`.
     address internal immutable TREE;
     /// @notice The read-only body module of the tree views (`PqChatTreeViews`, owner 2026-11-24), named in `implArgs`.
     address internal immutable VIEWS;
@@ -50,7 +59,7 @@ contract PqChat is IPqChat, PqChatCore {
     address internal immutable MEMBERS;
 
     /// @notice `(ReleaseId, factory_, implArgs)` (topics spec §11), `implArgs = abi.encode(topics, tree, views, members)`: the body
-    ///         modules `PqChatTopics`, `PqChatTree`, `PqChatTreeViews` and `PqChatTreeMembers` of this factory (CTR-TOK-30, 3C-D2, CTR-CHAT-26),
+    ///         modules `PqChatTopics`, `PqChatTree`, `PqChatTreeViews` and `PqChatTreeMembers` of this factory (CTR-TOK-0030, 3C-D2, CTR-CHAT-0026),
     ///         code present. The implementation is locked.
     constructor(IOpenFactory.ReleaseId memory id, address factory_, bytes memory implArgs) {
         if (id.contractClass != CLASS || id.kind != KIND || id.version == 0 || factory_ == address(0)) {
@@ -69,7 +78,7 @@ contract PqChat is IPqChat, PqChatCore {
     // ------------------------------------------------------------------ the instance
 
     /// @notice The factory's only. `ownerUA` is 0 (no owner) or the creator (`IOpenFactory.creating()`, Fable D P3-1): nobody
-    ///         names another UA as the owner of an instance it creates. `sigStore` (CTR-CHAT-23) `none` or `sstore2`, fixed.
+    ///         names another UA as the owner of an instance it creates. `sigStore` (CTR-CHAT-0023) `none` or `sstore2`, fixed.
     function initialize(bytes32 ownerUA, uint8 sigStore_) external {
         if (msg.sender != FACTORY) revert PqChatNotFactory();
         S storage s = _s();
@@ -93,7 +102,7 @@ contract PqChat is IPqChat, PqChatCore {
         return IOpenFactory.FactoryInfo(FACTORY, ChainEnvCode.chainUid(), CLASS, KIND, VERSION, s.initialized);
     }
 
-    /// @notice CTR-GOV-26 (owner 2026-11-12): anyone; this contract holds nothing by design, so the whole balance of
+    /// @notice CTR-GOV-0026 (owner 2026-11-12): anyone; this contract holds nothing by design, so the whole balance of
     ///         `asset` (`address(0)`: the native coin) goes to `RescueLib.SCAAS_DEV_RESCUE`, `IRescuable.Rescued`.
     function rescue(address asset) external {
         RescueLib.all(asset, RescueLib.SCAAS_DEV_RESCUE);
@@ -123,16 +132,19 @@ contract PqChat is IPqChat, PqChatCore {
     {
         (IUARegistry reg, uint256 limit, bytes32 uid) = _env();
         _checkSession(reg, s);
-        _auth(reg, s.creator, PqChatTypes.hashSession(s), sig);
-        _useNonce(PqChatTypes.scopeSession(s.creator), s.nonce);
-        sid = PqChatTypes.sessionId(s.creator, s.nonce);
-        Epoch storage ep = _s().epochs[sid];
-        ep.sessionId = sid;
-        ep.record = _put(_blob(abi.encode(s), sig), limit);
+        Epoch storage ep;
+        {
+            bytes memory rec = _record(PqChatLib.sessionRecord.selector);
+            _useNonce(PqChatTypes.scopeSession(s.creator), s.nonce);
+            sid = PqChatTypes.sessionId(s.creator, s.nonce);
+            ep = _s().epochs[sid];
+            ep.sessionId = sid;
+            ep.record = _put(_blob(rec, sig), limit);
+        }
         ep.wraps = uint32(s.members.length);
         ep.home = s.homeChain == uid && s.homeChatContract == address(this);
         emit PqChatSessionCreated(sid, s.creator, s.homeChain);
-        if (s.groupMode == 1) _forwardAs(PqChatTree.treeCreate.selector); // CTR-CHAT-26: the tree and its wraps
+        if (s.groupMode != 0) _forwardAs(PqChatTree.treeCreate.selector); // CTR-CHAT-0026: the tree and its wraps
         _indexAll(sid, s.members);
         _landWraps(sid, ep, 0, wraps, s.members, s.wrapHashes, limit);
     }
@@ -146,7 +158,14 @@ contract PqChat is IPqChat, PqChatCore {
 
     /// @dev P8, 3C-D6: the lists, the creator a member and an admin, the home instance named (P32).
     function _checkSession(IUARegistry reg, PqChatSession calldata s) internal view {
-        if (s.groupMode > 1) revert PqChatModeUnsupported(s.groupMode); // CTR-CHAT-25, CTR-CHAT-26: flat wraps and TreeKEM
+        // CTR-CHAT-0025, CTR-CHAT-0026: flat wraps and the two TreeKEM modes (2: path-less Adds too, ARCH-POS-0033); 3, 4 reserved
+        if (s.groupMode > 2) revert PqChatModeUnsupported(s.groupMode);
+        // the path-less delta §3.1 (C41, C43) and ARCH-POS-0033 (the tree's size): the three fields 0 in mode 0; in modes 1 and
+        // 2 the size 512 or 1,024 and the bound at most the size - 2
+        if (s.groupMode == 0
+                ? s.pathRefreshBound != 0 || s.confirmTag != 0 || s.treeLeaves != 0
+                : (s.treeLeaves != TREE_LEAVES_512 && s.treeLeaves != TREE_LEAVES_1024)
+                    || s.pathRefreshBound > s.treeLeaves - 2) revert PqChatShape();
         MemberKey[] memory members = s.members;
         bytes32[] memory admins = s.admins;
         _checkLists(reg, admins, members, s.wrapHashes.length, 2);
@@ -163,14 +182,14 @@ contract PqChat is IPqChat, PqChatCore {
         returns (bytes32 eid)
     {
         (IUARegistry reg, uint256 limit,) = _env();
-        if (_isTree(e.sessionId)) revert PqChatModeEntry(1); // CTR-CHAT-27: a tree session's epochs are commits
+        _flatOnly(e.sessionId); // CTR-CHAT-0027: a tree session's epochs are commits
         _indexAdded(e, _rightsOf(reg, _parentOf(e.parentEpochId, e.sessionId, e.epoch), e));
-        _auth(reg, e.author, PqChatTypes.hashEpoch(e), sig);
+        bytes memory rec = _record(PqChatLib.epochRecord.selector);
         _useNonce(PqChatTypes.scopeEpoch(e.sessionId, e.author), e.nonce);
         eid = PqChatTypes.epochId(e.sessionId, e.author, e.nonce);
         Epoch storage ep = _s().epochs[eid];
         (ep.sessionId, ep.parent, ep.epoch) = (e.sessionId, e.parentEpochId, e.epoch);
-        ep.record = _put(_blob(abi.encode(e), sig), limit);
+        ep.record = _put(_blob(rec, sig), limit);
         ep.wraps = uint32(e.members.length);
         emit PqChatEpochAdded(e.sessionId, eid, e.parentEpochId, e.epoch, e.author);
         _landWraps(eid, ep, 0, wraps, e.members, e.wrapHashes, limit);
@@ -202,7 +221,7 @@ contract PqChat is IPqChat, PqChatCore {
         }
     }
 
-    // ------------------------------------------------------------------ CTR-CHAT-27: the tree entries, in `PqChatTree`
+    // ------------------------------------------------------------------ CTR-CHAT-0027: the tree entries, in `PqChatTree`
 
     function commit(
         PqChatCommit calldata,
@@ -216,7 +235,7 @@ contract PqChat is IPqChat, PqChatCore {
         _forward(TREE);
     }
 
-    function addPathList(bytes32, uint32[] calldata, bytes32[] calldata) external {
+    function addPathList(bytes32, uint32, bytes32[] calldata, uint32[] calldata, bytes32[] calldata) external {
         _forward(TREE);
     }
 
@@ -240,7 +259,7 @@ contract PqChat is IPqChat, PqChatCore {
         if (wraps.length == 0) revert PqChatShape(); // A-15 (as C40): both modes, before the tree's forward
         (, uint256 limit,) = _env();
         Epoch storage ep = _known(epochId);
-        if (_isTree(ep.sessionId)) _forward(TREE); // CTR-CHAT-26: the leaves land with the wraps
+        if (_isTree(ep.sessionId)) _forward(TREE); // CTR-CHAT-0026: the leaves land with the wraps
         _slotFree(ep, epochId);
         (, MemberKey[] memory members, bytes32[] memory hashes) = _lists(ep);
         _landWraps(epochId, ep, first, wraps, members, hashes, limit);
@@ -261,12 +280,12 @@ contract PqChat is IPqChat, PqChatCore {
         if (complete) emit PqChatEpochComplete(epochId);
     }
 
-    /// @notice P12, CTR-CHAT-10 (E-3): in `PqChatTreeMembers` with the tree's exits (owner 2026-11-25).
+    /// @notice P12, CTR-CHAT-0010 (E-3): in `PqChatTreeMembers` with the tree's exits (owner 2026-11-25).
     function leave(PqChatLeave calldata, IUARegistry.UASig calldata) external {
         _forward(MEMBERS);
     }
 
-    /// @notice P48, CTR-CHAT-20 (E-3): in `PqChatTreeMembers` with the tree's exits (owner 2026-11-25).
+    /// @notice P48, CTR-CHAT-0020 (E-3): in `PqChatTreeMembers` with the tree's exits (owner 2026-11-25).
     function remove(PqChatRemove calldata, IUARegistry.UASig calldata) external {
         _forward(MEMBERS);
     }
@@ -274,8 +293,8 @@ contract PqChat is IPqChat, PqChatCore {
     /// @notice P16, D11: a member of the complete epoch `epochId` posts; the record and `keccak256(abi.encode(sig))` in one
     ///         blob appended to the session's list, the signature's bytes in the event.
     function postMessage(PqChatMessage calldata m, IUARegistry.UASig calldata sig) external returns (uint256 index) {
-        if (_isTree(m.sessionId)) _forward(TREE); // CTR-CHAT-27: a member holds a live leaf and is not gone
-        (IUARegistry reg, uint256 limit,) = _env();
+        if (_isTree(m.sessionId)) _forward(TREE); // CTR-CHAT-0027: a member holds a live leaf and is not gone
+        (, uint256 limit,) = _env();
         Epoch storage ep = _known(m.epochId);
         if (ep.sessionId != m.sessionId) revert PqChatUnknown(m.epochId);
         if (ep.landed != ep.wraps) revert PqChatIncomplete(m.epochId);
@@ -285,7 +304,25 @@ contract PqChat is IPqChat, PqChatCore {
         if (child != 0) revert PqChatEpochTaken(m.epochId, child);
         (, MemberKey[] memory mk,) = _lists(ep);
         if (_memberAt(mk, m.sender) == type(uint256).max) revert PqChatNotMember(m.sender);
-        index = _post(reg, limit, m, sig);
+        (bytes32 hm, bytes memory rec) = abi.decode(_record(PqChatLib.messageRecord.selector), (bytes32, bytes));
+        _useNonce(PqChatTypes.scopeMessage(m.epochId, m.sender, m.device), m.counter);
+        bytes memory blob = _blob(rec, sig);
+        if (blob.length + 2 > _codeCap(limit)) revert PqChatShape(); // one blob (P16), the kept signature included
+        address[] storage list = _s().messages[m.sessionId];
+        index = list.length;
+        list.push(_put(blob, limit));
+        emit PqChatMessagePosted(m.sessionId, PqChatTypes.typed(hm), m.sender, index, sig);
+    }
+
+    /// @dev CTR-CHAT-0032: this entry's calldata under `sel` to the linked `PqChatLib` by `DELEGATECALL` (the record's
+    ///      signature check and its encoding); its revert data verbatim; `sessionRecord` and `epochRecord` return the bytes
+    ///      as they are, `messageRecord` its ABI tuple.
+    function _record(bytes4 sel) private returns (bytes memory) {
+        (bool ok, bytes memory ret) = address(PqChatLib).delegatecall(bytes.concat(sel, msg.data[4:]));
+        assembly ("memory-safe") {
+            if iszero(ok) { revert(add(ret, 32), mload(ret)) }
+        }
+        return sel == PqChatLib.messageRecord.selector ? ret : abi.decode(ret, (bytes));
     }
 
     /// @notice P29: no signature, membership or nonce; the payload `abi.encode(v, hint, env)` raw in one blob.
@@ -308,7 +345,7 @@ contract PqChat is IPqChat, PqChatCore {
     function epochOf(bytes32 epochId) external view returns (PqChatEpoch memory e, bytes32 sigHash) {
         Epoch storage ep = _known(epochId);
         if (ep.sessionId == epochId) revert PqChatUnknown(epochId);
-        if (_isTree(ep.sessionId)) revert PqChatModeEntry(1); // a tree epoch is a commit
+        _flatOnly(ep.sessionId); // a tree epoch is a commit
         (e, sigHash) = abi.decode(_get(ep.record), (PqChatEpoch, bytes32));
     }
 
@@ -346,7 +383,7 @@ contract PqChat is IPqChat, PqChatCore {
         r = PqChatRemove(t.sessionId, t.epochId, t.nextEpoch, t.members, t.admin, t.nonce);
     }
 
-    // ------------------------------------------------------------------ CTR-CHAT-23: the kept signatures
+    // ------------------------------------------------------------------ CTR-CHAT-0023: the kept signatures
 
     function _kept() internal view {
         if (!_keep()) revert PqChatSigNotStored();
@@ -484,7 +521,7 @@ contract PqChat is IPqChat, PqChatCore {
         return n == 0 ? bytes32(0) : n == 1 ? sessionId : _s().chain[sessionId][n - 2];
     }
 
-    // ------------------------------------------------------------------ public topics: the module (CTR-TOK-30, 3C-D2)
+    // ------------------------------------------------------------------ public topics: the module (CTR-TOK-0030, 3C-D2)
 
     function createTopic(PqTopic calldata, IUARegistry.UASig calldata) external returns (bytes32) {
         _forward(TOPICS);
@@ -511,62 +548,70 @@ contract PqChat is IPqChat, PqChatCore {
     }
 
     function topicOf(bytes32) external view returns (PqTopic memory, uint64) {
-        _forwardView();
+        _topicsView();
     }
 
     function entryOf(bytes32) external view returns (EntryView memory) {
-        _forwardView();
+        _topicsView();
     }
 
-    function versionAt(bytes32, uint32) external view returns (string memory, bytes memory, bytes32) {
-        _forwardView();
+    function versionAt(bytes32, uint32)
+        external
+        view
+        returns (string memory, bytes memory, bytes32, uint64, uint64, uint64)
+    {
+        _topicsView();
+    }
+
+    function entryRows(bytes32[] calldata, bytes32) external view returns (EntryRow[] memory) {
+        _topicsView();
     }
 
     function writerOf(bytes32, bytes32) external view returns (bool, uint64) {
-        _forwardView();
+        _topicsView();
     }
 
     function scoreOf(bytes32) external view returns (uint128, uint128) {
-        _forwardView();
+        _topicsView();
     }
 
     function voteOf(bytes32, bytes32) external view returns (int8, uint64) {
-        _forwardView();
+        _topicsView();
     }
 
     function topics(uint256, uint256) external view returns (bytes32[] memory, uint256) {
-        _forwardView();
+        _topicsView();
     }
 
     function topicsByAdmin(bytes32, uint256, uint256) external view returns (bytes32[] memory, uint256) {
-        _forwardView();
+        _topicsView();
     }
 
     function writersOf(bytes32, uint256, uint256) external view returns (bytes32[] memory, uint256) {
-        _forwardView();
+        _topicsView();
     }
 
     function posts(bytes32, uint256, uint256) external view returns (bytes32[] memory, uint256) {
-        _forwardView();
+        _topicsView();
     }
 
     function replies(bytes32, uint256, uint256) external view returns (bytes32[] memory, uint256) {
-        _forwardView();
+        _topicsView();
     }
 
     function byAuthor(bytes32, uint256, uint256) external view returns (bytes32[] memory, uint256) {
-        _forwardView();
+        _topicsView();
     }
 
     function topicNonceUsed(bytes32, uint64) external view returns (bool) {
-        _forwardView();
+        _topicsView();
     }
 
     function entryNonceUsed(bytes32, bytes32, uint64) external view returns (bool) {
-        _forwardView();
+        _topicsView();
     }
 
-    /// @dev CTR-TOK-30's unguarded stub (no entry here holds a guard): `DELEGATECALL` of this call's calldata to the module,
+    /// @dev CTR-TOK-0030's unguarded stub (no entry here holds a guard): `DELEGATECALL` of this call's calldata to the module,
     ///      its revert data verbatim on failure, else its return data verbatim.
     function _forward(address module) internal {
         _call(module, msg.data);
@@ -586,7 +631,7 @@ contract PqChat is IPqChat, PqChatCore {
     }
 
     /// @dev A `view` entry (the module's body writes nothing): `_forward` under a view cast, as the token faces do.
-    function _forwardView() internal view {
+    function _topicsView() internal view {
         function() f = _forwardTopics;
         function() view v;
         assembly ("memory-safe") {
@@ -599,30 +644,110 @@ contract PqChat is IPqChat, PqChatCore {
         _forward(TOPICS);
     }
 
-    /// @notice The body modules (CTR-TOK-30), as the token faces list theirs.
+    /// @notice The body modules (CTR-TOK-0030), as the token faces list theirs.
     function modules() external view returns (address[] memory m) {
         m = new address[](4);
         (m[0], m[1], m[2], m[3]) = (TOPICS, TREE, VIEWS, MEMBERS);
     }
 
-    /// @notice Owner 2026-11-24 (option A): a selector this contract does not have goes to the read-only `PqChatTreeViews`
-    ///         by `DELEGATECALL` (the tree views, `IPqChatTreeViews`), its return and revert data verbatim; the module has
-    ///         no `fallback`, so a selector it lacks too reverts with empty data, and it writes nothing. Not payable: a call
-    ///         with value is refused.
-    fallback() external {
-        address v = VIEWS;
-        assembly {
-            calldatacopy(0, 0, calldatasize())
-            let ok := delegatecall(gas(), v, 0, calldatasize(), 0, 0)
-            returndatacopy(0, 0, returndatasize())
-            if iszero(ok) { revert(0, returndatasize()) }
-            return(0, returndatasize())
+    // ------------------------------------------------------------------ the tree views: declared, run in `PqChatTreeViews`
+    // CTR-CHAT-0032 (owner 2026-11-28): each view of `IPqChatTreeViews` is declared here (a verified source lists it) and
+    // forwarded by `DELEGATECALL` to the read-only module, its return and revert data verbatim; the caps are constants here.
+
+    /// @inheritdoc IPqChatTreeViews
+    function treeOf(bytes32 sessionId)
+        external
+        view
+        returns (
+            bytes32 treeId,
+            uint32 leaves,
+            uint32 used,
+            bytes32 treeHash,
+            bytes32 genesisTreeHash,
+            bytes32 headEpochId,
+            uint32 owed,
+            uint32 sincePath
+        )
+    {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function treeLeaves(bytes32 sessionId, uint256 first, uint256 count) external view returns (TreeLeafView[] memory) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function treeNodes(bytes32 sessionId, uint256 first, uint256 count) external view returns (TreeNodeView[] memory) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function treeNodeKey(bytes32 sessionId, uint256 node) external view returns (bytes memory) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function commitOf(bytes32 epochId) external view returns (PqChatCommit memory c, bytes32 sigHash) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function pathListOf(bytes32 epochId) external view returns (uint32[] memory ctTargets, bytes32[] memory ctHashes) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function pathKeys(bytes32 epochId) external view returns (bytes[] memory) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function pathCtAt(bytes32 epochId, uint256 i) external view returns (PathCt memory) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function goneOf(bytes32 sessionId, bytes32 ua) external view returns (uint8 kind, uint64 epoch) {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function goneKeyOf(bytes32 sessionId, bytes32 kemHash)
+        external
+        view
+        returns (bool gone, uint64 joinEpoch, uint64 endEpoch)
+    {
+        _treeView();
+    }
+
+    /// @inheritdoc IPqChatTreeViews
+    function goneOwnKeyOf(bytes32 sessionId, bytes32 ua, bytes32 kemHash)
+        external
+        view
+        returns (bool gone, uint64 joinEpoch, uint64 endEpoch)
+    {
+        _treeView();
+    }
+
+    /// @dev A tree view: `_forward` to the read-only `PqChatTreeViews` under a view cast, as `_topicsView` (Fable A-2: the
+    ///      two casts named by their module).
+    function _treeView() internal view {
+        function() f = _forwardViewsModule;
+        function() view v;
+        assembly ("memory-safe") {
+            v := f
         }
+        v();
+    }
+
+    function _forwardViewsModule() internal {
+        _forward(VIEWS);
     }
 
     // ------------------------------------------------------------------ internal: the group's errors (PqGroupBase)
 
-    /// @dev `PqChatCore._chatFail`: every `PqGroupBase` code to its `PqChat` error (CTR-PQV-12: the selectors unchanged).
+    /// @dev `PqChatCore._chatFail`: every `PqGroupBase` code to its `PqChat` error (CTR-PQV-0012: the selectors unchanged).
     function _fail(uint8 code, uint256 a, uint256 b) internal pure override {
         _chatFail(code, a, b);
     }

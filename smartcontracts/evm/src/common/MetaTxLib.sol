@@ -61,7 +61,7 @@ library MetaTxLib {
 
     // `ModeUnknownBits(uint32)` moved with `validateMode` to legacy/ua-mtx-fix-contracts/ (re-check C6): nothing raises it.
 
-    /// @notice v3 (CTR-MTX-15): the signed call of one of THIS contract's allowlisted functions.
+    /// @notice v3 (CTR-MTX-0015): the signed call of one of THIS contract's allowlisted functions.
     struct MetaTransaction {
         address from; // signer; the authority the call runs under
         bytes data; // a call of THIS contract, allowlisted selector
@@ -102,13 +102,13 @@ library MetaTxLib {
     // The address `MetaTransfer`, its typehash and `hashStruct` are in legacy/ua-mtx-merge/src/common/MetaTxLib.sol
     // (ua-mtx-merge R46): no EVM entry takes it; a token's typed transfer is the `UAMetaTransfer` below.
 
-    // ------------------------------------------------------------------ the UA ledger (accounts.md CTR-UA-18/19/26)
+    // ------------------------------------------------------------------ the UA ledger (accounts.md CTR-UA-0018/0019/0026)
 
-    /// @notice CTR-UA-18: the one address ERC-20 observers see for the whole UA ledger; `balanceOf(UA_POOL)` = Σ of the
+    /// @notice CTR-UA-0018: the one address ERC-20 observers see for the whole UA ledger; `balanceOf(UA_POOL)` = Σ of the
     ///         derived UAs' balances. Nobody holds its key.
     address internal constant UA_POOL = address(uint160(uint256(keccak256("scaas.ua.pool.v1"))));
 
-    /// @notice CTR-ZTH-51 / CTR-PQZ-15 (D19): the holder of all shielded value, public units: `balanceOf(SHIELD_POOL)` =
+    /// @notice CTR-ZTH-0051 / CTR-PQZ-0015 (D19): the holder of all shielded value, public units: `balanceOf(SHIELD_POOL)` =
     ///         `totalShielded · shieldScale`. Shield, unshield and the beneficiary fee are transfers from / to it, so
     ///         `totalSupply()` stays the true total. Not payable and cannot spend: only the layer's own moves touch it.
     address internal constant SHIELD_POOL = address(uint160(uint256(keccak256("scaas.shield.pool.v1"))));
@@ -118,7 +118,7 @@ library MetaTxLib {
         return bytes32(uint256(uint160(a)));
     }
 
-    /// @notice CTR-UA-19/26: an allowlisted call of this token under a UA (`from` a native id or a registered
+    /// @notice CTR-UA-0019/0026: an allowlisted call of this token under a UA (`from` a native id or a registered
     ///         SIGNING UA); the fields after `from` are those of `MetaTransaction`.
     struct UAMetaTransaction {
         bytes32 from;
@@ -137,7 +137,7 @@ library MetaTxLib {
         "UAMetaTransaction(bytes32 from,bytes data,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
 
-    /// @notice CTR-UA-26: the typed transfer (`entryRef == 0`) or payment of the UA ledger; `from` and `to` are ids.
+    /// @notice CTR-UA-0026: the typed transfer (`entryRef == 0`) or payment of the UA ledger; `from` and `to` are ids.
     struct UAMetaTransfer {
         bytes32 from;
         bytes32 to;
@@ -156,7 +156,7 @@ library MetaTxLib {
         "UAMetaTransfer(bytes32 from,bytes32 to,uint256 value,bytes32 entryRef,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
 
-    /// @notice The payment metadata, the last parameter of every pay entry (CTR-MTX-26, pay-meta-tax spec §3.1, O2, O11;
+    /// @notice The payment metadata, the last parameter of every pay entry (CTR-MTX-0026, pay-meta-tax spec §3.1, O2, O11;
     ///         plan T83, owner 2026-11-09): never empty; `entryRef == metaPayId(meta)`, which the contract checks and never
     ///         parses further. `payNo`: 0 = none; **recommended: a UUIDv7, right-aligned** (its 128 bits in the low 16
     ///         bytes, the high 16 bytes zero, as `pad` places an address): unique without coordination, time-ordered so an
@@ -211,7 +211,7 @@ library MetaTxLib {
         "UAShield(bytes32 from,bytes32 toUA,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
 
-    /// @dev The signed `cancelNonce(lane)` on ids (ua-mtx-merge Q2, CTR-MTX-30): `mtxCancelNonce(UAEnvelope, lane, UASig)`,
+    /// @dev The signed `cancelNonce(lane)` on ids (ua-mtx-merge Q2, CTR-MTX-0030): `mtxCancelNonce(UAEnvelope, lane, UASig)`,
     ///      nonce-ordered on its own lane `batch`. Pinned by `test_uaCancelNonceTypehashIsPinned` (test/metatx/MetaTxLib.t.sol);
     ///      the unordered `UACancelNonce(bytes32 ua,uint256 batch,uint256 validUntil)` is in legacy/ua-mtx-merge/.
     bytes32 internal constant UA_CANCEL_NONCE_TYPEHASH = keccak256(

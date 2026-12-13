@@ -273,9 +273,25 @@ contract ZetherPairsTest is ZetherFixture {
         c.features = 1 << GovernanceBits.PAYABLE;
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            bytes(""), SCALE, uint256(1) << 40, FEE, dMode, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: bytes(""),
+            shieldScale: SCALE,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         w = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "zw"))
         );
@@ -295,7 +311,7 @@ contract ZetherPairsTest is ZetherFixture {
         );
     }
 
-    /// CTR-ZTH-51 / R35: the merged entries' binding, `from` as `bytes32`.
+    /// CTR-ZTH-0051 / R35: the merged entries' binding, `from` as `bytes32`.
     function _uaTag(address t, MetaTxLib.UAEnvelope memory u) internal view returns (bytes32) {
         return keccak256(
             bytes.concat(
@@ -307,7 +323,7 @@ contract ZetherPairsTest is ZetherFixture {
         );
     }
 
-    /// CTR-ZTH-06: `executeMetaTransaction`'s binding over the same fields, `from` an address.
+    /// CTR-ZTH-0006: `executeMetaTransaction`'s binding over the same fields, `from` an address.
     function _addrTag(address t, MetaTxLib.UAEnvelope memory u) internal view returns (bytes32) {
         return keccak256(
             bytes.concat(
@@ -890,7 +906,7 @@ contract ZetherPairsTest is ZetherFixture {
     function test_zetherInterfaceIdsArePinned() public pure {
         // 0xaefc54bc before T4; group 3g T52: 0x66b526f6 -> 0xe65bc5f0 (`mtxRollOver(bytes32,uint256)` moved here from
         // `IConfidentialToken`, the same selector; the PQZ rollover takes a key version)
-        // set-auditor A2 (CTR-ZTH-95): 0xe65bc5f0 -> 0x5484dd2f (+ `setAuditorKey`, `auditorKeyOf`, `auditorState`)
+        // set-auditor A2 (CTR-ZTH-0095): 0xe65bc5f0 -> 0x5484dd2f (+ `setAuditorKey`, `auditorKeyOf`, `auditorState`)
         assertEq(type(IZetherToken).interfaceId, bytes4(0x5484dd2f), "IZetherToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(

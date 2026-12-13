@@ -21,7 +21,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {nid} from "../../helpers/Ids.sol";
 
-/// Plan T30 (regulated-kinds spec §4, §4.1; CTR-GOV-17, CTR-GOV-18; I9): on kinds 10 and 11 with `DENYLIST` and `FREEZE`, no
+/// Plan T30 (regulated-kinds spec §4, §4.1; CTR-GOV-0017, CTR-GOV-0018; I9): on kinds 10 and 11 with `DENYLIST` and `FREEZE`, no
 /// check reads a ring member, a leg or a `yTo`: a transfer whose decoys are a frozen and a denied account succeeds, and each
 /// leg's `decoyFee` reaches them (the owner's decoy-fee exception). The public names are checked: a denied beneficiary and a
 /// denied unshield recipient are refused `NotEligible`. `ALLOWLIST` is outside the kinds' mask.
@@ -88,7 +88,7 @@ abstract contract ZetherReceiverSuite is ZetherRegFixture {
     }
 
     /// Round 3s (spec §4.3, M5): the proof's sender (`_regZetherSender` → `_regSender`) is checked by the deny list before the
-    /// proof (`Denied(uaOf(yFrom))`); the registry's check is receiver-only (CTR-AS-07), so a sender the registry denies
+    /// proof (`Denied(uaOf(yFrom))`); the registry's check is receiver-only (CTR-AS-0007), so a sender the registry denies
     /// sends. Each with its control: the sender not denied passes.
     function test_deniedSender() public {
         for (uint256 k; k < 4; ++k) {
@@ -109,7 +109,7 @@ abstract contract ZetherReceiverSuite is ZetherRegFixture {
         }
     }
 
-    /// CTR-GOV-17: bit 8 is outside the confidential kinds' mask; the kind answers its id and `IRegulatedToken`.
+    /// CTR-GOV-0017: bit 8 is outside the confidential kinds' mask; the kind answers its id and `IRegulatedToken`.
     function test_allowlistInvalidAndKind() public {
         IFactoryToken.TokenConfig memory c = _regCfg(true, uint256(1) << 40);
         c.features |= 1 << GovernanceBits.ALLOWLIST;

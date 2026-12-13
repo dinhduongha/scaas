@@ -16,7 +16,7 @@ import {PqVaultBase} from "./PqVaultBase.sol";
 /// in chunks, `addVaultWraps` front-run, the passphrase field shape, the full `UASig` read back. Every refusal beside its
 /// positive control, one change at a time.
 contract PqVaultTest is PqVaultBase {
-    // ----- the release and its instances (CTR-PQV-02) -----
+    // ----- the release and its instances (CTR-PQV-0002) -----
 
     function test_instance_factoryInfoAndInterfaces() public view {
         IOpenFactory.FactoryInfo memory i = vault.factoryInfo();
@@ -121,7 +121,7 @@ contract PqVaultTest is PqVaultBase {
         PqVault(impl).createVault(v, w, sig);
     }
 
-    // ----- createVault (CTR-PQV-06) -----
+    // ----- createVault (CTR-PQV-0006) -----
 
     /// Ruling (a): a personal vault is one member, its one wrap, landed in the same call; the record and its full `UASig` read
     /// back; the nonce marked; `vaultsOf` lists it.

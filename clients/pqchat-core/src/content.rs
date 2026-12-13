@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Message contents (UA-7 §6.4.1, P49; CLI-PQC-02's types in scope: `text`, `edit`, `redact`, `react`, `receipt`, `typing`).
+//! Message contents (UA-7 §6.4.1, P49; CLI-PQC-0002's types in scope: `text`, `edit`, `redact`, `react`, `receipt`, `typing`).
 //! The crate builds and reads JSON values only: the SDK canonicalises, pads and seals a content (S5) and checks a received
 //! one canonical (K4); here only P49's fields and bounds. A field the reader does not know is ignored; a type it does not know
 //! or does not act on in this round (the call types), or a content that breaks a bound or a field's type, is shown as
@@ -84,7 +84,7 @@ fn need(o: &Obj, k: &str, lo: usize, hi: usize) -> Result<String, ()> {
 }
 
 /// A 32-byte id: lower-case `0x` hex.
-fn id_ok(s: &str) -> bool {
+pub(crate) fn id_ok(s: &str) -> bool {
     s.len() == 66
         && s.starts_with("0x")
         && s.bytes()

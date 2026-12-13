@@ -67,7 +67,7 @@ async fn session_with(w: &World, nonce: u64, bob_wrap: PqWrap) -> (SessionRef, S
             PqChatSession {
                 creator: w.alice.ua.clone(),
                 nonce,
-                home_chain: hex(&[7; 32]),
+                home_chain: uid(),
                 home_chat_contract: HOME.into(),
                 admins: vec![w.alice.ua.clone()],
                 members,

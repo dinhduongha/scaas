@@ -8,7 +8,7 @@ public class CancelAll {
     private java.lang.String chain;
     private java.lang.String sellToken;
     /**
-     * the DEX whose factory names the sell token's form; on the profile's list
+     * the DEX whose factory names the sell token's form; on the chain profile's list
      */
     private java.lang.String dex;
     private java.lang.String batch;

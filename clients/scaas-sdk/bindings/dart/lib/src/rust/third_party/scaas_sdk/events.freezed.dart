@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'events.dart';
@@ -9,6 +9,7 @@ part of 'events.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$Event {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Event()';
+    return 'Event()';
 }
 
 
@@ -55,7 +56,7 @@ extension EventPatterns on Event {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( Event_SeedUnlocked value)?  seedUnlocked,TResult Function( Event_SeedLocked value)?  seedLocked,TResult Function( Event_KeystoreChanged value)?  keystoreChanged,TResult Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult Function( Event_KeystoreRollback value)?  keystoreRollback,TResult Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult Function( Event_Lagged value)?  lagged,TResult Function( Event_OpState value)?  opState,TResult Function( Event_BalanceChanged value)?  balanceChanged,TResult Function( Event_HistoryAdded value)?  historyAdded,TResult Function( Event_StateChanged value)?  stateChanged,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( Event_SeedUnlocked value)?  seedUnlocked,TResult Function( Event_SeedLocked value)?  seedLocked,TResult Function( Event_KeystoreChanged value)?  keystoreChanged,TResult Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult Function( Event_KeystoreRollback value)?  keystoreRollback,TResult Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult Function( Event_Lagged value)?  lagged,TResult Function( Event_OpState value)?  opState,TResult Function( Event_BalanceChanged value)?  balanceChanged,TResult Function( Event_HistoryAdded value)?  historyAdded,TResult Function( Event_StateChanged value)?  stateChanged,TResult Function( Event_ProfileIndexMismatch value)?  profileIndexMismatch,TResult Function( Event_ProfileRollback value)?  profileRollback,TResult Function( Event_ProfileDamaged value)?  profileDamaged,TResult Function( Event_ProfileKeychainStale value)?  profileKeychainStale,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
@@ -69,7 +70,11 @@ return lagged(_that);case Event_OpState() when opState != null:
 return opState(_that);case Event_BalanceChanged() when balanceChanged != null:
 return balanceChanged(_that);case Event_HistoryAdded() when historyAdded != null:
 return historyAdded(_that);case Event_StateChanged() when stateChanged != null:
-return stateChanged(_that);case _:
+return stateChanged(_that);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
+return profileIndexMismatch(_that);case Event_ProfileRollback() when profileRollback != null:
+return profileRollback(_that);case Event_ProfileDamaged() when profileDamaged != null:
+return profileDamaged(_that);case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale(_that);case _:
   return orElse();
 
 }
@@ -87,7 +92,7 @@ return stateChanged(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( Event_SeedUnlocked value)  seedUnlocked,required TResult Function( Event_SeedLocked value)  seedLocked,required TResult Function( Event_KeystoreChanged value)  keystoreChanged,required TResult Function( Event_KeystoreMismatch value)  keystoreMismatch,required TResult Function( Event_KeystoreRollback value)  keystoreRollback,required TResult Function( Event_HiddenOpsAbandoned value)  hiddenOpsAbandoned,required TResult Function( Event_Lagged value)  lagged,required TResult Function( Event_OpState value)  opState,required TResult Function( Event_BalanceChanged value)  balanceChanged,required TResult Function( Event_HistoryAdded value)  historyAdded,required TResult Function( Event_StateChanged value)  stateChanged,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( Event_SeedUnlocked value)  seedUnlocked,required TResult Function( Event_SeedLocked value)  seedLocked,required TResult Function( Event_KeystoreChanged value)  keystoreChanged,required TResult Function( Event_KeystoreMismatch value)  keystoreMismatch,required TResult Function( Event_KeystoreRollback value)  keystoreRollback,required TResult Function( Event_HiddenOpsAbandoned value)  hiddenOpsAbandoned,required TResult Function( Event_Lagged value)  lagged,required TResult Function( Event_OpState value)  opState,required TResult Function( Event_BalanceChanged value)  balanceChanged,required TResult Function( Event_HistoryAdded value)  historyAdded,required TResult Function( Event_StateChanged value)  stateChanged,required TResult Function( Event_ProfileIndexMismatch value)  profileIndexMismatch,required TResult Function( Event_ProfileRollback value)  profileRollback,required TResult Function( Event_ProfileDamaged value)  profileDamaged,required TResult Function( Event_ProfileKeychainStale value)  profileKeychainStale,}){
 final _that = this;
 switch (_that) {
 case Event_SeedUnlocked():
@@ -101,7 +106,11 @@ return lagged(_that);case Event_OpState():
 return opState(_that);case Event_BalanceChanged():
 return balanceChanged(_that);case Event_HistoryAdded():
 return historyAdded(_that);case Event_StateChanged():
-return stateChanged(_that);}
+return stateChanged(_that);case Event_ProfileIndexMismatch():
+return profileIndexMismatch(_that);case Event_ProfileRollback():
+return profileRollback(_that);case Event_ProfileDamaged():
+return profileDamaged(_that);case Event_ProfileKeychainStale():
+return profileKeychainStale(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -115,7 +124,7 @@ return stateChanged(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( Event_SeedUnlocked value)?  seedUnlocked,TResult? Function( Event_SeedLocked value)?  seedLocked,TResult? Function( Event_KeystoreChanged value)?  keystoreChanged,TResult? Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult? Function( Event_KeystoreRollback value)?  keystoreRollback,TResult? Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult? Function( Event_Lagged value)?  lagged,TResult? Function( Event_OpState value)?  opState,TResult? Function( Event_BalanceChanged value)?  balanceChanged,TResult? Function( Event_HistoryAdded value)?  historyAdded,TResult? Function( Event_StateChanged value)?  stateChanged,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( Event_SeedUnlocked value)?  seedUnlocked,TResult? Function( Event_SeedLocked value)?  seedLocked,TResult? Function( Event_KeystoreChanged value)?  keystoreChanged,TResult? Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult? Function( Event_KeystoreRollback value)?  keystoreRollback,TResult? Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult? Function( Event_Lagged value)?  lagged,TResult? Function( Event_OpState value)?  opState,TResult? Function( Event_BalanceChanged value)?  balanceChanged,TResult? Function( Event_HistoryAdded value)?  historyAdded,TResult? Function( Event_StateChanged value)?  stateChanged,TResult? Function( Event_ProfileIndexMismatch value)?  profileIndexMismatch,TResult? Function( Event_ProfileRollback value)?  profileRollback,TResult? Function( Event_ProfileDamaged value)?  profileDamaged,TResult? Function( Event_ProfileKeychainStale value)?  profileKeychainStale,}){
 final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
@@ -129,7 +138,11 @@ return lagged(_that);case Event_OpState() when opState != null:
 return opState(_that);case Event_BalanceChanged() when balanceChanged != null:
 return balanceChanged(_that);case Event_HistoryAdded() when historyAdded != null:
 return historyAdded(_that);case Event_StateChanged() when stateChanged != null:
-return stateChanged(_that);case _:
+return stateChanged(_that);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
+return profileIndexMismatch(_that);case Event_ProfileRollback() when profileRollback != null:
+return profileRollback(_that);case Event_ProfileDamaged() when profileDamaged != null:
+return profileDamaged(_that);case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale(_that);case _:
   return null;
 
 }
@@ -146,7 +159,7 @@ return stateChanged(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String seed)?  seedUnlocked,TResult Function( String seed)?  seedLocked,TResult Function( BigInt rev)?  keystoreChanged,TResult Function( String seed)?  keystoreMismatch,TResult Function()?  keystoreRollback,TResult Function( int count)?  hiddenOpsAbandoned,TResult Function( BigInt missed)?  lagged,TResult Function( String op,  OpState state)?  opState,TResult Function( String account,  String chain,  String token)?  balanceChanged,TResult Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult Function( BigInt rev)?  stateChanged,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String seed)?  seedUnlocked,TResult Function( String seed)?  seedLocked,TResult Function( BigInt rev)?  keystoreChanged,TResult Function( String seed)?  keystoreMismatch,TResult Function()?  keystoreRollback,TResult Function( int count)?  hiddenOpsAbandoned,TResult Function( BigInt missed)?  lagged,TResult Function( String op,  OpState state)?  opState,TResult Function( String account,  String chain,  String token)?  balanceChanged,TResult Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult Function( BigInt rev)?  stateChanged,TResult Function()?  profileIndexMismatch,TResult Function()?  profileRollback,TResult Function()?  profileDamaged,TResult Function()?  profileKeychainStale,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
 return seedUnlocked(_that.seed);case Event_SeedLocked() when seedLocked != null:
@@ -159,7 +172,11 @@ return lagged(_that.missed);case Event_OpState() when opState != null:
 return opState(_that.op,_that.state);case Event_BalanceChanged() when balanceChanged != null:
 return balanceChanged(_that.account,_that.chain,_that.token);case Event_HistoryAdded() when historyAdded != null:
 return historyAdded(_that.account,_that.chain,_that.items);case Event_StateChanged() when stateChanged != null:
-return stateChanged(_that.rev);case _:
+return stateChanged(_that.rev);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
+return profileIndexMismatch();case Event_ProfileRollback() when profileRollback != null:
+return profileRollback();case Event_ProfileDamaged() when profileDamaged != null:
+return profileDamaged();case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale();case _:
   return orElse();
 
 }
@@ -177,7 +194,7 @@ return stateChanged(_that.rev);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String seed)  seedUnlocked,required TResult Function( String seed)  seedLocked,required TResult Function( BigInt rev)  keystoreChanged,required TResult Function( String seed)  keystoreMismatch,required TResult Function()  keystoreRollback,required TResult Function( int count)  hiddenOpsAbandoned,required TResult Function( BigInt missed)  lagged,required TResult Function( String op,  OpState state)  opState,required TResult Function( String account,  String chain,  String token)  balanceChanged,required TResult Function( String account,  String chain,  List<HistoryItem> items)  historyAdded,required TResult Function( BigInt rev)  stateChanged,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String seed)  seedUnlocked,required TResult Function( String seed)  seedLocked,required TResult Function( BigInt rev)  keystoreChanged,required TResult Function( String seed)  keystoreMismatch,required TResult Function()  keystoreRollback,required TResult Function( int count)  hiddenOpsAbandoned,required TResult Function( BigInt missed)  lagged,required TResult Function( String op,  OpState state)  opState,required TResult Function( String account,  String chain,  String token)  balanceChanged,required TResult Function( String account,  String chain,  List<HistoryItem> items)  historyAdded,required TResult Function( BigInt rev)  stateChanged,required TResult Function()  profileIndexMismatch,required TResult Function()  profileRollback,required TResult Function()  profileDamaged,required TResult Function()  profileKeychainStale,}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked():
 return seedUnlocked(_that.seed);case Event_SeedLocked():
@@ -190,7 +207,11 @@ return lagged(_that.missed);case Event_OpState():
 return opState(_that.op,_that.state);case Event_BalanceChanged():
 return balanceChanged(_that.account,_that.chain,_that.token);case Event_HistoryAdded():
 return historyAdded(_that.account,_that.chain,_that.items);case Event_StateChanged():
-return stateChanged(_that.rev);}
+return stateChanged(_that.rev);case Event_ProfileIndexMismatch():
+return profileIndexMismatch();case Event_ProfileRollback():
+return profileRollback();case Event_ProfileDamaged():
+return profileDamaged();case Event_ProfileKeychainStale():
+return profileKeychainStale();}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -204,7 +225,7 @@ return stateChanged(_that.rev);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String seed)?  seedUnlocked,TResult? Function( String seed)?  seedLocked,TResult? Function( BigInt rev)?  keystoreChanged,TResult? Function( String seed)?  keystoreMismatch,TResult? Function()?  keystoreRollback,TResult? Function( int count)?  hiddenOpsAbandoned,TResult? Function( BigInt missed)?  lagged,TResult? Function( String op,  OpState state)?  opState,TResult? Function( String account,  String chain,  String token)?  balanceChanged,TResult? Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult? Function( BigInt rev)?  stateChanged,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String seed)?  seedUnlocked,TResult? Function( String seed)?  seedLocked,TResult? Function( BigInt rev)?  keystoreChanged,TResult? Function( String seed)?  keystoreMismatch,TResult? Function()?  keystoreRollback,TResult? Function( int count)?  hiddenOpsAbandoned,TResult? Function( BigInt missed)?  lagged,TResult? Function( String op,  OpState state)?  opState,TResult? Function( String account,  String chain,  String token)?  balanceChanged,TResult? Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult? Function( BigInt rev)?  stateChanged,TResult? Function()?  profileIndexMismatch,TResult? Function()?  profileRollback,TResult? Function()?  profileDamaged,TResult? Function()?  profileKeychainStale,}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
 return seedUnlocked(_that.seed);case Event_SeedLocked() when seedLocked != null:
@@ -217,7 +238,11 @@ return lagged(_that.missed);case Event_OpState() when opState != null:
 return opState(_that.op,_that.state);case Event_BalanceChanged() when balanceChanged != null:
 return balanceChanged(_that.account,_that.chain,_that.token);case Event_HistoryAdded() when historyAdded != null:
 return historyAdded(_that.account,_that.chain,_that.items);case Event_StateChanged() when stateChanged != null:
-return stateChanged(_that.rev);case _:
+return stateChanged(_that.rev);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
+return profileIndexMismatch();case Event_ProfileRollback() when profileRollback != null:
+return profileRollback();case Event_ProfileDamaged() when profileDamaged != null:
+return profileDamaged();case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale();case _:
   return null;
 
 }
@@ -244,16 +269,18 @@ $Event_SeedUnlockedCopyWith<Event_SeedUnlocked> get copyWith => _$Event_SeedUnlo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedUnlocked&&(identical(other.seed, seed) || other.seed == seed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedUnlocked&&(identical(other.seed, seed) || other.seed == seed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed);
+int get hashCode {
+    return Object.hash(runtimeType,seed);
+}
 
 @override
 String toString() {
-  return 'Event.seedUnlocked(seed: $seed)';
+    return 'Event.seedUnlocked(seed: $seed)';
 }
 
 
@@ -310,16 +337,18 @@ $Event_SeedLockedCopyWith<Event_SeedLocked> get copyWith => _$Event_SeedLockedCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedLocked&&(identical(other.seed, seed) || other.seed == seed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedLocked&&(identical(other.seed, seed) || other.seed == seed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed);
+int get hashCode {
+    return Object.hash(runtimeType,seed);
+}
 
 @override
 String toString() {
-  return 'Event.seedLocked(seed: $seed)';
+    return 'Event.seedLocked(seed: $seed)';
 }
 
 
@@ -376,16 +405,18 @@ $Event_KeystoreChangedCopyWith<Event_KeystoreChanged> get copyWith => _$Event_Ke
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreChanged&&(identical(other.rev, rev) || other.rev == rev));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreChanged&&(identical(other.rev, rev) || other.rev == rev));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,rev);
+int get hashCode {
+    return Object.hash(runtimeType,rev);
+}
 
 @override
 String toString() {
-  return 'Event.keystoreChanged(rev: $rev)';
+    return 'Event.keystoreChanged(rev: $rev)';
 }
 
 
@@ -442,16 +473,18 @@ $Event_KeystoreMismatchCopyWith<Event_KeystoreMismatch> get copyWith => _$Event_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreMismatch&&(identical(other.seed, seed) || other.seed == seed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreMismatch&&(identical(other.seed, seed) || other.seed == seed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed);
+int get hashCode {
+    return Object.hash(runtimeType,seed);
+}
 
 @override
 String toString() {
-  return 'Event.keystoreMismatch(seed: $seed)';
+    return 'Event.keystoreMismatch(seed: $seed)';
 }
 
 
@@ -503,7 +536,7 @@ class Event_KeystoreRollback extends Event {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreRollback);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreRollback);
 }
 
 
@@ -512,7 +545,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Event.keystoreRollback()';
+    return 'Event.keystoreRollback()';
 }
 
 
@@ -540,16 +573,18 @@ $Event_HiddenOpsAbandonedCopyWith<Event_HiddenOpsAbandoned> get copyWith => _$Ev
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HiddenOpsAbandoned&&(identical(other.count, count) || other.count == count));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HiddenOpsAbandoned&&(identical(other.count, count) || other.count == count));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,count);
+int get hashCode {
+    return Object.hash(runtimeType,count);
+}
 
 @override
 String toString() {
-  return 'Event.hiddenOpsAbandoned(count: $count)';
+    return 'Event.hiddenOpsAbandoned(count: $count)';
 }
 
 
@@ -606,16 +641,18 @@ $Event_LaggedCopyWith<Event_Lagged> get copyWith => _$Event_LaggedCopyWithImpl<E
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_Lagged&&(identical(other.missed, missed) || other.missed == missed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_Lagged&&(identical(other.missed, missed) || other.missed == missed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,missed);
+int get hashCode {
+    return Object.hash(runtimeType,missed);
+}
 
 @override
 String toString() {
-  return 'Event.lagged(missed: $missed)';
+    return 'Event.lagged(missed: $missed)';
 }
 
 
@@ -673,16 +710,18 @@ $Event_OpStateCopyWith<Event_OpState> get copyWith => _$Event_OpStateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_OpState&&(identical(other.op, op) || other.op == op)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_OpState&&(identical(other.op, op) || other.op == op)&&(identical(other.state, state) || other.state == state));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,op,state);
+int get hashCode {
+    return Object.hash(runtimeType,op,state);
+}
 
 @override
 String toString() {
-  return 'Event.opState(op: $op, state: $state)';
+    return 'Event.opState(op: $op, state: $state)';
 }
 
 
@@ -751,16 +790,18 @@ $Event_BalanceChangedCopyWith<Event_BalanceChanged> get copyWith => _$Event_Bala
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_BalanceChanged&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&(identical(other.token, token) || other.token == token));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_BalanceChanged&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&(identical(other.token, token) || other.token == token));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,account,chain,token);
+int get hashCode {
+    return Object.hash(runtimeType,account,chain,token);
+}
 
 @override
 String toString() {
-  return 'Event.balanceChanged(account: $account, chain: $chain, token: $token)';
+    return 'Event.balanceChanged(account: $account, chain: $chain, token: $token)';
 }
 
 
@@ -804,7 +845,7 @@ as String,
 
 
 class Event_HistoryAdded extends Event {
-  const Event_HistoryAdded({required this.account, required this.chain, required final  List<HistoryItem> items}): _items = items,super._();
+  const Event_HistoryAdded({required this.account, required this.chain, required  List<HistoryItem> items}): _items = items,super._();
   
 
  final  String account;
@@ -827,16 +868,18 @@ $Event_HistoryAddedCopyWith<Event_HistoryAdded> get copyWith => _$Event_HistoryA
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HistoryAdded&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&const DeepCollectionEquality().equals(other._items, _items));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HistoryAdded&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&const DeepCollectionEquality().equals(other.items, _items));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,account,chain,const DeepCollectionEquality().hash(_items));
+int get hashCode {
+    return Object.hash(runtimeType,account,chain,const DeepCollectionEquality().hash(_items));
+}
 
 @override
 String toString() {
-  return 'Event.historyAdded(account: $account, chain: $chain, items: $items)';
+    return 'Event.historyAdded(account: $account, chain: $chain, items: $items)';
 }
 
 
@@ -895,16 +938,18 @@ $Event_StateChangedCopyWith<Event_StateChanged> get copyWith => _$Event_StateCha
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_StateChanged&&(identical(other.rev, rev) || other.rev == rev));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_StateChanged&&(identical(other.rev, rev) || other.rev == rev));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,rev);
+int get hashCode {
+    return Object.hash(runtimeType,rev);
+}
 
 @override
 String toString() {
-  return 'Event.stateChanged(rev: $rev)';
+    return 'Event.stateChanged(rev: $rev)';
 }
 
 
@@ -943,7 +988,12 @@ as BigInt,
 }
 
 /// @nodoc
-mixin _$OpState {
+
+
+class Event_ProfileIndexMismatch extends Event {
+  const Event_ProfileIndexMismatch(): super._();
+  
+
 
 
 
@@ -951,7 +1001,7 @@ mixin _$OpState {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileIndexMismatch);
 }
 
 
@@ -960,7 +1010,130 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'OpState()';
+    return 'Event.profileIndexMismatch()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class Event_ProfileRollback extends Event {
+  const Event_ProfileRollback(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileRollback);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'Event.profileRollback()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class Event_ProfileDamaged extends Event {
+  const Event_ProfileDamaged(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileDamaged);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'Event.profileDamaged()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class Event_ProfileKeychainStale extends Event {
+  const Event_ProfileKeychainStale(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileKeychainStale);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'Event.profileKeychainStale()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+mixin _$OpState {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'OpState()';
 }
 
 
@@ -1140,16 +1313,18 @@ $OpState_LandedCopyWith<OpState_Landed> get copyWith => _$OpState_LandedCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Landed&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Landed&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,block,hash);
+int get hashCode {
+    return Object.hash(runtimeType,block,hash);
+}
 
 @override
 String toString() {
-  return 'OpState.landed(block: $block, hash: $hash)';
+    return 'OpState.landed(block: $block, hash: $hash)';
 }
 
 
@@ -1207,16 +1382,18 @@ $OpState_ConsumedCopyWith<OpState_Consumed> get copyWith => _$OpState_ConsumedCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Consumed&&(identical(other.basis, basis) || other.basis == basis));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Consumed&&(identical(other.basis, basis) || other.basis == basis));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,basis);
+int get hashCode {
+    return Object.hash(runtimeType,basis);
+}
 
 @override
 String toString() {
-  return 'OpState.consumed(basis: $basis)';
+    return 'OpState.consumed(basis: $basis)';
 }
 
 
@@ -1274,16 +1451,18 @@ $OpState_RevertedCopyWith<OpState_Reverted> get copyWith => _$OpState_RevertedCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Reverted&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Reverted&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,block,hash);
+int get hashCode {
+    return Object.hash(runtimeType,block,hash);
+}
 
 @override
 String toString() {
-  return 'OpState.reverted(block: $block, hash: $hash)';
+    return 'OpState.reverted(block: $block, hash: $hash)';
 }
 
 
@@ -1341,16 +1520,18 @@ $OpState_ExpiredCopyWith<OpState_Expired> get copyWith => _$OpState_ExpiredCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Expired&&(identical(other.basis, basis) || other.basis == basis));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Expired&&(identical(other.basis, basis) || other.basis == basis));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,basis);
+int get hashCode {
+    return Object.hash(runtimeType,basis);
+}
 
 @override
 String toString() {
-  return 'OpState.expired(basis: $basis)';
+    return 'OpState.expired(basis: $basis)';
 }
 
 
@@ -1407,16 +1588,18 @@ $OpState_InFlightCopyWith<OpState_InFlight> get copyWith => _$OpState_InFlightCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_InFlight&&(identical(other.detail, detail) || other.detail == detail));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_InFlight&&(identical(other.detail, detail) || other.detail == detail));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,detail);
+int get hashCode {
+    return Object.hash(runtimeType,detail);
+}
 
 @override
 String toString() {
-  return 'OpState.inFlight(detail: $detail)';
+    return 'OpState.inFlight(detail: $detail)';
 }
 
 

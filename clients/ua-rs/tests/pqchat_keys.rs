@@ -138,7 +138,7 @@ fn wraps_and_p14() {
     }
 }
 
-/// K3: `ck_0` and every step's `ck` from one `advance` call; the counter-5,000 row in one call (CLI-PQC-14).
+/// K3: `ck_0` and every step's `ck` from one `advance` call; the counter-5,000 row in one call (CLI-PQC-0014).
 #[test]
 fn chains_and_the_far_read() {
     let (_w, k) = keys();
@@ -184,7 +184,7 @@ fn chains_and_the_far_read() {
     );
 }
 
-/// The walk bound (CLI-PQC-14): `WALK_MAX` steps walk, one more is `PqChatTooFar` before any step.
+/// The walk bound (CLI-PQC-0014): `WALK_MAX` steps walk, one more is `PqChatTooFar` before any step.
 #[test]
 fn the_walk_bound() {
     let (_w, k) = keys();
@@ -424,7 +424,7 @@ fn refusals_one_change_at_a_time() {
         Some(Error::Argument)
     );
 
-    // a native signer is refused (a single UA key only, CLI-SDK-30 (i))
+    // a native signer is refused (a single UA key only, CLI-SDK-0030 (i))
     let nat = w
         .native_key(scaas_ua::wallet::Network::Evm, 0, None)
         .unwrap();
@@ -544,7 +544,7 @@ fn bounded_decoders() {
 #[allow(dead_code)]
 fn _types(_: KemWrap) {}
 
-/// V1: every record row with a signature (the control-plane records, the message and the topic records; CTR-CHAT-23: an
+/// V1: every record row with a signature (the control-plane records, the message and the topic records; CTR-CHAT-0023: an
 /// `sstore2` instance keeps the control-plane signatures in state) verifies against its signer's record as `requirePortable`
 /// judges it; one change at a time (a signature byte, another signer's UA, a native id, a struct outside the records, a
 /// control-plane record's `sealedInfo` or another field) does not.
@@ -587,7 +587,7 @@ fn v1_verifies_the_record_rows() {
         let ua = ua_of(r["signer"].as_str().unwrap());
         let sig = uasig(&r["uaSig"]);
         assert!(pqchat::verify(&ua, &td, &sig, &state), "{row}");
-        // CTR-CHAT-23: the threat a kept signature closes, a field the endpoint substitutes (a store list of its own in
+        // CTR-CHAT-0023: the threat a kept signature closes, a field the endpoint substitutes (a store list of its own in
         // `sealedInfo`, a member it adds) under the record's own signature
         for field in ["sealedInfo", "nonce"] {
             if let Some(x) = r["record"].get(field) {

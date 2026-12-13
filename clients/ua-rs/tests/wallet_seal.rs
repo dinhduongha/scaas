@@ -156,7 +156,7 @@ fn open_row(kk: &KemKeyPair, c: &SealedContainer, r: &Value) -> Result<Vec<u8>, 
     };
     let accepted_ref: Option<&scaas_ua::ua_portable::Accepted> =
         if acc.is_some() { Some(&accepted) } else { None };
-    // T26 A2-1: a row's `msigCurrent` (CTR-UA-44) through the bindings' parser
+    // T26 A2-1: a row's `msigCurrent` (CTR-UA-0044) through the bindings' parser
     let cur = r.get("msigCurrent").map_or_else(Default::default, |x| {
         scaas_ua::wallet::CurrentJson::from_json(x.to_string().as_bytes()).unwrap()
     });

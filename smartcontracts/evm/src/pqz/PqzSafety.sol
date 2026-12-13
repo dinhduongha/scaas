@@ -3,19 +3,19 @@ pragma solidity ^0.8.24;
 
 import {PqzSet} from "./PqzSet.sol";
 
-/// @title The PQZ chain gate (CTR-PQZ-01, CTR-PQZ-10; P6g plan D2): the precompile self-test, nothing else.
+/// @title The PQZ chain gate (CTR-PQZ-0001, CTR-PQZ-0010; P6g plan D2): the precompile self-test, nothing else.
 /// @notice **UNAUDITED.** No chain-id allowlist (owner ruling 2026-10-31: PQZ is open on every
 ///         chain that meets the requirements). A chain id alone proves nothing (a missing chainspec key looks exactly
 ///         like an enabled one), so every deploy asks the precompile for its frozen self-test hash: a chain without the
 ///         `PQZ` precompile, or with one built for another set, is refused by that, whatever its id.
 library PqzSafety {
-    /// @notice The `PQZ` precompile (CTR-PQZ-10; the 32-bit form `0x…5caa0f01` of plan 5h Task 8d, spec §12 item 9), the
+    /// @notice The `PQZ` precompile (CTR-PQZ-0010; the 32-bit form `0x…5caa0f01` of plan 5h Task 8d, spec §12 item 9), the
     ///         same address on every chain.
     address internal constant PQZ = 0x000000000000000000000000000000005caa0f01;
     /// @notice `OP_SELFTEST` (P6e D13, the set's `selftest.json`): the precompile's answer to the input `06 00000000` at
     ///         the build's parameter set (`PqzSet`: a precompile built for another set answers another hash).
     bytes32 internal constant SELFTEST = PqzSet.SELFTEST;
-    /// @notice The proof systems the precompile verifies at the build's set (CTR-PQZ-09 / CTR-PQZ-10, one id per set and
+    /// @notice The proof systems the precompile verifies at the build's set (CTR-PQZ-0009 / CTR-PQZ-0010, one id per set and
     ///         system): PQZL, and PQZH where the set has it (`PqzSet.HAS_PQZH`; the zero word elsewhere, never accepted).
     ///         Every other id — the retired PQZL v2 / v3 and PQZH v1, another set's — is refused.
     bytes32 internal constant PQZL_ID = PqzSet.PQZL_ID;

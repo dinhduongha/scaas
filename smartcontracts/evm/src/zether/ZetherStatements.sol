@@ -7,7 +7,7 @@ import {IUALedger} from "../metatx/IUALedger.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 
-/// @title The prover views of every Zether token (CTR-ZTH-46): the statement a token will build at this block.
+/// @title The prover views of every Zether token (CTR-ZTH-0046): the statement a token will build at this block.
 /// @notice **UNAUDITED.** Stateless, no admin, no upgrade, one instance for every token on
 ///         every curve (as `ZetherDisclosure`). It reads the token's views (`verifier`, `registry`, `chainUid`,
 ///         `confidentialFee`, `minDecoyFee`, `maxDecryptableShielded`, `auditorKey`, `auditorMode`, `disclosureMode`, `accountState`)
@@ -28,6 +28,23 @@ contract ZetherStatements {
         ZetherLib.Ctx memory c = _ctx(token, ZetherLib.tagOf(envelopeBinding), envelopeBinding);
         ZetherLib.Acct memory a = _acct(token, ZetherLib.multiFrom(t));
         return ZetherLib.prepareMulti(c, a, t, mode).statement;
+    }
+
+    /// @notice The pool deposit's transfer statement (Zether anonymity overview §2, ZAP-0015 (7)): the pool `opTag` of the
+    ///         token's mode, `(ZTX_V1_DIRECT, statementDigest)` in the header, the one leg's key `sinkKey` (the token's
+    ///         `H_pool`), no decoy floor.
+    function poolDepositStatement(
+        address token,
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata sinkKey,
+        bytes32 statementDigest
+    ) external view returns (bytes memory) {
+        ZetherLib.Ctx memory c = _ctx(token, ZetherLib.TAG_DIRECT, bytes32(0)); // the leg sets the binding
+        ZetherLib.Acct memory a = _acct(token, ZetherLib.multiFrom(t));
+        ZetherTypes.TransferMode mode = c.disclosureMode == ZetherTypes.DisclosureMode.COMPACT
+            ? ZetherTypes.TransferMode.HASH
+            : ZetherTypes.TransferMode.BUNDLE;
+        return ZetherLib.prepareMulti(c, a, t, mode, ZetherLib.PoolLeg(true, sinkKey, statementDigest)).statement;
     }
 
     /// @notice The single-recipient statement (`mtxConfidentialTransferSingle`).

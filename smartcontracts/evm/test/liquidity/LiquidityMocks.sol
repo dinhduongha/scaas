@@ -362,7 +362,7 @@ contract MockNodeDex {
         return 0;
     }
 
-    /// CTR-DEX-32: the node reads a token's shape from the DEX's factory (`versionOf`), never `tokenKind`; this mock is its own
+    /// CTR-DEX-0032: the node reads a token's shape from the DEX's factory (`versionOf`), never `tokenKind`; this mock is its own
     /// factory and made no token.
     function factory() external view returns (address) {
         return address(this);

@@ -9,7 +9,7 @@
 //!   the SDK's runtime (spec §14); with `sync-api` each is its `<call>_blocking` twin (`crate::sync_cpp`), never both;
 //! - the opening over the app's store and authenticator (foreign traits: async here, sync under `sync-api`), with a binding's
 //!   configuration ([`BindingConfig`]: `RuntimeChoice::Own`, the device's clock);
-//! - the types of `scaas-rpc` and `scaas-ua` a profile and a seed's info hold (remote declarations: `Class`, `Policy`,
+//! - the types of `scaas-rpc` and `scaas-ua` a chain profile and a seed's info hold (remote declarations: `Class`, `Policy`,
 //!   `EndpointAuth`, `SecretBytes`), a JSON value as its text, the opaque-call marker (`true` only in a build with
 //!   `opaque-calls`), and the free functions (`api_version`, `features`, the secret handles, the defaults, the helpers).
 //!
@@ -392,8 +392,8 @@ macro_rules! surface {
                 )*
             }
         )*
-        /// Every call of the list in this build as `(object, call, twin)`: the completeness test's.
-        pub fn surface() -> Vec<(&'static str, &'static str, &'static str)> {
+        /// Every call of the SDK's list in this build as `(object, call, twin)`.
+        fn sdk_surface() -> Vec<(&'static str, &'static str, &'static str)> {
             #[allow(unused_mut)]
             let mut v = Vec::new();
             $(
@@ -408,6 +408,16 @@ macro_rules! surface {
 }
 
 crate::binding_list::binding_list!(surface);
+
+/// Every call of the list in this build as `(object, call, twin)`, the profile objects' with feature `user-profile`
+/// (`crate::profile_binding`): the completeness test's.
+pub fn surface() -> Vec<(&'static str, &'static str, &'static str)> {
+    #[allow(unused_mut)]
+    let mut v = sdk_surface();
+    #[cfg(feature = "user-profile")]
+    v.extend(crate::profile_binding::surface());
+    v
+}
 
 impl Sdk {
     pub(crate) fn new(sdk: Arc<crate::Sdk>) -> Arc<Sdk> {
@@ -915,7 +925,7 @@ pub fn ua_line_pqz_target(line: crate::UaLine) -> Result<String, SdkError> {
     line.pqz_target()
 }
 
-/// A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+/// A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
 /// SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
 /// (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
 /// library with `AbiMismatch`.
@@ -923,7 +933,7 @@ pub fn ua_line_pqz_target(line: crate::UaLine) -> Result<String, SdkError> {
 pub struct BindingConfig {
     pub expect_api: u32,
     pub need_features: u64,
-    pub profiles: Vec<ChainProfile>,
+    pub chain_profiles: Vec<ChainProfile>,
     pub rp_id: Option<String>,
     pub limits: Limits,
     pub gas_tables: Vec<GasTable>,
@@ -937,7 +947,7 @@ impl BindingConfig {
     ) -> Result<crate::SdkConfig, SdkError> {
         crate::load_check(self.expect_api, self.need_features)?;
         Ok(crate::SdkConfig {
-            profiles: self.profiles,
+            chain_profiles: self.chain_profiles,
             store,
             authenticator,
             rp_id: self.rp_id,
@@ -1048,6 +1058,12 @@ impl SecureStore for StoreAdapter {
 #[cfg(not(feature = "sync-api"))]
 struct AuthAdapter(Arc<dyn ForeignAuthenticator>);
 
+/// The app's foreign authenticator as the SDK's (the user profiles' opening too).
+#[cfg(not(feature = "sync-api"))]
+pub(crate) fn authenticator(a: Arc<dyn ForeignAuthenticator>) -> Arc<dyn Authenticator> {
+    Arc::new(AuthAdapter(a))
+}
+
 #[cfg(not(feature = "sync-api"))]
 #[async_trait]
 impl Authenticator for AuthAdapter {
@@ -1100,7 +1116,7 @@ pub async fn open(
     store: Arc<dyn ForeignStore>,
     authenticator: Option<Arc<dyn ForeignAuthenticator>>,
 ) -> Result<Arc<Sdk>, SdkError> {
-    let auth = authenticator.map(|a| Arc::new(AuthAdapter(a)) as Arc<dyn Authenticator>);
+    let auth = authenticator.map(self::authenticator);
     let config = config.sdk_config(Arc::new(StoreAdapter(store)), auth)?;
     // `Sdk::open` starts the runtime; its one read of the keystore is awaited here, on the caller's executor (it takes no
     // store lock and needs no reactor; spec §14)

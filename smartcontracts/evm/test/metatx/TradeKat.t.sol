@@ -13,7 +13,7 @@ import {plainEnv} from "../helpers/Catalogue.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// KATs of the token-side DEX structs (CTR-DEX-13, CTR-DEX-02, CTR-DEX-25) on a real token. ua-mtx-merge T6 (R12,
+/// KATs of the token-side DEX structs (CTR-DEX-0013, CTR-DEX-0002, CTR-DEX-0025) on a real token. ua-mtx-merge T6 (R12,
 /// R38): a SCaaS token's order is a `UATradeOrder`, so this suite reads the native signer's row of
 /// `smartcontracts/vectors/ua/uatrade_kat.json` (written by `clients/clientkeys/scripts/ua-sig-vectors.mjs`, rows
 /// unchanged) instead of the address `trade_kat.json` (now `test/vectors/legacy/ua-mtx-merge/`): the struct hash, the
@@ -112,7 +112,7 @@ contract TradeKatTest is Test {
         assertEq(invDigest, vm.parseJsonBytes32(vj, ".rows[0].invalidateDigest"));
         assertEq(invDigest, tok.invalidateNoncesDigest(o.from, 1, 5));
 
-        // the relayed merged entries, executed (anyone submits a cancel, CTR-DEX-02)
+        // the relayed merged entries, executed (anyone submits a cancel, CTR-DEX-0002)
         bytes memory cancelData = abi.encodeCall(ITradeToken.mtxCancelOrder, (o, _sig("cancelAuth")));
         bytes memory invData = abi.encodeCall(ITradeToken.mtxInvalidateNonces, (o.from, 1, 5, _sig("invalidateAuth")));
         assertEq(bytes4(cancelData), bytes4(0x8f50a845));

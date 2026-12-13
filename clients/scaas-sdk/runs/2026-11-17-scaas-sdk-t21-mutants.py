@@ -223,8 +223,8 @@ MUTANTS = [
         [
             (
                 AC,
-                "        self.refuse_contract(&profile, &pool, &contract).await?;",
-                "        let _ = (&profile, &pool);",
+                "        self.refuse_contract(&chain_profile, &pool, &contract).await?;",
+                "        let _ = (&chain_profile, &pool);",
             )
         ],
         ST_ + "prepare_app_call_builds_named_calldata",

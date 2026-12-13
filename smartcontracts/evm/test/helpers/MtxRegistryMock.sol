@@ -4,11 +4,11 @@ pragma solidity ^0.8.24;
 import {MetaTxAddressBase} from "../../src/metatx/MetaTxAddressBase.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 
-/// A registry-like contract on `MetaTxAddressBase` (the "family-tree registry" of CTR-MTX-22; the address generic path,
+/// A registry-like contract on `MetaTxAddressBase` (the "family-tree registry" of CTR-MTX-0022; the address generic path,
 /// ua-mtx-merge MD-1): fee `NONE` only.
 /// Allowlist: `cancelNonce(uint256)` (base), `setName(string)` (dynamic, ABSOLUTE), `bump(uint256)` (static 36,
 /// AMOUNT(0)), `poke(address,bytes)` (dynamic, ABSOLUTE): a test-only probe that calls out from inside the
-/// self-call. A real allowlist never forwards calldata (CTR-MTX-16).
+/// self-call. A real allowlist never forwards calldata (CTR-MTX-0016).
 contract MtxRegistryMock is MetaTxAddressBase {
     error ZeroBump();
 

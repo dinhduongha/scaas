@@ -1,0 +1,35 @@
+{
+  "name": "the leaf list of used positions only (E-4)",
+  "world": "small",
+  "device": "A",
+  "overrides": {
+    "treeLeaves()": [
+      {
+        "ua": "0x2cd067ca7db41c86cf1a082c6b03a227f4e5321a3c6e5fbcb801ca133bd8ad3e",
+        "keyId": 1,
+        "joinEpoch": 0,
+        "wrapIndex": 0,
+        "kemHash": "0x7124f64c9b74b25b4bf038966f989bac2643b21ef3fd745c0e4231cc45d4009d"
+      },
+      {
+        "ua": "0x8ff8214637d6021729c8f2d88617987eb7946058aaa5dfb2cb4e6ae6dd0cbcd8",
+        "keyId": 1,
+        "joinEpoch": 0,
+        "wrapIndex": 1,
+        "kemHash": "0xa64b197ea681c10c1e1c9d9ce91f3b296338f8222ee4e4841022e64931cc4a6c"
+      },
+      {
+        "ua": "0xac1e00b0681d2c6b230b6a897caaa08987f84f490a4f2065fcc1d0c9575a63e0",
+        "keyId": 1,
+        "joinEpoch": 0,
+        "wrapIndex": 2,
+        "kemHash": "0xa631e8fe1da0c1278224c3bcab786f32652e7fe1692975dfee98f7ef6d7379aa"
+      }
+    ]
+  },
+  "pin": null,
+  "expect": {
+    "replay": null,
+    "prepare": null
+  }
+}

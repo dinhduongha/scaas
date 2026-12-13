@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IAdmin} from "../governance/IAdmin.sol";
 
-/// @title The receiver check's registry (CTR-AS-07, CTR-AS-16, regulated-kinds spec §5; round 3r, spec
+/// @title The receiver check's registry (CTR-AS-0007, CTR-AS-0016, regulated-kinds spec §5; round 3r, spec
 ///        2026-11-10-admin-not-owner.md §5.3, §5.3.1): `bytes32` account ⇒ a compliance row `{uint64 flags, uint64
 ///        validUntil, uint32 providerId}` in one slot. Its admin is a UA id (`IAdmin`: a two-step transfer, no renounce),
 ///        acting directly as its native id or through the registry's router; it enables and disables KYC providers, each a
@@ -18,7 +18,7 @@ interface IComplianceRegistry is IAdmin {
 
     /// @notice The constructor's admin is 0.
     error AdminZero();
-    /// @notice The constructor's `chainUid_` is 0 (CTR-GOV-27: `transferAdmin` checks it).
+    /// @notice The constructor's `chainUid_` is 0 (CTR-GOV-0027: `transferAdmin` checks it).
     error ChainUidZero();
     /// @notice A derived admin (high 96 bits set) with no router: nobody could act as it (Fable P2-3).
     error AdminUnreachable(bytes32 admin);
@@ -33,7 +33,7 @@ interface IComplianceRegistry is IAdmin {
     error TooManyRows(uint256 n);
     error LengthMismatch();
     /// @notice `ELIGIBLE_CONTRACT` (8) set by anyone but the admin, or with a `validUntil` other than `type(uint64).max`
-    ///         (CTR-AS-16).
+    ///         (CTR-AS-0016).
     error EligibleContractAdminOnly();
     /// @notice A KYC provider (id != 0) wrote over or revoked a row the admin wrote: a stored `providerId == 0` with
     ///         `flags != 0` (owner 2026-11-06). An empty slot and an admin row of flags 0 stay open.
@@ -42,10 +42,10 @@ interface IComplianceRegistry is IAdmin {
     /// @notice The one router whose `subject()` the registry asks (0 = none), written once by the constructor. A
     ///         regulated token takes only a registry whose router is 0 or its own (`ComplianceRegistryRouterMismatch`).
     function govRouter() external view returns (address);
-    /// @notice This chain's word, written once by the constructor: the `chainUid_` of `transferAdmin` (CTR-GOV-27),
-    ///         `setKycProvider` and `setCompliance` (CTR-GOV-28).
+    /// @notice This chain's word, written once by the constructor: the `chainUid_` of `transferAdmin` (CTR-GOV-0027),
+    ///         `setKycProvider` and `setCompliance` (CTR-GOV-0028).
     function chainUid() external view returns (bytes32);
-    /// @notice Admin only (`NotAdmin`), then `chainUid_` the registry's word (`ChainUidMismatch`, CTR-GOV-28). A KYC
+    /// @notice Admin only (`NotAdmin`), then `chainUid_` the registry's word (`ChainUidMismatch`, CTR-GOV-0028). A KYC
     ///         provider's id is assigned at its first enabling and never reused; id 0 is the admin.
     function setKycProvider(bytes32 provider, bool enabled, bytes32 chainUid_) external;
     function kycProviderId(bytes32 provider) external view returns (uint32);
@@ -53,10 +53,10 @@ interface IComplianceRegistry is IAdmin {
     function kycProviderEnabled(uint32 id) external view returns (bool);
     /// @notice The subject (`pad(msg.sender)`, or the router's `subject()`): the admin (id 0) or an enabled KYC provider
     ///         (its id), at most 256 rows. Flags 0 revoke. `ELIGIBLE_CONTRACT` only by the admin, with
-    ///         `until == type(uint64).max` (CTR-AS-16). A row the admin wrote (`providerId == 0 && flags != 0`) only the
+    ///         `until == type(uint64).max` (CTR-AS-0016). A row the admin wrote (`providerId == 0 && flags != 0`) only the
     ///         admin overwrites or revokes; a KYC provider gets `AdminWrittenSlot` (owner 2026-11-06). `until` is the
     ///         row's `validUntil` (the router's envelope has a `validUntil` of its own). The subject first
-    ///         (`NotKycProvider`), then `chainUid_` the registry's word (`ChainUidMismatch`, CTR-GOV-28), before any write.
+    ///         (`NotKycProvider`), then `chainUid_` the registry's word (`ChainUidMismatch`, CTR-GOV-0028), before any write.
     function setCompliance(
         bytes32[] calldata accounts,
         uint64[] calldata flags,

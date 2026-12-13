@@ -31,7 +31,11 @@ the parent [pqz-core/README.md](../README.md) first; the design and every measur
   `MAX_PROOF_PQZH` of 327,680 B (`../params/sets/README.md`).
 - **Parameters:** one fixed preset per parameter set, `Params::proven()`: at `n2048-kmax1024` n = 32,756, k = 817,
   t = 121, 127.23 bits of proven (unique-decoding) soundness; the other sets below. Parameters are fixed per `proofSystemId` and op, never read
-  from the proof.
+  from the proof. The crate's public `verify` functions take `&Params` from their caller: a consumer of a fixed id passes
+  `Params::proven()` (the adapter `pqz-ffi` `pqzh::verify` does, through `verify_unwinding`, so a panic and out of memory
+  are not folded into `false`); another preset under the same id would accept other proofs.
+  The preset (`n`, `k`, `t`, `ell`, `pow_bits`) enters the transcript only through the id word. A
+  consumer other than `pqz-ffi` must verify with `Params::proven()`; weaker `Params` under the same id accept forgeries.
 - **Statements** are decoded by the shared codec `pqz-stmt`, so the same canonical rules apply as everywhere else.
 - **Parameter sets** (owner 2026-10-21, plan 5h Task 8c): one set per build, as PQZL — feature `set-<set>`
   (`set-n2048-kmax1024`, `set-n2304-kmax4096`, `set-n2560-kmax16384`), at most one; none = n2048-kmax1024;
@@ -47,7 +51,7 @@ the parent [pqz-core/README.md](../README.md) first; the design and every measur
   build: feature `fallback-retry` (THE preset, the prover re-proves until the proof fits;
   `docs/research/pqzh-set-a-proof-limit.md`). History: at the 8c change the n2048-kmax1024 proofs stayed
   byte-identical. What a chain needs to run PQZH at a set: `params/sets/<set>/PQZH.md`.
-- **Dependencies:** `sha3` and `pqz-stmt` only.
+- **Dependencies:** `sha3`, `pqz-stmt` and `shake` (SHAKE128 for the matrix `A`, SHAKE256 for the hedged prover); `ligero/Cargo.toml` is the list.
 - **Two builds:**
   - the default feature `bench` adds the reference presets, the float parameter model, soundness accounting and the
     test client — for research and tests;
@@ -105,7 +109,10 @@ scripts/capped pqz-core/pqzh/ligero/runs/ct.sh <label>    # from the repository 
 
 **Prover hygiene (review round 2, 2026-10-19).** The prover keeps no branch, table address or 64-bit division on
 secret values (witness, `rnd32`, masks): `runs/ct.sh` builds the test-only feature `ctgrind`, proves all twelve
-relations with the witness and `rnd32` marked secret under valgrind memcheck and must report nothing; the inventory,
+relations and the eight pool relations (PQP-0041's names, each its fixtures: `C0` and `C1` where the name varies on
+`C`, every other letter it varies on set, over both matrices; the honest fixtures are built under `ctgrind` itself, without `test-hooks`, so the measured
+witness generation is the shipped one; pqz-pool L1 Task 26a, controller call 37, L0+L1 review cx R-11) with the witness and `rnd32` marked secret under valgrind
+memcheck and must report nothing (a mask bit with no relation is refused, exit 2); the inventory,
 the declassified points and the wasm32 code check are in
 [O-pqzh-constant-time.md](../research/code-review-2026-10-19/O-pqzh-constant-time.md). Every secret buffer is wiped
 on every exit (best effort, the platform boundary is stated there). The library is `#![forbid(unsafe_code)]` (only the
@@ -131,9 +138,11 @@ runs, the Solidity and StarkEx cost models (`sol/`) and the design-study counts 
 
 - Gate B passed on 2026-10-17 with the PQZH `proofSystemId`
   `keccak256("scaas/pqz/pqzh/ligero-fq-r431-keccak256-zk-proven/v1")` = `0x0a47a768…2fead4`; plan 5h Task 8d retired it
-  for one PQZH id per parameter set (`…/v2`), and the R0 review fix (2026-10-25) bumped those to
-  `keccak256("scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v3")` (the set's field and preset;
-  `n2304-kmax4096`: `0x046859a8…944ead`; v1 and v2 retired; `pqz-core/params/sets/README.md`, "proofSystemIds per set").
+  for one PQZH id per parameter set (`…/v2`), the R0 review fix (2026-10-25) bumped those to `…/v3`, and the three-key
+  round (2026-11-13: T-35, the one-byte role tags in the Merkle tree and the transcript; T-36) to
+  `keccak256("scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v4")` (the set's field and preset;
+  `n2304-kmax4096`: `0x13c3adfc…ed70d6`; v1 to v3 retired; `pqz-core/params/sets/README.md`, "proofSystemIds per set").
+  The soundness regime, what its 128 bits count and zero knowledge: `pq-zero-knowledge.md` CTR-PQZ-0044.
 - Calldata (measured, plan 5h Task 8d part 2b, `../params/sets/README.md` "One transaction's gas per relation"): a PQZH
   proof above ≈ 261,909 B does not fit one transaction under EIP-7825's 2^24 regular-gas cap with the EIP-7976 floor.
   PQZH debits fit only at `n2048-kmax1024` (not op 7 M = 4 with the auditor); at `n2304-kmax4096` and

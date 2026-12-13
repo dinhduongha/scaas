@@ -1,0 +1,13 @@
+{
+  "name": "an exit count of 545 (C-6)",
+  "world": "small",
+  "device": "A",
+  "overrides": {
+    "leaveCount(1)": 545
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeReadCorrupted",
+    "prepare": "TreeReadCorrupted"
+  }
+}

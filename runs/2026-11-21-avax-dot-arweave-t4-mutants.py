@@ -36,7 +36,7 @@ MUTANTS = [
     ),
     (
         "the size check against 65,536",
-        [(F, '    if rt > profile["codeSizeLimit"]:', "    if rt > 65536:")],
+        [(F, '    if rt > chain_profile["codeSizeLimit"]:', "    if rt > 65536:")],
         T + "sizes_against_the_profile",
         "FAIL sizes_against_the_profile",
     ),

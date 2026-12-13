@@ -168,7 +168,7 @@ contract DexMarketsTest is UADexBase {
         _fresh(features, locked);
     }
 
-    /// Bit 29 never comes back (CTR-DEX-32): once disabled, `enableFeature(29)` reaches no code on the DEX (the call a
+    /// Bit 29 never comes back (CTR-DEX-0032): once disabled, `enableFeature(29)` reaches no code on the DEX (the call a
     /// router's `mtxEnableFeature` forwards: no selector, no fallback), from the admin or any caller; `grantRole(29, ..)` is
     /// refused; a second `disableFeature(29)` is `FeatureNotSet`. `features()` stays `DEX_BITS`. Control: the same calls'
     /// target bit is really gone, and the bit is set on a fresh closed DEX.
@@ -436,7 +436,7 @@ contract DexMarketsTest is UADexBase {
         assertEq(t.balanceOf(address(dex)), 0);
     }
 
-    /// `minFill` stays on the fill, the seller's signed side (owner 2026-11-12, CTR-DEX-14), never on what arrived: dave
+    /// `minFill` stays on the fill, the seller's signed side (owner 2026-11-12, CTR-DEX-0014), never on what arrived: dave
     /// signs 4000 of a 1 % fee token with `minFill` 2000; filled 2000 (1980 arrive) it settles; filled 1999 `BelowMinFill`.
     function test_settle_minFillOnTheFill_notOnTheArrival() public {
         _fresh(0, 0);

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Vaults (spec §6.1, §6.5, §6.7, §6.9, §7): reading a vault's state from the contract's views alone (CTR-PQV-10), verifying
+//! Vaults (spec §6.1, §6.5, §6.7, §6.9, §7): reading a vault's state from the contract's views alone (CTR-PQV-0010), verifying
 //! its signature chain before anything is trusted (VC15), unlocking it into epoch keys (handles), and building every record
 //! a user signs. Reading never depends on what opened: a vault's state, its removals and the user's wraps are all read
-//! before any key is tried, and an item page is read whole, so nothing a node sees follows from a decryption (ARCH-POS-13).
-//! UNAUDITED.
-use crate::content::{self, Merge};
+//! before any key is tried, and an item page is read whole, so nothing a node sees follows from a decryption (ARCH-POS-0013).
+//! One write follows an open on purpose: `resolve` merges against the latest version only when it opened, then quotes the
+//! edit (a node read), as the edit after a merge always was; the open is AEAD-authenticated, so a member learns nothing
+//! of its own ciphertext from it (review B-4). UNAUDITED.
+use crate::item::{self, Field, Item, Merge};
 use crate::keys::{self, ItemAt};
 use crate::records::*;
 use crate::{Error, PqVault, Result};
 use scaas_sdk::app_core::{
-    msig_versions_up, AppCall, AppKey, AppKeyUsage, AppPath, AppSigned, MsigVersion, SecretBytes,
+    msig_versions_up, AppCall, AppKey, AppKeyUsage, AppPath, AppQuote, AppSigned, MsigVersion,
+    SecretBytes,
 };
 use scaas_sdk::op::KeyRef;
 use serde_json::{json, Value};
@@ -46,7 +49,7 @@ fn batch_t() -> String {
 /// The contract's range caps (`VAULTS_RANGE_MAX`, `EPOCHS_RANGE_MAX`, `LATEST_RANGE_MAX`).
 const RANGE: u64 = 128;
 const LATEST: u64 = 16;
-/// The most epochs a leave or removal names below the head it is applied at (C9, CTR-PQV-06, Change 2026-11-24).
+/// The most epochs a leave or removal names below the head it is applied at (C9, CTR-PQV-0006, Change 2026-11-24).
 pub const EXIT_LAG_MAX: u64 = 16;
 /// The removals read per epoch at most (each a `REMOVE_MAX` list): past it the state is not trusted.
 const REMOVALS_MAX: u64 = 64;
@@ -59,7 +62,7 @@ pub const GAP: u32 = 20;
 
 // ------------------------------------------------------------------ public types
 
-/// A PqVault instance on an SDK profile: the profile's key, its chain id (the domain of mode 1) and the instance.
+/// A PqVault instance on an SDK chain profile: the chain profile's key, its chain id (the domain of mode 1) and the instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Instance {
     pub chain: String,
@@ -157,13 +160,13 @@ impl EpochState {
             .flat_map(|r| r.record.members.iter().copied())
             .collect()
     }
-    fn member_at(&self, ua: B32) -> Option<usize> {
+    pub(crate) fn member_at(&self, ua: B32) -> Option<usize> {
         self.members.iter().position(|m| m.ua == ua)
     }
 }
 
 /// VC17's compare of one epoch at a replica with the home's (`a` the replica's): its id, sealed info, members and admins, and its
-/// signature with the `msig` version tags stripped (A-1, CTR-UA-74: a copy carries the tag of the replica registry's current
+/// signature with the `msig` version tags stripped (A-1, CTR-UA-0074: a copy carries the tag of the replica registry's current
 /// version, every other byte the home's).
 pub fn epoch_agrees(a: &EpochState, b: &EpochState) -> bool {
     a.id == b.id
@@ -230,8 +233,8 @@ fn path_of(mode: Mode, at: &Instance) -> AppPath {
 pub struct Unlocked {
     pub state: VaultState,
     pub account: KeyRef,
-    seed: String,
-    keys: BTreeMap<B32, Arc<AppKey>>,
+    pub(crate) seed: String,
+    pub(crate) keys: BTreeMap<B32, Arc<AppKey>>,
     /// `P_k` per `(passKdf, passSalt)` this unlock computed
     pass_keys: Vec<((u16, B32), Arc<AppKey>)>,
     pub infos: BTreeMap<B32, Value>,
@@ -263,7 +266,7 @@ impl Unlocked {
             .find(|e| self.keys.contains_key(&e.id))
     }
     /// The epoch a write goes under: the newest, if it opened.
-    fn write_epoch(&self) -> Result<&EpochState> {
+    pub(crate) fn write_epoch(&self) -> Result<&EpochState> {
         let n = self.state.newest().ok_or(Error::ChainUnverified)?;
         if let Some((epoch, author)) = self.unopenable {
             return Err(Error::EpochUnopenable { epoch, author });
@@ -273,7 +276,7 @@ impl Unlocked {
             .then_some(n)
             .ok_or(Error::Unreadable)
     }
-    fn at(&self, epoch: B32, item: B32, version: u32, author: B32) -> ItemAt {
+    pub(crate) fn at(&self, epoch: B32, item: B32, version: u32, author: B32) -> ItemAt {
         ItemAt {
             vault: self.state.vault_id,
             epoch,
@@ -286,7 +289,8 @@ impl Unlocked {
     }
 }
 
-/// An item version read and opened (or not): `value` is the item, else `Unreadable`, shown on the device only.
+/// An item version read and opened (or not): `value` is the item, its fields typed by the table (CLI-PQV-0016 H1), else
+/// `Unreadable`, shown on the device only.
 #[derive(Debug)]
 pub struct ItemVersion {
     pub item_id: B32,
@@ -294,7 +298,26 @@ pub struct ItemVersion {
     pub version_count: u32,
     pub epoch_id: B32,
     pub author: B32,
-    pub value: Result<Value>,
+    pub value: Result<Item>,
+}
+
+/// A write built for the user's review and not signed (CLI-SDK-0036): the record, the wraps of a create or a rekey (empty
+/// otherwise), and the SDK's quote of its call before the signature (`AppCore::quote_app_call`: the review with the
+/// signature empty, the payer's gas from the gas rows, `None` unquoted). [`PqVault::confirm`] signs it on the user's confirm;
+/// dropped, it signed nothing. It holds no key: the record's ciphertexts, its typed data and the key references only. Its
+/// fields are read-only (review B-2): what `confirm` signs and calls is what the review showed. It does not track the
+/// vault: a front-end drops its open `Prepared`s when it locks the vault (a stale one is refused by the contract, after
+/// its signature; review B-5).
+#[derive(Debug)]
+pub struct Prepared<R> {
+    record: R,
+    wraps: Vec<Wrap>,
+    quote: AppQuote,
+    signer: KeyRef,
+    path: AppPath,
+    at: Instance,
+    typed: String,
+    payer: KeyRef,
 }
 
 /// What a weaker rekey that links `prev` would expose (spec §6.5): the items and versions reachable through it.
@@ -345,7 +368,7 @@ pub const MIGRATION_WARNING: &str =
     "The old ciphertexts stay on chain for ever, readable with the old seed (and the old \
      passphrase). Every secret listed must be changed at its service.";
 
-/// A record's member list (owner (M) 2026-11-23, CTR-CHAT-24): every `(ua, keyId)` the caller names, strictly ascending, a
+/// A record's member list (owner (M) 2026-11-23, CTR-CHAT-0024): every `(ua, keyId)` the caller names, strictly ascending, a
 /// repeated one once; more than [`KEYS_PER_UA_MAX`] keys of one UA is `Shape` (the contract's refusal, before any SDK call).
 fn member_keys(given: &[MemberKey]) -> Result<Vec<MemberKey>> {
     let mut m = given.to_vec();
@@ -359,7 +382,7 @@ fn member_keys(given: &[MemberKey]) -> Result<Vec<MemberKey>> {
     Ok(m)
 }
 
-/// The keys one member UA may hold in an epoch (CTR-CHAT-24, the shared base's cap).
+/// The keys one member UA may hold in an epoch (CTR-CHAT-0024, the shared base's cap).
 pub const KEYS_PER_UA_MAX: usize = 8;
 
 fn nonce_of(b: &[u8]) -> u64 {
@@ -386,6 +409,66 @@ fn get<T: serde::de::DeserializeOwned>(v: &Value, k: &str) -> Result<T> {
 
 fn u16_of(n: Num) -> Result<u16> {
     u16::try_from(n.0).map_err(|_| Error::ChainUnverified)
+}
+
+/// A write signed on the user's confirm ([`PqVault::confirm`]): the signed record and its wraps, the call of it, prepared
+/// and simulated (`Err`: not sent; the record can be called again with [`PqVault::prepare_signed`]), and the quote the user
+/// reviewed. A `Confirmed` the front-end abandons is a valid signed record still: it drops it (re-check R-8).
+#[derive(Debug)]
+pub struct Confirmed<R> {
+    pub signed: Signed<R>,
+    pub wraps: Vec<Wrap>,
+    pub call: Result<AppCall>,
+    pub reviewed: AppQuote,
+}
+
+impl<R> Confirmed<R> {
+    /// CLI-PQV-0018 (owner 2026-11-27): whether the call may be sent on the confirm already given: the fresh quote's payer is
+    /// the reviewed one and its `max_cost` at most the reviewed `max_cost`. `false` when the call failed, when the review was
+    /// unquoted or when a figure does not parse: the front-end then shows the fresh quote and sends only on a second
+    /// confirm.
+    pub fn within_review(&self) -> bool {
+        let (Ok(call), Some(r)) = (&self.call, &self.reviewed.quote) else {
+            return false;
+        };
+        let fresh = &call.quote.quote;
+        let cost = |q: &scaas_sdk::op::SubmitQuote| q.max_cost.parse::<u128>().ok();
+        fresh.payer.is_some()
+            && fresh.payer == r.payer
+            && matches!((cost(fresh), cost(r)), (Some(f), Some(r)) if f <= r)
+    }
+}
+
+impl<R: Clone> Prepared<R> {
+    /// The same prepared record again, for a confirm that may be retried (`confirm_file`, review E-4); never public, so a
+    /// front-end holds one `Prepared` per review.
+    pub(crate) fn again(&self) -> Prepared<R> {
+        Prepared {
+            record: self.record.clone(),
+            wraps: self.wraps.clone(),
+            quote: self.quote.clone(),
+            signer: self.signer.clone(),
+            path: self.path.clone(),
+            at: self.at.clone(),
+            typed: self.typed.clone(),
+            payer: self.payer.clone(),
+        }
+    }
+}
+
+impl<R> Prepared<R> {
+    /// The unsigned record.
+    pub fn record(&self) -> &R {
+        &self.record
+    }
+    /// The wraps of a create or a rekey (empty otherwise).
+    pub fn wraps(&self) -> &[Wrap] {
+        &self.wraps
+    }
+    /// The SDK's quote of the call before the signature, for the review.
+    pub fn quote(&self) -> &AppQuote {
+        &self.quote
+    }
 }
 
 // ------------------------------------------------------------------ reading and verifying (spec §5.9, §6.9)
@@ -645,7 +728,7 @@ impl PqVault {
     /// the instance read is the home and chain the record names; each epoch from 1 to the newest signed by an admin of its
     /// verified parent not removed from it by a verified removal, its parent and number chained, its id recomputed; each
     /// removal signed by an admin of its epoch; the user's wraps against the signed `wrapHashes`. Every signature through the
-    /// SDK's `verify_pqvault_record_versions` (the registry's records read as a read that feeds a decryption). CTR-UA-74 step 6
+    /// SDK's `verify_pqvault_record_versions` (the registry's records read as a read that feeds a decryption). CTR-UA-0074 step 6
     /// (C-3, R-2): along the vault, oldest first, no `msig` names a version below the highest one an earlier record named (the
     /// create record, each epoch, then the removals kept under it, judged order-free against the versions after it).
     /// `ChainUnverified` else.
@@ -668,7 +751,7 @@ impl PqVault {
         {
             return Err(Error::ChainUnverified);
         }
-        // CTR-UA-74 step 6: the highest version per `msig` the records named so far
+        // CTR-UA-0074 step 6: the highest version per `msig` the records named so far
         let mut seen = BTreeMap::new();
         let up = |seen: &mut BTreeMap<String, u64>, v: Option<Vec<MsigVersion>>| match v {
             Some(v) if msig_versions_up(seen, &v) => Ok(()),
@@ -715,7 +798,7 @@ impl PqVault {
             let floor = seen.clone();
             for r in &e.removals {
                 let x = &r.record;
-                // kept under the head it was applied at, naming it or an ancestor within EXIT_LAG_MAX (C9, CTR-PQV-06)
+                // kept under the head it was applied at, naming it or an ancestor within EXIT_LAG_MAX (C9, CTR-PQV-0006)
                 let named = s
                     .epochs
                     .get(i.saturating_sub(EXIT_LAG_MAX as usize)..=i)
@@ -980,22 +1063,98 @@ impl PqVault {
 
     // ------------------------------------------------------------------ vaults and epochs (spec §5.5, §6.7)
 
-    async fn sign<R: Record>(
+    /// `r` (and its `wraps`) built for the review by `signer`, paid by `payer`: its typed data in the domain `mode` names and
+    /// its call quoted before the signature (CLI-SDK-0036). No signing call.
+    #[allow(clippy::too_many_arguments)]
+    async fn prepare<R: Record>(
         &self,
-        account: &KeyRef,
+        signer: &KeyRef,
         mode: Mode,
         at: &Instance,
         home: Addr,
         r: R,
-    ) -> Result<Signed<R>> {
+        wraps: Vec<Wrap>,
+        payer: KeyRef,
+    ) -> Result<Prepared<R>> {
         let typed = typed_json(&r, domain_of(mode, at, home)).map_err(|_| Error::Shape)?;
+        let (entry, args) = call_args(&r, &wraps, &UaSig::default())?;
+        let quote = self
+            .net
+            .quote(
+                &at.chain,
+                at.contract,
+                &entry,
+                args,
+                payer.clone(),
+                signer.clone(),
+            )
+            .await?;
+        Ok(Prepared {
+            record: r,
+            wraps,
+            quote,
+            signer: signer.clone(),
+            path: path_of(mode, at),
+            at: at.clone(),
+            typed,
+            payer,
+        })
+    }
+
+    /// [`Self::prepare`] of a record of `v` signed by the unlocking account.
+    pub(crate) async fn prepare_in<R: Record>(
+        &self,
+        v: &Unlocked,
+        r: R,
+        payer: KeyRef,
+    ) -> Result<Prepared<R>> {
+        let home = v.state.create.home_vault_contract;
+        self.prepare(
+            &v.account,
+            v.state.mode(),
+            &v.state.at,
+            home,
+            r,
+            vec![],
+            payer,
+        )
+        .await
+    }
+
+    /// Signs `p` on the user's confirm of its review (CLI-SDK-0036): the one signing call (`AppCore::prepare_pqvault_record`,
+    /// `AppPrepared::sign`), then the signed record's call prepared and simulated (`AppCore::prepare_app_call`) for
+    /// `Wallet::submit_native_send`. `Err` only when nothing was signed; once signed, the record is returned whatever the
+    /// call did (review D-5): `call` is `Err` for a refused simulation (another device's newer version, `PqVaultVersion`:
+    /// then `resolve`) or a node that did not answer (then `prepare_signed` of the same record again, no second signature).
+    pub async fn confirm<R: Record>(&self, p: Prepared<R>) -> Result<Confirmed<R>> {
         let s = self
             .net
-            .sign(&at.chain, account, path_of(mode, at), typed)
+            .sign(&p.at.chain, &p.signer, p.path, p.typed)
             .await?;
-        Ok(Signed {
-            record: r,
-            sig: sig_of_signed(s),
+        let sig = sig_of_signed(s);
+        let call = match call_args(&p.record, &p.wraps, &sig) {
+            Ok((entry, args)) => self
+                .net
+                .call(
+                    &p.at.chain,
+                    p.at.contract,
+                    &entry,
+                    args,
+                    p.payer,
+                    Some(p.signer.clone()),
+                )
+                .await
+                .map_err(Error::from),
+            Err(e) => Err(e),
+        };
+        Ok(Confirmed {
+            signed: Signed {
+                record: p.record,
+                sig,
+            },
+            wraps: p.wraps,
+            call,
+            reviewed: p.quote,
         })
     }
 
@@ -1031,7 +1190,9 @@ impl PqVault {
 
     /// Epoch 0 of a new vault by `account` at `at` (its home): P1 first; `members` (the creator included, each at the KEM key
     /// version it names), the creator its one admin, a fresh random `K_e` wrapped to each member, the passphrase (VC19) into
-    /// `P_k` with a fresh salt, `sealedInfo`; signed by the SDK's PqVault call in the domain `mode` names.
+    /// `P_k` with a fresh salt, `sealedInfo`; prepared for the review in the domain `mode` names, paid by `payer`, signed by
+    /// the SDK's PqVault call at [`Self::confirm`].
+    #[allow(clippy::too_many_arguments)]
     pub async fn create_vault(
         &self,
         account: &KeyRef,
@@ -1040,7 +1201,8 @@ impl PqVault {
         at: &Instance,
         mode: Mode,
         pass: &Passphrase,
-    ) -> Result<(Signed<VaultCreate>, Vec<Wrap>)> {
+        payer: KeyRef,
+    ) -> Result<Prepared<VaultCreate>> {
         let seed = self.p1(account).await?;
         pass.check_new()?;
         let me = self.ua(account)?;
@@ -1084,7 +1246,8 @@ impl PqVault {
             pass_salt,
             sealed_info: Bytes(sealed),
         };
-        Ok((self.sign(account, mode, at, at.contract, rec).await?, wraps))
+        self.prepare(account, mode, at, at.contract, rec, wraps, payer)
+            .await
     }
 
     /// A new epoch of `v` by its admin (spec §6.7, VC16): `members` and `admins` (sorted here), a fresh `K_e` wrapped to each
@@ -1098,9 +1261,10 @@ impl PqVault {
         admins: &[B32],
         pass: Option<&Passphrase>,
         link: Link,
-    ) -> Result<(Signed<VaultEpoch>, Vec<Wrap>, Exposure)> {
+        payer: KeyRef,
+    ) -> Result<(Prepared<VaultEpoch>, Exposure)> {
         let (signer, me) = (v.account.clone(), v.state.me);
-        self.rekey_by(v, &signer, me, members, admins, pass, link)
+        self.rekey_by(v, &signer, me, members, admins, pass, link, payer)
             .await
     }
 
@@ -1117,7 +1281,8 @@ impl PqVault {
         admins: &[B32],
         pass: Option<&Passphrase>,
         link: Link,
-    ) -> Result<(Signed<VaultEpoch>, Vec<Wrap>, Exposure)> {
+        payer: KeyRef,
+    ) -> Result<(Prepared<VaultEpoch>, Exposure)> {
         self.p1(&v.account).await?;
         let me = author;
         let parent = v.write_epoch()?;
@@ -1207,14 +1372,14 @@ impl PqVault {
         };
         let home = v.state.create.home_vault_contract;
         Ok((
-            self.sign(signer, v.state.mode(), at, home, rec).await?,
-            wraps,
+            self.prepare(signer, v.state.mode(), at, home, rec, wraps, payer)
+                .await?,
             exposure,
         ))
     }
 
     /// The user leaves the newest epoch of `v` (O3 (b)).
-    pub async fn leave(&self, v: &Unlocked) -> Result<Signed<VaultLeave>> {
+    pub async fn leave(&self, v: &Unlocked, payer: KeyRef) -> Result<Prepared<VaultLeave>> {
         self.p1(&v.account).await?;
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         // a member a removal already took out is the contract's PqVaultNotMember (A-4)
@@ -1228,9 +1393,7 @@ impl PqVault {
             member: v.state.me,
             nonce: Num(nonce),
         };
-        let home = v.state.create.home_vault_contract;
-        self.sign(&v.account, v.state.mode(), &v.state.at, home, rec)
-            .await
+        self.prepare_in(v, rec, payer).await
     }
 
     /// An admin removes `members` from the newest epoch (V5), and the items whose latest version they could read (through
@@ -1239,7 +1402,8 @@ impl PqVault {
         &self,
         v: &Unlocked,
         members: &[B32],
-    ) -> Result<(Signed<VaultRemove>, Vec<AffectedItem>)> {
+        payer: KeyRef,
+    ) -> Result<(Prepared<VaultRemove>, Vec<AffectedItem>)> {
         self.p1(&v.account).await?;
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         if !e.admins.contains(&v.state.me) || members.is_empty() || members.len() > 16 {
@@ -1273,12 +1437,7 @@ impl PqVault {
                 version: *n,
             })
             .collect();
-        let home = v.state.create.home_vault_contract;
-        Ok((
-            self.sign(&v.account, v.state.mode(), &v.state.at, home, rec)
-                .await?,
-            affected,
-        ))
+        Ok((self.prepare_in(v, rec, payer).await?, affected))
     }
 
     // ------------------------------------------------------------------ items (spec §6.4, §6.8)
@@ -1289,20 +1448,39 @@ impl PqVault {
         epoch: B32,
         item: B32,
         version: u32,
-        value: &Value,
+        value: &Item,
     ) -> Result<Bytes> {
         let kv = v.keys.get(&epoch).ok_or(Error::Unreadable)?;
-        let pt = content::item_plaintext(value)?;
+        let pt = value.plaintext()?;
         let x = v.at(epoch, item, version, v.state.me);
         Ok(Bytes(keys::encrypt_item(&self.core, &v.seed, kv, &x, pt)?))
     }
 
-    fn item_record(&self, v: &Unlocked, value: &Value) -> Result<ItemRecord> {
+    fn item_record(&self, v: &Unlocked, value: &Item) -> Result<ItemRecord> {
+        // a `file` item is written by `prepare_file` only, after its object was read back (C14; review E-1, F-3)
+        if value.ty == "file" {
+            return Err(Error::Shape);
+        }
+        let nonce = self.item_nonce(v)?;
+        self.item_record_at(v, value, nonce)
+    }
+
+    /// A fresh item nonce of `v` (53 bits).
+    pub(crate) fn item_nonce(&self, v: &Unlocked) -> Result<u64> {
+        Ok(nonce_of(&self.core.random_bytes(&v.seed, 8)?))
+    }
+
+    /// The record of a new item of `v` at `nonce` (its id `itemId(vaultId, me, nonce)`), version 1 under the newest epoch.
+    pub(crate) fn item_record_at(
+        &self,
+        v: &Unlocked,
+        value: &Item,
+        nonce: u64,
+    ) -> Result<ItemRecord> {
         let e = v.write_epoch()?;
         if e.member_at(v.state.me).is_none() || e.removed().contains(&v.state.me) {
             return Err(Error::NotMember);
         }
-        let nonce = nonce_of(&self.core.random_bytes(&v.seed, 8)?);
         let iid = item_id(v.state.vault_id, v.state.me, nonce);
         Ok(ItemRecord {
             vault_id: v.state.vault_id,
@@ -1313,28 +1491,49 @@ impl PqVault {
         })
     }
 
-    /// A new item (version 1) under the newest epoch; its id `itemId(vaultId, author, nonce)` known before it is signed.
-    pub async fn create_item(&self, v: &Unlocked, value: &Value) -> Result<Signed<ItemRecord>> {
+    /// A new item (version 1) under the newest epoch, prepared for the review; its id `itemId(vaultId, author, nonce)` known
+    /// before it is signed.
+    pub async fn create_item(
+        &self,
+        v: &Unlocked,
+        value: &Item,
+        payer: KeyRef,
+    ) -> Result<Prepared<ItemRecord>> {
         self.p1(&v.account).await?;
         let rec = self.item_record(v, value)?;
-        let home = v.state.create.home_vault_contract;
-        self.sign(&v.account, v.state.mode(), &v.state.at, home, rec)
-            .await
+        self.prepare_in(v, rec, payer).await
     }
 
-    /// The next version of `base`'s item (its `version_count + 1`) holding `value`, under the newest epoch.
+    /// The next version of `base`'s item (its `version_count + 1`) holding `value` (a tombstone: [`Item::deleted`]), under the
+    /// newest epoch, prepared for the review.
     pub async fn edit_item(
         &self,
         v: &Unlocked,
         base: &ItemVersion,
-        value: &Value,
-    ) -> Result<Signed<EditRecord>> {
+        value: &Item,
+        payer: KeyRef,
+    ) -> Result<Prepared<EditRecord>> {
+        self.edit_from(v, base, base, value, payer).await
+    }
+
+    /// [`Self::edit_item`] whose `file` key is re-sealed from `src`'s version (`base` itself, or for a merge the version
+    /// whose `keyWrap` the merged item kept).
+    async fn edit_from(
+        &self,
+        v: &Unlocked,
+        base: &ItemVersion,
+        src: &ItemVersion,
+        value: &Item,
+        payer: KeyRef,
+    ) -> Result<Prepared<EditRecord>> {
         self.p1(&v.account).await?;
         let e = v.write_epoch()?;
         if e.member_at(v.state.me).is_none() || e.removed().contains(&v.state.me) {
             return Err(Error::NotMember);
         }
         let version = base.version_count.checked_add(1).ok_or(Error::Shape)?;
+        // a `file` item's key re-sealed under the new version's `kFile` (spec §6.8: bound to the epoch and the version)
+        let value = &self.rewrap_file(v, src, e.id, version, value)?;
         let nonce = nonce_of(&self.core.random_bytes(&v.seed, 8)?);
         let rec = EditRecord {
             item_id: base.item_id,
@@ -1344,9 +1543,7 @@ impl PqVault {
             version: Num(u64::from(version)),
             ciphertext: self.ciphertext(v, e.id, base.item_id, version, value)?,
         };
-        let home = v.state.create.home_vault_contract;
-        self.sign(&v.account, v.state.mode(), &v.state.at, home, rec)
-            .await
+        self.prepare_in(v, rec, payer).await
     }
 
     /// An edit whose base is no longer the latest (another device wrote it first, `PqVaultVersion`): the three-way merge of
@@ -1355,27 +1552,42 @@ impl PqVault {
     pub async fn resolve(
         &self,
         v: &Unlocked,
-        base: &Value,
-        ours: &Value,
+        base: &Item,
+        ours: &Item,
         item_id: B32,
-    ) -> Result<(Signed<EditRecord>, Merge)> {
+        payer: KeyRef,
+    ) -> Result<(Prepared<EditRecord>, Merge)> {
         let history = self.history(v, item_id).await?;
         let latest = history.last().ok_or(Error::Unreadable)?;
         let theirs = latest.value.as_ref().map_err(|_| Error::Unreadable)?;
-        let m = content::merge(base, ours, theirs);
+        let m = item::merge(base, ours, theirs);
         let merged = match &m {
-            Merge::Clean(x) | Merge::Conflict(x, _) => x.clone(),
+            Merge::Clean(x) | Merge::Conflict(x, _) => x,
         };
-        Ok((self.edit_item(v, latest, &merged).await?, m))
+        // a merged `file` item keeps one version's `keyWrap`: the latest's, or (an edit kept against a tombstone) the newest
+        // version carrying the same wrap (review E-3)
+        let wrap = |i: &Item| i.plain("keyWrap").cloned();
+        let src = history
+            .iter()
+            .rev()
+            .find(|h| {
+                h.value
+                    .as_ref()
+                    .is_ok_and(|i| merged.ty == "file" && i.ty == "file" && wrap(i) == wrap(merged))
+            })
+            .unwrap_or(latest);
+        Ok((self.edit_from(v, latest, src, merged, payer).await?, m))
     }
 
-    /// `items` as batches sized by `limits` (each under the gas bound and the SDK's 64-KiB typed-data cap), each one record.
+    /// `items` as batches sized by `limits` (each under the gas bound and the SDK's 64-KiB typed-data cap), each one record
+    /// prepared for its review.
     pub async fn create_items(
         &self,
         v: &Unlocked,
-        items: &[Value],
+        items: &[Item],
         limits: &ChainLimits,
-    ) -> Result<Vec<Signed<BatchRecord>>> {
+        payer: KeyRef,
+    ) -> Result<Vec<Prepared<BatchRecord>>> {
         self.p1(&v.account).await?;
         let e = v.write_epoch()?.id;
         let mut groups: Vec<Vec<ItemRecord>> = vec![];
@@ -1397,14 +1609,10 @@ impl PqVault {
         if !cur.is_empty() {
             groups.push(cur);
         }
-        let home = v.state.create.home_vault_contract;
         let mut out = vec![];
         for g in groups {
             let b = self.batch(v, e, g, true)?;
-            out.push(
-                self.sign(&v.account, v.state.mode(), &v.state.at, home, b)
-                    .await?,
-            );
+            out.push(self.prepare_in(v, b, payer.clone()).await?);
         }
         Ok(out)
     }
@@ -1439,7 +1647,7 @@ impl PqVault {
         epoch: B32,
         author: B32,
         ct: &[u8],
-    ) -> Result<Value> {
+    ) -> Result<Item> {
         let kv = v.keys.get(&epoch).ok_or(Error::Unreadable)?;
         keys::decrypt_item(&self.core, kv, &v.at(epoch, item, version, author), ct)
     }
@@ -1535,7 +1743,7 @@ impl PqVault {
     }
 
     /// VC17: whether the vault read at `replica` holds the home state's records byte for byte (the create record, each epoch
-    /// it has, its signatures with their `msig` version tags stripped: A-1, CTR-UA-74, a copy carries the tag of the replica
+    /// it has, its signatures with their `msig` version tags stripped: A-1, CTR-UA-0074, a copy carries the tag of the replica
     /// registry's current version, every other byte the home's), and each item's latest version there is the home's version of the same number (an item the
     /// home lacks, or another ciphertext or author, is a divergence). Items are read at home (recovery); this flags a replica.
     pub async fn replica_agrees(&self, home: &VaultState, replica: &Instance) -> Result<bool> {
@@ -1618,119 +1826,25 @@ impl PqVault {
     // ------------------------------------------------------------------ the calls (what the user reviews and the SDK sends)
 
     /// The prepared call of a signed record (`AppCore::prepare_app_call`: the entry, the contract, each argument and the
-    /// payer's quote, shown to the user before `Wallet::submit_native_send` sends it). Anyone may submit a signed record.
-    pub async fn prepare_create(
+    /// payer's quote, shown to the user before `Wallet::submit_native_send` sends it). Anyone may submit a signed record; a
+    /// record of this device is signed and called by [`Self::confirm`].
+    pub async fn prepare_signed<R: Record>(
         &self,
         at: &Instance,
-        s: &Signed<VaultCreate>,
+        s: &Signed<R>,
         wraps: &[Wrap],
         payer: KeyRef,
     ) -> Result<AppCall> {
-        let sig = format!(
-            "function createVault({} v,{WRAP}[] wraps,{UASIG} sig) returns (bytes32 vaultId)",
-            create_t()
-        );
-        let args = json!({"v": s.record, "wraps": wraps, "sig": sig_json(&s.sig)});
+        let (entry, args) = call_args(&s.record, wraps, &s.sig)?;
         Ok(self
             .net
-            .call(&at.chain, at.contract, &sig, args, payer)
-            .await?)
-    }
-
-    pub async fn prepare_rekey(
-        &self,
-        at: &Instance,
-        s: &Signed<VaultEpoch>,
-        wraps: &[Wrap],
-        payer: KeyRef,
-    ) -> Result<AppCall> {
-        let sig = format!(
-            "function rekeyVault({} e,{WRAP}[] wraps,{UASIG} sig) returns (bytes32 epochId)",
-            epoch_t()
-        );
-        let args = json!({"e": s.record, "wraps": wraps, "sig": sig_json(&s.sig)});
-        Ok(self
-            .net
-            .call(&at.chain, at.contract, &sig, args, payer)
-            .await?)
-    }
-
-    pub async fn prepare_leave(
-        &self,
-        at: &Instance,
-        s: &Signed<VaultLeave>,
-        payer: KeyRef,
-    ) -> Result<AppCall> {
-        let sig = format!("function leaveVault({LEAVE} l,{UASIG} sig)");
-        let args = json!({"l": s.record, "sig": sig_json(&s.sig)});
-        Ok(self
-            .net
-            .call(&at.chain, at.contract, &sig, args, payer)
-            .await?)
-    }
-
-    pub async fn prepare_remove(
-        &self,
-        at: &Instance,
-        s: &Signed<VaultRemove>,
-        payer: KeyRef,
-    ) -> Result<AppCall> {
-        let sig = format!("function removeVaultMembers({REMOVE} r,{UASIG} sig)");
-        let args = json!({"r": s.record, "sig": sig_json(&s.sig)});
-        Ok(self
-            .net
-            .call(&at.chain, at.contract, &sig, args, payer)
-            .await?)
-    }
-
-    pub async fn prepare_item(
-        &self,
-        at: &Instance,
-        s: &Signed<ItemRecord>,
-        payer: KeyRef,
-    ) -> Result<AppCall> {
-        let sig = format!("function createItem({ITEM} it,{UASIG} sig) returns (bytes32 itemId)");
-        let args = json!({"it": s.record, "sig": sig_json(&s.sig)});
-        Ok(self
-            .net
-            .call(&at.chain, at.contract, &sig, args, payer)
-            .await?)
-    }
-
-    pub async fn prepare_edit(
-        &self,
-        at: &Instance,
-        s: &Signed<EditRecord>,
-        payer: KeyRef,
-    ) -> Result<AppCall> {
-        let sig = format!("function editItem({EDIT} d,{UASIG} sig)");
-        let args = json!({"d": s.record, "sig": sig_json(&s.sig)});
-        Ok(self
-            .net
-            .call(&at.chain, at.contract, &sig, args, payer)
-            .await?)
-    }
-
-    pub async fn prepare_batch(
-        &self,
-        at: &Instance,
-        s: &Signed<BatchRecord>,
-        payer: KeyRef,
-    ) -> Result<AppCall> {
-        let sig = format!(
-            "function createItems({} b,{UASIG} sig) returns (bytes32 batchId)",
-            batch_t()
-        );
-        let args = json!({"b": s.record, "sig": sig_json(&s.sig)});
-        Ok(self
-            .net
-            .call(&at.chain, at.contract, &sig, args, payer)
+            .call(&at.chain, at.contract, &entry, args, payer, None)
             .await?)
     }
 
     // ------------------------------------------------------------------ recovery, acceptance, sharing, migration (spec §6.1, §7)
 
-    /// The user's vaults from state alone (spec §6.1, §5.9; CTR-PQV-10), locked: P1 first; the index vault (the per-vault UA
+    /// The user's vaults from state alone (spec §6.1, §5.9; CTR-PQV-0010), locked: P1 first; the index vault (the per-vault UA
     /// at index 0) unlocked without a passphrase and its `vaultRef` items read; the vaults listing the main UA `account`; the
     /// personal vaults the refs name; with no index vault, the scan of per-vault indexes 1.. up to [`GAP`] empty ones. A vault
     /// the user did not create and whose ref is not `accepted` (at its accepted epoch) is pending. Each vault verified.
@@ -1738,7 +1852,7 @@ impl PqVault {
         let seed = self.p1(account).await?;
         let main = self.ua(account)?;
         let mut out: Vec<VaultState> = vec![];
-        let mut refs: BTreeMap<B32, Value> = BTreeMap::new();
+        let mut refs: BTreeMap<B32, Item> = BTreeMap::new();
         let mut personal: Vec<u32> = vec![];
         let idx_key = Self::vault_key(&seed, 0);
         let idx_ua = self.ua(&idx_key)?;
@@ -1747,12 +1861,12 @@ impl PqVault {
             let u = self.unlock(&idx_key, s.clone(), &Passphrase::Off).await?;
             for x in self.open_latest(&u).await? {
                 let Ok(r) = x.value else { continue };
-                if r.get("type").and_then(Value::as_str) == Some("vaultRef") {
+                if r.ty == "vaultRef" {
                     let id: Option<B32> = r
-                        .get("vaultId")
+                        .plain("vaultId")
                         .cloned()
                         .and_then(|v| serde_json::from_value(v).ok());
-                    if let (Some(id), Some(i)) = (id, r.get("index").and_then(Value::as_u64)) {
+                    if let (Some(id), Some(i)) = (id, r.plain("index").and_then(Value::as_u64)) {
                         personal.extend(u32::try_from(i).ok());
                         refs.insert(id, r.clone());
                     } else if let Some(id) = id {
@@ -1786,12 +1900,12 @@ impl PqVault {
             }
             let mut s = self.load(at, id, main).await?;
             let accepted = refs.get(&id).is_some_and(|r| {
-                r.get("state").and_then(Value::as_str) == Some("accepted")
-                    && r.get("mode").and_then(Value::as_u64) == Some(s.create.mode.0)
+                r.plain("state").and_then(Value::as_str) == Some("accepted")
+                    && r.plain("mode").and_then(Value::as_u64) == Some(s.create.mode.0)
             });
             if refs
                 .get(&id)
-                .and_then(|r| r.get("mode"))
+                .and_then(|r| r.plain("mode"))
                 .and_then(Value::as_u64)
                 .is_some_and(|m| m != s.create.mode.0)
             {
@@ -1822,23 +1936,29 @@ impl PqVault {
         vault: &VaultState,
         accept: bool,
         personal: Option<u32>,
-    ) -> Result<Signed<ItemRecord>> {
+        payer: KeyRef,
+    ) -> Result<Prepared<ItemRecord>> {
         self.p1(&index.account).await?;
         let e = vault.newest().ok_or(Error::ChainUnverified)?;
-        let mut r = json!({
-            "type": "vaultRef",
-            "title": "vault",
-            "vaultId": vault.vault_id,
-            "homeChain": vault.create.home_chain,
-            "homeVaultContract": vault.create.home_vault_contract,
-            "mode": vault.create.mode.0,
-            "acceptedEpoch": e.id,
-            "state": if accept { "accepted" } else { "declined" },
-        });
-        if let (Some(i), Some(o)) = (personal, r.as_object_mut()) {
-            o.insert("index".into(), json!(i));
+        let mut r = Item::new("vaultRef");
+        let p = |v: Value| Field::Plain(v);
+        r.set("title", p(json!("vault")))
+            .set("vaultId", p(json!(vault.vault_id)))
+            .set("homeChain", p(json!(vault.create.home_chain)))
+            .set(
+                "homeVaultContract",
+                p(json!(vault.create.home_vault_contract)),
+            )
+            .set("mode", p(json!(vault.create.mode.0)))
+            .set("acceptedEpoch", p(json!(e.id)))
+            .set(
+                "state",
+                p(json!(if accept { "accepted" } else { "declined" })),
+            );
+        if let Some(i) = personal {
+            r.set("index", p(json!(i)));
         }
-        self.create_item(index, &r).await
+        self.create_item(index, &r, payer).await
     }
 
     /// The migration plan of `from` (VC12): the latest version of every live item (tombstones skipped), and the warning the
@@ -1850,9 +1970,7 @@ impl PqVault {
         for (vault, latest) in from {
             for x in latest {
                 match &x.value {
-                    Ok(v) if v.get("type").and_then(Value::as_str) == Some("deleted") => {
-                        skipped += 1
-                    }
+                    Ok(v) if v.ty == "deleted" => skipped += 1,
                     Ok(_) => items.push((*vault, x.item_id)),
                     Err(_) => unreadable.push((*vault, x.item_id)),
                 }
@@ -1902,4 +2020,58 @@ fn fits(b: &BatchRecord, v: &Unlocked, limits: &ChainLimits) -> bool {
         .map(|t| t.len())
         .unwrap_or(usize::MAX);
     gas <= limits.max_gas && typed <= TYPED_MAX
+}
+
+/// The contract entry of a record (`IPqVault.sol`) and the name of its record argument.
+fn entry_of(name: &str) -> Result<(String, &'static str)> {
+    Ok(match name {
+        "PqVaultCreate" => (
+            format!(
+                "function createVault({} v,{WRAP}[] wraps,{UASIG} sig) returns (bytes32 vaultId)",
+                create_t()
+            ),
+            "v",
+        ),
+        "PqVaultEpoch" => (
+            format!(
+                "function rekeyVault({} e,{WRAP}[] wraps,{UASIG} sig) returns (bytes32 epochId)",
+                epoch_t()
+            ),
+            "e",
+        ),
+        "PqVaultLeave" => (format!("function leaveVault({LEAVE} l,{UASIG} sig)"), "l"),
+        "PqVaultRemove" => (
+            format!("function removeVaultMembers({REMOVE} r,{UASIG} sig)"),
+            "r",
+        ),
+        "PqVaultItem" => (
+            format!("function createItem({ITEM} it,{UASIG} sig) returns (bytes32 itemId)"),
+            "it",
+        ),
+        "PqVaultEdit" => (format!("function editItem({EDIT} d,{UASIG} sig)"), "d"),
+        "PqVaultBatch" => (
+            format!(
+                "function createItems({} b,{UASIG} sig) returns (bytes32 batchId)",
+                batch_t()
+            ),
+            "b",
+        ),
+        _ => return Err(Error::Shape),
+    })
+}
+
+/// The entry of `r` and its named arguments: the record, its `wraps` (a create or a rekey), the signature `sig` (empty for
+/// the quote before the signature).
+fn call_args<R: Record>(r: &R, wraps: &[Wrap], sig: &UaSig) -> Result<(String, Value)> {
+    let (entry, arg) = entry_of(R::NAME)?;
+    let mut o = serde_json::Map::new();
+    o.insert(
+        arg.into(),
+        serde_json::to_value(r).map_err(|_| Error::Shape)?,
+    );
+    o.insert("sig".into(), sig_json(sig));
+    if entry.contains("[] wraps,") {
+        o.insert("wraps".into(), json!(wraps));
+    }
+    Ok((entry, Value::Object(o)))
 }

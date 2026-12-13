@@ -96,7 +96,7 @@ async fn start(lanes: &[String]) -> Devnet {
         .status()
         .expect("docker");
     assert!(st.success(), "docker run");
-    let http = reqwest::Client::new();
+    let http = scaas_rpc::tls::client();
     for _ in 0..240 {
         tokio::time::sleep(Duration::from_millis(500)).await;
         let ok = async {
@@ -222,14 +222,16 @@ async fn instantiate(code: &str, msg: &Value, label: &str) -> String {
 
 async fn balance(token: &str, who: &str) -> u128 {
     let q = B64.encode(json!({"balance": {"address": who}}).to_string());
-    let v: Value = reqwest::get(format!(
-        "{REST}/cosmwasm/wasm/v1/contract/{token}/smart/{q}"
-    ))
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
+    let v: Value = scaas_rpc::tls::client()
+        .get(format!(
+            "{REST}/cosmwasm/wasm/v1/contract/{token}/smart/{q}"
+        ))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
     v["data"]["balance"].as_str().unwrap().parse().unwrap()
 }
 
@@ -499,12 +501,14 @@ async fn cosmos_payment_lanes_finality_and_anti_lock() {
                 .map(str::to_string)
         })
         .unwrap();
-    let get_tx = reqwest::get(format!(
-        "{REST}/cosmos/tx/v1beta1/txs/{}",
-        y_tx.trim_start_matches("0x").to_uppercase()
-    ))
-    .await
-    .unwrap();
+    let get_tx = scaas_rpc::tls::client()
+        .get(format!(
+            "{REST}/cosmos/tx/v1beta1/txs/{}",
+            y_tx.trim_start_matches("0x").to_uppercase()
+        ))
+        .send()
+        .await
+        .unwrap();
     assert_ne!(
         get_tx.status().as_u16(),
         200,

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 
-/// @notice The ceiling that lets every kind build (CTR-GOV-19, GD-4). forge 1.8.5 applies no code size limit in tests
+/// @notice The ceiling that lets every kind build (CTR-GOV-0019, GD-4). forge 1.8.5 applies no code size limit in tests
 ///         (measured: 131,073 B deploys), so every kind above 64 KiB runs in forge as it is; `code_size_limit = 131072` in
 ///         `foundry.toml` would make every suite whose test contract's init code exceeds 2 x 131,072 B fail `setUp` (this
 ///         one: 423,447 B), so it is not set and the 131,072 B ceiling is held by `scripts/size_gate.py` and by the chain.
@@ -28,7 +29,7 @@ contract CodeCeilingTest is Test {
     /// with its name and both figures.
     function test_releaseAboveTheChainLimitIsRefusedByName() public {
         DeployHarness h = new DeployHarness();
-        uint256 rt = vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedPqzToken");
+        uint256 rt = sizeBaseline("WrappedPqzToken");
         h.limitBlockGas(type(uint64).max);
         h.limitCode(rt);
         h.requireGas("WrappedPqzToken"); // control: at the limit

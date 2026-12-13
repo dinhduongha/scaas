@@ -60,28 +60,28 @@ struct T {
     seed: String,
 }
 
-async fn setup(registry: &str, genesis: Option<&str>) -> T {
-    setup_auth(registry, genesis, None, true).await
+/// `uid`: a vector row's chain_uid (vector-pinned, chain-uid-derived T6: no block 0, the endpoint names its checkpoint);
+/// `None`: the word the fake's block 0 derives (NET-ALL-0022).
+async fn setup(registry: &str, uid: Option<&str>) -> T {
+    setup_auth(registry, uid, None, true).await
 }
 
 async fn setup_auth(
     registry: &str,
-    genesis: Option<&str>,
+    uid: Option<&str>,
     authenticator: Option<Arc<dyn crate::platform::Authenticator>>,
     pinned_reads: bool,
 ) -> T {
     let chain = fake();
-    if let Some(g) = genesis {
-        chain.lock().unwrap().genesis = g.into();
-    }
+    chain.lock().unwrap().no_block_0 = uid.is_some();
     let url = serve(chain.clone()).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: uid.map_or_else(fake_chain::uid, String::from),
         rpc: vec![EndpointConfig {
-            url,
+            url: url.clone(),
             class: scaas_rpc::Class::Named,
             label: None,
             auth: None,
@@ -106,8 +106,8 @@ async fn setup_auth(
         disabled_kinds: vec![],
         family_params: None,
     };
-    let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+    let config = SdkConfig {
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator,
         rp_id: None,
@@ -115,8 +115,11 @@ async fn setup_auth(
         limits: Limits::default(),
         clock: None,
         gas_tables: vec![],
-    })
-    .await
+    };
+    let sdk = match uid {
+        Some(_) => Sdk::open_with_checkpoints(config, fake_chain::checkpoints(&[&url])).await,
+        None => Sdk::open(config).await,
+    }
     .unwrap();
     let sec = |s: &str| {
         Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
@@ -262,11 +265,11 @@ fn tail(calldata: &[u8], i: usize, next: Option<usize>) -> Vec<u8> {
     [word32(32), calldata[4 + off(i)..end].to_vec()].concat()
 }
 
-/// Plan T13 `msig_minimal_sets` (`ua/nested.json`, CTR-UA-07 at both levels): signing as `msig-inner-heavy` (fndsa512 #0 w1,
+/// Plan T13 `msig_minimal_sets` (`ua/nested.json`, CTR-UA-0007 at both levels): signing as `msig-inner-heavy` (fndsa512 #0 w1,
 /// #1 w2, threshold 2) and `msig-nested-heavy-outer` (`msig-inner-pq` w2 over fndsa512 #0, #1; fndsa512 #2 w1; threshold 2), each
 /// structure read from the registry: a minimal set signs and verifies; a set with a slot more, or an inner list short of its
 /// threshold, is `UAPoP` (`scaas-ua`'s refusal before anything is signed); a slot or leaf not accepted on this registry is
-/// `MsigSlotInactive` (CTR-UA-37, M2), its control signing.
+/// `MsigSlotInactive` (CTR-UA-0037, M2), its control signing.
 #[tokio::test(flavor = "multi_thread")]
 async fn msig_minimal_sets() {
     let n = load("nested.json");
@@ -361,7 +364,7 @@ async fn msig_minimal_sets() {
         "UAPoP",
         "an inner list short of its threshold"
     );
-    // not accepted here: an outer slot, then an inner leaf (CTR-UA-37; their own code, M2)
+    // not accepted here: an outer slot, then an inner leaf (CTR-UA-0037; their own code, M2)
     record(&t, REGISTRY, &heavy, &heavy, 0, 0b11, 0b01);
     assert_eq!(
         code(sign(&heavy, vec![member(&t, 1, FNDSA512, 1)]).await),
@@ -384,7 +387,7 @@ async fn msig_minimal_sets() {
     );
 }
 
-/// Plan T13 `update_msig_current` (CTR-UA-44; `ua/portable.json` `msigUpdates` row `disable-append`, `msigUpdated`): the
+/// Plan T13 `update_msig_current` (CTR-UA-0044; `ua/portable.json` `msigUpdates` row `disable-append`, `msigUpdated`): the
 /// SDK's `updateMsig` of the stored structure (native, mldsa65 #1, mldsa65 #2; threshold 2) to the row's target (fndsa512 #0
 /// appended, slot 2 disabled) is the row's call but for the signatures, signed by mldsa65 #1 and #2 over the row's digest
 /// (version = stored + 1, this registry and chain); landed when the registry's version reaches 1. Then, on the updated record
@@ -551,7 +554,7 @@ async fn update_msig_current() {
         .await
         .unwrap();
     let en: [u8; 32] = U256::from(0b1011).to_be_bytes();
-    // CTR-UA-74: `msigAt` of version 1, the one the signature's tag names
+    // CTR-UA-0074: `msigAt` of version 1, the one the signature's tag names
     assert_eq!(s.signature, 1u64.to_be_bytes(), "the tag of version 1");
     let current = |id: [u8; 32], v: Option<u64>| {
         (id == ua && v.is_none_or(|v| v == 1)).then(|| (now.clone(), en, 1))
@@ -595,7 +598,7 @@ async fn update_msig_current() {
     );
 }
 
-/// The three registry writes on the fake chain (spec §7, CTR-UA-37): `registerMsig` of a 2-of-3 over fndsa512 #0-#2 with an
+/// The three registry writes on the fake chain (spec §7, CTR-UA-0037): `registerMsig` of a 2-of-3 over fndsa512 #0-#2 with an
 /// empty `pop` (the call `registry_call` builds from the named arguments) and with the `pop` of two slots (verified by
 /// `check_registration`), landed by `isRegistered`; `acceptMembership` of the third slot, verified by
 /// `check_membership_current`, landed by its accepted bit, not by the payer's receipt; nothing to accept once the bit is set;
@@ -657,7 +660,7 @@ async fn msig_writes_landed_by_record() {
         .collect();
     let z = hex(&[0; 32]);
     let want = json!({"structure": {"threshold": 2, "members": listed}, "attrs": {"pqzKey": "0x", "pqzPopHash": z,
-        "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z}, "pop": [], "pqzPop": "0x"});
+        "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z, "paymentKems": []}, "pop": [], "pqzPop": "0x"});
     assert_eq!(
         ws[0].calldata,
         registry_call("registerMsig", &want).unwrap()
@@ -830,7 +833,7 @@ impl crate::platform::Authenticator for Se {
     }
 }
 
-/// M1 and M5 (owner 2026-11-19, "approved M1–M5 as proposed"): a 2-of-2 over fndsa512 #0 and a secure-element row. The
+/// M1 and M5 (owner 2026-11-19): a 2-of-2 over fndsa512 #0 and a secure-element row. The
 /// fndsa512 slot signed apart (what `member_sign` returns on its device) comes back as `MsigSlot::Signed`; the secure-element
 /// slot signs through the external flow (one device request after a dry run); `msig_combine` puts them in index order and the
 /// set verifies. A `Signed` slot naming another index, and the same slot twice, are refused; an inactive slot is
@@ -1064,8 +1067,8 @@ async fn msig_auditor_pqz_consent() {
     let token = "0x5ca00000000000000000000000000000000000a3";
     {
         let mut c = t.chain.lock().unwrap();
-        let g = c.genesis.clone();
-        c.domains.insert(token.into(), ("SCaaS PqzToken".into(), g));
+        c.domains
+            .insert(token.into(), ("SCaaS PqzToken".into(), fake_chain::uid()));
     }
     let wallet = Wallet::from_mnemonic(REPO, "").unwrap();
     let id_of = |i: u32| hex(&wallet.ua_key(FNDSA512, 0, i).unwrap().ua().unwrap());
@@ -1193,6 +1196,7 @@ async fn imported_evm_key_is_a_native_member() {
                 ))
                 .unwrap(),
             ),
+            key_passphrase: None,
         })
         .await
         .unwrap();
@@ -1227,8 +1231,8 @@ async fn msig_on_a_two_generation_line() {
     }
 }
 
-/// [`msig_on_a_two_generation_line`] on a chain with pinned reads, and on one without (owner 2026-11-23, "Sticky endpoint":
-/// Moonbeam's profile; the same views by the sticky read, where `PinnedReadsUntrusted` refused them before).
+/// [`msig_on_a_two_generation_line`] on a chain with pinned reads, and on one without (owner 2026-11-23, sticky endpoint:
+/// Moonbeam's chain profile; the same views by the sticky read, where `PinnedReadsUntrusted` refused them before).
 async fn msig_line(pinned: bool) {
     const G1: &str = "0x5ca00000000000000000000000000000000000c1";
     let t = setup_auth(REGISTRY, None, None, pinned).await;

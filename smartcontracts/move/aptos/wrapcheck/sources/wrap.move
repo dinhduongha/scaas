@@ -45,7 +45,7 @@ module wrapcheck::wrap {
         scaas::meta::relay_pay_meta(l, o, a, o, 1, v, v, 0, o, v, v, v, v);
     }
 
-    /// CTR-MTX-27: the router payment is package-only (called by `relayfee` alone).
+    /// CTR-MTX-0027: the router payment is package-only (called by `relayfee` alone).
     public fun pay_routed(
         l: &signer, o: address, a: Object<Metadata>, v: vector<u8>
     ): address {

@@ -125,8 +125,8 @@ public class SdkException extends java.lang.Exception {
       }
     }
     
-    public static class ProfileMismatch extends SdkException {
-      public ProfileMismatch(java.lang.String message) {
+    public static class ChainProfileMismatch extends SdkException {
+      public ChainProfileMismatch(java.lang.String message) {
         super(message);
       }
     }
@@ -316,8 +316,8 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-     * T13b ruling 1).
+     * An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+     * the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
      */
     public static class ValidUntilRefused extends SdkException {
       public ValidUntilRefused(java.lang.String message) {
@@ -326,7 +326,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+     * A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
      * factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
      */
     public static class TokenUncatalogued extends SdkException {
@@ -355,7 +355,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
      * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
      */
     public static class PqzOpeningUnsupported extends SdkException {
@@ -441,7 +441,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
      */
     public static class RegistrationVerifyOnly extends SdkException {
       public RegistrationVerifyOnly(java.lang.String message) {
@@ -469,7 +469,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-     * wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+     * wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
      */
     public static class DexNotListed extends SdkException {
       public DexNotListed(java.lang.String message) {
@@ -479,7 +479,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-     * holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+     * holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
      */
     public static class PqzAuditorNative extends SdkException {
       public PqzAuditorNative(java.lang.String message) {
@@ -488,9 +488,9 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-     * registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-     * sent.
+     * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+     * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+     * refused, nothing sent.
      */
     public static class GasAboveBlockShare extends SdkException {
       public GasAboveBlockShare(java.lang.String message) {
@@ -566,7 +566,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-     * off (NODE-SPN-05; CLI-SDK-21).
+     * off (NODE-SPN-0005; CLI-SDK-0021).
      */
     public static class PayerUnavailable extends SdkException {
       public PayerUnavailable(java.lang.String message) {
@@ -603,7 +603,7 @@ public class SdkException extends java.lang.Exception {
     
     /**
      * A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-     * tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+     * tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
      */
     public static class ArweaveItem extends SdkException {
       public ArweaveItem(java.lang.String message) {
@@ -612,7 +612,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+     * A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
      */
     public static class FileTooLarge extends SdkException {
       public FileTooLarge(java.lang.String message) {
@@ -621,7 +621,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
      */
     public static class FileHashMismatch extends SdkException {
       public FileHashMismatch(java.lang.String message) {
@@ -638,6 +638,181 @@ public class SdkException extends java.lang.Exception {
       }
     }
     
+    public static class ProfileInUse extends SdkException {
+      public ProfileInUse(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileOpen extends SdkException {
+      public ProfileOpen(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a `--profile` name or id with no visible profile
+     */
+    public static class ProfileUnknown extends SdkException {
+      public ProfileUnknown(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileNameTaken extends SdkException {
+      public ProfileNameTaken(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileNameInvalid extends SdkException {
+      public ProfileNameInvalid(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileLimit extends SdkException {
+      public ProfileLimit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileHiddenLimit extends SdkException {
+      public ProfileHiddenLimit(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfilePartFull extends SdkException {
+      public ProfilePartFull(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileRootUnsafe extends SdkException {
+      public ProfileRootUnsafe(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfilePassphraseRequired extends SdkException {
+      public ProfilePassphraseRequired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfilePassphraseWeak extends SdkException {
+      public ProfilePassphraseWeak(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileFormat extends SdkException {
+      public ProfileFormat(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileVersion extends SdkException {
+      public ProfileVersion(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileKdfTooLarge extends SdkException {
+      public ProfileKdfTooLarge(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileKdfOutOfMemory extends SdkException {
+      public ProfileKdfOutOfMemory(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileSearchTooLarge extends SdkException {
+      public ProfileSearchTooLarge(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileImportOpen extends SdkException {
+      public ProfileImportOpen(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileExportTooLarge extends SdkException {
+      public ProfileExportTooLarge(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileLocked extends SdkException {
+      public ProfileLocked(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a writer that waited 120 s on a re-seal
+     */
+    public static class ProfileBusy extends SdkException {
+      public ProfileBusy(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class KeyLocked extends SdkException {
+      public KeyLocked(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * user-profiles spec §7.2 "Errors": the store codes `StoreError::ProfileRollback` and `ProfileDamaged`, by name
+     */
+    public static class ProfileRollback extends SdkException {
+      public ProfileRollback(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    public static class ProfileDamaged extends SdkException {
+      public ProfileDamaged(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
+     */
+    public static class ProfileHiddenAmbiguous extends SdkException {
+      public ProfileHiddenAmbiguous(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+     */
+    public static class CredentialMissing extends SdkException {
+      public CredentialMissing(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+     * world-readable (review B-3, plan W7)
+     */
+    public static class CredentialFileReadable extends SdkException {
+      public CredentialFileReadable(java.lang.String message) {
+        super(message);
+      }
+    }
+    
     /**
      * A `scaas-ua` wallet error, by its own code.
      */
@@ -648,7 +823,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
      */
     public static class Rpc extends SdkException {
       public Rpc(java.lang.String message) {

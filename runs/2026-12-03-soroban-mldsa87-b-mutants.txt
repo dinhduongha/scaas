@@ -1,0 +1,4 @@
+# b mutants at commit 008d9ed41 (name | outcome | test)
+pq_eligible: 0x0134 not PQ weight | killed | ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- mldsa87 key_data_invalid_rows_refused key_hash_unique msig_member_unknown_refused
+kem_holder: MLDSA87 dropped | killed | ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- mldsa87 key_data_invalid_rows_refused key_hash_unique msig_member_unknown_refused
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

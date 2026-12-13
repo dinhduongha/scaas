@@ -274,8 +274,9 @@ test("an Add takes a blank leaf below used or leaf used; leaves doubles; the rec
   );
 });
 
-test("the tree never grows past TREE_LEAVES_MAX (R8, owner 2026-11-25: 512, depth 9)", () => {
-  assert.equal(tr.TREE_LEAVES_MAX, 512);
+test("the tree never grows past its size (R8, owner 2026-11-25: 512, depth 9; ARCH-POS-33: the size per session)", () => {
+  assert.equal(tr.TREE_LEAVES_MAX, 1024);
+  assert.deepEqual(tr.TREE_SIZES, [512, 1024]);
   const full = tr.coldTree(Array.from({ length: 512 }, (_, i) => key(`m${i}`)));
   assert.equal(full.leaves, 512);
   assert.equal(tr.filteredPath(full, 0).length, 9);
@@ -289,6 +290,46 @@ test("the tree never grows past TREE_LEAVES_MAX (R8, owner 2026-11-25: 512, dept
     nodeKeyHashes: path(full, 0),
   });
   whole(commit(freed.tree, by(key("m0"), 0), { adds: [{ leaf: 511, ...key("over") }], nodeKeyHashes: path(full, 0) }));
+});
+
+test("ARCH-POS-33: a session of 1,024 (depth 10) takes Adds past 512 and none at 1,024; sizes other than 512 and 1,024 refused", () => {
+  for (const z of [0, 256, 513, 2048]) refused("PqChatShape", () => tr.coldTree([key("m0")], 0, false, z));
+  refused("PqChatShape", () =>
+    tr.coldTree(
+      Array.from({ length: 1025 }, (_, i) => key(`m${i}`)),
+      0,
+      false,
+      1024,
+    ),
+  );
+  const big = tr.coldTree(
+    Array.from({ length: 600 }, (_, i) => key(`m${i}`)),
+    0,
+    false,
+    1024,
+  );
+  assert.equal(big.leaves, 1024);
+  assert.equal(tr.filteredPath(big, 0).length, 10);
+  whole(commit(big, by(key("m0"), 0), { adds: [{ leaf: 600, ...key("over") }], nodeKeyHashes: path(big, 0) }));
+  const full = tr.coldTree(
+    Array.from({ length: 1024 }, (_, i) => key(`m${i}`)),
+    0,
+    false,
+    1024,
+  );
+  refused("PqChatTreeLeaf", () =>
+    commit(full, by(key("m0"), 0), { adds: [{ leaf: 1024, ...key("over") }], nodeKeyHashes: path(full, 0) }),
+  );
+  assert.deepEqual(tr.treeFromJson(tr.treeJson(big)).size, 1024);
+  refused("TreeReadCorrupted", () => tr.treeFromJson({ ...tr.treeJson(big), size: 600 }));
+  refused("TreeReadCorrupted", () => tr.treeFromJson({ ...tr.treeJson(big), pathlessAdds: 0 }));
+});
+
+test("ARCH-POS-33: a path-less commit needs a session with path-less Adds (groupMode 2), else PqChatTreePathRequired", () => {
+  const [A, B, D] = ["A", "B", "D"].map((n) => key(n));
+  const c = { ...by(A, 0), pathless: true, removes: [], adds: [{ leaf: 2, ...D }], nodeKeyHashes: [] };
+  refused("PqChatTreePathRequired", () => tr.applyCommit(tr.coldTree([A, B]), c));
+  assert.equal(tr.applyCommit(tr.coldTree([A, B], 0, true), c).tree.sincePath, 1);
 });
 
 test("refusals, each with its twin: the author's leaf, a Remove's named key, the author's own leaf removed", () => {
@@ -448,7 +489,7 @@ test("R16: a key taken out of a UA that stays is a pair; the keys of a UA that g
 // The type strings as spec §6 writes them, typed here a second time: a field dropped or moved in src/pqchat-tree.js fails here.
 const SPEC = {
   PqChatCommit:
-    "PqChatCommit(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32 treeId,bytes32 parentTreeHash,uint32 leaf,uint64 keyId,uint32 leaves,bytes32[] admins,TreeRemove[] removes,TreeAdd[] adds,bytes32[] wrapHashes,bytes32[] nodeKeyHashes,uint32 ctCount,bytes32 ctListHash,bytes32 treeHash,bytes sealedInfo)TreeAdd(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 via,bytes32 kemHash)TreeRemove(uint32 leaf,bytes32 ua,uint64 keyId)",
+    "PqChatCommit(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32 treeId,bytes32 parentTreeHash,uint32 leaf,uint64 keyId,uint32 leaves,bytes32[] admins,TreeRemove[] removes,TreeAdd[] adds,bytes32[] wrapHashes,bytes32[] nodeKeyHashes,uint32 ctCount,bytes32 ctListHash,bytes32 treeHash,bytes sealedInfo,bool pathless,bytes32 confirmTag)TreeAdd(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 via,bytes32 kemHash)TreeRemove(uint32 leaf,bytes32 ua,uint64 keyId)",
   TreeAdd: "TreeAdd(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 via,bytes32 kemHash)",
   TreeRemove: "TreeRemove(uint32 leaf,bytes32 ua,uint64 keyId)",
   PathList: "PathList(uint32[] ctTargets,bytes32[] ctHashes)",
@@ -457,7 +498,7 @@ const SPEC = {
   PqChatTreeRemove:
     "PqChatTreeRemove(bytes32 sessionId,bytes32 treeId,bytes32 epochId,uint64 nextEpoch,bytes32[] members,bytes32 admin,uint64 nonce)",
   TreeGenesis:
-    "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
+    "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound,uint16 treeLeaves)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   TreeLeaf: "TreeLeaf(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 kemHash)",
   TreeParent: "TreeParent(bytes32 keyHash,bytes32 left,bytes32 right)",
 };
@@ -470,7 +511,7 @@ test("every type string is spec §6's; its typehash is keccak256 of it; encodeTy
   assert.deepEqual(Object.keys(tr.TREE_TYPE_STRINGS).sort(), Object.keys(SPEC).sort());
 });
 
-/** A tree session: PqChatSession with `groupMode` 1 (CTR-CHAT-25). */
+/** A tree session: PqChatSession with `groupMode` 1 (CTR-CHAT-0025). */
 const session = {
   creator: id("ua/A"),
   nonce: 3,
@@ -484,17 +525,23 @@ const session = {
   wrapHashes: [id("w0"), id("w1")],
   sealedInfo: "0x" + "ab".repeat(284),
   groupMode: 1,
+  pathRefreshBound: 24,
+  confirmTag: id("tag"),
+  treeLeaves: 512,
 };
 const tree = { ...session, groupMode: 1 };
 
-test("TreeGenesis is PqChatSession's type without wrapHashes and sealedInfo", () => {
-  const s = pc.TYPES.PqChatSession.filter((f) => f.name !== "wrapHashes" && f.name !== "sealedInfo");
+test("TreeGenesis is PqChatSession's type without wrapHashes, sealedInfo and confirmTag (C29, the delta's C43)", () => {
+  const s = pc.TYPES.PqChatSession.filter((f) => !["wrapHashes", "sealedInfo", "confirmTag"].includes(f.name));
   assert.deepEqual(tr.TREE_TYPES.TreeGenesis, s);
 });
 
 test("genesisCtx: every genesis field moves it, wrapHashes and sealedInfo do not; treeId is PqChatSession's struct hash", () => {
   const g = hex(tr.genesisCtx(tree));
-  assert.equal(hex(tr.genesisCtx({ ...tree, wrapHashes: [id("x"), id("y")], sealedInfo: "0x01" })), g);
+  assert.equal(
+    hex(tr.genesisCtx({ ...tree, wrapHashes: [id("x"), id("y")], sealedInfo: "0x01", confirmTag: id("t2") })),
+    g,
+  );
   for (const [f, v] of Object.entries({
     creator: id("ua/B"),
     nonce: 4,
@@ -503,17 +550,23 @@ test("genesisCtx: every genesis field moves it, wrapHashes and sealedInfo do not
     admins: [id("ua/B")],
     members: session.members.slice(1),
     groupMode: 2,
+    pathRefreshBound: 25,
+    treeLeaves: 1024,
   }))
     assert.notEqual(hex(tr.genesisCtx({ ...tree, [f]: v })), g, f);
   refused("PqChatShape", () => tr.genesisCtx({ ...tree, groupMode: undefined }));
   assert.equal(hex(tr.treeId(session)), hex(pc.structHash("PqChatSession", session)));
   assert.notEqual(hex(tr.treeId({ ...session, wrapHashes: [id("x"), id("y")] })), hex(tr.treeId(session)));
+  assert.notEqual(hex(tr.treeId({ ...session, confirmTag: id("t2") })), hex(tr.treeId(session)));
+  refused("PqChatShape", () => tr.genesisCtx({ ...tree, pathRefreshBound: undefined }));
 });
 
-test("PathList of the empty list (codex-r2-14), by hand; arrays hash as EIP-712 arrays of struct hashes", () => {
+test("ctListHash of the empty list (codex-r2-14; ARCH-POS-33: no page), by hand; arrays hash as EIP-712 arrays of struct hashes", () => {
   const empty = keccak_256(new Uint8Array(0));
-  assert.equal(hex(tr.pathListHash([], [])), hex(keccak_256(concatBytes(tr.TREE_TYPEHASH.PathList, empty, empty))));
+  assert.equal(hex(tr.pathListHash([], [])), hex(empty));
   const l = tr.pathListHash([2, 5], [id("c0"), id("c1")]);
+  const page = tr.pathPageHashes([2, 5], [id("c0"), id("c1")]);
+  assert.equal(page.length, 1);
   const by = keccak_256(
     concatBytes(
       tr.TREE_TYPEHASH.PathList,
@@ -521,10 +574,25 @@ test("PathList of the empty list (codex-r2-14), by hand; arrays hash as EIP-712 
       keccak_256(concatBytes(b32(id("c0")), b32(id("c1")))),
     ),
   );
-  assert.equal(hex(l), hex(by));
+  assert.equal(hex(page[0]), hex(by), "one page: its PathList hash");
+  assert.equal(hex(l), hex(keccak_256(by)), "ctListHash: keccak256 of the page hashes");
   const adds = [{ leaf: 3, ua: id("ua/D"), keyId: 2, via: Z32, kemHash: id("kem/D") }];
   assert.equal(hex(tr.arrayHash("TreeAdd", adds)), hex(keccak_256(tr.treeStructHash("TreeAdd", adds[0]))));
   assert.equal(hex(tr.arrayHash("TreeRemove", [])), hex(empty));
+});
+
+test("ARCH-POS-33: a list in pages of PATH_PAGE (128): 300 entries are pages of 128, 128, 44, each its PathList hash", () => {
+  assert.equal(tr.PATH_PAGE, 128);
+  const t = Array.from({ length: 300 }, (_, i) => i);
+  const h = t.map((i) => id(`c${i}`));
+  const want = [
+    [0, 128],
+    [128, 256],
+    [256, 300],
+  ].map(([a, b]) => tr.treeStructHash("PathList", { ctTargets: t.slice(a, b), ctHashes: h.slice(a, b) }));
+  assert.deepEqual(tr.pathPageHashes(t, h).map(hex), want.map(hex));
+  assert.equal(hex(tr.pathListHash(t, h)), hex(keccak_256(concatBytes(...want))));
+  assert.notEqual(hex(tr.pathListHash(t, h)), hex(tr.treeStructHash("PathList", { ctTargets: t, ctHashes: h })));
 });
 
 test("typed and signed digests: 0x1901 ‖ DS_C ‖ hashStruct, under PURPOSE_PQCHAT", () => {
@@ -615,7 +683,7 @@ test("the generator reproduces every pqchat vector file byte for byte (--check)"
     },
   );
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /--check: ok \(.*tree\.json, tree-secrets\.json\)/);
+  assert.match(r.stdout, /--check: ok \(.*tree\.json, tree-secrets\/ \(\d+ files\)\)/);
 });
 
 test("tree.json: typehashes, keys, the RFC 9420 tree-math rows", () => {
@@ -660,7 +728,15 @@ test("tree.json treeHash rows: cold trees, commits from their before tree, refus
   const keys = Object.fromEntries(V.keys.map((k) => [k.name, k]));
   const trees = {};
   for (const row of V.treeHash.cold) {
-    const t = tr.coldTree(row.members.map((n) => ({ ua: keys[n].ua, keyId: keys[n].keyId, kemHash: keys[n].kemHash })));
+    // ARCH-POS-0033: the rows' cold trees take path-less Adds but "cold 3, mode 1"; "cold 3 of 1,024" is a session of 1,024
+    const t = tr.coldTree(
+      row.members.map((n) => ({ ua: keys[n].ua, keyId: keys[n].keyId, kemHash: keys[n].kemHash })),
+      0,
+      row.tree.pathlessAdds,
+      row.tree.size,
+    );
+    assert.equal(row.tree.pathlessAdds, row.name !== "cold 3, mode 1", row.name);
+    assert.equal(row.tree.size, row.name === "cold 3 of 1,024" ? 1024 : 512, row.name);
     assert.deepEqual(json(asRow(t)), row.tree, row.name);
     trees[row.name] = row.tree;
   }
@@ -798,6 +874,10 @@ test("D-5: at most TREE_CHANGES_MAX changes and KEYS_PER_UA_MAX keys of one UA a
   const others = (n) => Array.from({ length: n }, (_, i) => ({ leaf: 2 + i, ...key(`U${i}`) }));
   assert.ok(tr.filteredPathAfter(t, 0, c(others(20)))); // TREE_CHANGES_MAX 20 (owner 2026-11-25)
   refused("PqChatShape", () => tr.filteredPathAfter(t, 0, c(others(21))));
+  // ARCH-POS-0033: 8 in a session of 1,024
+  const t1 = tr.coldTree([a, key("B")], 0, false, 1024);
+  assert.ok(tr.filteredPathAfter(t1, 0, c(others(8))));
+  refused("PqChatShape", () => tr.filteredPathAfter(t1, 0, c(others(9))));
 });
 
 test("judgeCommit (§8, §9; F-2, E-2): a non-admin drops a gone admin plainly; every refusal of the contract's _walkJudge beside its twin", () => {
@@ -840,4 +920,15 @@ test("C-7: a node outside the tree has no direct path (PqChatShape), never a loo
   refused("PqChatShape", () => tr.directPath(7, 4));
   refused("PqChatShape", () => tr.directPath(-1, 4));
   refused("PqChatShape", () => tr.directPath(99, 4));
+});
+
+test("fable-C-9 of the path-less review: a tree read without its counter or bound is a lying read (TreeReadCorrupted), never 0", () => {
+  const t = tr.coldTree([key("A"), key("B")], 5);
+  const j = { ...t, goneUa: [...t.goneUa], goneOwnKey: {}, goneKey: [...t.goneKey] };
+  assert.equal(tr.treeFromJson(j).pathBound, 5, "control");
+  for (const f of ["sincePath", "pathBound"]) {
+    const k = { ...j };
+    delete k[f];
+    refused("TreeReadCorrupted", () => tr.treeFromJson(k));
+  }
 });

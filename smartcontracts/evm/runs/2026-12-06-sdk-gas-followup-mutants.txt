@@ -1,0 +1,11 @@
+# followup mutants (name | outcome | commit | test | first failure line)
+fc1-non-json-allowed | killed | 18943bdc2 | python3 -I scripts/size_gate.py --self-test | AssertionError: []
+fc2-forge-prefix-dropped | killed | 18943bdc2 | python3 -I .github/ci_changes.py --self-test | AssertionError: smartcontracts/evm/test/pqchat/PqChatGas.t.sol
+fc3-step-misses-a-duplicate | killed | 18943bdc2 | bash smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-fc3.sh | FAIL: release_runtime: a row in two files refused
+mlib-mutant-zero-allowed | killed | 18943bdc2 | python3 -I runs/test_mutants_lib.py | FAIL: test_mutant_of_no_test_refused (__main__.NoTestRan.test_mutant_of_no_test_refused)
+mlib-node-count-ignored | killed | 18943bdc2 | python3 -I runs/test_mutants_lib.py | FAIL: test_counts_of_each_runner (__main__.NoTestRan.test_counts_of_each_runner)
+ff1-red-mutant-refused | killed | 18943bdc2 | python3 -I runs/test_mutants_lib.py | FAIL: test_red_mutant_with_zero_counts_is_a_kill (__main__.NoTestRan.test_red_mutant_with_zero_counts_is_a_kill)
+ff1-sdk-red-mutant-refused | killed | 18943bdc2 | python3 -I clients/scaas-sdk/runs/test_mutants_lib.py | AssertionError: FF-1
+ff2-clientkeys-prefix-dropped | killed | 18943bdc2 | python3 -I .github/ci_changes.py --self-test | AssertionError: clients/clientkeys/src/ua.js
+ff3-sdk-mutant-zero-allowed | killed | 18943bdc2 | python3 -I clients/scaas-sdk/runs/test_mutants_lib.py | AssertionError: a green mutant run of no test
+9 mutants, 9 killed, 0 survived, 0 not loaded, 0 other failure

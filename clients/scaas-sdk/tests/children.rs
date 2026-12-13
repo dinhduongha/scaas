@@ -26,7 +26,7 @@ fn rows() -> Value {
 
 async fn sdk() -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

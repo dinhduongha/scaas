@@ -6,7 +6,7 @@
 eight review lenses (Σ equations, Bulletproof equations, Fiat-Shamir and weights, groups and subgroups, scalar field and
 encoding, reduction and completeness, forgery attempts, composition), plus one gap-closing execution at `M = 16`. Each finding
 went to three verifiers: 24 of 27 votes real, 3 refuted. The verifier stays **UNAUDITED**. The design is
-[contracts/zether.md §9.1](../contracts/zether.md#merged-check), the ruling CTR-ZTH-53.
+[contracts/zether.md §9.1](../contracts/zether.md#merged-check), the ruling CTR-ZTH-0053.
 
 ## Verdict
 

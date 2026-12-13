@@ -18,17 +18,20 @@ public static class MlDsa
 {
     public const long Base44 = 6_500, Base65 = 9_000, Base87 = 13_500;
     public const int Pk44 = 1312, Sig44 = 2420, Pk65 = 1952, Sig65 = 3309, Pk87 = 2592, Sig87 = 4627;
-    /// <summary>Calibrated <c>mldsa87Gas</c> (CTR-UA-39 Q4; TODO 3zd, owner 2026-11-15): <c>Calibrate</c> in the calib image,
+    /// <summary>Calibrated <c>mldsa87Gas</c> (CTR-UA-0039 Q4; TODO 3zd, owner 2026-11-15): <c>Calibrate</c> in the calib image,
     /// two passes, p99 0.358 / 0.328 ms at t_ecMul 0.016 ms ⇒ 135,000 / 123,000, the larger
-    /// (<c>runs/2026-11-15-mldsa87-calib.txt</c>; was the PROVISIONAL estimate 102,000). The value <c>add-schedule.py --mldsa87</c>
-    /// writes; the plugin itself prices from the schedule, never from this.</summary>
-    public const long Calibrated87Gas = 135_000;
+    /// (<c>runs/2026-11-15-mldsa87-calib.txt</c>; was the PROVISIONAL estimate 102,000). Raised 135,000 → 203,712 by CTR-PQZ-0011
+    /// calibration-raise (owner 2026-12-13; <c>pq_price.py</c>, <c>runs/2026-12-13-t30-pq-prices.json</c>). The value
+    /// <c>add-schedule.py --mldsa87</c> writes; the plugin itself prices from the schedule, never from this.</summary>
+    public const long Calibrated87Gas = 203_712;
     /// <summary>Calibrated <c>mldsa44Gas</c> from the same two passes (owner 2026-11-15: the higher pass), 59,000 / 58,000
-    /// (was 49,000, P6f 2026-10-15). The value <c>add-schedule.py --mldsa</c> writes; the plugin prices from the schedule.</summary>
-    public const long Calibrated44Gas = 59_000;
+    /// (was 49,000, P6f 2026-10-15); raised 59,000 → 111,712 (CTR-PQZ-0011 calibration-raise, owner 2026-12-13,
+    /// <c>runs/2026-12-13-t30-pq-prices.json</c>). The value <c>add-schedule.py --mldsa</c> writes; the plugin prices from the schedule.</summary>
+    public const long Calibrated44Gas = 111_712;
     /// <summary>Calibrated <c>mldsa65Gas</c> from the same two passes (owner 2026-11-15, TODO 3zg: the higher pass), 100,000 /
-    /// 88,000 (was 68,000, P6f 2026-10-15). The value <c>add-schedule.py --mldsa</c> writes; the plugin prices from the schedule.</summary>
-    public const long Calibrated65Gas = 100_000;
+    /// 88,000 (was 68,000, P6f 2026-10-15); raised 100,000 → 151,712 (CTR-PQZ-0011 calibration-raise, owner 2026-12-13,
+    /// <c>runs/2026-12-13-t30-pq-prices.json</c>). The value <c>add-schedule.py --mldsa</c> writes; the plugin prices from the schedule.</summary>
+    public const long Calibrated65Gas = 151_712;
 
     public static long Gas(int len, int pk, int sig, long price) => price + 6L * ((Math.Max(0, len - pk - sig) + 31L) / 32);
 
@@ -109,7 +112,7 @@ public sealed class MlDsa65Precompile : IPrecompile<MlDsa65Precompile>
         MlDsa.Verify(MLDsaAlgorithm.MLDsa65, MlDsa.Pk65, MlDsa.Sig65, inputData.Span);
 }
 
-/// <summary>ML-DSA-87 (CTR-UA-39, owner 2026-11-04): the same EIP-8355 path at <see cref="PqzAddresses.MlDsa87"/>. Its key
+/// <summary>ML-DSA-87 (CTR-UA-0039, owner 2026-11-04): the same EIP-8355 path at <see cref="PqzAddresses.MlDsa87"/>. Its key
 /// <c>mldsa87Gas</c> is optional per schedule: a schedule without it leaves the address out of the precompile set
 /// (<see cref="PqzReleaseSpec"/>) and prices it as no schedule does (<c>ulong.MaxValue</c>).</summary>
 public sealed class MlDsa87Precompile : IPrecompile<MlDsa87Precompile>

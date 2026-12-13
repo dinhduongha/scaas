@@ -1,0 +1,16 @@
+### CLI-PQC-0006 — Every message to every listed message store; a session with a store the crate does not implement cannot send
+- old: — · status: current · owner: no · date: 2026-11-17 · normative: clients/pqchat-core.md#CLI-PQC-0006 · superseded-by: —
+
+**Rule.** (Summary; normative [pqchat-core.md](../clients/pqchat-core.md#CLI-PQC-0006).) One record and one envelope go to the Matrix room and every chain store the epoch lists; a listed kind this build lacks (HCS, Waku) refuses the send before signing (`StoreUnsupported`), reads continue; `postMessage` only by the user's choice, above the 1,024-B bucket only after the cost is confirmed; sessions are created only with implemented stores.
+**Status.** SPECIFIED. UNAUDITED.
+**Why.** UA-7 P27 sends every message to every listed store; sending to a subset would make a store silently incomplete.
+**Cost if wrong.** A member who reads only the store left out never sees the message.
+**Source.** owner D15 (2026-11-05), UA-7 P27; the refusal a controller call 2026-11-17 (owner may override); [spec](../superpowers/specs/2026-11-17-pqchat-core.md) §4, §8.
+
+Change (2026-11-17, Fable's review of `3a5ece097` applied, with the coordinator's calls; status: SPECIFIED): new: `typing` to the room only (UA-7 P49); a per-session consent to chain-store gas and `receipt` off by default with a chain store; a store list changed by a rekey used only after the user confirms it, its author shown, a non-admin's change flagged (K10, K19).
+
+Change (controller, 2026-11-28, review chainstore E-3; owner: no, owner may override; status: BUILT on branch `chainstore-fixes`, UNAUDITED): `open_session` confirms the list only at the session's first open on the device; a later epoch's new store stays unconfirmed until the user confirms it, and confirming a chain store the session did not list before clears the spend consent (asked again with the new figure). Old: every open confirmed the latest list, so a member's rekey adding a store was read and spent on under the old consent. Why: the rule's own "neither joined nor read until the user confirms it". Cost if wrong: the user confirms again after a list change.
+**Source.** Controller, 2026-11-28.
+
+Change (controller, 2026-11-28, the Fable re-check of `chainstore-fixes`, R-1; owner: no, owner may override; status: BUILT on branch `chainstore-fixes`, UNAUDITED): the acceptance confirms the list the user saw: `preview` keeps the store list it showed on the device, and `accept` confirms that list with the spend consent; a member's rekey between the preview and the first open adds a store that stays unconfirmed (`StoreUnconfirmed`, a send `Delivery::Unconfirmed`). Accepted without a preview, the first open confirms its list as before. Old: the first open confirmed the latest epoch's list at open time, so stores added after the preview were read and spent on under the consent given for the previewed list. Why: the consent is "asked with the figure", the figure of what the user saw. Cost if wrong: a user who previewed confirms the rekey's store once more.
+**Source.** Controller, 2026-11-28 (auto-run to pre-freeze granted by the owner); Fable re-check `scratchpad/pqchat-chainstore-review-20261128-1331/fable-recheck.md`.

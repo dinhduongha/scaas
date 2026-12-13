@@ -1,4 +1,4 @@
-//! `scaas-relayfee` — CTR-MTX-27 on CosmWasm (spec §7.2): a token fee to the relayer for one fee-less call.
+//! `scaas-relayfee` — CTR-MTX-0027 on CosmWasm (spec §7.2): a token fee to the relayer for one fee-less call.
 //! `Relay { target, msg, token, payload, auth }`: the payer's signed `pay` op (`scaas_metaop`) must commit to the
 //! call (`pay_ref == ref`, `lane == payLane(ref)`, `nonce == 0`, `relayer == this router`), then three messages run
 //! depth-first, all or nothing: the executor's `Exec { target, msg }`, the token's `Relay { payload, auth }`, and in
@@ -122,7 +122,7 @@ pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> S
     if LOCK.exists(deps.storage) {
         return Err(err("relayfee: re-entry"));
     }
-    // CTR-MTX-13: an admin could migrate the router (the bound relayer of every payment signed to it) into code
+    // CTR-MTX-0013: an admin could migrate the router (the bound relayer of every payment signed to it) into code
     // that settles without the call. Deploy with `--no-admin`; a failed query fails closed.
     if deps
         .querier
@@ -147,7 +147,7 @@ pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> S
     {
         return Err(err("relayfee: the payment is not bound to this call"));
     }
-    // CTR-MTX-27: a call to an address with no contract would "succeed" and burn the payment.
+    // CTR-MTX-0027: a call to an address with no contract would "succeed" and burn the payment.
     if deps
         .querier
         .query_wasm_contract_info(target.as_str())

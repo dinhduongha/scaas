@@ -2,7 +2,7 @@
 set -eu
 X=$(cd "$(dirname "$0")" && pwd)
 F=$X/fork/pqz-core
-docker run --rm --network none --memory=4g -u "$(id -u):$(id -g)" -v "$X":/w -w /w p6d-lazer-build:ubuntu24.04 sh -euc '
+docker run --rm --network none --memory=4g -u "$(id -u):$(id -g)" -v "$X":/w -w /w p6d-lazer-build:ubuntu26.04 sh -euc '
   L=/w/lazer-up
   gcc -std=gnu11 -O3 -march=native -mtune=native -fno-strict-aliasing -DNDEBUG -DUPSTREAM -w -I$L -I$L/src -I/w/fork/pqz-core/pqzl/params -c /w/shim/micro.c -o /w/micro_up.o
   g++ -static -o /w/micro_up /w/micro_up.o $L/liblazer.a $L/third_party/hexl-development/build/hexl/lib/libhexl.a -lmpfr -lgmp -lstdc++ -lm -lpthread'

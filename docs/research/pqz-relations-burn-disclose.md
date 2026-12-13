@@ -5,7 +5,7 @@
 Written 2026-10-13 for the owner's request to measure the three PQ Zether relations that the E-S1 spike
 (`pqz-core-e-s1.md`) left out: `R_BURN` (`OP_BURN`, also `REFRESH`), `R_DS` (`OP_DISCLOSE_SENDER`) and `R_DR`
 (`OP_DISCLOSE_RECEIVER`, also the auditor). Question: what do they cost with the generic LaZer verifier, against
-CTR-PQZ-09 (proof ≤ 96 KB, p99 verify ≤ 50 ms, prove ≤ 6 s desktop) and the browser budgets of CTR-PQZ-18? Code on
+CTR-PQZ-0009 (proof ≤ 96 KB, p99 verify ≤ 50 ms, prove ≤ 6 s desktop) and the browser budgets of CTR-PQZ-0018? Code on
 branch `pqz-rel3` (merged, `3ad4069`): `pqz-core/pqzl/params/{burn,ds,dr}_params.sage` and the generated headers,
 `pqz-core/pqzl/src/pqz_rel.c`, `pqz-core/pqzl/test/pqz_bench.c`, runs `pqz-core/research/pqzl-measure/`. The owner's answers to the questions of
 §5 (2026-10-13) were built on branch `pqz-relfix` ("the fix-ups"); §1 and §4 give the numbers after them, with the
@@ -36,7 +36,7 @@ adversarial). Proof bytes: the last and the largest of the native seeds. "Arena 
 a process that runs only that relation (`v2full-alone.jsonl`), i.e. what a prover for that op carries: since the fix-ups a
 relation's keys are built at its first use (§4). Each relation's first prove includes building its keys.
 
-| Against CTR-PQZ-09 / CTR-PQZ-18 (after the fix-ups, v2) | `R_BURN` | `R_DS` | `R_DR` |
+| Against CTR-PQZ-0009 / CTR-PQZ-0018 (after the fix-ups, v2) | `R_BURN` | `R_DS` | `R_DR` |
 |---|---|---|---|
 | proof ≤ 96 KB (98,304 B) | 42.7 % of the limit | 29.5 % | 29.5 % |
 | prove ≤ 6 s desktop (native p99) | 1.20 s, inside | 0.34 s, inside | 0.40 s, inside |
@@ -44,7 +44,7 @@ relation's keys are built at its first use (§4). Each relation's first prove in
 | browser prove 5 s desktop / 15 s phone / 30 s hard (wasm, node, max of 5) | 1.10 s, inside | 0.65 s, inside | 0.65 s, inside |
 | browser memory 128 MiB budget / 256 MiB hard (wasm arena peak, one op) | 210 MiB: over the budget, inside the hard limit | 73 MiB, inside | 79 MiB, inside |
 
-**`R_TX0`, the transfer without the auditor (P6e Task 2, 2026-10-14; CTR-PQZ-24, plan D8 / R6).** `R_TX` without
+**`R_TX0`, the transfer without the auditor (P6e Task 2, 2026-10-14; CTR-PQZ-0024, plan D8 / R6).** `R_TX` without
 `pk_a`, `v_a`, `e2_a` (row 5 skipped), op 1 with a 66,560-byte statement; the `auditorOn` header word must say the same
 as the length; its own ABDLOP keys (tag byte 0x81). Run `tx0c` (`rel3/runs/tx0c-*`, `sv/runs/tx0c-*`; the earlier runs
 `tx0`, `tx0b` are kept; `pqz-core/STATUS.md` has the full record) [measured]:
@@ -119,7 +119,7 @@ prover derives M, the carries and e_T by decrypting T with s_f, as for `R_TX`; t
 same relation is `REFRESH` [inference]. `R_DR`'s prover derives e′_i = centre(v_i − (uᵀs)_i) − Δ·d_i and refuses if it
 is outside the range. Each relation has its own ABDLOP keys (`SCAAS-PQZ-ABDLOP-PP-V1 ‖ op`), built at the relation's
 first prove or verify since the fix-ups (§4, §5 point 5); `REFRESH` shares op 2's, `AUDITOR` op 5's. With the same
-`pqz_delta` (1.00366) and MLWE rank floor as `R_REG` / `R_TX`, all three reach the CTR-PQZ-03 target β ≥ 450 on the
+`pqz_delta` (1.00366) and MLWE rank floor as `R_REG` / `R_TX`, all three reach the CTR-PQZ-0003 target β ≥ 450 on the
 first try under lattice-estimator `53da598`, RC.ADPS16 (`params/estimator-e-s1-rel3.txt`) [measured]. The public
 matrix A is expanded once at `pqz_init` and shared by all relations.
 
@@ -156,7 +156,7 @@ sizes, arena and times stay the same within noise. The v2 values: `pqz-core/STAT
 mark and kept: base 54.5 MB native / 43.3 MB wasm, init 212 ms native / 292 ms wasm, and every op carried the keys of
 all five relations; the three new relations had added ≈ 27 MB native / ≈ 21 MB wasm to the base (`R_REG` peak
 112 → 139 MB native, 87 → 108 MB wasm; `R_TX` 316 → 344 MB native, 241 → 263 MB wasm), which put the wasm `R_TX` peak,
-251 MiB, 2 % under the 256 MiB hard limit of CTR-PQZ-18 [measured]. Since the fix-ups (§5 point 5) `pqz_init` expands
+251 MiB, 2 % under the 256 MiB hard limit of CTR-PQZ-0018 [measured]. Since the fix-ups (§5 point 5) `pqz_init` expands
 only A (base 3.1 MB native / 2.5 MB wasm, init 10 ms / 26 ms), and a relation's keys are built at its first prove or
 verify and then kept below the base mark [measured]. One relation per process (`f2-alone.jsonl`) [measured]:
 
@@ -182,7 +182,7 @@ bound, the arena base). The owner answered on 2026-10-13 (points A, B, 1–5, al
 - **A. Merge `pqz-rel3`** (`R_BURN` / `R_DS` / `R_DR` with the generic verifier and the first version of this note)
   into main and push: done, `3ad4069`.
 - **B. Burn / refresh randomness** is fresh CSPRNG output (hedging with the key seed allowed), never derived from the
-  counter: their salt is 0, so two burns at one `sendCounter` would otherwise reveal `Δ·(b′ − b″)` (CTR-PQZ-19, §7.5,
+  counter: their salt is 0, so two burns at one `sendCounter` would otherwise reveal `Δ·(b′ − b″)` (CTR-PQZ-0019, §7.5,
   T12, a prover test in §14). No code change in pqz-core (the bench uses its test RNG; `R_BURN` proofs unchanged).
 1. **`R_TX` on the §7.7 layout**: header (640 B) ‖ pk_f ‖ pk_t ‖ pk_a ‖ T ‖ out, fee as the be32 word at offset 256,
    83,072 B (was the E-S1 prefix ‖ … ‖ be8(fee)); the debit header is parsed by the code `R_BURN` uses. `R_TX` proofs

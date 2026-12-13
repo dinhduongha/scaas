@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqVault plan V1 (spec §6.5, CLI-PQV-10): `argon2` (the pin of feature `pqvault`) reproduces clientkeys' Argon2id rows of
+//! PqVault plan V1 (spec §6.5, CLI-PQV-0010): `argon2` (the pin of feature `pqvault`) reproduces clientkeys' Argon2id rows of
 //! smartcontracts/vectors/pqvault/pass.json: RFC 9106's test vector first (secret and associated data), then `P_k` of set 1
 //! (64 MiB, 3 passes, parallelism 4, 32 B, no secret, no associated data) for every row and the wrong-passphrase refusal row.
 use argon2::{Algorithm, Argon2, AssociatedData, ParamsBuilder, Version};
@@ -135,7 +135,7 @@ fn pk_rows_of_set_1() {
     assert!(d["sets"].get(u["passKdf"].to_string()).is_none());
 }
 
-/// Fable code review F4 (controller call 2026-11-21; spec §6.3, CLI-PQV-07): RFC 8265's OpaqueString before Argon2id: every
+/// Fable code review F4 (controller call 2026-11-21; spec §6.3, CLI-PQV-0007): RFC 8265's OpaqueString before Argon2id: every
 /// non-ASCII space (Unicode Zs) to U+0020, then NFC, then UTF-8. Each row's NFC and NFD inputs give the row's bytes and `P_k`;
 /// the raw NFD bytes give another Argon2id output.
 #[test]

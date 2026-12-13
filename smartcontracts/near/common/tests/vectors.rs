@@ -196,7 +196,7 @@ fn ua_of_matches_kinds_json_valid_rows() {
         }
     }
     assert!(n >= 10);
-    // every other kind of kinds.json is refused on NEAR: mldsa87 (0x0134, CTR-UA-39 Q5) and fndsa1024 (0x0135, CTR-UA-40) among
+    // every other kind of kinds.json is refused on NEAR: mldsa87 (0x0134, CTR-UA-0039 Q5) and fndsa1024 (0x0135, CTR-UA-0040) among
     // them, until their NEAR round
     let mut other = [0u32; 2];
     for r in k["valid"].as_array().unwrap() {
@@ -307,14 +307,14 @@ fn native_id_forms() {
     }
 }
 
-/// NET-ALL-04: UP and UV, the bounded clientDataJSON grammar, exact origin. Each case is validly signed, so only the
+/// NET-ALL-0004: UP and UV, the bounded clientDataJSON grammar, exact origin. Each case is validly signed, so only the
 /// rule under test can refuse it.
 #[test]
 fn webauthn_grammar_net_all_04() {
     use p256::ecdsa::signature::hazmat::PrehashSigner;
     use scaas_near_common::webauthn::{self, b64url, AuthError};
     let sk = p256::ecdsa::SigningKey::from_bytes(&[9u8; 32].into()).unwrap();
-    let key: [u8; 64] = sk.verifying_key().to_encoded_point(false).as_bytes()[1..]
+    let key: [u8; 64] = sk.verifying_key().to_sec1_point(false).as_bytes()[1..]
         .try_into()
         .unwrap();
     let rp = near_sdk::env::sha256_array(b"pay.scaas.test");
@@ -330,7 +330,7 @@ fn webauthn_grammar_net_all_04() {
             [&ad[..], &near_sdk::env::sha256_array(cd.as_bytes())].concat(),
         );
         let sig: p256::ecdsa::Signature = sk.sign_prehash(&h).unwrap();
-        let sig = sig.normalize_s().unwrap_or(sig).to_bytes().into();
+        let sig = sig.normalize_s().to_bytes().into();
         webauthn::verify(
             &key,
             &ch,

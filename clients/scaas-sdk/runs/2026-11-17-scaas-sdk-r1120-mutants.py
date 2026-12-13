@@ -78,8 +78,8 @@ MUTANTS = [
     ("T15: DER a high integer without its zero accepted",
      [(EXT, "[x, ..] if *x < 0x80 => v,", "[_, ..] => v,")], DER),
     ("T15: a PQZ token cloned for another chain read",
-     [(PQZ, "    if env.chain_uid != *chain_uid {\n        return Err(SdkError::ProfileMismatch);",
-       "    if false {\n        return Err(SdkError::ProfileMismatch);")],
+     [(PQZ, "    if env.chain_uid != *chain_uid {\n        return Err(SdkError::ChainProfileMismatch);",
+       "    if false {\n        return Err(SdkError::ChainProfileMismatch);")],
      f"{SDK} --test confidential_pqz pqz_token_checks"),
     # the generated file is restored byte for byte by the runner
     ("the raw marker as a callable item of the generated Dart",

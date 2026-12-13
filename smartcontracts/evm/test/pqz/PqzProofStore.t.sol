@@ -14,7 +14,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {ZetherFixture} from "../zether/helpers/ZetherFixture.sol";
 
-/// Group 3h, T60 (spec 2026-11-06-pqz-proof-path §4, §11.1; CTR-PQZ-35 draft): `proofStore` `NONE` (calldata only) or `LOG` (a
+/// Group 3h, T60 (spec 2026-11-06-pqz-proof-path §4, §11.1; CTR-PQZ-0035 draft): `proofStore` `NONE` (calldata only) or `LOG` (a
 /// `PqzDebitProof` event per debit: the verified header, the calldata proof), stored at slot 0 byte 23, recorded per debit in the
 /// record's `proofStore`; a non-PQZ kind refuses a set one. The PQZ precompile is mocked (`PqzFixture`). UNAUDITED.
 contract PqzProofStoreTest is PqzOffchainBase {

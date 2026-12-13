@@ -91,7 +91,7 @@ contract FeeLegsTest is RegFixture {
         }
     }
 
-    /// CTR-AS-08: `payWithFee` and `payWithFeeToUA` with a frozen fee recipient, refused before any move; the control pays.
+    /// CTR-AS-0008: `payWithFee` and `payWithFeeToUA` with a frozen fee recipient, refused before any move; the control pays.
     function test_payWithFeeFrozenFeeRecipient() public {
         for (uint256 i; i < 2; ++i) {
             address t = _ks()[i];
@@ -181,7 +181,7 @@ contract FeeLegsTest is RegFixture {
     }
 
     /// The DEX relayer share (decided, spec §3.2): a venue pays it from its own balance by an ordinary transfer, which a
-    /// freeze never refuses (credits are never refused, CTR-AS-05); the frozen relayer's own send stays refused.
+    /// freeze never refuses (credits are never refused, CTR-AS-0005); the frozen relayer's own send stays refused.
     function test_dexRelayerShareIsOrdinaryCredit() public {
         Venue venue = new Venue();
         for (uint256 i; i < 2; ++i) {

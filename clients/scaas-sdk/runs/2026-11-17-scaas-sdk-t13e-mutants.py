@@ -16,7 +16,7 @@ MUTANTS = [
     ("1: a past validUntil passes", [(f"{OP}/prepared.rs", WIN, "if expires_at > wall.saturating_add(sdk.window(&d.chain)) {")],
      L + "valid_until_is_held_to_the_sdk_clock"),
     ("1: no window on the SDK's clock", [(f"{OP}/prepared.rs", WIN, "if expires_at <= wall {")], L + "valid_until_is_held_to_the_sdk_clock"),
-    ("1: the window is the limits' only", [("clients/scaas-sdk/src/lib.rs", ".and_then(|c| c.profile.max_valid_secs)", ".and_then(|_| None)")],
+    ("1: the window is the limits' only", [("clients/scaas-sdk/src/lib.rs", ".and_then(|c| c.chain_profile.max_valid_secs)", ".and_then(|_| None)")],
      L + "valid_until_is_held_to_the_sdk_clock"),
     ("2: terminal rows never pruned", [(f"{OP}/state.rs", "!r.terminal() || r.ended_at.is_none_or(|e| e.saturating_add(keep) > now)", "true || keep > now")],
      L + "terminal_rows_pruned_after_retention"),

@@ -16,11 +16,11 @@ import {SigCheck} from "../common/SigCheck.sol";
 import {IUALedger} from "../metatx/IUALedger.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 
-/// @title SCaaSDexLiquidityModule: the DEX's liquidity module (group 11; CTR-DEX-30, -31; spec
+/// @title SCaaSDexLiquidityModule: the DEX's liquidity module (group 11; CTR-DEX-0030, -0031; spec
 ///        2026-11-10-dex-liquidity.md §6, §9): `mtxLiquidity` and `liquidityOrderDigest`, reached only by DELEGATECALL
 ///        from the DEX's stubs (M2), no guard of its own (the stub's `nonReentrant` holds the DEX's transient guard, M3),
 ///        no state of its own (M6), never another module (M7). One signed `LiquidityOrder`, atomic: (1) check, (2)
-///        snapshot, (3) pull, (4) the interactions (CTR-DEX-23, and no `approve` aimed at the position manager), (5) the
+///        snapshot, (3) pull, (4) the interactions (CTR-DEX-0023, and no `approve` aimed at the position manager), (5) the
 ///        received position against its signed, listed reader, a given one not received back spent whole, (6) every output
 ///        at its minimum at the DEX after the fee and again at the recipient, (7) every leftover to the signer (a refund may
 ///        exceed its pull), (8) conservation, (9) the event. Outcomes only: no AMM-specific execution code. Since the owner's
@@ -78,7 +78,7 @@ contract SCaaSDexLiquidityModule is SCaaSDexCore {
         return LiquidityLib.digest(o, address(this), ChainEnvCode.chainUid());
     }
 
-    // ------------------------------------------------------------------ the DEX-domain cancels (CTR-DEX-18, -02; lever (b))
+    // ------------------------------------------------------------------ the DEX-domain cancels (CTR-DEX-0018, -0002; lever (b))
 
     /// @notice `CancelDexOrder(DexOrder order)` in the DEX's domain (the clone, its `chain_uid`).
     function cancelDexOrderDigest(address sellToken, ITradeToken.TradeOrder calldata o)
@@ -136,7 +136,7 @@ contract SCaaSDexLiquidityModule is SCaaSDexCore {
         );
     }
 
-    /// @notice CTR-DEX-30: `msg.sender` is the DEX's caller, the submitter.
+    /// @notice CTR-DEX-0030: `msg.sender` is the DEX's caller, the submitter.
     function mtxLiquidity(ISCaaSDex.LiquidityPlan calldata p, ISCaaSDex.Interaction[] calldata xs)
         external
         onlyDelegated
@@ -172,7 +172,7 @@ contract SCaaSDexLiquidityModule is SCaaSDexCore {
         if (o.fee > TradeLib.MAX_FEE_PPM) revert ISCaaSDex.FeeAboveCap(h);
         if (t.pulled[h] != 0) revert ISCaaSDex.OrderClosed(h);
         if (p.pull.length != o.inputs.length) revert ISCaaSDex.LengthMismatch();
-        // kinds from the factory at use (CTR-DEX-32); the UA rules (CTR-UA-27): a derived signer gives SCaaS inputs with the
+        // kinds from the factory at use (CTR-DEX-0032); the UA rules (CTR-UA-0027): a derived signer gives SCaaS inputs with the
         // ledger on and no position; a derived recipient receives SCaaS outputs with the ledger on and no position
         bool derived = !UAKinds.inNativeSpace(o.from);
         bool verify = o.positionIn != 0;
@@ -279,7 +279,7 @@ contract SCaaSDexLiquidityModule is SCaaSDexCore {
     }
 
     /// @dev Step 4: an `approve` aimed at the manager is refused here (ERC-721 `approve` shares ERC-20's selector, and the
-    ///      reset `approve(spender, 0)` would name token id 0); then CTR-DEX-23's shared loop and the allowance reset.
+    ///      reset `approve(spender, 0)` would name token id 0); then CTR-DEX-0023's shared loop and the allowance reset.
     function _routeLiquidity(ITradeToken.LiquidityOrder calldata o, ISCaaSDex.Interaction[] calldata xs) private {
         address pm = o.positionManager;
         if (pm != address(0)) {

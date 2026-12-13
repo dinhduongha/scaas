@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 /// @title The confidential-token interface both layers implement: the classical Zether (`NORMAL_ZETHER`,
-///        `WRAPPED_ZETHER`) and the post-quantum PQZ (`NORMAL_PQZ`, `WRAPPED_PQZ`) (plan 5h D20, CTR-ZTH-45).
+///        `WRAPPED_ZETHER`) and the post-quantum PQZ (`NORMAL_PQZ`, `WRAPPED_PQZ`) (plan 5h D20, CTR-ZTH-0045).
 /// @notice **UNAUDITED.** One selector per function across both layers, no layer argument; ids are `bytes32` UAs. The
 ///         proof-taking entry points take kind-specific explicit parameters (typed-signing Appendix X.3), so they are in
 ///         `IZetherToken` / `IPqzToken`, with every other layer-only function. Events carry the fields of both layers; a
@@ -40,7 +40,7 @@ interface IConfidentialToken {
     /// @notice A rollover; Zether: `rolled` = `accSeq`, `accUnits` and `accHash` 0.
     event RolledOver(bytes32 indexed ua, uint64 rolled, uint32 accUnits, bytes32 accHash);
 
-    // ------------------------------------------------------------------ the auditor's replacement (bit 32, CTR-GOV-31)
+    // ------------------------------------------------------------------ the auditor's replacement (bit 32, CTR-GOV-0031)
 
     /// @notice The holder of bit 32 withdrew its own proposal by proposing the current auditor (set-auditor spec §5.1);
     ///         `epoch` the one the proposal would have given.

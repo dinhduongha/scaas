@@ -33,7 +33,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 contract PqzVerifierFeeVectorsTest is PqzOffchainBase {
     using stdJson for string;
 
-    /// T-05 (owner 2026-11-13, CTR-PQZ-37's Change): the build's set's own directory, `pqz/verifier_fee.json` at
+    /// T-05 (owner 2026-11-13, CTR-PQZ-0037's Change): the build's set's own directory, `pqz/verifier_fee.json` at
     /// `n2048-kmax1024`, `pqz/<set>/verifier_fee.json` at every other set.
     function _rel() internal pure returns (string memory) {
         return keccak256(bytes(PqzSet.NAME)) == keccak256("n2048-kmax1024")
@@ -75,7 +75,7 @@ contract PqzVerifierFeeVectorsTest is PqzOffchainBase {
         n = _newToken(keccak256(abi.encode("vf-n", scale, vf)));
         w = NormalPqzToken(address(_newWrapped(keccak256(abi.encode("vf-w", scale, vf)))));
         (vMode, vUA, vFee, vFeeMax) = (0, bytes32(0), 0, 0);
-        // the other legs' `offchain-token` records of both tokens (CTR-UA-43): scaffolding, unmetered (twelve 18 KB records
+        // the other legs' `offchain-token` records of both tokens (CTR-UA-0043): scaffolding, unmetered (twelve 18 KB records
         // per block would exhaust the test's gas; the rows record payouts, not gas)
         vm.pauseGasMetering();
         for (uint256 j = 2; j < 8; ++j) {

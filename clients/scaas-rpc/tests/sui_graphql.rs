@@ -262,7 +262,7 @@ async fn the_failover_drops_another_network_and_skips_an_endpoint_behind() {
     assert!(read(&n, 0, &asked).await.is_err());
 }
 
-/// A pinned identity (the profile's `chain_uid` in base58): endpoint 0 of another network is refused before its first
+/// A pinned identity (the chain profile's `chain_uid` in base58): endpoint 0 of another network is refused before its first
 /// query. Control: endpoint 0 of the pinned network is read.
 #[tokio::test]
 async fn a_pinned_identity_refuses_endpoint_0_of_another_network() {

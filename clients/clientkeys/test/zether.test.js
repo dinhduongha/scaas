@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { schnorrSignVectorNonce } from "../scripts/zether-vector-nonce.mjs";
 import {
   deriveMasterSk,
   deriveChildSk,
@@ -86,6 +87,10 @@ test("EIP-2333 published test cases (BLS12-381)", () => {
     assert.equal(deriveChildSk("bls12381", m, idx), child);
   }
   assert.throws(() => deriveMasterSk("bls12381", new Uint8Array(31)), /32 bytes/);
+  // core-l0 CZT-10: a child index past 2^32 - 1 throws (it wrapped to another key before)
+  const m = deriveMasterSk("bls12381", fromHex(cases[0][0]));
+  assert.throws(() => deriveChildSk("bls12381", m, 2 ** 32), /bad path index/);
+  assert.throws(() => deriveChildSk("bls12381", m, -1), /bad path index/);
 });
 
 test("bn254 is gone since UA-6 (kept in legacy/ua6/zether.js)", () => {
@@ -130,7 +135,7 @@ test("the Zether PoP is portable (UA-8 P1): no chain field, over the typed UAReg
         `${curve} ${k.path}: the prover's digests are the typed ones`,
       );
       // chain fields are not inputs any more: a caller still passing the old context gets an error, not a silent drop
-      const ctx = { chainId: 7622, chainUid: "0x" + "25".repeat(32), registry: "0x" + "ab".repeat(20) };
+      const ctx = { chainId: 22779, chainUid: "0x" + "25".repeat(32), registry: "0x" + "ab".repeat(20) };
       assert.throws(() => zetherPop(curve, fromHex(k.x), ctx), /no chain context/);
       assert.notEqual(zetherPop(curve, fromHex(k.x)).pop, mine.pop, "hedged nonce");
       // the v1 purpose does not verify the portable PoP
@@ -192,10 +197,44 @@ test("every UA-ledger write: Schnorr by x over uaMessage(0x0141, purpose, digest
     assert.throws(() => zetherSign("bls12381", fromHex(k.x), p, digest), /does not sign/, p);
 });
 
+// review S-7: the pool purpose a hidden depositor or an `aspUA` signs (ZAP-0015, ZAP-0026), against kinds.json's `0x0141`
+// `zether-pool` row (the registry's `uaMessage`: UAKinds.t.sol and the prover read the same row)
+test("zether-pool: zetherSign signs the pool purpose over the registry's uaMessage(0x0141, zether-pool, digest)", () => {
+  const K = JSON.parse(readFileSync(new URL("kinds.json", dir)));
+  const row = K.messages.find((r) => r.kind === 0x0141 && r.purpose === "zether-pool");
+  assert.ok(row, "kinds.json: the 0x0141 zether-pool row");
+  const k = R33.bls12381.keys[0];
+  const sig = zetherSign("bls12381", fromHex(k.x), "zether-pool", row.digest);
+  assert.equal(sig.length, 160);
+  assert.equal(hex(uaMessage(0x0141, purposeTag("zether-pool"), fromHex(row.digest))), row.uaMsg);
+  assert.ok(schnorrVerify("bls12381", fromHex(k.Y), fromHex(row.uaMsg), sig));
+  assert.equal(
+    schnorrVerify("bls12381", fromHex(k.Y), uaMessage(0x0141, purposeTag("metatx"), fromHex(row.digest)), sig),
+    false,
+  );
+});
+
+// CTR-ZTH-0025 (core-l0 ZP-CZT-5): the public export takes no caller nonce; its nonce is hedged inside (two signatures of one
+// message by one key never share `R`), and the vector tests' fixed nonce is `schnorrSignVectorNonce` only.
+test("schnorrSign takes no nonce; two signatures never share R", async () => {
+  // Fable F-6: the fixed-nonce form is no export of the shipped module (scripts/zether-vector-nonce.mjs only)
+  const shipped = await import("../src/zether.js");
+  assert.deepEqual(
+    Object.keys(shipped).filter((n) => /nonce/i.test(n)),
+    [],
+  );
+  const v = vec("schnorr_bls12381.json");
+  const [x, msg] = [fromHex(v.x), fromHex(v.msg)];
+  assert.throws(() => schnorrSign("bls12381", x, msg, BigInt(v.k)), /takes no nonce/);
+  const [a, b] = [schnorrSign("bls12381", x, msg), schnorrSign("bls12381", x, msg)];
+  assert.notEqual(hex(a.subarray(0, 128)), hex(b.subarray(0, 128)));
+  for (const s of [a, b]) assert.ok(schnorrVerify("bls12381", fromHex(v.Y), msg, s));
+});
+
 test("Schnorr with S3 fixed nonce is byte-identical; tampering fails", () => {
   for (const curve of ["bls12381"]) {
     const v = vec(`schnorr_${curve}.json`);
-    const sig = schnorrSign(curve, fromHex(v.x), fromHex(v.msg), BigInt(v.k));
+    const sig = schnorrSignVectorNonce(curve, fromHex(v.x), fromHex(v.msg), BigInt(v.k));
     assert.equal(hex(sig), v.sig);
     assert.equal(confPublic(curve, fromHex(v.x)).Y, v.Y);
     assert.ok(schnorrVerify(curve, fromHex(v.Y), fromHex(v.msg), sig));
@@ -293,7 +332,7 @@ for (const curve of ["bls12381"]) {
   });
 
   test(`${curve}: cache box opens only with x, BigInt survives`, async () => {
-    const entries = { k: { ua, token, accSeq: 3, balance: (1n << 54n) - 1n } };
+    const entries = { k: { ua, token, accSeq: 3n, balance: (1n << 54n) - 1n } };
     const box = await sealBalanceCache(curve, x, entries);
     assert.deepEqual(await openBalanceCache(curve, x, box), entries);
     assert.deepEqual(await openBalanceCache(curve, x + 1n, box), {});
@@ -385,10 +424,51 @@ for (const curve of ["bls12381"]) {
     assert.equal(setCachedBalance(curve, x, entries, forged, b + 10n), false);
     await assert.rejects(readBalance(curve, x, entries, forged, device), /accSeq/);
     assert.equal(Object.values(entries)[0].balance, b);
-    assert.equal(Object.values(entries)[0].accSeq, 5);
+    assert.equal(Object.values(entries)[0].accSeq, 5n);
     // Same or higher seq is fine (debits do not bump accSeq; rollOvers do).
     const later = { ua, token, acc: hexCt(curve, enc(curve, Y, b + 10n, 8n)), accSeq: 6 };
     assert.deepEqual(await readBalance(curve, x, entries, later, device), { balance: b + 10n, source: "delta" });
+  });
+
+  // core-l0 CZT-11: `accSeq` compared as an integer past 2^53 (as a Number, 2^53 + 1 equals 2^53 and the older acc passes)
+  test(`${curve}: accSeq past 2^53 — an older acc is still refused`, () => {
+    const b = 7n;
+    const entries = {};
+    const seq = (1n << 53n) + 1n;
+    assert.equal(
+      setCachedBalance(curve, x, entries, { ua, token, acc: hexCt(curve, enc(curve, Y, b, 4n)), accSeq: seq }, b),
+      true,
+    );
+    const older = { ua, token, acc: hexCt(curve, enc(curve, Y, b + 1n, 8n)), accSeq: (1n << 53n).toString() };
+    assert.equal(setCachedBalance(curve, x, entries, older, b + 1n), false);
+    assert.equal(Object.values(entries)[0].balance, b);
+  });
+
+  // cx F-7 / D-11: a Number past 2^53 is already rounded (JSON.parse gives 2^53 for 2^53 + 1): refused, never stored as the
+  // anchor nor compared; an exact decimal string or bigint is taken over the whole uint64 range, and nothing above it
+  test(`${curve}: accSeq a rounded Number is refused; uint64 strings and bigints exact`, async () => {
+    const b = 7n;
+    const at = (accSeq) => ({ ua, token, acc: hexCt(curve, enc(curve, Y, b, 4n)), accSeq });
+    const rounded = JSON.parse('{"accSeq":9007199254740993}').accSeq;
+    for (const bad of [rounded, -1, 1.5, "0x10", "1e3", " 5", (1n << 64n).toString(), 1n << 64n, -1n]) {
+      const entries = {};
+      assert.equal(setCachedBalance(curve, x, entries, at(bad), b), false, String(bad));
+      assert.deepEqual(entries, {}, String(bad));
+    }
+    const entries = {};
+    assert.equal(setCachedBalance(curve, x, entries, at(Number.MAX_SAFE_INTEGER), b), true);
+    assert.equal(setCachedBalance(curve, x, entries, at(((1n << 64n) - 1n).toString()), b), true);
+    assert.equal(Object.values(entries)[0].accSeq, (1n << 64n) - 1n);
+    await assert.rejects(readBalance(curve, x, entries, at(rounded), device), /accSeq/);
+  });
+
+  // cx D-11: the exact-integer marker of `sealBalanceCache` rewrites `accSeq` only; a `ua` or `token` string shaped like it
+  // round-trips as the same string
+  test(`${curve}: the cache's accSeq marker touches accSeq only`, async () => {
+    const marker = "\u0000u64:42";
+    const entries = { k: { ua: marker, token: marker, accSeq: (1n << 53n) + 1n, balance: 7n } };
+    const back = await openBalanceCache(curve, x, await sealBalanceCache(curve, x, entries));
+    assert.deepEqual(back, entries);
   });
 
   // review N1 (not applied): the last try, BSGS on acc itself, still hits when a big anchor was spent down
@@ -432,7 +512,7 @@ test("typed owner ops: ZetherRollOver / ZetherSetRollOverMode digests, ownerSig 
   const curve = "bls12381";
   const k = R33[curve].keys[0];
   const x = fromHex(k.x);
-  const at = { contract: "0x" + "a2".repeat(20), chainId: 7622, chainUid: "0x" + "c1".repeat(32) };
+  const at = { contract: "0x" + "a2".repeat(20), chainId: 22779, chainUid: "0x" + "c1".repeat(32) };
   const roll = { ...at, message: { ua: k.UA, accSeq: 4, expectedPendingSeq: 9, validUntilBlock: 1000 } };
   const td = zetherRollOverTypedData(roll);
   assert.equal(td.domain.name, "SCaaS ZetherToken");
@@ -490,7 +570,12 @@ test("zether.json: cache boxes open under the conf key, refusals do not", async 
     assert.equal(k.Y, r.Y, r.id);
     const entries = await openBalanceCache(Z.curve, k.x, r.box);
     assert.equal(
-      hex(utf8ToBytes(JSON.stringify(entries, (_, v) => (typeof v === "bigint" ? v.toString() : v)))),
+      // `accSeq` back to the plaintext's JSON integer (an `accSeq` opens as a BigInt since core-l0 CZT-11)
+      hex(
+        utf8ToBytes(
+          JSON.stringify(entries, (k, v) => (typeof v === "bigint" ? (k === "accSeq" ? Number(v) : v.toString()) : v)),
+        ),
+      ),
       r.plaintext,
       r.id,
     );

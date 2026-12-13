@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Nested `msig` (spec 2026-11-02-msig-nested, CTR-UA-09): every row of smartcontracts/vectors/ua/nested.json through the verifier of
+// Nested `msig` (spec 2026-11-02-msig-nested, CTR-UA-0009): every row of smartcontracts/vectors/ua/nested.json through the verifier of
 // src/ua-verify.js, the same rows forge runs on the registry (test/ua/UARegistryNestedVectors.t.sol). UNAUDITED.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -36,7 +36,7 @@ const flip = (h, at = 40) => {
 };
 const msigs = N.registrations.filter((r) => r.kind === 0x0120);
 const nested = msigs.filter((r) => r.innerDigests?.length);
-// the accepted bits (CTR-UA-37): what each msig row's pop accepted as it registered, then also what the memberships rows accept
+// the accepted bits (CTR-UA-0037): what each msig row's pop accepted as it registered, then also what the memberships rows accept
 const popBits = N.registrations.flatMap((r) => (r.popSigners ?? []).map((index) => `${r.ua}/${index}`));
 const atRegistration = (id, index) => popBits.includes(`${id}/${index}`);
 const afterMemberships = (id, index) =>
@@ -57,7 +57,7 @@ test("eligibility: an msig member by its own rule, read from its record", () => 
     assert.throws(() => ua.msigPqzEligible(r.keyData), code("UAMemberUnknown"), "the key data alone does not show it");
   }
   const third = row("msig-nested-pq");
-  // CTR-UA-44 MM-14: a member's own msig slot is classical weight, never followed; registration still refuses a third level (structures)
+  // CTR-UA-0044 MM-14: a member's own msig slot is classical weight, never followed; registration still refuses a third level (structures)
   assert.equal(
     ua.msigPqzEligible(ua.encodeMsig(1, [{ kind: 0x0120, id: third.ua, weight: 1 }]), () => third.keyData),
     true,
@@ -181,7 +181,7 @@ test("the minimal rule at both levels", () => {
 });
 
 test("records and acceptances: every row verifies, a flipped leaf byte is refused", () => {
-  // CTR-UA-32 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused before its signature
+  // CTR-UA-0032 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused before its signature
   assert.equal(N.kemRecords.length, 0);
   const pq = N.registrations.find((x) => x.name === "msig-nested-pq");
   assert.throws(
@@ -275,7 +275,7 @@ test("CTR-UA-37: the stored acceptance replays with no new signature, an msig sl
   const { keyData } = records(m.ua);
   assert.equal(hex(encodeInnerSigs(m.members.map((x) => ({ index: x.index, sig: B(x.sig) })))), m.stored);
   assert.throws(() => replayedMemberSig(keyData, m.index, `${m.stored}00`), code("UAUnauthorized"), "not canonical");
-  // CTR-UA-74: the list followed by the member's version tag (8 bytes, >= 1) gives the tag back as `sig`; 8 zero bytes or 9 bytes refused
+  // CTR-UA-0074: the list followed by the member's version tag (8 bytes, >= 1) gives the tag back as `sig`; 8 zero bytes or 9 bytes refused
   const tagged = replayedMemberSig(keyData, m.index, `${m.stored}0000000000000002`);
   assert.equal(hex(tagged.sig), "0x0000000000000002");
   assert.deepEqual(
@@ -309,7 +309,7 @@ test("inner acceptance: accepted(id, index) read at the inner level always, unch
   assert.throws(() => verifyRegistration(after, records, atRegistration), code("UAPoP"), "before the memberships rows");
   assert.throws(() => verifyRegistration(after, records), code("UANotVerifiable"));
   verifyRegistration(after, records, afterMemberships);
-  // a record's own bits, outside its pop, when they are given (setPqzKey; CTR-UA-32: an msig has no KEM record)
+  // a record's own bits, outside its pop, when they are given (setPqzKey; CTR-UA-0032: an msig has no KEM record)
   const p = N.pqzKeyRecords[0];
   assert.throws(
     () => verifyPqzKeyRecord(p, records, (id, i) => id !== p.ua && atRegistration(id, i)),

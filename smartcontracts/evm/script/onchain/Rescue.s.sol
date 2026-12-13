@@ -10,12 +10,12 @@ import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {ISCaaSDex} from "../../src/dex/ISCaaSDex.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 
-/// @notice Group `rescue` (CTR-GOV-25, spec 2026-11-12-rescue-vault.md), after `rescue.sh`: the vault at
+/// @notice Group `rescue` (CTR-GOV-0025, spec 2026-11-12-rescue-vault.md), after `rescue.sh`: the vault at
 ///         `RescueLib.SCAAS_DEV_RESCUE` with admin key 1's native id and rescuer key 2: locally deployed from the committed
 ///         `rescue-vault-init.hex` by `DeployRescueVault.s.sol` and set by `anvil_setStorageAt`; on the SCaaS testnet the
-///         genesis alloc (NET-EVM-14). Test keys only; never the real admin's. `withdraw` of an ERC-20 and of the native coin on both branches (the rescuer with `to` != 0 pays
+///         genesis alloc (NET-EVM-0014). Test keys only; never the real admin's. `withdraw` of an ERC-20 and of the native coin on both branches (the rescuer with `to` != 0 pays
 ///         `to`; anyone else, the admin, or `to` == 0 pays the rescuer); `setRescuer` and `rotateAdmin` by the admin's
-///         EIP-712 signature, each submitted by another key; the refusals listed for `coverage.py neg`. CTR-GOV-26: a stray
+///         EIP-712 signature, each submitted by another key; the refusals listed for `coverage.py neg`. CTR-GOV-0026: a stray
 ///         balance on the chain singletons (the Step 5 factory, GovernanceRouter, UARegistry, RelayFeeRouter) and on a DEX made here with `rescueTo`
 ///         0, swept by anyone's `rescue(asset)` into this vault. UNAUDITED.
 contract Rescue is OnchainBase {
@@ -56,7 +56,7 @@ contract Rescue is OnchainBase {
         _book(t, "MockERC20");
     }
 
-    /// CTR-GOV-26: 1000 of the token sent to the factory, the governance router, the registry, the relay fee router and a
+    /// CTR-GOV-0026: 1000 of the token sent to the factory, the governance router, the registry, the relay fee router and a
     /// new DEX (its puller's `rescueTo` 0: the vault); key 3 (anyone) sweeps each by `rescue(t)`; the vault gains 5000.
     function _singletons() internal {
         OpenFactory f = OpenFactory(_dep("token_factory"));

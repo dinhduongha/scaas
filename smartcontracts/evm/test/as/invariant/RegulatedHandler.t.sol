@@ -78,7 +78,7 @@ abstract contract RegCore is Test {
     address internal cT;
     ComplianceRegistry internal cReg;
     address internal cAttester;
-    address internal cAdmin; // the registry admin: `ELIGIBLE_CONTRACT` is its (CTR-AS-16)
+    address internal cAdmin; // the registry admin: `ELIGIBLE_CONTRACT` is its (CTR-AS-0016)
     bytes32[] internal cIds; // every id whose public balance moves (natives and derived), pools aside
     /// @dev [0] owner A, [1] owner B, [2] issuer, [3] compliance, [4] operator (bit 22), [5] a stranger.
     address[6] internal cGov;
@@ -724,7 +724,7 @@ abstract contract RegCore is Test {
         uint64[] memory v_ = new uint64[](1);
         (as_[0], f_[0], v_[0]) = (a, fl, vu);
         _pre();
-        vm.prank(how == 3 ? cAdmin : cAttester); // ELIGIBLE_CONTRACT: the admin's, a contract's only (CTR-AS-16)
+        vm.prank(how == 3 ? cAdmin : cAttester); // ELIGIBLE_CONTRACT: the admin's, a contract's only (CTR-AS-0016)
         (bool ok, bytes memory ret) = address(cReg)
             .call(abi.encodeCall(ComplianceRegistry.setCompliance, (as_, f_, v_, EnvKit.regUidOf(address(cReg)))));
         _post(K_REG, ok, ret, 0);
@@ -911,7 +911,7 @@ contract RegPublicHandler is RegFixture, RegCore {
 }
 
 /// Kinds 12 and 13 (`PqzRegFixture`, the precompile mocked: a proof passes): one token with every control, `DENYLIST`
-/// (`SANCTIONED`; `ALLOWLIST` is not a confidential bit, CTR-GOV-17) and bit 22 to an operator. Ids: `alice` (the PQZ
+/// (`SANCTIONED`; `ALLOWLIST` is not a confidential bit, CTR-GOV-0017) and bit 22 to an operator. Ids: `alice` (the PQZ
 /// sender), `bob`, `carol` (PQZ UAs), two decoy legs, this handler (the shield payer, the `shieldIn` payer, the minter or the
 /// wrapper) and an EOA payee. The ledger paths: shield, wrap-shield (13), the four transfer entries with `shieldIn`, a
 /// beneficiary and decoy legs, unshield, refresh, unshield-unwrap (13), prepare and roll-over; public `transfer` and

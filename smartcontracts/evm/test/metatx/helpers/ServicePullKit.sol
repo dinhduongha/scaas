@@ -75,7 +75,7 @@ function spPull(
     );
 }
 
-/// The digest of a `UARelayFee` the payer signs for `router` in `feeToken`'s domain (CTR-MTX-27, §2.4 (b)).
+/// The digest of a `UARelayFee` the payer signs for `router` in `feeToken`'s domain (CTR-MTX-0027, §2.4 (b)).
 function spRelayFeeDigest(
     address feeToken,
     bytes32 from,

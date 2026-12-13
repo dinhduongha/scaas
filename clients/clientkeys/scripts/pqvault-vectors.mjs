@@ -14,10 +14,11 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { entropyToMnemonic, mnemonicToSeedSync } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
 import * as pv from "../src/pqvault.js";
+import { openFile, sealFile } from "../src/arweave.js";
 import * as ua from "../src/ua.js";
 import { kemKey } from "../src/pqchat.js";
 import { pqKeygen, pqSeed, signUA, verifyUA } from "../src/pq.js";
-import { hex, keccak_256, utf8ToBytes, concatBytes, fromHex } from "../src/bytes.js";
+import { b64url, hex, keccak_256, utf8ToBytes, concatBytes, fromHex } from "../src/bytes.js";
 
 const OUT = process.argv[2] ?? fileURLToPath(new URL("../../../smartcontracts/vectors/pqvault/", import.meta.url));
 mkdirSync(OUT, { recursive: true });
@@ -192,7 +193,10 @@ function epochKeys(name, { vid, eid, epoch, passKdf, passphrase, passSalt, info,
 function itemCt(name, x, content, { epochName, record, batchIndex, creator, mode }) {
   const Kv = Kvs[epochName];
   if (content.type === "file") {
-    const fk = pv.handle(pv.USAGE.Data, rnd(`file/${name}/key`));
+    // C14 (owner 2026-11-28): an Arweave file (`ar://`) carries the generic file seal's `File` key; the earlier rows'
+    // `Data` key is the form before it, which no client writes
+    const arweave = content.url.startsWith("ar://");
+    const fk = pv.handle(arweave ? pv.USAGE.File : pv.USAGE.Data, rnd(`file/${name}/key`));
     const kFile = pv.fileKey(Kv, x.vaultId, x.epochId, x.itemId, x.version);
     const kw = pv.sealKey(
       kFile,
@@ -200,8 +204,32 @@ function itemCt(name, x, content, { epochName, record, batchIndex, creator, mode
       fk,
       pv.fileCtx(x.vaultId, x.epochId, x.itemId, x.version),
     );
+    // an Arweave row names its file by `url: "ar://"`: the file, the object, its hashes and its id all from the row's name, the
+    // file kept in the row so each reader seals it under `file.key` and finds `ctSha256` (review F-7)
+    let file;
+    if (content.url === "ar://") {
+      file = rnd(`${name}/file`, content.size);
+      const s = sealFile(fk.key, file);
+      const back = openFile(fk.key, s.object, s.size, s.sha256, s.ctSha256);
+      if (hex(back) !== hex(file)) throw new Error(`${name}: the wrapped key does not open its object`);
+      content = {
+        ...content,
+        size: s.size,
+        sha256: hex(s.sha256),
+        ctSha256: hex(s.ctSha256),
+        url: `ar://${b64url(rnd(`${name}/id`))}`,
+      };
+    }
     content = { ...content, keyWrap: hex(kw) };
-    x = { ...x, file: { kFile: hex(kFile.key), key: hex(fk.key) } };
+    x = {
+      ...x,
+      file: {
+        kFile: hex(kFile.key),
+        key: hex(fk.key),
+        ...(arweave ? { usage: pv.USAGE.File } : {}),
+        ...(file ? { file: hex(file) } : {}),
+      },
+    };
   }
   const json = pv.canonicalJson(content);
   const pt = pv.padItem(utf8ToBytes(json));
@@ -501,6 +529,94 @@ shared(1);
 const p1 = personalVault("personal1", personal, 1, { passKdf: 0, passphrase: "", passSalt: Z32 }, () => [
   [1, { type: "note", title: "Recovery codes", mediaType: "text/plain", body: "1111-2222\n3333-4444" }],
 ]);
+// CLI-PQV-0016 H1-H3 (2026-11-27), item rows only (no record: the records above stay as they are): the card and identity
+// fields of the secret table, a hidden note, custom fields and a typed history; every escape the canonical writer makes in a
+// secret, a key in UTF-16 order (review C-8). Each a version 1 of the personal vault's epoch 0, by its per-vault UA.
+[
+  [
+    2,
+    {
+      type: "card",
+      title: "Visa",
+      cardholderName: "A. Bé",
+      brand: "visa",
+      number: "4111 1111 1111 1111",
+      code: '12"3',
+      pin: "98\\76",
+      expMonth: "04",
+      expYear: "2031",
+    },
+  ],
+  [
+    3,
+    {
+      type: "identity",
+      title: "Me",
+      honorific: "Dr",
+      firstName: "Ana",
+      lastName: "Bé",
+      address1: "1 Main St\nFlat 2",
+      city: "Hà Nội",
+      country: "VN",
+      nationalId: "123-45-6789",
+      passportNumber: "P\t123",
+      licenseNumber: "L\u00019\u001f",
+    },
+  ],
+  [
+    4,
+    {
+      type: "note",
+      title: "Hidden",
+      mediaType: "text/plain",
+      hideBody: true,
+      body: "line\r\nsecret \f \b \u{1F600} \u{FF5E}",
+    },
+  ],
+  [
+    5,
+    {
+      type: "login",
+      title: "Bank",
+      username: "u",
+      password: "p2",
+      fields: [
+        { name: "pin2", secret: true, value: "43\u{2028}21" },
+        { name: "branch", secret: false, value: "Main" },
+      ],
+      history: [{ field: "password", value: "p1" }],
+    },
+  ],
+
+  // C14 (owner 2026-11-28): a file on Arweave: the object sealed under a `File` key (clientkeys' arweave.js, as the SDK's
+  // `seal_for_arweave`), the item naming it by `ar://<id>`, its key sealed under `kFile` with usage `File`
+  [
+    6,
+    {
+      type: "file",
+      title: "Passport scan",
+      mediaType: "application/pdf",
+      name: "passport.pdf",
+      size: 1000,
+      url: "ar://",
+    },
+  ],
+].forEach(([n, content], i) => {
+  const x = {
+    vaultId: p1.vid,
+    epochId: p1.vid,
+    itemId: hex(pv.itemId(p1.vid, personal.ua, n)),
+    version: 1,
+    author: personal.ua,
+    ...p1.home,
+  };
+  itemCt(`personal1/ui-${i}`, x, content, {
+    epochName: "personal1/epoch-0",
+    record: null,
+    creator: personal.ua,
+    mode: 1,
+  });
+});
 // the index vault (per-vault UA 0, mode 0, passphrase on): vaultRef items naming the personal vault and the shared vault
 personalVault(
   "index0",
@@ -586,7 +702,7 @@ const modes = {
   ],
 };
 must(modes.sameCreatorNonce[0].vaultId !== modes.sameCreatorNonce[1].vaultId, "the mode is in vaultId");
-// CTR-PQV-18 (as PqChat's CTR-CHAT-25): shared0's create record with groupMode 1 (TreeKEM) under a nonce of its own, signed by
+// CTR-PQV-0018 (as PqChat's CTR-CHAT-0025): shared0's create record with groupMode 1 (TreeKEM) under a nonce of its own, signed by
 // its creator, refused by this release (PqVaultModeUnsupported(1)) before anything else; the struct and typehash stay
 const treeKem = (() => {
   const r = rec("shared0.create");

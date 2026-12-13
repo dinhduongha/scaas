@@ -1,6 +1,6 @@
 // Generates smartcontracts/soroban/vectors/ua-ops.json (UA-Soroban spec §10; plan SOR-D12): per UA entry of the token,
 // the DEX, the router and the mandate, and per signing kind, the typed arguments (hex ScVal XDR, `auth` excluded), the
-// NET-SOR-16 op digest, the registry's ua_msg and the signer's `auth`, plus the portable registrations of the signers.
+// NET-SOR-0016 op digest, the registry's ua_msg and the signer's `auth`, plus the portable registrations of the signers.
 // The contract tests (registered at `contracts` under `network`), the node adapter and test/soroban.test.js reproduce it.
 // Keys: the S3 rows of portable.json (signatures.json's fixed secrets; pq_kat.json's seed, account 0, mldsa65 indexes 1
 // and 2) and a 2-of-3 msig of ed25519, p256 and mldsa65#1. ML-DSA signs with extraEntropy: false. Test vectors only.
@@ -41,7 +41,7 @@ function single(name, index) {
   return make(label, sc.kind, sc.keyData(sk), (m) => sc.sign(sk, m));
 }
 /** The 2-of-3 msig of ed25519, p256 and mldsa65#1 (weights 1, sorted by id): `slots(uaMsg)` = the MemberSigs of members 0
- *  and 1 over memberDigest(ua, uaMsg) under `member`, empty keyData (registered members, CTR-UA-33); `sign` = their
+ *  and 1 over memberDigest(ua, uaMsg) under `member`, empty keyData (registered members, CTR-UA-0033); `sign` = their
  *  abi.encode(MemberSig[]). */
 function msig() {
   const members = [single("ed25519", 0), single("p256", 0), single("mldsa65", 1)]

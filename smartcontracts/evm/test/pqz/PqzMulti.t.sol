@@ -17,7 +17,7 @@ import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {Catalogue, pqzEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Op 7, the multi-recipient transfer (CTR-PQZ-25 / -26; P6g op 7): `mtxConfidentialTransfer*` with `M` legs (decoys included),
+/// Op 7, the multi-recipient transfer (CTR-PQZ-0025 / -0026; P6g op 7): `mtxConfidentialTransfer*` with `M` legs (decoys included),
 /// the statement against pq-zero-knowledge.md §8.1 op 7, the effects per leg, the bundle (for `M = 1` the single
 /// transfer's), disclosure by leg, `decoyFee`, the PQZH limits. The precompile is mocked; the rest is real.
 contract PqzMultiTest is PqzFixture {
@@ -345,12 +345,14 @@ contract PqzMultiTest is PqzFixture {
     /// The vectors' op 7 disclosures as the oracle (`disclosures` of the set's `statement_transfer_multi.json`, the head
     /// words extracted to `test/vectors/pqz-disclosures/<set>.json`: the 3.5 MB file exceeds forge's memory gas): the
     /// token's statement of the same leg and kind has the vectors' opTag, amount and kind word (`OpeningKind + 256·w`,
-    /// byte-identical to pqz-stmt's R_DR / R_DA statement).
+    /// byte-identical to pqz-stmt's R_DR / R_DA statement) and the vectors' id word (core-l0 PQP-0001: a copy under a retired
+    /// id is red). Every row of the generated copy is read.
     function test_multi_disclosureKindWord_vectors() public {
         _fund(tok, alice, 1000);
         string memory j =
             vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/pqz-disclosures/", PqzSet.NAME, ".json"));
-        for (uint256 i; i < 4; ++i) {
+        uint256 i;
+        for (; vm.keyExistsJson(j, string.concat(".rows[", vm.toString(i), "]")); ++i) {
             string memory r = string.concat(".rows[", vm.toString(i), "]");
             uint256 m = vm.parseJsonUint(j, string.concat(r, ".legs"));
             uint256 leg = vm.parseJsonUint(j, string.concat(r, ".leg"));
@@ -360,9 +362,11 @@ contract PqzMultiTest is PqzFixture {
             bytes memory st =
                 tok.disclosureStatement(ref, leg, uint256(bytes32(_cut(head, 224, 32))), uint8(word & 0xff), 0);
             assertEq(_cut(st, 0, 32), _cut(head, 0, 32), "opTag");
+            assertEq(_cut(st, 32, 32), _cut(head, 32, 32), "proofSystemId word");
             assertEq(_cut(st, 224, 64), _cut(head, 224, 64), "amount and kind words as the vector");
             if (word & 0xff == 2) assertEq(word >> 8, leg % PqzSet.S_AUD, "AUDITOR: w = leg mod S_AUD");
         }
+        assertGt(i, 0, "rows read");
     }
 
     /// `_bundleShape`: the length of `R` fixes (G, M, auditorOn) for every M ≤ 8 (owner rule R0-1: G = ⌈M / S_AUD⌉ with
@@ -515,7 +519,7 @@ contract PqzMultiTest is PqzFixture {
     /// A PQZH token: M = 8 is not built; at most 10 inline credits on op 7 (16 on op 1).
     function test_multi_pqzh() public {
         if (!PqzSet.PQZH_VALUE) return; // no PQZH value token at this set (init refuses it: PqzGuards test_init_pqzhRefusedWithoutValueSets)
-        // a PQZH release: its verifier is the env's, an immutable (CTR-ZTH-20)
+        // a PQZH release: its verifier is the env's, an immutable (CTR-ZTH-0020)
         pqv = _newPqzVerifier(PQZH_ID);
         factory = EnvKit.factory(registrar, PQZ_UID, 0);
         Catalogue.release(

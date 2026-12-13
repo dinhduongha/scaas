@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {DeployBase} from "../../script/DeployBase.sol";
 import {UAPrecompileProbe} from "../../script/UAPrecompileProbe.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {ChainUid} from "../../src/common/ChainUid.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 
 /// The deploy steps without the RPC parts (`_setup`, the `eth_call` probe): the salt, `chain_uid`, `DEPLOY_ZETHER` and
@@ -25,6 +26,30 @@ contract DeployHarness is DeployBase {
         txGasCap = 1 << 24; // `TX_GAS_CAP` (owner X1): a test chain under EIP-7825 (`setTxGasCap` for another)
     }
 
+    address internal poolSet;
+
+    /// zether-pool L2 Task 31: a pool verifier set made by the test (a test-key set) in place of the release set.
+    function setPoolSet(address set) external {
+        poolSet = set;
+    }
+
+    function _poolVerifierSet() internal override returns (address) {
+        return poolSet == address(0) ? super._poolVerifierSet() : poolSet;
+    }
+
+    function poolGasFitRows() external pure returns (string[] memory) {
+        return _poolGasFitRows();
+    }
+
+    function poolReleaseKeyDigests() external pure returns (bytes memory) {
+        return POOL_RELEASE_KEY_DIGESTS;
+    }
+
+    /// `_checkGasRowsFit` over `table` (a JSON text), at this harness's `TX_GAS_CAP` and block gas limit.
+    function checkGasRowsFit(string calldata table, string[] calldata rows) external view {
+        _checkGasRowsFit(table, rows);
+    }
+
     bool internal newerBook;
 
     /// Stands in for an existing book of the next generation (`deployments/<key>-ua-gen<n + 1>.json`; no files in a test).
@@ -39,7 +64,7 @@ contract DeployHarness is DeployBase {
     bool internal draftFlag;
     bool internal draftOwner;
 
-    /// Stands in for the chain row's `probe_draft_precompiles` and the book's `probe_draft_precompiles_owner` (CTR-UA-69).
+    /// Stands in for the chain row's `probe_draft_precompiles` and the book's `probe_draft_precompiles_owner` (CTR-UA-0069).
     function setDraft(bool flag, bool owner) external {
         (draftFlag, draftOwner) = (flag, owner);
     }
@@ -155,7 +180,7 @@ contract DeployHarness is DeployBase {
 
     string internal tablePath;
 
-    /// A `chain-uids.json` fixture in place of the table (NET-ALL-25 tests).
+    /// A `chain-uids.json` fixture in place of the table (NET-ALL-0025 tests).
     function setTable(string calldata p) external {
         tablePath = p;
     }
@@ -172,12 +197,29 @@ contract DeployHarness is DeployBase {
         public
         returns (OpenFactory f, string memory json)
     {
+        // the chain of the fixed word uid_ (no genesis preimage, NET-ALL-0022): no answer for block 0, by BLOCKHASH(0) or by
+        // EIP-2935 (forge's history contract), so configureChain takes the word (chain-uid-derived spec §4)
+        return _deployOn(uid_, bytes32(0), zether, ska, hedera);
+    }
+
+    /// A full deploy on a chain that proves its genesis `genesis_` (BLOCKHASH(0) and EIP-2935): the word is
+    /// `ChainUid.derive(genesis_, block.chainid)`, which `configureChain` checks (chain-uid-derived plan T2).
+    function deployOnGenesis(bytes32 genesis_, bool zether, address ska)
+        external
+        returns (OpenFactory f, string memory json)
+    {
+        return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, zether, ska, false);
+    }
+
+    function _deployOn(bytes32 uid_, bytes32 genesis_, bool zether, address ska, bool hedera)
+        internal
+        returns (OpenFactory f, string memory json)
+    {
         salt = keccak256("scaas.deploy.v1");
         uid = uid_;
-        // the chain this harness stands for: its genesis hash, by BLOCKHASH(0) and by EIP-2935 (forge's history contract)
-        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, uid_);
+        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, genesis_);
         address history = 0x0000F90827F1C53a10cb7A02335B175320002935;
-        if (history.code.length != 0) vm.store(history, bytes32(0), uid_);
+        if (history.code.length != 0) vm.store(history, bytes32(0), genesis_);
         deployZether = zether;
         f = _deployTokenFactory(address(this), true, ska, hedera);
         json = vm.serializeBytes32("deploy", "chain_uid", uid);
@@ -226,7 +268,7 @@ contract DeployHarness is DeployBase {
         _writeReleases();
     }
 
-    /// NET-EVM-13: a test chain is not in `chain-uids.json`; its books' name stands for `DEPLOY_NAME` (no env in a test).
+    /// NET-EVM-0013: a test chain is not in `chain-uids.json`; its books' name stands for `DEPLOY_NAME` (no env in a test).
     function _deployName() internal pure override returns (string memory) {
         return "local-testnet";
     }

@@ -11,7 +11,7 @@
 #                             every group, stopped after; the PQ groups on a fresh local Nethermind copy with the PQZ and
 #                             ML-DSA precompiles: COPY=<git-ignored dir> (copy.sh init, genesis0, copygen.py, up; down
 #                             after), or one already up at LOCAL_PQ_RPC; neither: listed as not run. Needs no other chain.
-#   matrix.sh scaas-testnet   the SCaaS testnet RPC (RPC_7622), its Step 5 deploy deployments/scaas-testnet.json and
+#   matrix.sh scaas-testnet   the SCaaS testnet RPC (RPC_SCAAS_TESTNET), its Step 5 deploy deployments/scaas-testnet.json and
 #                             scaas-testnet-t66b-releases.json
 #   matrix.sh <name>          another testnet ([a-z0-9-]): ONCHAIN_RPC_<NAME> (upper case, - as _; ONCHAIN_RPC when it
 #                             is the only named target); PRIVATE_KEY_<NAME> (its deployer) and ONCHAIN_K1_<NAME>..K3 (the
@@ -20,7 +20,8 @@
 #                             MATRIX_DEPLOY=1
 # DEPLOY_SET: the deploy set of a book with sets (owner 2026-11-16: one chain, two deploy sets), default the book's default
 # set mldsa-off; DEPLOY_SET_UNKNOWN / DEPLOY_SET_MISSING stop the target.
-# Books by the chain's key (NET-EVM-13, script/deploybook.py: chain-uids.json by (chain id, genesis hash); a chain not in
+# Books by the chain's key (NET-EVM-0013, script/deploybook.py: chain-uids.json by the chain_uid derived from block 0 and the
+# chain id, NET-ALL-0022; a chain not in
 # it needs DEPLOY_NAME), DEPLOY_JSON = deployments/<key>.json, RELEASES_JSON = deployments/<key>-releases.json; a book
 # still named by chain id stops the target (BOOK_OLD_NAME: rename it).
 # ONCHAIN_PQZ: precompile (the node answers OP_SELFTEST), offchain (only the OFFCHAIN group), off (no PQ group).
@@ -68,11 +69,11 @@ tgt=${2:?target}
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 export MATRIX_OUT=$OUTD
 mkdir -p "$OUTD"
-# the entry list (coverage.py gen at burner-wrap-caps, round 3zb + 3zc: the BURNER bit, the supply caps' setters, views and
-# router ops, the holder entries with the chain word; was pqz-three-keys step 7c's), never an earlier list
-[ -f "$OUTD/coverage.json" ] || cp runs/2026-11-15-burner-wrap-caps-entries/coverage.json "$OUTD/coverage.json"
+# the entry list (coverage.py gen at zether-pool L2 Task 36: the pool's entries and views of the four Zether kinds (group
+# O of entries.json), the pool verifier set and its libraries; was burner-wrap-caps' (round 3zb + 3zc)), never an earlier list
+[ -f "$OUTD/coverage.json" ] || cp runs/2026-12-09-zether-pool-l2-onchain-entries/coverage.json "$OUTD/coverage.json"
 LOG=$OUTD/matrix-$tgt.log
-GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether pq pqoff verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
+GROUPS=${MATRIX_GROUPS:-tokens gov dex liquidity misc zether zetherpool pq pqoff verifiers mldsaalt pqchat rescue pqzkeys pqzwallet views wraplimits}
 T=$(mktemp -d)
 A= CP= P= STAGE=setup
 CS=$(cd ../../pqz-core/nethermind/chain && pwd)
@@ -130,7 +131,10 @@ import glob, json, os, re, sys
 out, tgt, g, log = sys.argv[1:]
 pat = f"records-{tgt}-{g}{'*' if g == 'zether' else ''}.jsonl"  # zether: its four scripts' records
 # wraplimits writes under its own subdirectory
-r = [json.loads(x) for p in glob.glob(os.path.join(out, pat)) + glob.glob(os.path.join(out, g, pat)) for x in open(p)]
+ps = glob.glob(os.path.join(out, pat)) + glob.glob(os.path.join(out, g, pat))
+# zether: never the zetherpool group's records (zether-pool L2 Task 36: its own line)
+ps = [p for p in ps if g != "zether" or not os.path.basename(p).startswith(f"records-{tgt}-zetherpool")]
+r = [json.loads(x) for p in ps for x in open(p)]
 t = [x for x in r if x.get("tx")]
 n = [x for x in r if str(x.get("what", "")).startswith("negative")]
 bad = [x for x in r if x.get("status") == 0]
@@ -186,6 +190,9 @@ case $tgt in
         say "" "anvil up (chain 31337, port $PORT)"
         RPC=http://127.0.0.1:$PORT
         export ONCHAIN_K1=$D1 ONCHAIN_K2=$D2 ONCHAIN_K3=$D3 PRIVATE_KEY=$D0 DEPLOY_NAME=local-31337-testnet
+        # owner X1: anvil takes any gas up to the block limit (deploy.sh's probe: GEN_TX_CAP_UNKNOWN); the book's owner-set
+        # cap, EIP-7825's 2^24, as scripts/e2e-zether.sh and scaas-node's e2e
+        export TX_GAS_CAP="${TX_GAS_CAP:-16777216}"
         PQZ=${ONCHAIN_PQZ:-precompile}
         PQ_RPC=${LOCAL_PQ_RPC:-}
         if [ -z "$PQ_RPC" ] && [ -n "${COPY:-}" ] && [ "$PQZ" != off ]; then
@@ -208,7 +215,7 @@ case $tgt in
         MATRIX_DEPLOY=1
         ;;
     scaas-testnet)
-        RPC=${RPC_7622:?the scaas-testnet target needs RPC_7622, named explicitly (no default)}
+        RPC=${RPC_SCAAS_TESTNET:?the scaas-testnet target needs RPC_SCAAS_TESTNET, named explicitly (no default)}
         # the genesis-funded test keys 0x…01-0x…03 (the PQ group's e2e takes them by number)
         ONCHAIN_K1=$(printf '0x%064x' 1) ONCHAIN_K2=$(printf '0x%064x' 2) ONCHAIN_K3=$(printf '0x%064x' 3)
         export ONCHAIN_K1 ONCHAIN_K2 ONCHAIN_K3 PRIVATE_KEY=$ONCHAIN_K1
@@ -255,12 +262,12 @@ case $tgt in
 esac
 CHAIN=$(cast chain-id --rpc-url "$RPC" 2>>"$LOG") || fail "the RPC does not answer"
 G=$(cast block 0 --field hash --rpc-url "$RPC" 2>>"$LOG") || fail "the RPC gives no block 0"
-# the target's books by its key (NET-EVM-13): DEPLOY_NAME_REQUIRED, BOOK_OLD_NAME, … stop it here
+# the target's books by its key (NET-EVM-0013): DEPLOY_NAME_REQUIRED, BOOK_OLD_NAME, … stop it here
 rs=-releases.json
 [ "$tgt" != scaas-testnet ] || rs=-t66b-releases.json
 DEPLOY_JSON=$(python3 -I script/deploybook.py path "$CHAIN" "$G" 2>&1) || fail "$DEPLOY_JSON"
 RELEASES_JSON=$(python3 -I script/deploybook.py path "$CHAIN" "$G" "$rs" 2>&1) || fail "$RELEASES_JSON"
-# deploy sets (owner 2026-11-16, "ok, option 2, one chain, two deploy sets"): a book with sets is read as the set DEPLOY_SET
+# deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): a book with sets is read as the set DEPLOY_SET
 # names, default its default set (mldsa-off, the forge matrix's): another set's entries and releases book from the book
 # (deploybook.py set-book); an unknown label, or a label the book lacks, stops the target by name
 MSET=
@@ -314,13 +321,19 @@ if [ "$tgt" = scaas-testnet ] && [ ! -f "broadcast/Deploy.s.sol/$CHAIN/dry-run/r
     NOTE=runs/2026-11-10-ua-mtx-merge-t66b-step5-7622.txt
     export NOTE
 fi
+ZPV_BUILD="cd ../../clients/zether-prover/pool && cargo build --release --offline --locked -j 2 --features test-hooks --bin zether-pool-vectors"
 # the zether group's prover (zether.sh, e2e-zether.sh, the forge scripts' ffi): zether-cli of this checkout with `hazmat`
 # (`decrypt`); a local target runs wholly under scripts/capped and builds it here, a remote one in the compile stage below
 # (cargo does nothing when it is current); zether.sh refuses a missing, stale or non-hazmat binary by name
 if [ -z "$SCOPE" ]; then
-    case " $GROUPS " in *" zether "*)
+    case " $GROUPS " in *" zether "* | *" zetherpool "*)
         step "/zether" "" "" sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
             fail "cargo build zether-cli"
+        ;;
+    esac
+    # zether-pool L2 Task 36: the pool prover's release form (zetherpool.sh refuses a missing or stale one by name)
+    case " $GROUPS " in *" zetherpool "*)
+        step "/zetherpool" "" "" sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
         ;;
     esac
 fi
@@ -387,6 +400,14 @@ if [ -n "$SCOPE" ]; then
                     script/onchain/build/ZetherRegMore.s.sol || fail "forge build of the Zether scripts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
+            zetherpool) # zetherpool.sh's provers (zether-cli, zether-pool-vectors) and ZetherPool.s.sol (on ZetherE2E)
+                step "/$g" "" "" ../../scripts/capped sh -c "cd ../../clients/zether-prover && cargo build --release --offline -j 2 --features hazmat --bin zether-cli" ||
+                    fail "cargo build zether-cli"
+                step "/$g" "" "" ../../scripts/capped sh -c "$ZPV_BUILD" || fail "cargo build zether-pool-vectors"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-zether FOUNDRY_CACHE_PATH=cache/onchain-zether \
+                    forge build src script/ZetherE2E.s.sol script/onchain/ZetherPool.s.sol || fail "forge build ZetherPool.s.sol"
+                say "/$g" "compiled (${SECS}s)"
+                ;;
         esac
     done
     SCOPE=$sc
@@ -424,13 +445,16 @@ group() {
         zether)
             step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" PRIVATE_KEY="$ONCHAIN_K1" sh script/onchain/zether.sh || r=1
             ;;
+        zetherpool) # zether-pool L2 Task 36: the pool entries on the four Zether kinds, release-key proofs
+            step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" PRIVATE_KEY="$ONCHAIN_K1" sh script/onchain/zetherpool.sh || r=1
+            ;;
         pq | pqoff)
             o=
             [ $g = pq ] || o=--offchain
             if [ "$PQZ" = off ] || { [ "$PQZ" = offchain ] && [ $g = pq ]; } || [ -z "$PQ_RPC" ]; then
                 res="not run"
             else
-                # e2e.py's own book on the PQ node (NET-EVM-13): the local copy is its own chain, not the anvil
+                # e2e.py's own book on the PQ node (NET-EVM-0013): the local copy is its own chain, not the anvil
                 dn=${DEPLOY_NAME:-}
                 [ "$tgt" != local ] || dn=local-pq-testnet
                 step "/$g" "$PQ_RPC" "$PQ_ADDRS" env EVM_OUT="${EVM_OUT:-out/t66b-e2e}" ${dn:+DEPLOY_NAME=$dn} \
@@ -448,11 +472,11 @@ group() {
             step "/$g" "$RPC" "$ADDRS" env NET="$tgt" RPC="$RPC" ONCHAIN_GAS_MULTIPLIER="${ONCHAIN_GAS_MULTIPLIER:-130}" \
                 sh script/onchain/mldsaalt.sh || r=1
             ;;
-        # the RescueVault (CTR-GOV-25): its admin and rescuer test keys, by anvil_setStorageAt (local) or the genesis alloc
-        # (scaas-testnet, NET-EVM-14); elsewhere its admin is the real dev admin (rescue.sh)
+        # the RescueVault (CTR-GOV-0025): its admin and rescuer test keys, by anvil_setStorageAt (local) or the genesis alloc
+        # (scaas-testnet, NET-EVM-0014); elsewhere its admin is the real dev admin (rescue.sh)
         rescue)
             if [ "$tgt" != local ] && [ "$tgt" != scaas-testnet ]; then
-                res="not run" why="local and scaas-testnet only: elsewhere the vault's admin is the real dev admin (NET-EVM-14)"
+                res="not run" why="local and scaas-testnet only: elsewhere the vault's admin is the real dev admin (NET-EVM-0014)"
             else
                 step "/$g" "$RPC" "$ADDRS" env ONCHAIN_GAS_MULTIPLIER="${ONCHAIN_GAS_MULTIPLIER:-130}" sh script/onchain/rescue.sh "$tgt" || r=1
             fi
@@ -519,7 +543,7 @@ group() {
     [ "$res" = "not run" ] || [ "$tgt" = local ] || [ "$g" = verify ] || verify "$g"
     echo "$res" >"$T/res-$g"
 }
-# owner 2026-11-16 ("many transactions per block, groups in parallel"): a remote target runs the groups in waves
+# owner 2026-11-16 (many transactions per block, groups in parallel): a remote target runs the groups in waves
 # (script/onchain/sched.py plan: a group after the groups it needs, views alone after the others), the groups of a wave at
 # the same time, each with its OWN key set (ONCHAIN_K1..K3, PRIVATE_KEY = K1: indexes of SCAAS_TESTNET_MNEMONIC_FILE fixed by
 # the group's name, topped up to its group's budget (sched.py FUND) from its index 0 in one batch; rescue and wraplimits keep the target's

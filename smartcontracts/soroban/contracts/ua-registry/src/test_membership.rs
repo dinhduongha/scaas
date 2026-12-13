@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! MA-S, CTR-UA-37 on Soroban (owner 2026-11-02): listing in an `msig` is no consent, a member accepts, and at verify only accepted
+//! MA-S, CTR-UA-0037 on Soroban (owner 2026-11-02): listing in an `msig` is no consent, a member accepts, and at verify only accepted
 //! members count. `portable.json` `memberships` are the rows EVM verifies, read here unchanged.
 extern crate std;
 use std::{vec, vec::Vec as StdVec};
@@ -500,7 +500,7 @@ fn pq_one_of_two(env: &Env, c: &UaRegistryClient) -> (Msig, Sk, Sk) {
 
 /// `set_pqz_key` goes through the accepted bits too: the same record by a good signature of the slot that only is listed is refused,
 /// and passes after it accepts. The `pop` itself is exempt. `set_kem_key` is `KemHolder` before any slot, accepted or not: an `msig`
-/// has no KEM key (CTR-UA-32).
+/// has no KEM key (CTR-UA-0032).
 #[test]
 fn records_count_accepted_slots_only() {
     let (env, c) = test::setup();
@@ -641,7 +641,7 @@ fn a_relayer_checked_slot() {
 }
 
 /// Owner 2026-11-02: a listed relayer's junk takes the slot for good, on that registry: the member's real acceptance is a no-op, and the junk
-/// stays, its relayer named. The bound: nothing counts it as a signature, and a client's re-check refuses its bytes (CTR-UA-34 rule 6).
+/// stays, its relayer named. The bound: nothing counts it as a signature, and a client's re-check refuses its bytes (CTR-UA-0034 rule 6).
 #[test]
 fn a_listed_relayers_junk_acceptance_is_write_once() {
     let (env, c, by) = relayed();
@@ -1308,7 +1308,7 @@ fn rows_cover_chain_and_relayer_kinds() {
     assert_eq!(kinds, [0x0001, 0x0107, 0x0104, 0x0101, 0x0001, 0x0131]);
 }
 
-/// CTR-UA-33 Change 2026-11-08 (EVM `popSlotsOf`): every `msig` row of `portable.json` answers its `popSigners`, each with its
+/// CTR-UA-0033 Change 2026-11-08 (EVM `popSlotsOf`): every `msig` row of `portable.json` answers its `popSigners`, each with its
 /// `memberSigHashes` hash, `keccak256` of the slot's `sig`; `msig-classical`'s empty `pop` answers empty. (The Soroban suite
 /// registers no `nested.json` row.)
 #[test]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The configuration (spec §4, CLI-SDK-15): chain profiles pinned by the app's release, never fetched and trusted; the runtime;
-//! the limits. An endpoint's URL and credential never appear in a `Debug` output (CLI-RPC-11).
+//! The configuration (spec §4, CLI-SDK-0015): chain profiles pinned by the app's release, never fetched and trusted; the runtime;
+//! the limits. An endpoint's URL and credential never appear in a `Debug` output (CLI-RPC-0011).
 
 use crate::platform::Authenticator;
 use crate::vault::SecureStore;
@@ -22,7 +22,7 @@ pub enum Family {
     Ton,
 }
 
-/// One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
 /// only and is built by the app from its own secret source.
 #[derive(Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -68,7 +68,9 @@ pub struct ChainProfile {
     pub family: Family,
     /// EVM and Hedera
     pub chain_id: Option<u64>,
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+    /// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+    /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+    /// the identity `family_params` names, checked at `Sdk::open`
     pub chain_uid: String,
     pub rpc: Vec<EndpointConfig>,
     #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
@@ -96,34 +98,34 @@ pub struct ChainProfile {
     /// `Limits::max_valid_secs` (default 86 400, one day) (owner 2026-11-19, T13b ruling 1)
     pub max_valid_secs: Option<u64>,
     /// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-    /// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+    /// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
     /// empty: no verdict on this chain (`VerdictRefused`)
     pub verifiers: Vec<EndpointConfig>,
     #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
     pub verifier_policy: Policy,
-    /// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-    /// signed (CLI-SGN-35, `DexNotListed`)
+    /// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+    /// signed (CLI-SGN-0035, `DexNotListed`)
     pub dexes: Vec<ListedDex>,
     /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
     pub wrappers: Vec<String>,
-    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-    /// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-    /// `Sdk::open`
+    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+    /// chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+    /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
     pub family_params: Option<FamilyParams>,
     /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
     /// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-    /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+    /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
     /// `Sdk::open` on another family)
     pub l1_fee: Option<L1Fee>,
-    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
     /// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
     /// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
     /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
     pub disabled_kinds: Vec<String>,
-    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-    /// profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-    /// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-    /// `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
+    /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+    /// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
+    /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
     #[cfg_attr(feature = "uniffi", uniffi(default = true))]
     #[cfg_attr(
         feature = "wasm",
@@ -132,7 +134,7 @@ pub struct ChainProfile {
     pub pinned_reads: bool,
 }
 
-/// `ChainProfile::pinned_reads`'s default (a JS profile without the field): trusted.
+/// `ChainProfile::pinned_reads`'s default (a JS chain profile without the field): trusted.
 #[cfg(feature = "wasm")]
 pub(crate) fn pinned_reads_default() -> bool {
     true
@@ -145,24 +147,26 @@ pub(crate) fn pinned_reads_default() -> bool {
 pub enum L1Fee {
     /// OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
     OpStack,
-    /// the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+    /// the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
     /// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
     InEstimate,
-    /// the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+    /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
     /// transaction, never below the chain's own
     Linea,
 }
 
-/// A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+/// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
 #[derive(Debug, Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
 pub enum FamilyParams {
-    /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-    /// profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
-    /// the native denom and the bech32 prefix of the chain's addresses
+    /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+    /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+    /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+    /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
+    /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
     Cosmos {
         chain_id: String,
         rest: Vec<EndpointConfig>,
@@ -170,26 +174,47 @@ pub enum FamilyParams {
         rest_policy: Policy,
         denom: String,
         prefix: String,
+        genesis: String,
+        initial_height: u64,
     },
-    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-    /// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-    /// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+    /// its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+    /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
+    /// lowercase hex (AIP-40's long form)
     Aptos { chain_id: u8, package: String },
     /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-    /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
-    Solana { program: String },
-    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-    /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+    /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
+    Solana { program: String, genesis: String },
+    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+    /// `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+    /// entry is a `C…` holder's native XLM (never derived here)
     Soroban { passphrase: String, xlm_sac: String },
+    /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+    /// `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
+    Near { genesis: String },
+    /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+    /// endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
+    Algorand { genesis: String },
     /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-    /// §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-    /// 32 bytes in base58 `chainIdentifier` must answer
+    /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+    /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+    /// `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
     Sui {
         graphql: Vec<EndpointConfig>,
         #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
         graphql_policy: Policy,
+        genesis_checkpoint: String,
     },
-    /// Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+    /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+    /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+    /// write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
+    /// read must answer
+    Ton {
+        zero_state_root: String,
+        zero_state_file: String,
+    },
+    /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
     /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
     /// SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
     /// there. The same params serve the relay chain's Substrate side
@@ -210,6 +235,105 @@ pub(crate) fn is_base58_key(s: &str) -> bool {
             .all(|b| b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(&b))
 }
 
+/// Exactly 32 bytes in base58 (Bitcoin's alphabet), else `None`. Bounded by length before the decode (32 bytes are at most
+/// 44 characters; base58 decoding costs the square of its input).
+pub(crate) fn base58_32(s: &str) -> Option<[u8; 32]> {
+    if !is_base58_key(s) {
+        return None;
+    }
+    bs58::decode(s).into_vec().ok()?.try_into().ok()
+}
+
+/// Exactly 32 bytes in base64 (the standard alphabet, padded: 44 characters), else `None`.
+pub(crate) fn base64_32(s: &str) -> Option<[u8; 32]> {
+    use base64::Engine as _;
+    if s.len() != 44 {
+        return None;
+    }
+    base64::engine::general_purpose::STANDARD
+        .decode(s)
+        .ok()?
+        .try_into()
+        .ok()
+}
+
+/// Exactly 32 bytes in hex (64 digits, either case, no `0x`: CometBFT's form), else `None`.
+pub(crate) fn hex_32(s: &str) -> Option<[u8; 32]> {
+    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (o, j) in out.iter_mut().zip((0..64).step_by(2)) {
+        *o = u8::from_str_radix(&s[j..j + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+/// NET-ALL-0022, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): the word a chain profile of `family` must carry as its
+/// `chain_uid`, derived from the identity its params name (`scaas_ua::chain_uid_family`); `Ok(None)` for EVM and Hedera
+/// (checked by their pool); `Argument` for another family without its params (the old shape: the identity read back from
+/// `chain_uid`) or with malformed ones. Needs no family feature.
+pub(crate) fn family_word(
+    family: Family,
+    params: Option<&FamilyParams>,
+) -> Result<Option<[u8; 32]>, crate::SdkError> {
+    let (label, identity) = match (family, params) {
+        (Family::Soroban, Some(FamilyParams::Soroban { passphrase, .. })) => {
+            ("soroban", scaas_ua::sha256(passphrase.as_bytes()).to_vec())
+        }
+        (Family::Solana, Some(FamilyParams::Solana { genesis, .. })) => (
+            "solana",
+            base58_32(genesis)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (Family::Near, Some(FamilyParams::Near { genesis })) => (
+            "near",
+            base58_32(genesis)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (Family::Algorand, Some(FamilyParams::Algorand { genesis })) => (
+            "algorand",
+            base64_32(genesis)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (
+            Family::Sui,
+            Some(FamilyParams::Sui {
+                genesis_checkpoint, ..
+            }),
+        ) => (
+            "sui",
+            base58_32(genesis_checkpoint)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (Family::Cosmos, Some(FamilyParams::Cosmos { genesis, .. })) => (
+            "cosmos",
+            hex_32(genesis).ok_or(crate::SdkError::Argument)?.to_vec(),
+        ),
+        (Family::Aptos, Some(FamilyParams::Aptos { chain_id, .. })) => ("aptos", vec![*chain_id]),
+        (
+            Family::Ton,
+            Some(FamilyParams::Ton {
+                zero_state_root,
+                zero_state_file,
+            }),
+        ) => {
+            let root = base64_32(zero_state_root).ok_or(crate::SdkError::Argument)?;
+            let file = base64_32(zero_state_file).ok_or(crate::SdkError::Argument)?;
+            ("ton", [root, file].concat())
+        }
+        (Family::Evm, _) => return Ok(None),
+        _ => return Err(crate::SdkError::Argument),
+    };
+    scaas_ua::chain_uid_family(label, &identity)
+        .map(Some)
+        .map_err(|_| crate::SdkError::Argument)
+}
+
 /// An Aptos address in AIP-40's long form: `0x` + 64 lowercase hex.
 pub(crate) fn is_aptos_address(s: &str) -> bool {
     s.len() == 66
@@ -221,18 +345,26 @@ pub(crate) fn is_aptos_address(s: &str) -> bool {
 
 impl FamilyParams {
     /// Its family, and each field in its form: Cosmos, a chain id of 1 to 50 printable ASCII bytes (CometBFT's bound), a denom
-    /// as the Cosmos SDK's rule (`[a-zA-Z][a-zA-Z0-9/:._-]{2,127}`), a prefix of 1 to 83 lowercase letters and digits; Aptos,
-    /// a chain id other than 0 and the package in the long form; Solana, the program in base58's form; Soroban, a passphrase of 1 to 256 printable ASCII bytes and a `C…` SAC.
+    /// as the Cosmos SDK's rule (`[a-zA-Z][a-zA-Z0-9/:._-]{2,127}`), a prefix of 1 to 83 lowercase letters and digits, the
+    /// first block's hash exactly 32 bytes in hex and an `initial_height` of 1 or more; Aptos, a chain id other than 0 and the
+    /// package in the long form; Solana, the program in base58's form and the genesis hash exactly 32 bytes in base58; Soroban,
+    /// a passphrase of 1 to 256 printable ASCII bytes and a `C…` SAC; NEAR, the genesis hash exactly 32 bytes in base58;
+    /// Algorand, exactly 32 bytes in base64; Sui, the genesis checkpoint exactly 32 bytes in base58; GRAM, the zero state's
+    /// root and file hash exactly 32 bytes each in base64.
     pub(crate) fn fits(&self, family: Family) -> bool {
         match self {
             FamilyParams::Cosmos {
                 chain_id,
                 denom,
                 prefix,
+                genesis,
+                initial_height,
                 ..
             } => {
                 let d = denom.as_bytes();
                 family == Family::Cosmos
+                    && hex_32(genesis).is_some()
+                    && *initial_height >= 1
                     && (1..=50).contains(&chain_id.len())
                     && chain_id.bytes().all(|b| b.is_ascii_graphic())
                     && (3..=128).contains(&d.len())
@@ -247,7 +379,15 @@ impl FamilyParams {
             FamilyParams::Aptos { chain_id, package } => {
                 family == Family::Aptos && *chain_id != 0 && is_aptos_address(package)
             }
-            FamilyParams::Solana { program } => family == Family::Solana && is_base58_key(program),
+            FamilyParams::Solana { program, genesis } => {
+                family == Family::Solana && is_base58_key(program) && base58_32(genesis).is_some()
+            }
+            FamilyParams::Near { genesis } => {
+                family == Family::Near && base58_32(genesis).is_some()
+            }
+            FamilyParams::Algorand { genesis } => {
+                family == Family::Algorand && base64_32(genesis).is_some()
+            }
             FamilyParams::Soroban {
                 passphrase,
                 xlm_sac,
@@ -258,7 +398,17 @@ impl FamilyParams {
                     && xlm_sac.len() == 56
                     && xlm_sac.starts_with('C')
             }
-            FamilyParams::Sui { .. } => family == Family::Sui,
+            FamilyParams::Sui {
+                genesis_checkpoint, ..
+            } => family == Family::Sui && base58_32(genesis_checkpoint).is_some(),
+            FamilyParams::Ton {
+                zero_state_root,
+                zero_state_file,
+            } => {
+                family == Family::Ton
+                    && base64_32(zero_state_root).is_some()
+                    && base64_32(zero_state_file).is_some()
+            }
             FamilyParams::Substrate {
                 genesis,
                 ss58_prefix,
@@ -273,8 +423,8 @@ impl FamilyParams {
     }
 }
 
-/// A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
-/// CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+/// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+/// CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -316,6 +466,9 @@ pub struct GasBase {
     pub ua_extra: Option<u64>,
     /// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
     pub per_item: Option<GasPerItem>,
+    /// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+    /// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+    pub per_item_also: Option<GasPerItem>,
     /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
     /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
     /// figure is held to the cap
@@ -367,13 +520,13 @@ pub struct GasVerify {
     pub margin: u64,
     /// the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
     pub per_item: Option<GasPerItem>,
-    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
     /// check on any registry (every row before the line)
     #[serde(default)]
     pub line: GasLine,
 }
 
-/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
 /// keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
 /// columns. Within one table no two verify rows share signer, registry, path, depth and write.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -425,7 +578,7 @@ pub struct GasTable {
 }
 
 /// Bounds of a gas table's parse.
-/// W3 (owner 2026-11-19, "approved"): 1 MiB, headroom over the full reference table (about 0.2 MB) and its growth.
+/// W3 (owner 2026-11-19): 1 MiB, headroom over the full reference table (about 0.2 MB) and its growth.
 const GAS_TABLE_MAX_BYTES: usize = 1024 * 1024;
 const GAS_TABLE_MAX_ROWS: usize = 1_024;
 const GAS_NAME_MAX: usize = 64;
@@ -440,14 +593,16 @@ const GAS_MARGIN_MAX: u64 = 100_000;
 /// operation by `op::gas::item_count`: `legs` (a multi-recipient transfer's `args.legs`, a list parameter `legs`,
 /// `mtxCreateToken`'s `extra.config.legs`), `accounts` (`uas` of `mtxRollOverBatch`, a list parameter `accounts`),
 /// `entries` (a PQZ rollover's `n` and its `skip` marks), `members` (a `0x0121` signer's n; not read by the SDK yet),
-/// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders).
-pub(crate) const GAS_ITEMS: [&str; 6] = [
+/// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders), `wraps` (an app call's `wraps`
+/// argument, wave-2 review B-2).
+pub(crate) const GAS_ITEMS: [&str; 7] = [
     "legs",
     "accounts",
     "entries",
     "members",
     "env_items",
     "orders",
+    "wraps",
 ];
 /// A per-item part's largest `gas`: EIP-7825's transaction cap, 2^24 (a Zether leg is about 3.1 M).
 const GAS_PER_ITEM_MAX: u64 = 1 << 24;
@@ -479,6 +634,8 @@ const GAS_BASE_KEYS: &[&str] = &[
     "ua_extra",
     "item",
     "per_item",
+    "item_also",
+    "per_item_also",
     "stand_in",
     "regular",
 ];
@@ -502,6 +659,10 @@ const GAS_PART_KEYS: &[(&str, &[&str])] = &[
     ("per_byte", &["input", "gas", "source"]),
     (
         "per_item",
+        &["gas", "base_count", "source", "regular", "measured_max"],
+    ),
+    (
+        "per_item_also",
         &["gas", "base_count", "source", "regular", "measured_max"],
     ),
     ("save", &["gas", "measured", "source"]),
@@ -547,7 +708,8 @@ impl GasTable {
     /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
     /// `ua_extra` are `{gas, measured, source}` held like a row's figure, positive; a verify row's `sig_bytes` at most 65,536,
     /// its optional `margin` 1–100,000, its optional line columns ([`GasLine`]: `registry` an address, `path` one of `cache`, `precompile`, `fallback`, `depth` 0–15, `write` a bool); a base or verify row's optional `item` and `per_item` come together (owner 2026-11-19,
-    /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`), `per_item` `{gas,
+    /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`, `wraps`), and a base
+    /// row's second count `item_also` and `per_item_also` likewise, only beside a first (review B-2), `per_item` `{gas,
     /// base_count, source}` with a `gas` of 1–2^24 and `base_count` 0 (the row's figure is at a count of 0); a base row's
     /// optional `regular` (EIP-8037, the part EIP-7825's cap holds) held like a row's figure, positive, and on a counted row
     /// together with its `per_item`'s `regular` (0–2^24), never on a verify row; no key twice.
@@ -637,16 +799,17 @@ impl GasTable {
                     }
                 },
                 per_item: per_item(r, &mut named)?,
+                per_item_also: per_item_at(r, "item_also", "per_item_also", &mut named)?,
                 regular: match r.get("regular") {
                     None => None,
                     Some(x) => Some(figure(x).filter(|g| *g > 0)?),
                 },
             };
-            // a counted row's regular figure and its slope come together (EIP-8037)
-            if row
-                .per_item
-                .as_ref()
-                .is_some_and(|p| p.regular.is_some() != row.regular.is_some())
+            // a counted row's regular figure and its slopes come together (EIP-8037); a second count only beside a first
+            if [&row.per_item, &row.per_item_also].iter().any(|p| {
+                p.as_ref()
+                    .is_some_and(|p| p.regular.is_some() != row.regular.is_some())
+            }) || (row.per_item_also.is_some() && row.per_item.is_none())
             {
                 return None;
             }
@@ -728,7 +891,17 @@ fn per_item(
     r: &serde_json::Value,
     named: &mut Option<crate::SdkError>,
 ) -> Option<Option<GasPerItem>> {
-    let (item, p) = match (r.get("item"), r.get("per_item")) {
+    per_item_at(r, "item", "per_item", named)
+}
+
+/// [`per_item`] of the keys `item` and `part` (a base row's second count: `item_also`, `per_item_also`, review B-2).
+fn per_item_at(
+    r: &serde_json::Value,
+    item: &str,
+    part: &str,
+    named: &mut Option<crate::SdkError>,
+) -> Option<Option<GasPerItem>> {
+    let (item, p) = match (r.get(item), r.get(part)) {
         (None, None) => return Some(None),
         (Some(i), Some(p)) => (i.as_str()?, p),
         (_, p) => {
@@ -779,7 +952,7 @@ impl GasBase {
     }
 }
 
-/// A token of a profile's reviewed list (spec §8.2).
+/// A token of a chain profile's reviewed list (spec §8.2).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -798,7 +971,14 @@ pub struct ListedToken {
 pub struct Limits {
     /// decimal wei
     pub max_fee_per_gas: String,
-    pub max_gas: u64,
+    /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+    /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+    #[serde(default)]
+    pub max_gas: Option<u64>,
+    /// the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+    /// none); a value lowers it
+    #[serde(default)]
+    pub max_regular_gas: Option<u64>,
     /// decimal wei
     pub max_cost: String,
     pub watch_poll_ms: u64,
@@ -807,7 +987,7 @@ pub struct Limits {
     /// scrypt, Argon2id, proofs, slow key generation at once
     pub max_concurrent_heavy: u32,
     /// the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-    /// a profile names none
+    /// a chain profile names none
     pub max_valid_secs: u64,
     pub event_queue: u32,
     /// how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
@@ -825,17 +1005,32 @@ pub struct Limits {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct NativeCap {
-    /// the profile's key
+    /// the chain profile's key
     pub chain: String,
     /// decimal, the chain's smallest unit (stroops on Soroban)
     pub max: String,
+}
+
+impl Limits {
+    /// Review E-1: `max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits, the user profile caps' own rule (`scaas-profile`
+    /// settings), so a cap compared with them as text only lowers (a parser that skips `_` never reads another number than
+    /// the one compared); else `Argument`, where the `Sdk` and a user profile's settings open.
+    pub(crate) fn check(&self) -> Result<(), crate::SdkError> {
+        let digits = |s: &str| (1..=78).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
+        if digits(&self.max_fee_per_gas) && digits(&self.max_cost) {
+            Ok(())
+        } else {
+            Err(crate::SdkError::Argument)
+        }
+    }
 }
 
 impl Default for Limits {
     fn default() -> Self {
         Limits {
             max_fee_per_gas: "1000000000000".into(),
-            max_gas: 1 << 24,
+            max_gas: None,
+            max_regular_gas: None,
             max_cost: "1000000000000000000".into(),
             watch_poll_ms: 15_000,
             max_watch: 256,
@@ -864,18 +1059,18 @@ pub type Clock = std::sync::Arc<dyn Fn() -> u64 + Send + Sync>;
 #[derive(Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub struct SdkConfig {
-    pub profiles: Vec<ChainProfile>,
+    pub chain_profiles: Vec<ChainProfile>,
     /// where the keystore and the SDK's state live (spec §6.9); `FileStore` on native by default
     pub store: Arc<dyn SecureStore>,
     /// passkeys, platform secrets, secure-element keys (spec §6.10); `None`: passphrase only
     pub authenticator: Option<Arc<dyn Authenticator>>,
-    /// the deployment's passkey RP ID (CLI-APP-14: never a SCaaS constant); `None`: no passkey unlock
+    /// the deployment's passkey RP ID (CLI-APP-0014: never a SCaaS constant); `None`: no passkey unlock
     pub rp_id: Option<String>,
     pub runtime: RuntimeChoice,
     pub limits: Limits,
     /// the clock an operation's `validUntil` is held to; `None`: the device's
     pub clock: Option<Clock>,
-    /// module gas tables (a module above the SDK ships its own, [`GasTable::parse`]); a chain uses one only when its profile
+    /// module gas tables (a module above the SDK ships its own, [`GasTable::parse`]); a chain uses one only when its chain profile
     /// names it in `gas_opt_in`; the name `reference` is the SDK's own and refused here (`Argument`), as are two of one name
     pub gas_tables: Vec<GasTable>,
 }
@@ -883,7 +1078,7 @@ pub struct SdkConfig {
 impl std::fmt::Debug for SdkConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SdkConfig")
-            .field("profiles", &self.profiles)
+            .field("chain_profiles", &self.chain_profiles)
             .field("authenticator", &self.authenticator.is_some())
             .field("rp_id", &self.rp_id)
             .field("runtime", &self.runtime)

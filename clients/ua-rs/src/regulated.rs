@@ -11,8 +11,8 @@ const ENVELOPE: &str =
     "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient";
 
 /// The eight ops (spec §3.1) and their params after `bytes32 from,address target`, the direct entry's in order; in
-/// `UAOperatorTransfer` the moved account is `account`, `from` the signer (CTR-GOV-20 Change, owner 2026-11-06). The Change of
-/// CTR-GOV-28 in round 3zb + 3zc (O6, owner 2026-11-13): each signs the token's chain word last (`chainUid`, one more word).
+/// `UAOperatorTransfer` the moved account is `account`, `from` the signer (CTR-GOV-0020 Change, owner 2026-11-06). The Change of
+/// CTR-GOV-0028 in round 3zb + 3zc (O6, owner 2026-11-13): each signs the token's chain word last (`chainUid`, one more word).
 pub const REGULATED_OPS: [(&str, &str); 8] = [
     ("UAFreeze", "bytes32 account,bytes32 ref,bytes32 recordId,bytes32 chainUid"),
     ("UAUnfreeze", "bytes32 account,bytes32 ref,bytes32 chainUid"),
@@ -314,7 +314,7 @@ pub fn can_receive(
     (true, 0)
 }
 
-// ------------------------------------------------------------------ round 3s (CTR-GOV-24, spec 2026-11-10-token-lists.md)
+// ------------------------------------------------------------------ round 3s (CTR-GOV-0024, spec 2026-11-10-token-lists.md)
 
 /// `RegulatedLib`'s `controls` bits of the lists and of `KYC` (bit 28 in byte bit 6), and an account's `listFlagsOf` byte.
 pub const C_ALLOW: u8 = 1 << 3;
@@ -350,7 +350,7 @@ pub fn enableable(features: u64, locked: u64, valid: u64, admin: bool, registry:
 }
 
 /// `UASetAllowed` (`allow`) or `UASetDenied`: bit 8's or bit 9's holder, 1-256 accounts, at once; `chainUid` the token's chain
-/// word (the Change of CTR-GOV-28 in round 3zb + 3zc).
+/// word (the Change of CTR-GOV-0028 in round 3zb + 3zc).
 pub fn set_list_type(allow: bool) -> String {
     format!(
         "{}(bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,{ENVELOPE})",
@@ -376,7 +376,7 @@ pub fn set_list_struct_hash(
     )
 }
 
-/// `UAEnableFeature`: the admin switches on 8, 9 or 28; `chainUid` the token's chain word (CTR-GOV-28).
+/// `UAEnableFeature`: the admin switches on 8, 9 or 28; `chainUid` the token's chain word (CTR-GOV-0028).
 pub fn enable_feature_type() -> String {
     format!("UAEnableFeature(bytes32 from,address target,uint8 bit,bytes32 chainUid,{ENVELOPE})")
 }

@@ -1,0 +1,7 @@
+# amount mutants at commit d717e5c71 (name | outcome | test)
+settle_pay: a 0-unit pay refused | killed | ../../scripts/capped cargo test -j 2 -p scaas-token -- zero_pay_cancels_an_earlier_signed_pay
+settle_pay: a 0-unit pay does not consume the ref | killed | ../../scripts/capped cargo test -j 2 -p scaas-token -- zero_pay_cancels_an_earlier_signed_pay
+pay_to_ua: a 0-unit pay does not consume the ref | killed | ../../scripts/capped cargo test -j 2 -p scaas-token -- pay_to_ua_zero_cancels_an_earlier_signed_pay
+move_funds: a negative amount not refused | killed | ../../scripts/capped cargo test -j 2 -p scaas-token -- pay_moves_funds_once_per_ref_and_respects_expiry
+router relay: a fee of 0 refused | killed | ../../scripts/capped cargo test -j 2 -p scaas-relay-fee -- relay_with_fee_zero_runs_the_call
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

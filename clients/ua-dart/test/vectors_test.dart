@@ -529,7 +529,7 @@ void main() {
       n++;
     }
     expect([n, withPqz, msigs], [regs.length, 8, 6]);
-    // mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40): holders, read here and in the record tests: a registration with its KEM register
+    // mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040): holders, read here and in the record tests: a registration with its KEM register
     // key, KEM records v1-v3, PQZ key records at the four sets
     for (final k in [0x0134, 0x0135]) {
       expect(
@@ -552,10 +552,10 @@ void main() {
       final m = kemRecordMessage(_kind(r), ua, v, pk);
       expect(_hx(m), r['message']);
       expect(_hx(m), _hx(uaMessage(_kind(r), purposeTag('kem'), d)));
-      expect(_kind(r), isNot(0x0120)); // CTR-UA-32: an msig holds no KEM key
+      expect(_kind(r), isNot(0x0120)); // CTR-UA-0032: an msig holds no KEM key
     }
     expect((p['kemRecords'] as List).length, 12);
-    // CTR-UA-32 (T66a): the single PQ kinds only; an msig has no KEM record message
+    // CTR-UA-0032 (T66a): the single PQ kinds only; an msig has no KEM record message
     final mq = byKey((p['registrations'] as List).cast<Map>(), 'name', 'msig-pq/n2048-kmax1024');
     expect(
       _err(() => kemRecordMessage(0x0120, _b(mq['ua']), BigInt.one, _b((p['kemRecords'] as List).first['kemPk']))).code,
@@ -803,14 +803,13 @@ void main() {
         expect(_hx(msg), isNot(k['message']));
         run++;
       } else if (entry == 'setKemKey' && err == 'UAKemHolder') {
-        // msig-kem-record (CTR-UA-32): a well-formed record of an msig is refused by its kind, before any signature
+        // msig-kem-record (CTR-UA-0032): a well-formed record of an msig is refused by its kind, before any signature
         final k = byKey((p['kemRecords'] as List).cast<Map>(), 'id', m['row']);
         final t = byKey(regs, 'ua', set['ua']);
         expect(_kind(t), m['kind'], reason: '$name');
         expect(
-          _err(
-            () => kemRecordMessage(_kind(t), _b(set['ua']), BigInt.from(k['version'] as int), _b(set['kemPk'])),
-          ).code,
+          _err(() => kemRecordMessage(_kind(t), _b(set['ua']), BigInt.from(k['version'] as int), _b(set['kemPk'])))
+              .code,
           err,
           reason: '$name',
         );
@@ -837,7 +836,7 @@ void main() {
     expect(_err(() => holderPopMessage(0x0130, u, kemPk: _kem(1600))).code, 'UAKemKeyLength');
     expect(_err(() => holderPopMessage(0x0130, u, kemPk: _kem(1601, 0))).code, 'UAKemScheme');
     expect(_err(() => holderPopMessage(0x0101, u, kemPk: _kem(1601))).code, 'UAKemHolder');
-    // CTR-UA-32: a PQ-eligible msig holds a PQZ key but no KEM key, in the pop message and the registry call
+    // CTR-UA-0032: a PQ-eligible msig holds a PQZ key but no KEM key, in the pop message and the registry call
     final mq = byKey(regs, 'name', 'msig-pq/n2048-kmax1024');
     expect(
       _err(() => holderPopMessage(0x0120, _b(mq['ua']), keyData: _b(mq['keyData']), kemPk: _kem(1601))).code,
@@ -889,7 +888,7 @@ void main() {
       expect(fill2, c['fill'], reason: name);
       commits++;
     }
-    expect(commits, 7); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-32)
+    expect(commits, 7); // + mldsa87, fndsa1024; msig-pq/<set> without a KEM key (CTR-UA-0032)
     for (final k in (p['kemRecords'] as List).cast<Map>()) {
       expect(
         setKemKeyArgs(_b(k['ua']), k['version'] as int, _b(k['kemPk']), recordSig(k)),
@@ -939,11 +938,11 @@ void main() {
     );
     expect(registerCalldataLimit, 261909);
     final (full, none) = call('n2560-kmax16384', 20480, kemCommit: false);
-    expect(registryCalldataLength('register', full), 262116);
+    expect(registryCalldataLength('register', full), 262180);
     expect(none, isNull);
     final (auto, committed) = call('n2560-kmax16384', 20480);
     final fill = committed!;
-    expect(registryCalldataLength('register', auto), 260548);
+    expect(registryCalldataLength('register', auto), 260612);
     expect(registryCalldataLength('setKemKey', fill), 2020);
     expect(fill['kem'], kemKeyOf(kemPk));
     expect(fill['ua'], _hx(uaOf(0x0131, x5a(1952))));
@@ -958,15 +957,39 @@ void main() {
     var n = 0;
     for (final v in valid) {
       final (entry, size) = switch (_kind(v)) {
-        0x0100 => ('registerWebAuthn', 580),
-        0x0110 || 0x0112 => ('registerMuSig2', 1124),
-        0x0111 || 0x0113 => ('registerFrost', 2308),
+        0x0100 => ('registerWebAuthn', 644),
+        0x0110 || 0x0112 => ('registerMuSig2', 1188),
+        0x0111 || 0x0113 => ('registerFrost', 2372),
         _ => ('', 0),
       };
       if (size == 0) continue;
       final (a, _) = registrationArgs(_kind(v), _b(v['keyData']), pop: Uint8List(32));
       expect(a['entry'], entry);
       expect(registryCalldataLength(entry, a), size, reason: v['name'] as String);
+      if (entry == 'registerWebAuthn') {
+        // ZAP-0054 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+        final sig = {
+          'keyData': '0x33',
+          'signature': '0x4455',
+          'members': [
+            {
+              'index': 2,
+              'members': [
+                {'index': 3, 'sig': '0x66'},
+              ],
+              'sig': '0x77',
+            },
+          ],
+        };
+        final kem = {'scheme': 1, 'mlkemEk': '0x1122', 'x25519': '0x${'00' * 32}'};
+        final attrs = {
+          ...a['attrs'] as Map,
+          'paymentKems': [
+            {'family': 1, 'version': 7, 'kem': kem, 'sig': sig},
+          ],
+        };
+        expect(registryCalldataLength(entry, {...a, 'attrs': attrs}), 1604);
+      }
       final k = a['key'] as Map;
       final packed = switch (entry) {
         'registerWebAuthn' => [..._b(k['x']), ..._b(k['y']), ..._b(k['rpIdHash'])],
@@ -1091,7 +1114,7 @@ void main() {
 
   test('nested records', () {
     final kem = (n['kemRecords'] as List).cast<Map>(), pqz = (n['pqzKeyRecords'] as List).cast<Map>();
-    // CTR-UA-32 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused by its kind
+    // CTR-UA-0032 (T66a): an msig holds no KEM key, so no KEM record; a well-formed one is refused by its kind
     expect([kem.length, pqz.length], [0, 4]);
     final pq = byKey((n['registrations'] as List).cast<Map>(), 'name', 'msig-nested-pq');
     expect(_err(() => kemRecordMessage(0x0120, _b(pq['ua']), BigInt.one, _kem(1601))).code, 'UAKemHolder');
@@ -1143,7 +1166,7 @@ void main() {
     }
   });
 
-  // CTR-UA-37: the bytes of UAMemberSig give back the slot, an msig slot its list, with no new signature
+  // CTR-UA-0037: the bytes of UAMemberSig give back the slot, an msig slot its list, with no new signature
   test('nested replay', () {
     void refused(Uint8List key, int index, Uint8List stored) =>
         expect(_err(() => replayedMemberSig(key, index, stored)).code, 'UAUnauthorized');
@@ -1162,7 +1185,7 @@ void main() {
       refused(key, index, Uint8List.fromList([...stored, 0]));
       refused(key, index, Uint8List(0));
       refused(key, index, Uint8List.fromList(stored)..[64 + 32 + 29] = 1); // a leaf index over uint16
-      // CTR-UA-74: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
+      // CTR-UA-0074: the list followed by the member's version tag gives the tag back; 8 zero bytes refused
       final tag = Uint8List.fromList([0, 0, 0, 0, 0, 0, 0, 2]);
       final tagged = replayedMemberSig(key, index, Uint8List.fromList([...stored, ...tag]));
       expect([_hx(tagged.$3!), _hx(encodeInnerSigs(tagged.$2))], [_hx(tag), m['stored']]);
@@ -1269,12 +1292,12 @@ void main() {
       expect(fill, isNull);
       expect(jsonEncode(args), jsonEncode(r['args']), reason: r['name'] as String);
       final m = ((args['key'] as Map)['members'] as List).length;
-      // empty attrs 288, a 128-byte pop 160, no pqzPop 32
-      expect(registryCalldataLength('registerBlsMulti', args), 4 + 128 + 96 + 288 + 32 + 384 * m + 288 + 160 + 32);
+      // empty attrs 352, a 128-byte pop 160, no pqzPop 32
+      expect(registryCalldataLength('registerBlsMulti', args), 4 + 128 + 96 + 288 + 32 + 384 * m + 352 + 160 + 32);
     }
   });
 
-  // CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry.
+  // CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12): a registration goes only where kindHome(kind) == registry.
   group('registration target', () {
     final gen1 = '0x${'aB' * 20}', gen2 = Uint8List.fromList(List.filled(20, 0x22)), zero = Uint8List(20);
     final gen1Bytes = Uint8List.fromList(List.filled(20, 0xab));

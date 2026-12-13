@@ -16,7 +16,7 @@ interface IListOps {
     function enableFeature(uint8 bit, bytes32 chainUid_) external;
 }
 
-/// Round 3s (spec §4, §5, §6; CTR-GOV-24): tokens of kind 8 (`i == 0`) and 9 (`i == 1`) as `RegFixture`'s, with the list bits
+/// Round 3s (spec §4, §5, §6; CTR-GOV-0024): tokens of kind 8 (`i == 0`) and 9 (`i == 1`) as `RegFixture`'s, with the list bits
 /// and `KYC` of `on` set at creation, `locked` locked, no registry unless asked. `issuer` holds every list bit that is valid
 /// and not locked off (the issuer seat, §6.3). Kind 8 mints `SUPPLY` to `alice` (listed by init under `ALLOWLIST`, P1-2);
 /// kind 9: `alice` is listed by the issuer first, then wraps `SUPPLY`.

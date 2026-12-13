@@ -13,7 +13,7 @@ using NUnit.Framework;
 namespace Nethermind.Pqz.Test;
 
 /// <summary>P6f Task 3: ML-DSA-44 / -65 in the EIP-8355 layout through .NET 10's MLDsa (OpenSSL), D5 / R4; ML-DSA-87 since
-/// CTR-UA-39 (owner 2026-11-04).</summary>
+/// CTR-UA-0039 (owner 2026-11-04).</summary>
 public class MlDsaTests
 {
     private static JsonObject Ext => JsonNode.Parse(File.ReadAllText(Repo.Path_("smartcontracts", "vectors", "ua", "pq_external.json")))!.AsObject();
@@ -308,9 +308,9 @@ public class MlDsaTests
     [Test]
     public void Calibrated_mldsa44_price()
     {
-        Assert.That(MlDsa.Calibrated44Gas, Is.EqualTo(59_000).And.GreaterThanOrEqualTo(MlDsa.Base44));
+        Assert.That(MlDsa.Calibrated44Gas, Is.EqualTo(111_712).And.GreaterThanOrEqualTo(MlDsa.Base44));
         IReleaseSpecStub spec = new(PqzPrecompileTests.Schedule(mldsa44Gas: MlDsa.Calibrated44Gas));
-        Assert.That(MlDsa44Precompile.Instance.DataGasCost(new byte[MlDsa.Pk44 + MlDsa.Sig44 + 32], spec.Spec), Is.EqualTo(59_006));
+        Assert.That(MlDsa44Precompile.Instance.DataGasCost(new byte[MlDsa.Pk44 + MlDsa.Sig44 + 32], spec.Spec), Is.EqualTo(111_718));
     }
 
     /// <summary>TODO 3zg (owner 2026-11-15): the calibrated ML-DSA-65 price, written by <c>add-schedule.py --mldsa</c>,
@@ -318,12 +318,12 @@ public class MlDsaTests
     [Test]
     public void Calibrated_mldsa65_price()
     {
-        Assert.That(MlDsa.Calibrated65Gas, Is.EqualTo(100_000).And.GreaterThanOrEqualTo(MlDsa.Base65));
+        Assert.That(MlDsa.Calibrated65Gas, Is.EqualTo(151_712).And.GreaterThanOrEqualTo(MlDsa.Base65));
         IReleaseSpecStub spec = new(PqzPrecompileTests.Schedule(mldsa65Gas: MlDsa.Calibrated65Gas));
-        Assert.That(MlDsa65Precompile.Instance.DataGasCost(new byte[MlDsa.Pk65 + MlDsa.Sig65 + 32], spec.Spec), Is.EqualTo(100_006));
+        Assert.That(MlDsa65Precompile.Instance.DataGasCost(new byte[MlDsa.Pk65 + MlDsa.Sig65 + 32], spec.Spec), Is.EqualTo(151_718));
     }
 
-    /// <summary>CTR-UA-39 Q4: EIP-8355's ML-DSA-87 base 13,500 + 6 per word above the split; a schedule without
+    /// <summary>CTR-UA-0039 Q4: EIP-8355's ML-DSA-87 base 13,500 + 6 per word above the split; a schedule without
     /// <c>mldsa87Gas</c> prices the address as no schedule does (it is not in that schedule's precompile set either:
     /// SpecTests), a schedule with it at its own value. The calibrated value (2026-11-15) is above the base.</summary>
     [Test]
@@ -336,7 +336,7 @@ public class MlDsaTests
         Assert.That(MlDsa87Precompile.Instance.DataGasCost(input, new IReleaseSpecStub(without).Spec), Is.EqualTo(ulong.MaxValue));
         PqzSchedule with = PqzPrecompileTests.Schedule(mldsa87Gas: MlDsa.Calibrated87Gas);
         Assert.That(MlDsa87Precompile.Instance.DataGasCost(input, new IReleaseSpecStub(with).Spec), Is.EqualTo(MlDsa.Calibrated87Gas + 6));
-        Assert.That(MlDsa.Calibrated87Gas, Is.EqualTo(135_000).And.GreaterThanOrEqualTo(MlDsa.Base87));
+        Assert.That(MlDsa.Calibrated87Gas, Is.EqualTo(203_712).And.GreaterThanOrEqualTo(MlDsa.Base87));
         Assert.That(PqzAddresses.MlDsa87, Is.EqualTo(new Address("0x000000000000000000000000000000005caa0014")));
     }
 }

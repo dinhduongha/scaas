@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The ANS-104 cross-check both ways (chains-arweave plan T16; CLI-UAL-64): for every row of smartcontracts/vectors/arweave/
+// The ANS-104 cross-check both ways (chains-arweave plan T16; CLI-UAL-0064): for every row of smartcontracts/vectors/arweave/
 // items.json, the item the pinned arbundles (@dha-team/arbundles 1.2.0, this directory's lock file) builds from the same key,
 // data, tags, target and anchor is byte-identical to ours, and arbundles' own `DataItem.verify` accepts ours; then items
 // arbundles builds under other keys parse with clientkeys' verifying parser and their ids match. Outside clientkeys' tree:

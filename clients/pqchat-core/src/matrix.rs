@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The Matrix store (CLI-PQC-05, spec §6): the app's live Matrix client behind [`MatrixTransport`], the event of an envelope
+//! The Matrix store (CLI-PQC-0005, spec §6): the app's live Matrix client behind [`MatrixTransport`], the event of an envelope
 //! (UA-7 P15: type `net.scaas.pqchat.v1`, content `{"v": 1, "hint": <base64>, "env": <base64>}`, base64 of RFC 4648 §4 with
 //! padding, the `matrixEvent` row's form, and only that form read back), and the binding of rooms and Matrix ids (§6.2,
 //! Fable K8). A room counts for a session only if this client created it for that session or joined it through that
@@ -16,62 +16,19 @@ use crate::model::at;
 use crate::reads::SessionRef;
 use crate::session::{Me, StoreEntry};
 use crate::{Event, Items, PqChat, PqChatError};
-use async_trait::async_trait;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use scaas_sdk::app_core::AppUaSig;
 use scaas_sdk::pqchat_records::PqChatCard;
 use serde_json::{json, Value};
 
-/// One `net.scaas.pqchat.v1` event of a room as the transport hands it: its sender's Matrix id and its content's JSON bytes.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RoomEvent {
-    pub sender: String,
-    pub content: Vec<u8>,
-}
+// The transport trait, its error and value types and the conformance test live in `pqchat-transport` (CLI-MTX-0001), so that
+// `scaas-matrix` implements the trait without this crate and this crate pulls no Matrix crate; re-exported at their old paths.
+pub use pqchat_transport::{
+    conformance, HistoryPage, MatrixTransport, RoomEvent, Seen, TransportError, Witness, EVENT_MAX,
+    EVENT_TYPE,
+};
 
-/// A page of a room's `net.scaas.pqchat.v1` history, oldest first, and the token of the page before it (`None`: the room's
-/// first event or the server's retention limit reached).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct HistoryPage {
-    pub events: Vec<RoomEvent>,
-    pub before: Option<String>,
-}
-
-/// The app's Matrix client as the crate uses it (spec §6.1). **In a room the crate has bound, an implementation sends no
-/// Matrix read receipt, read marker, typing notice or presence update, and joins only on the crate's call** (UA-7 P15, D10:
-/// a receipt of an event shown would be a signal that depends on a decryption); [`conformance`] holds an implementation to
-/// it. Errors carry no room id or Matrix id (`MatrixRoom` for a room that cannot be created, joined or written).
-#[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
-#[cfg_attr(not(target_arch = "wasm32"), async_trait)]
-pub trait MatrixTransport: Send + Sync {
-    /// The account's own Matrix id.
-    fn user_id(&self) -> String;
-    /// A new private room **without Matrix encryption** (CLI-PQC-05); its id.
-    async fn create_room(&self) -> Result<String, PqChatError>;
-    /// Whether the account is joined to `room` now.
-    async fn joined(&self, room: &str) -> Result<bool, PqChatError>;
-    /// The Matrix ids `room` holds now, joined or invited (a room the account is joined to).
-    async fn members(&self, room: &str) -> Result<Vec<String>, PqChatError>;
-    /// Joins `room` (an invite held by [`MatrixTransport::hold_invite`] is answered by this call only).
-    async fn join(&self, room: &str) -> Result<(), PqChatError>;
-    async fn invite(&self, room: &str, user: &str) -> Result<(), PqChatError>;
-    async fn remove(&self, room: &str, user: &str) -> Result<(), PqChatError>;
-    /// `user` given (or no longer given) the power level that invites and removes; it grants no PqChat right.
-    async fn set_admin(&self, room: &str, user: &str, admin: bool) -> Result<(), PqChatError>;
-    /// Sends one [`EVENT_TYPE`] event with `content` (an [`event`]) in `room`.
-    async fn send_event(&self, room: &str, content: Value) -> Result<(), PqChatError>;
-    /// The page of `room`'s [`EVENT_TYPE`] events before `before` (`None`: the latest).
-    async fn history(&self, room: &str, before: Option<String>)
-        -> Result<HistoryPage, PqChatError>;
-    /// An invite to `room` held unanswered (`hold`), or no longer held: a pending session's room (CLI-PQC-08, §13 O5 (c)).
-    async fn hold_invite(&self, room: &str, hold: bool);
-}
-
-/// The event type.
-pub const EVENT_TYPE: &str = "net.scaas.pqchat.v1";
-/// An event's content above this is dropped (`decode`): a homeserver's event bound.
-pub const EVENT_MAX: usize = 65_536;
 /// History pages read back at most per room and call (the rest: the server's retention, or the next call).
 pub const HISTORY_PAGES: usize = 64;
 /// Events of one history read processed at most.
@@ -80,6 +37,9 @@ pub const HISTORY_MAX: usize = 4096;
 pub const MXIDS_MAX: usize = 8;
 /// Events kept per room while the seed is locked; past it the room is read again from its history at unlock.
 pub const LOCKED_MAX: usize = 64;
+/// Bound rooms listed for [`PqChat::tell_bound_rooms`], at most.
+pub const BOUND_MAX: usize = 4096;
+const BOUND_INDEX: &str = "mroom-index";
 
 /// The content of the event carrying `env` under `hint`.
 pub fn event(hint: &[u8], env: &[u8]) -> Value {
@@ -144,7 +104,7 @@ pub enum RoomUse {
 pub enum MatrixIn {
     /// a room no accepted session binds: not ours, nothing counted
     Ignored,
-    /// kept while the seed is locked (CLI-PQC-10)
+    /// kept while the seed is locked (CLI-PQC-0010)
     Kept,
     /// the room's session's outcome
     Read(Incoming),
@@ -195,67 +155,101 @@ impl PqChat {
         self.matrix().ok_or(PqChatError::MatrixDetached)
     }
 
-    pub(crate) fn room_bind(&self, room: &str) -> Result<Option<RoomBind>, PqChatError> {
-        Items(&*self.store).get(&room_key(room))
+    pub(crate) async fn room_bind(&self, room: &str) -> Result<Option<RoomBind>, PqChatError> {
+        Items(&*self.store).get(&room_key(room)).await
     }
 
     /// The session `room` serves on this device, if any.
-    pub fn room_session(&self, room: &str) -> Result<Option<String>, PqChatError> {
-        Ok(self.room_bind(room)?.and_then(|b| b.session))
+    pub async fn room_session(&self, room: &str) -> Result<Option<String>, PqChatError> {
+        Ok(self.room_bind(room).await?.and_then(|b| b.session))
     }
 
     /// A new room for a session this client is about to create (no Matrix encryption): bound to the session by
     /// [`PqChat::create`] when its list names it.
     pub async fn create_room(&self) -> Result<String, PqChatError> {
         let room = self.transport()?.create_room().await?;
-        Items(&*self.store).update::<RoomBind, _>(&room_key(&room), |b| match b {
-            None => Ok(RoomBind {
-                session: None,
-                created: true,
-            }),
-            Some(_) => Err(PqChatError::MatrixRoom),
-        })?;
+        Items(&*self.store)
+            .update::<RoomBind, _>(&room_key(&room), |b| match b {
+                None => Ok(RoomBind {
+                    session: None,
+                    created: true,
+                }),
+                Some(_) => Err(PqChatError::MatrixRoom),
+            })
+            .await?;
         Ok(room)
     }
 
     /// `room` bound to `session` as the session's creator: only a room this client created and no session holds
     /// (`MatrixRoom`).
-    pub(crate) fn bind_created(&self, room: &str, session: &str) -> Result<(), PqChatError> {
+    pub(crate) async fn bind_created(&self, room: &str, session: &str) -> Result<(), PqChatError> {
         let sid = session.to_ascii_lowercase();
-        Items(&*self.store).update::<RoomBind, _>(&room_key(room), |b| match b {
-            Some(b) if b.created && b.session.as_deref().is_none_or(|s| s == sid) => Ok(RoomBind {
-                session: Some(sid.clone()),
-                created: true,
-            }),
-            _ => Err(PqChatError::MatrixRoom),
-        })?;
+        Items(&*self.store)
+            .update::<RoomBind, _>(&room_key(room), |b| match b {
+                Some(b) if b.created && b.session.as_deref().is_none_or(|s| s == sid) => {
+                    Ok(RoomBind {
+                        session: Some(sid.clone()),
+                        created: true,
+                    })
+                }
+                _ => Err(PqChatError::MatrixRoom),
+            })
+            .await?;
+        self.index_bound(room).await
+    }
+
+    /// `room` released from `session` when that session's first write could not be prepared (review A-1): the room stays
+    /// this client's, free for its next session.
+    pub(crate) async fn release_created(
+        &self,
+        room: &str,
+        session: &str,
+    ) -> Result<(), PqChatError> {
+        let sid = session.to_ascii_lowercase();
+        Items(&*self.store)
+            .update::<RoomBind, _>(&room_key(room), |b| match b {
+                Some(b) if b.created && b.session.as_deref() == Some(sid.as_str()) => {
+                    Ok(RoomBind {
+                        session: None,
+                        created: true,
+                    })
+                }
+                Some(b) => Ok(b),
+                None => Err(PqChatError::MatrixRoom),
+            })
+            .await?;
         Ok(())
     }
 
     /// The Matrix ids `ua` asserted (each by its contact card or an envelope signed by `ua` received from that sender), at
     /// most [`MXIDS_MAX`].
-    pub fn matrix_ids_of(&self, ua: &str) -> Result<Vec<String>, PqChatError> {
-        Ok(Items(&*self.store).get(&mxid_key(ua))?.unwrap_or_default())
+    pub async fn matrix_ids_of(&self, ua: &str) -> Result<Vec<String>, PqChatError> {
+        Ok(Items(&*self.store)
+            .get(&mxid_key(ua))
+            .await?
+            .unwrap_or_default())
     }
 
     /// `sender` asserted by `ua` (the oldest dropped past [`MXIDS_MAX`]: an id relayed by another sender cannot crowd out
     /// the UA's own for good, it only adds one).
-    fn bind_mxid(&self, ua: &str, sender: &str) -> Result<(), PqChatError> {
-        Items(&*self.store).update::<Vec<String>, _>(&mxid_key(ua), |m| {
-            let mut m = m.unwrap_or_default();
-            if !m.iter().any(|x| x == sender) {
-                m.push(sender.to_string());
-            }
-            while m.len() > MXIDS_MAX {
-                m.remove(0);
-            }
-            Ok(m)
-        })?;
+    async fn bind_mxid(&self, ua: &str, sender: &str) -> Result<(), PqChatError> {
+        Items(&*self.store)
+            .update::<Vec<String>, _>(&mxid_key(ua), |m| {
+                let mut m = m.unwrap_or_default();
+                if !m.iter().any(|x| x == sender) {
+                    m.push(sender.to_string());
+                }
+                while m.len() > MXIDS_MAX {
+                    m.remove(0);
+                }
+                Ok(m)
+            })
+            .await?;
         Ok(())
     }
 
     /// A contact card the user received out of band (UA-7 §14 O7): checked by the SDK for its own UA (V1 on `chain`'s
-    /// registry at the final block, a trusted read); its Matrix id then counts for that UA (CLI-PQC-05) beside those its
+    /// registry at the final block, a trusted read); its Matrix id then counts for that UA (CLI-PQC-0005) beside those its
     /// envelopes bound. `CardRefused` when it does not count; `false` for a card without a Matrix id (nothing bound).
     pub async fn add_card(
         &self,
@@ -274,13 +268,17 @@ impl PqChat {
         if card.matrix_id.is_empty() {
             return Ok(false);
         }
-        self.bind_mxid(&card.ua, &card.matrix_id)?;
+        self.bind_mxid(&card.ua, &card.matrix_id).await?;
         Ok(true)
     }
 
     /// `ua`'s Matrix id as `claimed` (an epoch's `sealedInfo` map, the author's claim) when `ua` asserted it.
-    fn bound_id(&self, ua: &str, claimed: Option<&String>) -> Result<Option<String>, PqChatError> {
-        let held = self.matrix_ids_of(ua)?;
+    async fn bound_id(
+        &self,
+        ua: &str,
+        claimed: Option<&String>,
+    ) -> Result<Option<String>, PqChatError> {
+        let held = self.matrix_ids_of(ua).await?;
         Ok(claimed.filter(|c| held.contains(c)).cloned())
     }
 
@@ -288,16 +286,17 @@ impl PqChat {
     /// has not confirmed it; refused (shown with the reason, `RoomNotUsed`) when another session holds it, or when the
     /// account had joined it before this client bound it and one of its members does not check against `ep` (a fresh
     /// device's room: every id it holds, joined or invited, is the account's own or one `ep`'s `sealedInfo` maps to a member
-    /// of `ep`); else joined (an invite held answered) and bound.
+    /// of `ep`); else joined (an invite held answered) and bound. Every `Bound` answer is told to the attached transport
+    /// ([`MatrixTransport::bound`]), so a fresh device or a new Matrix login treats the room as this session's.
     pub async fn join_room(&self, ep: &OpenEpoch) -> Result<RoomUse, PqChatError> {
-        self.require_accepted(&ep.epoch.session_id)?;
+        self.require_accepted(&ep.epoch.session_id).await?;
         let sid = ep.epoch.session_id.to_ascii_lowercase();
         let info = self.info_of(ep)?;
         let Some(room) = room_of(&info.stores) else {
             return Ok(RoomUse::None);
         };
         let entry = StoreEntry::Matrix { room: room.into() };
-        if !self.prefs(&sid)?.confirmed.contains(&entry) {
+        if !self.prefs(&sid).await?.confirmed.contains(&entry) {
             return Ok(RoomUse::Unconfirmed);
         }
         let refuse = |r: RoomRefusal| {
@@ -307,17 +306,17 @@ impl PqChat {
             });
             Ok(RoomUse::Refused(r))
         };
-        match self.room_bind(room)? {
+        match self.room_bind(room).await? {
             Some(RoomBind {
                 session: Some(s), ..
-            }) if s == sid => return Ok(RoomUse::Bound),
+            }) if s == sid => return self.told_bound(room).await,
             Some(RoomBind {
                 session: Some(_), ..
             }) => return refuse(RoomRefusal::OtherSession),
             // created here and not given to a session yet: this one's
             Some(RoomBind { created: true, .. }) => {
-                self.bind_created(room, &sid)?;
-                return Ok(RoomUse::Bound);
+                self.bind_created(room, &sid).await?;
+                return self.told_bound(room).await;
             }
             _ => {}
         }
@@ -334,30 +333,91 @@ impl PqChat {
             if !members.iter().all(|m| *m == me || known.contains(&m)) {
                 return refuse(RoomRefusal::JoinedBefore);
             }
+            Items(&*self.store)
+                .update::<RoomBind, _>(&room_key(room), |_| {
+                    Ok(RoomBind {
+                        session: Some(sid.clone()),
+                        created: false,
+                    })
+                })
+                .await?;
         } else {
             t.join(room).await?;
-            t.hold_invite(room, false).await;
+            // the binding written before anything else can fail, so a failure below never leaves a joined room unbound
+            Items(&*self.store)
+                .update::<RoomBind, _>(&room_key(room), |_| {
+                    Ok(RoomBind {
+                        session: Some(sid.clone()),
+                        created: false,
+                    })
+                })
+                .await?;
+            // the invite is no longer held (the bound room is the session's from here; a failed release changes nothing)
+            let _ = t.hold_invite(room, false).await;
         }
-        Items(&*self.store).update::<RoomBind, _>(&room_key(room), |_| {
-            Ok(RoomBind {
-                session: Some(sid.clone()),
-                created: false,
-            })
-        })?;
+        self.index_bound(room).await?;
+        t.bound(room).await?;
         Ok(RoomUse::Bound)
     }
 
-    /// A `net.scaas.pqchat.v1` event of `room` handed in by the app's client: kept while the seed is locked (CLI-PQC-10);
+    /// `room` added to the list of bound rooms (at most [`BOUND_MAX`], the oldest dropped), read by
+    /// [`PqChat::tell_bound_rooms`].
+    async fn index_bound(&self, room: &str) -> Result<(), PqChatError> {
+        Items(&*self.store)
+            .update::<Vec<String>, _>(BOUND_INDEX, |v| {
+                let mut v = v.unwrap_or_default();
+                if !v.iter().any(|r| r == room) {
+                    v.push(room.to_string());
+                }
+                while v.len() > BOUND_MAX {
+                    v.remove(0);
+                }
+                Ok(v)
+            })
+            .await?;
+        Ok(())
+    }
+
+    /// Every room this device binds to an accepted session told to the attached transport ([`MatrixTransport::bound`]), so
+    /// a Matrix client that knows none of them (a fresh device, a new Matrix login, a profile without a store key) treats
+    /// them as PqChat rooms before any session is opened. The app calls it after [`PqChat::attach_matrix`]. How many.
+    pub async fn tell_bound_rooms(&self) -> Result<usize, PqChatError> {
+        let t = self.transport()?;
+        let rooms: Vec<String> = Items(&*self.store)
+            .get(BOUND_INDEX)
+            .await?
+            .unwrap_or_default();
+        let mut n = 0;
+        for room in rooms {
+            if let Some(s) = self.room_session(&room).await? {
+                if self.is_accepted(&s).await? {
+                    t.bound(&room).await?;
+                    n += 1;
+                }
+            }
+        }
+        Ok(n)
+    }
+
+    /// `Bound`, told to the transport when one is attached (none attached: nothing to tell).
+    async fn told_bound(&self, room: &str) -> Result<RoomUse, PqChatError> {
+        if let Some(t) = self.matrix() {
+            t.bound(room).await?;
+        }
+        Ok(RoomUse::Bound)
+    }
+
+    /// A `net.scaas.pqchat.v1` event of `room` handed in by the app's client: kept while the seed is locked (CLI-PQC-0010);
     /// ignored when no accepted session binds the room; else parsed with bounds (`decode`) and read as its session's
-    /// (CLI-PQC-07). A message that passed every check binds its sender's Matrix id to the record's sender UA.
+    /// (CLI-PQC-0007). A message that passed every check binds its sender's Matrix id to the record's sender UA.
     pub async fn matrix_event(&self, room: &str, ev: RoomEvent) -> Result<MatrixIn, PqChatError> {
-        if self.keep_locked(room, &ev)? {
+        if self.keep_locked(room, &ev).await? {
             return Ok(MatrixIn::Kept);
         }
-        let Some(sid) = self.room_session(room)? else {
+        let Some(sid) = self.room_session(room).await? else {
             return Ok(MatrixIn::Ignored);
         };
-        if !self.is_accepted(&sid)? {
+        if !self.is_accepted(&sid).await? {
             return Ok(MatrixIn::Ignored);
         }
         let (hint, env) = match parse(&ev.content) {
@@ -369,7 +429,7 @@ impl PqChat {
         };
         let (r, sender) = self.incoming_from(&sid, &hint, env).await?;
         if let Some(ua) = sender {
-            self.bind_mxid(&ua, &ev.sender)?;
+            self.bind_mxid(&ua, &ev.sender).await?;
         }
         Ok(MatrixIn::Read(r))
     }
@@ -377,8 +437,11 @@ impl PqChat {
     /// `room`'s history read back (to its first event, the server's retention limit, or [`HISTORY_PAGES`] pages), its events
     /// processed oldest first as [`PqChat::matrix_event`] (an id seen is a duplicate); how many were shown.
     pub async fn read_room(&self, room: &str) -> Result<usize, PqChatError> {
-        let sid = self.room_session(room)?.ok_or(PqChatError::MatrixRoom)?;
-        self.require_accepted(&sid)?;
+        let sid = self
+            .room_session(room)
+            .await?
+            .ok_or(PqChatError::MatrixRoom)?;
+        self.require_accepted(&sid).await?;
         let t = self.transport()?;
         let mut pages = vec![];
         let mut before = None;
@@ -414,7 +477,7 @@ impl PqChat {
         me: &Me,
     ) -> Result<RoomSync, PqChatError> {
         let sid = ep.epoch.session_id.to_ascii_lowercase();
-        self.require_accepted(&sid)?;
+        self.require_accepted(&sid).await?;
         let ua = me.ua.to_ascii_lowercase();
         let mut out = RoomSync::default();
         if ep.epoch.author != ua {
@@ -424,7 +487,7 @@ impl PqChat {
         let Some(room) = room_of(&info.stores) else {
             return Ok(out);
         };
-        if self.room_session(room)?.as_deref() != Some(sid.as_str()) {
+        if self.room_session(room).await?.as_deref() != Some(sid.as_str()) {
             return Err(PqChatError::MatrixRoom);
         }
         let done = self
@@ -448,7 +511,7 @@ impl PqChat {
             .iter()
             .filter(|m| m.ua != ua && !was(&m.ua))
         {
-            match self.bound_id(&m.ua, info.matrix.get(&m.ua))? {
+            match self.bound_id(&m.ua, info.matrix.get(&m.ua)).await? {
                 Some(id) => calls.push((0, m.ua.clone(), id)),
                 None => out.unbound.push(m.ua.clone()),
             }
@@ -465,14 +528,14 @@ impl PqChat {
                 if !admin {
                     continue;
                 }
-                match self.bound_id(&m.ua, pinfo.matrix.get(&m.ua))? {
+                match self.bound_id(&m.ua, pinfo.matrix.get(&m.ua)).await? {
                     Some(id) => calls.push((1, m.ua.clone(), id)),
                     None => out.unbound.push(m.ua.clone()),
                 }
             }
         }
         for a in ep.epoch.admins.iter().filter(|a| **a != ua) {
-            if let Some(id) = self.bound_id(a, info.matrix.get(a))? {
+            if let Some(id) = self.bound_id(a, info.matrix.get(a)).await? {
                 calls.push((2, a.clone(), id));
             }
         }
@@ -498,34 +561,39 @@ impl PqChat {
 
 impl PqChat {
     /// While the seed is locked: `ev` kept in the store, every one, up to [`LOCKED_MAX`] per room, past it the room marked
-    /// to be read again from its history (CLI-PQC-10). Nothing is read, sent or answered. `false` when the seed is open.
-    fn keep_locked(&self, room: &str, ev: &RoomEvent) -> Result<bool, PqChatError> {
+    /// to be read again from its history (CLI-PQC-0010). Nothing is read, sent or answered. `false` when the seed is open.
+    async fn keep_locked(&self, room: &str, ev: &RoomEvent) -> Result<bool, PqChatError> {
         if !self.is_locked() {
             return Ok(false);
         }
-        Items(&*self.store).update::<Vec<String>, _>(KEPT_ROOMS, |r| {
-            let mut r = r.unwrap_or_default();
-            if !r.iter().any(|x| x == room) {
-                r.push(room.to_string());
-            }
-            Ok(r)
-        })?;
-        Items(&*self.store).update::<Kept, _>(&kept_key(room), |k| {
-            let mut k = k.unwrap_or_default();
-            if k.events.len() < LOCKED_MAX {
-                k.events.push(ev.clone());
-            } else {
-                k.overflow = true;
-            }
-            Ok(k)
-        })?;
+        Items(&*self.store)
+            .update::<Vec<String>, _>(KEPT_ROOMS, |r| {
+                let mut r = r.unwrap_or_default();
+                if !r.iter().any(|x| x == room) {
+                    r.push(room.to_string());
+                }
+                Ok(r)
+            })
+            .await?;
+        Items(&*self.store)
+            .update::<Kept, _>(&kept_key(room), |k| {
+                let mut k = k.unwrap_or_default();
+                if k.events.len() < LOCKED_MAX {
+                    k.events.push(ev.clone());
+                } else {
+                    k.overflow = true;
+                }
+                Ok(k)
+            })
+            .await?;
         Ok(true)
     }
 
     /// How many events are kept for `room` while locked, and whether its bound was passed.
-    pub fn kept(&self, room: &str) -> Result<(usize, bool), PqChatError> {
+    pub async fn kept(&self, room: &str) -> Result<(usize, bool), PqChatError> {
         let k: Kept = Items(&*self.store)
-            .get(&kept_key(room))?
+            .get(&kept_key(room))
+            .await?
             .unwrap_or_default();
         Ok((k.events.len(), k.overflow))
     }
@@ -533,115 +601,40 @@ impl PqChat {
     /// The events kept while locked, processed in their order (rooms in the order first kept); a room whose bound was
     /// passed read again from its history; each room's items emptied once processed. How many were shown.
     pub(crate) async fn process_kept(&self) -> Result<usize, PqChatError> {
-        let rooms: Vec<String> = Items(&*self.store).get(KEPT_ROOMS)?.unwrap_or_default();
+        let rooms: Vec<String> = Items(&*self.store)
+            .get(KEPT_ROOMS)
+            .await?
+            .unwrap_or_default();
         let mut shown = 0;
         for room in rooms {
             let k: Kept = Items(&*self.store)
-                .get(&kept_key(&room))?
+                .get(&kept_key(&room))
+                .await?
                 .unwrap_or_default();
             for ev in k.events {
                 if let MatrixIn::Read(Incoming::Shown(_)) = self.matrix_event(&room, ev).await? {
                     shown += 1;
                 }
             }
-            let bound = self.room_session(&room)?;
-            if k.overflow && bound.is_some_and(|s| self.is_accepted(&s).unwrap_or(false)) {
+            let accepted = match self.room_session(&room).await? {
+                Some(s) => self.is_accepted(&s).await.unwrap_or(false),
+                None => false,
+            };
+            if k.overflow && accepted {
                 shown += self.read_room(&room).await?;
             }
-            Items(&*self.store).update::<Kept, _>(&kept_key(&room), |_| Ok(Kept::default()))?;
-            Items(&*self.store).update::<Vec<String>, _>(KEPT_ROOMS, |r| {
-                Ok(r.unwrap_or_default()
-                    .into_iter()
-                    .filter(|x| *x != room)
-                    .collect())
-            })?;
+            Items(&*self.store)
+                .update::<Kept, _>(&kept_key(&room), |_| Ok(Kept::default()))
+                .await?;
+            Items(&*self.store)
+                .update::<Vec<String>, _>(KEPT_ROOMS, |r| {
+                    Ok(r.unwrap_or_default()
+                        .into_iter()
+                        .filter(|x| *x != room)
+                        .collect())
+                })
+                .await?;
         }
         Ok(shown)
     }
-}
-
-/// What a homeserver holds of an account's ephemeral and membership signals in one room, as another party sees them: the
-/// conformance test's witness (spec §6.1, K9).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Seen {
-    pub receipts: u64,
-    pub read_markers: u64,
-    pub typing: u64,
-    /// presence updates the account sent (not per room)
-    pub presence: u64,
-    pub joined: bool,
-    pub encrypted: bool,
-    /// [`EVENT_TYPE`] events in the room
-    pub events: u64,
-}
-
-/// The homeserver's side of [`conformance`]: another account on the same server, and what the server holds.
-#[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
-#[cfg_attr(not(target_arch = "wasm32"), async_trait)]
-pub trait Witness: Send + Sync {
-    /// `user`'s signals in `room`, as the server holds them.
-    async fn seen(&self, room: &str, user: &str) -> Result<Seen, PqChatError>;
-    /// A room the other account creates and invites `user` to; its id.
-    async fn invite_me(&self, user: &str) -> Result<String, PqChatError>;
-    /// One [`EVENT_TYPE`] event with `content` sent by the other account in `room`.
-    async fn post(&self, room: &str, content: Value) -> Result<(), PqChatError>;
-}
-
-/// The conformance test of a [`MatrixTransport`] (CLI-PQC-05, K9), run against the fake, the e2e's implementation and
-/// `app-matrix`'s in its own repository: a room it creates is not encrypted and holds the event sent; an invite held is not
-/// answered until [`MatrixTransport::join`]; after sending, reading history and receiving in both rooms, the server holds no
-/// read receipt, read marker, typing notice or presence update of the account. The first failure by name.
-pub async fn conformance(t: &dyn MatrixTransport, w: &dyn Witness) -> Result<(), &'static str> {
-    let me = t.user_id();
-    let room = t.create_room().await.map_err(|_| "create_room")?;
-    let s = w.seen(&room, &me).await.map_err(|_| "witness")?;
-    if s.encrypted {
-        return Err("encrypted");
-    }
-    if !s.joined {
-        return Err("creator not joined");
-    }
-    let ev = event(&[1; 8], &[2; 33]);
-    t.send_event(&room, ev.clone())
-        .await
-        .map_err(|_| "send_event")?;
-    let h = t.history(&room, None).await.map_err(|_| "history")?;
-    let mine = |p: &HistoryPage| {
-        p.events
-            .iter()
-            .any(|e| e.sender == me && parse(&e.content).is_ok())
-    };
-    if !mine(&h) {
-        return Err("history without the event sent");
-    }
-    let other = w.invite_me(&me).await.map_err(|_| "witness")?;
-    t.hold_invite(&other, true).await;
-    w.post(&other, ev).await.map_err(|_| "witness")?;
-    if w.seen(&other, &me).await.map_err(|_| "witness")?.joined {
-        return Err("joined without the crate's call");
-    }
-    t.join(&other).await.map_err(|_| "join")?;
-    if !w.seen(&other, &me).await.map_err(|_| "witness")?.joined {
-        return Err("join not done");
-    }
-    let h = t.history(&other, None).await.map_err(|_| "history")?;
-    if h.events.is_empty() {
-        return Err("history of the joined room empty");
-    }
-    for r in [&room, &other] {
-        let s = w.seen(r, &me).await.map_err(|_| "witness")?;
-        if s.receipts > 0 {
-            return Err("read receipt");
-        }
-        if s.read_markers > 0 {
-            return Err("read marker");
-        }
-        if s.typing > 0 {
-            return Err("typing notice");
-        }
-        if s.presence > 0 {
-            return Err("presence");
-        }
-    }
-    Ok(())
 }

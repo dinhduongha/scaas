@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """P6-ANON S8: add-schedule.py <chainspec.json> <calib-engine-pqz.json> <timestamp> <out.json> [--ops 7] [--id pqzl] [--selftest]
+        [--pool]
 
 Path A on a chain that already has engine.Pqz (RUNBOOK "Two activation paths"): writes <out> = <chainspec> with one more
 schedule at <timestamp> (decimal or 0x hex, after the last one): a copy of the last schedule whose rows of the given ops
@@ -9,15 +10,26 @@ already made would re-price history and split a re-synced node from the chain. R
 chainspec without engine.Pqz, or any other difference. Prints the new rows (with the old price and the change when the
 last schedule had the row). --id (Rust PQZL roll-out, 2026-10-19) also limits the replaced rows to one proof system:
 pqzl, pqzh (the ids of the library's set: PQZ_SET, default n2304-kmax4096, from pqz-core/params/sets/<set>/set.json,
-gen_set.py's) or a hex prefix of the proofSystemId; --selftest also takes selftestGas from the calibration file (every
-other price stays). Refuses a calibration file with other than one schedule, one that lacks a row of the replaced ops
+gen_set.py's) or a hex prefix of the proofSystemId; --selftest also sets selftestGas, to the new schedule's smallest op
+1 .. 7 row (D6), after checking the calibration file's own (every other price stays). Refuses a calibration file with other than one schedule, one that lacks a row of the replaced ops
 / id that the last schedule has (that shape would become a miss), and a duplicate row (review W-F, 2026-10-19).
---mldsa87 (CTR-UA-39, owner 2026-11-04) also sets the optional key mldsa87Gas, which activates MLDSA87 at 0x...5caa0014 from
+--mldsa87 (CTR-UA-0039, owner 2026-11-04) also sets the optional key mldsa87Gas, which activates MLDSA87 at 0x...5caa0014 from
 that schedule on, to MLDSA87_GAS: calibrated 2026-11-15 (TODO 3zd, ../runs/2026-11-15-mldsa87-calib.txt). --mldsa (owner
 2026-11-15) sets all three ML-DSA keys, each calibrated by the same passes (MLDSA65_GAS: owner 2026-11-15, TODO 3zg).
+--fndsa512 <prices.json> and --fndsa1024 <prices.json> (fndsa-precompile FP-4) set the optional keys fndsa512Gas /
+fndsa1024Gas, which activate FNDSA512 / FNDSA1024 at 0x...5caa0015 / 0016 from that schedule on, to the figure of the
+price table (FP-10's output, Task 11a's pq_price.py: one positive integer gas figure per priced kind, keyed by its name,
+fndsa512 and fndsa1024), never a literal or an estimate; a kind the table lacks (withheld by pq_price.py) is refused. fndsa-precompile FP-4 (the plugin's start-up rules, refused here
+before anything is written): no schedule of the result drops a key an earlier one carries (PQ_KEY_DROPPED, the three
+optional keys) or raises an activated price (PQ_PRICE_RAISED, the five ML-DSA / Falcon keys), over the whole list; the
+chainspec has no genesis allocation at a PQ precompile address (PQ_ALLOC_RESERVED, patch-chainspec.py's ADDR).
+--pool (the Merkle hash plan's Task 13; PQP-0051, PQP-0054) sets the five pool scalar fields, poolSelftestGas and op 13's
+four prices, each as the calibration file's first schedule holds it (a positive integer, else refused), as --selftest sets
+selftestGas; poolSelftestGas must be the new schedule's smallest pool proof row (ops 8 .. 12, 14; controller call 39).
 add-schedule.py --check runs the self-check. Run with python3 -I."""
 
 import copy
+import importlib.util
 import json
 import os
 import sys
@@ -30,13 +42,55 @@ IDS = {
     k: "0x" + _SJ[f"{k}_id"] for k in ("pqzl", "pqzh") if f"{k}_id" in _SJ
 }  # review R4-C3: the set's ids, not v3 / v1
 KEY = lambda r: (r["op"], r["id"].lower(), r["stmtLen"], r.get("legs"), r.get("auditorOn"))
-# CTR-UA-39 Q4, TODO 3zd (owner 2026-11-15): Calibrate in the calib image, two passes 135,000 / 123,000, the larger
+# CTR-UA-0039 Q4, TODO 3zd (owner 2026-11-15): Calibrate in the calib image, two passes 135,000 / 123,000, the larger
 # (../runs/2026-11-15-mldsa87-calib.txt); the plugin's MlDsa.Calibrated87Gas. Was the PROVISIONAL estimate 102,000.
-MLDSA87_GAS = 135_000
+# Raised 135,000 -> 203,712, 59,000 -> 111,712, 100,000 -> 151,712 by CTR-PQZ-0011 calibration-raise (owner 2026-12-13;
+# pq_price.py over the two passes of ../runs/2026-12-13-t30-pq-prices.json).
+MLDSA87_GAS = 203_712
 # owner 2026-11-15: ML-DSA-44 from the same passes, the higher (59,000 / 58,000; was 49,000, P6f 2026-10-15), the plugin's
 # MlDsa.Calibrated44Gas. ML-DSA-65 likewise (TODO 3zg, owner 2026-11-15): 100,000 / 88,000, the higher (was 68,000), the
 # plugin's MlDsa.Calibrated65Gas; with it the forge fixture caps of the 65 precompile path and debit_min_gas moved.
-MLDSA44_GAS, MLDSA65_GAS = 59_000, 100_000
+MLDSA44_GAS, MLDSA65_GAS = 111_712, 151_712
+# fndsa-precompile FP-4: the five PQ verify prices under keep / no rise (the plugin's PqzSchedule.VerifyFields); the
+# first two are required fields of every schedule (the plugin refuses a schedule without one when it parses it)
+VERIFY = ("mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas")
+# the five pool scalar fields (the plugin's PoolSelftestGas and MerkleFields) and the pool proof ops (PqzSchedule.IsPoolOp)
+POOL = ("poolSelftestGas", "poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas")
+POOL_OPS = (8, 9, 10, 11, 12, 14)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_pc = importlib.util.spec_from_file_location("patch_chainspec", os.path.join(_HERE, "patch-chainspec.py"))
+_pcm = importlib.util.module_from_spec(_pc)
+_pc.loader.exec_module(_pcm)
+RESERVED = _pcm.ADDR  # one list: patch-chainspec.py's, the plugin's PqzAddresses.Reserved
+
+
+def schedule_rules(sch):
+    """fndsa-precompile FP-4, as the plugin's CheckKeys: the first broken rule over the whole list (each schedule against
+    the one before it), or None."""
+    for a, b in zip(sch, sch[1:]):
+        at = hex(int(str(b["timestamp"]), 0))
+        for k in VERIFY:
+            if k not in a:
+                continue
+            if k not in b:
+                return f"PQ_KEY_DROPPED {k} {at}: the schedule before carries it ({a[k]})"
+            if b[k] > a[k]:
+                return f"PQ_PRICE_RAISED {k} {at} {a[k]} {b[k]}: a later price is at most the earlier one"
+    return None
+
+
+def fndsa_price(table, kind):
+    """The price table's figure for <kind> (fndsa512 / fndsa1024): a positive integer, else refused; a kind the table lacks
+    (one pq_price.py withheld, FP-10) refused by name."""
+    t = json.load(open(table))
+    if kind not in t:
+        sys.exit(
+            f"{table}: {kind} absent, the price table lacks it (withheld by pq_price.py, FP-10): no {kind}Gas written"
+        )
+    v = t[kind]
+    if type(v) is not int or v <= 0:
+        sys.exit(f"{table}: {kind} {v!r} is not a positive integer gas figure")
+    return v
 
 
 def main(src, cal, ts, out, *flags):
@@ -52,6 +106,8 @@ def main(src, cal, ts, out, *flags):
     sch = g.get("engine", {}).get("Pqz", {}).get("schedules")
     if not sch:
         sys.exit("no engine.Pqz in the chainspec (a first activation is patch-chainspec.py's)")
+    for a in sorted({k.lower().removeprefix("0x") for k in g.get("accounts", {})} & set(RESERVED)):
+        sys.exit(f"PQ_ALLOC_RESERVED 0x{a}: a genesis allocation at a PQ precompile address")
     t = int(ts, 0)
     if t < time.time() + 300:
         sys.exit(f"timestamp {t} is not at least 5 minutes in the future (now {int(time.time())})")
@@ -77,13 +133,36 @@ def main(src, cal, ts, out, *flags):
     if len(set(keys)) != len(keys):
         sys.exit(f"duplicate rows: {sorted({k for k in keys if keys.count(k) > 1}, key=str)}")
     if "--selftest" in flags:
-        s["selftestGas"] = cs["selftestGas"]
+        # D6: the smallest gas of the calibration's own PQZ rows; a pass that timed none has no price for op 6
+        low = min((r["gas"] for r in cs["pqz"] if r["op"] <= 7), default=None)
+        if low is None or cs.get("selftestGas") != low:
+            sys.exit(f"{cal}: selftestGas {cs.get('selftestGas')} is not its smallest op 1 .. 7 row's gas ({low})")
+        # the new schedule's own smallest op 1 .. 7 row, the rows kept from the last schedule included (re-review Y-3:
+        # an import limited by --ops / --id may keep a cheaper row than the calibration's)
+        s["selftestGas"] = min(r["gas"] for r in s["pqz"] if r["op"] <= 7)
+    if "--pool" in flags:
+        for k in POOL:
+            v = cs.get(k)
+            if type(v) is not int or v <= 0:
+                sys.exit(f"{cal}: {k} {v!r} is not a positive integer")
+            s[k] = v
+        low = min((r["gas"] for r in s["pqz"] if r["op"] in POOL_OPS), default=None)
+        if s["poolSelftestGas"] != low:
+            sys.exit(
+                f"{cal}: poolSelftestGas {s['poolSelftestGas']} is not the new schedule's smallest pool row's gas ({low})"
+            )
     if "--mldsa87" in flags or "--mldsa" in flags:
         s["mldsa87Gas"] = MLDSA87_GAS
     if "--mldsa" in flags:
         s["mldsa44Gas"], s["mldsa65Gas"] = MLDSA44_GAS, MLDSA65_GAS
+    for kind in ("fndsa512", "fndsa1024"):
+        if f"--{kind}" in flags:
+            s[f"{kind}Gas"] = fndsa_price(flags[flags.index(f"--{kind}") + 1], kind)
     g2 = copy.deepcopy(g)
     g2["engine"]["Pqz"]["schedules"].append(s)
+    broken = schedule_rules(g2["engine"]["Pqz"]["schedules"])
+    if broken:
+        sys.exit(broken)
     rest = lambda x: (
         {k: v for k, v in x.items() if k != "engine"} | {"engine": {k: v for k, v in x["engine"].items() if k != "Pqz"}}
     )
@@ -95,6 +174,8 @@ def main(src, cal, ts, out, *flags):
         f"{'' if idp == '0x' else f' id {idp[:10]}…'}), "
         f"selftest {s['selftestGas']}, mldsa44 {s['mldsa44Gas']}, mldsa65 {s['mldsa65Gas']}"
         + (f", mldsa87 {s['mldsa87Gas']} (calibrated 2026-11-15)" if "mldsa87Gas" in s else "")
+        + "".join(f", {k[:-3]} {s[k]}" for k in ("fndsa512Gas", "fndsa1024Gas") if k in s)
+        + "".join(f", {k} {s[k]}" for k in POOL if k in s)
     )
     for r in new_rows:
         shape = f" M {r.get('legs')} auditorOn {r.get('auditorOn')}" if r["op"] == 7 else ""
@@ -105,49 +186,107 @@ def main(src, cal, ts, out, *flags):
 
 
 def check():
-    """--check: a chainspec with one PQZL and one PQZH row; --id pqzl replaces only the PQZL row."""
+    """--check: a chainspec with one PQZL and one PQZH row; --id pqzl replaces only the PQZL row. Its ML-DSA prices start at
+    the figures --mldsa writes (no rise); the FP-4 refusals (a dropped optional key, a raised price of each of the five
+    keys, an allocation at each Falcon address), each on its own; --fndsa512 / --fndsa1024 write the price table's
+    figure (a fixture of FP-10's output)."""
     ids = IDS | {"pqzh": IDS.get("pqzh", "0x" + "11" * 32)}  # a set without PQZH: a stand-in second id
     row = lambda i, gas: {"op": 1, "id": ids[i], "stmtLen": 83072, "gas": gas}
     sched = {
         "timestamp": "0x0",
         "pqz": [row("pqzl", 5), row("pqzh", 4)],
         "selftestGas": 4,
-        "mldsa44Gas": 1,
-        "mldsa65Gas": 2,
+        "mldsa44Gas": MLDSA44_GAS,
+        "mldsa65Gas": MLDSA65_GAS,
     }
+    later = lambda: str(int(time.time()) + 900)
     with tempfile.TemporaryDirectory() as d:
-        src, cal, out = (os.path.join(d, f) for f in ("g.json", "c.json", "o.json"))
-        json.dump({"params": {}, "engine": {"Pqz": {"schedules": [sched]}}}, open(src, "w"))
+        src, cal, out, tab = (os.path.join(d, f) for f in ("g.json", "c.json", "o.json", "prices.json"))
+        chainspec = lambda schedules, accounts=None: json.dump(
+            {"params": {}, "engine": {"Pqz": {"schedules": schedules}}, "accounts": accounts or {}}, open(src, "w")
+        )
+        chainspec([sched])
         json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
-        g = main(src, cal, str(int(time.time()) + 900), out, "--ops", "1", "--id", "pqzl")
+        json.dump({"fndsa512": 211, "fndsa1024": 223}, open(tab, "w"))  # fixture values, not prices
+        g = main(src, cal, later(), out, "--ops", "1", "--id", "pqzl")
         assert [r["gas"] for r in g["engine"]["Pqz"]["schedules"][1]["pqz"]] == [4, 3], g
         assert g["engine"]["Pqz"]["schedules"][1]["pqz"][1]["id"] == IDS["pqzl"] == "0x" + _SJ["pqzl_id"], g
-        g = main(src, cal, str(int(time.time()) + 900), out, "--ops", "1")
+        g = main(src, cal, later(), out, "--ops", "1")
         assert sorted(r["gas"] for r in g["engine"]["Pqz"]["schedules"][1]["pqz"]) == [3, 9], g
         assert g["engine"]["Pqz"]["schedules"][1]["selftestGas"] == 4, g
-        g = main(src, cal, str(int(time.time()) + 900), out, "--ops", "1", "--id", "pqzl", "--selftest")
+        g = main(src, cal, later(), out, "--ops", "1", "--id", "pqzl", "--selftest")
         assert g["engine"]["Pqz"]["schedules"][1]["selftestGas"] == 3, g
-        assert "mldsa87Gas" not in g["engine"]["Pqz"]["schedules"][1], g
-        g = main(src, cal, str(int(time.time()) + 900), out, "--ops", "1", "--mldsa87")
-        assert g["engine"]["Pqz"]["schedules"][1]["mldsa87Gas"] == MLDSA87_GAS == 135_000, g
-        assert (g["engine"]["Pqz"]["schedules"][1]["mldsa44Gas"], g["engine"]["Pqz"]["schedules"][1]["mldsa65Gas"]) == (
-            1,
-            2,
-        ), g
-        g = main(src, cal, str(int(time.time()) + 900), out, "--ops", "1", "--mldsa")
+        # re-review Y-3: only the PQZH row imported (9), the kept PQZL row (5) is the schedule's smallest, not the
+        # calibration's 3
+        g = main(src, cal, later(), out, "--ops", "1", "--id", "pqzh", "--selftest")
+        assert g["engine"]["Pqz"]["schedules"][1]["selftestGas"] == 5, g
+        assert not {"mldsa87Gas", "fndsa512Gas", "fndsa1024Gas"} & set(g["engine"]["Pqz"]["schedules"][1]), g
+        g = main(src, cal, later(), out, "--ops", "1", "--mldsa87")
+        s1 = g["engine"]["Pqz"]["schedules"][1]
+        assert s1["mldsa87Gas"] == MLDSA87_GAS == 203_712, g
+        assert (s1["mldsa44Gas"], s1["mldsa65Gas"]) == (MLDSA44_GAS, MLDSA65_GAS), g
+        g = main(src, cal, later(), out, "--ops", "1", "--mldsa")
         s1 = g["engine"]["Pqz"]["schedules"][1]
         assert (
             (s1["mldsa44Gas"], s1["mldsa65Gas"], s1["mldsa87Gas"])
             == (MLDSA44_GAS, MLDSA65_GAS, MLDSA87_GAS)
-            == (59_000, 100_000, 135_000)
+            == (111_712, 151_712, 203_712)
         ), g
-        assert g["engine"]["Pqz"]["schedules"][0]["mldsa44Gas"] == 1, g
+        g = main(src, cal, later(), out, "--ops", "1", "--fndsa512", tab, "--fndsa1024", tab)
+        s1 = g["engine"]["Pqz"]["schedules"][1]
+        assert (s1["fndsa512Gas"], s1["fndsa1024Gas"]) == (211, 223), "the price table's figures"
+        g = main(src, cal, later(), out, "--ops", "1", "--fndsa512", tab)
+        assert g["engine"]["Pqz"]["schedules"][1]["fndsa512Gas"] == 211, g
+        assert "fndsa1024Gas" not in g["engine"]["Pqz"]["schedules"][1], g
+        # a lower price is no rise
+        chainspec([dict(sched, fndsa512Gas=212)])
+        g = main(src, cal, later(), out, "--ops", "1", "--fndsa512", tab)
+        assert g["engine"]["Pqz"]["schedules"][1]["fndsa512Gas"] == 211, g
+        chainspec([sched])
         for bad in (["--id", "pqzq"], ["--ops", "2"]):
             try:
-                main(src, cal, str(int(time.time()) + 900), out, *bad)
+                main(src, cal, later(), out, *bad)
                 raise AssertionError(bad)
             except SystemExit as e:
                 assert e.code, bad
+
+        def refused(name, want, *flags):
+            try:
+                main(src, cal, later(), out, *(() if "--ops" in flags else ("--ops", "1")), *flags)
+                raise AssertionError(name)
+            except SystemExit as e:
+                assert isinstance(e.code, str) and e.code.startswith(want), (name, e.code)
+                print(f"  refused ({name}): {e.code}")
+
+        # final review C-5: a pool-only pass (no op 1 .. 7 row) gives op 6 no price, absent or the old 2^63 - 1
+        pool = {"op": 9, "id": ids["pqzl"], "stmtLen": 448, "gas": 7}
+        for v in ({}, {"selftestGas": 2**63 - 1}):
+            json.dump({"schedules": [{"pqz": [pool]} | v]}, open(cal, "w"))
+            refused(f"a pool-only pass {v}", f"{cal}: selftestGas", "--ops", "9", "--selftest")
+        json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
+        # fndsa-precompile FP-4: a dropped optional key, each on its own (an earlier schedule carries it, a later not)
+        for k, v in (("mldsa87Gas", MLDSA87_GAS), ("fndsa512Gas", 211), ("fndsa1024Gas", 223)):
+            chainspec([dict(sched, **{k: v}), dict(sched, timestamp="0x1")])
+            refused(f"{k} dropped", f"PQ_KEY_DROPPED {k} 0x1:")
+        # a raised price, each of the five on its own: the last schedule one below the figure the flag writes
+        for k, flag, v in (
+            ("mldsa44Gas", ["--mldsa"], MLDSA44_GAS),
+            ("mldsa65Gas", ["--mldsa"], MLDSA65_GAS),
+            ("mldsa87Gas", ["--mldsa87"], MLDSA87_GAS),
+            ("fndsa512Gas", ["--fndsa512", tab], 211),
+            ("fndsa1024Gas", ["--fndsa1024", tab], 223),
+        ):
+            base = dict(sched, mldsa87Gas=MLDSA87_GAS) if k != "mldsa87Gas" else dict(sched)
+            chainspec([dict(base, **{k: v - 1})])
+            refused(f"{k} raised", f"PQ_PRICE_RAISED {k} ", *flag)
+        # an allocation at each Falcon address, with a first Falcon activation after genesis
+        for a in ("000000000000000000000000000000005caa0015", "000000000000000000000000000000005caa0016"):
+            chainspec([sched], {"0x" + a: {"balance": "0x1"}})
+            refused(f"allocation at 0x{a[-4:]}", f"PQ_ALLOC_RESERVED 0x{a}", "--fndsa512", tab, "--fndsa1024", tab)
+        chainspec([sched])
+        for name, table in (("zero", {"fndsa512": 0}), ("missing", {}), ("not an integer", {"fndsa512": 211.0})):
+            json.dump(table, open(tab, "w"))
+            refused(f"price table {name}", f"{tab}: fndsa512 ", "--fndsa512", tab)
         # review W-F: a calibration file that lacks a replaced row, has a duplicate row or more than one schedule
         for name, cal_s in (
             ("dropped", [dict(sched, pqz=[row("pqzh", 9)])]),
@@ -156,17 +295,54 @@ def check():
         ):
             json.dump({"schedules": cal_s}, open(cal, "w"))
             try:
-                main(src, cal, str(int(time.time()) + 900), out, "--ops", "1")
+                main(src, cal, later(), out, "--ops", "1")
                 raise AssertionError(name)
             except SystemExit as e:
                 assert isinstance(e.code, str) and e.code, name
                 print(f"  refused ({name}): {e.code}")
+        # --pool: the five pool scalar fields written as the calibration output holds them (fixture values, not prices),
+        # none of them without the flag; a field absent or not a positive integer, and a poolSelftestGas that is not the
+        # new schedule's smallest pool row, refused
+        prow = lambda op, n, gas: {"op": op, "id": ids["pqzl"], "stmtLen": n, "gas": gas}
+        five = dict(zip(POOL, (301, 307, 311, 313, 317)))
+        pcal = lambda **k: json.dump(
+            {"schedules": [dict(sched, pqz=[prow(8, 37424, 302), prow(9, 448, 301)], **(five | k))]}, open(cal, "w")
+        )
+        pcal()
+        g = main(src, cal, later(), out, "--ops", "8,9", "--pool")
+        s1 = g["engine"]["Pqz"]["schedules"][1]
+        assert {k: s1[k] for k in POOL} == five, s1
+        assert sorted(r["gas"] for r in s1["pqz"] if r["op"] in POOL_OPS) == [301, 302], s1
+        g = main(src, cal, later(), out, "--ops", "8,9")
+        assert not set(POOL) & set(g["engine"]["Pqz"]["schedules"][1]), g
+        for k in POOL:
+            for bad in (None, 0, 307.0):
+                pcal(**{k: bad})
+                if bad is None:
+                    json.dump(
+                        {
+                            "schedules": [
+                                dict(
+                                    sched,
+                                    pqz=[prow(8, 37424, 302), prow(9, 448, 301)],
+                                    **{x: v for x, v in five.items() if x != k},
+                                )
+                            ]
+                        },
+                        open(cal, "w"),
+                    )
+                refused(f"--pool {k} {bad!r}", f"{cal}: {k} ", "--ops", "8,9", "--pool")
+        pcal(poolSelftestGas=302)
+        refused(
+            "--pool poolSelftestGas not the smallest", f"{cal}: poolSelftestGas 302 is not", "--ops", "8,9", "--pool"
+        )
+        json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
         # a new shape (no row in the last schedule) is no drop: the op 7 roll-out of 2026-10-17 added its rows so
         json.dump(
             {"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9), dict(row("pqzl", 8), op=2)])]},
             open(cal, "w"),
         )
-        g = main(src, cal, str(int(time.time()) + 900), out, "--ops", "1,2")
+        g = main(src, cal, later(), out, "--ops", "1,2")
         assert sorted(r["gas"] for r in g["engine"]["Pqz"]["schedules"][1]["pqz"]) == [3, 8, 9], g
     print(f"add-schedule --check ({SET}, pqzl {IDS['pqzl'][:10]}…): ok")
 

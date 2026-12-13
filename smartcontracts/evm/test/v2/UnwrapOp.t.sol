@@ -58,7 +58,7 @@ contract HookRecipient is ITokensReceived {
     }
 }
 
-/// T2: unwrap không gas = `mtxExecute(unwrap(uint256,address,uint256))`, allowlisted `AMOUNT(0)` (CTR-MTX-12).
+/// T2: unwrap không gas = `mtxExecute(unwrap(uint256,address,uint256))`, allowlisted `AMOUNT(0)` (CTR-MTX-0012).
 contract UnwrapOpTest is V2Fixture {
     uint256 constant PK = 0xA11CE;
     address alice;

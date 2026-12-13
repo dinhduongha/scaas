@@ -14,7 +14,7 @@ MUTANTS = [
     (
         "the profile's pinned_reads never reaches the pool",
         [(L, "\n                            .with_pinned_reads(p.pinned_reads),", ",")],
-        T + "--test evm_profiles pinned_reads_follow_the_profile",
+        T + "--test evm_chain_profiles pinned_reads_follow_the_profile",
     ),
     (
         "pinned_reads false accepted on a non-EVM profile",

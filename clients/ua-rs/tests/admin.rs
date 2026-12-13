@@ -472,7 +472,7 @@ fn typed_ops_approval_keys() {
     assert_eq!(k, b32(&v["ops"][op]["approvalKey"]), "{op}");
 }
 
-/// CTR-GOV-27: `UASetChainEntries` nests `ChainEntries` (its type string last; the field's word its `hashStruct`).
+/// CTR-GOV-0027: `UASetChainEntries` nests `ChainEntries` (its type string last; the field's word its `hashStruct`).
 #[test]
 fn chain_entries_nested() {
     let e = Envelope {

@@ -1,5 +1,5 @@
 // Cross-implementation vectors (deliverable 4): the SAME bytes/digests computed here (@ton/core, the
-// reference) must come out of dms_blockchain/lib/fam_ton.py and scaas-node/src/adapters/ton.rs.
+// reference) must come out of every connector and of scaas-node/src/adapters/ton.rs.
 // UPDATE_VECTORS=1 npx jest tests/vectors.spec.ts rewrites vectors/ton-vectors.json.
 import { Address, beginCell, Cell, external, internal, storeMessage, storeMessageRelaxed, toNano } from "@ton/core";
 import { keyPairFromSeed, sign } from "@ton/crypto";
@@ -12,15 +12,9 @@ import {
   storePaymentMeta,
   storePaymentSettled,
   storeSignedOp,
-} from "../build/jetton/jetton_ScaasJettonWallet";
-import { ScaasJettonMaster } from "../build/jetton/jetton_ScaasJettonMaster";
-import {
-  ScaasRelayFee,
-  storeRelayCall,
-  storeRelayFeePaid,
-  storeRelayFeeRefunded,
-  storeRelayRefund,
-} from "../build/relayfee/relayfee_ScaasRelayFee";
+} from "./wrappers";
+import { ScaasJettonMaster } from "./wrappers";
+import { ScaasRelayFee, storeRelayCall, storeRelayFeePaid, storeRelayFeeRefunded, storeRelayRefund } from "./wrappers";
 import { setup } from "./fixture";
 import {
   domainCell,
@@ -36,7 +30,7 @@ import {
 } from "./helpers";
 
 const FILE = join(__dirname, "..", "vectors", "ton-vectors.json");
-// CTR-MTX-26 shared vectors (`[{name, schema, salt, meta, payId, payLane}]`, hex), read by every family.
+// CTR-MTX-0026 shared vectors (`[{name, schema, salt, meta, payId, payLane}]`, hex), read by every family.
 const PAYMETA: { name: string; salt: string; meta: string; payId: string; payLane: string }[] = JSON.parse(
   readFileSync(join(__dirname, "..", "..", "vectors", "metatx", "legacy", "ua-mtx-merge", "paymeta.json"), "utf8"),
 );
@@ -167,7 +161,7 @@ async function build() {
       }),
     )
     .endCell();
-  // Pay-meta (CTR-MTX-26): the `params` cell and the `PaymentMeta` event of the first shared vector.
+  // Pay-meta (CTR-MTX-0026): the `params` cell and the `PaymentMeta` event of the first shared vector.
   const pmRow = PAYMETA[0];
   const pmMeta = snakeCell(bytes(pmRow.meta));
   const pmParams = payMetaParams(BigInt(pmRow.salt), pmMeta);
@@ -177,7 +171,7 @@ async function build() {
     )
     .endCell();
   const code = walletInit.init!.code;
-  // Relay fee (CTR-MTX-27): ref of a call with refs two levels down, the escrow key, and the router's message bodies.
+  // Relay fee (CTR-MTX-0027): ref of a call with refs two levels down, the escrow key, and the router's message bodies.
   const { bc, admin, newToken, mint, walletOf } = await setup();
   const laneToken = await newToken("L");
   await mint(laneToken, admin.address, 1n);
@@ -339,7 +333,10 @@ async function build() {
 describe("cross-implementation vectors", () => {
   it("match vectors/ton-vectors.json", async () => {
     const v = JSON.parse(JSON.stringify(await build()));
-    if (process.env.UPDATE_VECTORS || !existsSync(FILE)) {
+    // a missing file is refused, never written by a plain run (review T-7)
+    if (!process.env.UPDATE_VECTORS && !existsSync(FILE))
+      throw new Error(`${FILE} is missing: UPDATE_VECTORS=1 writes it`);
+    if (process.env.UPDATE_VECTORS) {
       mkdirSync(join(__dirname, "..", "vectors"), { recursive: true });
       writeFileSync(FILE, JSON.stringify(v, null, 2) + "\n");
     }

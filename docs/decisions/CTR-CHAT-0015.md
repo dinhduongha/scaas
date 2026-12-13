@@ -1,0 +1,9 @@
+### CTR-CHAT-0015 — `PqChat` topics: any registered UA creates one; only its owner updates it and grants writers; nothing hidden, no moderation
+- old: — · status: current · owner: yes · date: 2026-11-07 · normative: contracts/pqchat.md#CTR-CHAT-0015 · superseded-by: —
+
+**Rule.** Owner D18, D19 and Q2 of 2026-11-07: a topic's owner (fixed) updates its name, about and `openReplies` and grants or revokes writers, each at `seq == stored + 1`; no hide flag, no moderator role, no ban list; the instance's owner UA has no right over topics.
+**Why.** Public content stays public; a client may filter locally.
+**Cost if wrong.** What an open topic accepts cannot be removed.
+**Source.** owner 2026-11-07 (D18, D19, Q2); topics spec P37, P41; plan 3c T88. Status: BUILT on branch `ua-mtx-merge` (EVM, `84a1a363`), UNAUDITED.
+
+Change (owner 2026-11-10, before the SCaaS testnet reset 2; status: BUILT on branch `ua-mtx-3p`, group 3p; UNAUDITED): **a topic `name` is 1–512 B.** Old: `createTopic` and `updateTopic` refused a `name` above 128 B (`PqTopicShape`). New: the bound is 512 B in both (`PqChatTopics.NAME_MAX`), an empty name still refused. The record's typehash, fields and storage are unchanged; only the `PqChatTopics` module's code moves (a new `PqChat` release pins it). A topic record goes through `_put` as every `PqChat` record does: one SSTORE2 blob while it fits the chain's limit, else a chain of blobs, as an entry body over one blob; `about` has no bound of its own, so a long `about` chains with any name, and a 512 B name beside a 70,000 B `about` reads back whole (`test_topics_longAboutAndNameChain`). Tests at the boundary: 512 B lands, 513 B and "" are refused, on create and update; the mutants of the bound are killed (`smartcontracts/evm/runs/2026-11-10-ua-mtx-3p/summary.txt`).

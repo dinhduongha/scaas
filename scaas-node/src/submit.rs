@@ -87,7 +87,7 @@ pub struct MetaRef {
     /// The subject's nonce is `mtxNonce(address, batch)` (`SmartKeyAccount`, `IMetaTxAddress`); else `mtxNonce(bytes32, batch)`
     /// (tokens, the router, the mandate wallets: one nonce map on ids, ua-mtx-merge plan T14).
     pub addr_nonce: bool,
-    /// A router op's `target` (G1, CTR-GOV-33): a derived subject's nonce is `mtxNonceFor(target, from, batch)` on the router,
+    /// A router op's `target` (G1, CTR-GOV-0033): a derived subject's nonce is `mtxNonceFor(target, from, batch)` on the router,
     /// keyed by the registry the router checks it on; `None` elsewhere and for a router's `UACancelNonce` (no target).
     pub gov_target: Option<Address>,
 }
@@ -271,7 +271,7 @@ struct Sent {
     reserve: u128,
 }
 
-/// T21 L81 (owner O7): the EVM lane's `call` share: a cache part (NODE-JOB-29), the lane's own or a producer's named job.
+/// T21 L81 (owner O7): the EVM lane's `call` share: a cache part (NODE-JOB-0029), the lane's own or a producer's named job.
 fn in_call_share(w: &Work) -> bool {
     use alloy::sol_types::SolCall;
     w.meta.is_none()
@@ -279,10 +279,10 @@ fn in_call_share(w: &Work) -> bool {
 }
 
 /// T21 L63b (owner O8, 2026-11-16): the node store's namespace of the lane's own jobs, the ML-DSA cache parts it sends for a
-/// `register` (NODE-JOB-29): each has a journal row of its own, so after a restart the lane tracks and bumps its nonce.
+/// `register` (NODE-JOB-0029): each has a journal row of its own, so after a restart the lane tracks and bumps its nonce.
 pub const OWN_NAMESPACE: &str = "~node";
 
-/// NODE-JOB-29: a cache part whose simulation reads "over the 2^24 regular gas of a transaction or the RPC gas cap" this many times
+/// NODE-JOB-0029: a cache part whose simulation reads "over the 2^24 regular gas of a transaction or the RPC gas cap" this many times
 /// in a row is taken as the chain's limit (Nethermind answers EIP-7825's cap with the RPC cap's words): the registration is `dead`.
 pub const PART_CAP_WAITS: u32 = 3;
 
@@ -290,7 +290,7 @@ pub const PART_CAP_WAITS: u32 = 3;
 const CALL_SHARE_SPENT: &str = "the call share of this hour's gas budget is spent (breaker.call_budget_pct; the parts in flight count at \
     their gas limit x max fee)";
 
-/// CTR-MTX-86, one rule on every family (the EVM lanes here, the other adapters' `step_once`): a job carrying `receiver_fee`
+/// CTR-MTX-0086, one rule on every family (the EVM lanes here, the other adapters' `step_once`): a job carrying `receiver_fee`
 /// (the old name) or `payee_fee` is refused by name, never relayed without the payee's fee authorization. The node builds no
 /// payee fee: it goes as the named EVM entry `mtxPayWithPayeeFee` (an `op`); the other families have no such entry.
 pub fn refuse_payee_fee_fields(job: &Job) -> Result<()> {
@@ -305,14 +305,14 @@ pub fn refuse_payee_fee_fields(job: &Job) -> Result<()> {
     Ok(())
 }
 
-/// One job, one `Work` (job-api.md): a named `op`, or a transfer struct. NODE-LANE-10 (R84): the unbound `relayer` /
+/// One job, one `Work` (job-api.md): a named `op`, or a transfer struct. NODE-LANE-0010 (R84): the unbound `relayer` /
 /// `feeRecipient` are normalized here (`fee_recipient` = `[[chains]] fee_recipient`), never relayed as the job carries them.
 /// The dedup key is the typed digest of what is built here (`guard::fill_digest`), never the job's `digest` field.
 pub fn work_from_job(job: &Job, fee_recipient: Option<Address>) -> Result<Work> {
     work_from_job_with(job, fee_recipient, &crate::service::Types::default())
 }
 
-/// [`work_from_job`] with the chain's services (`Guard::work`): a `service` job (proposed NODE-JOB-25) is built only here.
+/// [`work_from_job`] with the chain's services (`Guard::work`): a `service` job (proposed NODE-JOB-0025) is built only here.
 pub fn work_from_job_with(
     job: &Job,
     fee_recipient: Option<Address>,
@@ -347,7 +347,7 @@ pub fn work_from_job_with(
         return ua_work(job, fee_recipient);
     }
     if job.metatx.is_some() {
-        // R43 / CTR-MTX-30: an address `MetaTransfer` names the token's `mtxExecuteTransfer(MetaTransfer, bytes)` (or the address
+        // R43 / CTR-MTX-0030: an address `MetaTransfer` names the token's `mtxExecuteTransfer(MetaTransfer, bytes)` (or the address
         // `mtxPayMeta`), which no token has left; refused by name, never relayed to a revert (legacy/ua-mtx-merge/submit.rs)
         anyhow::bail!("OP_KIND_MISMATCH: a metatx job's MetaTransfer names the address mtxExecuteTransfer, no token entry since the \
             merged entries: send ua_metatx with m (UAMetaTransfer, from / to bytes32 ids) and auth (UASig)");
@@ -413,6 +413,48 @@ fn op_work(
 }
 
 /// `(work, a ua* entry)`, one [`Op::parse`]: the job path and the gateway.
+/// CTR-CHAT-0027: the tree entry `data` calls on `PqChat` (`commit` and its pieces, `addWraps`), from the node's rows.
+fn tree_entry(data: &[u8]) -> Option<&'static str> {
+    const TREE: [&str; 5] = [
+        "commit",
+        "addPathList",
+        "addPathKeys",
+        "addPath",
+        "addWraps",
+    ];
+    let sel = data.get(..4)?;
+    crate::typed::rows()
+        .iter()
+        .find(|r| {
+            r.contracts.contains(&"pqchat") && r.selector[..] == *sel && TREE.contains(&r.entry)
+        })
+        .map(|r| r.entry)
+}
+
+/// A tree part's named op on the job's target, under the job's deadline.
+fn tree_op(w: &Work, entry: &str, args: serde_json::Value) -> serde_json::Value {
+    serde_json::json!({"entry": entry, "contract": "pqchat", "token": format!("{:#x}", w.to),
+        "validUntil": w.valid_until.to_string(), "args": args})
+}
+
+/// A gas refusal that means "does not fit one transaction": the lane's cap, the block's, the 2^24 regular gas or the RPC's cap.
+fn tree_over(r: &str) -> bool {
+    guard::over_cap(r) || guard::rpc_cap(r) || r.starts_with(guard::TX_EXCEEDS_CHAIN_LIMIT)
+}
+
+/// A-1 of the TreeKEM T4-T9 review: a tree set's revert that another sender's landing explains (the record already stored,
+/// a piece landed first): no verdict, the next pass reads the state.
+fn tree_race(r: &str) -> bool {
+    [
+        "PqChatNonceUsed",
+        "PqChatPathList",
+        "PqChatPathStored",
+        "PqChatWrapStored",
+    ]
+    .iter()
+    .any(|n| r.contains(n))
+}
+
 pub fn work_of_op(
     job_id: Option<i64>,
     op: &serde_json::Value,
@@ -461,7 +503,7 @@ fn work_of_op_with(
     ))
 }
 
-/// A `ua_metatx` struct job (job-api.md, CTR-UA-26, CTR-MTX-30): `{token, m, auth}`, relayed as `mtxExecuteTransfer` of the
+/// A `ua_metatx` struct job (job-api.md, CTR-UA-0026, CTR-MTX-0030): `{token, m, auth}`, relayed as `mtxExecuteTransfer` of the
 /// normalized struct on ids (pay-meta-tax O12: the generic path, any `entryRef`, no metadata); `auth` the `UASig` object. A
 /// pay with its `PayMeta` is the named entry `mtxPay` (`{op}`, spec §7.1): the old `salt` + hex `meta` form is refused
 /// `HEX_ARGS_REFUSED` (`legacy/ua-mtx-merge/3e/submit.rs`). A native `from` and `to` run at `registry() == 0` (R9); a derived
@@ -513,7 +555,17 @@ fn ours(m: &MetaRef, to: Address, relayer: Address, lane: Address) -> bool {
     relayer == lane || (m.token != to && relayer == to)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// A test's pinned clock for [`now`] (a deadline boundary, cx B-2); `None`: the system clock.
+    pub(crate) static CLOCK: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
 pub fn now() -> u64 {
+    #[cfg(test)]
+    if let Some(t) = CLOCK.with(|c| c.get()) {
+        return t;
+    }
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -533,15 +585,21 @@ pub struct Submitter {
     breaker: Arc<Mutex<Breaker>>,
     sampled: Option<Instant>,
     tripped: Option<&'static str>,
-    /// PAY-FIX2, NODE-GW-07, NODE-JOB-20: checked before every simulation.
+    /// PAY-FIX2, NODE-GW-0007, NODE-JOB-0020: checked before every simulation.
     guard: Guard,
     /// Fable recheck 4 R4-1: [`Chain::failover_answers`] when the job in hand started ([`Submitter::submit`]); [`Submitter::fail`]
     /// requeues when it moved.
     failover_mark: u64,
     /// T21 L63b: the node store and this lane's label in it, the journal of the lane's own jobs ([`OWN_NAMESPACE`]); `None`: none.
     journal: Option<(Store, String)>,
-    /// NODE-JOB-29: [`guard::rpc_cap`] refusals in a row per cache part (its call key), bounded by [`PART_CAP_WAITS`].
+    /// NODE-JOB-0029: [`guard::rpc_cap`] refusals in a row per cache part (its call key), bounded by [`PART_CAP_WAITS`].
     cap_waits: HashMap<B256, u32>,
+    /// A-2 of the TreeKEM T4-T9 review: tree commit jobs tracked after a restart, never re-signed from their payload (their
+    /// transaction may be a part of the set): their receipt or gap-fill puts them back in the queue, never a verdict.
+    tree_orphans: std::collections::HashSet<i64>,
+    /// cx B-1 (NODE-JOB-0022): PQZ debits tracked after a restart without a verdict to re-sign with, and the verdict's reason:
+    /// the gap-fill winning their lane nonce leaves the subject's nonce unused, so they go back in the queue, never `dead`.
+    pqz_orphans: HashMap<i64, String>,
 }
 
 impl Submitter {
@@ -573,8 +631,10 @@ impl Submitter {
                 Some(node_id.clone()),
             )
             .await?;
-        // NODE-GW-07: a lane of a chain whose block 0 is not the configured chain_uid never starts.
+        // NODE-GW-0007: a lane of a chain whose block 0 does not derive the configured chain_uid (NET-ALL-0022) never starts.
         let uid = chain.uid().await?;
+        // NET-ALL-0025 over the resolved word: an `evm` lane starts here, never through an adapter's `start_check` (review E-1)
+        crate::config::check_resolved_pair(&cfg.chain_key(), cfg.evm_chain_number, uid)?;
         let pending = chain.pending_nonce().await?;
         let jobs: Vec<Inflight> = nc
             .inflight
@@ -603,7 +663,7 @@ impl Submitter {
                 .collect(),
         );
         let guard = Guard::new(&cfg, Arc::new(tokens))?;
-        // proposed NODE-JOB-25: a configured service whose entries or domain are not the contract's stops the lane
+        // proposed NODE-JOB-0025: a configured service whose entries or domain are not the contract's stops the lane
         guard.load_services(&chain).await?;
         let mut me = Self {
             chain,
@@ -621,6 +681,8 @@ impl Submitter {
             failover_mark: 0,
             journal,
             cap_waits: HashMap::new(),
+            tree_orphans: Default::default(),
+            pqz_orphans: HashMap::new(),
         };
         for n in &p.gap_fill {
             me.gap_fill(*n).await?;
@@ -645,6 +707,12 @@ impl Submitter {
             };
             let fees = me.chain.fees().await?;
             let work = match me.guard.work(&j.payload, me.cfg.fee_recipient) {
+                // A-2: a tree commit job's tracked transaction may be its record alone or its held piece, not the payload's
+                // whole commit: tracked by its hash only, never replaced with the payload's calldata
+                Ok(w) if tree_entry(&w.data) == Some("commit") => {
+                    me.tree_orphans.insert(j.job_id);
+                    None
+                }
                 Ok(mut w) => {
                     if let Err(e) = guard::fill_digest(&me.chain, &mut w).await {
                         anyhow::bail!("typed digest: {e:?}");
@@ -667,6 +735,9 @@ impl Submitter {
                         Err(r) if moved(&me) => anyhow::bail!("{}", crate::adapters::evm::failover_answer(&format!("tracked job {}: {r:?}; the lane does not start: the node exits, its supervisor restarts it", j.job_id))),
                         Err(r) => {
                             warn!(job = j.job_id, nonce = n, "tracked PQZ job without a verdict ({r:?}); its nonce is only gap-filled");
+                            if let Refusal::Transport(why) = r {
+                                me.pqz_orphans.insert(j.job_id, why);
+                            }
                             None
                         }
                     },
@@ -909,7 +980,7 @@ impl Submitter {
         Ok(())
     }
 
-    /// The guard first (PAY-FIX2, NODE-GW-07: before any read of the target, simulation or signature), then the typed
+    /// The guard first (PAY-FIX2, NODE-GW-0007: before any read of the target, simulation or signature), then the typed
     /// digest, computed here; G2: a digest or the same bytes with a live transaction on another path (another lane, the
     /// gateway) is not signed twice.
     pub async fn submit(&mut self, w: Work) {
@@ -945,8 +1016,9 @@ impl Submitter {
         }
         let mut w = w;
         // Fable recheck S-2: past the op's own deadline nothing can land: `dead` before the fill, whose refusals would requeue
-        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`
-        if w.envelope_until <= now() {
+        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`.
+        // cx B-2: every deadline is inclusive, as the contracts' (`block.timestamp > validUntil` refuses): live at `T`
+        if w.envelope_until < now() {
             return match self.consumed(&w).await {
                 Ok(true) => self.report_consumed(&w).await,
                 Ok(false) => self.fail(&w, "expired before submit".into()).await,
@@ -1026,14 +1098,407 @@ impl Submitter {
             },
         };
         let guard = self.digests.with_hold(guard, hold);
+        // CTR-CHAT-0027 (plan T4, fable-r3-6, C37): a tree commit's whole set, or a tree piece on its own
+        if let Some(entry) = tree_entry(&w.data) {
+            return self.tree(w, guard, entry).await;
+        }
         self.send(w, guard).await
+    }
+
+    /// CTR-CHAT-0027 (spec 2026-11-23-pqchat-treekem §8, §15; C37; plan T4): a `commit` job is a tree commit's whole set, checked
+    /// whole ([`crate::tree_set::whole`]) and sent in C37's order; a piece on its own is relayed only when it completes its
+    /// stored record ([`crate::tree_set::piece`]). Every refusal before a send is named and sends nothing.
+    async fn tree(&mut self, w: Work, guard: Option<InflightGuard>, entry: &'static str) {
+        use crate::tree_set::{self as ts, Step};
+        let args = match crate::typed::call_op("pqchat", w.to, &w.data, &w.valid_until.to_string())
+        {
+            Ok(op) => op["args"].clone(),
+            Err(e) => {
+                return self
+                    .fail(&w, format!("{}: {e:#}", ts::TREE_SET_REFUSED))
+                    .await
+            }
+        };
+        if entry != "commit" {
+            return self.tree_piece(w, guard, entry, &args).await;
+        }
+        let s = match ts::whole(&args) {
+            Ok(s) => s,
+            Err(e) => return self.fail(&w, e).await,
+        };
+        let shape = (s.eid, s.cts, s.keys, s.adds);
+        let latest = match self.tree_landed(w.to, shape, false).await {
+            Ok(l) => l,
+            Err(e) => {
+                return self
+                    .requeue(&w, format!("{}: state unread: {e}", ts::TREE_SET_SENDING))
+                    .await
+            }
+        };
+        let fin = match latest.record {
+            true => self
+                .tree_landed(w.to, shape, true)
+                .await
+                .unwrap_or_default(),
+            false => ts::Landed::default(),
+        };
+        let sending = |why: String| format!("{}: {why}", ts::TREE_SET_SENDING);
+        // A-7: the record stored at this epoch id is the job's (an author's two commits share an id by nonce)
+        if latest.record && latest.signed != ts::signed_of(&s) {
+            return self
+                .fail(
+                    &w,
+                    format!(
+                        "{}: another record holds epoch {:#x}; nothing sent",
+                        ts::TREE_SET_SUPERSEDED,
+                        s.eid
+                    ),
+                )
+                .await;
+        }
+        match ts::step(&s, &latest, &fin) {
+            // A-7: `consumed` once the final block shows the set complete too
+            Step::Done if ts::step(&s, &fin, &fin) != Step::Done => {
+                self.requeue(&w, sending("complete at the head, not final yet".into()))
+                    .await
+            }
+            Step::Done => {
+                if let Some(id) = w.job_id {
+                    let why = "TREE_SET_COMPLETE: every piece of the set is in state";
+                    self.report(id, "consumed", None, None, Some(why.into()))
+                        .await;
+                }
+            }
+            Step::Wait(why) => self.requeue(&w, sending(why)).await,
+            // ARCH-POS-0033: a list of more than one page is no part of `commit`'s calldata: the record alone first
+            Step::Record => {
+                let why = format!("its list of {} entries goes by pages", s.cts);
+                self.tree_record(&w, &s, why).await
+            }
+            Step::Whole => {
+                match guard::gas(&self.chain, &w, self.cfg.max_gas_per_tx).await {
+                    Ok(g) => {
+                        self.dispatch(w, guard, g, None).await;
+                    }
+                    Err(SimError::Revert(r)) if tree_over(&r) => {
+                        // D-12: before the record goes alone, the record with its list simulated: a list whose targets the
+                        // contract refuses is refused here, before the relayer pays for a record that cannot complete (when the
+                        // two do not fit one simulation, the contract checks the list when it lands)
+                        if s.cts > 0 {
+                            let op = tree_op(&w, "commit", ts::record_and_list(&s));
+                            if let Ok((p, _)) = work_of_op(None, &op, None) {
+                                if let Err(SimError::Revert(r2)) =
+                                    guard::gas(&self.chain, &p, self.cfg.max_gas_per_tx).await
+                                {
+                                    // R2-D-4 of the T4-T9 re-check: another sender's record landed between the two
+                                    // simulations is no verdict (A-1): the next pass reads the state
+                                    if tree_race(&r2) {
+                                        let why = format!("the record with its list: {r2} (another sender's part)");
+                                        return self.requeue(&w, sending(why)).await;
+                                    }
+                                    if !tree_over(&r2) {
+                                        return self
+                                        .fail(&w, format!("{}: the record with its list: {r2}; nothing sent", ts::TREE_SET_REFUSED))
+                                        .await;
+                                    }
+                                }
+                            }
+                        }
+                        let why = format!("the whole commit does not fit one transaction ({r})");
+                        self.tree_record(&w, &s, why).await
+                    }
+                    Err(SimError::Revert(r)) if tree_race(&r) => {
+                        self.requeue(&w, sending(format!("the whole commit: {r}")))
+                            .await
+                    }
+                    Err(SimError::Revert(r)) => self.refused(&w, r).await,
+                    Err(SimError::Transport(r)) => self.requeue(&w, format!("simulate: {r}")).await,
+                }
+            }
+            Step::Parts(parts) => {
+                let names: Vec<&str> = parts.iter().map(|p| p.0).collect();
+                for (e, a) in parts {
+                    match self.tree_part(&w, e, a).await {
+                        Ok(()) => {}
+                        Err((true, e)) => return self.requeue(&w, sending(e)).await,
+                        Err((false, e)) => {
+                            return self
+                                .fail(&w, format!("{}: {e}", ts::TREE_SET_REFUSED))
+                                .await
+                        }
+                    }
+                }
+                self.requeue(
+                    &w,
+                    sending(format!("sent {names:?}; the held piece goes last")),
+                )
+                .await
+            }
+            Step::Last(e, a) => {
+                let (last, _) = match work_of_op(w.job_id, &tree_op(&w, e, a), None) {
+                    Ok(p) => p,
+                    Err(err) => {
+                        return self
+                            .fail(&w, format!("{}: {e}: {err:#}", ts::TREE_SET_REFUSED))
+                            .await
+                    }
+                };
+                // the held piece: estimated on the state now, so it carries the completion's gas
+                match guard::gas(&self.chain, &last, self.cfg.max_gas_per_tx).await {
+                    Ok(g) => {
+                        self.dispatch(last, guard, g, None).await;
+                    }
+                    Err(SimError::Revert(r)) if tree_race(&r) => {
+                        self.requeue(&last, sending(format!("the held piece: {r}")))
+                            .await
+                    }
+                    Err(SimError::Revert(r)) => self.refused(&last, r).await,
+                    Err(SimError::Transport(r)) => {
+                        self.requeue(&last, format!("simulate: {r}")).await
+                    }
+                }
+            }
+        }
+    }
+
+    /// C37's first part of a set that does not go whole: the record alone (`why`: the reason), the job waits.
+    async fn tree_record(&mut self, w: &Work, s: &crate::tree_set::Set, why: String) {
+        use crate::tree_set as ts;
+        match self.tree_part(w, "commit", ts::record_alone(s)).await {
+            Ok(()) => {
+                let why = format!("{}: {why}: the record first, alone", ts::TREE_SET_SENDING);
+                self.requeue(w, why).await
+            }
+            Err((true, e)) => {
+                self.requeue(w, format!("{}: {e}", ts::TREE_SET_SENDING))
+                    .await
+            }
+            Err((false, e)) => {
+                self.fail(w, format!("{}: {e}; nothing sent", ts::TREE_SET_REFUSED))
+                    .await
+            }
+        }
+    }
+
+    /// A tree piece job on its own: against its stored record (`commitOf`), or, for an epoch that is no tree commit (mode 0's
+    /// `addWraps`, epoch 0's wraps), the contract's own answer.
+    async fn tree_piece(
+        &mut self,
+        w: Work,
+        guard: Option<InflightGuard>,
+        entry: &str,
+        args: &serde_json::Value,
+    ) {
+        use crate::abi::IPqChatTree::{commitOfCall, pathListOfCall};
+        use crate::tree_set as ts;
+        let Some(eid) = args["epochId"]
+            .as_str()
+            .and_then(|e| e.parse::<B256>().ok())
+        else {
+            return self.send(w, guard).await;
+        };
+        let c = match self
+            .chain
+            .call_view(w.to, commitOfCall { epochId: eid })
+            .await
+        {
+            Ok(r) => r.c,
+            // A-4: the record not stored yet waits (another sender may land it); an epoch of the other mode is the contract's
+            Err(SimError::Revert(r)) if r.contains("PqChatUnknown") => {
+                return self
+                    .requeue(
+                        &w,
+                        format!("{}: its record is not stored yet", ts::TREE_SET_WAITING),
+                    )
+                    .await
+            }
+            Err(SimError::Revert(_)) => return self.send(w, guard).await,
+            Err(SimError::Transport(e)) => return self.requeue(&w, format!("commitOf: {e}")).await,
+        };
+        let r = ts::Rec {
+            cts: c.ctCount as usize,
+            list_hash: c.ctListHash,
+            key_hashes: c.nodeKeyHashes.clone(),
+            wrap_hashes: c.wrapHashes.clone(),
+        };
+        let list = match r.cts {
+            0 => Vec::new(),
+            _ => match self
+                .chain
+                .call_view(w.to, pathListOfCall { epochId: eid })
+                .await
+            {
+                Ok(l) => l.ctHashes,
+                Err(SimError::Revert(e) | SimError::Transport(e)) => {
+                    return self.requeue(&w, format!("pathListOf: {e}")).await
+                }
+            },
+        };
+        // A-6: the piece's own hashes first, on nothing in state: a piece that cannot be the record's costs no state read
+        if let Err(e) = ts::piece(entry, args, &r, &list, &ts::Landed::default()) {
+            return self.fail(&w, e).await;
+        }
+        let shape = (eid, r.cts, r.key_hashes.len(), r.wrap_hashes.len());
+        let latest = match self.tree_landed(w.to, shape, false).await {
+            Ok(l) => l,
+            Err(e) => {
+                return self
+                    .requeue(&w, format!("{}: state unread: {e}", ts::TREE_SET_WAITING))
+                    .await
+            }
+        };
+        match ts::piece(entry, args, &r, &list, &latest) {
+            Ok(None) => self.send(w, guard).await,
+            Ok(Some(wait)) => self.requeue(&w, wait).await,
+            Err(e) => self.fail(&w, e).await,
+        }
+    }
+
+    /// What of a tree commit `(epochId, ctCount, node keys, adds)` is in state, at the head or (`fin`) at the final block. At
+    /// the head an unread answer is an error; at the final block it reads as not there yet (the job waits).
+    async fn tree_landed(
+        &self,
+        to: Address,
+        (eid, cts, keys, adds): (B256, usize, usize, usize),
+        fin: bool,
+    ) -> std::result::Result<crate::tree_set::Landed, String> {
+        use crate::abi::IPqChatTree::{
+            commitOfCall, pathCtAtCall, pathKeysCall, pathListOfCall, wrapAtCall,
+        };
+        macro_rules! rd {
+            ($call:expr) => {
+                if fin {
+                    self.chain
+                        .call_final(to, $call)
+                        .await
+                        .map_err(|e| SimError::Revert(format!("{e:#}")))
+                } else {
+                    self.chain.call_view(to, $call).await
+                }
+            };
+        }
+        let mut l = crate::tree_set::Landed {
+            cts: vec![false; cts],
+            wraps: vec![false; adds],
+            ..Default::default()
+        };
+        l.record = match rd!(commitOfCall { epochId: eid }) {
+            Ok(r) => {
+                l.signed = vec![r.c.treeHash, r.c.ctListHash];
+                true
+            }
+            Err(SimError::Revert(_)) => false,
+            Err(SimError::Transport(e)) => return Err(e),
+        };
+        if !l.record {
+            return Ok(l);
+        }
+        let unread = |e: SimError| match e {
+            SimError::Revert(_) if fin => Ok(false),
+            SimError::Revert(e) | SimError::Transport(e) => Err(e),
+        };
+        // ARCH-POS-0033: `pathListOf` answers the landed pages, in order: their count
+        if cts > 0 {
+            l.pages = match rd!(pathListOfCall { epochId: eid }) {
+                Ok(v) => crate::tree_set::pages_of(v.ctTargets.len()),
+                // not read at the final block: no page there yet
+                Err(e) => usize::from(unread(e)?),
+            };
+        }
+        if keys > 0 {
+            l.keys = match rd!(pathKeysCall { epochId: eid }) {
+                Ok(v) => !v.is_empty(),
+                Err(e) => unread(e)?,
+            };
+        }
+        for (i, slot) in l.cts.iter_mut().enumerate() {
+            *slot = match rd!(pathCtAtCall {
+                epochId: eid,
+                i: U256::from(i)
+            }) {
+                Ok(v) => !v.mlkemCt.is_empty(),
+                Err(e) => unread(e)?,
+            };
+        }
+        for (i, slot) in l.wraps.iter_mut().enumerate() {
+            *slot = match rd!(wrapAtCall {
+                epochId: eid,
+                i: U256::from(i)
+            }) {
+                Ok(v) => !v.mlkemCt.is_empty(),
+                Err(e) => unread(e)?,
+            };
+        }
+        Ok(l)
+    }
+
+    /// One job-less part of a tree set (C37), at most once node-wide while in flight (its receipt comes, the next lease reads
+    /// the state); a part over the transaction cap goes as halves. `Err((retry, why))`: back in the queue, or the set refused.
+    async fn tree_part(
+        &mut self,
+        w: &Work,
+        entry: &str,
+        args: serde_json::Value,
+    ) -> std::result::Result<(), (bool, String)> {
+        let mut todo = vec![args];
+        while let Some(a) = todo.pop() {
+            let op = tree_op(w, entry, a.clone());
+            let (p, _) =
+                work_of_op(None, &op, None).map_err(|e| (false, format!("{entry}: {e:#}")))?;
+            let Some(g) = self.digests.try_acquire(p.call_key()) else {
+                continue;
+            };
+            match guard::gas(&self.chain, &p, self.cfg.max_gas_per_tx).await {
+                Ok(gas) => {
+                    self.dispatch(p, Some(g), gas, Some(&op)).await;
+                }
+                Err(SimError::Revert(r)) if tree_over(&r) => {
+                    match crate::tree_set::halve(entry, &a) {
+                        Some((lo, hi)) => {
+                            drop(g);
+                            todo.push(hi);
+                            todo.push(lo);
+                        }
+                        // A-3 (NODE-JOB-0029's rule): a piece over this lane's own cap, or the RPC's (bounded), waits: another
+                        // sender may land it; only the chain's own limit refuses the set
+                        None if guard::lane_cap(&r) => {
+                            let key = p.call_key();
+                            let n = self.cap_waits.entry(key).or_default();
+                            *n += 1;
+                            if !guard::rpc_cap(&r) || *n < PART_CAP_WAITS {
+                                return Err((true, format!("{entry} does not fit this lane: {r}")));
+                            }
+                            self.cap_waits.remove(&key);
+                            return Err((
+                                false,
+                                format!("{entry} does not fit one transaction: {PART_CAP_WAITS} simulations in a row: {r}"),
+                            ));
+                        }
+                        None => {
+                            return Err((
+                                false,
+                                format!("{entry} does not fit one transaction: {r}"),
+                            ))
+                        }
+                    }
+                }
+                Err(SimError::Revert(r)) if tree_race(&r) => {
+                    return Err((true, format!("{entry}: {r} (another sender's piece)")))
+                }
+                Err(SimError::Revert(r)) => return Err((false, format!("{entry}: {r}"))),
+                Err(SimError::Transport(r)) => {
+                    return Err((true, format!("{entry}: simulate: {r}")))
+                }
+            }
+        }
+        Ok(())
     }
 
     /// `guard` theo `w` vào `Sent` khi tx được gửi; mọi lối ra khác thả nó (nhả digest).
     async fn send(&mut self, w: Work, guard: Option<InflightGuard>) {
-        if w.valid_until <= now() {
+        if w.valid_until < now() {
             // E N-3: past a PQZ verdict's life only, the envelope may still land with a fresh verdict: back in the queue
-            if w.envelope_until > now() {
+            if w.envelope_until >= now() {
                 return self.requeue(&w, "PQZ_VERDICT_EXPIRED: the verdict ran out before the send; the envelope is live".into()).await;
             }
             if let Some(id) = w.job_id {
@@ -1051,12 +1516,12 @@ impl Submitter {
         .await
         {
             Ok(g) => g,
-            // NODE-JOB-29: an ML-DSA registration on a registry without the precompile needs its cache parts first
+            // NODE-JOB-0029: an ML-DSA registration on a registry without the precompile needs its cache parts first
             Err(SimError::Revert(reason)) if reason.starts_with("UAKeyNotCached") => {
                 if let (None, Some((kind, pk))) = (&w.meta, guard::mldsa_register(&w.data)) {
                     return self.cache_parts(w, kind, pk, reason).await;
                 }
-                // NODE-JOB-29 (CTR-UA-65): through a later generation, the parts belong in the holding generation; the job waits
+                // NODE-JOB-0029 (CTR-UA-0065): through a later generation, the parts belong in the holding generation; the job waits
                 let at = self.cache_holder(&reason).await;
                 return self
                     .requeue(
@@ -1076,7 +1541,7 @@ impl Submitter {
         self.dispatch(w, guard, gas, None).await;
     }
 
-    /// NODE-JOB-29 (CTR-UA-65): the generation whose cache a `UAKeyNotCached(ua)` waits for: `holderOf(ua)` through the line's
+    /// NODE-JOB-0029 (CTR-UA-0065): the generation whose cache a `UAKeyNotCached(ua)` waits for: `holderOf(ua)` through the line's
     /// newest generation; unread, "the holding generation".
     async fn cache_holder(&self, reason: &str) -> String {
         let ua = reason
@@ -1099,15 +1564,34 @@ impl Submitter {
         }
     }
 
-    /// NODE-JOB-29: the `register` of an ML-DSA key whose simulation reverted `UAKeyNotCached` (the registry reverts it only when
-    /// its verifier of the kind has no precompile, CTR-UA-23). Each part `expandedKeyOf` shows missing is sent as the node's own
+    /// NODE-JOB-0029: the `register` of an ML-DSA key whose simulation reverted `UAKeyNotCached` (the registry reverts it only when
+    /// its verifier of the kind has no precompile, CTR-UA-0023). Each part `expandedKeyOf` shows missing is sent as the node's own
     /// `cacheExpandedKey` job (named fields, explicit gas, once node-wide while in flight); the `register` waits `queued` under
     /// `UA_KEY_NOT_CACHED` and is sent only once its simulation passes, i.e. after every part landed. A part the chain refuses
     /// (it can never land) makes the registration `dead` by name.
     async fn cache_parts(&mut self, w: Work, kind: u16, pk: Bytes, reason: String) {
         use crate::abi::IUARegistry::{expandedKeyOfCall, uaOfCall};
-        // owner O7: the lane pays a part only for a registration that can pass once cached
-        if let Err(e) = guard::register_pop(&w.data) {
+        // owner O7: the lane pays a part only for a registration that can pass once cached (its entries checked against the
+        // families the target lists: one read)
+        let families = match self
+            .chain
+            .call_view(w.to, crate::abi::IUARegistry::paymentKemFamiliesCall {})
+            .await
+        {
+            Ok(f) => f,
+            Err(SimError::Revert(e) | SimError::Transport(e)) => {
+                return self
+                    .requeue(
+                        &w,
+                        format!(
+                            "{}: paymentKemFamilies unread: {e}; {reason}",
+                            guard::UA_KEY_NOT_CACHED
+                        ),
+                    )
+                    .await;
+            }
+        };
+        if let Err(e) = guard::register_pop(&w.data, families) {
             return self
                 .fail(
                     &w,
@@ -1201,8 +1685,8 @@ impl Submitter {
                     return self.fail(&w, format!("{}: part {part} refused: {}: {PART_CAP_WAITS} simulations in a row over the 2^24 \
                         regular gas of a transaction or the RPC gas cap ({r}); {reason}", guard::UA_KEY_NOT_CACHED, guard::TX_EXCEEDS_CHAIN_LIMIT)).await;
                 }
-                // owner O8: anyone may still send the part; NODE-JOB-24's precedent (`PROOF_STORE_OVER_LANE_CAP`)
-                // CTR-UA-65: the holding generation refuses the cache (its verifier has a precompile): never completes
+                // owner O8: anyone may still send the part; NODE-JOB-0024's precedent (`PROOF_STORE_OVER_LANE_CAP`)
+                // CTR-UA-0065: the holding generation refuses the cache (its verifier has a precompile): never completes
                 Err(SimError::Revert(r)) if r.starts_with("UAKeyCache") => {
                     return self
                         .fail(
@@ -1669,7 +2153,7 @@ impl Submitter {
             .fold(0, u128::saturating_add)
     }
 
-    /// NODE-LANE-24: a slot below `max_inflight` is free.
+    /// NODE-LANE-0024: a slot below `max_inflight` is free.
     fn room(&self) -> bool {
         self.inflight.len() < self.cfg.max_inflight
     }
@@ -1755,7 +2239,7 @@ impl Submitter {
             };
             // review I1: a live priced relay-fee job never signs above its fee ceiling (at it, it waits and expires; the
             // gap-fill that then takes the nonce is the operator's cap, it runs no job)
-            let live_now = s.work.as_ref().is_some_and(|w| w.valid_until > now());
+            let live_now = s.work.as_ref().is_some_and(|w| w.valid_until >= now());
             let cap = u128::from(self.cfg.max_fee_cap_gwei) * 1_000_000_000;
             let cap = match s.ceiling.filter(|_| live_now) {
                 Some(c) => cap.min(c),
@@ -1777,7 +2261,7 @@ impl Submitter {
                 .work
                 .as_ref()
                 .filter(|w| {
-                    w.valid_until > now() || (crate::pqz::is_debit(w) && w.envelope_until > now())
+                    w.valid_until >= now() || (crate::pqz::is_debit(w) && w.envelope_until >= now())
                 })
                 .cloned();
             let expired_job = match (&s.work, &live) {
@@ -1797,7 +2281,7 @@ impl Submitter {
                 let filled = match self.guard.pqz_fill(&self.chain, w).await {
                     // Fable recheck S-3: a fill that renewed nothing (the view refused the op) leaves an expired verdict: never
                     // re-sent as it is
-                    Ok(()) if w.valid_until <= now() => Err(Refusal::Transport(
+                    Ok(()) if w.valid_until < now() => Err(Refusal::Transport(
                         "PQZ_VERDICT_EXPIRED: the re-fill renewed no \
                         verdict"
                             .into(),
@@ -1929,7 +2413,22 @@ impl Submitter {
             }
         }
         let Some(w) = work else {
+            if let Some((id, _)) = orphan.filter(|(id, _)| self.tree_orphans.remove(id)) {
+                // A-2: a tree commit job tracked after a restart: its next pass reads the set's state (`consumed` when complete)
+                let why = format!(
+                    "{}: its transaction tracked after a restart settled; the set's state decides",
+                    crate::tree_set::TREE_SET_SENDING
+                );
+                _ = self.report(id, "queued", None, None, Some(why)).await;
+                return;
+            }
+            let wait = orphan.and_then(|(id, _)| self.pqz_orphans.remove(&id));
             match orphan {
+                // cx B-1: the gap-fill took the lane nonce of a debit waiting for its verdict: the subject's nonce is unused, so
+                // the job is back in the queue (its next pass checks consumption and the deadline)
+                Some((id, false)) if wait.is_some() => {
+                    _ = self.report(id, "queued", None, None, wait).await;
+                }
                 Some((id, true)) if rc.status() => {
                     _ = self.report(id, "mined", Some(h), None, None).await
                 }
@@ -1946,7 +2445,16 @@ impl Submitter {
             (false, true, _) => self.report_consumed(&w).await,
             (true, _, Some(id)) => _ = self.report(id, "mined", Some(h), None, None).await,
             (false, false, Some(id)) => {
-                // NODE-JOB-29: an ML-DSA registration that reverted for its cache (a part dropped by a reorg) waits for the parts
+                // A-1: a tree set's transaction that reverted (another sender landed that piece first, or the record) is no
+                // verdict: the next pass reads the set's state, `consumed` when it is complete
+                if tree_entry(&w.data).is_some() {
+                    let why = format!(
+                        "{}: the receipt reverted; the set's state decides",
+                        crate::tree_set::TREE_SET_SENDING
+                    );
+                    return self.requeue(&w, why).await;
+                }
+                // NODE-JOB-0029: an ML-DSA registration that reverted for its cache (a part dropped by a reorg) waits for the parts
                 // T21 batch G: unread, or passing now (mined before its last part), it may still land: back in the queue too
                 if guard::mldsa_register(&w.data).is_some() {
                     let why = match self.chain.simulate(w.to, w.data.clone()).await {
@@ -1964,7 +2472,7 @@ impl Submitter {
                             .await;
                     }
                 }
-                // Review Focus 5 (CTR-UA-68, N13): a registry-checked job whose check starved at the gas it was sent with
+                // Review Focus 5 (CTR-UA-0068, N13): a registry-checked job whose check starved at the gas it was sent with
                 // (`UAVerifyGas` replayed at that limit): its nonce is unspent and a resend with a fresh estimate may land, so it
                 // waits, never `reverted`; unread, it may land too
                 let registry_checked = w
@@ -2011,7 +2519,7 @@ impl Submitter {
             }
         };
         for job in jobs {
-            // NODE-LANE-24: the lane is full; the rest stays queued, unclaimed
+            // NODE-LANE-0024: the lane is full; the rest stays queued, unclaimed
             if !self.room() {
                 break;
             }
@@ -2062,7 +2570,7 @@ pub async fn run(mut s: Submitter, mut rx: mpsc::Receiver<Work>, poll: Duration)
                 s.submit(w).await;
             }
         }
-        // NODE-LANE-24: a full lane takes no gateway work either (it waits in the channel)
+        // NODE-LANE-0024: a full lane takes no gateway work either (it waits in the channel)
         let accepting = accepting && s.room();
         s.track().await;
         tokio::select! {
@@ -2088,7 +2596,7 @@ pub(crate) mod tests {
     use crate::abi::{IToken, MetaTransfer, UAMetaTransfer};
     use crate::adapter::tests::{fake_external_pull, Fake, Shared};
 
-    /// Proposed NODE-JOB-25: a service pull's `UAMetaTransactionExecuted` names the service as relayer (it called the token);
+    /// Proposed NODE-JOB-0025: a service pull's `UAMetaTransactionExecuted` names the service as relayer (it called the token);
     /// any other meta-transaction is ours only from this lane.
     #[test]
     fn a_service_pull_lands_with_the_service_as_relayer() {
@@ -2150,9 +2658,10 @@ pub(crate) mod tests {
         code_only: Option<Address>,
         /// This address's code is an EIP-7702 designator `0xef0100 ‖ 0x55…55` (an EOA, not a contract signer).
         designator: Option<Address>,
-        /// Block 0 is the recorded Hedera testnet block, not the pinned `UID` (default: block 0 hashed `UID`; scaas-rpc T13 S16).
+        /// Block 0 is the recorded Hedera testnet block, whose derived word is not the pinned `UID` (default: no block 0, the
+        /// checkpoint block; plan 2026-12-02-chain-uid-derived T4).
         genesis: bool,
-        /// Fable recheck 4 R4-1: a failover endpoint of the chain: `eth_chainId` 31337 and block 0 hashed `UID`.
+        /// Fable recheck 4 R4-1: a failover endpoint of the chain: `eth_chainId` 31337, no block 0, the checkpoint block.
         failover: bool,
         /// The fake's `eth_chainId` when not 31337 (Hedera's 296); every fake answers it (scaas-rpc T13 point 6).
         failover_id: Option<u64>,
@@ -2208,21 +2717,21 @@ pub(crate) mod tests {
         stmt_fee: Option<u64>,
         /// The statement views revert (the token refuses the op).
         stmt_revert: bool,
-        /// NODE-JOB-28: `pqzVerifyConfig()`'s `pqzOwnKey` and `pqzOpening` (the key class, CTR-PQZ-37).
+        /// NODE-JOB-0028: `pqzVerifyConfig()`'s `pqzOwnKey` and `pqzOpening` (the key class, CTR-PQZ-0037).
         pqz_own_key: bool,
         pqz_opening: bool,
-        /// NODE-JOB-28: `pqzScopedKeyOf` answers no record (the auditor has no key of the token's scope).
+        /// NODE-JOB-0028: `pqzScopedKeyOf` answers no record (the auditor has no key of the token's scope).
         scoped_none: bool,
         /// The scopes `pqzScopedKeyOf` / `pqzScopedKeyLatest` / `pqzScopedKeyAt` were asked for, in order.
         scopes_asked: Vec<Address>,
-        /// NODE-JOB-29: a registry whose ML-DSA verifiers have no precompile, with these cache parts stored (`expandedKeyOf`):
+        /// NODE-JOB-0029: a registry whose ML-DSA verifiers have no precompile, with these cache parts stored (`expandedKeyOf`):
         /// `register` reverts `UAKeyNotCached` until its kind's parts are all stored. `None`: the precompile path (no cache).
         ek: Option<[bool; 3]>,
         /// `cacheExpandedKey` reverts (the chain refuses the part).
         ek_refuse: bool,
-        /// CTR-UA-65: `cacheExpandedKey` reverts `UAKeyCache(kind)` (the holding generation's verifier has a precompile).
+        /// CTR-UA-0065: `cacheExpandedKey` reverts `UAKeyCache(kind)` (the holding generation's verifier has a precompile).
         ek_uncacheable: bool,
-        /// CTR-UA-65: `holderOf(ua)` answers `(holder, 0x0131, 0)` (`None`: it reverts).
+        /// CTR-UA-0065: `holderOf(ua)` answers `(holder, 0x0131, 0)` (`None`: it reverts).
         holder: Option<Address>,
         /// `eth_feeHistory` fails (a transport error): no fee, nothing signed.
         fees_down: bool,
@@ -2230,6 +2739,157 @@ pub(crate) mod tests {
         latest: Option<u64>,
         /// T21 L80: `eth_sendRawTransaction` fails (a transport error; nothing recorded).
         send_down: bool,
+        /// Plan T8 (C37 at the submit level): a `PqChat` tree commit's state, as each sent transaction lands it at once
+        /// (`None`: no tree views).
+        tree: Option<FakeTree>,
+    }
+
+    /// What of one tree commit is in the fake's state (every block the same: `latest` = final), and every tree transaction
+    /// sent as `(entry, ciphertexts and wraps it carries)`.
+    #[derive(Default)]
+    struct FakeTree {
+        /// The whole commit (any ciphertext in it) estimates above 2^24: it does not fit one transaction.
+        whole_over: bool,
+        record: bool,
+        /// the list's pages landed (ARCH-POS-0033)
+        pages: usize,
+        keys: bool,
+        cts: Vec<bool>,
+        wraps: Vec<bool>,
+        sent: Vec<(String, usize)>,
+        /// the stored record's `treeHash` and `ctListHash` (the job's, A-7)
+        signed: (B256, B256),
+        /// A-1: another sender lands each list page just before the node's own `addPathList` of it is estimated (that
+        /// estimate reverts `PqChatPathList`, as the contract answers a page twice)
+        race_list: bool,
+        /// R2-D-4: another sender lands the record just before the node's record-with-list estimate (that estimate reverts
+        /// `PqChatNonceUsed`, as the contract answers the same record again)
+        race_record: bool,
+    }
+
+    /// A `PqChat` write's entry and named args, as the node's rows read the calldata.
+    fn tree_args(input: &[u8]) -> Option<(String, Value)> {
+        let op = crate::typed::call_op("pqchat", TOKEN, input, "0").ok()?;
+        Some((op["entry"].as_str()?.to_string(), op["args"].clone()))
+    }
+
+    /// The fake's answer to a tree view (`None`: not one).
+    fn tree_view(t: &FakeTree, input: &[u8]) -> Option<Result<Value, Value>> {
+        use crate::abi::IPqChatTree as T;
+        use alloy::sol_types::SolCall;
+        let sel = input.get(..4)?;
+        let hex = |b: Vec<u8>| Ok(json!(format!("0x{}", alloy::hex::encode(b))));
+        let idx = |i: usize| {
+            input
+                .get(36..68)
+                .map_or(0, |w| U256::from_be_slice(w).to::<usize>())
+                == i
+        };
+        let at = |v: &[bool]| (0..v.len()).any(|i| idx(i) && v[i]);
+        let revert = || Err(err(3, "execution reverted", Some("0x".into())));
+        Some(if sel == T::commitOfCall::SELECTOR {
+            if !t.record {
+                return Some(revert());
+            }
+            hex(T::commitOfCall::abi_encode_returns(&T::commitOfReturn {
+                c: crate::abi::PqChatCommit {
+                    sessionId: B256::ZERO,
+                    author: B256::ZERO,
+                    nonce: 0,
+                    epoch: 0,
+                    parentEpochId: B256::ZERO,
+                    treeId: B256::ZERO,
+                    parentTreeHash: B256::ZERO,
+                    leaf: 0,
+                    keyId: 0,
+                    leaves: 0,
+                    admins: vec![],
+                    removes: vec![],
+                    adds: vec![],
+                    wrapHashes: vec![],
+                    nodeKeyHashes: vec![],
+                    ctCount: 0,
+                    ctListHash: t.signed.1,
+                    treeHash: t.signed.0,
+                    sealedInfo: Bytes::new(),
+                    pathless: false,
+                    confirmTag: B256::ZERO,
+                },
+                sigHash: B256::ZERO,
+            }))
+        } else if sel == T::pathListOfCall::SELECTOR {
+            // the landed pages, concatenated
+            let n = (t.pages * crate::typed::PATH_PAGE).min(t.cts.len());
+            hex(T::pathListOfCall::abi_encode_returns(
+                &T::pathListOfReturn {
+                    ctTargets: vec![0; n],
+                    ctHashes: vec![B256::ZERO; n],
+                },
+            ))
+        } else if sel == T::pathKeysCall::SELECTOR {
+            hex(T::pathKeysCall::abi_encode_returns(&if t.keys {
+                vec![Bytes::from(vec![1u8])]
+            } else {
+                vec![]
+            }))
+        } else if sel == T::pathCtAtCall::SELECTOR {
+            let mlkem = if at(&t.cts) { vec![1u8] } else { vec![] };
+            hex(T::pathCtAtCall::abi_encode_returns(&crate::abi::PathCt {
+                mlkemCt: mlkem.into(),
+                x25519Eph: B256::ZERO,
+                sealedSecret: Bytes::new(),
+            }))
+        } else if sel == T::wrapAtCall::SELECTOR {
+            let mlkem = if at(&t.wraps) { vec![1u8] } else { vec![] };
+            hex(T::wrapAtCall::abi_encode_returns(&crate::abi::Wrap {
+                member: B256::ZERO,
+                keyId: 0,
+                mlkemCt: mlkem.into(),
+                x25519Eph: B256::ZERO,
+                sealedKey: Bytes::new(),
+            }))
+        } else {
+            return None;
+        })
+    }
+
+    /// A sent tree transaction lands in the fake's state at once.
+    fn tree_land(t: &mut FakeTree, input: &[u8]) {
+        let Some((entry, a)) = tree_args(input) else {
+            return;
+        };
+        let n = |k: &str| a[k].as_array().map_or(0, Vec::len);
+        let first = |k: &str| {
+            a[k].as_u64()
+                .map(|x| x as usize)
+                .or_else(|| a[k].as_str().and_then(|x| x.parse().ok()))
+                .unwrap_or(0)
+        };
+        match entry.as_str() {
+            "commit" => {
+                t.record = true;
+                if n("cts") > 0 || n("wraps") > 0 {
+                    (t.pages, t.keys) = (crate::tree_set::pages_of(t.cts.len()), true);
+                    t.cts
+                        .iter_mut()
+                        .chain(t.wraps.iter_mut())
+                        .for_each(|x| *x = true);
+                }
+            }
+            "addPathList" => {
+                assert_eq!(first("page"), t.pages, "a page in order: {a}");
+                t.pages += 1
+            }
+            "addPathKeys" => t.keys = true,
+            "addPath" => {
+                (first("firstCt")..first("firstCt") + n("cts")).for_each(|i| t.cts[i] = true)
+            }
+            "addWraps" => {
+                (first("first")..first("first") + n("wraps")).for_each(|i| t.wraps[i] = true)
+            }
+            _ => {}
+        }
+        t.sent.push((entry, n("cts") + n("wraps")));
     }
     /// Group 3f: what the fake token's views answer: its `proofSystemId()`, the relayed op's `envelopeBinding`, the statement.
     const PSID: B256 = B256::repeat_byte(0x9d);
@@ -2269,6 +2929,55 @@ pub(crate) mod tests {
                 // Nethermind 2.2.0's estimate-stage answer for a call over 2^24 regular gas (at its 100 M RPC gas cap)
                 "eth_estimateGas" if e.sim == Some("estimate_oog") => Err(err(-32000, "gas required exceeds allowance (100000000)", None)),
                 "eth_estimateGas" if e.sim == Some("estimate_down") => Err(err(-32000, "upstream timeout", None)),
+                "eth_estimateGas" if e.tree.as_ref().is_some_and(|t| t.race_list) && {
+                    let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+                    tree_args(&alloy::hex::decode(&input[2..]).unwrap()).is_some_and(|(en, a)| {
+                        let page = a["page"].as_u64().or_else(|| a["page"].as_str()?.parse().ok());
+                        en == "addPathList" && page == Some(e.tree.as_ref().unwrap().pages as u64)
+                    })
+                } => {
+                    use alloy::sol_types::SolError;
+                    if let Some(t) = e.tree.as_mut() {
+                        t.pages += 1;
+                    }
+                    let data = crate::abi::IPqChatErrors::PqChatPathList { epochId: B256::ZERO }.abi_encode();
+                    Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
+                }
+                "eth_estimateGas" if e.tree.as_ref().is_some_and(|t| t.race_record && !t.record) && {
+                    let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+                    tree_args(&alloy::hex::decode(&input[2..]).unwrap()).is_some_and(|(en, a)| {
+                        en == "commit"
+                            && a["cts"].as_array().is_some_and(Vec::is_empty)
+                            && a["ctTargets"].as_array().is_some_and(|c| !c.is_empty())
+                    })
+                } => {
+                    use alloy::sol_types::SolError;
+                    if let Some(t) = e.tree.as_mut() {
+                        t.record = true;
+                    }
+                    let data = crate::abi::IPqChatErrors::PqChatNonceUsed { scope: B256::ZERO, nonce: 0 }.abi_encode();
+                    Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
+                }
+                // ARCH-POS-0033: `commit` takes its list inline as one page only (the contract's `PqChatPathList`)
+                "eth_estimateGas" if e.tree.is_some() && {
+                    let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+                    tree_args(&alloy::hex::decode(&input[2..]).unwrap()).is_some_and(|(en, a)| {
+                        en == "commit" && a["ctTargets"].as_array().is_some_and(|c| c.len() > crate::typed::PATH_PAGE)
+                    })
+                } => {
+                    use alloy::sol_types::SolError;
+                    let data = crate::abi::IPqChatErrors::PqChatPathList { epochId: B256::ZERO }.abi_encode();
+                    Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
+                }
+                "eth_estimateGas" if e.tree.as_ref().is_some_and(|t| t.whole_over) && {
+                    let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+                    tree_args(&alloy::hex::decode(&input[2..]).unwrap())
+                        // a commit carrying any piece (a path-less set carries wraps only) is over; the record alone fits
+                        .is_some_and(|(en, a)| {
+                            en == "commit"
+                                && ["cts", "wraps"].iter().any(|k| a[*k].as_array().is_some_and(|c| !c.is_empty()))
+                        })
+                } => Ok(json!(format!("{:#x}", 30_000_000u64))),
                 "eth_estimateGas" => Ok(json!(format!("{:#x}", e.estimate.unwrap_or(0x30000)))),
                 "eth_getTransactionByHash" if e.tx_err => Err(err(-32000, "upstream timeout", None)),
                 "eth_getTransactionByHash" => Ok(e.tx_gas.map_or(Value::Null, |g| {
@@ -2311,19 +3020,18 @@ pub(crate) mod tests {
                 }
                 // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: every fake answers its `eth_chainId`
                 "eth_chainId" => Ok(json!(format!("{:#x}", e.failover_id.unwrap_or(31337)))),
-                "eth_getBlockByNumber" if e.failover && p[0] == "0x0" => {
-                    let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
-                    b["hash"] = json!(format!("{:#x}", B256::from(U256::from(UID))));
-                    Ok(b)
+                // plan 2026-12-02-chain-uid-derived T4 (vector-pinned): the pinned `UID` is a fixed word, which no block 0
+                // derives: no block 0, the checkpoint block the endpoints name (`pinned_chain`)
+                "eth_getBlockByNumber" if (e.failover || !e.genesis) && crate::chain::tests::checkpoint_answer(&r).is_some() => {
+                    Ok(crate::chain::tests::checkpoint_answer(&r).unwrap())
                 }
                 "eth_getBlockByNumber" if e.genesis => {
                     Ok(serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone())
                 }
-                // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction: a node that serves no block 0 is
-                // refused now, never trusted on the pin alone)
-                "eth_getBlockByNumber" if p[0] == "0x0" => {
+                // plan T8: the tree test's reads at the final block name it, then read its header (one block, `latest` = final)
+                "eth_getBlockByNumber" if e.tree.is_some() => {
                     let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
-                    b["hash"] = json!(format!("{:#x}", B256::from(U256::from(UID))));
+                    b["number"] = json!("0x10");
                     Ok(b)
                 }
                 "eth_getBlockByNumber" => Ok(Value::Null),
@@ -2333,6 +3041,13 @@ pub(crate) mod tests {
                     Ok(json!(if a == PQZ_KEY0 || a == PQZ_KEY1 { format!("0x00{}", "42".repeat(4 + usize::from(e.pqz_other_len && a == PQZ_KEY1))) }
                              else if e.designator == Some(a) { format!("0xef0100{}", "55".repeat(20)) }
                              else if e.contract_signer || e.code_only == Some(a) { "0x6001".into() } else { "0x".into() }))
+                }
+                "eth_call" if e.tree.as_ref().is_some_and(|t| {
+                    let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+                    tree_view(t, &alloy::hex::decode(&input[2..]).unwrap()).is_some()
+                }) => {
+                    let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+                    tree_view(e.tree.as_ref().unwrap(), &alloy::hex::decode(&input[2..]).unwrap()).unwrap()
                 }
                 "eth_call" => {
                     let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
@@ -2350,7 +3065,7 @@ pub(crate) mod tests {
                     } else if sel == IToken::eip712DomainCall::SELECTOR {
                         let name = e.domain.unwrap_or("SCaaS MetaToken");
                         Ok(json!(format!("0x{}", alloy::hex::encode(IToken::eip712DomainCall::abi_encode_returns(&IToken::eip712DomainReturn {
-                            fields: alloy::primitives::FixedBytes([0x1f]), name: name.into(), version: "1".into(), chainId: U256::from(7622),
+                            fields: alloy::primitives::FixedBytes([0x1f]), name: name.into(), version: "1".into(), chainId: U256::from(22779),
                             verifyingContract: TOKEN, salt: B256::ZERO, extensions: vec![] })))))
                     } else if sel == crate::abi::IOpenFactory::classReleaseOfCall::SELECTOR {
                         use crate::abi::IOpenFactory as F;
@@ -2432,6 +3147,8 @@ pub(crate) mod tests {
                         e.proof_store.map(|m| word(U256::from(m))).ok_or_else(|| err(3, "execution reverted", Some("0x".into())))
                     } else if sel == crate::abi::IPqzToken::auditorUACall::SELECTOR {
                         Ok(json!(format!("{:#x}", B256::repeat_byte(0xa7))))
+                    } else if sel == crate::abi::IUARegistry::paymentKemFamiliesCall::SELECTOR {
+                        Ok(word(U256::from(6))) // families 1 and 2 (`UAKinds.PAYMENT_KEM_FAMILIES`)
                     } else if sel == crate::abi::IUARegistry::uaOfCall::SELECTOR {
                         Ok(json!(format!("{:#x}", B256::repeat_byte(0xaa))))
                     } else if sel == crate::abi::IUARegistry::expandedKeyOfCall::SELECTOR {
@@ -2462,10 +3179,21 @@ pub(crate) mod tests {
                         Err(err(3, "execution reverted", Some("0x".into()))) // no address view on a token
                     } else {
                         match e.sim {
-                            // NODE-JOB-29 / Review Focus 5: a registry check through a later generation, an uncached key; a starved check
+                            // NODE-JOB-0029 / Review Focus 5: a registry check through a later generation, an uncached key; a starved check
                             Some("not_cached") => {
                                 let data = crate::abi::IUARegistry::UAKeyNotCached { ua: B256::repeat_byte(0xab) };
                                 Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(alloy::sol_types::SolError::abi_encode(&data))))))
+                            }
+                            // review round 3: the registry's payment refusals (each writer's, any order)
+                            Some(k @ ("pay_seq" | "pay_version" | "ua_unauthorized")) => {
+                                use crate::abi::IUARegistry as R;
+                                let ua = B256::repeat_byte(0x11);
+                                let data = match k {
+                                    "pay_seq" => alloy::sol_types::SolError::abi_encode(&R::UAPaymentRequestSeq { seq: 5 }),
+                                    "pay_version" => alloy::sol_types::SolError::abi_encode(&R::UAPaymentRequestVersion { ua, kemVersion: 1 }),
+                                    _ => alloy::sol_types::SolError::abi_encode(&crate::abi::IUALedger::UAUnauthorized { ua }),
+                                };
+                                Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
                             }
                             Some("verify_gas") => {
                                 let data = crate::abi::IUALedger::UAVerifyGas {};
@@ -2528,6 +3256,9 @@ pub(crate) mod tests {
                     let tx = TxEnvelope::decode_2718(&mut raw.as_slice()).unwrap();
                     let h = *tx.tx_hash();
                     e.sent.push((h, tx.to().unwrap(), tx.input().clone()));
+                    if let Some(t) = e.tree.as_mut() {
+                        tree_land(t, tx.input());
+                    }
                     e.gas.push(tx.gas_limit());
                     e.fees.push(tx.max_fee_per_gas());
                     Ok(json!(format!("{h:#x}")))
@@ -2646,6 +3377,53 @@ pub(crate) mod tests {
         }
     }
 
+    /// Review E-1 (NET-ALL-0025, NODE-GW-0007): an `evm` lane resolves its word in `Submitter::start_with`, never through an
+    /// adapter's `start_check`, so the pair check runs there too. A profile without `chain_uid` on the SCaaS testnet's genesis
+    /// under another chain id is `CHAIN_UID_PRIVATE` and the lane does not start; the same genesis under 22779 starts.
+    #[tokio::test]
+    async fn an_unpinned_evm_lane_is_checked_at_start() {
+        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+            .parse()
+            .unwrap();
+        for (id, ok) in [(7623, false), (22779, true)] {
+            let (url, _) = crate::chain::tests::fake_rpc_on(
+                |r| match r["method"].as_str() {
+                    Some("eth_getTransactionCount") => json!({"result": "0x0"}),
+                    _ => json!({"error": {"code": -32000, "message": "busy"}}),
+                },
+                id,
+                scaas,
+            )
+            .await;
+            let (external_pull, _) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let cfg = ChainCfg {
+                evm_chain_number: id,
+                chain_uid: None,
+                ..test_cfg(&url)
+            };
+            let r = Submitter::start(
+                Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap(),
+                external_pull,
+                cfg,
+                "t#1".into(),
+                InflightSet::default(),
+            )
+            .await;
+            match (ok, r) {
+                (true, r) => drop(r.unwrap()),
+                (false, Ok(_)) => panic!("chain {id}: the lane started"),
+                (false, Err(e)) => assert!(
+                    e.to_string().contains(crate::config::CHAIN_UID_PRIVATE),
+                    "{e}"
+                ),
+            }
+        }
+    }
+
     async fn lane_cfg(
         rpc: &str,
         external_pull: crate::external_pull::ExternalPull,
@@ -2657,7 +3435,7 @@ pub(crate) mod tests {
         tweak(&mut cfg);
         let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(key)).unwrap();
         Submitter::start(
-            Chain::with_signer(&cfg, signer).unwrap(),
+            crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
             external_pull,
             cfg,
             format!("t#{key}"),
@@ -2682,6 +3460,358 @@ pub(crate) mod tests {
         (s, rpc, o, set)
     }
 
+    /// Plan T8 (CTR-CHAT-0027, C37 at the submit level, a fake chain): a tree commit job whose whole set does not fit one
+    /// transaction goes as the record alone, then the list, then the node keys, then the other ciphertexts and wraps, then
+    /// the held ciphertext alone, each only once the state shows the one before; then `consumed`, nothing `dead`. Control:
+    /// the same job that fits goes whole, one transaction.
+    #[tokio::test]
+    async fn a_tree_commit_job_lands_in_c37_order_on_a_fake_chain() {
+        let set = crate::tree_set::tests::sets()
+            .into_iter()
+            .find(|a| {
+                let n = |k: &str| a[k].as_array().map_or(0, Vec::len);
+                n("cts") > 2 && n("nodeKeys") > 0 && n("wraps") > 0
+            })
+            .map(|mut a| {
+                a.as_object_mut().unwrap().remove("epochId"); // the vectors' id, no field of `commit`
+                a
+            })
+            .expect("a scenario commit with ciphertexts, node keys and wraps");
+        let (cts, adds) = (
+            set["cts"].as_array().unwrap().len(),
+            set["wraps"].as_array().unwrap().len(),
+        );
+        for over in [true, false] {
+            let (url, rpc) = fake_evm(Evm {
+                tree: Some(FakeTree {
+                    whole_over: over,
+                    cts: vec![false; cts],
+                    wraps: vec![false; adds],
+                    signed: (
+                        set["c"]["treeHash"].as_str().unwrap().parse().unwrap(),
+                        set["c"]["ctListHash"].as_str().unwrap().parse().unwrap(),
+                    ),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let op = json!({"entry": "commit", "contract": "pqchat", "token": format!("{TOKEN:#x}"),
+                "validUntil": (now() + 300).to_string(), "args": set});
+            let (w, _) = work_of_op(Some(9), &op, None).unwrap();
+            for _ in 0..12 {
+                if states(&o).iter().any(|x| x == "consumed") {
+                    break;
+                }
+                s.tree(w.clone(), None, "commit").await;
+                let hashes: Vec<B256> = rpc.lock().unwrap().sent.iter().map(|x| x.0).collect();
+                hashes.into_iter().for_each(|h| {
+                    rpc.lock().unwrap().receipts.insert(h, true);
+                });
+                s.track().await;
+            }
+            let st = states(&o);
+            assert!(
+                st.iter().any(|x| x == "consumed") && !st.iter().any(|x| x == "dead"),
+                "over {over}: {st:?}"
+            );
+            let sent = rpc.lock().unwrap().tree.as_ref().unwrap().sent.clone();
+            let names: Vec<&str> = sent.iter().map(|x| x.0.as_str()).collect();
+            if !over {
+                assert_eq!(
+                    sent,
+                    [("commit".to_string(), cts + adds)],
+                    "the whole set in one transaction"
+                );
+                continue;
+            }
+            assert_eq!(
+                &names[..3],
+                ["commit", "addPathList", "addPathKeys"],
+                "{sent:?}"
+            );
+            assert_eq!(sent[0].1, 0, "the record alone first: {sent:?}");
+            assert_eq!(
+                sent.last(),
+                Some(&("addPath".to_string(), 1)),
+                "the held ciphertext last and alone: {sent:?}"
+            );
+            let carried: usize = sent.iter().map(|x| x.1).sum();
+            assert_eq!(
+                carried,
+                cts + adds,
+                "every ciphertext and wrap once: {sent:?}"
+            );
+            let t = rpc.lock().unwrap();
+            let t = t.tree.as_ref().unwrap();
+            assert!(
+                t.record
+                    && t.pages == crate::tree_set::pages_of(cts)
+                    && t.keys
+                    && t.cts.iter().chain(&t.wraps).all(|x| *x)
+            );
+        }
+    }
+
+    /// ARCH-POS-0033 at the submit level (a fake chain that refuses an inline list over one page, as the contract): a set of
+    /// three list pages goes as the record alone (whether or not the whole would fit: never the whole commit), then pages 0,
+    /// 1, 2 in order, each alone once the one before is in state (the fake asserts each lands in order), then the node keys,
+    /// the ciphertexts and wraps, the held ciphertext last; `consumed`. With another sender landing each page first (A-1): no
+    /// verdict, `consumed`, the node sends no page.
+    #[tokio::test]
+    async fn a_paged_list_lands_page_by_page_on_a_fake_chain() {
+        let mut set = crate::tree_set::tests::paged(300);
+        set.as_object_mut().unwrap().remove("epochId");
+        let (cts, adds) = (300, set["wraps"].as_array().unwrap().len());
+        for (over, race) in [(true, false), (true, true), (false, false)] {
+            let (url, rpc) = fake_evm(Evm {
+                tree: Some(FakeTree {
+                    whole_over: over,
+                    race_list: race,
+                    cts: vec![false; cts],
+                    wraps: vec![false; adds],
+                    signed: (
+                        set["c"]["treeHash"].as_str().unwrap().parse().unwrap(),
+                        set["c"]["ctListHash"].as_str().unwrap().parse().unwrap(),
+                    ),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let op = json!({"entry": "commit", "contract": "pqchat", "token": format!("{TOKEN:#x}"),
+                "validUntil": (now() + 300).to_string(), "args": set});
+            let (w, _) = work_of_op(Some(9), &op, None).unwrap();
+            for _ in 0..20 {
+                if states(&o).iter().any(|x| x == "consumed") {
+                    break;
+                }
+                s.tree(w.clone(), None, "commit").await;
+                let hashes: Vec<B256> = rpc.lock().unwrap().sent.iter().map(|x| x.0).collect();
+                hashes.into_iter().for_each(|h| {
+                    rpc.lock().unwrap().receipts.insert(h, true);
+                });
+                s.track().await;
+            }
+            let st = states(&o);
+            assert!(
+                st.iter().any(|x| x == "consumed") && !st.iter().any(|x| x == "dead"),
+                "race {race}: {st:?}"
+            );
+            let sent = rpc.lock().unwrap().tree.as_ref().unwrap().sent.clone();
+            let names: Vec<&str> = sent.iter().map(|x| x.0.as_str()).collect();
+            let want: &[&str] = if race {
+                &["commit", "addPathKeys"]
+            } else {
+                &[
+                    "commit",
+                    "addPathList",
+                    "addPathList",
+                    "addPathList",
+                    "addPathKeys",
+                ]
+            };
+            assert_eq!(
+                &names[..want.len()],
+                want,
+                "over {over} race {race}: {names:?}"
+            );
+            assert_eq!(sent[0].1, 0, "the record alone first: {sent:?}");
+            assert_eq!(
+                names.iter().filter(|e| **e == "addPathList").count(),
+                if race { 0 } else { 3 },
+                "{names:?}"
+            );
+            assert_eq!(rpc.lock().unwrap().tree.as_ref().unwrap().pages, 3);
+            assert_eq!(sent.last(), Some(&("addPath".to_string(), 1)), "{sent:?}");
+        }
+    }
+
+    /// The path-less delta (fable-B-1 = E-1 of the path-less review): a path-less set (no list, no node key, no ciphertext)
+    /// through the same tree lane on a fake chain: over one transaction it goes as the record with wraps, then wrap runs, the
+    /// last wrap held back and sent alone; then `consumed`, nothing `dead`. Control: the same set that fits goes whole.
+    #[tokio::test]
+    async fn a_pathless_set_lands_on_a_fake_chain() {
+        let set = crate::tree_set::tests::sets()
+            .into_iter()
+            .find(|a| {
+                let n = |k: &str| a[k].as_array().map_or(0, Vec::len);
+                a["c"]["pathless"] == json!(true) && n("wraps") > 1
+            })
+            .map(|mut a| {
+                a.as_object_mut().unwrap().remove("epochId");
+                a
+            })
+            .expect("a path-less scenario commit with two wraps or more");
+        assert!(
+            set["cts"].as_array().unwrap().is_empty()
+                && set["nodeKeys"].as_array().unwrap().is_empty()
+        );
+        let adds = set["wraps"].as_array().unwrap().len();
+        for over in [true, false] {
+            let (url, rpc) = fake_evm(Evm {
+                tree: Some(FakeTree {
+                    whole_over: over,
+                    cts: vec![],
+                    wraps: vec![false; adds],
+                    signed: (
+                        set["c"]["treeHash"].as_str().unwrap().parse().unwrap(),
+                        set["c"]["ctListHash"].as_str().unwrap().parse().unwrap(),
+                    ),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let op = json!({"entry": "commit", "contract": "pqchat", "token": format!("{TOKEN:#x}"),
+                "validUntil": (now() + 300).to_string(), "args": set});
+            let (w, _) = work_of_op(Some(9), &op, None).unwrap();
+            for _ in 0..12 {
+                if states(&o).iter().any(|x| x == "consumed") {
+                    break;
+                }
+                s.tree(w.clone(), None, "commit").await;
+                let hashes: Vec<B256> = rpc.lock().unwrap().sent.iter().map(|x| x.0).collect();
+                hashes.into_iter().for_each(|h| {
+                    rpc.lock().unwrap().receipts.insert(h, true);
+                });
+                s.track().await;
+            }
+            let st = states(&o);
+            assert!(
+                st.iter().any(|x| x == "consumed") && !st.iter().any(|x| x == "dead"),
+                "over {over}: {st:?}"
+            );
+            let sent = rpc.lock().unwrap().tree.as_ref().unwrap().sent.clone();
+            if !over {
+                assert_eq!(
+                    sent,
+                    [("commit".to_string(), adds)],
+                    "the whole set in one transaction"
+                );
+                continue;
+            }
+            assert_eq!(sent[0].0, "commit", "the record first: {sent:?}");
+            assert!(
+                sent.iter()
+                    .all(|x| matches!(x.0.as_str(), "commit" | "addWraps")),
+                "no path piece: {sent:?}"
+            );
+            assert_eq!(
+                sent.last(),
+                Some(&("addWraps".to_string(), 1)),
+                "the held wrap last and alone: {sent:?}"
+            );
+            assert_eq!(
+                sent.iter().map(|x| x.1).sum::<usize>(),
+                adds,
+                "every wrap once: {sent:?}"
+            );
+        }
+    }
+
+    /// R2-D-4 of the T4-T9 re-check: another sender lands the record between the whole commit's simulation and the record
+    /// with its list's (that one reverts `PqChatNonceUsed`): no verdict either, the set completes and is `consumed`.
+    #[tokio::test]
+    async fn a_record_another_sender_landed_between_the_simulations_is_no_verdict() {
+        part_landed_first(false).await;
+    }
+
+    /// A-1 of the TreeKEM T4-T9 review: another sender lands the list first, so the node's own `addPathList` simulation
+    /// reverts `PqChatPathList`: no verdict (the job waits under `TREE_SET_SENDING`), the next pass reads the list in state and
+    /// goes on; the set completes and is `consumed`, never `dead`.
+    #[tokio::test]
+    async fn a_part_another_sender_landed_first_is_no_verdict() {
+        part_landed_first(true).await;
+    }
+
+    async fn part_landed_first(list: bool) {
+        let set = crate::tree_set::tests::sets()
+            .into_iter()
+            .find(|a| {
+                let n = |k: &str| a[k].as_array().map_or(0, Vec::len);
+                n("cts") > 2 && n("nodeKeys") > 0 && n("wraps") > 0
+            })
+            .map(|mut a| {
+                a.as_object_mut().unwrap().remove("epochId");
+                a
+            })
+            .unwrap();
+        let (cts, adds) = (
+            set["cts"].as_array().unwrap().len(),
+            set["wraps"].as_array().unwrap().len(),
+        );
+        let (url, rpc) = fake_evm(Evm {
+            tree: Some(FakeTree {
+                whole_over: true,
+                race_list: list,
+                race_record: !list,
+                cts: vec![false; cts],
+                wraps: vec![false; adds],
+                signed: (
+                    set["c"]["treeHash"].as_str().unwrap().parse().unwrap(),
+                    set["c"]["ctListHash"].as_str().unwrap().parse().unwrap(),
+                ),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .await;
+        let (external_pull, o) = fake_external_pull(Fake {
+            tokens: toks(),
+            ..Default::default()
+        })
+        .await;
+        let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+        let op = json!({"entry": "commit", "contract": "pqchat", "token": format!("{TOKEN:#x}"),
+            "validUntil": (now() + 300).to_string(), "args": set});
+        let (w, _) = work_of_op(Some(9), &op, None).unwrap();
+        for _ in 0..12 {
+            if states(&o).iter().any(|x| x == "consumed") {
+                break;
+            }
+            s.tree(w.clone(), None, "commit").await;
+            let hashes: Vec<B256> = rpc.lock().unwrap().sent.iter().map(|x| x.0).collect();
+            hashes.into_iter().for_each(|h| {
+                rpc.lock().unwrap().receipts.insert(h, true);
+            });
+            s.track().await;
+        }
+        let st = states(&o);
+        assert!(
+            st.iter().any(|x| x == "consumed") && !st.iter().any(|x| x == "dead"),
+            "{st:?}"
+        );
+        let sent = rpc.lock().unwrap().tree.as_ref().unwrap().sent.clone();
+        let (part, entry) = if list {
+            ("list", "addPathList")
+        } else {
+            ("record", "commit")
+        };
+        assert!(
+            !sent.iter().any(|x| x.0 == entry),
+            "the node never sent the {part}: {sent:?}"
+        );
+    }
+
     fn states(o: &Shared) -> Vec<String> {
         o.lock()
             .unwrap()
@@ -2691,7 +3821,7 @@ pub(crate) mod tests {
             .collect()
     }
 
-    /// NODE-LANE-24 (chains-arweave T3): a lane keeps at most `max_inflight` transactions in flight; a job beyond it stays
+    /// NODE-LANE-0024 (chains-arweave T3): a lane keeps at most `max_inflight` transactions in flight; a job beyond it stays
     /// queued, unclaimed; a receipt frees the slot. Control: the default (16) takes both jobs of one poll.
     #[tokio::test]
     async fn a_lane_keeps_at_most_max_inflight_in_flight() {
@@ -2931,7 +4061,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// Fable E N-1 (NODE-LANE-09, one rule on every chain): the generic lane runner of a Hedera chain classifies a refused
+    /// Fable E N-1 (NODE-LANE-0009, one rule on every chain): the generic lane runner of a Hedera chain classifies a refused
     /// simulation with the `Submitter`'s one classifier: `Frozen` is `REGULATED_REFUSED`, back in the queue, never `dead`; a spent
     /// subject nonce `consumed`; a revert of no class stays `dead`; nothing is sent.
     #[tokio::test]
@@ -2954,7 +4084,7 @@ pub(crate) mod tests {
             let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
             let a = crate::adapters::hedera::HederaAdapter::new(
                 &cfg,
-                vec![Chain::with_signer(&cfg, signer).unwrap()],
+                vec![crate::chain::tests::pinned_chain(&cfg, signer).unwrap()],
             )
             .unwrap();
             let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"finality_mode": "instant", "finality_depth": 0,
@@ -3018,7 +4148,7 @@ pub(crate) mod tests {
             }
             let a = crate::adapters::evm::EvmAdapter::new(
                 &cfg,
-                vec![Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap()],
+                vec![crate::chain::tests::pinned_chain(&cfg, PrivateKeySigner::random()).unwrap()],
                 Default::default(),
             )
             .unwrap();
@@ -3113,7 +4243,8 @@ pub(crate) mod tests {
             ..Default::default()
         })
         .await;
-        let chain = Chain::with_signer(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
         let v = vectors();
         let (u, b) = (U256::from(5), B256::repeat_byte(0xb1));
         for (name, kind, err, want) in [
@@ -3332,7 +4463,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// Set-auditor (spec §8, CTR-GOV-31): a bit-32 confirm sent before its proposal's `eta` (`AuditorNotReady(eta)`) is
+    /// Set-auditor (spec §8, CTR-GOV-0031): a bit-32 confirm sent before its proposal's `eta` (`AuditorNotReady(eta)`) is
     /// `AUDITOR_NOT_READY`, back in the queue (the clock lifts it); every other auditor refusal of the job's own op is `dead` by
     /// name (the struct, the consent or the state is wrong, no wait changes it). Both router rows, vector jobs.
     #[tokio::test]
@@ -3346,7 +4477,8 @@ pub(crate) mod tests {
             ..Default::default()
         })
         .await;
-        let chain = Chain::with_signer(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
         let v = vectors();
         for name in ["UASetAuditorKey", "UASetAuditorUA"] {
             let w = work_of_op(Some(1), &op_of(name, "gov_router", &v).unwrap(), None)
@@ -3400,6 +4532,252 @@ pub(crate) mod tests {
             matches!(&r, Verdict::Dead(e) if e.starts_with("AuditorNotReady(")),
             "UAMint: {r:?}"
         );
+    }
+
+    /// The registry's two payment writes (the round 3 class rule's rows), each signed by a UA's key (the bytes are the
+    /// contract's to check).
+    pub(crate) fn payment_writes() -> [(&'static str, Vec<u8>); 2] {
+        use crate::abi::IUARegistry as R;
+        let ua = B256::repeat_byte(0x11);
+        let sig = || crate::abi::UASig {
+            keyData: Default::default(),
+            signature: vec![7u8; 65].into(),
+            members: vec![],
+        };
+        [
+            (
+                "setPaymentKemKey",
+                R::setPaymentKemKeyCall {
+                    ua,
+                    family: 2,
+                    version: 1,
+                    kem: R::KemKey {
+                        scheme: 1,
+                        mlkemEk: vec![3u8; 1568].into(),
+                        x25519: B256::repeat_byte(4),
+                    },
+                    sig: sig(),
+                }
+                .abi_encode(),
+            ),
+            (
+                "setPaymentRequest",
+                R::setPaymentRequestCall {
+                    ua,
+                    family: 2,
+                    chainUid: B256::repeat_byte(0x22),
+                    token: Address::repeat_byte(0x70),
+                    seq: 5,
+                    kemVersion: 1,
+                    k: 7,
+                    aK: vec![1u8; 64].into(),
+                    sig: sig(),
+                }
+                .abi_encode(),
+            ),
+        ]
+    }
+
+    /// A `call` job of a payment write on the registry `reg` (the plain row's named fields), deadline `until`.
+    pub(crate) fn payment_job(reg: Address, data: Vec<u8>, until: u64) -> Value {
+        let op = crate::typed::call_op("registry", reg, &data, &until.to_string()).unwrap();
+        json!({"id": 9, "kind": "call", "op": op})
+    }
+
+    /// Review round 3 class rule (controller 2026-12-06; closes E-11 and E-12, replaces B-7 / E-6): on the registry's
+    /// `setPaymentKemKey` and `setPaymentRequest` a simulation refusal is never the node's verdict. For each writer a
+    /// revert (`UAPaymentRequestSeq`, `UAPaymentRequestVersion`, `UAUnauthorized`) waits `queued` under its decoded
+    /// name with zero sends (`PAYMENT_WRITE_REFUSED: <error>`, the tag `gas_capped` puts on the registry's own answer,
+    /// review R3-2). Review E-7, the control: a router job whose target reverts the same errors keeps the plain path
+    /// (here its subject nonce spent: `consumed`).
+    #[tokio::test]
+    async fn payment_rows_refusals_wait_queued() {
+        use crate::abi::IUARegistry as R;
+        use crate::guard::{revert_verdict, Verdict};
+        use alloy::sol_types::SolError;
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            for (sim, err) in [
+                ("pay_seq", "UAPaymentRequestSeq("),
+                ("pay_version", "UAPaymentRequestVersion("),
+                ("ua_unauthorized", "UAUnauthorized("),
+            ] {
+                let e = Evm {
+                    mtx_nonce: Some(0),
+                    sim: Some(sim),
+                    ..Default::default()
+                };
+                let (r, rpc) = outcomes(e, vec![call_job(9, reg, data.clone())], cfg).await;
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "queued"
+                        && r[0].1.starts_with(&format!("PAYMENT_WRITE_REFUSED: {err}")),
+                    "{name} {sim}: {r:?}"
+                );
+                assert!(
+                    rpc.lock().unwrap().sent.is_empty(),
+                    "{name} {sim}: zero sends"
+                );
+            }
+        }
+        let (url, _) = fake_evm(Evm {
+            mtx_nonce: Some(u64::MAX),
+            ..Default::default()
+        })
+        .await;
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let v = crate::typed::testkit::vectors();
+        let w = work_of_op(
+            Some(1),
+            &crate::typed::testkit::op_of("UAMint", "gov_router", &v).unwrap(),
+            None,
+        )
+        .unwrap()
+        .0;
+        let ua = B256::repeat_byte(0x11);
+        for err in [
+            R::UAPaymentRequestVersion { ua, kemVersion: 1 }.abi_encode(),
+            R::UAPaymentRequestSeq { seq: 5 }.abi_encode(),
+            crate::abi::IUALedger::UAUnauthorized { ua }.abi_encode(),
+        ] {
+            // as decoded, and as `gas_capped` would tag it (the tag alone never makes a job a payment write)
+            let e = crate::abi::decode_revert(&err);
+            for reason in [
+                e.clone(),
+                format!("{}: {e}", crate::guard::PAYMENT_WRITE_REFUSED),
+            ] {
+                let r = revert_verdict(&chain, &w, reason.clone()).await;
+                assert!(
+                    matches!(&r, Verdict::Consumed(None)),
+                    "router job, {reason}: {r:?}"
+                );
+            }
+        }
+    }
+
+    /// Review round 3 fix check R3-2: only the registry's own answer is the class rule's; a refusal the node writes itself
+    /// keeps its verdict. Each payment write whose estimate is above `max_gas_per_tx`, or whose simulation runs out of gas,
+    /// is `dead` by the node's text, nothing sent; the control, the same write under the cap, is sent.
+    #[tokio::test]
+    async fn payment_rows_over_the_lane_cap_are_dead() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| {
+            c.ua_registries = vec![reg];
+            c.max_gas_per_tx = 1_000_000;
+        };
+        for (name, data) in payment_writes() {
+            for (estimate, want) in [(1_000_001, "dead"), (900_000, "broadcast")] {
+                let e = Evm {
+                    mtx_nonce: Some(0),
+                    estimate: Some(estimate),
+                    ..Default::default()
+                };
+                let (r, rpc) = outcomes(e, vec![call_job(9, reg, data.clone())], cfg).await;
+                let last = r.last().unwrap();
+                assert_eq!(last.0, want, "{name} {estimate}: {r:?}");
+                if want == "dead" {
+                    assert!(
+                        last.1.contains("above max_gas_per_tx 1000000"),
+                        "{name}: {r:?}"
+                    );
+                    assert!(rpc.lock().unwrap().sent.is_empty(), "{name}: zero sends");
+                }
+            }
+            // the RPC's out-of-gas text (`scaas-rpc`: a call over 2^24 or the RPC's gas cap) is the node's, not the
+            // registry's answer: `dead`, never `PAYMENT_WRITE_REFUSED`
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("oog"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![call_job(9, reg, data.clone())], cfg).await;
+            assert!(
+                r.len() == 1 && r[0].0 == "dead" && r[0].1.contains("over the 2^24 regular gas"),
+                "{name} oog: {r:?}"
+            );
+            assert!(
+                rpc.lock().unwrap().sent.is_empty(),
+                "{name} oog: zero sends"
+            );
+        }
+    }
+
+    /// Review R3b-1 (NODE-JOB-0029, one rule): a payment write whose registry check reverts `UAKeyNotCached` (an ML-DSA key's
+    /// expanded-key cache still incomplete) waits under `UA_KEY_NOT_CACHED`, as every job does, not the class rule's tag;
+    /// zero sends.
+    #[tokio::test]
+    async fn payment_rows_key_not_cached_waits_by_its_name() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("not_cached"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![call_job(9, reg, data)], cfg).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "queued"
+                    && r[0].1.starts_with("UA_KEY_NOT_CACHED: UAKeyNotCached("),
+                "{name}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty(), "{name}: zero sends");
+        }
+    }
+
+    /// Review round 3 class rule: the wait ends at the job's deadline (NODE-JOB-0020). Past its `validUntil` each payment
+    /// write is `dead` "expired before submit", nothing sent, though the chain would still refuse it (`UAPaymentRequestSeq`).
+    #[tokio::test]
+    async fn payment_rows_dead_past_their_deadline() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            let mut job = call_job(9, reg, data);
+            job["op"]["validUntil"] = json!((now() - 1).to_string());
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("pay_seq"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![job], cfg).await;
+            assert_eq!(
+                r,
+                [("dead".to_string(), "expired before submit".to_string())],
+                "{name}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty(), "{name}: zero sends");
+        }
+    }
+
+    /// Review round 3 class rule: `dead` before the deadline comes only from the node's own intake refusals. A payment
+    /// write whose `ua` is not 32 bytes is refused at intake, `dead`, nothing simulated or sent.
+    #[tokio::test]
+    async fn payment_rows_intake_refusal_is_dead() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            let mut job = call_job(9, reg, data);
+            job["op"]["args"]["ua"] = json!("0x11");
+            let e = Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![job], cfg).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "dead"
+                    && r[0].1.contains("BAD_PAYLOAD: args.ua: not bytes32"),
+                "{name}: {r:?}"
+            );
+            let rpc = rpc.lock().unwrap();
+            assert!(
+                rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
+                "{name}: zero sends, no simulation"
+            );
+        }
     }
 
     /// Closing review C2 / C2b (set-auditor spec §13): a held bit-32 confirm (requeued on `AUDITOR_NOT_READY`, held in the node
@@ -3505,7 +4883,7 @@ pub(crate) mod tests {
                     let mut cfg = test_cfg(&url);
                     cfg.governance_routers = vec![router];
                     let mut s = Submitter::start_with(
-                        Chain::with_signer(&cfg, signer).unwrap(),
+                        crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                         external_pull,
                         cfg,
                         "t#1".into(),
@@ -3626,7 +5004,7 @@ pub(crate) mod tests {
             let mut cfg = test_cfg(&url);
             cfg.governance_routers = vec![router];
             let s = Submitter::start_with(
-                Chain::with_signer(&cfg, signer.clone()).unwrap(),
+                crate::chain::tests::pinned_chain(&cfg, signer.clone()).unwrap(),
                 external_pull,
                 cfg,
                 "t#1".into(),
@@ -3739,7 +5117,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// PAY-FIX2 / NODE-GW-07 / MT-8, wired into the submitter: refusals come before any simulation or signature.
+    /// PAY-FIX2 / NODE-GW-0007 / MT-8, wired into the submitter: refusals come before any simulation or signature.
     #[tokio::test]
     async fn the_guard_runs_before_simulation_and_signing() {
         let run = |e: Evm, jobs: Vec<Value>, dex: Option<Address>| async move {
@@ -4012,7 +5390,7 @@ pub(crate) mod tests {
         assert!(!set.contains(&want), "released on a transient error");
     }
 
-    /// NODE-LANE-10 for every origin (review T2 I1): an outbox job's unbound `feeRecipient`/`relayer` never reach the
+    /// NODE-LANE-0010 for every origin (review T2 I1): an outbox job's unbound `feeRecipient`/`relayer` never reach the
     /// chain as the job carries them; payee fee is refused, not dropped (m5); the in-flight key is the token's
     /// digest, never the job's `digest` (m6).
     #[tokio::test]
@@ -4063,7 +5441,7 @@ pub(crate) mod tests {
             e.starts_with("PAYEE_FEE_REFUSED"),
             "payee fee is not built: {e}"
         );
-        // owner 2026-11-12 (CTR-MTX-86): the old field name is refused by name, whichever field the job also carries
+        // owner 2026-11-12 (CTR-MTX-0086): the old field name is refused by name, whichever field the job also carries
         for keep in [true, false] {
             let mut old = if keep { rf.clone() } else { raw(&t) };
             old["receiver_fee"] = rf["payee_fee"].clone();
@@ -4307,14 +5685,14 @@ pub(crate) mod tests {
                 let (env, mut args, sig) = op_from_calldata(row, &w.data);
                 let off: &[&str] = match row.name {
                     "ZetherRollOver" | "ZetherSetRollOverMode" => &["accSeq", "modeNonce"],
-                    "PqzRollOver" => &["rollSeq", "rolled", "entriesHash", "chainUid"], // CTR-PQZ-41: the token reads them
+                    "PqzRollOver" => &["rollSeq", "rolled", "entriesHash", "chainUid"], // CTR-PQZ-0041: the token reads them
+                    "ZetherPoolDepositPublic" => &["chainUid", "deliveryHash"], // ZAP-0084: the token reads / hashes them
+                    "ZetherPoolDepositHidden" => &crate::typed::testkit::DEPOSIT_HIDDEN_OFF, // ZAP-0084: the token reads / derives / hashes them
+                    "ZetherPoolRagequit" => &crate::typed::testkit::RAGEQUIT_OFF, // ZAP-0084: the token reads / hashes them
+                    "ZetherPoolAspRoot" => &["chainUid"], // ZAP-0084: the token reads it
                     _ => &[],
                 };
-                for k in off {
-                    if let Some(x) = op["args"].get(*k) {
-                        args[*k] = x.clone();
-                    }
-                }
+                crate::typed::testkit::with_off(&mut args, &op, off);
                 assert_eq!(env.as_ref(), op.get("envelope"), "{name}");
                 assert_eq!(
                     args.to_string().to_lowercase(),
@@ -4348,13 +5726,15 @@ pub(crate) mod tests {
         // plan T34 added the router's eight regulated control rows to typed_ops.json (97 -> 105); pay-meta-tax T41: -> 110
         // (UAPayWithTax's three domains, the router's two tax ops); group 3f T46 / T47: -> 113, the router's three verifier ops
         // group 3h T61: -> 114, the router's `UASetProofStore`; group 3l: -> 116, the router's two wrap-limit ops
-        // round 3r (CTR-GOV-23): -> 127, the router's eleven admin rows; round 3s: -> 130, the router's three list / enable rows
+        // round 3r (CTR-GOV-0023): -> 127, the router's eleven admin rows; round 3s: -> 130, the router's three list / enable rows
         // round 3t: -> 131, the router's `UASetVerifierFee`; owner 2026-11-12: -> 132, the router's `UACreateInstance`
-        // the three-key model (CTR-PQZ-41): -> 133, `PqzRollOver`; round 3zc (CTR-GOV-30): -> 135, the router's
-        // `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor (CTR-GOV-31): -> 137, the router's `UASetAuditorKey`, `UASetAuditorUA`
-        // CTR-GOV-33 Change: -> 138, the router's `UACancelNonceFor`
+        // the three-key model (CTR-PQZ-0041): -> 133, `PqzRollOver`; round 3zc (CTR-GOV-0030): -> 135, the router's
+        // `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 137, the router's `UASetAuditorKey`, `UASetAuditorUA`
+        // CTR-GOV-0033 Change: -> 138, the router's `UACancelNonceFor`; CTR-GOV-0034: -> 140, the router's two pool exclusions
+        // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 142, `ZetherPoolDepositHidden`
+        // zether-pool T20 (ZAP-0084): -> 143, `ZetherPoolRagequit`; T23: -> 144, `ZetherPoolAspRoot`
         assert_eq!(
-            n, 138,
+            n, 144,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }
@@ -4377,7 +5757,7 @@ pub(crate) mod tests {
         })
         .await;
         let cfg = test_cfg(&url);
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &cfg,
             PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap(),
         )
@@ -4466,7 +5846,7 @@ pub(crate) mod tests {
         );
         let job0: Job = serde_json::from_value(resign(op_job(7))).unwrap();
         let mut w = work_from_job(&job0, None).unwrap();
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &test_cfg(&url),
             PrivateKeySigner::from_bytes(&B256::repeat_byte(2)).unwrap(),
         )
@@ -4824,7 +6204,7 @@ pub(crate) mod tests {
                 block_gas: Some(guard::MAX_TX_GAS),
                 ..ok()
             },
-            vec![call_job(9, dex, settle)],
+            vec![call_job(9, dex, settle.clone())],
             move |c| {
                 cfg(c);
                 c.max_gas_per_tx = 1 << 25;
@@ -4836,6 +6216,31 @@ pub(crate) mod tests {
             ("dead", 0),
             "{r:?}"
         );
+        // ARCH-POS-0033 (owner 2026-11-30): a settlement job draws at most `DEX_SETTLE_STATE_GAS` of state gas beyond the
+        // 2^24 regular, whatever max_gas_per_tx and the block allow: a settlement that settles only above it is refused,
+        // nothing sent (a hostile token's reservoir draw, TokenCall); one that settles at it is sent within it
+        let allowed = guard::MAX_TX_GAS + guard::DEX_SETTLE_STATE_GAS;
+        for (from, want) in [(allowed + 1, "dead"), (allowed, "broadcast")] {
+            let (r, rpc) = outcomes(
+                Evm {
+                    settle_from: from,
+                    block_gas: Some(200_000_000),
+                    ..ok()
+                },
+                vec![call_job(9, dex, settle.clone())],
+                move |c| {
+                    cfg(c);
+                    c.max_gas_per_tx = 200_000_000;
+                },
+            )
+            .await;
+            assert_eq!(r.last().unwrap().0, want, "{from}: {r:?}");
+            assert!(
+                rpc.lock().unwrap().gas.iter().all(|g| *g <= allowed),
+                "{from}: {:?}",
+                rpc.lock().unwrap().gas
+            );
+        }
         // the 1271 floor follows the signer, not the target
         let (_, rpc) = outcomes(
             Evm {
@@ -5092,7 +6497,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-GW-07: a lane whose RPC block 0 is not the pinned chain_uid never starts (review T4 I3).
+    /// NODE-GW-0007: a lane whose RPC block 0 does not derive the pinned chain_uid never starts (review T4 I3).
     #[tokio::test]
     async fn a_lane_never_starts_on_a_chain_whose_block_zero_is_not_the_pin() {
         let (url, _) = fake_evm(Evm {
@@ -5122,7 +6527,7 @@ pub(crate) mod tests {
         })
         .await;
         let cfg = test_cfg(&url);
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &cfg,
             PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap(),
         )
@@ -5371,7 +6776,9 @@ pub(crate) mod tests {
             rpc_urls: vec!["http://127.0.0.1:9".into(), other],
             ..test_cfg(&first)
         };
-        let chain = |c: &ChainCfg| Chain::with_signer(c, PrivateKeySigner::random()).unwrap();
+        let chain = |c: &ChainCfg| {
+            crate::chain::tests::pinned_chain(c, PrivateKeySigner::random()).unwrap()
+        };
         assert!(!guard::consumed(&chain(&one), &w).await.unwrap(), "control");
         assert!(guard::consumed(&chain(&two), &w)
             .await
@@ -5469,7 +6876,7 @@ pub(crate) mod tests {
         );
     }
 
-    // ------------------------------------------------------------------ CTR-MTX-26 / -27 on EVM (T17)
+    // ------------------------------------------------------------------ CTR-MTX-0026 / -0027 on EVM (T17)
 
     /// A pay job (pay-meta-tax spec §7.1): `{op: {entry: "mtxPay", token, args: {t, meta}, auth}}`, `meta` named per schema; the
     /// payment's `entryRef` the commitment of that `meta` (`tweak` edits the payment, `meta` the meta).
@@ -5641,7 +7048,7 @@ pub(crate) mod tests {
         use crate::abi::IUARegistry::*;
         let ua = B256::repeat_byte(0x11);
         let b = |n: usize, v: u8| Bytes::from(vec![v; n]);
-        // scheme 1 key: 0x01 ‖ ek (1,568 B) ‖ x25519 (CTR-UA-32, TS-D11)
+        // scheme 1 key: 0x01 ‖ ek (1,568 B) ‖ x25519 (CTR-UA-0032, TS-D11)
         let kem = |v: u8| KemKey {
             scheme: 1,
             mlkemEk: b(1568, v),
@@ -5657,6 +7064,7 @@ pub(crate) mod tests {
             pqzPopHash: B256::repeat_byte(3),
             kem: kem(4),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let members = |n: u16| {
             (0..n)
@@ -5685,6 +7093,7 @@ pub(crate) mod tests {
                 x25519: B256::ZERO,
             },
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         vec![
             registerCall {
@@ -5730,7 +7139,7 @@ pub(crate) mod tests {
                 sig: sig(3309, 11),
             }
             .abi_encode(),
-            // CTR-UA-37: an `msig` member accepts its place; anyone submits, so the member needs no gas
+            // CTR-UA-0037: an `msig` member accepts its place; anyone submits, so the member needs no gas
             acceptMembershipCall {
                 ua,
                 memberSig: crate::abi::MemberSig {
@@ -5750,7 +7159,7 @@ pub(crate) mod tests {
                 pqzPop: b(pqz_pop, 12),
             }
             .abi_encode(),
-            // CTR-UA-44: a structure update, anyone submits (fee 0)
+            // CTR-UA-0044: a structure update, anyone submits (fee 0)
             updateMsigCall {
                 ua,
                 version: 1,
@@ -5818,14 +7227,21 @@ pub(crate) mod tests {
         use crate::abi::IUARegistry::*;
         assert_eq!(
             registerCall::SIGNATURE,
-            "register(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)"
+            "register(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)"
         );
-        assert_eq!(registerCall::SELECTOR, [0x4e, 0x22, 0x9e, 0xfb]);
-        assert_eq!(registerMsigCall::SELECTOR, [0x61, 0x94, 0x71, 0x29]);
-        assert_eq!(registerWebAuthnCall::SELECTOR, [0xee, 0x03, 0xa1, 0xfe]);
-        assert_eq!(registerMuSig2Call::SELECTOR, [0xe1, 0xed, 0xdc, 0xdf]);
-        assert_eq!(registerFrostCall::SELECTOR, [0x7b, 0xd6, 0x34, 0x10]);
+        // ZAP-0054 (`UAAttrs.paymentKems` appended): 0x4e229efb -> 0xb0f5a5a1, 0x61947129 -> 0x0d379d6f, 0xee03a1fe -> 0x4fabfcbe,
+        // 0xe1eddcdf -> 0x0839f58c, 0x7bd63410 -> 0x58c49db0
+        assert_eq!(registerCall::SELECTOR, [0xb0, 0xf5, 0xa5, 0xa1]);
+        assert_eq!(registerMsigCall::SELECTOR, [0x0d, 0x37, 0x9d, 0x6f]);
+        assert_eq!(registerWebAuthnCall::SELECTOR, [0x4f, 0xab, 0xfc, 0xbe]);
+        assert_eq!(registerMuSig2Call::SELECTOR, [0x08, 0x39, 0xf5, 0x8c]);
+        assert_eq!(registerFrostCall::SELECTOR, [0x58, 0xc4, 0x9d, 0xb0]);
         assert_eq!(setKemKeyCall::SELECTOR, [0x6a, 0x33, 0x18, 0xf9]);
+        // review D-5: the sixth registration and the two payment writes, the contract's pins (`registerBlsMulti` in
+        // test_ua_portable_writeSelectorsPinned, `setPaymentKemKey` / `setPaymentRequest` in PaymentKem / PaymentRequest)
+        assert_eq!(registerBlsMultiCall::SELECTOR, [0x8a, 0xf5, 0xd8, 0x00]);
+        assert_eq!(setPaymentKemKeyCall::SELECTOR, [0x3c, 0xbc, 0x8a, 0x46]);
+        assert_eq!(setPaymentRequestCall::SELECTOR, [0x55, 0x90, 0x49, 0x83]);
         // group 3g (KV-1): the versioned entries, the contract's pins (test_ua_portable_writeSelectorsPinned): 0x7fac161a -> 0x9f7be2a3,
         // 0x0052c1b5 -> 0xbd97b6a1
         assert_eq!(storePqzPopCall::SELECTOR, [0x9f, 0x7b, 0xe2, 0xa3]);
@@ -5835,7 +7251,7 @@ pub(crate) mod tests {
             "acceptMembership(bytes32,(uint16,(uint16,bytes)[],bytes))"
         );
         assert_eq!(acceptMembershipCall::SELECTOR, [0x2c, 0x1a, 0xc9, 0x86]);
-        // CTR-UA-44: forge `test_msigUpdateTypehashesPinned` pins the same selector
+        // CTR-UA-0044: forge `test_msigUpdateTypehashesPinned` pins the same selector
         assert_eq!(updateMsigCall::SIGNATURE,
             "updateMsig(bytes32,uint64,(uint16,(uint16,bytes32,uint16)[]),uint256,uint64,(uint16,(uint16,bytes)[],bytes)[],bytes32)");
         assert_eq!(updateMsigCall::SELECTOR, [0x53, 0x3f, 0x2d, 0x73]);
@@ -6004,9 +7420,9 @@ pub(crate) mod tests {
         );
     }
 
-    /// NODE-JOB-29: an ML-DSA-65 `register` (portable.json's `mldsa65#1`: 1,952-byte key, a valid `pop`) on a registry without the precompile, its
+    /// NODE-JOB-0029: an ML-DSA-65 `register` (portable.json's `mldsa65#1`: 1,952-byte key, a valid `pop`) on a registry without the precompile, its
     /// cache empty: the lane sends both parts first, as the named `cacheExpandedKey` op's calldata, each at its estimate × 1.05
-    /// (NET-EVM-11), and the `register` waits `queued` under `UA_KEY_NOT_CACHED`; the parts in flight are not sent again; once
+    /// (NET-EVM-0011), and the `register` waits `queued` under `UA_KEY_NOT_CACHED`; the parts in flight are not sent again; once
     /// both landed the `register` goes.
     #[tokio::test]
     async fn mldsa_register_sends_its_cache_parts_first() {
@@ -6096,7 +7512,7 @@ pub(crate) mod tests {
         assert_eq!(states(&o)[2..], ["signed", "broadcast"]);
     }
 
-    /// NODE-JOB-29, one change at a time against the positive above: a part already stored is skipped; a `UAKeyNotCached` of a call
+    /// NODE-JOB-0029, one change at a time against the positive above: a part already stored is skipped; a `UAKeyNotCached` of a call
     /// the node cannot cache (a key of the wrong length) waits by name and sends nothing; a part the chain refuses makes the
     /// registration `dead` by name; on a precompile registry (no `UAKeyNotCached`) the register goes at once with no part; a cache
     /// part over the block is refused `TX_EXCEEDS_CHAIN_LIMIT`.
@@ -6249,6 +7665,10 @@ pub(crate) mod tests {
                     x25519: b32(&k["x25519"]),
                 },
                 kemPkHash: b32(&t["kemPkHash"]),
+                paymentKems: {
+                    assert_eq!(t["paymentKems"], json!([]), "the row's paymentKems");
+                    vec![]
+                },
             },
             pop: hx(&a["pop"]),
             pqzPop: hx(&a["pqzPop"]),
@@ -6256,7 +7676,7 @@ pub(crate) mod tests {
         .abi_encode()
     }
 
-    /// NODE-JOB-29 (owner O7, 2026-11-16): before the first part the lane checks the register's `pop` off chain (`ua_portable::check_registration`,
+    /// NODE-JOB-0029 (owner O7, 2026-11-16): before the first part the lane checks the register's `pop` off chain (`ua_portable::check_registration`,
     /// the registry's own check once the key is cached); a `pop` that does not verify is `dead` by name and no part is sent. The positive:
     /// the same register with its valid `pop` gets its parts.
     #[tokio::test]
@@ -6311,7 +7731,112 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-JOB-29 (T21 batch G): the register's status names only the parts the lane sent: a part whose send gave up (here the fee
+    /// payment_request.json's `mldsaRegistration` (clientkeys': an ML-DSA-65 key, its valid `pop`, family 2's entry signed by
+    /// the key over its `UAPaymentKemRecord`) as `register` calldata.
+    fn mldsa65_register_with_entry() -> Vec<u8> {
+        use crate::abi::IUARegistry::{registerCall, KemKey, UAAttrs, UAPaymentKemAttr};
+        use crate::abi::UASig;
+        let v: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../smartcontracts/vectors/ua/payment_request.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let g = &v["mldsaRegistration"];
+        let hx = |v: &Value| Bytes::from(alloy::hex::decode(v.as_str().unwrap()).unwrap());
+        let b32 = |v: &Value| v.as_str().unwrap().parse::<B256>().unwrap();
+        let kem = |k: &Value| KemKey {
+            scheme: k["scheme"].as_u64().unwrap() as u8,
+            mlkemEk: hx(&k["mlkemEk"]),
+            x25519: b32(&k["x25519"]),
+        };
+        let (t, e) = (&g["attrs"], &g["attrs"]["paymentKems"][0]);
+        registerCall {
+            kind: g["kind"].as_u64().unwrap() as u16,
+            keyData: hx(&g["keyData"]),
+            attrs: UAAttrs {
+                pqzKey: hx(&t["pqzKey"]),
+                pqzPopHash: b32(&t["pqzPopHash"]),
+                kem: kem(&t["kem"]),
+                kemPkHash: b32(&t["kemPkHash"]),
+                paymentKems: vec![UAPaymentKemAttr {
+                    family: e["family"].as_u64().unwrap() as u8,
+                    version: e["version"].as_str().unwrap().parse().unwrap(),
+                    kem: kem(&e["kem"]),
+                    sig: UASig {
+                        keyData: Bytes::new(),
+                        signature: hx(&e["sig"]["signature"]),
+                        members: vec![],
+                    },
+                }],
+            },
+            pop: hx(&g["pop"]),
+            pqzPop: hx(&g["pqzPop"]),
+        }
+        .abi_encode()
+    }
+
+    /// NODE-JOB-0029 + ZAP-0054 (review Codex F-1): the entries are outside the `pop`, so the lane checks each before any part. A valid
+    /// `pop` with a valid entry gets its parts; the same register with only the entry's signature changed, or the entry's family
+    /// one the target does not list, is `dead` by name with zero cache sends.
+    #[tokio::test]
+    async fn mldsa_register_with_a_bad_entry_sends_no_part() {
+        use crate::abi::IUARegistry::registerCall;
+        let reg = Address::repeat_byte(0x5e);
+        let tn = move |c: &mut ChainCfg| {
+            c.ua_registries = vec![reg];
+            c.max_gas_per_tx = 64_000_000;
+        };
+        let ok = || Evm {
+            mtx_nonce: Some(0),
+            estimate: Some(40_000_000),
+            ek: Some([false; 3]),
+            ..Default::default()
+        };
+        let good = mldsa65_register_with_entry();
+        let (r, rpc) = outcomes(ok(), vec![call_job(9, reg, good.clone())], tn).await;
+        assert!(
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.contains("parts sent now [0, 1] of 2"),
+            "{r:?}"
+        );
+        assert_eq!(rpc.lock().unwrap().sent.len(), 2);
+        let bad = |f: &dyn Fn(&mut registerCall)| {
+            let mut c = registerCall::abi_decode(&good).unwrap();
+            f(&mut c);
+            c.abi_encode()
+        };
+        for (data, why) in [
+            (
+                bad(&|c| {
+                    let mut s = c.attrs.paymentKems[0].sig.signature.to_vec();
+                    s[100] ^= 1;
+                    c.attrs.paymentKems[0].sig.signature = s.into();
+                }),
+                "UAUnauthorized",
+            ),
+            (
+                bad(&|c| c.attrs.paymentKems[0].family = 3),
+                "PaymentKemFamily(3)",
+            ),
+        ] {
+            let (r, rpc) = outcomes(ok(), vec![call_job(9, reg, data)], tn).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "dead"
+                    && r[0].1.starts_with("UA_REGISTER_POP_REFUSED: ")
+                    && r[0].1.contains(why),
+                "{r:?}"
+            );
+            assert!(
+                rpc.lock().unwrap().sent.is_empty(),
+                "no part for an entry that cannot pass"
+            );
+        }
+    }
+
+    /// NODE-JOB-0029 (T21 batch G): the register's status names only the parts the lane sent: a part whose send gave up (here the fee
     /// read) is not listed, and one skipped while it is in flight is listed as such.
     #[tokio::test]
     async fn mldsa_cache_part_status_names_only_parts_sent() {
@@ -6424,7 +7949,7 @@ pub(crate) mod tests {
                 })
                 .await;
                 Submitter::start_with(
-                    Chain::with_signer(&cfg, signer).unwrap(),
+                    crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                     external_pull,
                     cfg,
                     "t#1".into(),
@@ -6638,7 +8163,7 @@ pub(crate) mod tests {
                 })
                 .await;
                 Submitter::start_with(
-                    Chain::with_signer(&cfg, signer).unwrap(),
+                    crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                     external_pull,
                     cfg,
                     "t#1".into(),
@@ -6714,7 +8239,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// NODE-JOB-29 (owner O8, 2026-11-16): a part over this lane's `max_gas_per_tx` or its RPC's gas cap may still land from another
+    /// NODE-JOB-0029 (owner O8, 2026-11-16): a part over this lane's `max_gas_per_tx` or its RPC's gas cap may still land from another
     /// sender (the row is PERMISSIONLESS): the register waits `queued` by name, nothing sent, never `dead`. Only the part's own revert
     /// and the chain's limit are `dead` (`mldsa_register_cache_refusals_by_name`).
     #[tokio::test]
@@ -6777,7 +8302,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-JOB-29 (O8; coordinator 2026-11-16): Nethermind answers EIP-7825's 2^24 cap with the same "gas required exceeds
+    /// NODE-JOB-0029 (O8; coordinator 2026-11-16): Nethermind answers EIP-7825's 2^24 cap with the same "gas required exceeds
     /// allowance" as an RPC gas cap, so that answer requeues only [`PART_CAP_WAITS`] times in a row; then the registration is `dead`
     /// as the chain's limit (`TX_EXCEEDS_CHAIN_LIMIT`), nothing sent. A `max_gas_per_tx` refusal (the lane's own, unambiguous) keeps
     /// waiting to the job's deadline.
@@ -6838,7 +8363,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-29 (owner O7): the lane's cache parts are the `call` share of the EVM spend breaker: past `call_budget_pct` of the
+    /// NODE-JOB-0029 (owner O7): the lane's cache parts are the `call` share of the EVM spend breaker: past `call_budget_pct` of the
     /// hour's `gas_budget_per_hour` no part is sent and the register waits by name; under it a part goes. Payments run to the whole budget.
     /// T21 L81: the first part in flight counts (its 42 M x max fee is past the 100 wei budget's share), so the second waits (old
     /// assertion: both parts at spent 49).
@@ -7046,7 +8571,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-29: a registration whose receipt reverted while its cache is incomplete (a part dropped by a reorg) waits `queued`
+    /// NODE-JOB-0029: a registration whose receipt reverted while its cache is incomplete (a part dropped by a reorg) waits `queued`
     /// under `UA_KEY_NOT_CACHED`, never `reverted`; so does one whose re-simulation cannot be read, or now passes (it was mined before
     /// its last part: the same bytes land now; T21 batch G). Only another revert of the re-simulation leaves it `reverted`.
     #[tokio::test]
@@ -7180,7 +8705,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// NODE-JOB-24 (group 3h, spec §10): a PQZ debit whose estimate under the token's `proofStore()` is above the lane's cap is
+    /// NODE-JOB-0024 (group 3h, spec §10): a PQZ debit whose estimate under the token's `proofStore()` is above the lane's cap is
     /// refused `PROOF_STORE_OVER_LANE_CAP` before sending, back in the queue under `LOG` (a holder of bit 24 may switch to `NONE`);
     /// under `NONE`, or on a release without the view, it is the plain cap refusal.
     #[tokio::test]
@@ -7211,7 +8736,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-24: never `dead` while the job may land: refused under `LOG`, the same job lands once the token is back on `NONE`
+    /// NODE-JOB-0024: never `dead` while the job may land: refused under `LOG`, the same job lands once the token is back on `NONE`
     /// and its estimate fits.
     #[tokio::test]
     async fn proof_store_over_cap_not_dead() {
@@ -7291,7 +8816,7 @@ pub(crate) mod tests {
             "envelope": env, "args": args, "auth": sig.unwrap()}})
     }
 
-    /// NODE-JOB-28 (spec 2026-11-13-pqz-three-keys §14 item 22): the public rollover on a token with the opening on is refused
+    /// NODE-JOB-0028 (spec 2026-11-13-pqz-three-keys §14 item 22): the public rollover on a token with the opening on is refused
     /// `ROLLOVER_SIGNED_ONLY`, `dead`, zero sends, nothing simulated; the same job on a token without the opening, `OFFCHAIN` or
     /// `PRECOMPILE`, goes.
     #[tokio::test]
@@ -7331,9 +8856,9 @@ pub(crate) mod tests {
         }
     }
 
-    /// NODE-JOB-28: an `OFFCHAIN` debit with auditor copies whose auditor has no key of the token's scope (class 3: the token,
+    /// NODE-JOB-0028: an `OFFCHAIN` debit with auditor copies whose auditor has no key of the token's scope (class 3: the token,
     /// class 2: 0) is `AUDITOR_KEY_MISSING`, back in the queue (the auditor may register), zero sends; with the key it goes on to the
-    /// verdict. The key reads of the token (the parties' too, `no_pending_party`) all ask the token's scope (CTR-UA-43).
+    /// verdict. The key reads of the token (the parties' too, `no_pending_party`) all ask the token's scope (CTR-UA-0043).
     #[tokio::test]
     async fn auditor_without_a_scoped_key_is_named() {
         let mut j = with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e));
@@ -7375,7 +8900,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().scopes_asked.iter().all(|s| *s == TOKEN));
     }
 
-    /// NODE-JOB-28 (CTR-UA-43): on a class-3 token the pending-version check reads the scoped records of the token, never the
+    /// NODE-JOB-0028 (CTR-UA-0043): on a class-3 token the pending-version check reads the scoped records of the token, never the
     /// registry key: a receiver with a scoped version stored above current is `PQZ_KEY_ROTATION_PENDING`.
     #[tokio::test]
     async fn rotation_pending_reads_the_tokens_scope() {
@@ -7508,14 +9033,20 @@ pub(crate) mod tests {
     const ROUTER: Address = Address::repeat_byte(0x7f);
     const TARGET: Address = Address::repeat_byte(0x7a);
 
-    fn relay_params(c: &mut ChainCfg, more: &[(&str, toml::Value)]) {
+    fn relay_params(c: &mut ChainCfg, more: &[(String, toml::Value)]) {
         let mut t = toml::Table::new();
         t.insert("router".into(), format!("{ROUTER:#x}").into());
-        t.insert("min_amount".into(), 100.into());
         for (k, v) in more {
-            t.insert((*k).into(), v.clone());
+            t.insert(k.clone(), v.clone());
         }
         c.params.insert("relay_fee".into(), toml::Value::Table(t));
+    }
+
+    /// `TOKEN`'s fee table (NODE-JOB-0037) converting at `rate` wei per base unit.
+    fn rate_table(rate: &str) -> (String, toml::Value) {
+        let t: toml::Table =
+            toml::from_str(&format!("charge = true\nconvert = true\nrate = \"{rate}\"")).unwrap();
+        (format!("{TOKEN:#x}"), toml::Value::Table(t))
     }
 
     /// A relay of `TARGET`'s call paying `value` to `to`, as the router's calldata.
@@ -7551,7 +9082,7 @@ pub(crate) mod tests {
             .address()
     }
 
-    /// CTR-MTX-27 call-table row: only `relay` on the configured router, for a registered token's payment bound to
+    /// CTR-MTX-0027 call-table row: only `relay` on the configured router, for a registered token's payment bound to
     /// exactly this call (the router's shape, checked before any gas is spent); never a plain pay to the router or its
     /// executor; a router that is not an address is a startup error.
     #[tokio::test]
@@ -7723,24 +9254,20 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// CTR-MTX-27 on the lane: the whole `relay` is simulated and sent only when the fee reaches this lane (open mode,
-    /// or bound to it) and is at least `min_amount` (the operator's price of the gas: no token price feed, no gas
-    /// price or block limit assumed); a fee bound elsewhere only with `relay_bound_payee` (sponsored); the inner
-    /// target must be bound to this chain.
+    /// CTR-MTX-0027 on the lane: the whole `relay` is simulated and sent only when the fee reaches this lane (open mode,
+    /// or bound to it; no token price feed, no gas price or block limit assumed); a fee bound elsewhere only with
+    /// `relay_bound_payee` (sponsored); the inner target must be bound to this chain. No fee table: no floor
+    /// (`min_amount` enforcement is PLANNED, NODE-JOB-0037).
     #[tokio::test]
     async fn relay_fee_submits_only_when_fee_covers_gas() {
-        let go = |data: Vec<u8>, more: Vec<(&'static str, toml::Value)>, e: Evm| async move {
+        let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>, e: Evm| async move {
             outcomes(e, vec![call_job(9, ROUTER, data)], move |c| {
                 relay_params(c, &more)
             })
             .await
         };
         let (r, rpc) = go(relay_data(ROUTER, 100), vec![], Evm::default()).await;
-        assert_eq!(
-            states_of(&r),
-            ["signed", "broadcast"],
-            "open mode at min_amount: {r:?}"
-        );
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "open mode: {r:?}");
         let sent = rpc.lock().unwrap().sent[0].clone();
         assert_eq!(
             (sent.1, &sent.2[..4]),
@@ -7754,12 +9281,12 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             0x30000 * 6 / 5,
             "the simulated relay +20 %"
         );
-        let (r, rpc) = go(relay_data(ROUTER, 99), vec![], Evm::default()).await;
-        assert!(
-            r[0].0 == "dead" && r[0].1.contains("below relay_fee.min_amount 100"),
-            "{r:?}"
+        let (r, _) = go(relay_data(ROUTER, 0), vec![], Evm::default()).await;
+        assert_eq!(
+            states_of(&r),
+            ["signed", "broadcast"],
+            "no fee table: any fee, 0 too: {r:?}"
         );
-        assert!(rpc.lock().unwrap().sent.is_empty());
         let (r, _) = go(relay_data(lane1(), 100), vec![], Evm::default()).await;
         assert_eq!(
             states_of(&r),
@@ -7774,15 +9301,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
         let (r, _) = go(
             relay_data(elsewhere, 1),
-            vec![("relay_bound_payee", true.into())],
+            vec![("relay_bound_payee".into(), true.into())],
             Evm::default(),
         )
         .await;
-        assert_eq!(
-            states_of(&r),
-            ["signed", "broadcast"],
-            "sponsored: no min_amount: {r:?}"
-        );
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "sponsored: {r:?}");
         let (r, _) = go(
             relay_data(ROUTER, 100),
             vec![],
@@ -7798,11 +9321,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    // ------------------------------------------------------------------ ua_metatx (job-api.md, CTR-UA-26)
+    // ------------------------------------------------------------------ ua_metatx (job-api.md, CTR-UA-0026)
 
     const UA: B256 = B256::repeat_byte(0xaa);
 
-    /// R43 (CTR-MTX-30, plan T14): a merged entry is a `ua_metatx` job and an address entry a `metatx` one; a job naming an entry its kind's
+    /// R43 (CTR-MTX-0030, plan T14): a merged entry is a `ua_metatx` job and an address entry a `metatx` one; a job naming an entry its kind's
     /// call table does not list is refused by name, never built. The address `MetaTransfer` struct job names the token's address
     /// `mtxExecuteTransfer(MetaTransfer, bytes)`, which no token has left: refused by name too.
     #[test]
@@ -7873,7 +9396,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// `ua_metatx` (job-api.md): `{token, struct, m, auth}` with `from: bytes32` relays `uaExecute` /
-    /// `uaExecuteTransfer` (or `uaPayMeta` with `salt` / `meta`, CTR-MTX-26) of the normalized struct; the work's
+    /// `uaExecuteTransfer` (or `uaPayMeta` with `salt` / `meta`, CTR-MTX-0026) of the normalized struct; the work's
     /// subject is the id on the UA nonce map. Any other payload shape is refused.
     #[test]
     fn ua_metatx_jobs_build_the_ua_entry_points() {
@@ -8069,13 +9592,13 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         .abi_encode()
     }
 
-    /// CTR-MTX-27 for a derived payer: the call-table row `RelayFeeRouter.relay` takes the router's shape on ids (payee never
-    /// the executor's id) and `min_amount`; the lane's cost is known only after the simulation (a UA verify costs what its
-    /// kind costs, millions of gas for a PQ kind), so the fee must also be worth, at the token's `relay_fee.min_wei_value`, at
-    /// least the quote = the gas limit × the max fee per gas the lane signs with. A token without a price is refused for a
-    /// derived payer; a native payer (an EOA padded) is priced only when its token has one.
+    /// CTR-MTX-0027 for a derived payer: the call-table row `RelayFeeRouter.relay` takes the router's shape on ids (payee never
+    /// the executor's id); the lane's cost is known only after the simulation (a UA verify costs what its kind costs,
+    /// millions of gas for a PQ kind), so on a token whose fee-file table sets `convert = true` (NODE-JOB-0037) the fee must be
+    /// worth, at its `rate`, at least the quote = the gas limit × the max fee per gas the lane signs with. A token that
+    /// does not convert: a native payer is relayed, a derived payer refused (NODE-JOB-0037 (8)).
     #[tokio::test]
-    async fn ua_relay_fee_needs_a_price_and_covers_the_quote() {
+    async fn ua_relay_fee_converts_through_the_fee_table() {
         let sig = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         assert_eq!(crate::abi::IRelayFeeRouter::relayCall::SELECTOR,
             sig("relay(address,bytes,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))"));
@@ -8091,9 +9614,6 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 .starts_with("RELAY_FEE_SHAPE"),
             "never the executor"
         );
-        assert!(check(&ua_relay_data(open, 99))
-            .unwrap_err()
-            .contains("below relay_fee.min_amount 100"));
         assert_eq!(
             check(&ua_relay_data(lane1().into_word(), 100)),
             Ok(TARGET),
@@ -8110,26 +9630,62 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
         .abi_encode();
         assert!(check(&other).unwrap_err().starts_with("TOKEN_NOT_SERVED"));
-        // on the lane: no price ⇒ refused before any signature; then exactly the quote passes, one wei less does not
-        let price = |p: u128| -> Vec<(&'static str, toml::Value)> {
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), p.to_string().into());
-            vec![("min_wei_value", toml::Value::Table(t))]
-        };
-        let go = |data: Vec<u8>, more: Vec<(&'static str, toml::Value)>| async move {
+        // on the lane: a derived payer whose token does not convert (no fee file, a `default` without a rate, a rate with
+        // convert = false) is refused before any signature (owner 2026-12-04, NODE-JOB-0037 (8)); then exactly the quote
+        // passes, one wei less does not
+        let price = |p: u128| vec![rate_table(&p.to_string())];
+        let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>| async move {
             outcomes(Evm::default(), vec![call_job(9, ROUTER, data)], move |c| {
                 relay_params(c, &more)
             })
             .await
         };
-        let (r, rpc) = go(ua_relay_data(open, 1_000), vec![]).await;
-        assert!(
-            r[0].0 == "dead"
-                && r[0].1.starts_with("RELAY_FEE_REFUSED")
-                && r[0].1.contains("min_wei_value"),
-            "{r:?}"
+        let table = |t: &str| toml::Value::Table(toml::from_str(t).unwrap());
+        // review N-2 / V-2 (owner 2026-12-04): a rate with convert = false is refused as well
+        let unconverted = (
+            format!("{TOKEN:#x}"),
+            table("charge = true\nrate = \"1000000\""),
         );
-        assert!(rpc.lock().unwrap().sent.is_empty());
+        for (more, why) in [
+            (vec![], "no rate"),
+            (
+                vec![(
+                    "default".to_string(),
+                    table("charge = true\nmin_amount = 1"),
+                )],
+                "no rate",
+            ),
+            (vec![unconverted.clone()], "convert = false"),
+            (
+                vec![("default".to_string(), unconverted.1.clone())],
+                "convert = false",
+            ),
+        ] {
+            let (r, rpc) = go(ua_relay_data(open, 1_000), more).await;
+            assert!(
+                r[0].0 == "dead" && r[0].1.starts_with("RELAY_FEE_REFUSED") && r[0].1.contains(why),
+                "a derived payer, {why}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+        // review V-3: Hedera runs this guard, converts, and keeps the derived-payer rule
+        let hedera = |more: &[(String, toml::Value)]| {
+            let mut c = test_cfg("http://127.0.0.1:9");
+            c.family = "hedera".into();
+            relay_params(&mut c, more);
+            guard::RelayFee::from_cfg(&c).map(Option::unwrap)
+        };
+        let rf = hedera(&[rate_table("7")]).expect("hedera converts");
+        let price_of =
+            |rf: &guard::RelayFee| guard::relay_price(rf, lane1(), &ua_relay_data(open, 1_000));
+        assert_eq!(
+            price_of(&rf).ok().flatten().map(|(_, r)| r),
+            Some(crate::config::Rate { units: 7, per: 1 })
+        );
+        let rf = hedera(&[unconverted]).unwrap();
+        assert!(
+            matches!(price_of(&rf), Err(guard::Refusal::Policy(m)) if m.contains("convert = false"))
+        );
         let (r, rpc) = go(ua_relay_data(open, 1_000), price(u128::MAX / 1_000)).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (gas, fee, sel) = {
@@ -8158,7 +9714,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             rpc.lock().unwrap().sent.is_empty(),
             "nothing sent below the quote"
         );
-        // a native payer: priced only when its token has a price (T17's min_amount rule otherwise)
+        // a native payer: no rate ⇒ no conversion, relayed; a rate ⇒ the same quote
         let (r, _) = go(relay_data(ROUTER, 1_000), vec![]).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (r, _) = go(relay_data(ROUTER, 1_000), price((quote - 1) / 1_000)).await;
@@ -8168,102 +9724,75 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// `relay_fee.min_wei_value = { "<token>" = wei per base unit }` (EVM only): an integer or a decimal string per token
-    /// address; anything else is a startup error.
+    /// NODE-JOB-0037 on EVM: a token's `rate` is an integer or decimal string (wei per base unit) or `"<wei>/<10^k>"`; the
+    /// conversion is exact; tables without a router, one token under two spellings or a key that is no address are startup
+    /// errors.
     #[test]
-    fn min_wei_value_is_parsed_or_refused() {
-        let with = |v: toml::Value| {
+    fn rate_is_parsed_from_the_fee_table_or_refused() {
+        let with = |v: &str| {
             let mut c = test_cfg("http://127.0.0.1:9");
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), v);
-            relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+            relay_params(&mut c, &[rate_table(v)]);
             guard::RelayFee::from_cfg(&c)
         };
-        let p = |wei: u128, per: u128| guard::Price { wei, per };
+        let p = |units: u128, per: u128| crate::config::Rate { units, per };
+        let conv = |rf: guard::RelayFee| {
+            crate::config::conversion(&rf.fees, rf.params.default.as_ref(), &TOKEN)
+        };
+        assert_eq!(conv(with("7").unwrap().unwrap()), Some(p(7, 1)));
         assert_eq!(
-            with(7.into()).unwrap().unwrap().min_wei_value.get(&TOKEN),
-            Some(&p(7, 1))
-        );
-        let big = (1u128 << 127).to_string();
-        assert_eq!(
-            with(big.clone().into()).unwrap().unwrap().min_wei_value[&TOKEN],
-            p(1 << 127, 1)
+            conv(with(&(1u128 << 127).to_string()).unwrap().unwrap()),
+            Some(p(1 << 127, 1))
         );
         // fix 1 (minor 1): wei per 10^k base units, so an 18-decimal token below 1 wei per unit is priced exactly
         assert_eq!(
-            with("3/1000000000000000000".into())
-                .unwrap()
-                .unwrap()
-                .min_wei_value[&TOKEN],
-            p(3, 1_000_000_000_000_000_000)
+            conv(with("3/1000000000000000000").unwrap().unwrap()),
+            Some(p(3, 1_000_000_000_000_000_000))
         );
-        for bad in [
-            toml::Value::from(-1),
-            toml::Value::from("1e3"),
-            toml::Value::from(1.5),
-            toml::Value::from("3/7"),
-            toml::Value::from("3/0"),
-            toml::Value::from("/10"),
-            toml::Value::from("3/10/10"),
-        ] {
-            assert!(with(bad.clone()).is_err(), "{bad}");
+        for bad in ["-1", "1e3", "1.5", "3/7", "3/0", "/10", "3/10/10"] {
+            assert!(with(bad).is_err(), "{bad}");
         }
         assert!(
-            guard::price_covers(&p(3, 1_000), 1_000, 3),
+            p(3, 1_000).covers(1_000, 3),
             "1,000 units x 3 wei / 1,000 = 3 wei"
         );
         assert!(
-            !guard::price_covers(&p(3, 1_000), 999, 3),
+            !p(3, 1_000).covers(999, 3),
             "floor(999 x 3 / 1,000) = 2 wei"
         );
         assert!(
-            guard::price_covers(&p(u128::MAX, 1), u128::MAX, u128::MAX),
+            p(u128::MAX, 1).covers(u128::MAX, u128::MAX),
             "exact, no overflow"
         );
         // fix 1 (minor 2): set-but-unusable is a startup error: no router, or one token twice (case only)
         let mut c = test_cfg("http://127.0.0.1:9");
-        let mut t = toml::Table::new();
-        t.insert(format!("{TOKEN:#x}"), 1.into());
+        let (k, v) = rate_table("1");
         c.params.insert(
             "relay_fee".into(),
-            toml::Value::Table(
-                [("min_wei_value".to_string(), toml::Value::Table(t.clone()))]
-                    .into_iter()
-                    .collect(),
-            ),
+            toml::Value::Table([(k.clone(), v.clone())].into_iter().collect()),
         );
+        let e = format!("{:#}", guard::RelayFee::from_cfg(&c).unwrap_err());
         assert!(
-            guard::RelayFee::from_cfg(&c).is_err(),
-            "min_wei_value without a router"
+            e.starts_with("RELAY_FEE_CONFIG"),
+            "fee tables without a router: {e}"
         );
-        t.insert(format!("{TOKEN:#x}").replace("cd", "CD"), 2.into());
         let mut c = test_cfg("http://127.0.0.1:9");
-        relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+        relay_params(
+            &mut c,
+            &[(k.clone(), v.clone()), (k.replace("cd", "CD"), v.clone())],
+        );
         assert!(
             guard::RelayFee::from_cfg(&c).is_err(),
             "one token under two spellings"
         );
         let mut c = test_cfg("http://127.0.0.1:9");
-        let mut t = toml::Table::new();
-        t.insert("not-an-address".into(), 1.into());
-        relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+        relay_params(&mut c, &[("not-an-address".into(), v)]);
         assert!(guard::RelayFee::from_cfg(&c).is_err());
-        let near = ChainCfg {
-            family: "near".into(),
-            params: toml::from_str("relay_fee = { min_wei_value = {} }").unwrap(),
-            ..Default::default()
-        };
-        assert!(near.relay_params().is_err(), "an EVM key only");
     }
 
     // ------------------------------------------------------------------ fix 1 (review C1 / I1 / I2 / I3)
 
     fn priced(price: u128) -> impl FnOnce(&mut ChainCfg) {
-        move |c| {
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), price.to_string().into());
-            relay_params(c, &[("min_wei_value", toml::Value::Table(t))]);
-        }
+        move |c| relay_params(c, &[rate_table(&price.to_string())])
     }
 
     /// I1: a priced relay-fee job is quoted at its fee ceiling (`FEE_HEADROOM` x the first max fee) and every
@@ -8747,9 +10276,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// Spec §11.1: an `OFFCHAIN` job without `pqz_verdict` is sent to the configured endpoints in order (`POST /v1/pqz-verdict`
     /// with named fields: the token, the chain, the job's named op, the statement and proof the node rebuilt, the epoch); the
     /// first answer decoded with the bounded `UASig` decoder is used. None answers (refused, too long, a `UASig` past the bound, a
-    /// non-2xx) ⇒ `PQZ_VERDICT_MISSING` back in the queue, zero sends; no endpoint at all ⇒ `dead` by name, nothing asked.
+    /// non-2xx) ⇒ `PQZ_VERDICT_MISSING` back in the queue, zero sends; no endpoint at all ⇒ `PQZ_VERDICT_MISSING` back in the
+    /// queue too, nothing asked: it waits to its deadline (NODE-JOB-0022, owner 2026-12-03).
     #[tokio::test]
-    async fn offchain_job_without_pqz_verdict_fetches_or_refuses() {
+    async fn offchain_job_without_pqz_verdict_fetches_or_waits() {
         let until = now() + 600;
         let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
         let (r, rpc) = outcomes(
@@ -8882,8 +10412,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert!(rpc.lock().unwrap().sent.is_empty());
         let (r, rpc) = outcomes(offchain(), vec![pqz_job(7)], |_| {}).await;
         assert!(
-            r.len() == 1 && r[0].0 == "dead" && r[0].1.starts_with("PQZ_VERDICT_MISSING"),
-            "no endpoint: {r:?}"
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with("PQZ_VERDICT_MISSING"),
+            "no endpoint: it waits, {r:?}"
         );
         assert!(
             rpc.lock().unwrap().sent.is_empty()
@@ -8956,7 +10486,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// Round 3t (CTR-PQZ-36, spec §10; N1): the fee pre-check before the verdict fetch, one source (the statement view's word
+    /// Round 3t (CTR-PQZ-0036, spec §10; N1): the fee pre-check before the verdict fetch, one source (the statement view's word
     /// 256): an `OFFCHAIN` job without `pqz_fee` is `dead` `BAD_PAYLOAD: no pqz_fee`; a wrong one `PQZ_FEE_MISMATCH`, back in the
     /// queue, never `dead` (a decrease may restore the word), zero sends and no endpoint asked; on a `PRECOMPILE` token a named
     /// wrong one is the same, an absent one passes (the control: the right word is sent).
@@ -9117,7 +10647,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert!(rpc.lock().unwrap().sent.is_empty() && ver.lock().unwrap().reqs.is_empty());
     }
 
-    /// Round 3t (CTR-PQZ-36, spec §10; N3): a PQZ debit's simulation reverting `AuthRejected()` or `PqzVerdictMismatch(3)` after
+    /// Round 3t (CTR-PQZ-0036, spec §10; N3): a PQZ debit's simulation reverting `AuthRejected()` or `PqzVerdictMismatch(3)` after
     /// an indexed `VerifierFeeSet` of its token is `PQZ_FEE_MISMATCH`, back in the queue, never `dead`, zero sends; the controls:
     /// `AuthRejected` without the event is `dead`, `PqzVerdictMismatch` without it the plain `PQZ_VERDICT_REFUSED`.
     #[tokio::test]
@@ -9318,6 +10848,54 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
+    /// NODE-JOB-0022 (owner 2026-12-03): on a node with no verdict source an `OFFCHAIN` debit without a usable verdict waits,
+    /// `queued` with zero sends, to its envelope's deadline; polled again and again, no attempt ends it. Past the deadline it is
+    /// `dead` "expired before submit", or `consumed` if it landed. A job whose own verdict ran out waits as `PQZ_VERDICT_EXPIRED`.
+    #[tokio::test]
+    async fn a_waiting_offchain_job_is_dead_only_past_its_deadline() {
+        let stale = with_verdict(pqz_job(7), verdict_json(2, now() - 1, 0x7e));
+        for (job, code) in [
+            (pqz_job(7), "PQZ_VERDICT_MISSING"),
+            (stale, "PQZ_VERDICT_EXPIRED"),
+        ] {
+            let (url, rpc) = fake_evm(offchain()).await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let last = || o.lock().unwrap().reports.last().cloned().unwrap();
+            let (mut w, _) = work_of_op(Some(7), &job["op"], None).unwrap();
+            for i in 0..6 {
+                s.submit(w.clone()).await;
+                let r = last();
+                assert_eq!(r["chain_state"], "queued", "{code}, poll {i}: {r}");
+                assert!(r["error"].as_str().unwrap().starts_with(code), "{r}");
+            }
+            (w.valid_until, w.envelope_until) = (now() - 1, now() - 1);
+            s.submit(w.clone()).await;
+            let r = last();
+            assert_eq!(
+                (r["chain_state"].as_str(), r["error"].as_str()),
+                (Some("dead"), Some("expired before submit")),
+                "{code}: {r}"
+            );
+            rpc.lock().unwrap().mtx_nonce = Some(u64::MAX);
+            s.submit(w).await;
+            assert_eq!(
+                last()["chain_state"],
+                "consumed",
+                "{code}: landed elsewhere"
+            );
+            let rpc = rpc.lock().unwrap();
+            assert!(
+                rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
+                "{code}: zero sends, no simulation"
+            );
+        }
+    }
+
     /// Fable E N-3 (recheck): a job awaiting retry whose verdict, not its envelope, ran out is back in the queue
     /// (`PQZ_VERDICT_EXPIRED`), never `dead`, nothing sent; the control: the envelope expired too, `dead`.
     #[tokio::test]
@@ -9435,6 +11013,170 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 "PQZ_FEE_MISMATCH"
             };
             assert!(last["error"].as_str().unwrap().starts_with(want), "{last}");
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// cx B-2 (NODE-JOB-0022): the envelope's deadline is inclusive, as the contract's (`block.timestamp > validUntil` refuses,
+    /// `MtxPipelineLib`): at `T`, nonce unused, a PQZ job reaches its fill (here `PQZ_FEE_MISMATCH`, queued) and a plain job is
+    /// sent; at `T + 1` both are `dead` "expired before submit", nothing sent.
+    #[tokio::test]
+    async fn the_envelope_deadline_is_inclusive() {
+        let t = now() + 600;
+        for (clock, pqz_state, plain_state) in [(t, "queued", "broadcast"), (t + 1, "dead", "dead")]
+        {
+            let (url, rpc) = fake_evm(Evm {
+                stmt_fee: Some(5),
+                ..offchain()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let last = || o.lock().unwrap().reports.last().cloned().unwrap();
+            let (mut w, _) = work_of_op(
+                Some(7),
+                &with_verdict(pqz_job(7), verdict_json(2, t + 600, 0x7e))["op"],
+                None,
+            )
+            .unwrap();
+            w.envelope_until = t;
+            CLOCK.with(|c| c.set(Some(clock)));
+            s.submit(w).await;
+            CLOCK.with(|c| c.set(None));
+            let r = last();
+            assert_eq!(r["chain_state"], pqz_state, "PQZ at {}: {r}", clock - t);
+            if clock == t {
+                assert!(
+                    r["error"].as_str().unwrap().starts_with("PQZ_FEE_MISMATCH"),
+                    "{r}"
+                );
+            }
+            assert!(rpc.lock().unwrap().sent.is_empty());
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let mut w = work_from_job(
+                &serde_json::from_value::<Job>(resign(job(7))).unwrap(),
+                None,
+            )
+            .unwrap();
+            (w.valid_until, w.envelope_until) = (t, t);
+            CLOCK.with(|c| c.set(Some(clock)));
+            s.submit(w).await;
+            CLOCK.with(|c| c.set(None));
+            let r = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(r["chain_state"], plain_state, "plain at {}: {r}", clock - t);
+            assert_eq!(rpc.lock().unwrap().sent.len(), usize::from(clock == t));
+        }
+    }
+
+    /// cx B-1 (NODE-JOB-0022, owner Q1): a PQZ debit tracked after a restart whose verdict cannot be had (no source) is only
+    /// gap-filled; the gap-fill winning its lane nonce leaves the subject's nonce unused, so the job is back in the queue with
+    /// its verdict reason (the next pass checks consumption and the deadline), never `dead`. Control: its own transaction lands,
+    /// `mined`.
+    #[tokio::test]
+    async fn a_tracked_pqz_job_without_a_verdict_is_requeued_at_the_gap_fill() {
+        let tracked = json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
+            "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": pqz_job(7)}]);
+        for original in [true, false] {
+            let (url, rpc) = fake_evm(Evm {
+                count: 1,
+                ..offchain()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                inflight: tracked.clone(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            assert!(
+                s.inflight.get(&0).expect("tracked").work.is_none(),
+                "no verdict: only gap-filled"
+            );
+            if original {
+                rpc.lock()
+                    .unwrap()
+                    .receipts
+                    .insert(B256::repeat_byte(0x77), true);
+            } else {
+                rpc.lock().unwrap().count = 0;
+                s.track().await;
+                let fill = rpc.lock().unwrap().sent.last().cloned().expect("gap-fill");
+                assert_eq!((fill.1, fill.2.len()), (s.address(), 0));
+                rpc.lock().unwrap().receipts.insert(fill.0, true);
+            }
+            s.track().await;
+            assert_eq!(s.inflight_count(), 0);
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            if original {
+                assert_eq!(last["chain_state"], "mined", "{last}");
+            } else {
+                assert!(
+                    last["chain_state"] == "queued"
+                        && last["error"]
+                            .as_str()
+                            .unwrap()
+                            .starts_with("PQZ_VERDICT_MISSING"),
+                    "{last}"
+                );
+            }
+        }
+    }
+
+    /// cx B-3 (NODE-JOB-0022, NODE-LANE-0009): the generic runner (Hedera) checks the subject's nonce on a verdict wait before it
+    /// reports: spent ⇒ `consumed`; unused ⇒ `queued` under the verdict's own name, never `rpc:`; nothing sent.
+    #[tokio::test]
+    async fn hedera_checks_the_nonce_on_a_verdict_wait() {
+        for (nonce, state, prefix) in [
+            (u64::MAX, "consumed", "unknown"),
+            (0, "queued", "PQZ_VERDICT_MISSING"),
+        ] {
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(nonce),
+                failover_id: Some(296),
+                ..offchain()
+            })
+            .await;
+            let mut cfg = test_cfg(&url);
+            (cfg.family, cfg.evm_chain_number) = ("hedera".into(), 296);
+            let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
+            let a = crate::adapters::hedera::HederaAdapter::new(
+                &cfg,
+                vec![crate::chain::tests::pinned_chain(&cfg, signer).unwrap()],
+            )
+            .unwrap();
+            let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"finality_mode": "instant", "finality_depth": 0,
+                "finality_quorum": 1, "indexed_block": 0, "tokens": toks(), "journal_max_nonce": null})).unwrap();
+            crate::adapter::ChainAdapter::refresh_tokens(&a, &nc);
+            let (external_pull, o) = fake_external_pull(Fake {
+                jobs: vec![pqz_job(7)],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            crate::adapter::step_once(&a, &external_pull, 0, "n#0", None, &InflightSet::default())
+                .await
+                .unwrap();
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(last["chain_state"], state, "{nonce}: {last}");
+            assert!(
+                last["error"].as_str().unwrap().starts_with(prefix),
+                "{nonce}: {last}"
+            );
             assert!(rpc.lock().unwrap().sent.is_empty());
         }
     }
@@ -9705,7 +11447,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
     }
 
-    /// NODE-JOB-29 (CTR-UA-65): a job whose check through a later generation reverts `UAKeyNotCached(ua)` waits `queued`, its
+    /// NODE-JOB-0029 (CTR-UA-0065): a job whose check through a later generation reverts `UAKeyNotCached(ua)` waits `queued`, its
     /// reason naming the holding generation (`holderOf(ua)` through the line's newest generation) where the parts belong; unread,
     /// "the holding generation". A cache part the holding generation refuses (`UAKeyCache`) makes the registration `dead`
     /// `UA_KEY_NOT_CACHEABLE`, nothing sent.

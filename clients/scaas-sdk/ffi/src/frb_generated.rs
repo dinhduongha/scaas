@@ -27,6 +27,7 @@
 
 // Section: imports
 
+use crate::api::user_profile::*;
 use crate::api::*;
 use crate::*;
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
@@ -39,7 +40,6 @@ use scaas_sdk::confidential::*;
 use scaas_sdk::dex::*;
 use scaas_sdk::error::*;
 use scaas_sdk::op::*;
-use scaas_sdk::vault::prf::*;
 use scaas_sdk::vault::seeds::*;
 use scaas_sdk::vault::*;
 use scaas_sdk::wallet::*;
@@ -52,7 +52,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 4640140;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 733217679;
 
 // Section: executor
 
@@ -10173,6 +10173,120 @@ fn wire__scaas_sdk__op__Op_bls_multi_pop_part_ok_impl(
         },
     )
 }
+fn wire__scaas_sdk__op__Op_drop_unsent_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Op_drop_unsent",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Op>,
+            >>::sse_decode(&mut deserializer);
+            let api_op = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            scaas_sdk::op::Op::drop_unsent(&*api_that_guard, api_op).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__op__Op_follow_imported_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Op_follow_imported",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Op>,
+            >>::sse_decode(&mut deserializer);
+            let api_op = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            scaas_sdk::op::Op::follow_imported(&*api_that_guard, api_op).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__scaas_sdk__op__Op_hand_off_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -10536,6 +10650,63 @@ fn wire__scaas_sdk__op__Op_quote_with_gas_impl(
         },
     )
 }
+fn wire__scaas_sdk__op__Op_refusal_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Op_refusal",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Op>,
+            >>::sse_decode(&mut deserializer);
+            let api_op = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            scaas_sdk::op::Op::refusal(&*api_that_guard, api_op).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__scaas_sdk__op__Op_register_bls_multi_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -10652,6 +10823,70 @@ fn wire__scaas_sdk__op__Op_resend_impl(
                         let api_that_guard = api_that_guard.unwrap();
                         let output_ok =
                             scaas_sdk::op::Op::resend(&*api_that_guard, api_op, api_quote).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__op__Op_resend_imported_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Op_resend_imported",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Op>,
+            >>::sse_decode(&mut deserializer);
+            let api_op = <String>::sse_decode(&mut deserializer);
+            let api_quote = <scaas_sdk::op::SubmitQuote>::sse_decode(&mut deserializer);
+            let api_confirm = <scaas_sdk::op::ConfirmImportedResign>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::op::Op::resend_imported(
+                            &*api_that_guard,
+                            api_op,
+                            api_quote,
+                            api_confirm,
+                        )
+                        .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -11378,6 +11613,1795 @@ fn wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_token_impl
                 })?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_accept_rollback_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_accept_rollback",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_part = <crate::api::user_profile::ProfilePart>::sse_decode(&mut deserializer);
+            let api_name = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::accept_rollback(
+                            &*api_that_guard,
+                            api_part,
+                            api_name,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_change_passphrase_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_change_passphrase",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_old = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_new = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_kdf =
+                <Option<crate::api::user_profile::KdfParams>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::change_passphrase(
+                            &*api_that_guard,
+                            api_old,
+                            api_new,
+                            api_kdf,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_delete_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_delete",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_confirm =
+                <scaas_sdk::user_profile::ConfirmDeleteProfile>::sse_decode(&mut deserializer);
+            let api_unbacked =
+                <Option<crate::api::user_profile::ConfirmDeleteUnbacked>>::sse_decode(
+                    &mut deserializer,
+                );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::delete(
+                            &*api_that_guard,
+                            api_confirm,
+                            api_unbacked,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_delete_preview_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_delete_preview",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::delete_preview(
+                            &*api_that_guard,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_disable_platform_unlock_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_disable_platform_unlock",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::user_profile::ProfileHandle::disable_platform_unlock(
+                                &*api_that_guard,
+                            )
+                            .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_enable_platform_unlock_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_enable_platform_unlock",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_policy = <scaas_sdk::platform::KeyPolicy>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::user_profile::ProfileHandle::enable_platform_unlock(
+                                &*api_that_guard,
+                                api_passphrase,
+                                api_policy,
+                            )
+                            .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_export_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_export",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_confirm =
+                <scaas_sdk::user_profile::ConfirmExportProfile>::sse_decode(&mut deserializer);
+            let api_profile_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_export_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_kdf =
+                <Option<crate::api::user_profile::KdfParams>>::sse_decode(&mut deserializer);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::export(
+                            &*api_that_guard,
+                            api_confirm,
+                            api_profile_passphrase,
+                            api_export_passphrase,
+                            api_kdf,
+                            api_path,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_hide_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_hide",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::hide(
+                            &*api_that_guard,
+                            api_passphrase,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_lock_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_lock",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::user_profile::ProfileHandle::lock(&*api_that_guard).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_migrated_seeds_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_migrated_seeds",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::migrated_seeds(
+                            &*api_that_guard,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_rename_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_rename",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_name = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_passphrase = <Option<Arc<SecretBytes>>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::rename(
+                            &*api_that_guard,
+                            api_name,
+                            api_passphrase,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_sdk_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_sdk",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_chain_profiles =
+                <Vec<scaas_sdk::config::ChainProfile>>::sse_decode(&mut deserializer);
+            let api_rp_id = <Option<String>>::sse_decode(&mut deserializer);
+            let api_gas_tables = <Vec<scaas_sdk::config::GasTable>>::sse_decode(&mut deserializer);
+            let api_limits = <Option<scaas_sdk::config::Limits>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::sdk(
+                            &*api_that_guard,
+                            api_chain_profiles,
+                            api_rp_id,
+                            api_gas_tables,
+                            api_limits,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_set_passphrase_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_set_passphrase",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_kdf =
+                <Option<crate::api::user_profile::KdfParams>>::sse_decode(&mut deserializer);
+            let api_keep_settings = <Option<Vec<u8>>>::sse_decode(&mut deserializer);
+            let api_migrated = <Option<scaas_sdk::user_profile::ConfirmMigratedSeeds>>::sse_decode(
+                &mut deserializer,
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::set_passphrase(
+                            &*api_that_guard,
+                            api_passphrase,
+                            api_kdf,
+                            api_keep_settings,
+                            api_migrated,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_set_settings_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_set_settings",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_settings = <ProfileSettings>::sse_decode(&mut deserializer);
+            let api_passphrase = <Option<Arc<SecretBytes>>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfileHandle::set_settings(
+                            &*api_that_guard,
+                            api_settings,
+                            api_passphrase,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_settings_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_settings",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::user_profile::ProfileHandle::settings(&*api_that_guard)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfileHandle_show_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfileHandle_show",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::user_profile::ProfileHandle::show(&*api_that_guard).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_create_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_create",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_name = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::create(
+                            &*api_that_guard,
+                            api_name,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_create_hidden_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_create_hidden",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_name = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_kdf =
+                <Option<crate::api::user_profile::KdfParams>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::create_hidden(
+                            &*api_that_guard,
+                            api_name,
+                            api_passphrase,
+                            api_kdf,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_delete_locked_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_delete_locked",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_id = <String>::sse_decode(&mut deserializer);
+            let api_confirm =
+                <scaas_sdk::user_profile::ConfirmDeleteProfile>::sse_decode(&mut deserializer);
+            let api_unreadable =
+                <crate::api::user_profile::ConfirmDeleteUnreadable>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::delete_locked(
+                            &*api_that_guard,
+                            api_id,
+                            api_confirm,
+                            api_unreadable,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_events_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_events",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::user_profile::ProfilesHandle::events(
+                    &*api_that_guard,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_hidden_matches_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_hidden_matches",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_name = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::hidden_matches(
+                            &*api_that_guard,
+                            api_name,
+                            api_passphrase,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_import_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_import",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_review = <Arc<ImportReview>>::sse_decode(&mut deserializer);
+            let api_choices =
+                <scaas_sdk::user_profile::ImportChoices>::sse_decode(&mut deserializer);
+            let api_profile_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_name = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::import(
+                            &*api_that_guard,
+                            api_review,
+                            api_choices,
+                            api_profile_passphrase,
+                            api_name,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_import_preview_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_import_preview",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_source = <scaas_sdk::user_profile::ImportSource>::sse_decode(&mut deserializer);
+            let api_export_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::import_preview(
+                            &*api_that_guard,
+                            api_source,
+                            api_export_passphrase,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_list_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_list",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::user_profile::ProfilesHandle::list(&*api_that_guard)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_open_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_open",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_id = <String>::sse_decode(&mut deserializer);
+            let api_unlock =
+                <Option<scaas_sdk::user_profile::ProfileUnlock>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::open(
+                            &*api_that_guard,
+                            api_id,
+                            api_unlock,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_open_hidden_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_open_hidden",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_name = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::open_hidden(
+                            &*api_that_guard,
+                            api_name,
+                            api_passphrase,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_open_hidden_match_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_open_hidden_match",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_name = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            let api_choice = <crate::api::user_profile::HiddenMatch>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::api::user_profile::ProfilesHandle::open_hidden_match(
+                                &*api_that_guard,
+                                api_name,
+                                api_passphrase,
+                                api_choice,
+                            )
+                            .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_purge_tombstones_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_purge_tombstones",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_confirm =
+                <crate::api::user_profile::ConfirmPurgeTombstones>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::purge_tombstones(
+                            &*api_that_guard,
+                            api_confirm,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__user_profile__ProfilesHandle_rebuild_index_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ProfilesHandle_rebuild_index",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+            >>::sse_decode(&mut deserializer);
+            let api_confirm =
+                <crate::api::user_profile::ConfirmRebuildIndex>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::user_profile::ProfilesHandle::rebuild_index(
+                            &*api_that_guard,
+                            api_confirm,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -13913,6 +15937,68 @@ fn wire__scaas_sdk__vault__seeds__Vault_import_key_impl(
         },
     )
 }
+fn wire__scaas_sdk__vault__seeds__Vault_import_key_locked_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Vault_import_key_locked",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Vault>,
+            >>::sse_decode(&mut deserializer);
+            let api_req = <scaas_sdk::vault::seeds::ImportKey>::sse_decode(&mut deserializer);
+            let api_key_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::vault::seeds::Vault::import_key_locked(
+                            &*api_that_guard,
+                            api_req,
+                            api_key_passphrase,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__scaas_sdk__vault__seeds__Vault_import_words_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -14190,6 +16276,132 @@ fn wire__scaas_sdk__vault__seeds__Vault_lock_all_impl(
                         let output_ok = Ok::<_, ()>(
                             scaas_sdk::vault::seeds::Vault::lock_all(&*api_that_guard).await,
                         )?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__vault__seeds__Vault_lock_key_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Vault_lock_key",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Vault>,
+            >>::sse_decode(&mut deserializer);
+            let api_seed = <String>::sse_decode(&mut deserializer);
+            let api_key = <scaas_sdk::vault::seeds::ImportedKey>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::vault::seeds::Vault::lock_key(
+                            &*api_that_guard,
+                            api_seed,
+                            api_key,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__vault__seeds__Vault_lock_key_separately_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Vault_lock_key_separately",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Vault>,
+            >>::sse_decode(&mut deserializer);
+            let api_seed = <String>::sse_decode(&mut deserializer);
+            let api_key = <scaas_sdk::vault::seeds::ImportedKey>::sse_decode(&mut deserializer);
+            let api_key_passphrase = <Arc<SecretBytes>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::vault::seeds::Vault::lock_key_separately(
+                            &*api_that_guard,
+                            api_seed,
+                            api_key,
+                            api_key_passphrase,
+                        )
+                        .await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -14653,6 +16865,70 @@ fn wire__scaas_sdk__vault__seeds__Vault_unlock_impl(
                         let output_ok = scaas_sdk::vault::seeds::Vault::unlock(
                             &*api_that_guard,
                             api_seed,
+                            api_unlock,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__scaas_sdk__vault__seeds__Vault_unlock_key_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "Vault_unlock_key",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Vault>,
+            >>::sse_decode(&mut deserializer);
+            let api_seed = <String>::sse_decode(&mut deserializer);
+            let api_key = <scaas_sdk::vault::seeds::ImportedKey>::sse_decode(&mut deserializer);
+            let api_unlock = <scaas_sdk::vault::Unlock>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, SdkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = scaas_sdk::vault::seeds::Vault::unlock_key(
+                            &*api_that_guard,
+                            api_seed,
+                            api_key,
                             api_unlock,
                         )
                         .await?;
@@ -16793,6 +19069,197 @@ fn wire__scaas_sdk__config__gas_table_parse_impl(
         },
     )
 }
+fn wire__crate__api__user_profile__import_review_counts_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "import_review_counts",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_r = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_r_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_r, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_r_guard = Some(api_r.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_r_guard = api_r_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::user_profile::import_review_counts(
+                    &*api_r_guard,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__user_profile__import_review_hidden_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "import_review_hidden",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_r = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_r_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_r, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_r_guard = Some(api_r.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_r_guard = api_r_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::user_profile::import_review_hidden(
+                    &*api_r_guard,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__user_profile__import_review_name_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "import_review_name",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_r = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_r_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_r, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_r_guard = Some(api_r.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_r_guard = api_r_guard.unwrap();
+                let output_ok =
+                    Ok::<_, ()>(crate::api::user_profile::import_review_name(&*api_r_guard))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__user_profile__import_review_settings_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "import_review_settings",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_r = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_r_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_r, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_r_guard = Some(api_r.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_r_guard = api_r_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::user_profile::import_review_settings(
+                    &*api_r_guard,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__scaas_sdk__vault__keystore__is_uuid4_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -17315,6 +19782,110 @@ fn wire__scaas_sdk__vault__store__presence_default_impl(
         },
     )
 }
+fn wire__crate__api__user_profile__profile_settings_from_json_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "profile_settings_from_json",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_text = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, SdkError>((move || {
+                let output_ok = crate::api::user_profile::profile_settings_from_json(api_text)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__user_profile__profile_settings_json_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "profile_settings_json",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_s = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, SdkError>((move || {
+                let mut api_s_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_s, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_s_guard = Some(api_s.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_s_guard = api_s_guard.unwrap();
+                let output_ok = crate::api::user_profile::profile_settings_json(&*api_s_guard)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__user_profile__profiles_new_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "profiles_new", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_expect_api = <u32>::sse_decode(&mut deserializer);
+let api_need_features = <u64>::sse_decode(&mut deserializer);
+let api_root = <String>::sse_decode(&mut deserializer);
+let api_limits = <scaas_sdk::config::Limits>::sse_decode(&mut deserializer);
+let api_kdf_max_kib = <u32>::sse_decode(&mut deserializer);
+let api_keychain = <bool>::sse_decode(&mut deserializer);
+let api_keychain_get = decode_DartFn_Inputs_String_Output_keychain_answer_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_keychain_put = decode_DartFn_Inputs_String_list_prim_u_8_strict_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_keychain_remove = decode_DartFn_Inputs_String_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_auth_create_passkey = decode_DartFn_Inputs_String_String_list_list_prim_u_8_strict_Output_passkey_answer_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_auth_get_assertion = decode_DartFn_Inputs_assertion_request_u_64_Output_assertion_answer_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_auth_platform_secret = decode_DartFn_Inputs_String_list_prim_u_8_strict_String_opt_box_autoadd_key_policy_u_64_Output_opt_box_autoadd_auth_error_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_auth_p256_generate = decode_DartFn_Inputs_key_policy_Output_se_key_answer_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_auth_p256_sign = decode_DartFn_Inputs_String_list_prim_u_8_strict_String_Output_sign_answer_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, SdkError>((move || async move {
+                         let output_ok = crate::api::user_profile::profiles_new(api_expect_api, api_need_features, api_root, api_limits, api_kdf_max_kib, api_keychain, api_keychain_get, api_keychain_put, api_keychain_remove, api_auth_create_passkey, api_auth_get_assertion, api_auth_platform_secret, api_auth_p256_generate, api_auth_p256_sign).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+}
 fn wire__scaas_sdk__account__register_attrs_default_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -17535,7 +20106,7 @@ fn wire__crate__api__sdk_open_impl(
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_expect_api = <u32>::sse_decode(&mut deserializer);
 let api_need_features = <u64>::sse_decode(&mut deserializer);
-let api_profiles = <Vec<scaas_sdk::config::ChainProfile>>::sse_decode(&mut deserializer);
+let api_chain_profiles = <Vec<scaas_sdk::config::ChainProfile>>::sse_decode(&mut deserializer);
 let api_rp_id = <Option<String>>::sse_decode(&mut deserializer);
 let api_limits = <scaas_sdk::config::Limits>::sse_decode(&mut deserializer);
 let api_gas_tables = <Vec<scaas_sdk::config::GasTable>>::sse_decode(&mut deserializer);
@@ -17550,7 +20121,7 @@ let api_auth_platform_secret = decode_DartFn_Inputs_String_list_prim_u_8_strict_
 let api_auth_p256_generate = decode_DartFn_Inputs_key_policy_Output_se_key_answer_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_auth_p256_sign = decode_DartFn_Inputs_String_list_prim_u_8_strict_String_Output_sign_answer_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
                     transform_result_sse::<_, SdkError>((move || async move {
-                         let output_ok = crate::api::sdk_open(api_expect_api, api_need_features, api_profiles, api_rp_id, api_limits, api_gas_tables, api_store_get, api_store_put_if, api_store_delete, api_store_lock, api_store_unlock, api_auth_create_passkey, api_auth_get_assertion, api_auth_platform_secret, api_auth_p256_generate, api_auth_p256_sign).await?;   std::result::Result::Ok(output_ok)
+                         let output_ok = crate::api::sdk_open(api_expect_api, api_need_features, api_chain_profiles, api_rp_id, api_limits, api_gas_tables, api_store_get, api_store_put_if, api_store_delete, api_store_lock, api_store_unlock, api_auth_create_passkey, api_auth_get_assertion, api_auth_platform_secret, api_auth_p256_generate, api_auth_p256_sign).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }
@@ -18049,6 +20620,12 @@ const _: fn() = || {
         let _: scaas_sdk::dex::WrapOrderTerms = CancelWrapOrder.order;
     }
     {
+        let Caps = None::<crate::api::user_profile::Caps>.unwrap();
+        let _: Option<String> = Caps.max_fee_per_gas;
+        let _: Option<u64> = Caps.max_gas;
+        let _: Option<String> = Caps.max_cost;
+    }
+    {
         let ChainProfile = None::<scaas_sdk::config::ChainProfile>.unwrap();
         let _: String = ChainProfile.key;
         let _: scaas_sdk::config::Family = ChainProfile.family;
@@ -18074,6 +20651,37 @@ const _: fn() = || {
         let _: Option<scaas_sdk::config::L1Fee> = ChainProfile.l1_fee;
         let _: Vec<String> = ChainProfile.disabled_kinds;
         let _: bool = ChainProfile.pinned_reads;
+    }
+    {
+        let ConfirmDeleteProfile = None::<scaas_sdk::user_profile::ConfirmDeleteProfile>.unwrap();
+        let _: Arc<SecretBytes> = ConfirmDeleteProfile.name;
+    }
+    {
+        let ConfirmDeleteUnbacked =
+            None::<crate::api::user_profile::ConfirmDeleteUnbacked>.unwrap();
+    }
+    {
+        let ConfirmDeleteUnreadable =
+            None::<crate::api::user_profile::ConfirmDeleteUnreadable>.unwrap();
+    }
+    {
+        let ConfirmExportProfile = None::<scaas_sdk::user_profile::ConfirmExportProfile>.unwrap();
+        let _: Arc<SecretBytes> = ConfirmExportProfile.name;
+    }
+    {
+        let ConfirmImportedResign = None::<scaas_sdk::op::ConfirmImportedResign>.unwrap();
+        let _: String = ConfirmImportedResign.contract;
+    }
+    {
+        let ConfirmMigratedSeeds = None::<scaas_sdk::user_profile::ConfirmMigratedSeeds>.unwrap();
+        let _: u32 = ConfirmMigratedSeeds.seeds;
+    }
+    {
+        let ConfirmPurgeTombstones =
+            None::<crate::api::user_profile::ConfirmPurgeTombstones>.unwrap();
+    }
+    {
+        let ConfirmRebuildIndex = None::<crate::api::user_profile::ConfirmRebuildIndex>.unwrap();
     }
     {
         let ConfirmRemove = None::<scaas_sdk::vault::seeds::ConfirmRemove>.unwrap();
@@ -18122,6 +20730,11 @@ const _: fn() = || {
         let _: String = DelegateRevoke.token;
         let _: String = DelegateRevoke.epoch;
         let _: scaas_sdk::wallet::Envelope = DelegateRevoke.envelope;
+    }
+    {
+        let DeletePreview = None::<scaas_sdk::user_profile::DeletePreview>.unwrap();
+        let _: u32 = DeletePreview.seeds;
+        let _: u32 = DeletePreview.unbacked;
     }
     {
         let DeriveChild = None::<scaas_sdk::vault::seeds::DeriveChild>.unwrap();
@@ -18189,6 +20802,10 @@ const _: fn() = || {
         scaas_sdk::events::Event::StateChanged { rev } => {
             let _: u64 = rev;
         }
+        scaas_sdk::events::Event::ProfileIndexMismatch => {}
+        scaas_sdk::events::Event::ProfileRollback => {}
+        scaas_sdk::events::Event::ProfileDamaged => {}
+        scaas_sdk::events::Event::ProfileKeychainStale => {}
     }
     {
         let Execute = None::<scaas_sdk::wallet::Execute>.unwrap();
@@ -18224,19 +20841,24 @@ const _: fn() = || {
             rest_policy,
             denom,
             prefix,
+            genesis,
+            initial_height,
         } => {
             let _: String = chain_id;
             let _: Vec<scaas_sdk::config::EndpointConfig> = rest;
             let _: crate::api::Policy = rest_policy;
             let _: String = denom;
             let _: String = prefix;
+            let _: String = genesis;
+            let _: u64 = initial_height;
         }
         scaas_sdk::config::FamilyParams::Aptos { chain_id, package } => {
             let _: u8 = chain_id;
             let _: String = package;
         }
-        scaas_sdk::config::FamilyParams::Solana { program } => {
+        scaas_sdk::config::FamilyParams::Solana { program, genesis } => {
             let _: String = program;
+            let _: String = genesis;
         }
         scaas_sdk::config::FamilyParams::Soroban {
             passphrase,
@@ -18245,12 +20867,27 @@ const _: fn() = || {
             let _: String = passphrase;
             let _: String = xlm_sac;
         }
+        scaas_sdk::config::FamilyParams::Near { genesis } => {
+            let _: String = genesis;
+        }
+        scaas_sdk::config::FamilyParams::Algorand { genesis } => {
+            let _: String = genesis;
+        }
         scaas_sdk::config::FamilyParams::Sui {
             graphql,
             graphql_policy,
+            genesis_checkpoint,
         } => {
             let _: Vec<scaas_sdk::config::EndpointConfig> = graphql;
             let _: crate::api::Policy = graphql_policy;
+            let _: String = genesis_checkpoint;
+        }
+        scaas_sdk::config::FamilyParams::Ton {
+            zero_state_root,
+            zero_state_file,
+        } => {
+            let _: String = zero_state_root;
+            let _: String = zero_state_file;
         }
         scaas_sdk::config::FamilyParams::Substrate {
             rpc,
@@ -18281,6 +20918,7 @@ const _: fn() = || {
         let _: Option<u64> = GasBase.fee_extra;
         let _: Option<u64> = GasBase.ua_extra;
         let _: Option<scaas_sdk::config::GasPerItem> = GasBase.per_item;
+        let _: Option<scaas_sdk::config::GasPerItem> = GasBase.per_item_also;
         let _: Option<u64> = GasBase.regular;
     }
     match None::<scaas_sdk::op::GasFrom>.unwrap() {
@@ -18342,6 +20980,11 @@ const _: fn() = || {
         let _: Arc<SecretBytes> = Generate.vault_passphrase;
     }
     {
+        let HiddenMatch = None::<crate::api::user_profile::HiddenMatch>.unwrap();
+        let _: u32 = HiddenMatch.index;
+        let _: u64 = HiddenMatch.created_ms;
+    }
+    {
         let HistoryItem = None::<scaas_sdk::wallet::HistoryItem>.unwrap();
         let _: u64 = HistoryItem.block;
         let _: String = HistoryItem.tx_hash;
@@ -18358,6 +21001,11 @@ const _: fn() = || {
         let _: Option<scaas_sdk::wallet::Cursor> = HistoryPage.next;
     }
     {
+        let ImportChoices = None::<scaas_sdk::user_profile::ImportChoices>.unwrap();
+        let _: Vec<u32> = ImportChoices.confirm;
+        let _: Option<crate::api::user_profile::KdfParams> = ImportChoices.kdf;
+    }
+    {
         let ImportExpect = None::<scaas_sdk::op::ImportExpect>.unwrap();
         let _: String = ImportExpect.chain;
         let _: Vec<String> = ImportExpect.payee;
@@ -18369,6 +21017,15 @@ const _: fn() = || {
         let _: String = ImportKey.network;
         let _: Arc<SecretBytes> = ImportKey.secret;
         let _: Arc<SecretBytes> = ImportKey.vault_passphrase;
+        let _: Option<Arc<SecretBytes>> = ImportKey.key_passphrase;
+    }
+    match None::<scaas_sdk::user_profile::ImportSource>.unwrap() {
+        scaas_sdk::user_profile::ImportSource::Path(field0) => {
+            let _: String = field0;
+        }
+        scaas_sdk::user_profile::ImportSource::Bytes(field0) => {
+            let _: Vec<u8> = field0;
+        }
     }
     {
         let ImportWords = None::<scaas_sdk::vault::seeds::ImportWords>.unwrap();
@@ -18380,6 +21037,11 @@ const _: fn() = || {
         let ImportedKey = None::<scaas_sdk::vault::seeds::ImportedKey>.unwrap();
         let _: String = ImportedKey.network;
         let _: u32 = ImportedKey.index;
+    }
+    {
+        let KdfParams = None::<crate::api::user_profile::KdfParams>.unwrap();
+        let _: u32 = KdfParams.m_kib;
+        let _: u32 = KdfParams.t;
     }
     {
         let KemArgs = None::<scaas_sdk::account::KemArgs>.unwrap();
@@ -18453,7 +21115,8 @@ const _: fn() = || {
     {
         let Limits = None::<scaas_sdk::config::Limits>.unwrap();
         let _: String = Limits.max_fee_per_gas;
-        let _: u64 = Limits.max_gas;
+        let _: Option<u64> = Limits.max_gas;
+        let _: Option<u64> = Limits.max_regular_gas;
         let _: String = Limits.max_cost;
         let _: u64 = Limits.watch_poll_ms;
         let _: u32 = Limits.max_watch;
@@ -18509,6 +21172,11 @@ const _: fn() = || {
         let _: usize = MemoryProtection.chunks;
         let _: usize = MemoryProtection.locked;
         let _: usize = MemoryProtection.no_dump;
+    }
+    {
+        let MigratedSeeds = None::<scaas_sdk::user_profile::MigratedSeeds>.unwrap();
+        let _: u32 = MigratedSeeds.seeds;
+        let _: Vec<String> = MigratedSeeds.labels;
     }
     {
         let MsigLeaf = None::<scaas_sdk::op::MsigLeaf>.unwrap();
@@ -18875,6 +21543,12 @@ const _: fn() = || {
         let _: String = PqzWrapShield.to_ua;
         let _: scaas_sdk::wallet::Envelope = PqzWrapShield.envelope;
     }
+    match None::<scaas_sdk::user_profile::ProfileUnlock>.unwrap() {
+        scaas_sdk::user_profile::ProfileUnlock::Passphrase(field0) => {
+            let _: Arc<SecretBytes> = field0;
+        }
+        scaas_sdk::user_profile::ProfileUnlock::Platform => {}
+    }
     {
         let Register = None::<scaas_sdk::account::Register>.unwrap();
         let _: scaas_sdk::op::KeyRef = Register.key;
@@ -18969,6 +21643,12 @@ const _: fn() = || {
         let _: scaas_sdk::op::Source = ReviewField.source;
     }
     {
+        let ReviewItem = None::<crate::api::user_profile::ReviewItem>.unwrap();
+        let _: u32 = ReviewItem.id;
+        let _: bool = ReviewItem.kept;
+        let _: crate::api::user_profile::Setting = ReviewItem.setting;
+    }
+    {
         let RevokeMandate = None::<scaas_sdk::wallet::RevokeMandate>.unwrap();
         let _: scaas_sdk::op::KeyRef = RevokeMandate.signer;
         let _: String = RevokeMandate.chain;
@@ -19022,6 +21702,38 @@ const _: fn() = || {
         let _: String = SetPayee.payee;
         let _: bool = SetPayee.allowed;
         let _: scaas_sdk::wallet::Envelope = SetPayee.envelope;
+    }
+    match None::<crate::api::user_profile::Setting>.unwrap() {
+        crate::api::user_profile::Setting::Caps { chain, caps } => {
+            let _: Option<String> = chain;
+            let _: crate::api::user_profile::Caps = caps;
+        }
+        crate::api::user_profile::Setting::DefaultChain(field0) => {
+            let _: String = field0;
+        }
+        crate::api::user_profile::Setting::StrictMajority(field0) => {
+            let _: String = field0;
+        }
+        crate::api::user_profile::Setting::Endpoint {
+            chain,
+            list,
+            label,
+            host,
+        } => {
+            let _: String = chain;
+            let _: crate::api::user_profile::EndpointList = list;
+            let _: String = label;
+            let _: Option<String> = host;
+        }
+        crate::api::user_profile::Setting::First { chain, list, label } => {
+            let _: String = chain;
+            let _: crate::api::user_profile::EndpointList = list;
+            let _: String = label;
+        }
+        crate::api::user_profile::Setting::IdleLock(field0) => {
+            let _: u64 = field0;
+        }
+        crate::api::user_profile::Setting::Clipboard => {}
     }
     {
         let SignedOrder = None::<scaas_sdk::dex::SignedOrder>.unwrap();
@@ -19928,6 +22640,13 @@ const _: fn() = || {
         let _: bool = UpdateMsig.family_without_update;
     }
     {
+        let UserProfileInfo = None::<crate::api::user_profile::UserProfileInfo>.unwrap();
+        let _: String = UserProfileInfo.id;
+        let _: String = UserProfileInfo.name;
+        let _: bool = UserProfileInfo.protected;
+        let _: bool = UserProfileInfo.hidden;
+    }
+    {
         let WebAuthnArgs = None::<scaas_sdk::account::WebAuthnArgs>.unwrap();
         let _: String = WebAuthnArgs.x;
         let _: String = WebAuthnArgs.y;
@@ -20080,6 +22799,7 @@ const _: fn() = || {
         let _: scaas_sdk::wallet::Envelope = ZetherTransfer.envelope;
         let _: Option<u32> = ZetherTransfer.table_bits;
         let _: Option<u32> = ZetherTransfer.bound_bits;
+        let _: Option<scaas_sdk::confidential::ZetherAuditorChoice> = ZetherTransfer.auditor;
     }
     {
         let ZetherTransferMulti = None::<scaas_sdk::confidential::ZetherTransferMulti>.unwrap();
@@ -20096,6 +22816,7 @@ const _: fn() = || {
         let _: scaas_sdk::wallet::Envelope = ZetherTransferMulti.envelope;
         let _: Option<u32> = ZetherTransferMulti.table_bits;
         let _: Option<u32> = ZetherTransferMulti.bound_bits;
+        let _: Option<scaas_sdk::confidential::ZetherAuditorChoice> = ZetherTransferMulti.auditor;
     }
     {
         let ZetherUnshield = None::<scaas_sdk::confidential::ZetherUnshield>.unwrap();
@@ -20142,6 +22863,76 @@ const _: fn() = || {
 
 // Section: related_funcs
 
+fn decode_DartFn_Inputs_String_Output_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String) -> flutter_rust_bridge::DartFnFuture<bool> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(dart_opaque: flutter_rust_bridge::DartOpaque, arg0: String) -> bool {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_String_Output_keychain_answer_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String) -> flutter_rust_bridge::DartFnFuture<crate::api::user_profile::KeychainAnswer>
+{
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: String,
+    ) -> crate::api::user_profile::KeychainAnswer {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<crate::api::user_profile::KeychainAnswer>::sse_decode(
+                &mut deserializer,
+            )),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
 fn decode_DartFn_Inputs_String_Output_store_answer_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn(String) -> flutter_rust_bridge::DartFnFuture<crate::api::StoreAnswer> {
@@ -20262,6 +23053,46 @@ fn decode_DartFn_Inputs_String_String_list_list_prim_u_8_strict_Output_passkey_a
             arg0,
             arg1,
             arg2,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_String_list_prim_u_8_strict_Output_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String, Vec<u8>) -> flutter_rust_bridge::DartFnFuture<bool> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: String,
+        arg1: Vec<u8>,
+    ) -> bool {
+        let args = vec![
+            arg0.into_into_dart().into_dart(),
+            arg1.into_into_dart().into_dart(),
+        ];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String, arg1: Vec<u8>| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+            arg1,
         ))
     }
 }
@@ -20546,6 +23377,9 @@ flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<Prepared>>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
@@ -20586,6 +23420,15 @@ flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Prepared>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SdkError>
@@ -20638,6 +23481,16 @@ impl SseDecode for AllowOpaqueCall {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <RustOpaqueMoi<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for Arc<ImportReview> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
@@ -20769,6 +23622,36 @@ impl SseDecode for PqzVerdictRequest {
     }
 }
 
+impl SseDecode for ProfileHandle {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for ProfileSettings {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for ProfilesHandle {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
 impl SseDecode for SdkError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -20845,6 +23728,16 @@ impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpa
 
 impl SseDecode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -20981,6 +23874,36 @@ impl SseDecode
 
 impl SseDecode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Prepared>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -21474,6 +24397,20 @@ impl SseDecode for scaas_sdk::dex::CancelWrapOrder {
     }
 }
 
+impl SseDecode for crate::api::user_profile::Caps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_maxFeePerGas = <Option<String>>::sse_decode(deserializer);
+        let mut var_maxGas = <Option<u64>>::sse_decode(deserializer);
+        let mut var_maxCost = <Option<String>>::sse_decode(deserializer);
+        return crate::api::user_profile::Caps {
+            max_fee_per_gas: var_maxFeePerGas,
+            max_gas: var_maxGas,
+            max_cost: var_maxCost,
+        };
+    }
+}
+
 impl SseDecode for scaas_sdk::config::ChainProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -21541,6 +24478,68 @@ impl SseDecode for crate::api::Class {
             2 => crate::api::Class::Discovered,
             _ => unreachable!("Invalid variant for Class: {}", inner),
         };
+    }
+}
+
+impl SseDecode for scaas_sdk::user_profile::ConfirmDeleteProfile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <Arc<SecretBytes>>::sse_decode(deserializer);
+        return scaas_sdk::user_profile::ConfirmDeleteProfile { name: var_name };
+    }
+}
+
+impl SseDecode for crate::api::user_profile::ConfirmDeleteUnbacked {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        return crate::api::user_profile::ConfirmDeleteUnbacked {};
+    }
+}
+
+impl SseDecode for crate::api::user_profile::ConfirmDeleteUnreadable {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        return crate::api::user_profile::ConfirmDeleteUnreadable {};
+    }
+}
+
+impl SseDecode for scaas_sdk::user_profile::ConfirmExportProfile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <Arc<SecretBytes>>::sse_decode(deserializer);
+        return scaas_sdk::user_profile::ConfirmExportProfile { name: var_name };
+    }
+}
+
+impl SseDecode for scaas_sdk::op::ConfirmImportedResign {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_contract = <String>::sse_decode(deserializer);
+        return scaas_sdk::op::ConfirmImportedResign {
+            contract: var_contract,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::user_profile::ConfirmMigratedSeeds {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_seeds = <u32>::sse_decode(deserializer);
+        return scaas_sdk::user_profile::ConfirmMigratedSeeds { seeds: var_seeds };
+    }
+}
+
+impl SseDecode for crate::api::user_profile::ConfirmPurgeTombstones {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        return crate::api::user_profile::ConfirmPurgeTombstones {};
+    }
+}
+
+impl SseDecode for crate::api::user_profile::ConfirmRebuildIndex {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        return crate::api::user_profile::ConfirmRebuildIndex {};
     }
 }
 
@@ -21663,6 +24662,18 @@ impl SseDecode for scaas_sdk::wallet::DelegateRevoke {
     }
 }
 
+impl SseDecode for scaas_sdk::user_profile::DeletePreview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_seeds = <u32>::sse_decode(deserializer);
+        let mut var_unbacked = <u32>::sse_decode(deserializer);
+        return scaas_sdk::user_profile::DeletePreview {
+            seeds: var_seeds,
+            unbacked: var_unbacked,
+        };
+    }
+}
+
 impl SseDecode for scaas_sdk::vault::seeds::DeriveChild {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -21689,6 +24700,19 @@ impl SseDecode for scaas_sdk::config::EndpointConfig {
             class: var_class_,
             label: var_label,
             auth: var_auth,
+        };
+    }
+}
+
+impl SseDecode for crate::api::user_profile::EndpointList {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::user_profile::EndpointList::Rpc,
+            1 => crate::api::user_profile::EndpointList::Gateways,
+            2 => crate::api::user_profile::EndpointList::Verifiers,
+            _ => unreachable!("Invalid variant for EndpointList: {}", inner),
         };
     }
 }
@@ -21774,6 +24798,18 @@ impl SseDecode for scaas_sdk::events::Event {
             10 => {
                 let mut var_rev = <u64>::sse_decode(deserializer);
                 return scaas_sdk::events::Event::StateChanged { rev: var_rev };
+            }
+            11 => {
+                return scaas_sdk::events::Event::ProfileIndexMismatch;
+            }
+            12 => {
+                return scaas_sdk::events::Event::ProfileRollback;
+            }
+            13 => {
+                return scaas_sdk::events::Event::ProfileDamaged;
+            }
+            14 => {
+                return scaas_sdk::events::Event::ProfileKeychainStale;
             }
             _ => {
                 unimplemented!("");
@@ -21867,12 +24903,16 @@ impl SseDecode for scaas_sdk::config::FamilyParams {
                 let mut var_restPolicy = <crate::api::Policy>::sse_decode(deserializer);
                 let mut var_denom = <String>::sse_decode(deserializer);
                 let mut var_prefix = <String>::sse_decode(deserializer);
+                let mut var_genesis = <String>::sse_decode(deserializer);
+                let mut var_initialHeight = <u64>::sse_decode(deserializer);
                 return scaas_sdk::config::FamilyParams::Cosmos {
                     chain_id: var_chainId,
                     rest: var_rest,
                     rest_policy: var_restPolicy,
                     denom: var_denom,
                     prefix: var_prefix,
+                    genesis: var_genesis,
+                    initial_height: var_initialHeight,
                 };
             }
             1 => {
@@ -21885,8 +24925,10 @@ impl SseDecode for scaas_sdk::config::FamilyParams {
             }
             2 => {
                 let mut var_program = <String>::sse_decode(deserializer);
+                let mut var_genesis = <String>::sse_decode(deserializer);
                 return scaas_sdk::config::FamilyParams::Solana {
                     program: var_program,
+                    genesis: var_genesis,
                 };
             }
             3 => {
@@ -21898,15 +24940,37 @@ impl SseDecode for scaas_sdk::config::FamilyParams {
                 };
             }
             4 => {
-                let mut var_graphql =
-                    <Vec<scaas_sdk::config::EndpointConfig>>::sse_decode(deserializer);
-                let mut var_graphqlPolicy = <crate::api::Policy>::sse_decode(deserializer);
-                return scaas_sdk::config::FamilyParams::Sui {
-                    graphql: var_graphql,
-                    graphql_policy: var_graphqlPolicy,
+                let mut var_genesis = <String>::sse_decode(deserializer);
+                return scaas_sdk::config::FamilyParams::Near {
+                    genesis: var_genesis,
                 };
             }
             5 => {
+                let mut var_genesis = <String>::sse_decode(deserializer);
+                return scaas_sdk::config::FamilyParams::Algorand {
+                    genesis: var_genesis,
+                };
+            }
+            6 => {
+                let mut var_graphql =
+                    <Vec<scaas_sdk::config::EndpointConfig>>::sse_decode(deserializer);
+                let mut var_graphqlPolicy = <crate::api::Policy>::sse_decode(deserializer);
+                let mut var_genesisCheckpoint = <String>::sse_decode(deserializer);
+                return scaas_sdk::config::FamilyParams::Sui {
+                    graphql: var_graphql,
+                    graphql_policy: var_graphqlPolicy,
+                    genesis_checkpoint: var_genesisCheckpoint,
+                };
+            }
+            7 => {
+                let mut var_zeroStateRoot = <String>::sse_decode(deserializer);
+                let mut var_zeroStateFile = <String>::sse_decode(deserializer);
+                return scaas_sdk::config::FamilyParams::Ton {
+                    zero_state_root: var_zeroStateRoot,
+                    zero_state_file: var_zeroStateFile,
+                };
+            }
+            8 => {
                 let mut var_rpc =
                     <Vec<scaas_sdk::config::EndpointConfig>>::sse_decode(deserializer);
                 let mut var_rpcPolicy = <crate::api::Policy>::sse_decode(deserializer);
@@ -21957,6 +25021,7 @@ impl SseDecode for scaas_sdk::config::GasBase {
         let mut var_feeExtra = <Option<u64>>::sse_decode(deserializer);
         let mut var_uaExtra = <Option<u64>>::sse_decode(deserializer);
         let mut var_perItem = <Option<scaas_sdk::config::GasPerItem>>::sse_decode(deserializer);
+        let mut var_perItemAlso = <Option<scaas_sdk::config::GasPerItem>>::sse_decode(deserializer);
         let mut var_regular = <Option<u64>>::sse_decode(deserializer);
         return scaas_sdk::config::GasBase {
             entry: var_entry,
@@ -21968,6 +25033,7 @@ impl SseDecode for scaas_sdk::config::GasBase {
             fee_extra: var_feeExtra,
             ua_extra: var_uaExtra,
             per_item: var_perItem,
+            per_item_also: var_perItemAlso,
             regular: var_regular,
         };
     }
@@ -22115,6 +25181,18 @@ impl SseDecode for scaas_sdk::vault::seeds::Generate {
     }
 }
 
+impl SseDecode for crate::api::user_profile::HiddenMatch {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_index = <u32>::sse_decode(deserializer);
+        let mut var_createdMs = <u64>::sse_decode(deserializer);
+        return crate::api::user_profile::HiddenMatch {
+            index: var_index,
+            created_ms: var_createdMs,
+        };
+    }
+}
+
 impl SseDecode for scaas_sdk::wallet::HistoryItem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -22178,6 +25256,18 @@ impl SseDecode for i64 {
     }
 }
 
+impl SseDecode for scaas_sdk::user_profile::ImportChoices {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_confirm = <Vec<u32>>::sse_decode(deserializer);
+        let mut var_kdf = <Option<crate::api::user_profile::KdfParams>>::sse_decode(deserializer);
+        return scaas_sdk::user_profile::ImportChoices {
+            confirm: var_confirm,
+            kdf: var_kdf,
+        };
+    }
+}
+
 impl SseDecode for scaas_sdk::op::ImportExpect {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -22199,12 +25289,34 @@ impl SseDecode for scaas_sdk::vault::seeds::ImportKey {
         let mut var_network = <String>::sse_decode(deserializer);
         let mut var_secret = <Arc<SecretBytes>>::sse_decode(deserializer);
         let mut var_vaultPassphrase = <Arc<SecretBytes>>::sse_decode(deserializer);
+        let mut var_keyPassphrase = <Option<Arc<SecretBytes>>>::sse_decode(deserializer);
         return scaas_sdk::vault::seeds::ImportKey {
             seed: var_seed,
             network: var_network,
             secret: var_secret,
             vault_passphrase: var_vaultPassphrase,
+            key_passphrase: var_keyPassphrase,
         };
+    }
+}
+
+impl SseDecode for scaas_sdk::user_profile::ImportSource {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_field0 = <String>::sse_decode(deserializer);
+                return scaas_sdk::user_profile::ImportSource::Path(var_field0);
+            }
+            1 => {
+                let mut var_field0 = <Vec<u8>>::sse_decode(deserializer);
+                return scaas_sdk::user_profile::ImportSource::Bytes(var_field0);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 
@@ -22248,6 +25360,8 @@ impl SseDecode for scaas_sdk::events::InFlight {
             6 => scaas_sdk::events::InFlight::TxFinalFailed,
             7 => scaas_sdk::events::InFlight::TxReplaced,
             8 => scaas_sdk::events::InFlight::SimRefused,
+            9 => scaas_sdk::events::InFlight::Imported,
+            10 => scaas_sdk::events::InFlight::VerdictPending,
             _ => unreachable!("Invalid variant for InFlight: {}", inner),
         };
     }
@@ -22257,6 +25371,18 @@ impl SseDecode for isize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i64::<NativeEndian>().unwrap() as _
+    }
+}
+
+impl SseDecode for crate::api::user_profile::KdfParams {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_mKib = <u32>::sse_decode(deserializer);
+        let mut var_t = <u32>::sse_decode(deserializer);
+        return crate::api::user_profile::KdfParams {
+            m_kib: var_mKib,
+            t: var_t,
+        };
     }
 }
 
@@ -22374,6 +25500,20 @@ impl SseDecode for scaas_sdk::op::KeyRef {
     }
 }
 
+impl SseDecode for crate::api::user_profile::KeychainAnswer {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_ok = <bool>::sse_decode(deserializer);
+        let mut var_found = <bool>::sse_decode(deserializer);
+        let mut var_bytes = <Vec<u8>>::sse_decode(deserializer);
+        return crate::api::user_profile::KeychainAnswer {
+            ok: var_ok,
+            found: var_found,
+            bytes: var_bytes,
+        };
+    }
+}
+
 impl SseDecode for scaas_sdk::config::L1Fee {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -22391,7 +25531,8 @@ impl SseDecode for scaas_sdk::config::Limits {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_maxFeePerGas = <String>::sse_decode(deserializer);
-        let mut var_maxGas = <u64>::sse_decode(deserializer);
+        let mut var_maxGas = <Option<u64>>::sse_decode(deserializer);
+        let mut var_maxRegularGas = <Option<u64>>::sse_decode(deserializer);
         let mut var_maxCost = <String>::sse_decode(deserializer);
         let mut var_watchPollMs = <u64>::sse_decode(deserializer);
         let mut var_maxWatch = <u32>::sse_decode(deserializer);
@@ -22403,6 +25544,7 @@ impl SseDecode for scaas_sdk::config::Limits {
         return scaas_sdk::config::Limits {
             max_fee_per_gas: var_maxFeePerGas,
             max_gas: var_maxGas,
+            max_regular_gas: var_maxRegularGas,
             max_cost: var_maxCost,
             watch_poll_ms: var_watchPollMs,
             max_watch: var_maxWatch,
@@ -22579,6 +25721,18 @@ impl SseDecode for Vec<scaas_sdk::config::EndpointConfig> {
     }
 }
 
+impl SseDecode for Vec<scaas_sdk::events::Event> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<scaas_sdk::events::Event>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<scaas_sdk::config::GasBase> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -22610,6 +25764,20 @@ impl SseDecode for Vec<scaas_sdk::config::GasVerify> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<scaas_sdk::config::GasVerify>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::user_profile::HiddenMatch> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::user_profile::HiddenMatch>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -22839,6 +26007,20 @@ impl SseDecode for Vec<scaas_sdk::op::ReviewField> {
     }
 }
 
+impl SseDecode for Vec<crate::api::user_profile::ReviewItem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::user_profile::ReviewItem>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<scaas_sdk::vault::seeds::SeedInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -22884,6 +26066,20 @@ impl SseDecode for Vec<scaas_sdk::wallet::TokenInfo> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<scaas_sdk::wallet::TokenInfo>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::user_profile::UserProfileInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::user_profile::UserProfileInfo>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -22942,6 +26138,18 @@ impl SseDecode for crate::api::MemoryProtection {
             chunks: var_chunks,
             locked: var_locked,
             no_dump: var_noDump,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::user_profile::MigratedSeeds {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_seeds = <u32>::sse_decode(deserializer);
+        let mut var_labels = <Vec<String>>::sse_decode(deserializer);
+        return scaas_sdk::user_profile::MigratedSeeds {
+            seeds: var_seeds,
+            labels: var_labels,
         };
     }
 }
@@ -23290,6 +26498,17 @@ impl SseDecode for Option<Arc<RegistryWrite>> {
     }
 }
 
+impl SseDecode for Option<Arc<SecretBytes>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Arc<SecretBytes>>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<EndpointAuth> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -23317,6 +26536,32 @@ impl SseDecode for Option<scaas_sdk::platform::AuthError> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<scaas_sdk::platform::AuthError>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::user_profile::ConfirmDeleteUnbacked> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(
+                <crate::api::user_profile::ConfirmDeleteUnbacked>::sse_decode(deserializer),
+            );
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<scaas_sdk::user_profile::ConfirmMigratedSeeds> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::user_profile::ConfirmMigratedSeeds>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -23415,6 +26660,19 @@ impl SseDecode for Option<scaas_sdk::admin::delay::HolderKind> {
     }
 }
 
+impl SseDecode for Option<crate::api::user_profile::KdfParams> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::user_profile::KdfParams>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<scaas_sdk::account::KemRecord> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -23459,11 +26717,48 @@ impl SseDecode for Option<scaas_sdk::config::L1Fee> {
     }
 }
 
+impl SseDecode for Option<scaas_sdk::config::Limits> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::config::Limits>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<scaas_sdk::user_profile::MigratedSeeds> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::user_profile::MigratedSeeds>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<scaas_sdk::platform::PasskeyCreated> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<scaas_sdk::platform::PasskeyCreated>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<scaas_sdk::user_profile::ProfileUnlock> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::user_profile::ProfileUnlock>::sse_decode(
                 deserializer,
             ));
         } else {
@@ -23558,6 +26853,19 @@ impl SseDecode for Option<scaas_sdk::account::WebAuthnArgs> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<scaas_sdk::account::WebAuthnArgs>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<scaas_sdk::confidential::ZetherAuditorChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::confidential::ZetherAuditorChoice>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -24147,6 +27455,47 @@ impl SseDecode for scaas_sdk::vault::store::Presence {
     }
 }
 
+impl SseDecode for crate::api::user_profile::ProfilePart {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::user_profile::ProfilePart::Sdk,
+            1 => crate::api::user_profile::ProfilePart::PqChat,
+            2 => crate::api::user_profile::ProfilePart::PqVault,
+            _ => unreachable!("Invalid variant for ProfilePart: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::user_profile::ProfileUnlock {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_field0 = <Arc<SecretBytes>>::sse_decode(deserializer);
+                return scaas_sdk::user_profile::ProfileUnlock::Passphrase(var_field0);
+            }
+            1 => {
+                return scaas_sdk::user_profile::ProfileUnlock::Platform;
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for (u32, u32) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_field0 = <u32>::sse_decode(deserializer);
+        let mut var_field1 = <u32>::sse_decode(deserializer);
+        return (var_field0, var_field1);
+    }
+}
+
 impl SseDecode for scaas_sdk::account::Register {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -24389,6 +27738,20 @@ impl SseDecode for scaas_sdk::op::ReviewField {
     }
 }
 
+impl SseDecode for crate::api::user_profile::ReviewItem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <u32>::sse_decode(deserializer);
+        let mut var_kept = <bool>::sse_decode(deserializer);
+        let mut var_setting = <crate::api::user_profile::Setting>::sse_decode(deserializer);
+        return crate::api::user_profile::ReviewItem {
+            id: var_id,
+            kept: var_kept,
+            setting: var_setting,
+        };
+    }
+}
+
 impl SseDecode for scaas_sdk::wallet::RevokeMandate {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -24518,6 +27881,65 @@ impl SseDecode for scaas_sdk::wallet::SetPayee {
             allowed: var_allowed,
             envelope: var_envelope,
         };
+    }
+}
+
+impl SseDecode for crate::api::user_profile::Setting {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_chain = <Option<String>>::sse_decode(deserializer);
+                let mut var_caps = <crate::api::user_profile::Caps>::sse_decode(deserializer);
+                return crate::api::user_profile::Setting::Caps {
+                    chain: var_chain,
+                    caps: var_caps,
+                };
+            }
+            1 => {
+                let mut var_field0 = <String>::sse_decode(deserializer);
+                return crate::api::user_profile::Setting::DefaultChain(var_field0);
+            }
+            2 => {
+                let mut var_field0 = <String>::sse_decode(deserializer);
+                return crate::api::user_profile::Setting::StrictMajority(var_field0);
+            }
+            3 => {
+                let mut var_chain = <String>::sse_decode(deserializer);
+                let mut var_list =
+                    <crate::api::user_profile::EndpointList>::sse_decode(deserializer);
+                let mut var_label = <String>::sse_decode(deserializer);
+                let mut var_host = <Option<String>>::sse_decode(deserializer);
+                return crate::api::user_profile::Setting::Endpoint {
+                    chain: var_chain,
+                    list: var_list,
+                    label: var_label,
+                    host: var_host,
+                };
+            }
+            4 => {
+                let mut var_chain = <String>::sse_decode(deserializer);
+                let mut var_list =
+                    <crate::api::user_profile::EndpointList>::sse_decode(deserializer);
+                let mut var_label = <String>::sse_decode(deserializer);
+                return crate::api::user_profile::Setting::First {
+                    chain: var_chain,
+                    list: var_list,
+                    label: var_label,
+                };
+            }
+            5 => {
+                let mut var_field0 = <u64>::sse_decode(deserializer);
+                return crate::api::user_profile::Setting::IdleLock(var_field0);
+            }
+            6 => {
+                return crate::api::user_profile::Setting::Clipboard;
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 
@@ -24670,6 +28092,13 @@ impl SseDecode for scaas_sdk::vault::store::StoreError {
             1 => scaas_sdk::vault::store::StoreError::Io,
             2 => scaas_sdk::vault::store::StoreError::Unavailable,
             3 => scaas_sdk::vault::store::StoreError::Unexpected,
+            4 => scaas_sdk::vault::store::StoreError::VaultFormat,
+            5 => scaas_sdk::vault::store::StoreError::ProfileLocked,
+            6 => scaas_sdk::vault::store::StoreError::ProfilePassphraseRequired,
+            7 => scaas_sdk::vault::store::StoreError::ProfileRollback,
+            8 => scaas_sdk::vault::store::StoreError::ProfileDamaged,
+            9 => scaas_sdk::vault::store::StoreError::ProfileBusy,
+            10 => scaas_sdk::vault::store::StoreError::ProfilePartFull,
             _ => unreachable!("Invalid variant for StoreError: {}", inner),
         };
     }
@@ -26600,6 +30029,22 @@ impl SseDecode for scaas_sdk::account::msig::UpdateMsig {
     }
 }
 
+impl SseDecode for crate::api::user_profile::UserProfileInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_protected = <bool>::sse_decode(deserializer);
+        let mut var_hidden = <bool>::sse_decode(deserializer);
+        return crate::api::user_profile::UserProfileInfo {
+            id: var_id,
+            name: var_name,
+            protected: var_protected,
+            hidden: var_hidden,
+        };
+    }
+}
+
 impl SseDecode for usize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -26751,6 +30196,18 @@ impl SseDecode for scaas_sdk::wallet::WrapToUa {
             amount: var_amount,
             to: var_to,
             envelope: var_envelope,
+        };
+    }
+}
+
+impl SseDecode for scaas_sdk::confidential::ZetherAuditorChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => scaas_sdk::confidential::ZetherAuditorChoice::Include,
+            1 => scaas_sdk::confidential::ZetherAuditorChoice::Omit,
+            _ => unreachable!("Invalid variant for ZetherAuditorChoice: {}", inner),
         };
     }
 }
@@ -26931,6 +30388,8 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransfer {
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         let mut var_tableBits = <Option<u32>>::sse_decode(deserializer);
         let mut var_boundBits = <Option<u32>>::sse_decode(deserializer);
+        let mut var_auditor =
+            <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_decode(deserializer);
         return scaas_sdk::confidential::ZetherTransfer {
             seed: var_seed,
             account: var_account,
@@ -26943,6 +30402,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransfer {
             envelope: var_envelope,
             table_bits: var_tableBits,
             bound_bits: var_boundBits,
+            auditor: var_auditor,
         };
     }
 }
@@ -26964,6 +30424,8 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransferMulti {
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         let mut var_tableBits = <Option<u32>>::sse_decode(deserializer);
         let mut var_boundBits = <Option<u32>>::sse_decode(deserializer);
+        let mut var_auditor =
+            <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_decode(deserializer);
         return scaas_sdk::confidential::ZetherTransferMulti {
             seed: var_seed,
             account: var_account,
@@ -26978,6 +30440,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransferMulti {
             envelope: var_envelope,
             table_bits: var_tableBits,
             bound_bits: var_boundBits,
+            auditor: var_auditor,
         };
     }
 }
@@ -27810,324 +31273,515 @@ fn pde_ffi_dispatcher_primary_impl(
         174 => {
             wire__scaas_sdk__op__Op_bls_multi_pop_part_ok_impl(port, ptr, rust_vec_len, data_len)
         }
-        175 => wire__scaas_sdk__op__Op_hand_off_impl(port, ptr, rust_vec_len, data_len),
-        176 => wire__scaas_sdk__op__Op_import_signed_impl(port, ptr, rust_vec_len, data_len),
-        177 => wire__scaas_sdk__op__Op_member_sign_impl(port, ptr, rust_vec_len, data_len),
-        178 => wire__scaas_sdk__op__Op_quote_impl(port, ptr, rust_vec_len, data_len),
-        179 => {
+        175 => wire__scaas_sdk__op__Op_drop_unsent_impl(port, ptr, rust_vec_len, data_len),
+        176 => wire__scaas_sdk__op__Op_follow_imported_impl(port, ptr, rust_vec_len, data_len),
+        177 => wire__scaas_sdk__op__Op_hand_off_impl(port, ptr, rust_vec_len, data_len),
+        178 => wire__scaas_sdk__op__Op_import_signed_impl(port, ptr, rust_vec_len, data_len),
+        179 => wire__scaas_sdk__op__Op_member_sign_impl(port, ptr, rust_vec_len, data_len),
+        180 => wire__scaas_sdk__op__Op_quote_impl(port, ptr, rust_vec_len, data_len),
+        181 => {
             wire__scaas_sdk__op__Op_quote_register_bls_multi_impl(port, ptr, rust_vec_len, data_len)
         }
-        180 => wire__scaas_sdk__op__Op_quote_with_gas_impl(port, ptr, rust_vec_len, data_len),
-        181 => wire__scaas_sdk__op__Op_register_bls_multi_impl(port, ptr, rust_vec_len, data_len),
-        182 => wire__scaas_sdk__op__Op_resend_impl(port, ptr, rust_vec_len, data_len),
-        183 => wire__scaas_sdk__op__Op_resume_impl(port, ptr, rust_vec_len, data_len),
-        184 => wire__scaas_sdk__op__Op_state_impl(port, ptr, rust_vec_len, data_len),
-        185 => wire__scaas_sdk__op__Op_submit_impl(port, ptr, rust_vec_len, data_len),
-        186 => wire__scaas_sdk__op__Op_submit_bls_multi_impl(port, ptr, rust_vec_len, data_len),
-        203 => wire__crate__api__SdkHandle_state_rev_impl(port, ptr, rust_vec_len, data_len),
-        207 => wire__crate__api__SdkHandle_watch_impl(port, ptr, rust_vec_len, data_len),
-        234 => {
+        182 => wire__scaas_sdk__op__Op_quote_with_gas_impl(port, ptr, rust_vec_len, data_len),
+        183 => wire__scaas_sdk__op__Op_refusal_impl(port, ptr, rust_vec_len, data_len),
+        184 => wire__scaas_sdk__op__Op_register_bls_multi_impl(port, ptr, rust_vec_len, data_len),
+        185 => wire__scaas_sdk__op__Op_resend_impl(port, ptr, rust_vec_len, data_len),
+        186 => wire__scaas_sdk__op__Op_resend_imported_impl(port, ptr, rust_vec_len, data_len),
+        187 => wire__scaas_sdk__op__Op_resume_impl(port, ptr, rust_vec_len, data_len),
+        188 => wire__scaas_sdk__op__Op_state_impl(port, ptr, rust_vec_len, data_len),
+        189 => wire__scaas_sdk__op__Op_submit_impl(port, ptr, rust_vec_len, data_len),
+        190 => wire__scaas_sdk__op__Op_submit_bls_multi_impl(port, ptr, rust_vec_len, data_len),
+        201 => wire__crate__api__user_profile__ProfileHandle_accept_rollback_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        202 => wire__crate__api__user_profile__ProfileHandle_change_passphrase_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        203 => wire__crate__api__user_profile__ProfileHandle_delete_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        204 => wire__crate__api__user_profile__ProfileHandle_delete_preview_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        205 => wire__crate__api__user_profile__ProfileHandle_disable_platform_unlock_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        206 => wire__crate__api__user_profile__ProfileHandle_enable_platform_unlock_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        207 => wire__crate__api__user_profile__ProfileHandle_export_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        208 => wire__crate__api__user_profile__ProfileHandle_hide_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        209 => wire__crate__api__user_profile__ProfileHandle_lock_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        210 => wire__crate__api__user_profile__ProfileHandle_migrated_seeds_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        211 => wire__crate__api__user_profile__ProfileHandle_rename_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        212 => wire__crate__api__user_profile__ProfileHandle_sdk_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        213 => wire__crate__api__user_profile__ProfileHandle_set_passphrase_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        214 => wire__crate__api__user_profile__ProfileHandle_set_settings_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        215 => wire__crate__api__user_profile__ProfileHandle_settings_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        216 => wire__crate__api__user_profile__ProfileHandle_show_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        217 => wire__crate__api__user_profile__ProfilesHandle_create_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        218 => wire__crate__api__user_profile__ProfilesHandle_create_hidden_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        219 => wire__crate__api__user_profile__ProfilesHandle_delete_locked_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        221 => wire__crate__api__user_profile__ProfilesHandle_hidden_matches_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        222 => wire__crate__api__user_profile__ProfilesHandle_import_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        223 => wire__crate__api__user_profile__ProfilesHandle_import_preview_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        224 => wire__crate__api__user_profile__ProfilesHandle_list_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        225 => wire__crate__api__user_profile__ProfilesHandle_open_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        226 => wire__crate__api__user_profile__ProfilesHandle_open_hidden_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        227 => wire__crate__api__user_profile__ProfilesHandle_open_hidden_match_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        228 => wire__crate__api__user_profile__ProfilesHandle_purge_tombstones_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        229 => wire__crate__api__user_profile__ProfilesHandle_rebuild_index_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        236 => wire__crate__api__SdkHandle_state_rev_impl(port, ptr, rust_vec_len, data_len),
+        240 => wire__crate__api__SdkHandle_watch_impl(port, ptr, rust_vec_len, data_len),
+        267 => {
             wire__scaas_sdk__wallet__SignedOpBlob_from_json_impl(port, ptr, rust_vec_len, data_len)
         }
-        235 => {
+        268 => {
             wire__scaas_sdk__wallet__SignedOpBlob_to_json_impl(port, ptr, rust_vec_len, data_len)
         }
-        236 => wire__scaas_sdk__vault__seeds__Vault_accept_rollback_impl(
+        269 => wire__scaas_sdk__vault__seeds__Vault_accept_rollback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        237 => wire__scaas_sdk__vault__seeds__Vault_change_passphrase_impl(
+        270 => wire__scaas_sdk__vault__seeds__Vault_change_passphrase_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        238 => wire__scaas_sdk__vault__seeds__Vault_confirm_backup_impl(
+        271 => wire__scaas_sdk__vault__seeds__Vault_confirm_backup_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        239 => wire__scaas_sdk__vault__seeds__Vault_derive_child_impl(
+        272 => wire__scaas_sdk__vault__seeds__Vault_derive_child_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        240 => wire__scaas_sdk__vault__seeds__Vault_derive_from_key_impl(
+        273 => wire__scaas_sdk__vault__seeds__Vault_derive_from_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        241 => wire__scaas_sdk__vault__seeds__Vault_derive_from_signature_impl(
+        274 => wire__scaas_sdk__vault__seeds__Vault_derive_from_signature_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        242 => wire__scaas_sdk__vault__seeds__Vault_disable_prf_unlock_impl(
+        275 => wire__scaas_sdk__vault__seeds__Vault_disable_prf_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        243 => wire__scaas_sdk__vault__seeds__Vault_enable_passkey_unlock_impl(
+        276 => wire__scaas_sdk__vault__seeds__Vault_enable_passkey_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        244 => wire__scaas_sdk__vault__seeds__Vault_enable_platform_unlock_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        245 => {
-            wire__scaas_sdk__vault__seeds__Vault_generate_impl(port, ptr, rust_vec_len, data_len)
-        }
-        246 => {
-            wire__scaas_sdk__vault__seeds__Vault_import_key_impl(port, ptr, rust_vec_len, data_len)
-        }
-        247 => wire__scaas_sdk__vault__seeds__Vault_import_words_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        248 => wire__scaas_sdk__vault__seeds__Vault_key_derivation_typed_data_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        249 => wire__scaas_sdk__vault__seeds__Vault_keystore_rollback_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        250 => wire__scaas_sdk__vault__seeds__Vault_lock_impl(port, ptr, rust_vec_len, data_len),
-        251 => {
-            wire__scaas_sdk__vault__seeds__Vault_lock_all_impl(port, ptr, rust_vec_len, data_len)
-        }
-        252 => wire__scaas_sdk__vault__seeds__Vault_memory_protection_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        253 => {
-            wire__scaas_sdk__vault__seeds__Vault_open_hidden_impl(port, ptr, rust_vec_len, data_len)
-        }
-        254 => wire__scaas_sdk__vault__seeds__Vault_remove_impl(port, ptr, rust_vec_len, data_len),
-        255 => wire__scaas_sdk__vault__seeds__Vault_rename_impl(port, ptr, rust_vec_len, data_len),
-        256 => wire__scaas_sdk__vault__seeds__Vault_seed_impl(port, ptr, rust_vec_len, data_len),
-        257 => wire__scaas_sdk__vault__seeds__Vault_seeds_impl(port, ptr, rust_vec_len, data_len),
-        258 => wire__scaas_sdk__vault__seeds__Vault_signature_from_compact_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        259 => wire__scaas_sdk__vault__seeds__Vault_unlock_impl(port, ptr, rust_vec_len, data_len),
-        260 => wire__scaas_sdk__vault__seeds__Vault_word_in_list_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        261 => wire__scaas_sdk__wallet__Wallet_balances_impl(port, ptr, rust_vec_len, data_len),
-        262 => wire__scaas_sdk__wallet__Wallet_history_impl(port, ptr, rust_vec_len, data_len),
-        263 => {
-            wire__scaas_sdk__wallet__Wallet_native_address_impl(port, ptr, rust_vec_len, data_len)
-        }
-        264 => wire__scaas_sdk__wallet__Wallet_prepare_add_reserve_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        265 => wire__scaas_sdk__wallet__Wallet_prepare_burn_impl(port, ptr, rust_vec_len, data_len),
-        266 => wire__scaas_sdk__wallet__Wallet_prepare_cancel_nonce_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        267 => wire__scaas_sdk__wallet__Wallet_prepare_delegate_revoke_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        268 => {
-            wire__scaas_sdk__wallet__Wallet_prepare_execute_impl(port, ptr, rust_vec_len, data_len)
-        }
-        269 => wire__scaas_sdk__wallet__Wallet_prepare_native_send_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        270 => wire__scaas_sdk__wallet__Wallet_prepare_pay_impl(port, ptr, rust_vec_len, data_len),
-        271 => wire__scaas_sdk__wallet__Wallet_prepare_pay_under_mandate_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        272 => wire__scaas_sdk__wallet__Wallet_prepare_pay_with_tax_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        273 => wire__scaas_sdk__wallet__Wallet_prepare_payee_fee_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        274 => wire__scaas_sdk__wallet__Wallet_prepare_relay_fee_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        275 => wire__scaas_sdk__wallet__Wallet_prepare_revoke_mandate_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        276 => wire__scaas_sdk__wallet__Wallet_prepare_set_mandate_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        277 => wire__scaas_sdk__wallet__Wallet_prepare_set_payee_impl(
+        277 => wire__scaas_sdk__vault__seeds__Vault_enable_platform_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
         278 => {
-            wire__scaas_sdk__wallet__Wallet_prepare_transfer_impl(port, ptr, rust_vec_len, data_len)
+            wire__scaas_sdk__vault__seeds__Vault_generate_impl(port, ptr, rust_vec_len, data_len)
         }
         279 => {
-            wire__scaas_sdk__wallet__Wallet_prepare_unwrap_impl(port, ptr, rust_vec_len, data_len)
+            wire__scaas_sdk__vault__seeds__Vault_import_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        280 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_leg_impl(
+        280 => wire__scaas_sdk__vault__seeds__Vault_import_key_locked_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        281 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_to_ua_impl(
+        281 => wire__scaas_sdk__vault__seeds__Vault_import_words_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        282 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_impl(port, ptr, rust_vec_len, data_len),
-        283 => {
-            wire__scaas_sdk__wallet__Wallet_prepare_wrap_leg_impl(port, ptr, rust_vec_len, data_len)
-        }
-        284 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_to_ua_impl(
+        282 => wire__scaas_sdk__vault__seeds__Vault_key_derivation_typed_data_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        285 => wire__scaas_sdk__wallet__Wallet_submit_native_send_impl(
+        283 => wire__scaas_sdk__vault__seeds__Vault_keystore_rollback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        286 => wire__scaas_sdk__wallet__Wallet_tokens_impl(port, ptr, rust_vec_len, data_len),
-        287 => {
-            wire__scaas_sdk__vault__keystore__accounts_json_impl(port, ptr, rust_vec_len, data_len)
+        284 => wire__scaas_sdk__vault__seeds__Vault_lock_impl(port, ptr, rust_vec_len, data_len),
+        285 => {
+            wire__scaas_sdk__vault__seeds__Vault_lock_all_impl(port, ptr, rust_vec_len, data_len)
         }
-        296 => wire__crate__api__events_next_impl(port, ptr, rust_vec_len, data_len),
-        298 => wire__scaas_sdk__config__gas_line_default_impl(port, ptr, rust_vec_len, data_len),
-        299 => wire__scaas_sdk__config__gas_rows_default_impl(port, ptr, rust_vec_len, data_len),
-        300 => wire__scaas_sdk__config__gas_table_parse_impl(port, ptr, rust_vec_len, data_len),
-        301 => wire__scaas_sdk__vault__keystore__is_uuid4_impl(port, ptr, rust_vec_len, data_len),
-        304 => wire__scaas_sdk__vault__keystore__label_ok_impl(port, ptr, rust_vec_len, data_len),
-        305 => wire__scaas_sdk__config__limits_default_impl(port, ptr, rust_vec_len, data_len),
-        307 => {
-            wire__scaas_sdk__account__msig__msig_structure_impl(port, ptr, rust_vec_len, data_len)
+        286 => {
+            wire__scaas_sdk__vault__seeds__Vault_lock_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        308 => wire__scaas_sdk__account__msig__msig_structure_args_default_impl(
+        287 => wire__scaas_sdk__vault__seeds__Vault_lock_key_separately_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        309 => wire__scaas_sdk__account__msig__msig_structure_args_ua_impl(
+        288 => wire__scaas_sdk__vault__seeds__Vault_memory_protection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        310 => {
-            wire__scaas_sdk__vault__keystore__new_label_ok_impl(port, ptr, rust_vec_len, data_len)
+        289 => {
+            wire__scaas_sdk__vault__seeds__Vault_open_hidden_impl(port, ptr, rust_vec_len, data_len)
         }
-        311 => {
-            wire__scaas_sdk__events__op_state_is_terminal_impl(port, ptr, rust_vec_len, data_len)
+        290 => wire__scaas_sdk__vault__seeds__Vault_remove_impl(port, ptr, rust_vec_len, data_len),
+        291 => wire__scaas_sdk__vault__seeds__Vault_rename_impl(port, ptr, rust_vec_len, data_len),
+        292 => wire__scaas_sdk__vault__seeds__Vault_seed_impl(port, ptr, rust_vec_len, data_len),
+        293 => wire__scaas_sdk__vault__seeds__Vault_seeds_impl(port, ptr, rust_vec_len, data_len),
+        294 => wire__scaas_sdk__vault__seeds__Vault_signature_from_compact_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        295 => wire__scaas_sdk__vault__seeds__Vault_unlock_impl(port, ptr, rust_vec_len, data_len),
+        296 => {
+            wire__scaas_sdk__vault__seeds__Vault_unlock_key_impl(port, ptr, rust_vec_len, data_len)
         }
+        297 => wire__scaas_sdk__vault__seeds__Vault_word_in_list_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        298 => wire__scaas_sdk__wallet__Wallet_balances_impl(port, ptr, rust_vec_len, data_len),
+        299 => wire__scaas_sdk__wallet__Wallet_history_impl(port, ptr, rust_vec_len, data_len),
+        300 => {
+            wire__scaas_sdk__wallet__Wallet_native_address_impl(port, ptr, rust_vec_len, data_len)
+        }
+        301 => wire__scaas_sdk__wallet__Wallet_prepare_add_reserve_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        302 => wire__scaas_sdk__wallet__Wallet_prepare_burn_impl(port, ptr, rust_vec_len, data_len),
+        303 => wire__scaas_sdk__wallet__Wallet_prepare_cancel_nonce_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        304 => wire__scaas_sdk__wallet__Wallet_prepare_delegate_revoke_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        305 => {
+            wire__scaas_sdk__wallet__Wallet_prepare_execute_impl(port, ptr, rust_vec_len, data_len)
+        }
+        306 => wire__scaas_sdk__wallet__Wallet_prepare_native_send_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        307 => wire__scaas_sdk__wallet__Wallet_prepare_pay_impl(port, ptr, rust_vec_len, data_len),
+        308 => wire__scaas_sdk__wallet__Wallet_prepare_pay_under_mandate_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        309 => wire__scaas_sdk__wallet__Wallet_prepare_pay_with_tax_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        310 => wire__scaas_sdk__wallet__Wallet_prepare_payee_fee_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        311 => wire__scaas_sdk__wallet__Wallet_prepare_relay_fee_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        312 => wire__scaas_sdk__wallet__Wallet_prepare_revoke_mandate_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        313 => wire__scaas_sdk__wallet__Wallet_prepare_set_mandate_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        314 => wire__scaas_sdk__wallet__Wallet_prepare_set_payee_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
         315 => {
-            wire__scaas_sdk__vault__store__presence_default_impl(port, ptr, rust_vec_len, data_len)
+            wire__scaas_sdk__wallet__Wallet_prepare_transfer_impl(port, ptr, rust_vec_len, data_len)
         }
         316 => {
+            wire__scaas_sdk__wallet__Wallet_prepare_unwrap_impl(port, ptr, rust_vec_len, data_len)
+        }
+        317 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_leg_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        318 => wire__scaas_sdk__wallet__Wallet_prepare_unwrap_to_ua_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        319 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_impl(port, ptr, rust_vec_len, data_len),
+        320 => {
+            wire__scaas_sdk__wallet__Wallet_prepare_wrap_leg_impl(port, ptr, rust_vec_len, data_len)
+        }
+        321 => wire__scaas_sdk__wallet__Wallet_prepare_wrap_to_ua_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        322 => wire__scaas_sdk__wallet__Wallet_submit_native_send_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        323 => wire__scaas_sdk__wallet__Wallet_tokens_impl(port, ptr, rust_vec_len, data_len),
+        324 => {
+            wire__scaas_sdk__vault__keystore__accounts_json_impl(port, ptr, rust_vec_len, data_len)
+        }
+        333 => wire__crate__api__events_next_impl(port, ptr, rust_vec_len, data_len),
+        335 => wire__scaas_sdk__config__gas_line_default_impl(port, ptr, rust_vec_len, data_len),
+        336 => wire__scaas_sdk__config__gas_rows_default_impl(port, ptr, rust_vec_len, data_len),
+        337 => wire__scaas_sdk__config__gas_table_parse_impl(port, ptr, rust_vec_len, data_len),
+        342 => wire__scaas_sdk__vault__keystore__is_uuid4_impl(port, ptr, rust_vec_len, data_len),
+        345 => wire__scaas_sdk__vault__keystore__label_ok_impl(port, ptr, rust_vec_len, data_len),
+        346 => wire__scaas_sdk__config__limits_default_impl(port, ptr, rust_vec_len, data_len),
+        348 => {
+            wire__scaas_sdk__account__msig__msig_structure_impl(port, ptr, rust_vec_len, data_len)
+        }
+        349 => wire__scaas_sdk__account__msig__msig_structure_args_default_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        350 => wire__scaas_sdk__account__msig__msig_structure_args_ua_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        351 => {
+            wire__scaas_sdk__vault__keystore__new_label_ok_impl(port, ptr, rust_vec_len, data_len)
+        }
+        352 => {
+            wire__scaas_sdk__events__op_state_is_terminal_impl(port, ptr, rust_vec_len, data_len)
+        }
+        356 => {
+            wire__scaas_sdk__vault__store__presence_default_impl(port, ptr, rust_vec_len, data_len)
+        }
+        359 => wire__crate__api__user_profile__profiles_new_impl(port, ptr, rust_vec_len, data_len),
+        360 => {
             wire__scaas_sdk__account__register_attrs_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        317 => wire__scaas_sdk__account__registration_blob_from_json_impl(
+        361 => wire__scaas_sdk__account__registration_blob_from_json_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        318 => wire__scaas_sdk__account__registration_blob_to_json_impl(
+        362 => wire__scaas_sdk__account__registration_blob_to_json_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        319 => wire__scaas_sdk__account__registration_state_default_impl(
+        363 => wire__scaas_sdk__account__registration_state_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        321 => wire__scaas_sdk__vault__store__rev_of_impl(port, ptr, rust_vec_len, data_len),
-        322 => wire__crate__api__sdk_open_impl(port, ptr, rust_vec_len, data_len),
-        326 => wire__scaas_sdk__account__smart__smart_account_address_impl(
+        365 => wire__scaas_sdk__vault__store__rev_of_impl(port, ptr, rust_vec_len, data_len),
+        366 => wire__crate__api__sdk_open_impl(port, ptr, rust_vec_len, data_len),
+        370 => wire__scaas_sdk__account__smart__smart_account_address_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        327 => wire__scaas_sdk__vault__store__store_policy_default_impl(
+        371 => wire__scaas_sdk__vault__store__store_policy_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        328 => wire__scaas_sdk__account__smart__subject_key_args_secp256k1_impl(
+        372 => wire__scaas_sdk__account__smart__subject_key_args_secp256k1_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        329 => wire__scaas_sdk__line__ua_line_key_target_impl(port, ptr, rust_vec_len, data_len),
-        330 => wire__scaas_sdk__line__ua_line_pqz_target_impl(port, ptr, rust_vec_len, data_len),
+        373 => wire__scaas_sdk__line__ua_line_key_target_impl(port, ptr, rust_vec_len, data_len),
+        374 => wire__scaas_sdk__line__ua_line_pqz_target_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -28274,214 +31928,235 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        187 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_chain_impl(
+        191 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_chain_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        188 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_op_impl(
+        192 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_op_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        189 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_proof_impl(
+        193 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_proof_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        190 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_statement_impl(
+        194 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_statement_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        191 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_token_impl(
+        195 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_get_token_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        192 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_chain_impl(
+        196 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_chain_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        193 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_op_impl(
+        197 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_op_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        194 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_proof_impl(
+        198 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_proof_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        195 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_statement_impl(
+        199 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_statement_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        196 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_token_impl(
+        200 => wire__scaas_sdk__confidential__PqzVerdictRequest_auto_accessor_set_token_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        197 => wire__crate__api__SdkHandle_account_impl(ptr, rust_vec_len, data_len),
-        198 => wire__crate__api__SdkHandle_admin_impl(ptr, rust_vec_len, data_len),
-        199 => wire__crate__api__SdkHandle_confidential_impl(ptr, rust_vec_len, data_len),
-        200 => wire__crate__api__SdkHandle_dex_impl(ptr, rust_vec_len, data_len),
-        201 => wire__crate__api__SdkHandle_limits_impl(ptr, rust_vec_len, data_len),
-        202 => wire__crate__api__SdkHandle_op_impl(ptr, rust_vec_len, data_len),
-        204 => wire__crate__api__SdkHandle_subscribe_impl(ptr, rust_vec_len, data_len),
-        205 => wire__crate__api__SdkHandle_vault_impl(ptr, rust_vec_len, data_len),
-        206 => wire__crate__api__SdkHandle_wallet_impl(ptr, rust_vec_len, data_len),
-        208 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_chain_uid_impl(
+        220 => {
+            wire__crate__api__user_profile__ProfilesHandle_events_impl(ptr, rust_vec_len, data_len)
+        }
+        230 => wire__crate__api__SdkHandle_account_impl(ptr, rust_vec_len, data_len),
+        231 => wire__crate__api__SdkHandle_admin_impl(ptr, rust_vec_len, data_len),
+        232 => wire__crate__api__SdkHandle_confidential_impl(ptr, rust_vec_len, data_len),
+        233 => wire__crate__api__SdkHandle_dex_impl(ptr, rust_vec_len, data_len),
+        234 => wire__crate__api__SdkHandle_limits_impl(ptr, rust_vec_len, data_len),
+        235 => wire__crate__api__SdkHandle_op_impl(ptr, rust_vec_len, data_len),
+        237 => wire__crate__api__SdkHandle_subscribe_impl(ptr, rust_vec_len, data_len),
+        238 => wire__crate__api__SdkHandle_vault_impl(ptr, rust_vec_len, data_len),
+        239 => wire__crate__api__SdkHandle_wallet_impl(ptr, rust_vec_len, data_len),
+        241 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_chain_uid_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        209 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_contract_impl(
+        242 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_contract_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        210 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_entry_impl(
+        243 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_entry_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        211 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_extra_impl(
+        244 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_extra_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        212 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_family_impl(
+        245 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_family_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        213 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_ids_impl(
+        246 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_ids_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        214 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_kind_impl(
+        247 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        215 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_message_impl(
+        248 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_message_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        216 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_name_impl(
+        249 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_name_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        217 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signature_impl(
+        250 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signature_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        218 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_impl(
+        251 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        219 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_kind_impl(
+        252 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_signer_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        220 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_v_impl(
+        253 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_get_v_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        221 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_chain_uid_impl(
+        254 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_chain_uid_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        222 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_contract_impl(
+        255 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_contract_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        223 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_entry_impl(
+        256 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_entry_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        224 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_extra_impl(
+        257 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_extra_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        225 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_family_impl(
+        258 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_family_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        226 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_ids_impl(
+        259 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_ids_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        227 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_kind_impl(
+        260 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        228 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_message_impl(
+        261 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_message_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        229 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_name_impl(
+        262 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_name_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        230 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signature_impl(
+        263 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signature_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        231 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_impl(
+        264 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        232 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_kind_impl(
+        265 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_signer_kind_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        233 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_v_impl(
+        266 => wire__scaas_sdk__wallet__SignedOpBlob_auto_accessor_set_v_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        288 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
-        289 => wire__crate__api__backup_challenge_impl(ptr, rust_vec_len, data_len),
-        290 => wire__crate__api__backup_reveal_impl(ptr, rust_vec_len, data_len),
-        291 => wire__crate__api__backup_verify_impl(ptr, rust_vec_len, data_len),
-        292 => wire__crate__api__endpoint_auth_bearer_impl(ptr, rust_vec_len, data_len),
-        293 => wire__crate__api__endpoint_auth_header_impl(ptr, rust_vec_len, data_len),
-        294 => wire__crate__api__endpoint_auth_hmac_impl(ptr, rust_vec_len, data_len),
-        295 => wire__crate__api__error_code_impl(ptr, rust_vec_len, data_len),
-        297 => wire__crate__api__features_impl(ptr, rust_vec_len, data_len),
-        302 => wire__crate__api__json_parse_impl(ptr, rust_vec_len, data_len),
-        303 => wire__crate__api__json_text_impl(ptr, rust_vec_len, data_len),
-        306 => wire__crate__api__limits_default_impl(ptr, rust_vec_len, data_len),
-        312 => wire__crate__api__pqz_verdict_request_impl(ptr, rust_vec_len, data_len),
-        313 => wire__crate__api__prepared_order_view_impl(ptr, rust_vec_len, data_len),
-        314 => wire__crate__api__prepared_view_impl(ptr, rust_vec_len, data_len),
-        320 => wire__crate__api__registry_write_view_impl(ptr, rust_vec_len, data_len),
-        323 => wire__crate__api__secret_id_impl(ptr, rust_vec_len, data_len),
-        324 => wire__crate__api__secret_len_impl(ptr, rust_vec_len, data_len),
-        325 => wire__crate__api__secret_new_impl(ptr, rust_vec_len, data_len),
+        325 => wire__crate__api__api_version_impl(ptr, rust_vec_len, data_len),
+        326 => wire__crate__api__backup_challenge_impl(ptr, rust_vec_len, data_len),
+        327 => wire__crate__api__backup_reveal_impl(ptr, rust_vec_len, data_len),
+        328 => wire__crate__api__backup_verify_impl(ptr, rust_vec_len, data_len),
+        329 => wire__crate__api__endpoint_auth_bearer_impl(ptr, rust_vec_len, data_len),
+        330 => wire__crate__api__endpoint_auth_header_impl(ptr, rust_vec_len, data_len),
+        331 => wire__crate__api__endpoint_auth_hmac_impl(ptr, rust_vec_len, data_len),
+        332 => wire__crate__api__error_code_impl(ptr, rust_vec_len, data_len),
+        334 => wire__crate__api__features_impl(ptr, rust_vec_len, data_len),
+        338 => {
+            wire__crate__api__user_profile__import_review_counts_impl(ptr, rust_vec_len, data_len)
+        }
+        339 => {
+            wire__crate__api__user_profile__import_review_hidden_impl(ptr, rust_vec_len, data_len)
+        }
+        340 => wire__crate__api__user_profile__import_review_name_impl(ptr, rust_vec_len, data_len),
+        341 => {
+            wire__crate__api__user_profile__import_review_settings_impl(ptr, rust_vec_len, data_len)
+        }
+        343 => wire__crate__api__json_parse_impl(ptr, rust_vec_len, data_len),
+        344 => wire__crate__api__json_text_impl(ptr, rust_vec_len, data_len),
+        347 => wire__crate__api__limits_default_impl(ptr, rust_vec_len, data_len),
+        353 => wire__crate__api__pqz_verdict_request_impl(ptr, rust_vec_len, data_len),
+        354 => wire__crate__api__prepared_order_view_impl(ptr, rust_vec_len, data_len),
+        355 => wire__crate__api__prepared_view_impl(ptr, rust_vec_len, data_len),
+        357 => wire__crate__api__user_profile__profile_settings_from_json_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        358 => {
+            wire__crate__api__user_profile__profile_settings_json_impl(ptr, rust_vec_len, data_len)
+        }
+        364 => wire__crate__api__registry_write_view_impl(ptr, rust_vec_len, data_len),
+        367 => wire__crate__api__secret_id_impl(ptr, rust_vec_len, data_len),
+        368 => wire__crate__api__secret_len_impl(ptr, rust_vec_len, data_len),
+        369 => wire__crate__api__secret_new_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -28529,6 +32204,21 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<
 
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<AllowOpaqueCall>> for AllowOpaqueCall {
     fn into_into_dart(self) -> FrbWrapper<AllowOpaqueCall> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<Arc<ImportReview>> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<Arc<ImportReview>> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<Arc<ImportReview>>> for Arc<ImportReview> {
+    fn into_into_dart(self) -> FrbWrapper<Arc<ImportReview>> {
         self.into()
     }
 }
@@ -28733,6 +32423,51 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<
 
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<PqzVerdictRequest>> for PqzVerdictRequest {
     fn into_into_dart(self) -> FrbWrapper<PqzVerdictRequest> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<ProfileHandle> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<ProfileHandle> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<ProfileHandle>> for ProfileHandle {
+    fn into_into_dart(self) -> FrbWrapper<ProfileHandle> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<ProfileSettings> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<ProfileSettings> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<ProfileSettings>> for ProfileSettings {
+    fn into_into_dart(self) -> FrbWrapper<ProfileSettings> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<ProfilesHandle> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<ProfilesHandle> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<ProfilesHandle>> for ProfilesHandle {
+    fn into_into_dart(self) -> FrbWrapper<ProfilesHandle> {
         self.into()
     }
 }
@@ -29367,6 +33102,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::dex::CancelWrapOrde
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::Caps> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.max_fee_per_gas.into_into_dart().into_dart(),
+            self.0.max_gas.into_into_dart().into_dart(),
+            self.0.max_cost.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::Caps>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::Caps>>
+    for crate::api::user_profile::Caps
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::Caps> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::ChainProfile> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -29423,6 +33180,147 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::Class> {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<crate::api::Class> {}
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::Class>> for crate::api::Class {
     fn into_into_dart(self) -> FrbWrapper<crate::api::Class> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::ConfirmDeleteProfile> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.0.name.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::ConfirmDeleteProfile>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::ConfirmDeleteProfile>>
+    for scaas_sdk::user_profile::ConfirmDeleteProfile
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::ConfirmDeleteProfile> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::ConfirmDeleteUnbacked> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        Vec::<u8>::new().into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::ConfirmDeleteUnbacked>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::ConfirmDeleteUnbacked>>
+    for crate::api::user_profile::ConfirmDeleteUnbacked
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::ConfirmDeleteUnbacked> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for FrbWrapper<crate::api::user_profile::ConfirmDeleteUnreadable>
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        Vec::<u8>::new().into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::ConfirmDeleteUnreadable>
+{
+}
+impl
+    flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::ConfirmDeleteUnreadable>>
+    for crate::api::user_profile::ConfirmDeleteUnreadable
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::ConfirmDeleteUnreadable> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::ConfirmExportProfile> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.0.name.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::ConfirmExportProfile>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::ConfirmExportProfile>>
+    for scaas_sdk::user_profile::ConfirmExportProfile
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::ConfirmExportProfile> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::op::ConfirmImportedResign> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.0.contract.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::op::ConfirmImportedResign>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::op::ConfirmImportedResign>>
+    for scaas_sdk::op::ConfirmImportedResign
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::op::ConfirmImportedResign> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::ConfirmMigratedSeeds> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.0.seeds.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::ConfirmMigratedSeeds>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::ConfirmMigratedSeeds>>
+    for scaas_sdk::user_profile::ConfirmMigratedSeeds
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::ConfirmMigratedSeeds> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for FrbWrapper<crate::api::user_profile::ConfirmPurgeTombstones>
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        Vec::<u8>::new().into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::ConfirmPurgeTombstones>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::ConfirmPurgeTombstones>>
+    for crate::api::user_profile::ConfirmPurgeTombstones
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::ConfirmPurgeTombstones> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::ConfirmRebuildIndex> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        Vec::<u8>::new().into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::ConfirmRebuildIndex>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::ConfirmRebuildIndex>>
+    for crate::api::user_profile::ConfirmRebuildIndex
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::ConfirmRebuildIndex> {
         self.into()
     }
 }
@@ -29602,6 +33500,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::DelegateRev
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::DeletePreview> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.seeds.into_into_dart().into_dart(),
+            self.0.unbacked.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::DeletePreview>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::DeletePreview>>
+    for scaas_sdk::user_profile::DeletePreview
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::DeletePreview> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::vault::seeds::DeriveChild> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -29643,6 +33562,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::config::EndpointCon
     for scaas_sdk::config::EndpointConfig
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::config::EndpointConfig> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::EndpointList> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::user_profile::EndpointList::Rpc => 0.into_dart(),
+            crate::api::user_profile::EndpointList::Gateways => 1.into_dart(),
+            crate::api::user_profile::EndpointList::Verifiers => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::EndpointList>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::EndpointList>>
+    for crate::api::user_profile::EndpointList
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::EndpointList> {
         self.into()
     }
 }
@@ -29724,6 +33665,10 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::events::Event> {
             scaas_sdk::events::Event::StateChanged { rev } => {
                 [10.into_dart(), rev.into_into_dart().into_dart()].into_dart()
             }
+            scaas_sdk::events::Event::ProfileIndexMismatch => [11.into_dart()].into_dart(),
+            scaas_sdk::events::Event::ProfileRollback => [12.into_dart()].into_dart(),
+            scaas_sdk::events::Event::ProfileDamaged => [13.into_dart()].into_dart(),
+            scaas_sdk::events::Event::ProfileKeychainStale => [14.into_dart()].into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -29845,6 +33790,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 rest_policy,
                 denom,
                 prefix,
+                genesis,
+                initial_height,
             } => [
                 0.into_dart(),
                 chain_id.into_into_dart().into_dart(),
@@ -29852,6 +33799,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 rest_policy.into_into_dart().into_dart(),
                 denom.into_into_dart().into_dart(),
                 prefix.into_into_dart().into_dart(),
+                genesis.into_into_dart().into_dart(),
+                initial_height.into_into_dart().into_dart(),
             ]
             .into_dart(),
             scaas_sdk::config::FamilyParams::Aptos { chain_id, package } => [
@@ -29860,9 +33809,12 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 package.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            scaas_sdk::config::FamilyParams::Solana { program } => {
-                [2.into_dart(), program.into_into_dart().into_dart()].into_dart()
-            }
+            scaas_sdk::config::FamilyParams::Solana { program, genesis } => [
+                2.into_dart(),
+                program.into_into_dart().into_dart(),
+                genesis.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             scaas_sdk::config::FamilyParams::Soroban {
                 passphrase,
                 xlm_sac,
@@ -29872,13 +33824,30 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 xlm_sac.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            scaas_sdk::config::FamilyParams::Near { genesis } => {
+                [4.into_dart(), genesis.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::config::FamilyParams::Algorand { genesis } => {
+                [5.into_dart(), genesis.into_into_dart().into_dart()].into_dart()
+            }
             scaas_sdk::config::FamilyParams::Sui {
                 graphql,
                 graphql_policy,
+                genesis_checkpoint,
             } => [
-                4.into_dart(),
+                6.into_dart(),
                 graphql.into_into_dart().into_dart(),
                 graphql_policy.into_into_dart().into_dart(),
+                genesis_checkpoint.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            scaas_sdk::config::FamilyParams::Ton {
+                zero_state_root,
+                zero_state_file,
+            } => [
+                7.into_dart(),
+                zero_state_root.into_into_dart().into_dart(),
+                zero_state_file.into_into_dart().into_dart(),
             ]
             .into_dart(),
             scaas_sdk::config::FamilyParams::Substrate {
@@ -29887,7 +33856,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 genesis,
                 ss58_prefix,
             } => [
-                5.into_dart(),
+                8.into_dart(),
                 rpc.into_into_dart().into_dart(),
                 rpc_policy.into_into_dart().into_dart(),
                 genesis.into_into_dart().into_dart(),
@@ -29949,6 +33918,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::GasBase> {
             self.0.fee_extra.into_into_dart().into_dart(),
             self.0.ua_extra.into_into_dart().into_dart(),
             self.0.per_item.into_into_dart().into_dart(),
+            self.0.per_item_also.into_into_dart().into_dart(),
             self.0.regular.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -30171,6 +34141,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::vault::seeds::Gener
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::HiddenMatch> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.index.into_into_dart().into_dart(),
+            self.0.created_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::HiddenMatch>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::HiddenMatch>>
+    for crate::api::user_profile::HiddenMatch
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::HiddenMatch> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::HistoryItem> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -30241,6 +34232,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::admin::delay::Holde
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::ImportChoices> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.confirm.into_into_dart().into_dart(),
+            self.0.kdf.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::ImportChoices>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::ImportChoices>>
+    for scaas_sdk::user_profile::ImportChoices
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::ImportChoices> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::op::ImportExpect> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -30270,6 +34282,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::vault::seeds::Impor
             self.0.network.into_into_dart().into_dart(),
             self.0.secret.into_into_dart().into_dart(),
             self.0.vault_passphrase.into_into_dart().into_dart(),
+            self.0.key_passphrase.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -30282,6 +34295,33 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::vault::seeds::Impor
     for scaas_sdk::vault::seeds::ImportKey
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::vault::seeds::ImportKey> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::ImportSource> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::user_profile::ImportSource::Path(field0) => {
+                [0.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::user_profile::ImportSource::Bytes(field0) => {
+                [1.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::ImportSource>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::ImportSource>>
+    for scaas_sdk::user_profile::ImportSource
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::ImportSource> {
         self.into()
     }
 }
@@ -30341,6 +34381,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::events::InFlight> {
             scaas_sdk::events::InFlight::TxFinalFailed => 6.into_dart(),
             scaas_sdk::events::InFlight::TxReplaced => 7.into_dart(),
             scaas_sdk::events::InFlight::SimRefused => 8.into_dart(),
+            scaas_sdk::events::InFlight::Imported => 9.into_dart(),
+            scaas_sdk::events::InFlight::VerdictPending => 10.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -30353,6 +34395,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::events::InFlight>>
     for scaas_sdk::events::InFlight
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::events::InFlight> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::KdfParams> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.m_kib.into_into_dart().into_dart(),
+            self.0.t.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::KdfParams>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::KdfParams>>
+    for crate::api::user_profile::KdfParams
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::KdfParams> {
         self.into()
     }
 }
@@ -30508,6 +34571,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::op::KeyRef>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::user_profile::KeychainAnswer {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.ok.into_into_dart().into_dart(),
+            self.found.into_into_dart().into_dart(),
+            self.bytes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::user_profile::KeychainAnswer
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::user_profile::KeychainAnswer>
+    for crate::api::user_profile::KeychainAnswer
+{
+    fn into_into_dart(self) -> crate::api::user_profile::KeychainAnswer {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::L1Fee> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -30535,6 +34620,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::Limits> {
         [
             self.0.max_fee_per_gas.into_into_dart().into_dart(),
             self.0.max_gas.into_into_dart().into_dart(),
+            self.0.max_regular_gas.into_into_dart().into_dart(),
             self.0.max_cost.into_into_dart().into_dart(),
             self.0.watch_poll_ms.into_into_dart().into_dart(),
             self.0.max_watch.into_into_dart().into_dart(),
@@ -30682,6 +34768,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::MemoryProtection>>
     for crate::api::MemoryProtection
 {
     fn into_into_dart(self) -> FrbWrapper<crate::api::MemoryProtection> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::MigratedSeeds> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.seeds.into_into_dart().into_dart(),
+            self.0.labels.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::MigratedSeeds>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::MigratedSeeds>>
+    for scaas_sdk::user_profile::MigratedSeeds
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::MigratedSeeds> {
         self.into()
     }
 }
@@ -31795,6 +35902,53 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::vault::store::Prese
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::ProfilePart> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::user_profile::ProfilePart::Sdk => 0.into_dart(),
+            crate::api::user_profile::ProfilePart::PqChat => 1.into_dart(),
+            crate::api::user_profile::ProfilePart::PqVault => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::ProfilePart>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::ProfilePart>>
+    for crate::api::user_profile::ProfilePart
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::ProfilePart> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::user_profile::ProfileUnlock> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::user_profile::ProfileUnlock::Passphrase(field0) => {
+                [0.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::user_profile::ProfileUnlock::Platform => [1.into_dart()].into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::user_profile::ProfileUnlock>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::user_profile::ProfileUnlock>>
+    for scaas_sdk::user_profile::ProfileUnlock
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::user_profile::ProfileUnlock> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::account::Register> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -32111,6 +36265,28 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::op::ReviewField>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::ReviewItem> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.kept.into_into_dart().into_dart(),
+            self.0.setting.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::ReviewItem>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::ReviewItem>>
+    for crate::api::user_profile::ReviewItem
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::ReviewItem> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::wallet::RevokeMandate> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -32271,6 +36447,63 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::SetPayee>>
     for scaas_sdk::wallet::SetPayee
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::SetPayee> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::Setting> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            crate::api::user_profile::Setting::Caps { chain, caps } => [
+                0.into_dart(),
+                chain.into_into_dart().into_dart(),
+                caps.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::user_profile::Setting::DefaultChain(field0) => {
+                [1.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::user_profile::Setting::StrictMajority(field0) => {
+                [2.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::user_profile::Setting::Endpoint {
+                chain,
+                list,
+                label,
+                host,
+            } => [
+                3.into_dart(),
+                chain.into_into_dart().into_dart(),
+                list.into_into_dart().into_dart(),
+                label.into_into_dart().into_dart(),
+                host.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::user_profile::Setting::First { chain, list, label } => [
+                4.into_dart(),
+                chain.into_into_dart().into_dart(),
+                list.into_into_dart().into_dart(),
+                label.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::user_profile::Setting::IdleLock(field0) => {
+                [5.into_dart(), field0.into_into_dart().into_dart()].into_dart()
+            }
+            crate::api::user_profile::Setting::Clipboard => [6.into_dart()].into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::Setting>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::Setting>>
+    for crate::api::user_profile::Setting
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::Setting> {
         self.into()
     }
 }
@@ -32473,6 +36706,13 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::vault::store::Store
             scaas_sdk::vault::store::StoreError::Io => 1.into_dart(),
             scaas_sdk::vault::store::StoreError::Unavailable => 2.into_dart(),
             scaas_sdk::vault::store::StoreError::Unexpected => 3.into_dart(),
+            scaas_sdk::vault::store::StoreError::VaultFormat => 4.into_dart(),
+            scaas_sdk::vault::store::StoreError::ProfileLocked => 5.into_dart(),
+            scaas_sdk::vault::store::StoreError::ProfilePassphraseRequired => 6.into_dart(),
+            scaas_sdk::vault::store::StoreError::ProfileRollback => 7.into_dart(),
+            scaas_sdk::vault::store::StoreError::ProfileDamaged => 8.into_dart(),
+            scaas_sdk::vault::store::StoreError::ProfileBusy => 9.into_dart(),
+            scaas_sdk::vault::store::StoreError::ProfilePartFull => 10.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -34601,6 +38841,29 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::account::msig::Upda
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::user_profile::UserProfileInfo> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.protected.into_into_dart().into_dart(),
+            self.0.hidden.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::user_profile::UserProfileInfo>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::user_profile::UserProfileInfo>>
+    for crate::api::user_profile::UserProfileInfo
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::user_profile::UserProfileInfo> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::account::WebAuthnArgs> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -34761,6 +39024,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::WrapToUa>>
     for scaas_sdk::wallet::WrapToUa
 {
     fn into_into_dart(self) -> FrbWrapper<scaas_sdk::wallet::WrapToUa> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::confidential::ZetherAuditorChoice::Include => 0.into_dart(),
+            scaas_sdk::confidential::ZetherAuditorChoice::Omit => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice>>
+    for scaas_sdk::confidential::ZetherAuditorChoice
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice> {
         self.into()
     }
 }
@@ -34995,6 +39279,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::Zethe
             self.0.envelope.into_into_dart().into_dart(),
             self.0.table_bits.into_into_dart().into_dart(),
             self.0.bound_bits.into_into_dart().into_dart(),
+            self.0.auditor.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -35027,6 +39312,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::Zethe
             self.0.envelope.into_into_dart().into_dart(),
             self.0.table_bits.into_into_dart().into_dart(),
             self.0.bound_bits.into_into_dart().into_dart(),
+            self.0.auditor.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -35163,6 +39449,13 @@ impl SseEncode for AllowOpaqueCall {
     }
 }
 
+impl SseEncode for Arc<ImportReview> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < ImportReview >>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
 impl SseEncode for Arc<Prepared> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -35260,6 +39553,27 @@ impl SseEncode for PqzVerdictRequest {
     }
 }
 
+impl SseEncode for ProfileHandle {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
+impl SseEncode for ProfileSettings {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
+impl SseEncode for ProfilesHandle {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
 impl SseEncode for SdkError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -35325,6 +39639,17 @@ impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpa
 
 impl SseEncode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc<ImportReview>>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -35475,6 +39800,39 @@ impl SseEncode
 
 impl SseEncode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Prepared>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -35858,6 +40216,15 @@ impl SseEncode for scaas_sdk::dex::CancelWrapOrder {
     }
 }
 
+impl SseEncode for crate::api::user_profile::Caps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.max_fee_per_gas, serializer);
+        <Option<u64>>::sse_encode(self.max_gas, serializer);
+        <Option<String>>::sse_encode(self.max_cost, serializer);
+    }
+}
+
 impl SseEncode for scaas_sdk::config::ChainProfile {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -35903,6 +40270,54 @@ impl SseEncode for crate::api::Class {
             serializer,
         );
     }
+}
+
+impl SseEncode for scaas_sdk::user_profile::ConfirmDeleteProfile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Arc<SecretBytes>>::sse_encode(self.name, serializer);
+    }
+}
+
+impl SseEncode for crate::api::user_profile::ConfirmDeleteUnbacked {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
+}
+
+impl SseEncode for crate::api::user_profile::ConfirmDeleteUnreadable {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
+}
+
+impl SseEncode for scaas_sdk::user_profile::ConfirmExportProfile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Arc<SecretBytes>>::sse_encode(self.name, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::op::ConfirmImportedResign {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.contract, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::user_profile::ConfirmMigratedSeeds {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.seeds, serializer);
+    }
+}
+
+impl SseEncode for crate::api::user_profile::ConfirmPurgeTombstones {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
+}
+
+impl SseEncode for crate::api::user_profile::ConfirmRebuildIndex {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
 }
 
 impl SseEncode for scaas_sdk::vault::seeds::ConfirmRemove {
@@ -35992,6 +40407,14 @@ impl SseEncode for scaas_sdk::wallet::DelegateRevoke {
     }
 }
 
+impl SseEncode for scaas_sdk::user_profile::DeletePreview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.seeds, serializer);
+        <u32>::sse_encode(self.unbacked, serializer);
+    }
+}
+
 impl SseEncode for scaas_sdk::vault::seeds::DeriveChild {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -36008,6 +40431,23 @@ impl SseEncode for scaas_sdk::config::EndpointConfig {
         <crate::api::Class>::sse_encode(self.class, serializer);
         <Option<String>>::sse_encode(self.label, serializer);
         <Option<EndpointAuth>>::sse_encode(self.auth, serializer);
+    }
+}
+
+impl SseEncode for crate::api::user_profile::EndpointList {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::user_profile::EndpointList::Rpc => 0,
+                crate::api::user_profile::EndpointList::Gateways => 1,
+                crate::api::user_profile::EndpointList::Verifiers => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -36081,6 +40521,18 @@ impl SseEncode for scaas_sdk::events::Event {
             scaas_sdk::events::Event::StateChanged { rev } => {
                 <i32>::sse_encode(10, serializer);
                 <u64>::sse_encode(rev, serializer);
+            }
+            scaas_sdk::events::Event::ProfileIndexMismatch => {
+                <i32>::sse_encode(11, serializer);
+            }
+            scaas_sdk::events::Event::ProfileRollback => {
+                <i32>::sse_encode(12, serializer);
+            }
+            scaas_sdk::events::Event::ProfileDamaged => {
+                <i32>::sse_encode(13, serializer);
+            }
+            scaas_sdk::events::Event::ProfileKeychainStale => {
+                <i32>::sse_encode(14, serializer);
             }
             _ => {
                 unimplemented!("");
@@ -36163,6 +40615,8 @@ impl SseEncode for scaas_sdk::config::FamilyParams {
                 rest_policy,
                 denom,
                 prefix,
+                genesis,
+                initial_height,
             } => {
                 <i32>::sse_encode(0, serializer);
                 <String>::sse_encode(chain_id, serializer);
@@ -36170,15 +40624,18 @@ impl SseEncode for scaas_sdk::config::FamilyParams {
                 <crate::api::Policy>::sse_encode(rest_policy, serializer);
                 <String>::sse_encode(denom, serializer);
                 <String>::sse_encode(prefix, serializer);
+                <String>::sse_encode(genesis, serializer);
+                <u64>::sse_encode(initial_height, serializer);
             }
             scaas_sdk::config::FamilyParams::Aptos { chain_id, package } => {
                 <i32>::sse_encode(1, serializer);
                 <u8>::sse_encode(chain_id, serializer);
                 <String>::sse_encode(package, serializer);
             }
-            scaas_sdk::config::FamilyParams::Solana { program } => {
+            scaas_sdk::config::FamilyParams::Solana { program, genesis } => {
                 <i32>::sse_encode(2, serializer);
                 <String>::sse_encode(program, serializer);
+                <String>::sse_encode(genesis, serializer);
             }
             scaas_sdk::config::FamilyParams::Soroban {
                 passphrase,
@@ -36188,13 +40645,31 @@ impl SseEncode for scaas_sdk::config::FamilyParams {
                 <String>::sse_encode(passphrase, serializer);
                 <String>::sse_encode(xlm_sac, serializer);
             }
+            scaas_sdk::config::FamilyParams::Near { genesis } => {
+                <i32>::sse_encode(4, serializer);
+                <String>::sse_encode(genesis, serializer);
+            }
+            scaas_sdk::config::FamilyParams::Algorand { genesis } => {
+                <i32>::sse_encode(5, serializer);
+                <String>::sse_encode(genesis, serializer);
+            }
             scaas_sdk::config::FamilyParams::Sui {
                 graphql,
                 graphql_policy,
+                genesis_checkpoint,
             } => {
-                <i32>::sse_encode(4, serializer);
+                <i32>::sse_encode(6, serializer);
                 <Vec<scaas_sdk::config::EndpointConfig>>::sse_encode(graphql, serializer);
                 <crate::api::Policy>::sse_encode(graphql_policy, serializer);
+                <String>::sse_encode(genesis_checkpoint, serializer);
+            }
+            scaas_sdk::config::FamilyParams::Ton {
+                zero_state_root,
+                zero_state_file,
+            } => {
+                <i32>::sse_encode(7, serializer);
+                <String>::sse_encode(zero_state_root, serializer);
+                <String>::sse_encode(zero_state_file, serializer);
             }
             scaas_sdk::config::FamilyParams::Substrate {
                 rpc,
@@ -36202,7 +40677,7 @@ impl SseEncode for scaas_sdk::config::FamilyParams {
                 genesis,
                 ss58_prefix,
             } => {
-                <i32>::sse_encode(5, serializer);
+                <i32>::sse_encode(8, serializer);
                 <Vec<scaas_sdk::config::EndpointConfig>>::sse_encode(rpc, serializer);
                 <crate::api::Policy>::sse_encode(rpc_policy, serializer);
                 <String>::sse_encode(genesis, serializer);
@@ -36245,6 +40720,7 @@ impl SseEncode for scaas_sdk::config::GasBase {
         <Option<u64>>::sse_encode(self.fee_extra, serializer);
         <Option<u64>>::sse_encode(self.ua_extra, serializer);
         <Option<scaas_sdk::config::GasPerItem>>::sse_encode(self.per_item, serializer);
+        <Option<scaas_sdk::config::GasPerItem>>::sse_encode(self.per_item_also, serializer);
         <Option<u64>>::sse_encode(self.regular, serializer);
     }
 }
@@ -36349,6 +40825,14 @@ impl SseEncode for scaas_sdk::vault::seeds::Generate {
     }
 }
 
+impl SseEncode for crate::api::user_profile::HiddenMatch {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.index, serializer);
+        <u64>::sse_encode(self.created_ms, serializer);
+    }
+}
+
 impl SseEncode for scaas_sdk::wallet::HistoryItem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -36402,6 +40886,14 @@ impl SseEncode for i64 {
     }
 }
 
+impl SseEncode for scaas_sdk::user_profile::ImportChoices {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u32>>::sse_encode(self.confirm, serializer);
+        <Option<crate::api::user_profile::KdfParams>>::sse_encode(self.kdf, serializer);
+    }
+}
+
 impl SseEncode for scaas_sdk::op::ImportExpect {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -36418,6 +40910,26 @@ impl SseEncode for scaas_sdk::vault::seeds::ImportKey {
         <String>::sse_encode(self.network, serializer);
         <Arc<SecretBytes>>::sse_encode(self.secret, serializer);
         <Arc<SecretBytes>>::sse_encode(self.vault_passphrase, serializer);
+        <Option<Arc<SecretBytes>>>::sse_encode(self.key_passphrase, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::user_profile::ImportSource {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            scaas_sdk::user_profile::ImportSource::Path(field0) => {
+                <i32>::sse_encode(0, serializer);
+                <String>::sse_encode(field0, serializer);
+            }
+            scaas_sdk::user_profile::ImportSource::Bytes(field0) => {
+                <i32>::sse_encode(1, serializer);
+                <Vec<u8>>::sse_encode(field0, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 
@@ -36452,6 +40964,8 @@ impl SseEncode for scaas_sdk::events::InFlight {
                 scaas_sdk::events::InFlight::TxFinalFailed => 6,
                 scaas_sdk::events::InFlight::TxReplaced => 7,
                 scaas_sdk::events::InFlight::SimRefused => 8,
+                scaas_sdk::events::InFlight::Imported => 9,
+                scaas_sdk::events::InFlight::VerdictPending => 10,
                 _ => {
                     unimplemented!("");
                 }
@@ -36468,6 +40982,14 @@ impl SseEncode for isize {
             .cursor
             .write_i64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for crate::api::user_profile::KdfParams {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.m_kib, serializer);
+        <u32>::sse_encode(self.t, serializer);
     }
 }
 
@@ -36565,6 +41087,15 @@ impl SseEncode for scaas_sdk::op::KeyRef {
     }
 }
 
+impl SseEncode for crate::api::user_profile::KeychainAnswer {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.ok, serializer);
+        <bool>::sse_encode(self.found, serializer);
+        <Vec<u8>>::sse_encode(self.bytes, serializer);
+    }
+}
+
 impl SseEncode for scaas_sdk::config::L1Fee {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -36586,7 +41117,8 @@ impl SseEncode for scaas_sdk::config::Limits {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.max_fee_per_gas, serializer);
-        <u64>::sse_encode(self.max_gas, serializer);
+        <Option<u64>>::sse_encode(self.max_gas, serializer);
+        <Option<u64>>::sse_encode(self.max_regular_gas, serializer);
         <String>::sse_encode(self.max_cost, serializer);
         <u64>::sse_encode(self.watch_poll_ms, serializer);
         <u32>::sse_encode(self.max_watch, serializer);
@@ -36713,6 +41245,16 @@ impl SseEncode for Vec<scaas_sdk::config::EndpointConfig> {
     }
 }
 
+impl SseEncode for Vec<scaas_sdk::events::Event> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <scaas_sdk::events::Event>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<scaas_sdk::config::GasBase> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -36739,6 +41281,16 @@ impl SseEncode for Vec<scaas_sdk::config::GasVerify> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <scaas_sdk::config::GasVerify>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::user_profile::HiddenMatch> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::user_profile::HiddenMatch>::sse_encode(item, serializer);
         }
     }
 }
@@ -36923,6 +41475,16 @@ impl SseEncode for Vec<scaas_sdk::op::ReviewField> {
     }
 }
 
+impl SseEncode for Vec<crate::api::user_profile::ReviewItem> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::user_profile::ReviewItem>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<scaas_sdk::vault::seeds::SeedInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -36963,6 +41525,16 @@ impl SseEncode for Vec<scaas_sdk::wallet::TokenInfo> {
     }
 }
 
+impl SseEncode for Vec<crate::api::user_profile::UserProfileInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::user_profile::UserProfileInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<scaas_sdk::confidential::ZetherLeg> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -36997,6 +41569,14 @@ impl SseEncode for crate::api::MemoryProtection {
         <usize>::sse_encode(self.chunks, serializer);
         <usize>::sse_encode(self.locked, serializer);
         <usize>::sse_encode(self.no_dump, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::user_profile::MigratedSeeds {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.seeds, serializer);
+        <Vec<String>>::sse_encode(self.labels, serializer);
     }
 }
 
@@ -37233,6 +41813,16 @@ impl SseEncode for Option<Arc<RegistryWrite>> {
     }
 }
 
+impl SseEncode for Option<Arc<SecretBytes>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Arc<SecretBytes>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<EndpointAuth> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -37259,6 +41849,26 @@ impl SseEncode for Option<scaas_sdk::platform::AuthError> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <scaas_sdk::platform::AuthError>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::user_profile::ConfirmDeleteUnbacked> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::user_profile::ConfirmDeleteUnbacked>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<scaas_sdk::user_profile::ConfirmMigratedSeeds> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::user_profile::ConfirmMigratedSeeds>::sse_encode(value, serializer);
         }
     }
 }
@@ -37343,6 +41953,16 @@ impl SseEncode for Option<scaas_sdk::admin::delay::HolderKind> {
     }
 }
 
+impl SseEncode for Option<crate::api::user_profile::KdfParams> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::user_profile::KdfParams>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<scaas_sdk::account::KemRecord> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -37383,12 +42003,42 @@ impl SseEncode for Option<scaas_sdk::config::L1Fee> {
     }
 }
 
+impl SseEncode for Option<scaas_sdk::config::Limits> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::config::Limits>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<scaas_sdk::user_profile::MigratedSeeds> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::user_profile::MigratedSeeds>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<scaas_sdk::platform::PasskeyCreated> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <scaas_sdk::platform::PasskeyCreated>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<scaas_sdk::user_profile::ProfileUnlock> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::user_profile::ProfileUnlock>::sse_encode(value, serializer);
         }
     }
 }
@@ -37469,6 +42119,16 @@ impl SseEncode for Option<scaas_sdk::account::WebAuthnArgs> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <scaas_sdk::account::WebAuthnArgs>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<scaas_sdk::confidential::ZetherAuditorChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::confidential::ZetherAuditorChoice>::sse_encode(value, serializer);
         }
     }
 }
@@ -37857,6 +42517,49 @@ impl SseEncode for scaas_sdk::vault::store::Presence {
     }
 }
 
+impl SseEncode for crate::api::user_profile::ProfilePart {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::user_profile::ProfilePart::Sdk => 0,
+                crate::api::user_profile::ProfilePart::PqChat => 1,
+                crate::api::user_profile::ProfilePart::PqVault => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for scaas_sdk::user_profile::ProfileUnlock {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            scaas_sdk::user_profile::ProfileUnlock::Passphrase(field0) => {
+                <i32>::sse_encode(0, serializer);
+                <Arc<SecretBytes>>::sse_encode(field0, serializer);
+            }
+            scaas_sdk::user_profile::ProfileUnlock::Platform => {
+                <i32>::sse_encode(1, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for (u32, u32) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.0, serializer);
+        <u32>::sse_encode(self.1, serializer);
+    }
+}
+
 impl SseEncode for scaas_sdk::account::Register {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -38014,6 +42717,15 @@ impl SseEncode for scaas_sdk::op::ReviewField {
     }
 }
 
+impl SseEncode for crate::api::user_profile::ReviewItem {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.id, serializer);
+        <bool>::sse_encode(self.kept, serializer);
+        <crate::api::user_profile::Setting>::sse_encode(self.setting, serializer);
+    }
+}
+
 impl SseEncode for scaas_sdk::wallet::RevokeMandate {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -38092,6 +42804,55 @@ impl SseEncode for scaas_sdk::wallet::SetPayee {
         <String>::sse_encode(self.payee, serializer);
         <bool>::sse_encode(self.allowed, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
+    }
+}
+
+impl SseEncode for crate::api::user_profile::Setting {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::api::user_profile::Setting::Caps { chain, caps } => {
+                <i32>::sse_encode(0, serializer);
+                <Option<String>>::sse_encode(chain, serializer);
+                <crate::api::user_profile::Caps>::sse_encode(caps, serializer);
+            }
+            crate::api::user_profile::Setting::DefaultChain(field0) => {
+                <i32>::sse_encode(1, serializer);
+                <String>::sse_encode(field0, serializer);
+            }
+            crate::api::user_profile::Setting::StrictMajority(field0) => {
+                <i32>::sse_encode(2, serializer);
+                <String>::sse_encode(field0, serializer);
+            }
+            crate::api::user_profile::Setting::Endpoint {
+                chain,
+                list,
+                label,
+                host,
+            } => {
+                <i32>::sse_encode(3, serializer);
+                <String>::sse_encode(chain, serializer);
+                <crate::api::user_profile::EndpointList>::sse_encode(list, serializer);
+                <String>::sse_encode(label, serializer);
+                <Option<String>>::sse_encode(host, serializer);
+            }
+            crate::api::user_profile::Setting::First { chain, list, label } => {
+                <i32>::sse_encode(4, serializer);
+                <String>::sse_encode(chain, serializer);
+                <crate::api::user_profile::EndpointList>::sse_encode(list, serializer);
+                <String>::sse_encode(label, serializer);
+            }
+            crate::api::user_profile::Setting::IdleLock(field0) => {
+                <i32>::sse_encode(5, serializer);
+                <u64>::sse_encode(field0, serializer);
+            }
+            crate::api::user_profile::Setting::Clipboard => {
+                <i32>::sse_encode(6, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 
@@ -38209,6 +42970,13 @@ impl SseEncode for scaas_sdk::vault::store::StoreError {
                 scaas_sdk::vault::store::StoreError::Io => 1,
                 scaas_sdk::vault::store::StoreError::Unavailable => 2,
                 scaas_sdk::vault::store::StoreError::Unexpected => 3,
+                scaas_sdk::vault::store::StoreError::VaultFormat => 4,
+                scaas_sdk::vault::store::StoreError::ProfileLocked => 5,
+                scaas_sdk::vault::store::StoreError::ProfilePassphraseRequired => 6,
+                scaas_sdk::vault::store::StoreError::ProfileRollback => 7,
+                scaas_sdk::vault::store::StoreError::ProfileDamaged => 8,
+                scaas_sdk::vault::store::StoreError::ProfileBusy => 9,
+                scaas_sdk::vault::store::StoreError::ProfilePartFull => 10,
                 _ => {
                     unimplemented!("");
                 }
@@ -39369,6 +44137,16 @@ impl SseEncode for scaas_sdk::account::msig::UpdateMsig {
     }
 }
 
+impl SseEncode for crate::api::user_profile::UserProfileInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.protected, serializer);
+        <bool>::sse_encode(self.hidden, serializer);
+    }
+}
+
 impl SseEncode for usize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -39462,6 +44240,22 @@ impl SseEncode for scaas_sdk::wallet::WrapToUa {
         <String>::sse_encode(self.amount, serializer);
         <String>::sse_encode(self.to, serializer);
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
+    }
+}
+
+impl SseEncode for scaas_sdk::confidential::ZetherAuditorChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                scaas_sdk::confidential::ZetherAuditorChoice::Include => 0,
+                scaas_sdk::confidential::ZetherAuditorChoice::Omit => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -39578,6 +44372,10 @@ impl SseEncode for scaas_sdk::confidential::ZetherTransfer {
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
         <Option<u32>>::sse_encode(self.table_bits, serializer);
         <Option<u32>>::sse_encode(self.bound_bits, serializer);
+        <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_encode(
+            self.auditor,
+            serializer,
+        );
     }
 }
 
@@ -39597,6 +44395,10 @@ impl SseEncode for scaas_sdk::confidential::ZetherTransferMulti {
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
         <Option<u32>>::sse_encode(self.table_bits, serializer);
         <Option<u32>>::sse_encode(self.bound_bits, serializer);
+        <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_encode(
+            self.auditor,
+            serializer,
+        );
     }
 }
 
@@ -39658,6 +44460,7 @@ mod io {
     // Section: imports
 
     use super::*;
+    use crate::api::user_profile::*;
     use crate::api::*;
     use crate::*;
     use flutter_rust_bridge::for_generated::byteorder::{
@@ -39672,7 +44475,6 @@ mod io {
     use scaas_sdk::dex::*;
     use scaas_sdk::error::*;
     use scaas_sdk::op::*;
-    use scaas_sdk::vault::prf::*;
     use scaas_sdk::vault::seeds::*;
     use scaas_sdk::vault::*;
     use scaas_sdk::wallet::*;
@@ -39721,6 +44523,20 @@ mod io {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < ImportReview >>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < ImportReview >>>::decrement_strong_count(ptr as _);
     }
 
     #[unsafe(no_mangle)]
@@ -39920,6 +44736,48 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_sdk_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_scaas_sdk_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError(
         ptr: *const std::ffi::c_void,
     ) {
@@ -40001,6 +44859,7 @@ mod web {
     // Section: imports
 
     use super::*;
+    use crate::api::user_profile::*;
     use crate::api::*;
     use crate::*;
     use flutter_rust_bridge::for_generated::byteorder::{
@@ -40017,7 +44876,6 @@ mod web {
     use scaas_sdk::dex::*;
     use scaas_sdk::error::*;
     use scaas_sdk::op::*;
-    use scaas_sdk::vault::prf::*;
     use scaas_sdk::vault::seeds::*;
     use scaas_sdk::vault::*;
     use scaas_sdk::wallet::*;
@@ -40066,6 +44924,20 @@ mod web {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<AllowOpaqueCall>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < ImportReview >>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < ImportReview >>>::decrement_strong_count(ptr as _);
     }
 
     #[wasm_bindgen]
@@ -40262,6 +45134,48 @@ mod web {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Prepared>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileHandle>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfileSettings>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProfilesHandle>>::decrement_strong_count(ptr as _);
     }
 
     #[wasm_bindgen]

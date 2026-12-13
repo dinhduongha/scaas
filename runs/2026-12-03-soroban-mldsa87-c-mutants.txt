@@ -1,0 +1,6 @@
+# c mutants at commit 008d9ed41 (name | outcome | test)
+check_key_data: the 2,592 B length check removed | survived | ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- mldsa87 key_data_invalid_rows_refused key_hash_unique msig_member_unknown_refused
+layout_member_ok: 0x0134 not a member kind | killed | ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- mldsa87 key_data_invalid_rows_refused key_hash_unique msig_member_unknown_refused
+key_hash: mldsa87 under the mldsa65 group | killed | ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- mldsa87 key_data_invalid_rows_refused key_hash_unique msig_member_unknown_refused
+3 mutants, 2 killed, 1 survived (0 killed elsewhere), 0 not loaded
+equivalent: "check_key_data: the 2,592 B length check removed" survives because verify.rs:64-67 (`let pk: BytesN<2592> = key_data.try_into().unwrap_or_else(|_| panic_with_error!(env, Error::KeyData))`) refuses the same keys with the same `KeyData` on every register path (0x0134 is never relayer-checked, so `verify::check` always runs before the store); the same overlap holds for 0x0130 / 0x0131.

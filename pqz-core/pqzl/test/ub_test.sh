@@ -1,7 +1,8 @@
 #!/bin/sh
 # C core hardening tests (2026-10-18): test/pqz_ub_test.c under UBSan + ASan (clang, -fno-sanitize-recover=all,
 # libc heap via -DPQZ_DEBUG_MALLOC), one process per part (a fixexp / rejection, b encrypt / decrypt, c poly_auto_self;
-# review round 2: d .. f on the libc heap, g, h on the arena: test/pqz_ub_test.c) so a sanitizer abort in one part does
+# review round 2: d .. f on the libc heap, g, h on the arena; early audit 2026-12-02: i, Enc's error exits:
+# test/pqz_ub_test.c) so a sanitizer abort in one part does
 # not hide the others. Run from anywhere, under scripts/capped:
 #   scripts/capped pqz-core/pqzl/test/ub_test.sh <label>       -> test/runs/ub-<label>.txt; exit 1 if a part fails
 # RECOVER=1: UBSan reports every site and carries on (lists all of them on unfixed code; not a pass criterion)
@@ -27,7 +28,7 @@ SRC="src/pqz_lazer.c src/pqz_ntt.c src/pqz_arena.c src/pqz_rel.c src/pqz_keys.c 
     $CC $F -o $B/ub/pqz_ub_arena $SRC 2>&1
 } >"$O"
 fail=0
-for p in a b c d e f g h; do
+for p in a b c d e f g h i; do
     case $p in g | h) X=$B/ub/pqz_ub_arena ;; *) X=$B/ub/pqz_ub_test ;; esac
     echo "== part $p" >>"$O"
     ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 $X $p >>"$O" 2>&1

@@ -352,8 +352,8 @@ pub fn relay_pay_ix(p: &Pay) -> Ix {
     pay_ix(p, &Entry::Pay)
 }
 
-/// Lối vào của job (cùng `MetaOp` `pay`, cùng 14 account): `relay_pay`, `relay_pay_meta` (CTR-MTX-26) hoặc `relay_fee`
-/// (CTR-MTX-27: target program + account của nó sau 14 account, `recipient` = lane ở open mode).
+/// Lối vào của job (cùng `MetaOp` `pay`, cùng 14 account): `relay_pay`, `relay_pay_meta` (CTR-MTX-0026) hoặc `relay_fee`
+/// (CTR-MTX-0027: target program + account của nó sau 14 account, `recipient` = lane ở open mode).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
     Pay,
@@ -481,13 +481,13 @@ pub fn pay_ix(p: &Pay, e: &Entry) -> Ix {
     }
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 / -27 (spec §6.2, §7.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
 fn keccak(parts: &[&[u8]]) -> Key {
     alloy::primitives::keccak256(parts.concat()).0
 }
 
-/// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the program's `meta_pay_id`.
+/// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the program's `meta_pay_id`.
 pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> Key {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
@@ -497,7 +497,7 @@ pub fn pay_lane(p: &Key) -> Key {
     keccak(&[b"scaas.pay.lane", p])
 }
 
-/// CTR-MTX-27 call bytes: `target ‖ u8 n ‖ (pubkey ‖ is_signer ‖ is_writable)×n ‖ data`.
+/// CTR-MTX-0027 call bytes: `target ‖ u8 n ‖ (pubkey ‖ is_signer ‖ is_writable)×n ‖ data`.
 pub fn relay_call(target: &Key, accounts: &[Meta], data: &[u8]) -> Vec<u8> {
     let mut c = target.to_vec();
     c.push(accounts.len() as u8);
@@ -521,16 +521,16 @@ pub fn relay_fee_marker(program: &Key) -> Key {
 }
 
 /// What the node accepts as a relay-fee job (controller call 2026-10-27, owner may override): the configured router
-/// (on Solana the `scaas` program itself), a registered token, and a fee that reaches this lane and is at least
-/// `min_amount` (`adapter::relay_fee_ours`).
+/// (on Solana the `scaas` program itself), a registered token, and a fee that reaches this lane
+/// (`adapter::relay_fee_ours`).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub router: Option<Key>,
     pub tokens: Vec<Key>,
     pub params: crate::config::RelayParams,
-    /// `params.relay_fee.min_lamports_value = { "<mint>" = lamports per base unit }`: the node's floor price of a fee
-    /// token, so a fee that must also pay a first-use lane PDA's rent is checked against it ([`rent_covered`]).
-    pub min_lamports_value: HashMap<Key, u128>,
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in lamports per base unit: a fee that must also pay a
+    /// first-use lane PDA's rent is converted at it ([`rent_covered`]).
+    pub fees: HashMap<Key, crate::config::TokenFee>,
 }
 
 /// The space of a `LanePda` (`8 + LanePda::INIT_SPACE`: discriminator, `next`, `valid_until`, `rent_payer`).
@@ -539,8 +539,8 @@ pub const LANE_PDA_SPACE: u64 = 8 + 8 + 8 + 32;
 /// T17 (fee covers cost, controller ruling 2026-10-28): a relay-fee payment always runs on a fresh pay lane
 /// (`payLane(ref)`), so its `LanePda` is usually created by this transaction and the lane (fee payer) pays its rent.
 /// When the PDA does not exist yet (`rent` = its rent-exempt minimum) and the fee is the node's (open mode or bound
-/// to the lane), the fee at the node's floor price must cover that rent; a mint without a `min_lamports_value` gets no
-/// such job. A sponsored job (bound elsewhere, `relay_bound_payee`) is the node's own choice.
+/// to the lane) and its token's rule sets `convert = true` (NODE-JOB-0037), the fee at its `rate` must cover that rent;
+/// no conversion, no check. A sponsored job (bound elsewhere, `relay_bound_payee`) is the node's own choice.
 /// ponytail: the lane PDA only (the program refunds it to `rent_payer` on prune); a first-use recipient ATA or a
 /// lazily opened Account is not priced, add them here when they matter.
 pub fn rent_covered(
@@ -554,21 +554,24 @@ pub fn rent_covered(
     let Some(rent) = rent.filter(|_| ours) else {
         return Ok(());
     };
-    let price = policy.min_lamports_value.get(&op.asset).ok_or_else(|| {
-        anyhow!(
-            "params.relay_fee.min_lamports_value has no price for token {}",
-            b58(&op.asset)
-        )
-    })?;
-    let value = op.amount.saturating_mul(*price);
-    if value < u128::from(rent) {
-        bail!("fee {} × min_lamports_value {price} = {value} lamports is below the {rent} lamports rent of the new lane PDA", op.amount);
+    let Some(rate) =
+        crate::config::conversion(&policy.fees, policy.params.default.as_ref(), &op.asset)
+    else {
+        return Ok(());
+    };
+    if !rate.covers(op.amount, u128::from(rent)) {
+        bail!(
+            "fee {} × rate {}/{} lamports is below the {rent} lamports rent of the new lane PDA",
+            op.amount,
+            rate.units,
+            rate.per
+        );
     }
     Ok(())
 }
 
 impl RelayFeePolicy {
-    /// `params.relay_fee = { router = "<program id>", min_amount = N, relay_bound_payee }`, `params.max_pay_meta_bytes`
+    /// `params.relay_fee = { router = "<program id>", relay_bound_payee }`, the fee file's tables, `params.max_pay_meta_bytes`
     /// (`ChainCfg::relay_params`) and the chain's `tokens` (mints). A `router` that is set but is not a base58 address
     /// is a config error, never a silently disabled router.
     pub fn from_cfg(cfg: &ChainCfg) -> Result<Self> {
@@ -578,24 +581,7 @@ impl RelayFeePolicy {
             .as_deref()
             .map(|r| key(r).context("params.relay_fee.router"))
             .transpose()?;
-        let mut min_lamports_value = HashMap::new();
-        if let Some(v) = cfg
-            .params
-            .get("relay_fee")
-            .and_then(|t| t.get("min_lamports_value"))
-        {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!("params.relay_fee.min_lamports_value must be a table of mint = lamports")
-            })?;
-            for (m, n) in table {
-                let mint = key(m).with_context(|| {
-                    format!("params.relay_fee.min_lamports_value: {m} is not a mint")
-                })?;
-                let n = n.as_integer().and_then(|n| u128::try_from(n).ok())
-                    .ok_or_else(|| anyhow!("params.relay_fee.min_lamports_value.{m} must be a non-negative integer"))?;
-                min_lamports_value.insert(mint, n);
-            }
-        }
+        let fees = params.fee_tokens(key)?;
         let tokens = cfg
             .tokens
             .iter()
@@ -608,7 +594,7 @@ impl RelayFeePolicy {
             router,
             tokens,
             params,
-            min_lamports_value,
+            fees,
         })
     }
 }
@@ -642,7 +628,7 @@ pub fn entry(
     let kind = crate::adapter::op_kind(o, &crate::adapter::PAY_KINDS)?;
     let marker = relay_fee_marker(program);
     if kind != Some("relay_fee") && (op.to == marker || op.to == *program) {
-        // CTR-MTX-27: nobody signs for the marker PDA or the program id, so coins paid there are stranded
+        // CTR-MTX-0027: nobody signs for the marker PDA or the program id, so coins paid there are stranded
         bail!(
             "a plain pay to the relay-fee router / marker {} is refused",
             b58(&op.to)
@@ -680,12 +666,7 @@ pub fn entry(
                 bail!("token {} is not registered on this chain", b58(&op.asset));
             }
             // open mode (`to` = the marker) pays this lane; a bound payee is `to` itself
-            crate::adapter::relay_fee_ours(
-                op.to == marker,
-                op.to == *lane,
-                op.amount,
-                &policy.params,
-            )?;
+            crate::adapter::relay_fee_ours(op.to == marker, op.to == *lane, &policy.params)?;
             let x = &o["extra"];
             if !x["entry"].is_null() {
                 return wrapped(program, network, lane, op, o);
@@ -1101,7 +1082,7 @@ pub fn normalize(
         out["amount"] = json!(u64::from_le_bytes(body[96..104].try_into().ok()?).to_string());
         out["entry_ref"] = json!(hx(&k32(104)?));
     } else if disc == discriminator("event", "PaymentMeta") && body.len() >= 68 {
-        // CTR-MTX-26 / -27: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
+        // CTR-MTX-0026 / -0027: joined to their `PaymentSettled` (`indexer::join_pay_events`), never sent alone
         let n = u32::from_le_bytes(body[64..68].try_into().ok()?) as usize;
         if body.len() != 68 + n {
             return None;
@@ -1420,7 +1401,7 @@ impl SolanaAdapter {
         })
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T16b): `build`'s reads, failed over: endpoint 0, then each next endpoint of this
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T16b): `build`'s reads, failed over: endpoint 0, then each next endpoint of this
     /// cluster (`getGenesisHash`) not behind the slot endpoint 0 last showed. Any error answer is the endpoint's failure, as
     /// endpoint 0's was in `build`; what a failover endpoint's simulation refuses `build` requeues.
     async fn read(&self, method: &str, params: Value) -> Result<Value> {
@@ -1820,7 +1801,7 @@ impl ChainAdapter for SolanaAdapter {
             classify_landed(&st["err"], st["slot"].as_u64().unwrap_or(0))
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.client.pool().saw_block(*height);
         }
@@ -2044,7 +2025,7 @@ mod tests {
         "00005fa5be22ec3cb7690ce2702ed545503055db92647040e3d9779e9e80cf2f6dc1f6f9955382ab7c51e8540025e57cf148d127a8cd0f",
         "3bcc8a0afa2ae621d5530b",
     );
-    // @solana/kit 8.4.0 (`smartcontracts/solana/scripts/tx_vector.mjs`): lane = ed25519 seed sha256("lane0"), nonce value 0x42…,
+    // @solana/kit 8.6.0 (`smartcontracts/solana/scripts/tx_vector.mjs`): lane = ed25519 seed sha256("lane0"), nonce value 0x42…,
     // instructions AdvanceNonceAccount ‖ Ed25519 precompile ‖ scaas::relay_pay of the vector payload, CU 200 000,
     // priority 5 000 lamports, loaded bytes 4 MiB.
     const TX_V1: &str = concat!(
@@ -2280,18 +2261,18 @@ mod tests {
             "the lane PDA exists"
         );
         let rent = 1_280_640; // rent-exempt minimum of 56 B at the default rent
-        assert!(format!(
-            "{:#}",
-            rent_covered(&pol, &op, &program, &lane, Some(rent)).unwrap_err()
-        )
-        .contains("no price"));
-        pol.min_lamports_value.insert(op.asset, 12_806);
+        assert!(
+            rent_covered(&pol, &op, &program, &lane, Some(rent)).is_ok(),
+            "no fee table: no conversion (NODE-JOB-37)"
+        );
+        let at = |units| crate::config::TokenFee::of(crate::config::FeeRule::at(units));
+        pol.fees.insert(op.asset, at(12_806));
         assert!(format!(
             "{:#}",
             rent_covered(&pol, &op, &program, &lane, Some(rent)).unwrap_err()
         )
         .contains("below the 1280640 lamports"));
-        pol.min_lamports_value.insert(op.asset, 12_807);
+        pol.fees.insert(op.asset, at(12_807));
         assert!(
             rent_covered(&pol, &op, &program, &lane, Some(rent)).is_ok(),
             "100 × 12,807 ≥ the rent"
@@ -2300,7 +2281,7 @@ mod tests {
             to: lane,
             ..op.clone()
         };
-        pol.min_lamports_value.clear();
+        pol.fees.insert(op.asset, at(12_806));
         assert!(
             rent_covered(&pol, &mine, &program, &lane, Some(rent)).is_err(),
             "bound to the lane: still the node's fee"
@@ -2316,7 +2297,11 @@ mod tests {
         let cfg = |price: toml::Value| {
             let mut t = toml::Table::new();
             t.insert("router".into(), PROGRAM.into());
-            t.insert("min_lamports_value".into(), price);
+            if let toml::Value::Table(p) = price {
+                t.extend(p);
+            } else {
+                t.insert("min_lamports_value".into(), price);
+            }
             let mut params = toml::Table::new();
             params.insert("relay_fee".into(), toml::Value::Table(t));
             ChainCfg {
@@ -2326,20 +2311,26 @@ mod tests {
             }
         };
         let mint = b58(&op.asset);
-        let ok = RelayFeePolicy::from_cfg(&cfg(toml::Value::Table(toml::Table::from_iter([(
-            mint.clone(),
-            9.into(),
-        )]))))
-        .unwrap();
-        assert_eq!(ok.min_lamports_value.get(&op.asset), Some(&9));
+        let fee = |rate: toml::Value| {
+            toml::Value::Table(toml::Table::from_iter([
+                ("charge".to_string(), true.into()),
+                ("convert".to_string(), true.into()),
+                ("rate".to_string(), rate),
+            ]))
+        };
+        let tokens = |k: &str, v: toml::Value| {
+            toml::Value::Table(toml::Table::from_iter([(k.to_string(), v)]))
+        };
+        let ok = RelayFeePolicy::from_cfg(&cfg(tokens(&mint, fee(9.into())))).unwrap();
+        assert_eq!(
+            ok.fees.get(&op.asset).map(|f| f.rule),
+            Some(crate::config::FeeRule::at(9))
+        );
         for bad in [
-            toml::Value::from(5),
-            toml::Value::Table(toml::Table::from_iter([(
-                "not-a-mint-0OIl".to_string(),
-                9.into(),
-            )])),
-            toml::Value::Table(toml::Table::from_iter([(mint.clone(), (-1).into())])),
-            toml::Value::Table(toml::Table::from_iter([(mint, "9".into())])),
+            toml::Value::from(5), // the old key `min_lamports_value`
+            tokens("not-a-mint-0OIl", fee(9.into())),
+            tokens(&mint, fee((-1).into())),
+            tokens(&mint, fee("9x".into())),
         ] {
             assert!(
                 RelayFeePolicy::from_cfg(&cfg(bad.clone())).is_err(),
@@ -2787,7 +2778,7 @@ mod tests {
         );
     }
 
-    // CTR-MTX-26 / -27 vectors: `smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json` and `programs/scaas/tests/vectors.rs`
+    // CTR-MTX-0026 / -0027 vectors: `smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json` and `programs/scaas/tests/vectors.rs`
     // (`gen_vectors.py` `relay_fee_vectors`); the marker and the two instruction-data hashes are pinned in the program's
     // `tests/relay_fee.rs` too.
     const MARKER: &str = "9wtnhXbQazahGQXbNLD5ZAERPfzmvFvC2mYwCRjPvT5t";
@@ -2996,18 +2987,10 @@ mod tests {
         assert!(entry(&program, &network, &lane, &wide, &o, &json!({"kind": "pay_meta", "salt": alloy::hex::encode([1; 32]), "meta": alloy::hex::encode(&big)})).is_ok());
     }
 
-    fn min_amount(min_amount: u128) -> crate::config::RelayParams {
-        crate::config::RelayParams {
-            min_amount,
-            ..Default::default()
-        }
-    }
-
     fn fee_policy(op: &MetaOp) -> RelayFeePolicy {
         RelayFeePolicy {
             router: Some(key(PROGRAM).unwrap()),
             tokens: vec![op.asset],
-            params: min_amount(100),
             ..Default::default()
         }
     }
@@ -3087,7 +3070,7 @@ mod tests {
             (&m(target, false, false), &m(record, false, true))
         );
         // bound payee: the recipient is `to`
-        // T17: a fee bound to anyone but this lane only with relay_bound_payee (sponsored: no min_amount)
+        // T17: a fee bound to anyone but this lane only with relay_bound_payee (sponsored)
         let mut bound = op.clone();
         bound.to = key(BOB).unwrap();
         assert!(format!(
@@ -3098,7 +3081,6 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1 << 100,
                 ..Default::default()
             },
             ..pol.clone()
@@ -3152,15 +3134,6 @@ mod tests {
             }
         )
         .contains("registered"));
-        assert!(err(
-            &op,
-            &job,
-            &RelayFeePolicy {
-                params: min_amount(101),
-                ..pol.clone()
-            }
-        )
-        .contains("min_amount"));
         // the lane never lends its signature to the target
         let mut j = job.clone();
         j["extra"]["target_accounts"][0]["is_signer"] = json!(true);
@@ -3378,7 +3351,7 @@ mod tests {
             &network,
             &lane,
             &RelayFeePolicy {
-                params: min_amount(101),
+                tokens: vec![],
                 ..pol.clone()
             },
             &op,
@@ -3507,7 +3480,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T16b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T16b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -3630,7 +3603,7 @@ mod tests {
         );
     }
 
-    /// ARCH-POS-15: `build`'s reads fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1 of another
+    /// ARCH-POS-0015: `build`'s reads fail over: endpoint 0 down, endpoint 1 answers and the job is built; endpoint 1 of another
     /// cluster is never asked anything but its genesis. A refusal endpoint 1's simulation answers is no verdict: transport
     /// (`FAILOVER_ANSWER`); the same refusal from endpoint 0 is the job's (`Revert`).
     #[tokio::test]
@@ -3670,7 +3643,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at confirmed slot 200 (or its head there), endpoint 1, at slot 100, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn solana_a_mined_status_and_the_head_raise_the_floor() {
@@ -3710,7 +3683,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (another genesis hash) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn solana_endpoint_0_of_another_network_answers_no_read() {

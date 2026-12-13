@@ -5,7 +5,7 @@
 **Goal:** the P6g row of the [P6 roadmap](2026-10-12-p6-roadmap.md): the PQZ contracts on the finished token tree —
 `PqzSafety` (allowlist + precompile self-test), `PqzCt` (ciphertext arithmetic), `UAPqzVerifier` (the `pqz-mlwe`
 0x0142 kind through the `PQZ` precompile op 3), the PQZ layer (`PqzLayer` + `PqzLib`) on `MetaTokenBase` with the kinds
-`NORMAL_PQZ` / `WRAPPED_PQZ` (CTR-PQZ-15/21/22/23/24), `OpenFactory.pqzEnabled`; forge tests with the precompile
+`NORMAL_PQZ` / `WRAPPED_PQZ` (CTR-PQZ-0015/0021/0022/0023/0024), `OpenFactory.pqzEnabled`; forge tests with the precompile
 mocked and real ciphertext arithmetic; then the owner mandate of 2026-10-15 (TODO.md): **deploy on the SCaaS testnet** (UA
 registry generation 1 with `UAMldsaVerifier` on the `MLDSA44` / `MLDSA65` precompiles and `UAPqzVerifier`, the factory,
 the implementations, tokens) and an **e2e with real proofs** — register, shield, transfer, rollover, burn, refresh,
@@ -17,8 +17,8 @@ Not here: op 7 `R_TXM` entry points (after P6-ANON S3–S8, D8), the clients' `p
 holding the state and the logic (statements, checks, the precompile call, account updates, entries, disclosure);
 `PqzLayer` (abstract, on `MetaTokenBase`) holds the entry points and views; `NormalPqzToken` and
 `WrappedPqzToken` combine it with the public tiers exactly as `NormalZetherToken` / `WrappedZetherToken`
-do. Ciphertexts live in calldata and events, hashes in storage (CTR-PQZ-07); public amounts are `plainPending`
-(CTR-PQZ-06). The contract builds every statement from storage, the registry's stored keys and calldata, hashes it into
+do. Ciphertexts live in calldata and events, hashes in storage (CTR-PQZ-0007); public amounts are `plainPending`
+(CTR-PQZ-0006). The contract builds every statement from storage, the registry's stored keys and calldata, hashes it into
 `authDigest`, checks the PQ `authSig` through `registry.requireZetherAuthorized(…, zkCovered = true)` and then calls
 `PQZ(op, stmt ‖ proof)`; a word other than exactly `…01` reverts `ProofRejected`.
 
@@ -37,11 +37,11 @@ driver (`python3 -I`; `eth.py` from P6f for legacy EIP-155 signing — calldata 
 argv), `pqz_kat.py` (P6e) for KeyGen / Enc / witnesses, a `pqz-ffi` example under `--features prove` for proofs,
 Node 26 with `@noble/post-quantum` 0.7.1 (`clients/clientkeys/node_modules`) for ML-DSA signatures.
 
-**Spec:** [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §5 (encodings), CTR-PQZ-13 / -12 (kind, `authRef`), §7.1–7.11
+**Spec:** [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §5 (encodings), CTR-PQZ-0013 / -0012 (kind, `authRef`), §7.1–7.11
 (state, register, fund, transfer, burn / refresh, rollover, statement layout, events, disclosure, authorization,
 meta-transactions), §8.1 (serialization v1: byte layouts, opTags, ids), §9.1–9.4 (precompile, gas, contracts list,
-selectors, errors); [accounts.md](../../contracts/accounts.md) §1.8 (register), CTR-UA-17/23 (verifiers, ML-DSA by probe);
-decisions.md CTR-PQZ-01…24 with their Change lines; the [P6c plan](2026-10-13-p6c-pq-kinds.md) C6-1 / C6-10 (the
+selectors, errors); [accounts.md](../../contracts/accounts.md) §1.8 (register), CTR-UA-0017/0023 (verifiers, ML-DSA by probe);
+decisions.md CTR-PQZ-0001…0024 with their Change lines; the [P6c plan](2026-10-13-p6c-pq-kinds.md) C6-1 / C6-10 (the
 `pqz-mlwe` slot, the `< q` key check left to P6g) and the [P6f plan](2026-10-14-p6f-precompiles.md) (addresses, gas
 rows, live chain). HANDOFF.md 2026-10-16 "p6g": the eight design notes, recorded below as D1–D8.
 
@@ -71,7 +71,7 @@ plan only adds one example file there and touches nothing else.
   (pq-zero-knowledge.md §7.3's `transferFrom` of the underlying predates the token tree, where the public ERC-20 balance is
   the layer below; §7.3 is amended). `pqzUnshield` mints public units to `recipient`; on `WRAPPED_PQZ`,
   `pqzWrapShield` (a leg's underlying straight into `plainPending`) and `pqzUnshieldUnwrap` (straight out to a leg)
-  follow `zetherWrapShield` / `zetherUnshieldUnwrap` (CTR-PQZ-22). `NORMAL_ZETHER_PQZ` / `WRAPPED_ZETHER_PQZ` stay
+  follow `zetherWrapShield` / `zetherUnshieldUnwrap` (CTR-PQZ-0022). `NORMAL_ZETHER_PQZ` / `WRAPPED_ZETHER_PQZ` stay
   reserved. `OpenFactory.pqzEnabled` + `setPqzEnabled` (registrar; `true` needs `PqzSafety`'s chain and a passing
   self-test), `KindReserved` above 5; a `*_PQZ` creation re-checks the gate, the chain and the verifier (D9).
 - **D2 — `PqzSafety`** (note 2): a library, allowlist {31337, 1337, 7622} hard-coded (a new chain = a code change and a
@@ -91,7 +91,7 @@ plan only adds one example file there and touches nothing else.
   tag `SCAAS-PQZ-UA-ENVELOPE-V1` and `m.from` as `bytes32`. The four PQZ selectors (`pqzShield`, `pqzTransfer*`,
   `pqzUnshield`, `pqzRollOver`; on `WRAPPED_PQZ` also `pqzWrapShield`, `pqzUnshieldUnwrap`) join both allowlists,
   fee class `ABSOLUTE`. A new hook `_batchable(sel)` (default true) in `mtxBatch` / `uaBatch`; the PQZ layer returns
-  false for its selectors ⇒ `MtxNotBatchable(sel)` (CTR-PQZ-21).
+  false for its selectors ⇒ `MtxNotBatchable(sel)` (CTR-PQZ-0021).
 - **D5 — Sizes** (note 5): the SCaaS testnet has `maxCodeSize` 0x10000 from block 0; no size-reduction work (owner: wait for
   Glamsterdam); the measured runtime / init sizes of the new contracts over their limits go into `size-baseline.json`
   (a ratchet), the two token names into `size_gate.py`'s `TOKENS`.
@@ -109,12 +109,12 @@ plan only adds one example file there and touches nothing else.
 - **D9 — Configuration reuses `ConfidentialConfig` unchanged.** `verifier` = a `UAPqzVerifier` (the token reads its
   `PRECOMPILE` and `PROOF_SYSTEM_ID` at `init`, so a token's proof system is fixed by the verifier it names: PQZL or
   PQZH); `auditorKey` = empty or exactly 32 bytes, the auditor's `pqz-mlwe` UA (its `pk` comes from the registry);
-  `maxShielded ≤ 2^62` (CTR-PQZ-17), `confidentialFee < 2^64` and `< maxShielded`, `shieldScale ≠ 0`, `maxShielded ·
+  `maxShielded ≤ 2^62` (CTR-PQZ-0017), `confidentialFee < 2^64` and `< maxShielded`, `shieldScale ≠ 0`, `maxShielded ·
   shieldScale` without overflow; `disclosureMode` / `auditorMode` as Zether (`BadDisclosureMode`, `BadAuditorMode`,
   the auditor UA registered as `pqz-mlwe`).
 - **D10 — A new account's `acc` is `Trivial(0)`** (16,512 zero bytes): stored `accHash = 0` stands for
   `keccak256(zero ct)`, `accUnits = 0` (no ciphertext summed yet). Clients send the 16,512 zero bytes as `acc`.
-- **D11 — Disclosure lives on the token.** `verifyTransferAmount(entryRef, amount, kind, opening)` (a view, CTR-PQZ-14)
+- **D11 — Disclosure lives on the token.** `verifyTransferAmount(entryRef, amount, kind, opening)` (a view, CTR-PQZ-0014)
   with `kind` = `ITransferDisclosure.OpeningKind` `SENDER_S` 0 / `RECEIVER_X` 1 / `AUDITOR` 2 (`SENDER_CP` ⇒ false);
   `opening = abi.encode(bytes bundle, bytes proof)` canonical only (re-encoded and compared), `keccak256(bundle)` =
   `transferCiphertextHash(entryRef)`; the 33,184-byte statement by §7.9, `pk` from the registry (`toUA` of the bundle, or
@@ -126,7 +126,7 @@ plan only adds one example file there and touches nothing else.
   written into its length word's low bytes and the proof copied after it, so the input is never copied a second time
   (the length word is restored after the call). Verdict: call success, `returndatasize == 32`, word = 1; anything else
   ⇒ `ProofRejected`.
-- **D14 — Entries** (CTR-PQZ-23): bundle `R = salt ‖ u ‖ v_t ‖ [v_a] ‖ word(toUA)`; BUNDLE ⇒ `SSTORE2(R)` pointer;
+- **D14 — Entries** (CTR-PQZ-0023): bundle `R = salt ‖ u ‖ v_t ‖ [v_a] ‖ word(toUA)`; BUNDLE ⇒ `SSTORE2(R)` pointer;
   commit-reveal ⇒ `keccak256(R)` plus the 57-byte memo as given (its first 16 bytes must equal the payload's salt,
   `MemoSaltMismatch`; `memoHash` in the header); no-bundle ⇒ nothing (`TransferEntryDisabled` on COMPACT).
   `PqzTransfer` carries the salt (pq-zero-knowledge.md §7.4 says the salt is "in `PqzTransfer`"; §7.8's event gains the field)
@@ -266,7 +266,7 @@ pinned layout changes (it must not).
   under 7622's 65,536), `PqzLib` 12,725, `UAPqzVerifier` 1,314; the four existing tokens +137 B each (the two hooks);
   `size-baseline.json` ratchet entries, size gate 0 errors.
 - **SCaaS testnet** (log `smartcontracts/evm/runs/2026-10-16-p6g-7622.txt`, 89 checks, 0 failures, 479 s; the first run,
-  aborted at §6 because SCaaS tokens give EOAs no allowance (CTR-TOK-01), is kept as `…-run1-aborted.txt`; its contracts
+  aborted at §6 because SCaaS tokens give EOAs no allowance (CTR-TOK-0001), is kept as `…-run1-aborted.txt`; its contracts
   stay on chain unused; superseded 2026-10-17 by the UA-index redeploy, `smartcontracts/evm/runs/2026-10-17-ua-index-7622.txt`): `UARegistry` gen 1 `0xd3806d52cfc265ea6a8ae264dc3feda92cf1be84`, `UAMldsaVerifier` 44
   `0xe120dcaba543fb54a37cc5dddcc11199f0d4073e` / 65 `0xf422e821237328257e9ae78d30a6081753cd67be` (`PRECOMPILE()` =
   `…0012` / `…0013`), `UAPqzVerifier` (PQZL) `0x3423b8c21222aac7bcfaa3b330e651f74e0d6188`, `OpenFactory`
@@ -276,6 +276,6 @@ pinned layout changes (it must not).
   `0x802348c24edfbb3fabd9a1e3038eec225c3485ec`, pqW (`WRAPPED_PQZ` over a MockERC20 tUSD, COMPACT, OPTIONAL)
   `0xfb5b3b351c7aa91612bd6bd5989a4904589b9113`. Gas per path: pq-zero-knowledge.md §9.3 "Measured on the SCaaS testnet (P6g)".
 - **Open:** D16's PQZH token (not run; PQZH debit paths unmeasured on chain); the sender memo body is random filler
-  in the e2e (the CTR-ZTH-50 HKDF memo is the client's, P6h); op 7 entry points (D8); `pqzUnshield` to a `bytes32`
+  in the e2e (the CTR-ZTH-0050 HKDF memo is the client's, P6h); op 7 entry points (D8); `pqzUnshield` to a `bytes32`
   recipient (TODO.md, not in §9.4's selectors) not built; the classical kinds are not in 7622's gen 1 (D15);
   storage-layout pins (`test/v2/layout`) not added for the PQZ tokens.

@@ -230,13 +230,13 @@ pub fn relay_msg(op: &Value) -> Result<(String, Vec<u8>, u64)> {
     Ok((contract, serde_json::to_vec(&msg)?, valid_until))
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 / -27 (spec §6.2, §7.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 / -0027 (spec §6.2, §7.2)
 
 fn keccak(parts: &[&[u8]]) -> [u8; 32] {
     alloy::primitives::keccak256(parts.concat()).0
 }
 
-/// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the token's `meta_pay_id`.
+/// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`, the token's `meta_pay_id`.
 pub fn meta_pay_id(salt: &[u8; 32], meta: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
@@ -246,7 +246,7 @@ pub fn pay_lane(p: &[u8; 32]) -> [u8; 32] {
     keccak(&[b"scaas.pay.lane", p])
 }
 
-/// CTR-MTX-27 `ref = keccak256("scaas.relayfee" ‖ chain id ‖ target (canonical bytes) ‖ keccak256(msg))`, the
+/// CTR-MTX-0027 `ref = keccak256("scaas.relayfee" ‖ chain id ‖ target (canonical bytes) ‖ keccak256(msg))`, the
 /// router's `relay_ref`.
 pub fn relay_ref(chain_id: &str, target: &[u8], msg: &[u8]) -> [u8; 32] {
     keccak(&[
@@ -409,12 +409,13 @@ fn relay_fee_msg(
     if p["op"] != "pay" {
         bail!("the relay-fee payment is not a pay op");
     }
-    let amount: u128 = p["amount"]
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-0037, PLANNED)
+    let _: u128 = p["amount"]
         .as_str()
         .and_then(|a| a.parse().ok())
         .ok_or_else(|| anyhow!("payload.amount"))?;
     // open mode (`to` = the router) pays the submitter, this lane; a bound payee is `to` itself
-    crate::adapter::relay_fee_ours(p["to"] == router, p["to"] == lane, amount, &policy.params)?;
+    crate::adapter::relay_fee_ours(p["to"] == router, p["to"] == lane, &policy.params)?;
     let target = op["extra"]["target"]
         .as_str()
         .ok_or_else(|| anyhow!("op.extra.target"))?;
@@ -529,7 +530,7 @@ pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStat
 }
 
 /// Event của một tx (`block_results.txs_results[i].events`) ⇒ event chuẩn hoá (thiếu `block_hash`, adapter điền).
-/// Chỉ contract trong `contracts`; tx lỗi (code ≠ 0) không có event. CTR-MTX-26 / -27: the token's `payment_meta` and
+/// Chỉ contract trong `contracts`; tx lỗi (code ≠ 0) không có event. CTR-MTX-0026 / -0027: the token's `payment_meta` and
 /// the router's `relay_fee_paid` (only from `router`, in a registered token) are joined to their `payment_settled`
 /// (`indexer::join_pay_events`) and never sent alone.
 /// The fields of one normalized event from its wasm attributes; `None` = malformed (dropped).
@@ -648,7 +649,7 @@ impl CosmosAdapter {
                 cfg.chain_key()
             )
         })?;
-        // owner 2026-11-18 (ARCH-POS-15): a list of REST gateways, no single-URL form
+        // owner 2026-11-18 (ARCH-POS-0015): a list of REST gateways, no single-URL form
         let rest: Vec<String> = match cfg.params.get("rest") {
             Some(toml::Value::Array(a)) => a
                 .iter()
@@ -762,7 +763,7 @@ impl CosmosAdapter {
             .map_err(|e| anyhow!("POST {path}: {e}"))
     }
 
-    /// ARCH-POS-15 (CLI-RPC-04, scaas-rpc T21b): the first gateway, then each next REST gateway of this chain (`node_info`'s
+    /// ARCH-POS-0015 (CLI-RPC-0004, scaas-rpc T21b): the first gateway, then each next REST gateway of this chain (`node_info`'s
     /// network) not behind the height the first CometBFT endpoint last showed. An error with gRPC code 2 or 3 (a refused
     /// simulate, a smart query's error) is the first gateway's to classify as before (any other fails over, T24.3) (its status and body handed back), a later
     /// gateway's no verdict (the next is asked); every gateway failing after a later one's refusal is a transport error
@@ -1144,7 +1145,7 @@ impl ChainAdapter for CosmosAdapter {
             Ok(TxStatus::Unknown)
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             self.net.rest.client.pool().saw_block(*height);
         }
@@ -1525,7 +1526,7 @@ mod tests {
         assert_eq!(tx_in_block(&block, &results, &id(b"other")), None);
     }
 
-    // ------------------------------------------------------------------ CTR-MTX-26 / -27 jobs
+    // ------------------------------------------------------------------ CTR-MTX-0026 / -0027 jobs
 
     const CHAIN: &str = "scaas-1";
 
@@ -1541,14 +1542,7 @@ mod tests {
         RelayFeePolicy {
             router: Some(router()),
             tokens: vec![token()],
-            params: rp(5),
-        }
-    }
-
-    fn rp(min_amount: u128) -> crate::config::RelayParams {
-        crate::config::RelayParams {
-            min_amount,
-            ..Default::default()
+            params: Default::default(),
         }
     }
 
@@ -1762,16 +1756,6 @@ mod tests {
             ),
             format!("token {} is not registered on this chain", token())
         );
-        assert_eq!(
-            err(
-                &o,
-                &RelayFeePolicy {
-                    params: rp(6),
-                    ..policy()
-                }
-            ),
-            "fee 5 is below relay_fee.min_amount 6"
-        );
         // T17: the fee reaches this lane (open, or bound to it), else only with relay_bound_payee (sponsored)
         let to = |payee: &str| {
             mk(
@@ -1786,15 +1770,11 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1_000,
                 ..Default::default()
             },
             ..policy()
         };
-        assert!(
-            jm(&to(&elsewhere), &sponsored).is_ok(),
-            "sponsored: no min_amount"
-        );
+        assert!(jm(&to(&elsewhere), &sponsored).is_ok(), "sponsored");
         const BOUND: &str =
             "the payment is not bound to this call (ref, payLane(ref), nonce 0, relayer = router)";
         assert_eq!(
@@ -2041,14 +2021,18 @@ mod tests {
             .is_none());
         let ok = CosmosAdapter::new(
             &cfg(&format!(
-                ", relay_fee = {{ router = \"{}\", min_amount = 7 }}",
-                router()
+                ", relay_fee = {{ router = \"{}\", \"{}\" = {{ min_amount = 7 }} }}",
+                router(),
+                token()
             )),
             k(),
         )
         .unwrap();
         assert_eq!(
-            (ok.relay_fee.router.clone(), ok.relay_fee.params.min_amount),
+            (
+                ok.relay_fee.router.clone(),
+                ok.relay_fee.params.tokens[&token()].rule.min_amount
+            ),
             (Some(router()), 7)
         );
         for bad in [
@@ -2063,11 +2047,12 @@ mod tests {
                 .unwrap_or_default();
             assert!(e.contains("params.relay_fee.router"), "{bad}: {e}");
         }
-        for bad in ["\"5\"", "1.5", "-1"] {
+        for bad in ["\"5x\"", "1.5", "-1"] {
             let e = CosmosAdapter::new(
                 &cfg(&format!(
-                    ", relay_fee = {{ router = \"{}\", min_amount = {bad} }}",
-                    router()
+                    ", relay_fee = {{ router = \"{}\", \"{}\" = {{ min_amount = {bad} }} }}",
+                    router(),
+                    token()
                 )),
                 k(),
             )
@@ -2075,9 +2060,31 @@ mod tests {
             .map(|e| format!("{e:#}"))
             .unwrap_or_default();
             assert!(
-                e.contains("params.relay_fee.min_amount must be a non-negative integer"),
+                e.contains(".min_amount must be a non-negative integer"),
                 "{bad}: {e}"
             );
+        }
+        for (rf, what) in [
+            ("min_amount = 7".to_string(), "RELAY_FEE_OLD_KEY"),
+            (
+                format!(
+                    "\"{}\" = {{ charge = true, convert = true, rate = 1 }}",
+                    token()
+                ),
+                "RELAY_FEE_CONVERT_UNSUPPORTED",
+            ),
+        ] {
+            let e = CosmosAdapter::new(
+                &cfg(&format!(
+                    ", relay_fee = {{ router = \"{}\", {rf} }}",
+                    router()
+                )),
+                k(),
+            )
+            .err()
+            .map(|e| format!("{e:#}"))
+            .unwrap_or_default();
+            assert!(e.contains(what), "{rf}: {e}");
         }
     }
 
@@ -2128,7 +2135,7 @@ mod tests {
         }
     }
 
-    /// Owner 2026-11-18 (ARCH-POS-15): `params.rest` is a list of REST gateways; a single URL string, an empty list or a
+    /// Owner 2026-11-18 (ARCH-POS-0015): `params.rest` is a list of REST gateways; a single URL string, an empty list or a
     /// repeated URL is refused at start. Control: a list of two.
     #[test]
     fn cosmos_rest_is_a_list_of_gateways() {
@@ -2151,7 +2158,7 @@ mod tests {
         );
     }
 
-    // ---- scaas-rpc T21b: ARCH-POS-15 failover over the REST gateways, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T21b: ARCH-POS-0015 failover over the REST gateways, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -2265,7 +2272,7 @@ mod tests {
         assert_eq!(a.sequence(0).await.unwrap(), 0);
     }
 
-    /// ARCH-POS-15: `build`'s reads (the lane's account, the simulate) fail over: the first gateway down, endpoint 1 builds.
+    /// ARCH-POS-0015: `build`'s reads (the lane's account, the simulate) fail over: the first gateway down, endpoint 1 builds.
     /// A refused simulate there decides nothing (transport); a refusal read from its answer while it answered is no verdict
     /// (FAILOVER_ANSWER); both on endpoint 0 are the job's. The router's executor, kept for the process, is the first
     /// gateway's only: with it down a relay-fee job waits and endpoint 1 is never asked for it.
@@ -2339,7 +2346,7 @@ mod tests {
         assert!(a.failovers() > 0);
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at height 9 (or its head there), endpoint 1, at height 5, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn cosmos_a_mined_status_and_the_head_raise_the_floor() {
@@ -2434,7 +2441,7 @@ mod tests {
         assert_eq!(n.load(std::sync::atomic::Ordering::SeqCst), 1, "control");
     }
 
-    /// scaas-rpc T24.8 (CLI-RPC-03): endpoint 0 passes its identity before its own reads: one of another network (a REST gateway and a CometBFT endpoint of chain c-2) answers
+    /// scaas-rpc T24.8 (CLI-RPC-0003): endpoint 0 passes its identity before its own reads: one of another network (a REST gateway and a CometBFT endpoint of chain c-2) answers
     /// no status read (refused unread). Control: the same endpoint of this network answers it.
     #[tokio::test]
     async fn cosmos_endpoint_0_of_another_network_answers_no_read() {

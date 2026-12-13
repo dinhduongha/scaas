@@ -1,0 +1,8 @@
+# fix-rs-3 mutants at commit be015aada (name | outcome | test)
+transcript: the header at the 32-bit layout (4 + 4 + 4 bytes) | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact pool_transcript_pins_widths_and_equals_jellyfish
+prover: the blinding seed fixed without the feature | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact prover_seed_is_fresh
+circuit: no root equality | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact wrong_path_unsatisfiable
+circuit: no nullifier equality | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact nullifier_changed_unsatisfiable
+circuit: no change-leaf equality | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact change_leaf_changed_unsatisfiable
+circuit: no change range check | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact overspend_unsatisfiable
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

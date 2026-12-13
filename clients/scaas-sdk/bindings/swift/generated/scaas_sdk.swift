@@ -557,7 +557,11 @@ fileprivate struct FfiConverterString: FfiConverter {
             return String()
         }
         let bytes = UnsafeBufferPointer<UInt8>(start: value.data!, count: Int(value.len))
-        return String(bytes: bytes, encoding: String.Encoding.utf8)!
+        // Use Swift's native UTF-8 decoder; `String(bytes:encoding:.utf8)` goes
+        // through Foundation's NSString and silently strips a leading U+FEFF BOM.
+        // Invalid UTF-8 substitutes U+FFFD instead of trapping (unreachable
+        // given Rust's `String` invariant).
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     public static func lower(_ value: String) -> RustBuffer {
@@ -573,7 +577,8 @@ fileprivate struct FfiConverterString: FfiConverter {
 
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> String {
         let len: Int32 = try readInt(&buf)
-        return String(bytes: try readBytes(&buf, count: Int(len)), encoding: String.Encoding.utf8)!
+        // See `lift` above for why we avoid Foundation's NSString-backed decoder here.
+        return String(decoding: try readBytes(&buf, count: Int(len)), as: UTF8.self)
     }
 
     public static func write(_ value: String, into buf: inout [UInt8]) {
@@ -3971,9 +3976,8 @@ fileprivate struct UniffiCallbackInterfaceForeignAuthenticator {
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
     //
-    // This creates 1-element array, since this seems to be the only way to construct a const
-    // pointer that we can pass to the Rust code.
-    static let vtable: [UniffiVTableCallbackInterfaceForeignAuthenticator] = [UniffiVTableCallbackInterfaceForeignAuthenticator(
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceForeignAuthenticator = UniffiVTableCallbackInterfaceForeignAuthenticator(
         uniffiFree: { (uniffiHandle: UInt64) -> () in
             do {
                 try FfiConverterTypeForeignAuthenticator.handleMap.remove(handle: uniffiHandle)
@@ -4219,11 +4223,23 @@ fileprivate struct UniffiCallbackInterfaceForeignAuthenticator {
                 droppedCallback: uniffiOutDroppedCallback
             )
         }
-    )]
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceForeignAuthenticator> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceForeignAuthenticator>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
 }
 
 private func uniffiCallbackInitForeignAuthenticator() {
-    uniffi_scaas_sdk_fn_init_callback_vtable_foreignauthenticator(UniffiCallbackInterfaceForeignAuthenticator.vtable)
+    uniffi_scaas_sdk_fn_init_callback_vtable_foreignauthenticator(UniffiCallbackInterfaceForeignAuthenticator.vtablePtr)
 }
 
 #if swift(>=5.8)
@@ -4458,9 +4474,8 @@ fileprivate struct UniffiCallbackInterfaceForeignStore {
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
     //
-    // This creates 1-element array, since this seems to be the only way to construct a const
-    // pointer that we can pass to the Rust code.
-    static let vtable: [UniffiVTableCallbackInterfaceForeignStore] = [UniffiVTableCallbackInterfaceForeignStore(
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceForeignStore = UniffiVTableCallbackInterfaceForeignStore(
         uniffiFree: { (uniffiHandle: UInt64) -> () in
             do {
                 try FfiConverterTypeForeignStore.handleMap.remove(handle: uniffiHandle)
@@ -4691,11 +4706,23 @@ fileprivate struct UniffiCallbackInterfaceForeignStore {
                 droppedCallback: uniffiOutDroppedCallback
             )
         }
-    )]
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceForeignStore> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceForeignStore>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
 }
 
 private func uniffiCallbackInitForeignStore() {
-    uniffi_scaas_sdk_fn_init_callback_vtable_foreignstore(UniffiCallbackInterfaceForeignStore.vtable)
+    uniffi_scaas_sdk_fn_init_callback_vtable_foreignstore(UniffiCallbackInterfaceForeignStore.vtablePtr)
 }
 
 #if swift(>=5.8)
@@ -4759,6 +4786,204 @@ public func FfiConverterTypeForeignStore_lower(_ value: ForeignStore) -> UInt64 
 
 
 /**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+public protocol ImportReviewProtocol: AnyObject, Sendable {
+    
+    /**
+     * The accounts of its keystore.
+     */
+    func accounts()  -> UInt32
+    
+    /**
+     * Whether the exported profile was hidden.
+     */
+    func hidden()  -> Bool
+    
+    /**
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
+     */
+    func name()  -> String
+    
+    /**
+     * The seeds of its keystore.
+     */
+    func seeds()  -> UInt32
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */
+    func settings()  -> [ReviewItem]
+    
+}
+/**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+open class ImportReview: ImportReviewProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_importreview(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_importreview(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * The accounts of its keystore.
+     */
+open func accounts() -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_accounts(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Whether the exported profile was hidden.
+     */
+open func hidden() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_hidden(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
+     */
+open func name() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_name(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The seeds of its keystore.
+     */
+open func seeds() -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_seeds(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */
+open func settings() -> [ReviewItem]  {
+    return try!  FfiConverterSequenceTypeReviewItem.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_settings(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeImportReview: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = ImportReview
+
+    public static func lift(_ handle: UInt64) throws -> ImportReview {
+        return ImportReview(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: ImportReview) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportReview {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ImportReview, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportReview_lift(_ handle: UInt64) throws -> ImportReview {
+    return try FfiConverterTypeImportReview.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportReview_lower(_ value: ImportReview) -> UInt64 {
+    return FfiConverterTypeImportReview.lower(value)
+}
+
+
+
+
+
+
+/**
  * Operations: quote, submit, follow (spec §13).
  */
 public protocol OpProtocol: AnyObject, Sendable {
@@ -4780,6 +5005,10 @@ public protocol OpProtocol: AnyObject, Sendable {
      */
     func blsMultiPopPartOk(keyData: String, part: BlsMultiPart)  -> Bool
     
+    func dropUnsent(op: String) async throws 
+    
+    func followImported(op: String) async throws 
+    
     func handOff(prepared: Prepared) async throws  -> SignedOpBlob
     
     func importSigned(blob: SignedOpBlob, expect: ImportExpect) async throws  -> Prepared
@@ -4792,9 +5021,13 @@ public protocol OpProtocol: AnyObject, Sendable {
     
     func quoteWithGas(prepared: Prepared, path: SubmitPath, gas: UInt64) async throws  -> SubmitQuote
     
+    func refusal(op: String) async throws  -> String?
+    
     func registerBlsMulti(chain: String, keyData: String, parts: [BlsMultiPart], quote: SubmitQuote) async throws  -> String
     
     func resend(op: String, quote: SubmitQuote) async throws 
+    
+    func resendImported(op: String, quote: SubmitQuote, confirm: ConfirmImportedResign) async throws 
     
     func resume() async throws  -> UInt32
     
@@ -4916,6 +5149,40 @@ open func blsMultiPopPartOk(keyData: String, part: BlsMultiPart) -> Bool  {
 })
 }
     
+open func dropUnsent(op: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_drop_unsent(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func followImported(op: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_follow_imported(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func handOff(prepared: Prepared)async throws  -> SignedOpBlob  {
     return
         try  await uniffiRustCallAsync(
@@ -5018,6 +5285,23 @@ open func quoteWithGas(prepared: Prepared, path: SubmitPath, gas: UInt64)async t
         )
 }
     
+open func refusal(op: String)async throws  -> String?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_refusal(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func registerBlsMulti(chain: String, keyData: String, parts: [BlsMultiPart], quote: SubmitQuote)async throws  -> String  {
     return
         try  await uniffiRustCallAsync(
@@ -5042,6 +5326,23 @@ open func resend(op: String, quote: SubmitQuote)async throws   {
                 uniffi_scaas_sdk_fn_method_op_resend(
                     self.uniffiCloneHandle(),
                     FfiConverterString.lower(op),FfiConverterTypeSubmitQuote_lower(quote)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func resendImported(op: String, quote: SubmitQuote, confirm: ConfirmImportedResign)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_resend_imported(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op),FfiConverterTypeSubmitQuote_lower(quote),FfiConverterTypeConfirmImportedResign_lower(confirm)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_void,
@@ -5535,8 +5836,294 @@ public func FfiConverterTypePreparedOrder_lower(_ value: PreparedOrder) -> UInt6
 
 
 /**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+public protocol ProfileKeychain: AnyObject, Sendable {
+    
+    func get(name: String) throws  -> Data?
+    
+    func put(name: String, bytes: Data) throws 
+    
+    func remove(name: String) throws 
+    
+}
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+open class ProfileKeychainImpl: ProfileKeychain, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_profilekeychain(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_profilekeychain(handle, $0) }
+    }
+
+    
+
+    
+open func get(name: String)throws  -> Data?  {
+    return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_scaas_sdk_fn_method_profilekeychain_get(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),$0
+    )
+})
+}
+    
+open func put(name: String, bytes: Data)throws   {try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_scaas_sdk_fn_method_profilekeychain_put(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),
+        FfiConverterData.lower(bytes),$0
+    )
+}
+}
+    
+open func remove(name: String)throws   {try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_scaas_sdk_fn_method_profilekeychain_remove(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),$0
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceProfileKeychain {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceProfileKeychain = UniffiVTableCallbackInterfaceProfileKeychain(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeProfileKeychain.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface ProfileKeychain: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeProfileKeychain.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface ProfileKeychain: handle missing in uniffiClone")
+            }
+        },
+        get: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Data? in
+                guard let uniffiObj = try? FfiConverterTypeProfileKeychain.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.get(
+                     name: try FfiConverterString.lift(name)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterOptionData.lower($0) }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeStoreError_lower
+            )
+        },
+        put: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            bytes: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeProfileKeychain.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.put(
+                     name: try FfiConverterString.lift(name),
+                     bytes: try FfiConverterData.lift(bytes)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeStoreError_lower
+            )
+        },
+        remove: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeProfileKeychain.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.remove(
+                     name: try FfiConverterString.lift(name)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeStoreError_lower
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceProfileKeychain> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceProfileKeychain>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitProfileKeychain() {
+    uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(UniffiCallbackInterfaceProfileKeychain.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileKeychain: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<ProfileKeychain>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = ProfileKeychain
+
+    public static func lift(_ handle: UInt64) throws -> ProfileKeychain {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return ProfileKeychainImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: ProfileKeychain) -> UInt64 {
+         if let rustImpl = value as? ProfileKeychainImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileKeychain {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ProfileKeychain, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileKeychain_lift(_ handle: UInt64) throws -> ProfileKeychain {
+    return try FfiConverterTypeProfileKeychain.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileKeychain_lower(_ value: ProfileKeychain) -> UInt64 {
+    return FfiConverterTypeProfileKeychain.lower(value)
+}
+
+
+
+
+
+
+/**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 public protocol RegistryWriteProtocol: AnyObject, Sendable {
     
@@ -5562,7 +6149,7 @@ public protocol RegistryWriteProtocol: AnyObject, Sendable {
 }
 /**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 open class RegistryWrite: RegistryWriteProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -6135,7 +6722,7 @@ public func FfiConverterTypeSecretBytes_lower(_ value: SecretBytes) -> UInt64 {
 
 
 /**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
 public protocol SeedBackupProtocol: AnyObject, Sendable {
     
@@ -6156,7 +6743,7 @@ public protocol SeedBackupProtocol: AnyObject, Sendable {
     
 }
 /**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
 open class SeedBackup: SeedBackupProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -6433,6 +7020,794 @@ public func FfiConverterTypeSubscription_lower(_ value: Subscription) -> UInt64 
 
 
 /**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+ * garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+ * is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+ * call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+ * review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+ * passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+ * `open` with each passphrase, tells which (review D-4).
+ */
+public protocol UserProfileProtocol: AnyObject, Sendable {
+    
+    func acceptRollback(part: ProfilePart, name: String) async throws 
+    
+    func changePassphrase(old: SecretBytes, new: SecretBytes, kdf: KdfParams?) async throws 
+    
+    func delete(confirm: ConfirmDeleteProfile, unbacked: ConfirmDeleteUnbacked?) async throws 
+    
+    func deletePreview() async throws  -> DeletePreview
+    
+    func disablePlatformUnlock() async throws 
+    
+    func enablePlatformUnlock(passphrase: SecretBytes, policy: KeyPolicy) async throws 
+    
+    func export(confirm: ConfirmExportProfile, profilePassphrase: SecretBytes, exportPassphrase: SecretBytes, kdf: KdfParams?, target: ExportTarget) async throws 
+    
+    func hide(passphrase: SecretBytes) async throws 
+    
+    func lock() async throws  -> [String]
+    
+    func migratedSeeds() async throws  -> MigratedSeeds?
+    
+    func rename(name: SecretBytes, passphrase: SecretBytes?) async throws 
+    
+    func sdk(config: ProfileSdkConfig) async throws  -> Sdk
+    
+    func setPassphrase(passphrase: SecretBytes, kdf: KdfParams?, keepSettings: Data?, migrated: ConfirmMigratedSeeds?) async throws 
+    
+    func setSettings(settings: ProfileSettings, passphrase: SecretBytes?) async throws 
+    
+    func settings() async throws  -> ProfileSettings
+    
+    func show() async throws 
+    
+}
+/**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+ * garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+ * is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+ * call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+ * review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+ * passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+ * `open` with each passphrase, tells which (review D-4).
+ */
+open class UserProfile: UserProfileProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_userprofile(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_userprofile(handle, $0) }
+    }
+
+    
+
+    
+open func acceptRollback(part: ProfilePart, name: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeProfilePart_lower(part),FfiConverterString.lower(name)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func changePassphrase(old: SecretBytes, new: SecretBytes, kdf: KdfParams?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(old),FfiConverterTypeSecretBytes_lower(new),FfiConverterOptionTypeKdfParams.lower(kdf)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func delete(confirm: ConfirmDeleteProfile, unbacked: ConfirmDeleteUnbacked?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_delete(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmDeleteProfile_lower(confirm),FfiConverterOptionTypeConfirmDeleteUnbacked.lower(unbacked)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func deletePreview()async throws  -> DeletePreview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_delete_preview(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeDeletePreview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func disablePlatformUnlock()async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func enablePlatformUnlock(passphrase: SecretBytes, policy: KeyPolicy)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterTypeKeyPolicy_lower(policy)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func export(confirm: ConfirmExportProfile, profilePassphrase: SecretBytes, exportPassphrase: SecretBytes, kdf: KdfParams?, target: ExportTarget)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_export(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmExportProfile_lower(confirm),FfiConverterTypeSecretBytes_lower(profilePassphrase),FfiConverterTypeSecretBytes_lower(exportPassphrase),FfiConverterOptionTypeKdfParams.lower(kdf),FfiConverterTypeExportTarget_lower(target)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func hide(passphrase: SecretBytes)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_hide(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func lock()async throws  -> [String]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_lock(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func migratedSeeds()async throws  -> MigratedSeeds?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeMigratedSeeds.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func rename(name: SecretBytes, passphrase: SecretBytes?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_rename(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterOptionTypeSecretBytes.lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func sdk(config: ProfileSdkConfig)async throws  -> Sdk  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_sdk(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeProfileSdkConfig_lower(config)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeSdk_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func setPassphrase(passphrase: SecretBytes, kdf: KdfParams?, keepSettings: Data?, migrated: ConfirmMigratedSeeds?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterOptionTypeKdfParams.lower(kdf),FfiConverterOptionData.lower(keepSettings),FfiConverterOptionTypeConfirmMigratedSeeds.lower(migrated)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func setSettings(settings: ProfileSettings, passphrase: SecretBytes?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_set_settings(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeProfileSettings_lower(settings),FfiConverterOptionTypeSecretBytes.lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func settings()async throws  -> ProfileSettings  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_settings(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeProfileSettings_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func show()async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_show(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUserProfile: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = UserProfile
+
+    public static func lift(_ handle: UInt64) throws -> UserProfile {
+        return UserProfile(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: UserProfile) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UserProfile {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: UserProfile, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfile_lift(_ handle: UInt64) throws -> UserProfile {
+    return try FfiConverterTypeUserProfile.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfile_lower(_ value: UserProfile) -> UInt64 {
+    return FfiConverterTypeUserProfile.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+ */
+public protocol UserProfilesProtocol: AnyObject, Sendable {
+    
+    func create(name: String) async throws  -> UserProfileInfo
+    
+    func createHidden(name: SecretBytes, passphrase: SecretBytes, kdf: KdfParams?) async throws  -> UserProfile
+    
+    func deleteLocked(id: String, confirm: ConfirmDeleteProfile, unreadable: ConfirmDeleteUnreadable) async throws 
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */
+    func events()  -> [Event]
+    
+    func hiddenMatches(name: SecretBytes, passphrase: SecretBytes) async throws  -> [HiddenMatch]
+    
+    func `import`(review: ImportReview, choices: ImportChoices, profilePassphrase: SecretBytes, name: String?) async throws  -> UserProfileInfo
+    
+    func importPreview(source: ImportSource, exportPassphrase: SecretBytes) async throws  -> ImportReview
+    
+    func list() async throws  -> [UserProfileInfo]
+    
+    func `open`(id: String, unlock: ProfileUnlock?) async throws  -> UserProfile
+    
+    func openHidden(name: SecretBytes, passphrase: SecretBytes) async throws  -> UserProfile
+    
+    func openHiddenMatch(name: SecretBytes, passphrase: SecretBytes, choice: HiddenMatch) async throws  -> UserProfile
+    
+    func purgeTombstones(confirm: ConfirmPurgeTombstones) async throws 
+    
+    func rebuildIndex(confirm: ConfirmRebuildIndex) async throws 
+    
+}
+/**
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+ */
+open class UserProfiles: UserProfilesProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_userprofiles(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_userprofiles(handle, $0) }
+    }
+
+    
+
+    
+open func create(name: String)async throws  -> UserProfileInfo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_create(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(name)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeUserProfileInfo_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func createHidden(name: SecretBytes, passphrase: SecretBytes, kdf: KdfParams?)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterOptionTypeKdfParams.lower(kdf)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func deleteLocked(id: String, confirm: ConfirmDeleteProfile, unreadable: ConfirmDeleteUnreadable)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(id),FfiConverterTypeConfirmDeleteProfile_lower(confirm),FfiConverterTypeConfirmDeleteUnreadable_lower(unreadable)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */
+open func events() -> [Event]  {
+    return try!  FfiConverterSequenceTypeEvent.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_userprofiles_events(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func hiddenMatches(name: SecretBytes, passphrase: SecretBytes)async throws  -> [HiddenMatch]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeHiddenMatch.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func `import`(review: ImportReview, choices: ImportChoices, profilePassphrase: SecretBytes, name: String?)async throws  -> UserProfileInfo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_import(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeImportReview_lower(review),FfiConverterTypeImportChoices_lower(choices),FfiConverterTypeSecretBytes_lower(profilePassphrase),FfiConverterOptionString.lower(name)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeUserProfileInfo_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func importPreview(source: ImportSource, exportPassphrase: SecretBytes)async throws  -> ImportReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_import_preview(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeImportSource_lower(source),FfiConverterTypeSecretBytes_lower(exportPassphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeImportReview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func list()async throws  -> [UserProfileInfo]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_list(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeUserProfileInfo.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func `open`(id: String, unlock: ProfileUnlock?)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_open(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(id),FfiConverterOptionTypeProfileUnlock.lower(unlock)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func openHidden(name: SecretBytes, passphrase: SecretBytes)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func openHiddenMatch(name: SecretBytes, passphrase: SecretBytes, choice: HiddenMatch)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterTypeHiddenMatch_lower(choice)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func purgeTombstones(confirm: ConfirmPurgeTombstones)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmPurgeTombstones_lower(confirm)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func rebuildIndex(confirm: ConfirmRebuildIndex)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmRebuildIndex_lower(confirm)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUserProfiles: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = UserProfiles
+
+    public static func lift(_ handle: UInt64) throws -> UserProfiles {
+        return UserProfiles(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: UserProfiles) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UserProfiles {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: UserProfiles, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfiles_lift(_ handle: UInt64) throws -> UserProfiles {
+    return try FfiConverterTypeUserProfiles.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfiles_lower(_ value: UserProfiles) -> UInt64 {
+    return FfiConverterTypeUserProfiles.lower(value)
+}
+
+
+
+
+
+
+/**
  * Seeds (spec §6).
  */
 public protocol VaultProtocol: AnyObject, Sendable {
@@ -6479,6 +7854,10 @@ public protocol VaultProtocol: AnyObject, Sendable {
      */
     func lockAll() async throws  -> [String]
     
+    func lockKey(seed: String, key: ImportedKey) async throws 
+    
+    func lockKeySeparately(seed: String, key: ImportedKey, keyPassphrase: SecretBytes) async throws 
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -6500,6 +7879,8 @@ public protocol VaultProtocol: AnyObject, Sendable {
     func signatureFromCompact(sig: SecretBytes) throws  -> SecretBytes
     
     func unlock(seed: String, unlock: Unlock) async throws 
+    
+    func unlockKey(seed: String, key: ImportedKey, unlock: Unlock) async throws 
     
     /**
      * Whether a word (a secret) is on the BIP-39 list.
@@ -6838,6 +8219,40 @@ open func lockAll()async throws  -> [String]  {
         )
 }
     
+open func lockKey(seed: String, key: ImportedKey)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_vault_lock_key(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(seed),FfiConverterTypeImportedKey_lower(key)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func lockKeySeparately(seed: String, key: ImportedKey, keyPassphrase: SecretBytes)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_vault_lock_key_separately(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(seed),FfiConverterTypeImportedKey_lower(key),FfiConverterTypeSecretBytes_lower(keyPassphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -6954,6 +8369,23 @@ open func unlock(seed: String, unlock: Unlock)async throws   {
                 uniffi_scaas_sdk_fn_method_vault_unlock(
                     self.uniffiCloneHandle(),
                     FfiConverterString.lower(seed),FfiConverterTypeUnlock_lower(unlock)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func unlockKey(seed: String, key: ImportedKey, unlock: Unlock)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_vault_unlock_key(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(seed),FfiConverterTypeImportedKey_lower(key),FfiConverterTypeUnlock_lower(unlock)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_void,
@@ -7631,7 +9063,7 @@ public func FfiConverterTypeWallet_lower(_ value: Wallet) -> UInt64 {
 
 
 /**
- * `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+ * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
  */
 public struct AcceptMembership: Equatable, Hashable {
     public var chain: String
@@ -7723,7 +9155,7 @@ public struct AccountInfo: Equatable, Hashable {
     public var verified: Bool
     /**
      * An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-     * transaction, so it cannot offer to clear it (CLI-SDK-31).
+     * transaction, so it cannot offer to clear it (CLI-SDK-0031).
      */
     public var delegated: Bool
 
@@ -7744,7 +9176,7 @@ public struct AccountInfo: Equatable, Hashable {
          */verified: Bool, 
         /**
          * An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-         * transaction, so it cannot offer to clear it (CLI-SDK-31).
+         * transaction, so it cannot offer to clear it (CLI-SDK-0031).
          */delegated: Bool) {
         self.id = id
         self.seed = seed
@@ -8440,7 +9872,7 @@ public func FfiConverterTypeBalances_lower(_ value: Balances) -> RustBuffer {
 
 
 /**
- * A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+ * A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
  * SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
  * (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
  * library with `AbiMismatch`.
@@ -8448,17 +9880,17 @@ public func FfiConverterTypeBalances_lower(_ value: Balances) -> RustBuffer {
 public struct BindingConfig: Equatable, Hashable {
     public var expectApi: UInt32
     public var needFeatures: UInt64
-    public var profiles: [ChainProfile]
+    public var chainProfiles: [ChainProfile]
     public var rpId: String?
     public var limits: Limits
     public var gasTables: [GasTable]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(expectApi: UInt32, needFeatures: UInt64, profiles: [ChainProfile], rpId: String?, limits: Limits, gasTables: [GasTable]) {
+    public init(expectApi: UInt32, needFeatures: UInt64, chainProfiles: [ChainProfile], rpId: String?, limits: Limits, gasTables: [GasTable]) {
         self.expectApi = expectApi
         self.needFeatures = needFeatures
-        self.profiles = profiles
+        self.chainProfiles = chainProfiles
         self.rpId = rpId
         self.limits = limits
         self.gasTables = gasTables
@@ -8482,7 +9914,7 @@ public struct FfiConverterTypeBindingConfig: FfiConverterRustBuffer {
             try BindingConfig(
                 expectApi: FfiConverterUInt32.read(from: &buf), 
                 needFeatures: FfiConverterUInt64.read(from: &buf), 
-                profiles: FfiConverterSequenceTypeChainProfile.read(from: &buf), 
+                chainProfiles: FfiConverterSequenceTypeChainProfile.read(from: &buf), 
                 rpId: FfiConverterOptionString.read(from: &buf), 
                 limits: FfiConverterTypeLimits.read(from: &buf), 
                 gasTables: FfiConverterSequenceTypeGasTable.read(from: &buf)
@@ -8492,7 +9924,7 @@ public struct FfiConverterTypeBindingConfig: FfiConverterRustBuffer {
     public static func write(_ value: BindingConfig, into buf: inout [UInt8]) {
         FfiConverterUInt32.write(value.expectApi, into: &buf)
         FfiConverterUInt64.write(value.needFeatures, into: &buf)
-        FfiConverterSequenceTypeChainProfile.write(value.profiles, into: &buf)
+        FfiConverterSequenceTypeChainProfile.write(value.chainProfiles, into: &buf)
         FfiConverterOptionString.write(value.rpId, into: &buf)
         FfiConverterTypeLimits.write(value.limits, into: &buf)
         FfiConverterSequenceTypeGasTable.write(value.gasTables, into: &buf)
@@ -8663,7 +10095,7 @@ public struct CancelAll: Equatable, Hashable {
     public var chain: String
     public var sellToken: String
     /**
-     * the DEX whose factory names the sell token's form; on the profile's list
+     * the DEX whose factory names the sell token's form; on the chain profile's list
      */
     public var dex: String
     public var batch: String
@@ -8676,7 +10108,7 @@ public struct CancelAll: Equatable, Hashable {
     // declare one manually.
     public init(signer: KeyRef, chain: String, sellToken: String, 
         /**
-         * the DEX whose factory names the sell token's form; on the profile's list
+         * the DEX whose factory names the sell token's form; on the chain profile's list
          */dex: String, batch: String, 
         /**
          * `None`: the lane's floor read now plus one (every order signed at the floor)
@@ -8955,6 +10387,64 @@ public func FfiConverterTypeCancelWrapOrder_lower(_ value: CancelWrapOrder) -> R
 }
 
 
+public struct Caps: Equatable, Hashable {
+    public var maxFeePerGas: String?
+    public var maxGas: UInt64?
+    public var maxCost: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(maxFeePerGas: String?, maxGas: UInt64?, maxCost: String?) {
+        self.maxFeePerGas = maxFeePerGas
+        self.maxGas = maxGas
+        self.maxCost = maxCost
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Caps: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCaps: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Caps {
+        return
+            try Caps(
+                maxFeePerGas: FfiConverterOptionString.read(from: &buf), 
+                maxGas: FfiConverterOptionUInt64.read(from: &buf), 
+                maxCost: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Caps, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.maxFeePerGas, into: &buf)
+        FfiConverterOptionUInt64.write(value.maxGas, into: &buf)
+        FfiConverterOptionString.write(value.maxCost, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaps_lift(_ buf: RustBuffer) throws -> Caps {
+    return try FfiConverterTypeCaps.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaps_lower(_ value: Caps) -> RustBuffer {
+    return FfiConverterTypeCaps.lower(value)
+}
+
+
 /**
  * A chain as the app's release pins it (spec §4).
  */
@@ -8969,7 +10459,9 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var chainId: UInt64?
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+     * the identity `family_params` names, checked at `Sdk::open`
      */
     public var chainUid: String
     public var rpc: [EndpointConfig]
@@ -9010,14 +10502,14 @@ public struct ChainProfile: Equatable, Hashable {
     public var maxValidSecs: UInt64?
     /**
      * the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-     * `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+     * `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
      * empty: no verdict on this chain (`VerdictRefused`)
      */
     public var verifiers: [EndpointConfig]
     public var verifierPolicy: Policy
     /**
-     * the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-     * signed (CLI-SGN-35, `DexNotListed`)
+     * the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+     * signed (CLI-SGN-0035, `DexNotListed`)
      */
     public var dexes: [ListedDex]
     /**
@@ -9025,30 +10517,30 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var wrappers: [String]
     /**
-     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-     * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-     * `Sdk::open`
+     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+     * chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+     * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
      */
     public var familyParams: FamilyParams?
     /**
      * the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
      * (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
      * `Sdk::open` on another family)
      */
     public var l1Fee: L1Fee?
     /**
-     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
      * and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
      * attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
      * `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
      */
     public var disabledKinds: [String]
     /**
-     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-     * profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-     * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-     * `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
+     * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+     * hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
+     * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     public var pinnedReads: Bool
 
@@ -9062,7 +10554,9 @@ public struct ChainProfile: Equatable, Hashable {
          * EVM and Hedera
          */chainId: UInt64?, 
         /**
-         * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+         * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+         * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+         * the identity `family_params` names, checked at `Sdk::open`
          */chainUid: String, rpc: [EndpointConfig], rpcPolicy: Policy, 
         /**
          * scaas-node gateways; empty: no gateway path on this chain
@@ -9090,38 +10584,38 @@ public struct ChainProfile: Equatable, Hashable {
          */maxValidSecs: UInt64?, 
         /**
          * the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-         * `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+         * `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
          * empty: no verdict on this chain (`VerdictRefused`)
          */verifiers: [EndpointConfig], verifierPolicy: Policy, 
         /**
-         * the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-         * signed (CLI-SGN-35, `DexNotListed`)
+         * the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+         * signed (CLI-SGN-0035, `DexNotListed`)
          */dexes: [ListedDex], 
         /**
          * the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
          */wrappers: [String], 
         /**
-         * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-         * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-         * `Sdk::open`
+         * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+         * chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+         * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
          */familyParams: FamilyParams?, 
         /**
          * the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
          * (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-         * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+         * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
          * `Sdk::open` on another family)
          */l1Fee: L1Fee?, 
         /**
-         * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+         * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
          * and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
          * attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
          * `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
          */disabledKinds: [String], 
         /**
-         * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-         * profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-         * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-         * `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+         * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
+         * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+         * hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
+         * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
          */pinnedReads: Bool = true) {
         self.key = key
         self.family = family
@@ -9233,6 +10727,277 @@ public func FfiConverterTypeChainProfile_lift(_ buf: RustBuffer) throws -> Chain
 #endif
 public func FfiConverterTypeChainProfile_lower(_ value: ChainProfile) -> RustBuffer {
     return FfiConverterTypeChainProfile.lower(value)
+}
+
+
+public struct ChainSettings: Equatable, Hashable {
+    public var endpoints: [Endpoint]
+    public var strictMajority: Bool
+    public var caps: Caps
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(endpoints: [Endpoint], strictMajority: Bool, caps: Caps) {
+        self.endpoints = endpoints
+        self.strictMajority = strictMajority
+        self.caps = caps
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ChainSettings: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeChainSettings: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ChainSettings {
+        return
+            try ChainSettings(
+                endpoints: FfiConverterSequenceTypeEndpoint.read(from: &buf), 
+                strictMajority: FfiConverterBool.read(from: &buf), 
+                caps: FfiConverterTypeCaps.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ChainSettings, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeEndpoint.write(value.endpoints, into: &buf)
+        FfiConverterBool.write(value.strictMajority, into: &buf)
+        FfiConverterTypeCaps.write(value.caps, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettings_lift(_ buf: RustBuffer) throws -> ChainSettings {
+    return try FfiConverterTypeChainSettings.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettings_lower(_ value: ChainSettings) -> RustBuffer {
+    return FfiConverterTypeChainSettings.lower(value)
+}
+
+
+/**
+ * `delete`'s name typed again (spec §10), compared by `name_key`.
+ */
+public struct ConfirmDeleteProfile {
+    public var name: SecretBytes
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: SecretBytes) {
+        self.name = name
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmDeleteProfile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmDeleteProfile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmDeleteProfile {
+        return
+            try ConfirmDeleteProfile(
+                name: FfiConverterTypeSecretBytes.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmDeleteProfile, into buf: inout [UInt8]) {
+        FfiConverterTypeSecretBytes.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteProfile_lift(_ buf: RustBuffer) throws -> ConfirmDeleteProfile {
+    return try FfiConverterTypeConfirmDeleteProfile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteProfile_lower(_ value: ConfirmDeleteProfile) -> RustBuffer {
+    return FfiConverterTypeConfirmDeleteProfile.lower(value)
+}
+
+
+/**
+ * `export`'s name typed again (spec §10.1), compared by `name_key`.
+ */
+public struct ConfirmExportProfile {
+    public var name: SecretBytes
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: SecretBytes) {
+        self.name = name
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmExportProfile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmExportProfile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmExportProfile {
+        return
+            try ConfirmExportProfile(
+                name: FfiConverterTypeSecretBytes.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmExportProfile, into buf: inout [UInt8]) {
+        FfiConverterTypeSecretBytes.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmExportProfile_lift(_ buf: RustBuffer) throws -> ConfirmExportProfile {
+    return try FfiConverterTypeConfirmExportProfile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmExportProfile_lower(_ value: ConfirmExportProfile) -> RustBuffer {
+    return FfiConverterTypeConfirmExportProfile.lower(value)
+}
+
+
+/**
+ * [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+ * calldata of the import (its origin "imported"), shown to the user.
+ */
+public struct ConfirmImportedResign: Equatable, Hashable {
+    public var contract: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(contract: String) {
+        self.contract = contract
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmImportedResign: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmImportedResign: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmImportedResign {
+        return
+            try ConfirmImportedResign(
+                contract: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmImportedResign, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.contract, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmImportedResign_lift(_ buf: RustBuffer) throws -> ConfirmImportedResign {
+    return try FfiConverterTypeConfirmImportedResign.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmImportedResign_lower(_ value: ConfirmImportedResign) -> RustBuffer {
+    return FfiConverterTypeConfirmImportedResign.lower(value)
+}
+
+
+/**
+ * `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+ */
+public struct ConfirmMigratedSeeds: Equatable, Hashable {
+    public var seeds: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seeds: UInt32) {
+        self.seeds = seeds
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmMigratedSeeds: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmMigratedSeeds {
+        return
+            try ConfirmMigratedSeeds(
+                seeds: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmMigratedSeeds, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.seeds, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmMigratedSeeds_lift(_ buf: RustBuffer) throws -> ConfirmMigratedSeeds {
+    return try FfiConverterTypeConfirmMigratedSeeds.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmMigratedSeeds_lower(_ value: ConfirmMigratedSeeds) -> RustBuffer {
+    return FfiConverterTypeConfirmMigratedSeeds.lower(value)
 }
 
 
@@ -9511,6 +11276,76 @@ public func FfiConverterTypeCreateSeKey_lower(_ value: CreateSeKey) -> RustBuffe
 }
 
 
+public struct CredentialRef: Equatable, Hashable {
+    public var chainProfile: String
+    public var list: EndpointList
+    public var label: String
+    public var kind: CredentialKind
+    public var file: String?
+    public var env: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chainProfile: String, list: EndpointList, label: String, kind: CredentialKind, file: String?, env: String?) {
+        self.chainProfile = chainProfile
+        self.list = list
+        self.label = label
+        self.kind = kind
+        self.file = file
+        self.env = env
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CredentialRef: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCredentialRef: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CredentialRef {
+        return
+            try CredentialRef(
+                chainProfile: FfiConverterString.read(from: &buf), 
+                list: FfiConverterTypeEndpointList.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterTypeCredentialKind.read(from: &buf), 
+                file: FfiConverterOptionString.read(from: &buf), 
+                env: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CredentialRef, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chainProfile, into: &buf)
+        FfiConverterTypeEndpointList.write(value.list, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterTypeCredentialKind.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.file, into: &buf)
+        FfiConverterOptionString.write(value.env, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialRef_lift(_ buf: RustBuffer) throws -> CredentialRef {
+    return try FfiConverterTypeCredentialRef.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialRef_lower(_ value: CredentialRef) -> RustBuffer {
+    return FfiConverterTypeCredentialRef.lower(value)
+}
+
+
 /**
  * A position in a chain's logs: a page holds items strictly older than it.
  */
@@ -9651,6 +11486,63 @@ public func FfiConverterTypeDelegateRevoke_lift(_ buf: RustBuffer) throws -> Del
 #endif
 public func FfiConverterTypeDelegateRevoke_lower(_ value: DelegateRevoke) -> RustBuffer {
     return FfiConverterTypeDelegateRevoke.lower(value)
+}
+
+
+/**
+ * What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+ */
+public struct DeletePreview: Equatable, Hashable {
+    public var seeds: UInt32
+    public var unbacked: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seeds: UInt32, unbacked: UInt32) {
+        self.seeds = seeds
+        self.unbacked = unbacked
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DeletePreview: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeletePreview: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeletePreview {
+        return
+            try DeletePreview(
+                seeds: FfiConverterUInt32.read(from: &buf), 
+                unbacked: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DeletePreview, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.seeds, into: &buf)
+        FfiConverterUInt32.write(value.unbacked, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeletePreview_lift(_ buf: RustBuffer) throws -> DeletePreview {
+    return try FfiConverterTypeDeletePreview.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeletePreview_lower(_ value: DeletePreview) -> RustBuffer {
+    return FfiConverterTypeDeletePreview.lower(value)
 }
 
 
@@ -9875,8 +11767,70 @@ public func FfiConverterTypeDeriveFromSignature_lower(_ value: DeriveFromSignatu
 }
 
 
+public struct Endpoint: Equatable, Hashable {
+    public var list: EndpointList
+    public var label: String
+    public var url: String
+    public var first: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(list: EndpointList, label: String, url: String, first: Bool) {
+        self.list = list
+        self.label = label
+        self.url = url
+        self.first = first
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Endpoint: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEndpoint: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Endpoint {
+        return
+            try Endpoint(
+                list: FfiConverterTypeEndpointList.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                url: FfiConverterString.read(from: &buf), 
+                first: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Endpoint, into buf: inout [UInt8]) {
+        FfiConverterTypeEndpointList.write(value.list, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.url, into: &buf)
+        FfiConverterBool.write(value.first, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpoint_lift(_ buf: RustBuffer) throws -> Endpoint {
+    return try FfiConverterTypeEndpoint.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpoint_lower(_ value: Endpoint) -> RustBuffer {
+    return FfiConverterTypeEndpoint.lower(value)
+}
+
+
 /**
- * One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
  * only and is built by the app from its own secret source.
  */
 public struct EndpointConfig: Equatable, Hashable {
@@ -10135,6 +12089,11 @@ public struct GasBase: Equatable, Hashable {
      */
     public var perItem: GasPerItem?
     /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    public var perItemAlso: GasPerItem?
+    /**
      * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
      * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
      * figure is held to the cap
@@ -10161,6 +12120,10 @@ public struct GasBase: Equatable, Hashable {
          * the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
          */perItem: GasPerItem?, 
         /**
+         * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+         * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+         */perItemAlso: GasPerItem?, 
+        /**
          * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
          * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
          * figure is held to the cap
@@ -10174,6 +12137,7 @@ public struct GasBase: Equatable, Hashable {
         self.feeExtra = feeExtra
         self.uaExtra = uaExtra
         self.perItem = perItem
+        self.perItemAlso = perItemAlso
         self.regular = regular
     }
 
@@ -10202,6 +12166,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
                 feeExtra: FfiConverterOptionUInt64.read(from: &buf), 
                 uaExtra: FfiConverterOptionUInt64.read(from: &buf), 
                 perItem: FfiConverterOptionTypeGasPerItem.read(from: &buf), 
+                perItemAlso: FfiConverterOptionTypeGasPerItem.read(from: &buf), 
                 regular: FfiConverterOptionUInt64.read(from: &buf)
         )
     }
@@ -10216,6 +12181,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
         FfiConverterOptionUInt64.write(value.feeExtra, into: &buf)
         FfiConverterOptionUInt64.write(value.uaExtra, into: &buf)
         FfiConverterOptionTypeGasPerItem.write(value.perItem, into: &buf)
+        FfiConverterOptionTypeGasPerItem.write(value.perItemAlso, into: &buf)
         FfiConverterOptionUInt64.write(value.regular, into: &buf)
     }
 }
@@ -10237,7 +12203,7 @@ public func FfiConverterTypeGasBase_lower(_ value: GasBase) -> RustBuffer {
 
 
 /**
- * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+ * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
  * keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
  * columns. Within one table no two verify rows share signer, registry, path, depth and write.
  */
@@ -10689,7 +12655,7 @@ public struct GasVerify: Equatable, Hashable {
      */
     public var perItem: GasPerItem?
     /**
-     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
      * check on any registry (every row before the line)
      */
     public var line: GasLine
@@ -10710,7 +12676,7 @@ public struct GasVerify: Equatable, Hashable {
          * the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
          */perItem: GasPerItem?, 
         /**
-         * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+         * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
          * check on any registry (every row before the line)
          */line: GasLine) {
         self.signer = signer
@@ -10826,6 +12792,60 @@ public func FfiConverterTypeGenerate_lift(_ buf: RustBuffer) throws -> Generate 
 #endif
 public func FfiConverterTypeGenerate_lower(_ value: Generate) -> RustBuffer {
     return FfiConverterTypeGenerate.lower(value)
+}
+
+
+public struct HiddenMatch: Equatable, Hashable {
+    public var index: UInt32
+    public var createdMs: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(index: UInt32, createdMs: UInt64) {
+        self.index = index
+        self.createdMs = createdMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HiddenMatch: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHiddenMatch: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HiddenMatch {
+        return
+            try HiddenMatch(
+                index: FfiConverterUInt32.read(from: &buf), 
+                createdMs: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HiddenMatch, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.index, into: &buf)
+        FfiConverterUInt64.write(value.createdMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMatch_lift(_ buf: RustBuffer) throws -> HiddenMatch {
+    return try FfiConverterTypeHiddenMatch.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMatch_lower(_ value: HiddenMatch) -> RustBuffer {
+    return FfiConverterTypeHiddenMatch.lower(value)
 }
 
 
@@ -10992,6 +13012,64 @@ public func FfiConverterTypeHistoryPage_lower(_ value: HistoryPage) -> RustBuffe
 
 
 /**
+ * What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+ * parameters (`None`: 64 MiB / 3).
+ */
+public struct ImportChoices: Equatable, Hashable {
+    public var confirm: [UInt32]
+    public var kdf: KdfParams?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(confirm: [UInt32], kdf: KdfParams?) {
+        self.confirm = confirm
+        self.kdf = kdf
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ImportChoices: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeImportChoices: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportChoices {
+        return
+            try ImportChoices(
+                confirm: FfiConverterSequenceUInt32.read(from: &buf), 
+                kdf: FfiConverterOptionTypeKdfParams.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ImportChoices, into buf: inout [UInt8]) {
+        FfiConverterSequenceUInt32.write(value.confirm, into: &buf)
+        FfiConverterOptionTypeKdfParams.write(value.kdf, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportChoices_lift(_ buf: RustBuffer) throws -> ImportChoices {
+    return try FfiConverterTypeImportChoices.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportChoices_lower(_ value: ImportChoices) -> RustBuffer {
+    return FfiConverterTypeImportChoices.lower(value)
+}
+
+
+/**
  * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
  * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
  */
@@ -11065,17 +13143,27 @@ public struct ImportKey {
     public var network: String
     public var secret: SecretBytes
     public var vaultPassphrase: SecretBytes
+    /**
+     * user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+     */
+    public var keyPassphrase: SecretBytes?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(seed: String, 
         /**
          * `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
-         */network: String, secret: SecretBytes, vaultPassphrase: SecretBytes) {
+         */network: String, secret: SecretBytes, vaultPassphrase: SecretBytes, 
+        /**
+         * user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
+         * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+         */keyPassphrase: SecretBytes?) {
         self.seed = seed
         self.network = network
         self.secret = secret
         self.vaultPassphrase = vaultPassphrase
+        self.keyPassphrase = keyPassphrase
     }
 
     
@@ -11097,7 +13185,8 @@ public struct FfiConverterTypeImportKey: FfiConverterRustBuffer {
                 seed: FfiConverterString.read(from: &buf), 
                 network: FfiConverterString.read(from: &buf), 
                 secret: FfiConverterTypeSecretBytes.read(from: &buf), 
-                vaultPassphrase: FfiConverterTypeSecretBytes.read(from: &buf)
+                vaultPassphrase: FfiConverterTypeSecretBytes.read(from: &buf), 
+                keyPassphrase: FfiConverterOptionTypeSecretBytes.read(from: &buf)
         )
     }
 
@@ -11106,6 +13195,7 @@ public struct FfiConverterTypeImportKey: FfiConverterRustBuffer {
         FfiConverterString.write(value.network, into: &buf)
         FfiConverterTypeSecretBytes.write(value.secret, into: &buf)
         FfiConverterTypeSecretBytes.write(value.vaultPassphrase, into: &buf)
+        FfiConverterOptionTypeSecretBytes.write(value.keyPassphrase, into: &buf)
     }
 }
 
@@ -11240,6 +13330,60 @@ public func FfiConverterTypeImportedKey_lift(_ buf: RustBuffer) throws -> Import
 #endif
 public func FfiConverterTypeImportedKey_lower(_ value: ImportedKey) -> RustBuffer {
     return FfiConverterTypeImportedKey.lower(value)
+}
+
+
+public struct KdfParams: Equatable, Hashable {
+    public var mKib: UInt32
+    public var t: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(mKib: UInt32, t: UInt32) {
+        self.mKib = mKib
+        self.t = t
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension KdfParams: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeKdfParams: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> KdfParams {
+        return
+            try KdfParams(
+                mKib: FfiConverterUInt32.read(from: &buf), 
+                t: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: KdfParams, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.mKib, into: &buf)
+        FfiConverterUInt32.write(value.t, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKdfParams_lift(_ buf: RustBuffer) throws -> KdfParams {
+    return try FfiConverterTypeKdfParams.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKdfParams_lower(_ value: KdfParams) -> RustBuffer {
+    return FfiConverterTypeKdfParams.lower(value)
 }
 
 
@@ -11433,7 +13577,16 @@ public struct Limits: Equatable, Hashable {
      * decimal wei
      */
     public var maxFeePerGas: String
-    public var maxGas: UInt64
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+     * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+     */
+    public var maxGas: UInt64?
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    public var maxRegularGas: UInt64?
     /**
      * decimal wei
      */
@@ -11449,7 +13602,7 @@ public struct Limits: Equatable, Hashable {
     public var maxConcurrentHeavy: UInt32
     /**
      * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-     * a profile names none
+     * a chain profile names none
      */
     public var maxValidSecs: UInt64
     public var eventQueue: UInt32
@@ -11470,7 +13623,15 @@ public struct Limits: Equatable, Hashable {
     public init(
         /**
          * decimal wei
-         */maxFeePerGas: String, maxGas: UInt64, 
+         */maxFeePerGas: String, 
+        /**
+         * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+         * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+         */maxGas: UInt64?, 
+        /**
+         * the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+         * none); a value lowers it
+         */maxRegularGas: UInt64?, 
         /**
          * decimal wei
          */maxCost: String, watchPollMs: UInt64, 
@@ -11482,7 +13643,7 @@ public struct Limits: Equatable, Hashable {
          */maxConcurrentHeavy: UInt32, 
         /**
          * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-         * a profile names none
+         * a chain profile names none
          */maxValidSecs: UInt64, eventQueue: UInt32, 
         /**
          * how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
@@ -11495,6 +13656,7 @@ public struct Limits: Equatable, Hashable {
          */maxNativeCost: [NativeCap]) {
         self.maxFeePerGas = maxFeePerGas
         self.maxGas = maxGas
+        self.maxRegularGas = maxRegularGas
         self.maxCost = maxCost
         self.watchPollMs = watchPollMs
         self.maxWatch = maxWatch
@@ -11522,7 +13684,8 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
         return
             try Limits(
                 maxFeePerGas: FfiConverterString.read(from: &buf), 
-                maxGas: FfiConverterUInt64.read(from: &buf), 
+                maxGas: FfiConverterOptionUInt64.read(from: &buf), 
+                maxRegularGas: FfiConverterOptionUInt64.read(from: &buf), 
                 maxCost: FfiConverterString.read(from: &buf), 
                 watchPollMs: FfiConverterUInt64.read(from: &buf), 
                 maxWatch: FfiConverterUInt32.read(from: &buf), 
@@ -11536,7 +13699,8 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
 
     public static func write(_ value: Limits, into buf: inout [UInt8]) {
         FfiConverterString.write(value.maxFeePerGas, into: &buf)
-        FfiConverterUInt64.write(value.maxGas, into: &buf)
+        FfiConverterOptionUInt64.write(value.maxGas, into: &buf)
+        FfiConverterOptionUInt64.write(value.maxRegularGas, into: &buf)
         FfiConverterString.write(value.maxCost, into: &buf)
         FfiConverterUInt64.write(value.watchPollMs, into: &buf)
         FfiConverterUInt32.write(value.maxWatch, into: &buf)
@@ -11565,13 +13729,13 @@ public func FfiConverterTypeLimits_lower(_ value: Limits) -> RustBuffer {
 
 
 /**
- * A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+ * A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
  */
 public struct LiquidityOrder: Equatable, Hashable {
     public var signer: KeyRef
     public var chain: String
     /**
-     * a DEX of the profile's list with its liquidity mark
+     * a DEX of the chain profile's list with its liquidity mark
      */
     public var dex: String
     public var inputs: [LiquidityToken]
@@ -11612,7 +13776,7 @@ public struct LiquidityOrder: Equatable, Hashable {
     // declare one manually.
     public init(signer: KeyRef, chain: String, 
         /**
-         * a DEX of the profile's list with its liquidity mark
+         * a DEX of the chain profile's list with its liquidity mark
          */dex: String, inputs: [LiquidityToken], outputs: [LiquidityToken], positionManager: String?, positionReader: String?, positionIn: String, 
         /**
          * `0x` + 64 hex; `None`: no position received
@@ -11791,8 +13955,8 @@ public func FfiConverterTypeLiquidityToken_lower(_ value: LiquidityToken) -> Rus
 
 
 /**
- * A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
- * CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+ * A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+ * CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
  */
 public struct ListedDex: Equatable, Hashable {
     /**
@@ -11859,7 +14023,7 @@ public func FfiConverterTypeListedDex_lower(_ value: ListedDex) -> RustBuffer {
 
 
 /**
- * A token of a profile's reviewed list (spec §8.2).
+ * A token of a chain profile's reviewed list (spec §8.2).
  */
 public struct ListedToken: Equatable, Hashable {
     /**
@@ -12005,6 +14169,64 @@ public func FfiConverterTypeMemoryProtection_lower(_ value: MemoryProtection) ->
 
 
 /**
+ * The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+ * public fields: their count and labels, shown to the user before sealing.
+ */
+public struct MigratedSeeds: Equatable, Hashable {
+    public var seeds: UInt32
+    public var labels: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seeds: UInt32, labels: [String]) {
+        self.seeds = seeds
+        self.labels = labels
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension MigratedSeeds: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMigratedSeeds: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MigratedSeeds {
+        return
+            try MigratedSeeds(
+                seeds: FfiConverterUInt32.read(from: &buf), 
+                labels: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: MigratedSeeds, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.seeds, into: &buf)
+        FfiConverterSequenceString.write(value.labels, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMigratedSeeds_lift(_ buf: RustBuffer) throws -> MigratedSeeds {
+    return try FfiConverterTypeMigratedSeeds.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMigratedSeeds_lower(_ value: MigratedSeeds) -> RustBuffer {
+    return FfiConverterTypeMigratedSeeds.lower(value)
+}
+
+
+/**
  * A slot of an inner `msig`: its index there and its key.
  */
 public struct MsigLeafValue: Equatable, Hashable {
@@ -12062,7 +14284,7 @@ public func FfiConverterTypeMsigLeafValue_lower(_ value: MsigLeafValue) -> RustB
 
 
 /**
- * One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+ * One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
  */
 public struct MsigMemberArgs: Equatable, Hashable {
     public var kind: UInt16
@@ -12124,7 +14346,7 @@ public func FfiConverterTypeMsigMemberArgs_lower(_ value: MsigMemberArgs) -> Rus
 
 /**
  * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
- * minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ * minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
  */
 public struct MsigRegister: Equatable, Hashable {
     public var chain: String
@@ -12197,7 +14419,7 @@ public struct MsigSlotState: Equatable, Hashable {
     public var weight: UInt16
     public var enabled: Bool
     /**
-     * accepted (CTR-UA-37; never cleared, whether enabled or not)
+     * accepted (CTR-UA-0037; never cleared, whether enabled or not)
      */
     public var accepted: Bool
     /**
@@ -12209,7 +14431,7 @@ public struct MsigSlotState: Equatable, Hashable {
     // declare one manually.
     public init(kind: UInt16, id: String, weight: UInt16, enabled: Bool, 
         /**
-         * accepted (CTR-UA-37; never cleared, whether enabled or not)
+         * accepted (CTR-UA-0037; never cleared, whether enabled or not)
          */accepted: Bool, 
         /**
          * `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
@@ -12274,7 +14496,7 @@ public func FfiConverterTypeMsigSlotState_lower(_ value: MsigSlotState) -> RustB
 
 
 /**
- * An `msig` on the profile's registry (`msig_state`).
+ * An `msig` on the chain profile's registry (`msig_state`).
  */
 public struct MsigState: Equatable, Hashable {
     public var ua: String
@@ -12299,7 +14521,7 @@ public struct MsigState: Equatable, Hashable {
      */
     public var activeWeight: UInt32
     /**
-     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
      */
     public var active: Bool
 
@@ -12322,7 +14544,7 @@ public struct MsigState: Equatable, Hashable {
          * the weight of the slots enabled and accepted
          */activeWeight: UInt32, 
         /**
-         * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+         * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
          */active: Bool) {
         self.ua = ua
         self.first = first
@@ -12602,7 +14824,7 @@ public func FfiConverterTypeNativeAddress_lower(_ value: NativeAddress) -> RustB
  */
 public struct NativeCap: Equatable, Hashable {
     /**
-     * the profile's key
+     * the chain profile's key
      */
     public var chain: String
     /**
@@ -12614,7 +14836,7 @@ public struct NativeCap: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * the profile's key
+         * the chain profile's key
          */chain: String, 
         /**
          * decimal, the chain's smallest unit (stroops on Soroban)
@@ -13361,7 +15583,7 @@ public func FfiConverterTypePay_lower(_ value: Pay) -> RustBuffer {
 
 
 /**
- * A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+ * A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
  */
 public struct PayMeta: Equatable, Hashable {
     /**
@@ -13620,7 +15842,7 @@ public func FfiConverterTypePayWithTax_lower(_ value: PayWithTax) -> RustBuffer 
 
 
 /**
- * `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+ * `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
  */
 public struct PayeeFee: Equatable, Hashable {
     public var signer: KeyRef
@@ -14430,7 +16652,7 @@ public func FfiConverterTypePqzTransfer_lower(_ value: PqzTransfer) -> RustBuffe
 
 /**
  * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
- * line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+ * line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
  * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
  */
 public struct PqzTransferMulti: Equatable, Hashable {
@@ -14850,6 +17072,225 @@ public func FfiConverterTypePqzWrapShield_lower(_ value: PqzWrapShield) -> RustB
 
 
 /**
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+ * profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+ * `BindingConfig`).
+ */
+public struct ProfileSdkConfig: Equatable, Hashable {
+    public var chainProfiles: [ChainProfile]
+    public var rpId: String?
+    public var gasTables: [GasTable]
+    public var limits: Limits?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chainProfiles: [ChainProfile], rpId: String?, gasTables: [GasTable], limits: Limits?) {
+        self.chainProfiles = chainProfiles
+        self.rpId = rpId
+        self.gasTables = gasTables
+        self.limits = limits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProfileSdkConfig: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileSdkConfig {
+        return
+            try ProfileSdkConfig(
+                chainProfiles: FfiConverterSequenceTypeChainProfile.read(from: &buf), 
+                rpId: FfiConverterOptionString.read(from: &buf), 
+                gasTables: FfiConverterSequenceTypeGasTable.read(from: &buf), 
+                limits: FfiConverterOptionTypeLimits.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProfileSdkConfig, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeChainProfile.write(value.chainProfiles, into: &buf)
+        FfiConverterOptionString.write(value.rpId, into: &buf)
+        FfiConverterSequenceTypeGasTable.write(value.gasTables, into: &buf)
+        FfiConverterOptionTypeLimits.write(value.limits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSdkConfig_lift(_ buf: RustBuffer) throws -> ProfileSdkConfig {
+    return try FfiConverterTypeProfileSdkConfig.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSdkConfig_lower(_ value: ProfileSdkConfig) -> RustBuffer {
+    return FfiConverterTypeProfileSdkConfig.lower(value)
+}
+
+
+public struct ProfileSettings: Equatable, Hashable {
+    public var rev: UInt64
+    public var chains: ChainSettingsMap
+    public var caps: Caps
+    public var defaultChain: String?
+    public var idleLockS: UInt64?
+    public var clipboard: Bool
+    public var credentials: [CredentialRef]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(rev: UInt64, chains: ChainSettingsMap, caps: Caps, defaultChain: String?, idleLockS: UInt64?, clipboard: Bool, credentials: [CredentialRef]) {
+        self.rev = rev
+        self.chains = chains
+        self.caps = caps
+        self.defaultChain = defaultChain
+        self.idleLockS = idleLockS
+        self.clipboard = clipboard
+        self.credentials = credentials
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProfileSettings: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileSettings: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileSettings {
+        return
+            try ProfileSettings(
+                rev: FfiConverterUInt64.read(from: &buf), 
+                chains: FfiConverterTypeChainSettingsMap.read(from: &buf), 
+                caps: FfiConverterTypeCaps.read(from: &buf), 
+                defaultChain: FfiConverterOptionString.read(from: &buf), 
+                idleLockS: FfiConverterOptionUInt64.read(from: &buf), 
+                clipboard: FfiConverterBool.read(from: &buf), 
+                credentials: FfiConverterSequenceTypeCredentialRef.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProfileSettings, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.rev, into: &buf)
+        FfiConverterTypeChainSettingsMap.write(value.chains, into: &buf)
+        FfiConverterTypeCaps.write(value.caps, into: &buf)
+        FfiConverterOptionString.write(value.defaultChain, into: &buf)
+        FfiConverterOptionUInt64.write(value.idleLockS, into: &buf)
+        FfiConverterBool.write(value.clipboard, into: &buf)
+        FfiConverterSequenceTypeCredentialRef.write(value.credentials, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSettings_lift(_ buf: RustBuffer) throws -> ProfileSettings {
+    return try FfiConverterTypeProfileSettings.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSettings_lower(_ value: ProfileSettings) -> RustBuffer {
+    return FfiConverterTypeProfileSettings.lower(value)
+}
+
+
+/**
+ * What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+ * (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+ */
+public struct ProfilesConfig: Equatable, Hashable {
+    public var expectApi: UInt32
+    public var needFeatures: UInt64
+    public var root: String
+    public var limits: Limits
+    /**
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     */
+    public var kdfMaxKib: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(expectApi: UInt32, needFeatures: UInt64, root: String, limits: Limits, 
+        /**
+         * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+         * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+         */kdfMaxKib: UInt32) {
+        self.expectApi = expectApi
+        self.needFeatures = needFeatures
+        self.root = root
+        self.limits = limits
+        self.kdfMaxKib = kdfMaxKib
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProfilesConfig: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfilesConfig: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfilesConfig {
+        return
+            try ProfilesConfig(
+                expectApi: FfiConverterUInt32.read(from: &buf), 
+                needFeatures: FfiConverterUInt64.read(from: &buf), 
+                root: FfiConverterString.read(from: &buf), 
+                limits: FfiConverterTypeLimits.read(from: &buf), 
+                kdfMaxKib: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProfilesConfig, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.expectApi, into: &buf)
+        FfiConverterUInt64.write(value.needFeatures, into: &buf)
+        FfiConverterString.write(value.root, into: &buf)
+        FfiConverterTypeLimits.write(value.limits, into: &buf)
+        FfiConverterUInt32.write(value.kdfMaxKib, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilesConfig_lift(_ buf: RustBuffer) throws -> ProfilesConfig {
+    return try FfiConverterTypeProfilesConfig.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilesConfig_lower(_ value: ProfilesConfig) -> RustBuffer {
+    return FfiConverterTypeProfilesConfig.lower(value)
+}
+
+
+/**
  * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
  * native `evm` key).
  */
@@ -15122,8 +17563,9 @@ public func FfiConverterTypeRegistrationBlob_lower(_ value: RegistrationBlob) ->
 
 /**
  * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
- * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
- * the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+ * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+ * of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+ * step's gas and the total.
  */
 public struct RegistrationGas: Equatable, Hashable {
     /**
@@ -15295,7 +17737,7 @@ public func FfiConverterTypeRegistrationState_lower(_ value: RegistrationState) 
 
 
 /**
- * `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+ * `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
  * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
  */
 public struct RelayFee: Equatable, Hashable {
@@ -15511,7 +17953,7 @@ public func FfiConverterTypeRescueVault_lower(_ value: RescueVault) -> RustBuffe
 
 
 /**
- * `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+ * `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
  * usual 20) past the last registered index.
  */
 public struct Restore: Equatable, Hashable {
@@ -15642,6 +18084,64 @@ public func FfiConverterTypeReviewField_lift(_ buf: RustBuffer) throws -> Review
 #endif
 public func FfiConverterTypeReviewField_lower(_ value: ReviewField) -> RustBuffer {
     return FfiConverterTypeReviewField.lower(value)
+}
+
+
+public struct ReviewItem: Equatable, Hashable {
+    public var id: UInt32
+    public var kept: Bool
+    public var setting: Setting
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: UInt32, kept: Bool, setting: Setting) {
+        self.id = id
+        self.kept = kept
+        self.setting = setting
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ReviewItem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReviewItem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReviewItem {
+        return
+            try ReviewItem(
+                id: FfiConverterUInt32.read(from: &buf), 
+                kept: FfiConverterBool.read(from: &buf), 
+                setting: FfiConverterTypeSetting.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReviewItem, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.id, into: &buf)
+        FfiConverterBool.write(value.kept, into: &buf)
+        FfiConverterTypeSetting.write(value.setting, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReviewItem_lift(_ buf: RustBuffer) throws -> ReviewItem {
+    return try FfiConverterTypeReviewItem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReviewItem_lower(_ value: ReviewItem) -> RustBuffer {
+    return FfiConverterTypeReviewItem.lower(value)
 }
 
 
@@ -16130,7 +18630,7 @@ public struct SignedOpBlob: Equatable, Hashable {
      */
     public var v: UInt32
     /**
-     * the profile's `chain_uid` (`0x` + 64 hex)
+     * the chain profile's `chain_uid` (`0x` + 64 hex)
      */
     public var chainUid: String
     /**
@@ -16185,7 +18685,7 @@ public struct SignedOpBlob: Equatable, Hashable {
          * 1
          */v: UInt32, 
         /**
-         * the profile's `chain_uid` (`0x` + 64 hex)
+         * the chain profile's `chain_uid` (`0x` + 64 hex)
          */chainUid: String, 
         /**
          * `evm`, `soroban`
@@ -16508,7 +19008,8 @@ public struct StepGas: Equatable, Hashable {
      */
     public var gas: UInt64?
     /**
-     * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
      */
     public var regularGas: UInt64?
 
@@ -16524,7 +19025,8 @@ public struct StepGas: Equatable, Hashable {
          * landed)
          */gas: UInt64?, 
         /**
-         * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+         * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+         * the estimate, whole, where the table has no row
          */regularGas: UInt64?) {
         self.entry = entry
         self.gas = gas
@@ -16781,9 +19283,10 @@ public struct SubmitQuote: Equatable, Hashable {
      */
     public var gasLimit: UInt64
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-     * known (a native send's estimate, an app's figure); 0 on the gateway path
+     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
+     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * as the base; 0 on the gateway path
      */
     public var regularGas: UInt64
     /**
@@ -16804,7 +19307,7 @@ public struct SubmitQuote: Equatable, Hashable {
      */
     public var feeToRelayer: String
     /**
-     * the gateways the body goes to, by index in the profile's list
+     * the gateways the body goes to, by index in the chain profile's list
      */
     public var gateways: [UInt32]
     /**
@@ -16829,9 +19332,10 @@ public struct SubmitQuote: Equatable, Hashable {
          * the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
          */gasLimit: UInt64, 
         /**
-         * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-         * held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-         * known (a native send's estimate, an app's figure); 0 on the gateway path
+         * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-0033): the part held to the regular cap
+         * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+         * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+         * as the base; 0 on the gateway path
          */regularGas: UInt64, 
         /**
          * what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -16845,7 +19349,7 @@ public struct SubmitQuote: Equatable, Hashable {
          * the operation's own fee to its relayer, as signed
          */feeToRelayer: String, 
         /**
-         * the gateways the body goes to, by index in the profile's list
+         * the gateways the body goes to, by index in the chain profile's list
          */gateways: [UInt32], 
         /**
          * the payer's transaction nonce
@@ -17028,7 +19532,7 @@ public struct TokenInfo: Equatable, Hashable {
     public var symbol: String
     public var decimals: UInt8
     /**
-     * on the profile's reviewed list
+     * on the chain profile's reviewed list
      */
     public var listed: Bool
     /**
@@ -17043,7 +19547,7 @@ public struct TokenInfo: Equatable, Hashable {
          * `0x` + 40 hex, lower case
          */address: String, name: String, symbol: String, decimals: UInt8, 
         /**
-         * on the profile's reviewed list
+         * on the chain profile's reviewed list
          */listed: Bool, 
         /**
          * what a screen shows: the symbol, with `[unlisted]` before an unlisted one's
@@ -17108,7 +19612,7 @@ public func FfiConverterTypeTokenInfo_lower(_ value: TokenInfo) -> RustBuffer {
 
 
 /**
- * A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+ * A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
  * `receive_token`, each settlement at least `min_fill` unless it closes the order.
  */
 public struct TradeOrder: Equatable, Hashable {
@@ -17116,7 +19620,7 @@ public struct TradeOrder: Equatable, Hashable {
     public var chain: String
     public var sellToken: String
     /**
-     * a DEX of the profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-0035)
      */
     public var dex: String
     public var receiveToken: String
@@ -17153,7 +19657,7 @@ public struct TradeOrder: Equatable, Hashable {
     // declare one manually.
     public init(signer: KeyRef, chain: String, sellToken: String, 
         /**
-         * a DEX of the profile's list (CLI-SGN-35)
+         * a DEX of the chain profile's list (CLI-SGN-0035)
          */dex: String, receiveToken: String, amount: String, receiveAmount: String, minFill: String, 
         /**
          * the DEX fee rate the order accepts on what it receives, in millionths (at most 10,000)
@@ -17351,7 +19855,7 @@ public func FfiConverterTypeTransfer_lower(_ value: Transfer) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAAcceptAdmin
  */
 public struct UaAcceptAdmin: Equatable, Hashable {
@@ -17363,7 +19867,7 @@ public struct UaAcceptAdmin: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17375,7 +19879,7 @@ public struct UaAcceptAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17437,7 +19941,7 @@ public func FfiConverterTypeUaAcceptAdmin_lower(_ value: UaAcceptAdmin) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveDexRelease
  */
 public struct UaApproveDexRelease: Equatable, Hashable {
@@ -17456,7 +19960,7 @@ public struct UaApproveDexRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17468,7 +19972,7 @@ public struct UaApproveDexRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, envVersion: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17551,7 +20055,7 @@ public func FfiConverterTypeUaApproveDexRelease_lower(_ value: UaApproveDexRelea
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveRelease
  */
 public struct UaApproveRelease: Equatable, Hashable {
@@ -17574,7 +20078,7 @@ public struct UaApproveRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17586,7 +20090,7 @@ public struct UaApproveRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, envVersion: String, initSelector: String, interfaceId: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17681,7 +20185,7 @@ public func FfiConverterTypeUaApproveRelease_lower(_ value: UaApproveRelease) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveTokenRelease
  */
 public struct UaApproveTokenRelease: Equatable, Hashable {
@@ -17701,7 +20205,7 @@ public struct UaApproveTokenRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17713,7 +20217,7 @@ public struct UaApproveTokenRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, envVersion: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17799,7 +20303,7 @@ public func FfiConverterTypeUaApproveTokenRelease_lower(_ value: UaApproveTokenR
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelGrant
  */
 public struct UaCancelGrant: Equatable, Hashable {
@@ -17813,7 +20317,7 @@ public struct UaCancelGrant: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17825,7 +20329,7 @@ public struct UaCancelGrant: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17893,7 +20397,7 @@ public func FfiConverterTypeUaCancelGrant_lower(_ value: UaCancelGrant) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonce
  */
 public struct UaCancelNonce: Equatable, Hashable {
@@ -17905,7 +20409,7 @@ public struct UaCancelNonce: Equatable, Hashable {
     public var batch: String
     public var lane: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17917,7 +20421,7 @@ public struct UaCancelNonce: Equatable, Hashable {
          * the lane, decimal
          */batch: String, lane: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17979,7 +20483,7 @@ public func FfiConverterTypeUaCancelNonce_lower(_ value: UaCancelNonce) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonceFor
  */
 public struct UaCancelNonceFor: Equatable, Hashable {
@@ -17992,7 +20496,7 @@ public struct UaCancelNonceFor: Equatable, Hashable {
     public var target: String
     public var lane: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18004,7 +20508,7 @@ public struct UaCancelNonceFor: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, lane: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18069,7 +20573,7 @@ public func FfiConverterTypeUaCancelNonceFor_lower(_ value: UaCancelNonceFor) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelRate
  */
 public struct UaCancelRate: Equatable, Hashable {
@@ -18081,7 +20585,7 @@ public struct UaCancelRate: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18093,7 +20597,7 @@ public struct UaCancelRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18155,7 +20659,7 @@ public func FfiConverterTypeUaCancelRate_lower(_ value: UaCancelRate) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateDex
  */
 public struct UaCreateDex: Equatable, Hashable {
@@ -18170,7 +20674,7 @@ public struct UaCreateDex: Equatable, Hashable {
     public var salt: String
     public var config: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18182,7 +20686,7 @@ public struct UaCreateDex: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, salt: String, config: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18253,7 +20757,7 @@ public func FfiConverterTypeUaCreateDex_lower(_ value: UaCreateDex) -> RustBuffe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateInstance
  */
 public struct UaCreateInstance: Equatable, Hashable {
@@ -18270,7 +20774,7 @@ public struct UaCreateInstance: Equatable, Hashable {
     public var salt: String
     public var initCall: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18282,7 +20786,7 @@ public struct UaCreateInstance: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, salt: String, initCall: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18359,7 +20863,7 @@ public func FfiConverterTypeUaCreateInstance_lower(_ value: UaCreateInstance) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateToken
  */
 public struct UaCreateToken: Equatable, Hashable {
@@ -18375,7 +20879,7 @@ public struct UaCreateToken: Equatable, Hashable {
     public var salt: String
     public var config: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18387,7 +20891,7 @@ public struct UaCreateToken: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, salt: String, config: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18461,7 +20965,7 @@ public func FfiConverterTypeUaCreateToken_lower(_ value: UaCreateToken) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateDex
  */
 public struct UaDeprecateDex: Equatable, Hashable {
@@ -18475,7 +20979,7 @@ public struct UaDeprecateDex: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18487,7 +20991,7 @@ public struct UaDeprecateDex: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18555,7 +21059,7 @@ public func FfiConverterTypeUaDeprecateDex_lower(_ value: UaDeprecateDex) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateRelease
  */
 public struct UaDeprecateRelease: Equatable, Hashable {
@@ -18571,7 +21075,7 @@ public struct UaDeprecateRelease: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18583,7 +21087,7 @@ public struct UaDeprecateRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18657,7 +21161,7 @@ public func FfiConverterTypeUaDeprecateRelease_lower(_ value: UaDeprecateRelease
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateToken
  */
 public struct UaDeprecateToken: Equatable, Hashable {
@@ -18672,7 +21176,7 @@ public struct UaDeprecateToken: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18684,7 +21188,7 @@ public struct UaDeprecateToken: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18755,7 +21259,7 @@ public func FfiConverterTypeUaDeprecateToken_lower(_ value: UaDeprecateToken) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableFeature
  */
 public struct UaDisableFeature: Equatable, Hashable {
@@ -18768,7 +21272,7 @@ public struct UaDisableFeature: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18780,7 +21284,7 @@ public struct UaDisableFeature: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18845,7 +21349,7 @@ public func FfiConverterTypeUaDisableFeature_lower(_ value: UaDisableFeature) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableWrap
  */
 public struct UaDisableWrap: Equatable, Hashable {
@@ -18859,7 +21363,7 @@ public struct UaDisableWrap: Equatable, Hashable {
     public var leg: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18871,7 +21375,7 @@ public struct UaDisableWrap: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, leg: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18939,7 +21443,7 @@ public func FfiConverterTypeUaDisableWrap_lower(_ value: UaDisableWrap) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAEnableFeature
  */
 public struct UaEnableFeature: Equatable, Hashable {
@@ -18952,7 +21456,7 @@ public struct UaEnableFeature: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18964,7 +21468,7 @@ public struct UaEnableFeature: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19029,7 +21533,7 @@ public func FfiConverterTypeUaEnableFeature_lower(_ value: UaEnableFeature) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAExecuteRate
  */
 public struct UaExecuteRate: Equatable, Hashable {
@@ -19041,7 +21545,7 @@ public struct UaExecuteRate: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19053,7 +21557,7 @@ public struct UaExecuteRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19115,7 +21619,7 @@ public func FfiConverterTypeUaExecuteRate_lower(_ value: UaExecuteRate) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAForceTransfer
  */
 public struct UaForceTransfer: Equatable, Hashable {
@@ -19129,7 +21633,7 @@ public struct UaForceTransfer: Equatable, Hashable {
     public var recordId: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19141,7 +21645,7 @@ public struct UaForceTransfer: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, recordId: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19209,7 +21713,7 @@ public func FfiConverterTypeUaForceTransfer_lower(_ value: UaForceTransfer) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAFreeze
  */
 public struct UaFreeze: Equatable, Hashable {
@@ -19224,7 +21728,7 @@ public struct UaFreeze: Equatable, Hashable {
     public var refId: String
     public var recordId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19236,7 +21740,7 @@ public struct UaFreeze: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, refId: String, recordId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19307,7 +21811,7 @@ public func FfiConverterTypeUaFreeze_lower(_ value: UaFreeze) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAGrantRole
  */
 public struct UaGrantRole: Equatable, Hashable {
@@ -19321,7 +21825,7 @@ public struct UaGrantRole: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19333,7 +21837,7 @@ public struct UaGrantRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19474,7 +21978,7 @@ public func FfiConverterTypeUaLine_lower(_ value: UaLine) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMint
  */
 public struct UaMint: Equatable, Hashable {
@@ -19488,7 +21992,7 @@ public struct UaMint: Equatable, Hashable {
     public var to: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19500,7 +22004,7 @@ public struct UaMint: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, to: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19568,7 +22072,7 @@ public func FfiConverterTypeUaMint_lower(_ value: UaMint) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMintToUA
  */
 public struct UaMintToUa: Equatable, Hashable {
@@ -19582,7 +22086,7 @@ public struct UaMintToUa: Equatable, Hashable {
     public var to: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19594,7 +22098,7 @@ public struct UaMintToUa: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, to: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19662,7 +22166,7 @@ public func FfiConverterTypeUaMintToUA_lower(_ value: UaMintToUa) -> RustBuffer 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAOperatorTransfer
  */
 public struct UaOperatorTransfer: Equatable, Hashable {
@@ -19678,7 +22182,7 @@ public struct UaOperatorTransfer: Equatable, Hashable {
     public var amount: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19690,7 +22194,7 @@ public struct UaOperatorTransfer: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, to: String, amount: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19764,7 +22268,7 @@ public func FfiConverterTypeUaOperatorTransfer_lower(_ value: UaOperatorTransfer
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPause
  */
 public struct UaPause: Equatable, Hashable {
@@ -19778,7 +22282,7 @@ public struct UaPause: Equatable, Hashable {
     public var refId: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19790,7 +22294,7 @@ public struct UaPause: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, refId: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19858,7 +22362,7 @@ public func FfiConverterTypeUaPause_lower(_ value: UaPause) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzCancelVerifier
  */
 public struct UaPqzCancelVerifier: Equatable, Hashable {
@@ -19870,7 +22374,7 @@ public struct UaPqzCancelVerifier: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19882,7 +22386,7 @@ public struct UaPqzCancelVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19944,7 +22448,7 @@ public func FfiConverterTypeUaPqzCancelVerifier_lower(_ value: UaPqzCancelVerifi
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzRevokeVerifier
  */
 public struct UaPqzRevokeVerifier: Equatable, Hashable {
@@ -19956,7 +22460,7 @@ public struct UaPqzRevokeVerifier: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19968,7 +22472,7 @@ public struct UaPqzRevokeVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20030,7 +22534,7 @@ public func FfiConverterTypeUaPqzRevokeVerifier_lower(_ value: UaPqzRevokeVerifi
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzSetVerifier
  */
 public struct UaPqzSetVerifier: Equatable, Hashable {
@@ -20043,7 +22547,7 @@ public struct UaPqzSetVerifier: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20055,7 +22559,7 @@ public struct UaPqzSetVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20120,7 +22624,7 @@ public func FfiConverterTypeUaPqzSetVerifier_lower(_ value: UaPqzSetVerifier) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAProposeRate
  */
 public struct UaProposeRate: Equatable, Hashable {
@@ -20135,7 +22639,7 @@ public struct UaProposeRate: Equatable, Hashable {
     public var num: String
     public var den: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20147,7 +22651,7 @@ public struct UaProposeRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, leg: String, num: String, den: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20218,7 +22722,7 @@ public func FfiConverterTypeUaProposeRate_lower(_ value: UaProposeRate) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishClassEnv
  */
 public struct UaPublishClassEnv: Equatable, Hashable {
@@ -20234,7 +22738,7 @@ public struct UaPublishClassEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20246,7 +22750,7 @@ public struct UaPublishClassEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20320,7 +22824,7 @@ public func FfiConverterTypeUaPublishClassEnv_lower(_ value: UaPublishClassEnv) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishDexEnv
  */
 public struct UaPublishDexEnv: Equatable, Hashable {
@@ -20334,7 +22838,7 @@ public struct UaPublishDexEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20346,7 +22850,7 @@ public struct UaPublishDexEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20414,7 +22918,7 @@ public func FfiConverterTypeUaPublishDexEnv_lower(_ value: UaPublishDexEnv) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishTokenEnv
  */
 public struct UaPublishTokenEnv: Equatable, Hashable {
@@ -20429,7 +22933,7 @@ public struct UaPublishTokenEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20441,7 +22945,7 @@ public struct UaPublishTokenEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20512,7 +23016,7 @@ public func FfiConverterTypeUaPublishTokenEnv_lower(_ value: UaPublishTokenEnv) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARecordOrder
  */
 public struct UaRecordOrder: Equatable, Hashable {
@@ -20530,7 +23034,7 @@ public struct UaRecordOrder: Equatable, Hashable {
     public var maxAmount: String
     public var freezeUntil: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20542,7 +23046,7 @@ public struct UaRecordOrder: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, orderId: String, documentHash: String, subject: String, beneficiary: String, maxAmount: String, freezeUntil: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20622,7 +23126,7 @@ public func FfiConverterTypeUaRecordOrder_lower(_ value: UaRecordOrder) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceAdmin
  */
 public struct UaRenounceAdmin: Equatable, Hashable {
@@ -20634,7 +23138,7 @@ public struct UaRenounceAdmin: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20646,7 +23150,7 @@ public struct UaRenounceAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20708,7 +23212,7 @@ public func FfiConverterTypeUaRenounceAdmin_lower(_ value: UaRenounceAdmin) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceRole
  */
 public struct UaRenounceRole: Equatable, Hashable {
@@ -20721,7 +23225,7 @@ public struct UaRenounceRole: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20733,7 +23237,7 @@ public struct UaRenounceRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20798,7 +23302,7 @@ public func FfiConverterTypeUaRenounceRole_lower(_ value: UaRenounceRole) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeApproval
  */
 public struct UaRevokeApproval: Equatable, Hashable {
@@ -20811,7 +23315,7 @@ public struct UaRevokeApproval: Equatable, Hashable {
     public var target: String
     public var key: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20823,7 +23327,7 @@ public struct UaRevokeApproval: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, key: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20888,7 +23392,7 @@ public func FfiConverterTypeUaRevokeApproval_lower(_ value: UaRevokeApproval) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeOrder
  */
 public struct UaRevokeOrder: Equatable, Hashable {
@@ -20902,7 +23406,7 @@ public struct UaRevokeOrder: Equatable, Hashable {
     public var recordId: String
     public var reasonRef: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20914,7 +23418,7 @@ public struct UaRevokeOrder: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, recordId: String, reasonRef: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20982,7 +23486,7 @@ public func FfiConverterTypeUaRevokeOrder_lower(_ value: UaRevokeOrder) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeRole
  */
 public struct UaRevokeRole: Equatable, Hashable {
@@ -20996,7 +23500,7 @@ public struct UaRevokeRole: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21008,7 +23512,7 @@ public struct UaRevokeRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21076,7 +23580,7 @@ public func FfiConverterTypeUaRevokeRole_lower(_ value: UaRevokeRole) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAllowed
  */
 public struct UaSetAllowed: Equatable, Hashable {
@@ -21090,7 +23594,7 @@ public struct UaSetAllowed: Equatable, Hashable {
     public var accounts: [String]
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21102,7 +23606,7 @@ public struct UaSetAllowed: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21170,7 +23674,7 @@ public func FfiConverterTypeUaSetAllowed_lower(_ value: UaSetAllowed) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorKey
  */
 public struct UaSetAuditorKey: Equatable, Hashable {
@@ -21185,7 +23689,7 @@ public struct UaSetAuditorKey: Equatable, Hashable {
     public var epoch: String
     public var pop: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21197,7 +23701,7 @@ public struct UaSetAuditorKey: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newKey: String, epoch: String, pop: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21268,7 +23772,7 @@ public func FfiConverterTypeUaSetAuditorKey_lower(_ value: UaSetAuditorKey) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorUA
  */
 public struct UaSetAuditorUa: Equatable, Hashable {
@@ -21283,7 +23787,7 @@ public struct UaSetAuditorUa: Equatable, Hashable {
     public var epoch: String
     public var consent: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21295,7 +23799,7 @@ public struct UaSetAuditorUa: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newAuditor: String, epoch: String, consent: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21366,7 +23870,7 @@ public func FfiConverterTypeUaSetAuditorUA_lower(_ value: UaSetAuditorUa) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetChainEntries
  */
 public struct UaSetChainEntries: Equatable, Hashable {
@@ -21379,7 +23883,7 @@ public struct UaSetChainEntries: Equatable, Hashable {
     public var target: String
     public var entries: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21391,7 +23895,7 @@ public struct UaSetChainEntries: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, entries: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21456,7 +23960,7 @@ public func FfiConverterTypeUaSetChainEntries_lower(_ value: UaSetChainEntries) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetClassKindEnabled
  */
 public struct UaSetClassKindEnabled: Equatable, Hashable {
@@ -21471,7 +23975,7 @@ public struct UaSetClassKindEnabled: Equatable, Hashable {
     public var kind: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21483,7 +23987,7 @@ public struct UaSetClassKindEnabled: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21554,7 +24058,7 @@ public func FfiConverterTypeUaSetClassKindEnabled_lower(_ value: UaSetClassKindE
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetCompliance
  */
 public struct UaSetCompliance: Equatable, Hashable {
@@ -21569,7 +24073,7 @@ public struct UaSetCompliance: Equatable, Hashable {
     public var flags: [String]
     public var until: [String]
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21581,7 +24085,7 @@ public struct UaSetCompliance: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], flags: [String], until: [String], 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21652,7 +24156,7 @@ public func FfiConverterTypeUaSetCompliance_lower(_ value: UaSetCompliance) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetDenied
  */
 public struct UaSetDenied: Equatable, Hashable {
@@ -21666,7 +24170,7 @@ public struct UaSetDenied: Equatable, Hashable {
     public var accounts: [String]
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21678,7 +24182,7 @@ public struct UaSetDenied: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21746,7 +24250,7 @@ public func FfiConverterTypeUaSetDenied_lower(_ value: UaSetDenied) -> RustBuffe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetExchangeTarget
  */
 public struct UaSetExchangeTarget: Equatable, Hashable {
@@ -21760,7 +24264,7 @@ public struct UaSetExchangeTarget: Equatable, Hashable {
     public var exchangeTarget: String
     public var listed: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21772,7 +24276,7 @@ public struct UaSetExchangeTarget: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, exchangeTarget: String, listed: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21840,7 +24344,7 @@ public func FfiConverterTypeUaSetExchangeTarget_lower(_ value: UaSetExchangeTarg
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetFeeSplit
  */
 public struct UaSetFeeSplit: Equatable, Hashable {
@@ -21854,7 +24358,7 @@ public struct UaSetFeeSplit: Equatable, Hashable {
     public var relayerSharePpm: String
     public var treasury: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21866,7 +24370,7 @@ public struct UaSetFeeSplit: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, relayerSharePpm: String, treasury: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21934,7 +24438,7 @@ public func FfiConverterTypeUaSetFeeSplit_lower(_ value: UaSetFeeSplit) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetGrant
  */
 public struct UaSetGrant: Equatable, Hashable {
@@ -21949,7 +24453,7 @@ public struct UaSetGrant: Equatable, Hashable {
     public var holder: String
     public var terms: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21961,7 +24465,7 @@ public struct UaSetGrant: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, holder: String, terms: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22032,7 +24536,7 @@ public func FfiConverterTypeUaSetGrant_lower(_ value: UaSetGrant) -> RustBuffer 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetKycProvider
  */
 public struct UaSetKycProvider: Equatable, Hashable {
@@ -22046,7 +24550,7 @@ public struct UaSetKycProvider: Equatable, Hashable {
     public var provider: String
     public var enabled: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22058,7 +24562,7 @@ public struct UaSetKycProvider: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, provider: String, enabled: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22126,7 +24630,7 @@ public func FfiConverterTypeUaSetKycProvider_lower(_ value: UaSetKycProvider) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetListedOnly
  */
 public struct UaSetListedOnly: Equatable, Hashable {
@@ -22139,7 +24643,7 @@ public struct UaSetListedOnly: Equatable, Hashable {
     public var target: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22151,7 +24655,7 @@ public struct UaSetListedOnly: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22216,7 +24720,7 @@ public func FfiConverterTypeUaSetListedOnly_lower(_ value: UaSetListedOnly) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMarket
  */
 public struct UaSetMarket: Equatable, Hashable {
@@ -22231,7 +24735,7 @@ public struct UaSetMarket: Equatable, Hashable {
     public var quote: String
     public var listed: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22243,7 +24747,7 @@ public struct UaSetMarket: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, base: String, quote: String, listed: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22314,7 +24818,7 @@ public func FfiConverterTypeUaSetMarket_lower(_ value: UaSetMarket) -> RustBuffe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxSupply
  */
 public struct UaSetMaxSupply: Equatable, Hashable {
@@ -22327,7 +24831,7 @@ public struct UaSetMaxSupply: Equatable, Hashable {
     public var target: String
     public var maxSupply: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22339,7 +24843,7 @@ public struct UaSetMaxSupply: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, maxSupply: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22404,7 +24908,7 @@ public func FfiConverterTypeUaSetMaxSupply_lower(_ value: UaSetMaxSupply) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxWrapSupply
  */
 public struct UaSetMaxWrapSupply: Equatable, Hashable {
@@ -22417,7 +24921,7 @@ public struct UaSetMaxWrapSupply: Equatable, Hashable {
     public var target: String
     public var maxWrapSupply: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22429,7 +24933,7 @@ public struct UaSetMaxWrapSupply: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, maxWrapSupply: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22494,7 +24998,7 @@ public func FfiConverterTypeUaSetMaxWrapSupply_lower(_ value: UaSetMaxWrapSupply
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetProofStore
  */
 public struct UaSetProofStore: Equatable, Hashable {
@@ -22507,7 +25011,7 @@ public struct UaSetProofStore: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22519,7 +25023,7 @@ public struct UaSetProofStore: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22584,7 +25088,7 @@ public func FfiConverterTypeUaSetProofStore_lower(_ value: UaSetProofStore) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRate
  */
 public struct UaSetTaxRate: Equatable, Hashable {
@@ -22597,7 +25101,7 @@ public struct UaSetTaxRate: Equatable, Hashable {
     public var target: String
     public var ratePpm: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22609,7 +25113,7 @@ public struct UaSetTaxRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, ratePpm: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22674,7 +25178,7 @@ public func FfiConverterTypeUaSetTaxRate_lower(_ value: UaSetTaxRate) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRecipient
  */
 public struct UaSetTaxRecipient: Equatable, Hashable {
@@ -22687,7 +25191,7 @@ public struct UaSetTaxRecipient: Equatable, Hashable {
     public var target: String
     public var taxRecipient: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22699,7 +25203,7 @@ public struct UaSetTaxRecipient: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, taxRecipient: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22764,7 +25268,7 @@ public func FfiConverterTypeUaSetTaxRecipient_lower(_ value: UaSetTaxRecipient) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTokenKindEnabled
  */
 public struct UaSetTokenKindEnabled: Equatable, Hashable {
@@ -22778,7 +25282,7 @@ public struct UaSetTokenKindEnabled: Equatable, Hashable {
     public var kind: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22790,7 +25294,7 @@ public struct UaSetTokenKindEnabled: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22858,7 +25362,7 @@ public func FfiConverterTypeUaSetTokenKindEnabled_lower(_ value: UaSetTokenKindE
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetVerifierFee
  */
 public struct UaSetVerifierFee: Equatable, Hashable {
@@ -22871,7 +25375,7 @@ public struct UaSetVerifierFee: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22883,7 +25387,7 @@ public struct UaSetVerifierFee: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22948,7 +25452,7 @@ public func FfiConverterTypeUaSetVerifierFee_lower(_ value: UaSetVerifierFee) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapLimits
  */
 public struct UaSetWrapLimits: Equatable, Hashable {
@@ -22964,7 +25468,7 @@ public struct UaSetWrapLimits: Equatable, Hashable {
     public var wrapList: Bool
     public var unwrapList: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22976,7 +25480,7 @@ public struct UaSetWrapLimits: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, legs: String, netUnwrap: Bool, wrapList: Bool, unwrapList: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23050,7 +25554,7 @@ public func FfiConverterTypeUaSetWrapLimits_lower(_ value: UaSetWrapLimits) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapMember
  */
 public struct UaSetWrapMember: Equatable, Hashable {
@@ -23065,7 +25569,7 @@ public struct UaSetWrapMember: Equatable, Hashable {
     public var canWrap: Bool
     public var canUnwrap: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23077,7 +25581,7 @@ public struct UaSetWrapMember: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, canWrap: Bool, canUnwrap: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23148,7 +25652,7 @@ public func FfiConverterTypeUaSetWrapMember_lower(_ value: UaSetWrapMember) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UATransferAdmin
  */
 public struct UaTransferAdmin: Equatable, Hashable {
@@ -23161,7 +25665,7 @@ public struct UaTransferAdmin: Equatable, Hashable {
     public var target: String
     public var newAdmin: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23173,7 +25677,7 @@ public struct UaTransferAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newAdmin: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23238,7 +25742,7 @@ public func FfiConverterTypeUaTransferAdmin_lower(_ value: UaTransferAdmin) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnfreeze
  */
 public struct UaUnfreeze: Equatable, Hashable {
@@ -23252,7 +25756,7 @@ public struct UaUnfreeze: Equatable, Hashable {
     public var account: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23264,7 +25768,7 @@ public struct UaUnfreeze: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23332,7 +25836,7 @@ public func FfiConverterTypeUaUnfreeze_lower(_ value: UaUnfreeze) -> RustBuffer 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnpause
  */
 public struct UaUnpause: Equatable, Hashable {
@@ -23345,7 +25849,7 @@ public struct UaUnpause: Equatable, Hashable {
     public var target: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23357,7 +25861,7 @@ public struct UaUnpause: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23700,7 +26204,7 @@ public func FfiConverterTypeUnwrapToUa_lower(_ value: UnwrapToUa) -> RustBuffer 
 
 
 /**
- * `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+ * `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
  * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
  * **stored** structure, sent by `payer`.
  */
@@ -23791,6 +26295,68 @@ public func FfiConverterTypeUpdateMsig_lift(_ buf: RustBuffer) throws -> UpdateM
 #endif
 public func FfiConverterTypeUpdateMsig_lower(_ value: UpdateMsig) -> RustBuffer {
     return FfiConverterTypeUpdateMsig.lower(value)
+}
+
+
+public struct UserProfileInfo: Equatable, Hashable {
+    public var id: String
+    public var name: String
+    public var protected: Bool
+    public var hidden: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, name: String, protected: Bool, hidden: Bool) {
+        self.id = id
+        self.name = name
+        self.protected = protected
+        self.hidden = hidden
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension UserProfileInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUserProfileInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UserProfileInfo {
+        return
+            try UserProfileInfo(
+                id: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                protected: FfiConverterBool.read(from: &buf), 
+                hidden: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: UserProfileInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterBool.write(value.protected, into: &buf)
+        FfiConverterBool.write(value.hidden, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfileInfo_lift(_ buf: RustBuffer) throws -> UserProfileInfo {
+    return try FfiConverterTypeUserProfileInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfileInfo_lower(_ value: UserProfileInfo) -> RustBuffer {
+    return FfiConverterTypeUserProfileInfo.lower(value)
 }
 
 
@@ -24035,7 +26601,7 @@ public struct WrapOrder: Equatable, Hashable {
      */
     public var token: String
     /**
-     * a wrapper of the profile's list
+     * a wrapper of the chain profile's list
      */
     public var wrappedToken: String
     public var amount: String
@@ -24059,7 +26625,7 @@ public struct WrapOrder: Equatable, Hashable {
          * the underlying: the order's domain
          */token: String, 
         /**
-         * a wrapper of the profile's list
+         * a wrapper of the chain profile's list
          */wrappedToken: String, amount: String, minMinted: String, minFill: String, fee: String, relayer: String, destination: String?, flags: UInt8, batch: String, 
         /**
          * `None`: the lane's floor on the underlying
@@ -25024,13 +27590,20 @@ public struct ZetherTransfer: Equatable, Hashable {
      */
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    public var auditor: ZetherAuditorChoice?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(seed: String, account: UInt32, chain: String, token: String, batch: String, toUa: String, amount: String, validUntilBlock: UInt64, envelope: Envelope, 
         /**
          * the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
-         */tableBits: UInt32?, boundBits: UInt32?) {
+         */tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+         */auditor: ZetherAuditorChoice? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -25042,6 +27615,7 @@ public struct ZetherTransfer: Equatable, Hashable {
         self.envelope = envelope
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.auditor = auditor
     }
 
     
@@ -25070,7 +27644,8 @@ public struct FfiConverterTypeZetherTransfer: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf)
         )
     }
 
@@ -25086,6 +27661,7 @@ public struct FfiConverterTypeZetherTransfer: FfiConverterRustBuffer {
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
     }
 }
 
@@ -25107,7 +27683,7 @@ public func FfiConverterTypeZetherTransfer_lower(_ value: ZetherTransfer) -> Rus
 
 /**
  * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
- * the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+ * the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
  * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
  * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
  * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -25126,10 +27702,17 @@ public struct ZetherTransferMulti: Equatable, Hashable {
     public var envelope: Envelope
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    public var auditor: ZetherAuditorChoice?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, recipients: [ZetherLeg], decoys: UInt32, decoyFee: String, uaSignerGas: UInt64, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?) {
+    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, recipients: [ZetherLeg], decoys: UInt32, decoyFee: String, uaSignerGas: UInt64, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+         */auditor: ZetherAuditorChoice? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -25143,6 +27726,7 @@ public struct ZetherTransferMulti: Equatable, Hashable {
         self.envelope = envelope
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.auditor = auditor
     }
 
     
@@ -25173,7 +27757,8 @@ public struct FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf)
         )
     }
 
@@ -25191,6 +27776,7 @@ public struct FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer {
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
     }
 }
 
@@ -25698,7 +28284,7 @@ public func FfiConverterTypeAuthError_lower(_ value: AuthError) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+ * What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
  * read at the `finalized` block, or endpoint 0's alone under `failover`.
  */
 
@@ -25837,6 +28423,83 @@ public func FfiConverterTypeClass_lift(_ buf: RustBuffer) throws -> Class {
 #endif
 public func FfiConverterTypeClass_lower(_ value: Class) -> RustBuffer {
     return FfiConverterTypeClass.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum CredentialKind: Equatable, Hashable {
+    
+    case bearer
+    case hmac
+    case header(String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CredentialKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCredentialKind: FfiConverterRustBuffer {
+    typealias SwiftType = CredentialKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CredentialKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .bearer
+        
+        case 2: return .hmac
+        
+        case 3: return .header(try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CredentialKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .bearer:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .hmac:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .header(v1):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialKind_lift(_ buf: RustBuffer) throws -> CredentialKind {
+    return try FfiConverterTypeCredentialKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialKind_lower(_ value: CredentialKind) -> RustBuffer {
+    return FfiConverterTypeCredentialKind.lower(value)
 }
 
 
@@ -26045,6 +28708,80 @@ public func FfiConverterTypeEndpointAuth_lower(_ value: EndpointAuth) -> RustBuf
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum EndpointList: Equatable, Hashable {
+    
+    case rpc
+    case gateways
+    case verifiers
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EndpointList: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEndpointList: FfiConverterRustBuffer {
+    typealias SwiftType = EndpointList
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EndpointList {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .rpc
+        
+        case 2: return .gateways
+        
+        case 3: return .verifiers
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: EndpointList, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .rpc:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .gateways:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .verifiers:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpointList_lift(_ buf: RustBuffer) throws -> EndpointList {
+    return try FfiConverterTypeEndpointList.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpointList_lower(_ value: EndpointList) -> RustBuffer {
+    return FfiConverterTypeEndpointList.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
  * An SDK event (appended only).
  */
@@ -26073,7 +28810,7 @@ public enum Event: Equatable, Hashable {
     case opState(op: String, state: OpState
     )
     /**
-     * A watched token's balance moved at the profile's final block (spec §14).
+     * A watched token's balance moved at the chain profile's final block (spec §14).
      */
     case balanceChanged(account: String, chain: String, token: String
     )
@@ -26087,6 +28824,19 @@ public enum Event: Equatable, Hashable {
      */
     case stateChanged(rev: UInt64
     )
+    /**
+     * user-profiles spec §6, §7.2, §11: an index row or name hint that differs from the profile's envelope; an item, a
+     * manifest, an envelope or a generation below its manifest or anchor; an item its manifest lists but whose file is
+     * missing. No field: no id, name or path.
+     */
+    case profileIndexMismatch
+    case profileRollback
+    case profileDamaged
+    /**
+     * A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+     * protected open removes it (review A-7, plan W7). No field.
+     */
+    case profileKeychainStale
 
 
 
@@ -26139,6 +28889,14 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
         
         case 11: return .stateChanged(rev: try FfiConverterUInt64.read(from: &buf)
         )
+        
+        case 12: return .profileIndexMismatch
+        
+        case 13: return .profileRollback
+        
+        case 14: return .profileDamaged
+        
+        case 15: return .profileKeychainStale
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -26206,6 +28964,22 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
             writeInt(&buf, Int32(11))
             FfiConverterUInt64.write(rev, into: &buf)
             
+        
+        case .profileIndexMismatch:
+            writeInt(&buf, Int32(12))
+        
+        
+        case .profileRollback:
+            writeInt(&buf, Int32(13))
+        
+        
+        case .profileDamaged:
+            writeInt(&buf, Int32(14))
+        
+        
+        case .profileKeychainStale:
+            writeInt(&buf, Int32(15))
+        
         }
     }
 }
@@ -26310,6 +29084,72 @@ public func FfiConverterTypeExecuteCall_lift(_ buf: RustBuffer) throws -> Execut
 #endif
 public func FfiConverterTypeExecuteCall_lower(_ value: ExecuteCall) -> RustBuffer {
     return FfiConverterTypeExecuteCall.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+ */
+
+public enum ExportTarget: Equatable, Hashable {
+    
+    case path(String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ExportTarget: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeExportTarget: FfiConverterRustBuffer {
+    typealias SwiftType = ExportTarget
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExportTarget {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .path(try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ExportTarget, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .path(v1):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExportTarget_lift(_ buf: RustBuffer) throws -> ExportTarget {
+    return try FfiConverterTypeExportTarget.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExportTarget_lower(_ value: ExportTarget) -> RustBuffer {
+    return FfiConverterTypeExportTarget.lower(value)
 }
 
 
@@ -26435,46 +29275,72 @@ public func FfiConverterTypeFamily_lower(_ value: Family) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+ * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
  */
 
 public enum FamilyParams: Equatable, Hashable {
     
     /**
-     * Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-     * profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
-     * the native denom and the bech32 prefix of the chain's addresses
+     * Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+     * are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+     * hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+     * more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
+     * `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
      */
-    case cosmos(chainId: String, rest: [EndpointConfig], restPolicy: Policy, denom: String, prefix: String
+    case cosmos(chainId: String, rest: [EndpointConfig], restPolicy: Policy, denom: String, prefix: String, genesis: String, initialHeight: UInt64
     )
     /**
-     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-     * and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-     * (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+     * its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+     * address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
+     * lowercase hex (AIP-40's long form)
      */
     case aptos(chainId: UInt8, package: String
     )
     /**
      * Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-     * program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+     * program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+     * 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
      */
-    case solana(program: String
+    case solana(program: String, genesis: String
     )
     /**
-     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-     * and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+     * `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+     * entry is a `C…` holder's native XLM (never derived here)
      */
     case soroban(passphrase: String, xlmSac: String
     )
     /**
-     * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-     * §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-     * 32 bytes in base58 `chainIdentifier` must answer
+     * NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+     * `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
      */
-    case sui(graphql: [EndpointConfig], graphqlPolicy: Policy
+    case near(genesis: String
     )
     /**
-     * Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+     * Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+     * endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
+     */
+    case algorand(genesis: String
+    )
+    /**
+     * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
+     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+     * (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+     * `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
+     */
+    case sui(graphql: [EndpointConfig], graphqlPolicy: Policy, genesisCheckpoint: String
+    )
+    /**
+     * GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+     * `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+     * write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
+     * read must answer
+     */
+    case ton(zeroStateRoot: String, zeroStateFile: String
+    )
+    /**
+     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
      * Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
      * SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
      * there. The same params serve the relay chain's Substrate side
@@ -26502,22 +29368,31 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
-        case 1: return .cosmos(chainId: try FfiConverterString.read(from: &buf), rest: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), restPolicy: try FfiConverterTypePolicy.read(from: &buf), denom: try FfiConverterString.read(from: &buf), prefix: try FfiConverterString.read(from: &buf)
+        case 1: return .cosmos(chainId: try FfiConverterString.read(from: &buf), rest: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), restPolicy: try FfiConverterTypePolicy.read(from: &buf), denom: try FfiConverterString.read(from: &buf), prefix: try FfiConverterString.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), initialHeight: try FfiConverterUInt64.read(from: &buf)
         )
         
         case 2: return .aptos(chainId: try FfiConverterUInt8.read(from: &buf), package: try FfiConverterString.read(from: &buf)
         )
         
-        case 3: return .solana(program: try FfiConverterString.read(from: &buf)
+        case 3: return .solana(program: try FfiConverterString.read(from: &buf), genesis: try FfiConverterString.read(from: &buf)
         )
         
         case 4: return .soroban(passphrase: try FfiConverterString.read(from: &buf), xlmSac: try FfiConverterString.read(from: &buf)
         )
         
-        case 5: return .sui(graphql: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), graphqlPolicy: try FfiConverterTypePolicy.read(from: &buf)
+        case 5: return .near(genesis: try FfiConverterString.read(from: &buf)
         )
         
-        case 6: return .substrate(rpc: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), rpcPolicy: try FfiConverterTypePolicy.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), ss58Prefix: try FfiConverterUInt16.read(from: &buf)
+        case 6: return .algorand(genesis: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 7: return .sui(graphql: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), graphqlPolicy: try FfiConverterTypePolicy.read(from: &buf), genesisCheckpoint: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 8: return .ton(zeroStateRoot: try FfiConverterString.read(from: &buf), zeroStateFile: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 9: return .substrate(rpc: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), rpcPolicy: try FfiConverterTypePolicy.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), ss58Prefix: try FfiConverterUInt16.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -26528,13 +29403,15 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
         switch value {
         
         
-        case let .cosmos(chainId,rest,restPolicy,denom,prefix):
+        case let .cosmos(chainId,rest,restPolicy,denom,prefix,genesis,initialHeight):
             writeInt(&buf, Int32(1))
             FfiConverterString.write(chainId, into: &buf)
             FfiConverterSequenceTypeEndpointConfig.write(rest, into: &buf)
             FfiConverterTypePolicy.write(restPolicy, into: &buf)
             FfiConverterString.write(denom, into: &buf)
             FfiConverterString.write(prefix, into: &buf)
+            FfiConverterString.write(genesis, into: &buf)
+            FfiConverterUInt64.write(initialHeight, into: &buf)
             
         
         case let .aptos(chainId,package):
@@ -26543,9 +29420,10 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
             FfiConverterString.write(package, into: &buf)
             
         
-        case let .solana(program):
+        case let .solana(program,genesis):
             writeInt(&buf, Int32(3))
             FfiConverterString.write(program, into: &buf)
+            FfiConverterString.write(genesis, into: &buf)
             
         
         case let .soroban(passphrase,xlmSac):
@@ -26554,14 +29432,31 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
             FfiConverterString.write(xlmSac, into: &buf)
             
         
-        case let .sui(graphql,graphqlPolicy):
+        case let .near(genesis):
             writeInt(&buf, Int32(5))
+            FfiConverterString.write(genesis, into: &buf)
+            
+        
+        case let .algorand(genesis):
+            writeInt(&buf, Int32(6))
+            FfiConverterString.write(genesis, into: &buf)
+            
+        
+        case let .sui(graphql,graphqlPolicy,genesisCheckpoint):
+            writeInt(&buf, Int32(7))
             FfiConverterSequenceTypeEndpointConfig.write(graphql, into: &buf)
             FfiConverterTypePolicy.write(graphqlPolicy, into: &buf)
+            FfiConverterString.write(genesisCheckpoint, into: &buf)
+            
+        
+        case let .ton(zeroStateRoot,zeroStateFile):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(zeroStateRoot, into: &buf)
+            FfiConverterString.write(zeroStateFile, into: &buf)
             
         
         case let .substrate(rpc,rpcPolicy,genesis,ss58Prefix):
-            writeInt(&buf, Int32(6))
+            writeInt(&buf, Int32(9))
             FfiConverterSequenceTypeEndpointConfig.write(rpc, into: &buf)
             FfiConverterTypePolicy.write(rpcPolicy, into: &buf)
             FfiConverterString.write(genesis, into: &buf)
@@ -26674,12 +29569,12 @@ public enum GasFrom: Equatable, Hashable {
      */
     case chain
     /**
-     * a row of the named module table, the profile having opted in
+     * a row of the named module table, the chain profile having opted in
      */
     case module(String
     )
     /**
-     * a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+     * a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
      */
     case reference
     /**
@@ -26859,6 +29754,82 @@ public func FfiConverterTypeHolderKind_lower(_ value: HolderKind) -> RustBuffer 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+ */
+
+public enum ImportSource: Equatable, Hashable {
+    
+    case path(String
+    )
+    case bytes(Data
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ImportSource: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeImportSource: FfiConverterRustBuffer {
+    typealias SwiftType = ImportSource
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportSource {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .path(try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .bytes(try FfiConverterData.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ImportSource, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .path(v1):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .bytes(v1):
+            writeInt(&buf, Int32(2))
+            FfiConverterData.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportSource_lift(_ buf: RustBuffer) throws -> ImportSource {
+    return try FfiConverterTypeImportSource.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportSource_lower(_ value: ImportSource) -> RustBuffer {
+    return FfiConverterTypeImportSource.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * What is known of an operation in flight (spec §13.5): none of it ends the operation.
  */
 
@@ -26902,6 +29873,17 @@ public enum InFlight: Equatable, Hashable {
      * `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
      */
     case simRefused
+    /**
+     * imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
+     * until the user's word, `Op::follow_imported`
+     */
+    case imported
+    /**
+     * an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+     * transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+     * `resend` asks again, `Op::drop_unsent` ends it
+     */
+    case verdictPending
 
 
 
@@ -26940,6 +29922,10 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         case 8: return .txReplaced
         
         case 9: return .simRefused
+        
+        case 10: return .imported
+        
+        case 11: return .verdictPending
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -26983,6 +29969,14 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         
         case .simRefused:
             writeInt(&buf, Int32(9))
+        
+        
+        case .imported:
+            writeInt(&buf, Int32(10))
+        
+        
+        case .verdictPending:
+            writeInt(&buf, Int32(11))
         
         }
     }
@@ -27032,9 +30026,9 @@ public enum KeyRef: Equatable, Hashable {
     case key(seed: String, id: String
     )
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-     * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+     * CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
      */
     case msig(ua: String, slots: [MsigSlot]
     )
@@ -27180,12 +30174,12 @@ public enum L1Fee: Equatable, Hashable {
      */
     case opStack
     /**
-     * the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
      * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
      */
     case inEstimate
     /**
-     * the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
      * transaction, never below the chain's own
      */
     case linea
@@ -27356,7 +30350,7 @@ public func FfiConverterTypeMsigSlotValue_lower(_ value: MsigSlotValue) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+ * An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
 
@@ -27722,8 +30716,156 @@ public func FfiConverterTypePresence_lower(_ value: Presence) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum ProfilePart: Equatable, Hashable {
+    
+    case sdk
+    case pqChat
+    case pqVault
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProfilePart: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfilePart: FfiConverterRustBuffer {
+    typealias SwiftType = ProfilePart
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfilePart {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .sdk
+        
+        case 2: return .pqChat
+        
+        case 3: return .pqVault
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProfilePart, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .sdk:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .pqChat:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .pqVault:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilePart_lift(_ buf: RustBuffer) throws -> ProfilePart {
+    return try FfiConverterTypeProfilePart.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilePart_lower(_ value: ProfilePart) -> RustBuffer {
+    return FfiConverterTypeProfilePart.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+ * How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+ * authenticator's platform secret (plan W3b, spec §7.6).
+ */
+
+public enum ProfileUnlock {
+    
+    case passphrase(SecretBytes
+    )
+    case platform
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProfileUnlock: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileUnlock: FfiConverterRustBuffer {
+    typealias SwiftType = ProfileUnlock
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileUnlock {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .passphrase(try FfiConverterTypeSecretBytes.read(from: &buf)
+        )
+        
+        case 2: return .platform
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProfileUnlock, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .passphrase(v1):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeSecretBytes.write(v1, into: &buf)
+            
+        
+        case .platform:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileUnlock_lift(_ buf: RustBuffer) throws -> ProfileUnlock {
+    return try FfiConverterTypeProfileUnlock.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileUnlock_lower(_ value: ProfileUnlock) -> RustBuffer {
+    return FfiConverterTypeProfileUnlock.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
  */
 
 public enum RescueOp: Equatable, Hashable {
@@ -27854,7 +30996,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     case ChainUnknown(message: String)
     
-    case ProfileMismatch(message: String)
+    case ChainProfileMismatch(message: String)
     
     case FeatureMissing(message: String)
     
@@ -27925,13 +31067,13 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case GasUnquoted(message: String)
     
     /**
-     * An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-     * T13b ruling 1).
+     * An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+     * the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
      */
     case ValidUntilRefused(message: String)
     
     /**
-     * A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+     * A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
      * factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
      */
     case TokenUncatalogued(message: String)
@@ -27948,7 +31090,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case SignerNotAccountKey(message: String)
     
     /**
-     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
      * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
      */
     case PqzOpeningUnsupported(message: String)
@@ -27998,7 +31140,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
      */
     case RegistrationVerifyOnly(message: String)
     
@@ -28014,20 +31156,20 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-     * wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+     * wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
      */
     case DexNotListed(message: String)
     
     /**
      * A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-     * holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+     * holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
      */
     case PqzAuditorNative(message: String)
     
     /**
-     * A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-     * registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-     * sent.
+     * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+     * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+     * refused, nothing sent.
      */
     case GasAboveBlockShare(message: String)
     
@@ -28071,7 +31213,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-     * off (NODE-SPN-05; CLI-SDK-21).
+     * off (NODE-SPN-0005; CLI-SDK-0021).
      */
     case PayerUnavailable(message: String)
     
@@ -28092,17 +31234,17 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-     * tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+     * tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
      */
     case ArweaveItem(message: String)
     
     /**
-     * A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+     * A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
      */
     case FileTooLarge(message: String)
     
     /**
-     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
      */
     case FileHashMismatch(message: String)
     
@@ -28111,13 +31253,84 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      */
     case Cancelled(message: String)
     
+    case ProfileInUse(message: String)
+    
+    case ProfileOpen(message: String)
+    
+    /**
+     * a `--profile` name or id with no visible profile
+     */
+    case ProfileUnknown(message: String)
+    
+    case ProfileNameTaken(message: String)
+    
+    case ProfileNameInvalid(message: String)
+    
+    case ProfileLimit(message: String)
+    
+    case ProfileHiddenLimit(message: String)
+    
+    case ProfilePartFull(message: String)
+    
+    case ProfileRootUnsafe(message: String)
+    
+    case ProfilePassphraseRequired(message: String)
+    
+    case ProfilePassphraseWeak(message: String)
+    
+    case ProfileFormat(message: String)
+    
+    case ProfileVersion(message: String)
+    
+    case ProfileKdfTooLarge(message: String)
+    
+    case ProfileKdfOutOfMemory(message: String)
+    
+    case ProfileSearchTooLarge(message: String)
+    
+    case ProfileImportOpen(message: String)
+    
+    case ProfileExportTooLarge(message: String)
+    
+    case ProfileLocked(message: String)
+    
+    /**
+     * a writer that waited 120 s on a re-seal
+     */
+    case ProfileBusy(message: String)
+    
+    case KeyLocked(message: String)
+    
+    /**
+     * user-profiles spec §7.2 "Errors": the store codes `StoreError::ProfileRollback` and `ProfileDamaged`, by name
+     */
+    case ProfileRollback(message: String)
+    
+    case ProfileDamaged(message: String)
+    
+    /**
+     * a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
+     */
+    case ProfileHiddenAmbiguous(message: String)
+    
+    /**
+     * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+     */
+    case CredentialMissing(message: String)
+    
+    /**
+     * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+     * world-readable (review B-3, plan W7)
+     */
+    case CredentialFileReadable(message: String)
+    
     /**
      * A `scaas-ua` wallet error, by its own code.
      */
     case Ua(message: String)
     
     /**
-     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
      */
     case Rpc(message: String)
     
@@ -28222,7 +31435,7 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 19: return .ProfileMismatch(
+        case 19: return .ChainProfileMismatch(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -28478,11 +31691,115 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 83: return .Ua(
+        case 83: return .ProfileInUse(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 84: return .Rpc(
+        case 84: return .ProfileOpen(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 85: return .ProfileUnknown(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 86: return .ProfileNameTaken(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 87: return .ProfileNameInvalid(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 88: return .ProfileLimit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 89: return .ProfileHiddenLimit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 90: return .ProfilePartFull(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 91: return .ProfileRootUnsafe(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 92: return .ProfilePassphraseRequired(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 93: return .ProfilePassphraseWeak(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 94: return .ProfileFormat(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 95: return .ProfileVersion(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 96: return .ProfileKdfTooLarge(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 97: return .ProfileKdfOutOfMemory(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 98: return .ProfileSearchTooLarge(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 99: return .ProfileImportOpen(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 100: return .ProfileExportTooLarge(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 101: return .ProfileLocked(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 102: return .ProfileBusy(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 103: return .KeyLocked(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 104: return .ProfileRollback(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 105: return .ProfileDamaged(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 106: return .ProfileHiddenAmbiguous(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 107: return .CredentialMissing(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 108: return .CredentialFileReadable(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 109: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 110: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -28533,7 +31850,7 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(17))
         case .ChainUnknown(_ /* message is ignored*/):
             writeInt(&buf, Int32(18))
-        case .ProfileMismatch(_ /* message is ignored*/):
+        case .ChainProfileMismatch(_ /* message is ignored*/):
             writeInt(&buf, Int32(19))
         case .FeatureMissing(_ /* message is ignored*/):
             writeInt(&buf, Int32(20))
@@ -28661,10 +31978,62 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(81))
         case .Cancelled(_ /* message is ignored*/):
             writeInt(&buf, Int32(82))
-        case .Ua(_ /* message is ignored*/):
+        case .ProfileInUse(_ /* message is ignored*/):
             writeInt(&buf, Int32(83))
-        case .Rpc(_ /* message is ignored*/):
+        case .ProfileOpen(_ /* message is ignored*/):
             writeInt(&buf, Int32(84))
+        case .ProfileUnknown(_ /* message is ignored*/):
+            writeInt(&buf, Int32(85))
+        case .ProfileNameTaken(_ /* message is ignored*/):
+            writeInt(&buf, Int32(86))
+        case .ProfileNameInvalid(_ /* message is ignored*/):
+            writeInt(&buf, Int32(87))
+        case .ProfileLimit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(88))
+        case .ProfileHiddenLimit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(89))
+        case .ProfilePartFull(_ /* message is ignored*/):
+            writeInt(&buf, Int32(90))
+        case .ProfileRootUnsafe(_ /* message is ignored*/):
+            writeInt(&buf, Int32(91))
+        case .ProfilePassphraseRequired(_ /* message is ignored*/):
+            writeInt(&buf, Int32(92))
+        case .ProfilePassphraseWeak(_ /* message is ignored*/):
+            writeInt(&buf, Int32(93))
+        case .ProfileFormat(_ /* message is ignored*/):
+            writeInt(&buf, Int32(94))
+        case .ProfileVersion(_ /* message is ignored*/):
+            writeInt(&buf, Int32(95))
+        case .ProfileKdfTooLarge(_ /* message is ignored*/):
+            writeInt(&buf, Int32(96))
+        case .ProfileKdfOutOfMemory(_ /* message is ignored*/):
+            writeInt(&buf, Int32(97))
+        case .ProfileSearchTooLarge(_ /* message is ignored*/):
+            writeInt(&buf, Int32(98))
+        case .ProfileImportOpen(_ /* message is ignored*/):
+            writeInt(&buf, Int32(99))
+        case .ProfileExportTooLarge(_ /* message is ignored*/):
+            writeInt(&buf, Int32(100))
+        case .ProfileLocked(_ /* message is ignored*/):
+            writeInt(&buf, Int32(101))
+        case .ProfileBusy(_ /* message is ignored*/):
+            writeInt(&buf, Int32(102))
+        case .KeyLocked(_ /* message is ignored*/):
+            writeInt(&buf, Int32(103))
+        case .ProfileRollback(_ /* message is ignored*/):
+            writeInt(&buf, Int32(104))
+        case .ProfileDamaged(_ /* message is ignored*/):
+            writeInt(&buf, Int32(105))
+        case .ProfileHiddenAmbiguous(_ /* message is ignored*/):
+            writeInt(&buf, Int32(106))
+        case .CredentialMissing(_ /* message is ignored*/):
+            writeInt(&buf, Int32(107))
+        case .CredentialFileReadable(_ /* message is ignored*/):
+            writeInt(&buf, Int32(108))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(109))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(110))
 
         
         }
@@ -28685,6 +32054,132 @@ public func FfiConverterTypeSdkError_lift(_ buf: RustBuffer) throws -> SdkError 
 public func FfiConverterTypeSdkError_lower(_ value: SdkError) -> RustBuffer {
     return FfiConverterTypeSdkError.lower(value)
 }
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum Setting: Equatable, Hashable {
+    
+    case caps(chain: String?, caps: Caps
+    )
+    case defaultChain(String
+    )
+    case strictMajority(String
+    )
+    case endpoint(chain: String, list: EndpointList, label: String, host: String?
+    )
+    case first(chain: String, list: EndpointList, label: String
+    )
+    case idleLock(UInt64
+    )
+    case clipboard
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Setting: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSetting: FfiConverterRustBuffer {
+    typealias SwiftType = Setting
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Setting {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .caps(chain: try FfiConverterOptionString.read(from: &buf), caps: try FfiConverterTypeCaps.read(from: &buf)
+        )
+        
+        case 2: return .defaultChain(try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .strictMajority(try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .endpoint(chain: try FfiConverterString.read(from: &buf), list: try FfiConverterTypeEndpointList.read(from: &buf), label: try FfiConverterString.read(from: &buf), host: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 5: return .first(chain: try FfiConverterString.read(from: &buf), list: try FfiConverterTypeEndpointList.read(from: &buf), label: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .idleLock(try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 7: return .clipboard
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Setting, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .caps(chain,caps):
+            writeInt(&buf, Int32(1))
+            FfiConverterOptionString.write(chain, into: &buf)
+            FfiConverterTypeCaps.write(caps, into: &buf)
+            
+        
+        case let .defaultChain(v1):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .strictMajority(v1):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .endpoint(chain,list,label,host):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(chain, into: &buf)
+            FfiConverterTypeEndpointList.write(list, into: &buf)
+            FfiConverterString.write(label, into: &buf)
+            FfiConverterOptionString.write(host, into: &buf)
+            
+        
+        case let .first(chain,list,label):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(chain, into: &buf)
+            FfiConverterTypeEndpointList.write(list, into: &buf)
+            FfiConverterString.write(label, into: &buf)
+            
+        
+        case let .idleLock(v1):
+            writeInt(&buf, Int32(6))
+            FfiConverterUInt64.write(v1, into: &buf)
+            
+        
+        case .clipboard:
+            writeInt(&buf, Int32(7))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSetting_lift(_ buf: RustBuffer) throws -> Setting {
+    return try FfiConverterTypeSetting.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSetting_lower(_ value: Setting) -> RustBuffer {
+    return FfiConverterTypeSetting.lower(value)
+}
+
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
@@ -28846,7 +32341,7 @@ public enum SmartCall: Equatable, Hashable {
     case transfer(token: String, to: String, amount: String
     )
     /**
-     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
      */
     case initiateRecovery(account: String, key: SubjectKeyArgs
     )
@@ -29034,6 +32529,20 @@ public enum StoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case Io
     case Unavailable
     case Unexpected
+    /**
+     * user-profiles spec §7.2 "Errors" (each the `SdkError` of its name): a sealed item that does not open, or a plain item in
+     * a protected profile
+     */
+    case VaultFormat
+    case ProfileLocked
+    case ProfilePassphraseRequired
+    case ProfileRollback
+    case ProfileDamaged
+    /**
+     * owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+     */
+    case ProfileBusy
+    case ProfilePartFull
 
     
 
@@ -29067,6 +32576,13 @@ public struct FfiConverterTypeStoreError: FfiConverterRustBuffer {
         case 2: return .Io
         case 3: return .Unavailable
         case 4: return .Unexpected
+        case 5: return .VaultFormat
+        case 6: return .ProfileLocked
+        case 7: return .ProfilePassphraseRequired
+        case 8: return .ProfileRollback
+        case 9: return .ProfileDamaged
+        case 10: return .ProfileBusy
+        case 11: return .ProfilePartFull
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -29093,6 +32609,34 @@ public struct FfiConverterTypeStoreError: FfiConverterRustBuffer {
         
         case .Unexpected:
             writeInt(&buf, Int32(4))
+        
+        
+        case .VaultFormat:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .ProfileLocked:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .ProfilePassphraseRequired:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .ProfileRollback:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .ProfileDamaged:
+            writeInt(&buf, Int32(9))
+        
+        
+        case .ProfileBusy:
+            writeInt(&buf, Int32(10))
+        
+        
+        case .ProfilePartFull:
+            writeInt(&buf, Int32(11))
         
         }
     }
@@ -29122,13 +32666,13 @@ public func FfiConverterTypeStoreError_lower(_ value: StoreError) -> RustBuffer 
 public enum SubmitPath: Equatable, Hashable {
     
     /**
-     * a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+     * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
      * given, else `SubmitPathNone`
      */
     case auto(payer: KeyRef?
     )
     /**
-     * the profile's gateways, the same body to each
+     * the chain profile's gateways, the same body to each
      */
     case gateway
     /**
@@ -29283,6 +32827,79 @@ public func FfiConverterTypeUnlock_lift(_ buf: RustBuffer) throws -> Unlock {
 #endif
 public func FfiConverterTypeUnlock_lower(_ value: Unlock) -> RustBuffer {
     return FfiConverterTypeUnlock.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The sender's auditor choice on a Zether transfer (CTR-ZTH-0042's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+ * or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+ * field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+ * NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+ */
+
+public enum ZetherAuditorChoice: Equatable, Hashable {
+    
+    case include
+    case omit
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAuditorChoice: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditorChoice: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditorChoice
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditorChoice {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .include
+        
+        case 2: return .omit
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAuditorChoice, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .include:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .omit:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditorChoice_lift(_ buf: RustBuffer) throws -> ZetherAuditorChoice {
+    return try FfiConverterTypeZetherAuditorChoice.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditorChoice_lower(_ value: ZetherAuditorChoice) -> RustBuffer {
+    return FfiConverterTypeZetherAuditorChoice.lower(value)
 }
 
 
@@ -29457,6 +33074,30 @@ fileprivate struct FfiConverterOptionTypeForeignAuthenticator: FfiConverterRustB
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeProfileKeychain: FfiConverterRustBuffer {
+    typealias SwiftType = ProfileKeychain?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeProfileKeychain.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeProfileKeychain.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeRegistryWrite: FfiConverterRustBuffer {
     typealias SwiftType = RegistryWrite?
 
@@ -29473,6 +33114,54 @@ fileprivate struct FfiConverterOptionTypeRegistryWrite: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeRegistryWrite.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeSecretBytes: FfiConverterRustBuffer {
+    typealias SwiftType = SecretBytes?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeSecretBytes.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeSecretBytes.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeConfirmMigratedSeeds: FfiConverterRustBuffer {
+    typealias SwiftType = ConfirmMigratedSeeds?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeConfirmMigratedSeeds.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeConfirmMigratedSeeds.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -29601,6 +33290,30 @@ fileprivate struct FfiConverterOptionTypeGasSources: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeKdfParams: FfiConverterRustBuffer {
+    typealias SwiftType = KdfParams?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeKdfParams.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeKdfParams.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeKemRecord: FfiConverterRustBuffer {
     typealias SwiftType = KemRecord?
 
@@ -29641,6 +33354,54 @@ fileprivate struct FfiConverterOptionTypeKeyPolicy: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeKeyPolicy.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeLimits: FfiConverterRustBuffer {
+    typealias SwiftType = Limits?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeLimits.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeLimits.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeMigratedSeeds: FfiConverterRustBuffer {
+    typealias SwiftType = MigratedSeeds?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeMigratedSeeds.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeMigratedSeeds.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -29865,6 +33626,54 @@ fileprivate struct FfiConverterOptionTypeL1Fee: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeProfileUnlock: FfiConverterRustBuffer {
+    typealias SwiftType = ProfileUnlock?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeProfileUnlock.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeProfileUnlock.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherAuditorChoice: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditorChoice?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAuditorChoice.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAuditorChoice.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeAllowOpaqueCall: FfiConverterRustBuffer {
     typealias SwiftType = AllowOpaqueCall?
 
@@ -29881,6 +33690,30 @@ fileprivate struct FfiConverterOptionTypeAllowOpaqueCall: FfiConverterRustBuffer
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeAllowOpaqueCall.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeConfirmDeleteUnbacked: FfiConverterRustBuffer {
+    typealias SwiftType = ConfirmDeleteUnbacked?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeConfirmDeleteUnbacked.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeConfirmDeleteUnbacked.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -30089,6 +33922,56 @@ fileprivate struct FfiConverterSequenceTypeChainProfile: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeCredentialRef: FfiConverterRustBuffer {
+    typealias SwiftType = [CredentialRef]
+
+    public static func write(_ value: [CredentialRef], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCredentialRef.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CredentialRef] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CredentialRef]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCredentialRef.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeEndpoint: FfiConverterRustBuffer {
+    typealias SwiftType = [Endpoint]
+
+    public static func write(_ value: [Endpoint], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEndpoint.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Endpoint] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Endpoint]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEndpoint.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeEndpointConfig: FfiConverterRustBuffer {
     typealias SwiftType = [EndpointConfig]
 
@@ -30181,6 +34064,31 @@ fileprivate struct FfiConverterSequenceTypeGasVerify: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeGasVerify.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHiddenMatch: FfiConverterRustBuffer {
+    typealias SwiftType = [HiddenMatch]
+
+    public static func write(_ value: [HiddenMatch], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHiddenMatch.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HiddenMatch] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HiddenMatch]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHiddenMatch.read(from: &buf))
         }
         return seq
     }
@@ -30514,6 +34422,31 @@ fileprivate struct FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeReviewItem: FfiConverterRustBuffer {
+    typealias SwiftType = [ReviewItem]
+
+    public static func write(_ value: [ReviewItem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeReviewItem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ReviewItem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ReviewItem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeReviewItem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeSeedInfo: FfiConverterRustBuffer {
     typealias SwiftType = [SeedInfo]
 
@@ -30614,6 +34547,31 @@ fileprivate struct FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [UserProfileInfo]
+
+    public static func write(_ value: [UserProfileInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeUserProfileInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UserProfileInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UserProfileInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeUserProfileInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer {
     typealias SwiftType = [ZetherLeg]
 
@@ -30689,6 +34647,31 @@ fileprivate struct FfiConverterSequenceTypeDelaySentence: FfiConverterRustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeEvent: FfiConverterRustBuffer {
+    typealias SwiftType = [Event]
+
+    public static func write(_ value: [Event], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEvent.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Event] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Event]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer {
     typealias SwiftType = [MsigSlot]
 
@@ -30708,6 +34691,32 @@ fileprivate struct FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer {
             seq.append(try FfiConverterTypeMsigSlot.read(from: &buf))
         }
         return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterDictionaryStringTypeChainSettings: FfiConverterRustBuffer {
+    public static func write(_ value: [String: ChainSettings], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for (key, value) in value {
+            FfiConverterString.write(key, into: &buf)
+            FfiConverterTypeChainSettings.write(value, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String: ChainSettings] {
+        let len: Int32 = try readInt(&buf)
+        var dict = [String: ChainSettings]()
+        dict.reserveCapacity(Int(len))
+        for _ in 0..<len {
+            let key = try FfiConverterString.read(from: &buf)
+            let value = try FfiConverterTypeChainSettings.read(from: &buf)
+            dict[key] = value
+        }
+        return dict
     }
 }
 
@@ -30752,6 +34761,226 @@ public func FfiConverterTypeAllowOpaqueCall_lift(_ value: Int8) throws -> AllowO
 #endif
 public func FfiConverterTypeAllowOpaqueCall_lower(_ value: AllowOpaqueCall) -> Int8 {
     return FfiConverterTypeAllowOpaqueCall.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ChainSettingsMap = [String: ChainSettings]
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeChainSettingsMap: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ChainSettingsMap {
+        return try FfiConverterDictionaryStringTypeChainSettings.read(from: &buf)
+    }
+
+    public static func write(_ value: ChainSettingsMap, into buf: inout [UInt8]) {
+        return FfiConverterDictionaryStringTypeChainSettings.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: RustBuffer) throws -> ChainSettingsMap {
+        return try FfiConverterDictionaryStringTypeChainSettings.lift(value)
+    }
+
+    public static func lower(_ value: ChainSettingsMap) -> RustBuffer {
+        return FfiConverterDictionaryStringTypeChainSettings.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettingsMap_lift(_ value: RustBuffer) throws -> ChainSettingsMap {
+    return try FfiConverterTypeChainSettingsMap.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettingsMap_lower(_ value: ChainSettingsMap) -> RustBuffer {
+    return FfiConverterTypeChainSettingsMap.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmDeleteUnbacked = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmDeleteUnbacked: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmDeleteUnbacked {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmDeleteUnbacked, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmDeleteUnbacked {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmDeleteUnbacked) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnbacked_lift(_ value: Int8) throws -> ConfirmDeleteUnbacked {
+    return try FfiConverterTypeConfirmDeleteUnbacked.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnbacked_lower(_ value: ConfirmDeleteUnbacked) -> Int8 {
+    return FfiConverterTypeConfirmDeleteUnbacked.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmDeleteUnreadable = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmDeleteUnreadable: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmDeleteUnreadable {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmDeleteUnreadable, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmDeleteUnreadable {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmDeleteUnreadable) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnreadable_lift(_ value: Int8) throws -> ConfirmDeleteUnreadable {
+    return try FfiConverterTypeConfirmDeleteUnreadable.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnreadable_lower(_ value: ConfirmDeleteUnreadable) -> Int8 {
+    return FfiConverterTypeConfirmDeleteUnreadable.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmPurgeTombstones = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmPurgeTombstones: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmPurgeTombstones {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmPurgeTombstones, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmPurgeTombstones {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmPurgeTombstones) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmPurgeTombstones_lift(_ value: Int8) throws -> ConfirmPurgeTombstones {
+    return try FfiConverterTypeConfirmPurgeTombstones.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmPurgeTombstones_lower(_ value: ConfirmPurgeTombstones) -> Int8 {
+    return FfiConverterTypeConfirmPurgeTombstones.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmRebuildIndex = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmRebuildIndex: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmRebuildIndex {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmRebuildIndex, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmRebuildIndex {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmRebuildIndex) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmRebuildIndex_lift(_ value: Int8) throws -> ConfirmRebuildIndex {
+    return try FfiConverterTypeConfirmRebuildIndex.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmRebuildIndex_lower(_ value: ConfirmRebuildIndex) -> Int8 {
+    return FfiConverterTypeConfirmRebuildIndex.lower(value)
 }
 
 
@@ -31300,6 +35529,25 @@ public func uaLinePqzTarget(line: UaLine)throws  -> String  {
     )
 })
 }
+/**
+ * Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+ * keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+ * `AbiMismatch` is the load check (spec §16.3), run first.
+ */
+public func userProfilesNew(config: ProfilesConfig, keychain: ProfileKeychain?, authenticator: ForeignAuthenticator?)async throws  -> UserProfiles  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterTypeProfilesConfig_lower(config),FfiConverterOptionTypeProfileKeychain.lower(keychain),FfiConverterOptionTypeForeignAuthenticator.lower(authenticator)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfiles_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
 
 private enum InitializationResult {
     case ok
@@ -31395,6 +35643,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_func_user_profiles_new() != 51703) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040) {
@@ -31895,6 +36146,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -31913,10 +36170,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_op_refusal() != 33165) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_resend() != 18971) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_resend_imported() != 41129) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_resume() != 6435) {
@@ -32015,6 +36278,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_vault_lock_key() != 42227) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_vault_lock_key_separately() != 31050) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -32037,6 +36306,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_vault_unlock_key() != 62648) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946) {
@@ -32153,6 +36425,117 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_prepared_signer() != 9876) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_profilekeychain_get() != 44074) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_profilekeychain_put() != 54247) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_profilekeychain_remove() != 1151) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback() != 44087) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase() != 29854) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_delete() != 36105) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_delete_preview() != 12961) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock() != 61836) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock() != 45856) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_export() != 45086) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_hide() != 39313) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_lock() != 46659) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds() != 54109) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_rename() != 29051) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_sdk() != 26233) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase() != 4087) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_set_settings() != 56186) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_settings() != 27400) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_show() != 45403) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_create() != 42851) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden() != 20466) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked() != 48167) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_events() != 27539) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches() != 54752) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_import() != 55644) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_import_preview() != 59885) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_list() != 46714) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_open() != 59008) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden() != 52379) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match() != 53328) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones() != 59884) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index() != 54828) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_accounts() != 1362) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_name() != 40581) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_settings() != 33723) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -32165,6 +36548,7 @@ private let initializationResult: InitializationResult = {
 
     uniffiCallbackInitForeignAuthenticator()
     uniffiCallbackInitForeignStore()
+    uniffiCallbackInitProfileKeychain()
     return InitializationResult.ok
 }()
 

@@ -179,7 +179,7 @@ def _named(j, t):
 
 MODULE_ERRORS = {"ModuleMissing(uint256)", "ModuleMismatch(uint256)", "NotDelegated()"}  # T66b §4.5, M2
 
-# Round 3r R3 (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §4.1): the pre-split ownership names under the admin names
+# Round 3r R3 (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §4.1): the pre-split ownership names under the admin names
 # (same arguments, storage and rules); `abi` and `faceabi` read the pre-split side through it, so the faces declare the new
 # names. The cores declare none of them, so face_abi.json is the committed one with `_r3` applied to each entry. T6 (§4.1's
 # row "Compliance registry names in the regulated code", owner 2026-11-10): the regulated code's registry names likewise.
@@ -287,7 +287,10 @@ def build():
             capture_output=True,
         ).stdout
         subprocess.run(["tar", "-x", "-C", pre], input=a, check=True)
-        subprocess.run(["cp", "-al", os.path.join(EVM, "lib"), os.path.join(pre, "smartcontracts/evm/lib")], check=True)
+        # lib/<name> links into vendor/ (scripts/vendor.sh): -L hard-links the files they name, not the links
+        subprocess.run(
+            ["cp", "-alL", os.path.join(EVM, "lib"), os.path.join(pre, "smartcontracts/evm/lib")], check=True
+        )
         # forge from PATH (else ~/.foundry/bin); under scripts/capped locally, plain on CI (no systemd user scope there)
         forge = shutil.which("forge") or os.path.expanduser("~/.foundry/bin/forge")
         cap = [] if os.environ.get("CI") else [os.path.join(ROOT, "scripts/capped")]

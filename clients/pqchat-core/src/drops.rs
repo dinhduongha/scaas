@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The drop reasons of CLI-PQC-07 and their per-session counts: a record that fails a check is no error; it is counted on
+//! The drop reasons of CLI-PQC-0007 and their per-session counts: a record that fails a check is no error; it is counted on
 //! the device only, never written, never sent.
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-/// Why a record read was dropped (CLI-PQC-07's reasons; `control` for a control-plane record that breaks the epoch rule, the
+/// Why a record read was dropped (CLI-PQC-0007's reasons; `control` for a control-plane record that breaks the epoch rule, the
 /// author's rights or the list shapes, which only a forged answer can show since the contract refuses it).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
@@ -23,12 +23,16 @@ pub enum DropReason {
     Content,
     TooFar,
     Control,
-    /// CLI-PQC-15: a record of an instance that keeps no signatures (`sigStore` `none`) under `require_signed_records`
+    /// CLI-PQC-0015: a record of an instance that keeps no signatures (`sigStore` `none`) under `require_signed_records`
     Unsigned,
+    /// CLI-PQC-0007 (review C-1): a device past the 16 distinct ones of its (epoch, sender), before any store write
+    Devices,
+    /// CLI-PQC-0009 (review C-1): a record of an epoch whose items were pruned (at or below the session's watermark)
+    Pruned,
 }
 
 impl DropReason {
-    pub const ALL: [DropReason; 13] = [
+    pub const ALL: [DropReason; 15] = [
         DropReason::Envelope,
         DropReason::Decode,
         DropReason::Signature,
@@ -42,8 +46,10 @@ impl DropReason {
         DropReason::TooFar,
         DropReason::Control,
         DropReason::Unsigned,
+        DropReason::Devices,
+        DropReason::Pruned,
     ];
-    /// The reason's name as CLI-PQC-07 writes it.
+    /// The reason's name as CLI-PQC-0007 writes it.
     pub fn name(self) -> &'static str {
         match self {
             DropReason::Envelope => "envelope",
@@ -59,6 +65,8 @@ impl DropReason {
             DropReason::TooFar => "too-far",
             DropReason::Control => "control",
             DropReason::Unsigned => "unsigned",
+            DropReason::Devices => "devices",
+            DropReason::Pruned => "pruned",
         }
     }
 }

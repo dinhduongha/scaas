@@ -1,0 +1,151 @@
+PQ verify fndsa512: 20 rows (10 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096, 65536
+PQ verify fndsa1024: 20 rows (10 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096, 65536
+PQ verify mldsa44: 20 rows (10 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096, 65536
+PQ verify mldsa65: 20 rows (10 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096, 65536
+PQ verify mldsa87: 20 rows (10 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096, 65536
+PQ verify rows checked once: 100, wrong 0
+# P6f calibration (2026-12-13-calib-l1final-n2560-kmax16384-pass2-ops1234567) 2026-12-13 00:00:58Z  host 825256c19fbe  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 cd3cd7a91a07845a3370c5d63f5347a2f450413ee3021373bdf48e69d31c92f8; n = 1000 per set; cold self-test 200 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.017 ms (p99 0.024, n 10000) ⇒ 0.359 M gas per ms; min of 5 medians after 2 s warm-up: 0.017 0.017 0.017 0.017 0.017
+# rows 26: op 1 pqzh 103552; op 1 pqzh 82944; op 1 pqzl 103552; op 1 pqzl 82944; op 2 pqzh 62336; op 2 pqzl 62336; op 3 pqzh 20576; op 3 pqzl 20576; op 4 pqzh 41376; op 4 pqzl 41376; op 5 pqzh 41376; op 5 pqzl 41376; op 7 pqzh 165760 [4, 1]; op 7 pqzh 144768 [4, 0]; op 7 pqzh 124288 [2, 1]; op 7 pqzh 103552 [1, 1]; op 7 pqzh 103552 [2, 0]; op 7 pqzh 82944 [1, 0]; op 7 pqzl 269184 [8, 1]; op 7 pqzl 247680 [8, 0]; op 7 pqzl 165760 [4, 1]; op 7 pqzl 144768 [4, 0]; op 7 pqzl 124288 [2, 1]; op 7 pqzl 103552 [1, 1]; op 7 pqzl 103552 [2, 0]; op 7 pqzl 82944 [1, 0]
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | pqzh | 103552 | TRANSFER | 22 (20 fresh) | 10.520 | 11.830 | 1.688 | proof bit flips (1000) | 11.830 | 4,253,000 | 15,408,050 (405,263 B) |
+| 1 | pqzh | 82944 | TRANSFER0 | 22 (20 fresh) | 10.271 | 11.478 | 1.598 | proof bit flips (1000) | 11.478 | 4,127,000 | 14,676,540 (384,591 B) |
+| 1 | pqzl | 103552 | TRANSFER | 22 (20 fresh) | 9.025 | 11.058 | 10.901 | proof bit flips (1000) | 11.058 | 3,976,000 | 6,266,524 (153,966 B) |
+| 1 | pqzl | 82944 | TRANSFER0 | 22 (20 fresh) | 8.791 | 10.754 | 10.174 | stmt last word (22) | 10.754 | 3,866,000 | 5,861,118 (133,036 B) |
+| 2 | pqzh | 62336 | BURN+REFRESH | 44 (40 fresh) | 9.969 | 11.032 | 1.618 | proof bit flips (1000) | 11.032 | 3,966,000 | 13,930,300 (363,481 B) |
+| 2 | pqzl | 62336 | BURN+REFRESH | 44 (40 fresh) | 8.568 | 10.613 | 9.614 | stmt last word (44) | 10.613 | 3,815,000 | 5,507,150 (111,930 B) |
+| 3 | pqzh | 20576 | REGISTER | 21 (20 fresh) | 6.293 | 7.124 | 1.252 | proof bit flips (1000) | 7.124 | 2,562,000 | 9,768,550 (252,067 B) |
+| 3 | pqzl | 20576 | REGISTER | 21 (20 fresh) | 4.553 | 5.465 | 6.190 | proof bit flips (1000) | 6.190 | 2,226,000 | 3,057,891 (53,142 B) |
+| 4 | pqzh | 41376 | DISCLOSE-SENDER | 21 (20 fresh) | 6.580 | 7.296 | 1.147 | proof bit flips (1000) | 7.296 | 2,623,000 | 10,490,030 (272,675 B) |
+| 4 | pqzl | 41376 | DISCLOSE-SENDER | 21 (20 fresh) | 4.775 | 5.807 | 5.592 | stmt last word (21) | 5.807 | 2,088,000 | 3,220,167 (74,373 B) |
+| 5 | pqzh | 41376 | DISCLOSE-RECEIVER+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-RECEIVER+DISCLOSE-AUDITOR | 47 (40 fresh) | 6.688 | 7.555 | 1.187 | proof bit flips (1000) | 7.555 | 2,716,000 | 10,526,710 (273,571 B) |
+| 5 | pqzl | 41376 | DISCLOSE-RECEIVER+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-RECEIVER+DISCLOSE-AUDITOR | 47 (40 fresh) | 4.962 | 5.714 | 6.388 | proof bit flips (1000) | 6.388 | 2,297,000 | 3,443,571 (75,277 B) |
+| 7 | pqzh | 165760 [4, 1] | TRANSFER-MULTI | 21 (20 fresh) | 12.068 | 14.943 | 1.793 | proof bit flips (1000) | 14.943 | 5,372,000 | 17,628,590 (468,101 B) **> EIP-7825** |
+| 7 | pqzh | 144768 [4, 0] | TRANSFER-MULTI+TRANSFER-MULTI | 22 (20 fresh) | 11.124 | 12.849 | 1.740 | negative.json (12) | 12.849 | 4,620,000 | 16,851,450 (446,319 B) **> EIP-7825** |
+| 7 | pqzh | 124288 [2, 1] | TRANSFER-MULTI | 21 (20 fresh) | 11.012 | 12.422 | 1.693 | proof bit flips (1000) | 12.422 | 4,466,000 | 16,138,180 (425,839 B) |
+| 7 | pqzh | 103552 [1, 1] | TRANSFER-MULTI | 21 (20 fresh) | 10.508 | 12.758 | 1.807 | proof bit flips (1000) | 12.758 | 4,587,000 | 15,405,320 (405,359 B) |
+| 7 | pqzh | 103552 [2, 0] | TRANSFER-MULTI+TRANSFER-MULTI | 22 (20 fresh) | 10.598 | 12.395 | 1.622 | negative.json (14) | 12.395 | 4,456,000 | 15,421,190 (405,647 B) |
+| 7 | pqzh | 82944 [1, 0] | TRANSFER-MULTI | 21 (20 fresh) | 10.243 | 11.581 | 1.611 | proof bit flips (1000) | 11.581 | 4,164,000 | 14,682,070 (384,751 B) |
+| 7 | pqzl | 269184 [8, 1] | TRANSFER-MULTI+TRANSFER-MULTI | 22 (20 fresh) | 15.000 | 17.608 | 17.856 | proof bit flips (1000) | 17.856 | 6,419,000 | 12,382,960 (341,944 B) |
+| 7 | pqzl | 247680 [8, 0] | TRANSFER-MULTI | 21 (20 fresh) | 13.664 | 16.707 | 16.479 | stmt last word (21) | 16.707 | 6,006,000 | 11,509,170 (317,619 B) |
+| 7 | pqzl | 165760 [4, 1] | TRANSFER-MULTI | 21 (20 fresh) | 10.290 | 12.432 | 11.889 | stmt last word (21) | 12.432 | 4,469,000 | 8,026,640 (220,616 B) |
+| 7 | pqzl | 144768 [4, 0] | TRANSFER-MULTI+TRANSFER-MULTI | 22 (20 fresh) | 9.524 | 10.956 | 11.665 | proof bit flips (1000) | 11.665 | 4,194,000 | 7,156,010 (196,352 B) |
+| 7 | pqzl | 124288 [2, 1] | TRANSFER-MULTI | 21 (20 fresh) | 9.437 | 11.904 | 11.336 | stmt last word (21) | 11.904 | 4,280,000 | 6,877,998 (175,540 B) |
+| 7 | pqzl | 103552 [1, 1] | TRANSFER-MULTI | 21 (20 fresh) | 9.039 | 11.273 | 11.629 | stmt last word (21) | 11.629 | 4,181,000 | 6,470,660 (153,957 B) |
+| 7 | pqzl | 103552 [2, 0] | TRANSFER-MULTI+TRANSFER-MULTI | 22 (20 fresh) | 9.032 | 9.957 | 10.843 | stmt last word (22) | 10.843 | 3,898,000 | 6,190,791 (154,139 B) |
+| 7 | pqzl | 82944 [1, 0] | TRANSFER-MULTI | 21 (20 fresh) | 8.817 | 10.928 | 11.167 | stmt last word (21) | 11.167 | 4,015,000 | 6,007,398 (133,031 B) |
+
+OP_SELFTEST cold (first call in a fresh process, 200 processes): p50 805.972 ms, p99 839.838 ms ⇒ cold price would be 301,901,000 gas
+OP_SELFTEST warm (cached): p50 0.000 ms, p99 0.001 ms; selftestGas = the smallest row = 2,088,000 (D6, R3)
+| PQ verify row | kind | class | msg B | p50 ms | p99 ms | gas |
+|---|---|---|---|---|---|---|
+| fndsa512-timed-valid-0000 | fndsa512 | timed-valid | 0 | 0.020 | 0.027 | 10,000 |
+| fndsa512-timed-valid-0032 | fndsa512 | timed-valid | 32 | 0.020 | 0.024 | 9,000 |
+| fndsa512-timed-valid-0095 | fndsa512 | timed-valid | 95 | 0.020 | 0.027 | 10,000 |
+| fndsa512-timed-valid-0096 | fndsa512 | timed-valid | 96 | 0.020 | 0.026 | 10,000 |
+| fndsa512-timed-valid-0231 | fndsa512 | timed-valid | 231 | 0.020 | 0.029 | 11,000 |
+| fndsa512-timed-valid-0232 | fndsa512 | timed-valid | 232 | 0.021 | 0.025 | 10,000 |
+| fndsa512-timed-valid-1024 | fndsa512 | timed-valid | 1024 | 0.023 | 0.027 | 10,000 |
+| fndsa512-timed-valid-2048 | fndsa512 | timed-valid | 2048 | 0.026 | 0.033 | 12,000 |
+| fndsa512-timed-valid-4096 | fndsa512 | timed-valid | 4096 | 0.031 | 0.071 | 26,000 |
+| fndsa512-timed-valid-65536 | fndsa512 | timed-valid | 65536 | 0.199 | 0.233 | 84,000 |
+| fndsa512-timed-late-0000 | fndsa512 | timed-late | 0 | 0.020 | 0.024 | 9,000 |
+| fndsa512-timed-late-0032 | fndsa512 | timed-late | 32 | 0.020 | 0.025 | 10,000 |
+| fndsa512-timed-late-0095 | fndsa512 | timed-late | 95 | 0.020 | 0.024 | 9,000 |
+| fndsa512-timed-late-0096 | fndsa512 | timed-late | 96 | 0.020 | 0.025 | 10,000 |
+| fndsa512-timed-late-0231 | fndsa512 | timed-late | 231 | 0.020 | 0.025 | 10,000 |
+| fndsa512-timed-late-0232 | fndsa512 | timed-late | 232 | 0.021 | 0.026 | 10,000 |
+| fndsa512-timed-late-1024 | fndsa512 | timed-late | 1024 | 0.023 | 0.031 | 12,000 |
+| fndsa512-timed-late-2048 | fndsa512 | timed-late | 2048 | 0.026 | 0.034 | 13,000 |
+| fndsa512-timed-late-4096 | fndsa512 | timed-late | 4096 | 0.031 | 0.035 | 13,000 |
+| fndsa512-timed-late-65536 | fndsa512 | timed-late | 65536 | 0.199 | 0.260 | 94,000 |
+| fndsa1024-timed-valid-0000 | fndsa1024 | timed-valid | 0 | 0.041 | 0.055 | 20,000 |
+| fndsa1024-timed-valid-0032 | fndsa1024 | timed-valid | 32 | 0.041 | 0.051 | 19,000 |
+| fndsa1024-timed-valid-0095 | fndsa1024 | timed-valid | 95 | 0.041 | 0.048 | 18,000 |
+| fndsa1024-timed-valid-0096 | fndsa1024 | timed-valid | 96 | 0.041 | 0.049 | 18,000 |
+| fndsa1024-timed-valid-0231 | fndsa1024 | timed-valid | 231 | 0.041 | 0.051 | 19,000 |
+| fndsa1024-timed-valid-0232 | fndsa1024 | timed-valid | 232 | 0.041 | 0.053 | 20,000 |
+| fndsa1024-timed-valid-1024 | fndsa1024 | timed-valid | 1024 | 0.043 | 0.047 | 17,000 |
+| fndsa1024-timed-valid-2048 | fndsa1024 | timed-valid | 2048 | 0.047 | 0.050 | 19,000 |
+| fndsa1024-timed-valid-4096 | fndsa1024 | timed-valid | 4096 | 0.052 | 0.060 | 22,000 |
+| fndsa1024-timed-valid-65536 | fndsa1024 | timed-valid | 65536 | 0.220 | 0.227 | 82,000 |
+| fndsa1024-timed-late-0000 | fndsa1024 | timed-late | 0 | 0.041 | 0.048 | 18,000 |
+| fndsa1024-timed-late-0032 | fndsa1024 | timed-late | 32 | 0.041 | 0.046 | 17,000 |
+| fndsa1024-timed-late-0095 | fndsa1024 | timed-late | 95 | 0.041 | 0.045 | 17,000 |
+| fndsa1024-timed-late-0096 | fndsa1024 | timed-late | 96 | 0.041 | 0.045 | 17,000 |
+| fndsa1024-timed-late-0231 | fndsa1024 | timed-late | 231 | 0.041 | 0.046 | 17,000 |
+| fndsa1024-timed-late-0232 | fndsa1024 | timed-late | 232 | 0.042 | 0.046 | 17,000 |
+| fndsa1024-timed-late-1024 | fndsa1024 | timed-late | 1024 | 0.043 | 0.047 | 18,000 |
+| fndsa1024-timed-late-2048 | fndsa1024 | timed-late | 2048 | 0.046 | 0.051 | 19,000 |
+| fndsa1024-timed-late-4096 | fndsa1024 | timed-late | 4096 | 0.052 | 0.068 | 25,000 |
+| fndsa1024-timed-late-65536 | fndsa1024 | timed-late | 65536 | 0.220 | 0.242 | 88,000 |
+| mldsa44-timed-valid-0000 | mldsa44 | timed-valid | 0 | 0.103 | 0.125 | 45,000 |
+| mldsa44-timed-late-0000 | mldsa44 | timed-late | 0 | 0.103 | 0.123 | 45,000 |
+| mldsa44-timed-valid-0032 | mldsa44 | timed-valid | 32 | 0.103 | 0.113 | 41,000 |
+| mldsa44-timed-late-0032 | mldsa44 | timed-late | 32 | 0.103 | 0.128 | 46,000 |
+| mldsa44-timed-valid-0070 | mldsa44 | timed-valid | 70 | 0.103 | 0.157 | 57,000 |
+| mldsa44-timed-late-0070 | mldsa44 | timed-late | 70 | 0.103 | 0.127 | 46,000 |
+| mldsa44-timed-valid-0071 | mldsa44 | timed-valid | 71 | 0.103 | 0.121 | 44,000 |
+| mldsa44-timed-late-0071 | mldsa44 | timed-late | 71 | 0.103 | 0.163 | 59,000 |
+| mldsa44-timed-valid-0206 | mldsa44 | timed-valid | 206 | 0.103 | 0.148 | 54,000 |
+| mldsa44-timed-late-0206 | mldsa44 | timed-late | 206 | 0.104 | 0.133 | 48,000 |
+| mldsa44-timed-valid-0207 | mldsa44 | timed-valid | 207 | 0.122 | 0.172 | 62,000 |
+| mldsa44-timed-late-0207 | mldsa44 | timed-late | 207 | 0.110 | 0.176 | 64,000 |
+| mldsa44-timed-valid-1024 | mldsa44 | timed-valid | 1024 | 0.105 | 0.143 | 52,000 |
+| mldsa44-timed-late-1024 | mldsa44 | timed-late | 1024 | 0.105 | 0.128 | 47,000 |
+| mldsa44-timed-valid-2048 | mldsa44 | timed-valid | 2048 | 0.107 | 0.138 | 50,000 |
+| mldsa44-timed-late-2048 | mldsa44 | timed-late | 2048 | 0.107 | 0.118 | 43,000 |
+| mldsa44-timed-valid-4096 | mldsa44 | timed-valid | 4096 | 0.110 | 0.119 | 43,000 |
+| mldsa44-timed-late-4096 | mldsa44 | timed-late | 4096 | 0.111 | 0.125 | 45,000 |
+| mldsa44-timed-valid-65536 | mldsa44 | timed-valid | 65536 | 0.220 | 0.242 | 87,000 |
+| mldsa44-timed-late-65536 | mldsa44 | timed-late | 65536 | 0.220 | 0.299 | 108,000 |
+| mldsa65-timed-valid-0000 | mldsa65 | timed-valid | 0 | 0.157 | 0.192 | 69,000 |
+| mldsa65-timed-late-0000 | mldsa65 | timed-late | 0 | 0.157 | 0.175 | 63,000 |
+| mldsa65-timed-valid-0032 | mldsa65 | timed-valid | 32 | 0.157 | 0.180 | 65,000 |
+| mldsa65-timed-late-0032 | mldsa65 | timed-late | 32 | 0.157 | 0.186 | 67,000 |
+| mldsa65-timed-valid-0070 | mldsa65 | timed-valid | 70 | 0.157 | 0.203 | 73,000 |
+| mldsa65-timed-late-0070 | mldsa65 | timed-late | 70 | 0.157 | 0.186 | 67,000 |
+| mldsa65-timed-valid-0071 | mldsa65 | timed-valid | 71 | 0.157 | 0.178 | 64,000 |
+| mldsa65-timed-late-0071 | mldsa65 | timed-late | 71 | 0.157 | 0.172 | 62,000 |
+| mldsa65-timed-valid-0206 | mldsa65 | timed-valid | 206 | 0.157 | 0.220 | 80,000 |
+| mldsa65-timed-late-0206 | mldsa65 | timed-late | 206 | 0.158 | 0.215 | 78,000 |
+| mldsa65-timed-valid-0207 | mldsa65 | timed-valid | 207 | 0.157 | 0.176 | 64,000 |
+| mldsa65-timed-late-0207 | mldsa65 | timed-late | 207 | 0.158 | 0.172 | 62,000 |
+| mldsa65-timed-valid-1024 | mldsa65 | timed-valid | 1024 | 0.159 | 0.181 | 66,000 |
+| mldsa65-timed-late-1024 | mldsa65 | timed-late | 1024 | 0.159 | 0.185 | 67,000 |
+| mldsa65-timed-valid-2048 | mldsa65 | timed-valid | 2048 | 0.161 | 0.192 | 70,000 |
+| mldsa65-timed-late-2048 | mldsa65 | timed-late | 2048 | 0.161 | 0.176 | 64,000 |
+| mldsa65-timed-valid-4096 | mldsa65 | timed-valid | 4096 | 0.164 | 0.184 | 67,000 |
+| mldsa65-timed-late-4096 | mldsa65 | timed-late | 4096 | 0.165 | 0.184 | 67,000 |
+| mldsa65-timed-valid-65536 | mldsa65 | timed-valid | 65536 | 0.274 | 0.297 | 107,000 |
+| mldsa65-timed-late-65536 | mldsa65 | timed-late | 65536 | 0.274 | 0.312 | 113,000 |
+| mldsa87-timed-valid-0000 | mldsa87 | timed-valid | 0 | 0.241 | 0.264 | 96,000 |
+| mldsa87-timed-late-0000 | mldsa87 | timed-late | 0 | 0.242 | 0.359 | 129,000 |
+| mldsa87-timed-valid-0032 | mldsa87 | timed-valid | 32 | 0.241 | 0.289 | 104,000 |
+| mldsa87-timed-late-0032 | mldsa87 | timed-late | 32 | 0.242 | 0.279 | 101,000 |
+| mldsa87-timed-valid-0070 | mldsa87 | timed-valid | 70 | 0.242 | 0.367 | 132,000 |
+| mldsa87-timed-late-0070 | mldsa87 | timed-late | 70 | 0.242 | 0.343 | 124,000 |
+| mldsa87-timed-valid-0071 | mldsa87 | timed-valid | 71 | 0.241 | 0.278 | 101,000 |
+| mldsa87-timed-late-0071 | mldsa87 | timed-late | 71 | 0.242 | 0.277 | 100,000 |
+| mldsa87-timed-valid-0206 | mldsa87 | timed-valid | 206 | 0.242 | 0.281 | 101,000 |
+| mldsa87-timed-late-0206 | mldsa87 | timed-late | 206 | 0.242 | 0.286 | 103,000 |
+| mldsa87-timed-valid-0207 | mldsa87 | timed-valid | 207 | 0.242 | 0.277 | 100,000 |
+| mldsa87-timed-late-0207 | mldsa87 | timed-late | 207 | 0.242 | 0.321 | 116,000 |
+| mldsa87-timed-valid-1024 | mldsa87 | timed-valid | 1024 | 0.243 | 0.280 | 101,000 |
+| mldsa87-timed-late-1024 | mldsa87 | timed-late | 1024 | 0.243 | 0.270 | 98,000 |
+| mldsa87-timed-valid-2048 | mldsa87 | timed-valid | 2048 | 0.245 | 0.298 | 108,000 |
+| mldsa87-timed-late-2048 | mldsa87 | timed-late | 2048 | 0.245 | 0.320 | 116,000 |
+| mldsa87-timed-valid-4096 | mldsa87 | timed-valid | 4096 | 0.249 | 0.392 | 141,000 |
+| mldsa87-timed-late-4096 | mldsa87 | timed-late | 4096 | 0.249 | 0.321 | 116,000 |
+| mldsa87-timed-valid-65536 | mldsa87 | timed-valid | 65536 | 0.359 | 0.406 | 146,000 |
+| mldsa87-timed-late-65536 | mldsa87 | timed-late | 65536 | 0.361 | 0.600 | 216,000 |
+ML-DSA-44: the PQ verify rows' largest raw gas 108,000 (the long row included; not installed: a schedule keeps its ML-DSA keys, FP-10; the figure for the owner is pq_price.py's)
+ML-DSA-65: the PQ verify rows' largest raw gas 113,000 (the long row included; not installed: a schedule keeps its ML-DSA keys, FP-10; the figure for the owner is pq_price.py's)
+ML-DSA-87: the PQ verify rows' largest raw gas 216,000 (the long row included; not installed: a schedule keeps its ML-DSA keys, FP-10; the figure for the owner is pq_price.py's)
+
+NOTE op 7 pqzh stmtLen 165760: an input at MAX_PROOF (427,909 B, all non-zero) as a direct tx needs 17,137,360 gas > 16,777,216 (P6g note; honest proofs: 17,628,590)
+# image scaas/nethermind-pqz:2.2.0-l1final-n2560-kmax16384-calib sha256:2f96814c5cde0ed25564d5e1e1fc250e94dbfbb252bf5afd2addd1475a659f38; host load before: 1.82 1.53 1.49, after: 1.43 1.41 1.41

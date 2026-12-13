@@ -4,14 +4,14 @@
 
 **Goal:** MT-7 and every TODO item tagged P4 (TODO.md §00 phase row P4, **P4 — MT-7**, MT-4 "SmartKeyAccount,
 MandateWallet P4"): the multi-key ERC-1271 account renamed `SmartKeyAccount` (factory `SmartKeyAccountFactory`,
-CTR-ACC-11) and moved onto the generic base (CTR-ACC-10, CTR-MTX-22): key management is a `MetaTransaction` signed by
+CTR-ACC-0011) and moved onto the generic base (CTR-ACC-0010, CTR-MTX-0022): key management is a `MetaTransaction` signed by
 the account itself (`from = address(this)`), allowlisted self-calls, the 2D lane nonce, fee mode `NONE`,
 `mtxExecuteAsOwner` as the named builder, salted domain `("SCaaS SmartKeyAccount", "1", chainId, account, chain_uid)`
-with `chain_uid` from the factory (MT-4); `MandateWallet` on the same base (CTR-ACC-06/07): the delegate's
+with `chain_uid` from the factory (MT-4); `MandateWallet` on the same base (CTR-ACC-0006/0007): the delegate's
 `payUnderMandate` and epoch-bound `revoke(token, epoch)` and the owner's `setMandate`/`setPayee`/`revoke`/`execute` as
 `MetaTransaction` self-calls, `mtxPayUnderMandate` / `mtxRevoke` / `mtxExecuteAsOwner` deriving their lanes, domain
 `("SCaaS MandateWallet", "1", chainId, wallet, chain_uid)`, Hedera `mtxExecuteAsOwnerRaw` over the same digest
-(NET-HED-03); the typed `OwnerCall` / `PayUnderMandate` / `RevokeMandate` line backed up in `smartcontracts/evm/legacy/p4/`
+(NET-HED-0003); the typed `OwnerCall` / `PayUnderMandate` / `RevokeMandate` line backed up in `smartcontracts/evm/legacy/p4/`
 (owner: backup, not delete); the rename in every family that still says `SubjectAccount` (Solana's account type, the
 Move comments); clientkeys' owner-call check on the salted `MetaTransaction`; KATs regenerated; deploy JSON keys
 `smart_key_account_*`.
@@ -26,7 +26,7 @@ computing the 400 k cap codehash from `SMART_KEY_ACCOUNT_IMPL`, which `Deploy.s.
 `IMPLEMENTATION` everywhere. `MandateWallet is MetaTxBase, IERC1271` keeps the built limits and adds `epoch[token]`;
 `onlyOwner` and the delegate check read `_msgSender()`; one internal `_named(from, data, batch, nonce, validUntil, sig)`
 builds the struct for the three named entries. `HederaMandateWallet` routes 64-byte signatures from accounts without
-code to HIP-632 (`HederaAccountAuth.asView`, the tokens' CTR-TOK-23 rule) on every entry. Nothing in `scaas-node`
+code to HIP-632 (`HederaAccountAuth.asView`, the tokens' CTR-TOK-0023 rule) on every entry. Nothing in `scaas-node`
 reads the account or the wallet (the node relays Odoo-built `call` jobs; the call table is P5), so the node changes
 only its e2e (it pins the new deploy JSON keys).
 
@@ -34,11 +34,11 @@ only its e2e (it pins the new deploy JSON keys).
 LiteSVM (Solana), Sui and Aptos CLIs (Move), soroban-sdk, cosmwasm, Tact + jest (TON); `clients/clientkeys`
 (`node --test`); `scaas-node` e2e on anvil.
 
-**Spec:** `docs/contracts/accounts.md` (CTR-ACC-01…05, CTR-ACC-08…11, §3, §3.1), `docs/contracts/mandates.md`
-(CTR-ACC-06, CTR-ACC-07, NET-HED-03 paragraph, §1.1), `docs/contracts/metatx.md` (CTR-MTX-02, -15, -17…-19, -21, -22,
--25, §15 KATs, §16 transitional), `docs/networks/hedera.md` (NET-HED-03), `docs/networks/solana.md` (NET-SOL-05, -06,
--20), `docs/networks/{sui,aptos,soroban,ton,cosmos}.md` (each family's account names), `docs/clients/signers-clientkeys.md`
-(CLI-SGN-05, -27, -33, -34), `docs/node/job-api.md` (call table), `docs/node/gateway.md` (NODE-GW-07); TODO.md §00 P4 row,
+**Spec:** `docs/contracts/accounts.md` (CTR-ACC-0001…0005, CTR-ACC-0008…0011, §3, §3.1), `docs/contracts/mandates.md`
+(CTR-ACC-0006, CTR-ACC-0007, NET-HED-0003 paragraph, §1.1), `docs/contracts/metatx.md` (CTR-MTX-0002, -0015, -0017…-0019, -0021, -0022,
+-0025, §15 KATs, §16 transitional), `docs/networks/hedera.md` (NET-HED-0003), `docs/networks/solana.md` (NET-SOL-0005, -0006,
+-0020), `docs/networks/{sui,aptos,soroban,ton,cosmos}.md` (each family's account names), `docs/clients/signers-clientkeys.md`
+(CLI-SGN-0005, -0027, -0033, -0034), `docs/node/job-api.md` (call table), `docs/node/gateway.md` (NODE-GW-0007); TODO.md §00 P4 row,
 MT-4, MT-7, P1b note (c); HANDOFF.md (P3 session "Not done / next").
 
 **Base:** `main` at `dc9d219` (P3 merged; 977 forge tests). Every code block below was applied task by task to a scratch
@@ -75,40 +75,40 @@ checkers 0 errors and 0 fact misses, mutation probe 69/69 killed.
 
 ## Review Focus
 
-- **The account signs as itself, and only its keys do (CTR-ACC-10).** `from == address(this)` passes step 1 only on the
+- **The account signs as itself, and only its keys do (CTR-ACC-0010).** `from == address(this)` passes step 1 only on the
   account (`_selfSender` override); its signature is one of its keys (passkey or seed, Merkle batch allowed); a malformed
   signature is `MetaTxBadSignature`. Another signer's `MetaTransaction` runs as that signer, so every self-only function
   refuses it (`NotSelf`), and its `cancelNonce` moves only its own lane. `test_otherSignerIsNotTheAccount`,
   `test_owner_call_replay_expiry_and_foreign_key`, `test_namedBuilderIsMtxExecute`, `test_accountCancelsItsOwnLane`,
   `test_self_only_functions`; tokens still refuse `from = token` (`test_fromTheTokenItselfRefused`, existing).
-- **Never zero keys, recovery adds after the delay (CTR-ACC-03).** `test_never_zero_keys`, `test_remove_unknown_index`,
+- **Never zero keys, recovery adds after the delay (CTR-ACC-0003).** `test_never_zero_keys`, `test_remove_unknown_index`,
   `test_rotate_passkey_to_new_passkey`, `test_guardian_recovery_after_delay` (one second early refused, exactly at
   `readyAt` accepted), `test_key_cancels_recovery`, `test_recovery_guards`, `test_no_guardian_no_recovery`.
 - **`execute` cannot re-enter.** `test_executeCannotReenter` (self target and a contract that calls back `mtxExecute`),
   `test_owner_executes_and_cannot_reenter`.
-- **The 400 k cap stays consistent (CTR-ACC-05).** The tokens and the DEX compute the clone codehash from
+- **The 400 k cap stays consistent (CTR-ACC-0005).** The tokens and the DEX compute the clone codehash from
   `SMART_KEY_ACCOUNT_IMPL`; `Deploy.s.sol` passes the new factory's `IMPLEMENTATION` to `MetaToken`, `_deployTokenFactory`
   (NORMAL, the DEX, the Zether kinds); `test_cloneCodehashIsWhatTokensCap`, `ZetherDeploy.t` (`SMART_KEY_ACCOUNT_IMPL ==
   new SmartKeyAccountFactory(ZUID).IMPLEMENTATION()`), the existing token-side `test_erc1271Gets400kOnlyAsSmartKeyAccountClone`
   and the DeployBase `require(dexImpl.SMART_KEY_ACCOUNT_IMPL() == none.SMART_KEY_ACCOUNT_IMPL())`.
-- **Mandate money rules (CTR-ACC-06).** Delegate only (`NotDelegate`), mandate live (`NoMandate`, `MandateExpired` at
+- **Mandate money rules (CTR-ACC-0006).** Delegate only (`NotDelegate`), mandate live (`NoMandate`, `MandateExpired` at
   `expiry + 1`, not at `expiry`), payee per token, `0 < amount ≤ maxPerPayment`, the period total `≤ maxPerPeriod` with the
   roll-over at exactly `periodStart + periodSeconds`, `entryRef` once per wallet (also across lanes), a token answering
   false reverts everything. `test_per_payment_cap_and_zero`, `test_per_period_cap_and_rollover`, `test_expired_mandate`,
   `test_payee_not_allowed_and_removed`, `test_payee_is_per_token`, `test_entry_ref_pays_once`,
   `test_signer_must_be_the_delegate`, `test_new_delegate_voids_old_signatures`, `test_pay_failed_reverts_everything`.
-- **Revocation epoch (CTR-ACC-07).** Every `setMandate` and revoke bumps `epoch[token]`; a public revoke signature from
+- **Revocation epoch (CTR-ACC-0007).** Every `setMandate` and revoke bumps `epoch[token]`; a public revoke signature from
   an earlier epoch is `StaleEpoch(current, signed)`; a current-epoch revoke works and its replay is the used lane.
   `test_revoke_signature_is_bound_to_its_epoch`, `test_delegate_signed_revoke_kills_it`,
   `test_owner_revoke_kills_it_and_bumps_the_epoch`, `test_only_the_delegate_revokes_by_signature`.
-- **Allowlists, shapes, fee `NONE` only (CTR-MTX-19/22).** `test_allowlistPinned` (both), `test_staticShapes`,
+- **Allowlists, shapes, fee `NONE` only (CTR-MTX-0019/0022).** `test_allowlistPinned` (both), `test_staticShapes`,
   `test_unlistedSelectorsRefused`, `test_unlistedSelectorsAndShapes`, `test_feeModesRefused`,
   `test_feeModesAndSelfSender` (the wallet is not a self-signer).
-- **Domains and vectors (CTR-ACC-11, MT-4, metatx.md §15).** `test_domainIsSaltedSmartKeyAccount`,
+- **Domains and vectors (CTR-ACC-0011, MT-4, metatx.md §15).** `test_domainIsSaltedSmartKeyAccount`,
   `test_domainAndLanes`; forge KATs `smart_key_account_kat.json`, `mandate_pay_kat.json`, `mandate_revoke_kat.json`
   (they really execute) read by clientkeys (`SmartKeyAccount owner call = forge KAT`, `MandateWallet pay and revoke =
   forge KATs`); `smart_key_account_create2.json` (formula unchanged).
-- **Hedera (NET-HED-03).** ED25519 owner through HIP-632 on the same digest and lane, ERC-1271 stays ECDSA:
+- **Hedera (NET-HED-0003).** ED25519 owner through HIP-632 on the same digest and lane, ERC-1271 stays ECDSA:
   `HederaMandateWalletTest` (4).
 - **No orphaned consumer.** `scaas-node` reads neither the account nor the wallet; its e2e pins
   `smart_key_account_factory` / `_implementation` in the real deploy JSON. clientkeys' `checkOwnerCall` refuses the old
@@ -116,22 +116,22 @@ checkers 0 errors and 0 fact misses, mutation probe 69/69 killed.
 
 ## Rulings (docs vs code) and defaults taken
 
-- **L1 — The self-signer hook.** CTR-ACC-10 says the account overrides "the `SelfSender` guard of tokens", which is
+- **L1 — The self-signer hook.** CTR-ACC-0010 says the account overrides "the `SelfSender` guard of tokens", which is
   inside the non-virtual `_checkEnvelope`. Ruled: step 1 calls `_selfSender()` when `from == address(this)`; the base's
   reverts `SelfSender()`, `SmartKeyAccount` overrides it with nothing. Cost 8 B per token (a revert-hook beat a
   `bool _selfSigns()` hook, 11 B); the ratchet baseline is raised by 8 B for the four token kinds.
 - **L2 — How the account checks its own signature.** `_requireValidSignature(from == this)` calls its own
   `isValidSignature` by `staticcall`, so a malformed `(keyIndex, proof, sig)` is a `MetaTxBadSignature`, not an empty
   revert (one extra frame, ~2.6 k gas); any other `from` goes through `SigCheck`.
-- **L3 — The account allowlist** (metatx.md CTR-MTX-19 lists `addKey`, `removeKey`, `rotateKey`, `setGuardian`,
-  `execute`; CTR-ACC-03 cancels a recovery "through `mtxExecuteAsOwner(cancelRecovery)`"). Ruled: `cancelRecovery` is
+- **L3 — The account allowlist** (metatx.md CTR-MTX-0019 lists `addKey`, `removeKey`, `rotateKey`, `setGuardian`,
+  `execute`; CTR-ACC-0003 cancels a recovery "through `mtxExecuteAsOwner(cancelRecovery)`"). Ruled: `cancelRecovery` is
   allowlisted too; with `cancelNonce` the list is seven, all `ABSOLUTE` (fee `NONE` only), static lengths 164/36/196/36/4,
   `execute` dynamic. The table in metatx.md gains `cancelRecovery`.
 - **L4 — Names that stay.** `SubjectKey` (a key of the subject, not the account; clientkeys exports `passkeySubjectKey`
   / `secpSubjectKey`, CLI-SGN docs name them, the Odoo bundle uses them) and `KeyKind` keep their names; the frozen v1
   `MetaToken` keeps `SUBJECT_ACCOUNT_IMPL` and its comments (its ABI is the v1 line's until P5); the key-proof prefix
   `scaas-subject-key-proof-v1` is pinned with Odoo and stays.
-- **L5 — Factory.** `SmartKeyAccountFactory(bytes32 chainUid)` (CTR-ACC-05, contracts/README CTR-GEN-05 table), plus a
+- **L5 — Factory.** `SmartKeyAccountFactory(bytes32 chainUid)` (CTR-ACC-0005, contracts/README CTR-GEN-0005 table), plus a
   `chainUid()` view (the implementation's) so `Deploy.s.sol` gates it like every chain-bound contract. Salt, `predict`,
   idempotent `deploy` unchanged; `subject_account_create2.json` is renamed `smart_key_account_create2.json` (same
   numbers: the formula does not involve `chain_uid`).
@@ -155,28 +155,28 @@ checkers 0 errors and 0 fact misses, mutation probe 69/69 killed.
   `mtxExecuteAsOwner`); the wallet is not a self-signer (`from = wallet` is `SelfSender`); ERC-1271 answers for an ECDSA
   owner as built, so the owner still pays by hand with a `MetaTransfer` from the wallet.
 - **L11 — Hedera.** `HederaMandateWallet._requireValidSignature` sends a 64-byte signature from an address without code
-  to HIP-632 (`isAuthorizedRaw` over the same digest) on every entry; `mtxExecuteAsOwnerRaw` (NET-HED-03's name) is the
+  to HIP-632 (`isAuthorizedRaw` over the same digest) on every entry; `mtxExecuteAsOwnerRaw` (NET-HED-0003's name) is the
   owner builder under that name. ERC-1271 stays ECDSA (STATICCALL halts HIP-632). The v1 Hedera wallet test moves to
   `legacy/p4/test/hedera/`.
-- **L12 — "Every family" (CTR-ACC-11 vs the family docs).** Code that says `SubjectAccount` is renamed in P4: the EVM
+- **L12 — "Every family" (CTR-ACC-0011 vs the family docs).** Code that says `SubjectAccount` is renamed in P4: the EVM
   line, Solana's `state::SmartKeyAccount` (with its Cargo description and comments; solana.md already says
   `SmartKeyAccount` PDA), the Sui and Aptos comments. Sui/Aptos `meta::Account<T>`, Soroban `scaas-account` (`Account`),
   the TON wallet and Cosmos (no account contract) keep the names their networks docs specify (decisions.md's "Why" of
-  CTR-ACC-11 names "the Solana, Sui, Aptos and Soroban equivalents"; the normative family docs win; open question). A
+  CTR-ACC-0011 names "the Solana, Sui, Aptos and Soroban equivalents"; the normative family docs win; open question). A
   Move struct cannot be renamed by a package upgrade: that rename would ride the NM-SUI/NM-APT new packages.
 - **L13 — Solana state.** Anchor's discriminator follows the type name (`sha256("account:SmartKeyAccount")[..8]`, pinned
   by `smart_key_account_discriminator_follows_the_name`). No migration: a deployed program is immutable (upgrade authority
-  None, NET-SOL-20), so no `SubjectAccount` data meets the renamed code; the PDA seeds (`["acct", owner]`), the layout,
+  None, NET-SOL-0020), so no `SubjectAccount` data meets the renamed code; the PDA seeds (`["acct", owner]`), the layout,
   the instructions and their account order are unchanged (the `subject` field names stay: they are the subject's PDA).
 - **L14 — Deploy JSON.** `subject_account_factory` / `subject_account_implementation` become
-  `smart_key_account_factory` / `smart_key_account_implementation` (one name, CTR-ACC-11). The node reads neither (its e2e
+  `smart_key_account_factory` / `smart_key_account_implementation` (one name, CTR-ACC-0011). The node reads neither (its e2e
   asserts the new keys and the absence of the old); Odoo's seeding follows (bamboo-dms, TODO).
 - **L15 — clientkeys.** `ownerCallTypedData` / `checkOwnerCall` take the signer's pinned `chainUid` and rebuild the
   account's `MetaTransaction` exactly as `mtxExecuteAsOwner` builds it (lane 0, mode 0, no fee) in the salted domain
-  (CLI-SGN-05, CLI-SGN-33: a missing or different salt is refused); `metaTxTypedData` builds any `MetaTransaction` in a
+  (CLI-SGN-0005, CLI-SGN-0033: a missing or different salt is refused); `metaTxTypedData` builds any `MetaTransaction` in a
   salted SCaaS domain (the mandate KATs check it). `checkPayment` stays the v1 token check (P5). The Odoo side issues the
   new owner call in bamboo-dms (TODO).
-- **L16 — No node code.** The node relays `call` jobs with Odoo-built calldata and has no call table yet (NODE-JOB-20,
+- **L16 — No node code.** The node relays `call` jobs with Odoo-built calldata and has no call table yet (NODE-JOB-0020,
   P5): the renamed rows of job-api.md stay transitional until the release that deploys P4 contracts.
 - **L17 — Size.** `SmartKeyAccount` 18,738 B, `SmartKeyAccountFactory` 1,250 B (init 20,842 B), `MandateWallet` 15,430 B,
   `HederaMandateWallet` 15,918 B (all under EIP-170); tokens +8 B (L1): baseline `NormalToken` 22,986,
@@ -273,7 +273,7 @@ index 1ea808f..c6230f9 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,7 +1,7 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
 -  "NormalToken": 22978,
 -  "WrappedToken": 30036,
 -  "NormalZetherToken": 30659,
@@ -314,12 +314,12 @@ index a0c7707..31fc23e 100644
      }
  
 +    /// @notice Step 1 for `from == address(this)`: the `SelfSender` guard by default; `SmartKeyAccount`, which signs its
-+    ///         own `MetaTransaction`s and checks them against its own key set, overrides it with nothing (CTR-ACC-10).
++    ///         own `MetaTransaction`s and checks them against its own key set, overrides it with nothing (CTR-ACC-0010).
 +    function _selfSender() internal pure virtual {
 +        revert SelfSender();
 +    }
 +
-     /// @notice The envelope binding a proof inside the self-call carries (CTR-ZTH-34): every envelope field except
+     /// @notice The envelope binding a proof inside the self-call carries (CTR-ZTH-0034): every envelope field except
      ///         `data`. 0 (none) by default; a confidential token returns its own (Zether, and PQZ with its own tag).
      ///         Step 5 writes it only when non-zero, which is safe only while an override is never 0 or always 0: one
 diff --git a/smartcontracts/evm/test/vectors/smart_key_account_create2.json b/smartcontracts/evm/test/vectors/smart_key_account_create2.json
@@ -370,7 +370,7 @@ index c17a962..fcfa7c1 100644
    the e2e read them. `OpenFactoryV1` keeps its `ZETHER` kind (mock-tested) until the v1 line moves (P5).
 +- `p4/`: the built `SubjectAccount` and `SubjectAccountFactory` (typed `OwnerCall`, own nonce, domain `SCaaS SubjectAccount`
 +  without salt) and their test `SubjectAccount.t.sol`, as they stood on `main` before P4 put `SmartKeyAccount` on
-+  `MetaTxBase` (CTR-ACC-10, CTR-ACC-11); not built. Clones deployed from them keep working with their own code.
++  `MetaTxBase` (CTR-ACC-0010, CTR-ACC-0011); not built. Clones deployed from them keep working with their own code.
 ```
 - [ ] **Step 3: Create `src/account/SmartKeyAccount.sol`:**
 
@@ -402,18 +402,18 @@ struct SubjectKey {
     bytes32 originHash;  // keccak256(origin): the "origin" value of clientDataJSON
 }
 
-/// @title The multi-key ERC-1271 account of one subject on one EVM chain (CTR-ACC-09…11), on `MetaTxBase`.
+/// @title The multi-key ERC-1271 account of one subject on one EVM chain (CTR-ACC-0009…0011), on `MetaTxBase`.
 /// @notice ERC-1271 for tokens and the DEX: `isValidSignature(digest, abi.encode(uint256 keyIndex, bytes32[] proof,
-///         bytes sig))` (CTR-ACC-02): an empty `proof` signs the digest, a non-empty one a Merkle root whose leaf is
+///         bytes sig))` (CTR-ACC-0002): an empty `proof` signs the digest, a non-empty one a Merkle root whose leaf is
 ///         `batchLeaf(digest)`; P-256 `sig = abi.encode(authenticatorData, clientDataJSON, r, s)` with challenge =
 ///         base64url(message), secp256k1 `sig` = 65-byte ECDSA (low-s) over the raw message.
 ///
-///         Key management is a `MetaTransaction` signed by the account itself (CTR-ACC-10): `from = address(this)`
+///         Key management is a `MetaTransaction` signed by the account itself (CTR-ACC-0010): `from = address(this)`
 ///         (its passkeys have no address), checked against its own key set, domain `("SCaaS SmartKeyAccount", "1",
 ///         chainId, account, chain_uid)`, the 2D lane nonce, fee mode `NONE`. `addKey`, `removeKey`, `rotateKey`,
 ///         `setGuardian`, `cancelRecovery` and `execute` are allowlisted self-calls, `onlySelf`. `mtxExecuteAsOwner` is
 ///         the named builder of that `MetaTransaction` on lane 0. Guardian recovery adds a key after `RECOVERY_DELAY`
-///         (CTR-ACC-03); the account never has zero keys. No owner or admin: the factory only initialises.
+///         (CTR-ACC-0003); the account never has zero keys. No owner or admin: the factory only initialises.
 contract SmartKeyAccount is MetaTxBase, IERC1271 {
     uint256 public constant RECOVERY_DELAY = 2 days;
     bytes4 private constant _INVALID = 0xffffffff;
@@ -461,7 +461,7 @@ contract SmartKeyAccount is MetaTxBase, IERC1271 {
         _initialized = true;
     }
 
-    /// @notice Factory only, in the same transaction as the clone (CTR-ACC-01): no front-run window.
+    /// @notice Factory only, in the same transaction as the clone (CTR-ACC-0001): no front-run window.
     function initialize(SubjectKey calldata firstKey, address guardian_) external {
         if (msg.sender != FACTORY) revert NotFactory();
         if (_initialized) revert AlreadyInitialized();
@@ -482,9 +482,9 @@ contract SmartKeyAccount is MetaTxBase, IERC1271 {
         return _isValid(hash, signature) ? IERC1271.isValidSignature.selector : _INVALID;
     }
 
-    // ------------------------------------------------------------------ signed by the account (CTR-ACC-10)
+    // ------------------------------------------------------------------ signed by the account (CTR-ACC-0010)
 
-    /// @notice Named builder (CTR-MTX-21): the `MetaTransaction{from: this, data, batch: 0, nonce, validUntil}`, no
+    /// @notice Named builder (CTR-MTX-0021): the `MetaTransaction{from: this, data, batch: 0, nonce, validUntil}`, no
     ///         relayer or fee binding, run through the base pipeline. Same digest and lane as `mtxExecute`.
     function mtxExecuteAsOwner(bytes calldata data, uint256 nonce, uint256 validUntil, bytes calldata signature)
         external nonReentrant returns (bytes memory)
@@ -533,7 +533,7 @@ contract SmartKeyAccount is MetaTxBase, IERC1271 {
         return ret;
     }
 
-    // ------------------------------------------------------------------ guardian (CTR-ACC-03)
+    // ------------------------------------------------------------------ guardian (CTR-ACC-0003)
 
     /// @notice Called again while pending: replaces the key and restarts the clock.
     function initiateRecovery(SubjectKey calldata key) external {
@@ -571,7 +571,7 @@ contract SmartKeyAccount is MetaTxBase, IERC1271 {
         return keccak256(abi.encodePacked(keccak256(abi.encodePacked(bytes1(0x00), digest))));
     }
 
-    /// @notice The allowlist (CTR-MTX-19): the base `cancelNonce`, then the six self-only functions; fee `NONE` only.
+    /// @notice The allowlist (CTR-MTX-0019): the base `cancelNonce`, then the six self-only functions; fee `NONE` only.
     function mtxSelectors()
         public pure override returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
@@ -601,7 +601,7 @@ contract SmartKeyAccount is MetaTxBase, IERC1271 {
         return super._mtxRule(sel);
     }
 
-    /// @dev The account is the signer of its own key management (CTR-ACC-10).
+    /// @dev The account is the signer of its own key management (CTR-ACC-0010).
     function _selfSender() internal pure override {}
 
     /// @dev `from == this`: one of the account's keys, through its own `isValidSignature` (a static self-call, so a
@@ -673,7 +673,7 @@ contract SmartKeyAccount is MetaTxBase, IERC1271 {
         return false;
     }
 
-    /// @dev WebAuthn assertion (CTR-ACC-08): rpIdHash, flags UP and UV, clientDataJSON, then P-256 over
+    /// @dev WebAuthn assertion (CTR-ACC-0008): rpIdHash, flags UP and UV, clientDataJSON, then P-256 over
     ///      `sha256(authenticatorData ‖ sha256(clientDataJSON))`. `P256.verify` refuses s > n/2 (clients normalise).
     function _verifyWebAuthn(SubjectKey storage k, bytes32 message, bytes memory sig) private view returns (bool) {
         (bytes memory authData, bytes memory clientData, bytes32 r, bytes32 s) =
@@ -723,7 +723,7 @@ pragma solidity ^0.8.24;
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {SmartKeyAccount, SubjectKey} from "./SmartKeyAccount.sol";
 
-/// @title Permissionless, predictable `SmartKeyAccount` deploys (CTR-ACC-01, CTR-ACC-05).
+/// @title Permissionless, predictable `SmartKeyAccount` deploys (CTR-ACC-0001, CTR-ACC-0005).
 /// @notice EIP-1167 clones by CREATE2, salt = `keccak256(abi.encode(firstKey, guardian))`: whoever deploys gets the
 ///         same account for the same key and guardian, and a repeated `deploy` returns that address instead of
 ///         reverting. The guardian is in the salt, or the first deployer would choose it. The factory takes the
@@ -738,7 +738,7 @@ contract SmartKeyAccountFactory {
         IMPLEMENTATION = address(new SmartKeyAccount(chainUid_));
     }
 
-    /// @notice The `chain_uid` of the accounts (the deploy gate reads it, CTR-GEN-05).
+    /// @notice The `chain_uid` of the accounts (the deploy gate reads it, CTR-GEN-0005).
     function chainUid() external view returns (bytes32) {
         return SmartKeyAccount(payable(IMPLEMENTATION)).chainUid();
     }
@@ -849,7 +849,7 @@ contract ReenterAccount {
     }
 }
 
-/// CTR-ACC-01…05, CTR-ACC-08…11 on `MetaTxBase` (CTR-MTX-22): WebAuthn and batch checks (ported from the built
+/// CTR-ACC-0001…0005, CTR-ACC-0008…0011 on `MetaTxBase` (CTR-MTX-0022): WebAuthn and batch checks (ported from the built
 /// `SubjectAccount` tests, `legacy/p4/`), payments through a token of the new tree, key management as a
 /// `MetaTransaction` signed by the account itself, recovery, the factory, the allowlist and the pipeline.
 contract SmartKeyAccountTest is WebAuthnSoft {
@@ -1134,7 +1134,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         t.mtxExecuteTransfer(x, sig);
     }
 
-    /// CTR-ACC-05: the token computes the 400k cap codehash from `SMART_KEY_ACCOUNT_IMPL` (pinned on the token side by
+    /// CTR-ACC-0005: the token computes the 400k cap codehash from `SMART_KEY_ACCOUNT_IMPL` (pinned on the token side by
     /// `test_erc1271Gets400kOnlyAsSmartKeyAccountClone`); it must be the factory's implementation, whose EIP-1167
     /// clones the accounts are. With the native P256VERIFY a passkey check is about 37k; the Solidity verifier
     /// (chains without the precompile) needs the 400k.
@@ -1148,7 +1148,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         emit log_named_uint("isValidSignature, passkey, native P256VERIFY", g - gasleft());
     }
 
-    // ------------------------------------------------------------------ key management (CTR-ACC-10)
+    // ------------------------------------------------------------------ key management (CTR-ACC-0010)
 
     function test_never_zero_keys() public {
         _ownerCallFails(abi.encodeCall(SmartKeyAccount.removeKey, (0)), abi.encodeWithSelector(SmartKeyAccount.LastKey.selector));
@@ -1329,7 +1329,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         acct.mtxExecute(m, sig);
     }
 
-    // ------------------------------------------------------------------ allowlist, fee, domain (CTR-MTX-19/22)
+    // ------------------------------------------------------------------ allowlist, fee, domain (CTR-MTX-0019/0022)
 
     function test_allowlistPinned() public view {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = acct.mtxSelectors();
@@ -1396,7 +1396,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         acct.mtxExecute(m, sig);
     }
 
-    /// CTR-ACC-11, MT-4: `("SCaaS SmartKeyAccount", "1", chainId, account, chain_uid)`, on every clone.
+    /// CTR-ACC-0011, MT-4: `("SCaaS SmartKeyAccount", "1", chainId, account, chain_uid)`, on every clone.
     function test_domainIsSaltedSmartKeyAccount() public view {
         (bytes1 f, string memory name, string memory version, uint256 chainId, address vc, bytes32 salt_,) =
             acct.eip712Domain();
@@ -1415,7 +1415,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         assertEq(acct.mtxDigest(m), keccak256(abi.encodePacked(hex"1901", ds, MetaTxLib.hashStruct(m))));
     }
 
-    // ------------------------------------------------------------------ recovery (CTR-ACC-03)
+    // ------------------------------------------------------------------ recovery (CTR-ACC-0003)
 
     function test_guardian_recovery_after_delay() public {
         SubjectKey memory k = _seedKey(SEED);
@@ -1477,7 +1477,7 @@ contract SmartKeyAccountTest is WebAuthnSoft {
         a.initiateRecovery(k);
     }
 
-    // ------------------------------------------------------------------ factory (CTR-ACC-01)
+    // ------------------------------------------------------------------ factory (CTR-ACC-0001)
 
     function test_factory_predictable_permissionless_idempotent() public {
         SubjectKey memory k = _passkey(PASSKEY2);
@@ -1663,7 +1663,7 @@ contract SmartKeyAccountKatTest is MtxKatBase {
 - [ ] **Step 8: Run** `scripts/capped forge test --match-path 'test/account/*'` → 49 passed; full `scripts/capped forge test` →
   **979** passed (977 − 47 + 49); size gate (Global Constraints) → 0 errors (the four tokens +8 B, the baseline above);
   `FOUNDRY_PROFILE=private7622 scripts/capped forge build` → no error.
-- [ ] **Step 9: Commit** `P4: SmartKeyAccount on MetaTxBase (CTR-ACC-10/11), the _selfSender hook, SubjectAccount to legacy/p4` + trailer.
+- [ ] **Step 9: Commit** `P4: SmartKeyAccount on MetaTxBase (CTR-ACC-0010/0011), the _selfSender hook, SubjectAccount to legacy/p4` + trailer.
 
 ---
 
@@ -1812,10 +1812,10 @@ index fcfa7c1..a3f5507 100644
    the e2e read them. `OpenFactoryV1` keeps its `ZETHER` kind (mock-tested) until the v1 line moves (P5).
  - `p4/`: the built `SubjectAccount` and `SubjectAccountFactory` (typed `OwnerCall`, own nonce, domain `SCaaS SubjectAccount`
    without salt) and their test `SubjectAccount.t.sol`, as they stood on `main` before P4 put `SmartKeyAccount` on
--  `MetaTxBase` (CTR-ACC-10, CTR-ACC-11); not built. Clones deployed from them keep working with their own code.
-+  `MetaTxBase` (CTR-ACC-10, CTR-ACC-11); and the built `MandateWallet` / `HederaMandateWallet` (typed `PayUnderMandate`,
+-  `MetaTxBase` (CTR-ACC-0010, CTR-ACC-0011); not built. Clones deployed from them keep working with their own code.
++  `MetaTxBase` (CTR-ACC-0010, CTR-ACC-0011); and the built `MandateWallet` / `HederaMandateWallet` (typed `PayUnderMandate`,
 +  `RevokeMandate`, `OwnerCall`, no epoch, no salt) with `MandateWallet.t.sol`, `MandateWalletKat.t.sol` and the Hedera
-+  wallet test cut from `test/hedera/HederaMetaToken.t.sol` (CTR-ACC-06, CTR-ACC-07); not built. Clones and wallets
++  wallet test cut from `test/hedera/HederaMetaToken.t.sol` (CTR-ACC-0006, CTR-ACC-0007); not built. Clones and wallets
 +  deployed from them keep working with their own code.
 ```
 - [ ] **Step 2: Create `src/wallet/MandateWallet.sol`:**
@@ -1832,7 +1832,7 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IERC20Payment} from "../metatx/IERC20Payment.sol";
 import {FeeMode} from "../common/FeePolicy.sol";
 
-/// @title The wallet of ONE payer with limited delegated payment (CTR-ACC-06, CTR-ACC-07), on `MetaTxBase`.
+/// @title The wallet of ONE payer with limited delegated payment (CTR-ACC-0006, CTR-ACC-0007), on `MetaTxBase`.
 /// @notice The payer (`owner`) keeps its key; a delegate (the platform's custody key, or an agent key) may pay only
 ///         within the mandate the owner set per token, every limit checked here on chain: per payment, per period,
 ///         approved payees, an expiry, and an `entryRef` that pays once per wallet. No allowance: the funds sit in the
@@ -1857,7 +1857,7 @@ contract MandateWallet is MetaTxBase, IERC1271 {
     mapping(address token => Mandate) public mandates;
     mapping(address token => mapping(address payee => bool)) public payeeAllowed;
     mapping(bytes32 entryRef => bool) public refUsed;
-    /// @notice Bumped by every `setMandate` and every revoke (CTR-ACC-07): a delegate's signed revoke names it.
+    /// @notice Bumped by every `setMandate` and every revoke (CTR-ACC-0007): a delegate's signed revoke names it.
     mapping(address token => uint64) public epoch;
 
     event MandateSet(address indexed token, address indexed delegate, uint256 maxPerPayment,
@@ -1885,7 +1885,7 @@ contract MandateWallet is MetaTxBase, IERC1271 {
         _;
     }
 
-    /// @param chainUid_ the chain's `chain_uid` from its profile (CTR-GEN-05); the node checks `chainUid()` before relaying.
+    /// @param chainUid_ the chain's `chain_uid` from its profile (CTR-GEN-0005); the node checks `chainUid()` before relaying.
     constructor(address owner_, bytes32 chainUid_) MetaTxBase("SCaaS MandateWallet", chainUid_) {
         if (owner_ == address(0)) revert ZeroOwner();
         owner = owner_;
@@ -1949,7 +1949,7 @@ contract MandateWallet is MetaTxBase, IERC1271 {
     }
 
     /// @notice The platform's kill switch: the delegate revokes its own mandate, bound to the current epoch so a public
-    ///         revoke signature cannot delete a mandate the owner re-established (CTR-ACC-07).
+    ///         revoke signature cannot delete a mandate the owner re-established (CTR-ACC-0007).
     function revoke(address token, uint64 epoch_) external nonReentrant {
         Mandate storage md = mandates[token];
         if (md.delegate == address(0)) revert NoMandate();
@@ -1958,7 +1958,7 @@ contract MandateWallet is MetaTxBase, IERC1271 {
         _revoke(token);
     }
 
-    // ------------------------------------------------------------------ named builders (CTR-MTX-21)
+    // ------------------------------------------------------------------ named builders (CTR-MTX-0021)
 
     /// @notice `MetaTransaction{from: delegate, data: payUnderMandate(…), batch: mandatePayLane(entryRef), nonce: 0}`.
     function mtxPayUnderMandate(address token, address payee, uint256 amount, bytes32 entryRef, uint256 validUntil,
@@ -1996,7 +1996,7 @@ contract MandateWallet is MetaTxBase, IERC1271 {
         return err == ECDSA.RecoverError.NoError && rec == owner ? IERC1271.isValidSignature.selector : bytes4(0xffffffff);
     }
 
-    /// @notice The allowlist (CTR-MTX-19): the base `cancelNonce`, the delegate's two, the owner's four; fee `NONE` only.
+    /// @notice The allowlist (CTR-MTX-0019): the base `cancelNonce`, the delegate's two, the owner's four; fee `NONE` only.
     function mtxSelectors() public pure override returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
         s = new bytes4[](7);
         c = new uint8[](7);
@@ -2060,9 +2060,9 @@ import {MandateWallet} from "../wallet/MandateWallet.sol";
 import {HederaAccountAuth} from "./HederaAccountAuth.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 
-/// @title `MandateWallet` on Hedera (NET-HED-03).
+/// @title `MandateWallet` on Hedera (NET-HED-0003).
 /// @notice A 64-byte signature from an address without code (a native ED25519 account) is checked by HIP-632
-///         `isAuthorizedRaw` over the same `MetaTransaction` digest, on the same lane nonces (CTR-TOK-23's rule for
+///         `isAuthorizedRaw` over the same `MetaTransaction` digest, on the same lane nonces (CTR-TOK-0023's rule for
 ///         tokens); every other signature takes the EVM path. So an ED25519 owner signs its owner calls
 ///         (`mtxExecuteAsOwnerRaw`, the spec's name for them, or `mtxExecuteAsOwner` / `mtxExecute`), and an owner
 ///         call `execute(token, payWithFee…)` is how it pays by hand: `isValidSignature` (ERC-1271, under STATICCALL
@@ -2171,7 +2171,7 @@ abstract contract MandateFixture is V2Fixture {
 
 }
 
-/// CTR-ACC-06, CTR-ACC-07 on `MetaTxBase` (CTR-MTX-22): every limit of a delegated payment, the epoch-bound signed
+/// CTR-ACC-0006, CTR-ACC-0007 on `MetaTxBase` (CTR-MTX-0022): every limit of a delegated payment, the epoch-bound signed
 /// revoke, the owner's calls, the named builders and their lanes, the allowlist; ported from the built tests
 /// (`legacy/p4/test/MandateWallet.t.sol`) onto a token of the new tree.
 contract MandateWalletTest is MandateFixture {
@@ -2309,7 +2309,7 @@ contract MandateWalletTest is MandateFixture {
         w.mtxExecute(m, sig);
     }
 
-    // ------------------------------------------------------------------ revocation (CTR-ACC-07)
+    // ------------------------------------------------------------------ revocation (CTR-ACC-0007)
 
     function _revokeSig(uint64 e) internal view returns (MetaTxLib.MetaTransaction memory m, bytes memory sig) {
         m.from = delegate;
@@ -2357,7 +2357,7 @@ contract MandateWalletTest is MandateFixture {
         w.mtxRevoke(address(t), 1, m.validUntil, sig);
     }
 
-    /// The replay CTR-ACC-07 closes: a public revoke signature cannot delete a mandate the owner re-established.
+    /// The replay CTR-ACC-0007 closes: a public revoke signature cannot delete a mandate the owner re-established.
     function test_revoke_signature_is_bound_to_its_epoch() public {
         (MetaTxLib.MetaTransaction memory m, bytes memory sig) = _revokeSig(1);
         vm.startPrank(owner);
@@ -2496,7 +2496,7 @@ contract MandateWalletTest is MandateFixture {
         }
     }
 
-    // ------------------------------------------------------------------ the base (CTR-MTX-19/21/22, MT-4)
+    // ------------------------------------------------------------------ the base (CTR-MTX-0019/0021/0022, MT-4)
 
     function test_allowlistPinned() public view {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = w.mtxSelectors();
@@ -2602,7 +2602,7 @@ contract MandateWalletTest is MandateFixture {
     }
 }
 
-/// NET-HED-03: an ED25519 owner (no code, 64-byte signature) through HIP-632 over the same `MetaTransaction` digest
+/// NET-HED-0003: an ED25519 owner (no code, 64-byte signature) through HIP-632 over the same `MetaTransaction` digest
 /// and lane; the delegate stays ECDSA; ERC-1271 for the owner stays ECDSA.
 contract HederaMandateWalletTest is MandateFixture {
     address constant HAS = address(0x16a);
@@ -2801,7 +2801,7 @@ index c2d19a2..b1b19db 100644
 - [ ] **Step 7: Run** `scripts/capped forge test --match-path 'test/wallet/*'` → 33 passed; `--match-path test/account/AccountKat.t.sol`
   → 2; full suite → **993** passed (979 − 16 − 1 − 3 + 33 + 1); size gate 0 errors (`MandateWallet` 15,430 B,
   `HederaMandateWallet` 15,918 B; no token changes).
-- [ ] **Step 8: Commit** `P4: MandateWallet and HederaMandateWallet on MetaTxBase (CTR-ACC-06/07), revocation epoch, old wallet to legacy/p4` + trailer.
+- [ ] **Step 8: Commit** `P4: MandateWallet and HederaMandateWallet on MetaTxBase (CTR-ACC-0006/0007), revocation epoch, old wallet to legacy/p4` + trailer.
 
 ---
 
@@ -3093,8 +3093,8 @@ index 1a7083e..9c60ddf 100644
      assert_eq!(env.balance(&src), 90, "paid exactly once");
  }
 +
-+/// CTR-ACC-11 (P4): the account type is `SmartKeyAccount`; Anchor's discriminator follows the name. A deployed program
-+/// is immutable (upgrade authority None, NET-SOL-20), so no `SubjectAccount` data ever meets this code: a new build is
++/// CTR-ACC-0011 (P4): the account type is `SmartKeyAccount`; Anchor's discriminator follows the name. A deployed program
++/// is immutable (upgrade authority None, NET-SOL-0020), so no `SubjectAccount` data ever meets this code: a new build is
 +/// a new deployment. The PDA (`["acct", owner]`) and its layout are unchanged.
 +#[test]
 +fn smart_key_account_discriminator_follows_the_name() {
@@ -3149,7 +3149,7 @@ index 1017a16..bd49d98 100644
   passed (account 12 incl. the new test, antilock 4, dex 7, mandate 7, pay 10, unit 2); `test.sh sui` → 68; `test.sh aptos`
   → 105 and `ok: 8 relayed entries and p256::verify_with are not callable from other modules`; untouched but run as the
   every-family check: `test.sh soroban` → 28, `test.sh cosmos` → 10, `test.sh ton` → 28 (4 suites).
-- [ ] **Step 3: Commit** `P4: SmartKeyAccount in Solana and the Move comments (CTR-ACC-11)` + trailer.
+- [ ] **Step 3: Commit** `P4: SmartKeyAccount in Solana and the Move comments (CTR-ACC-0011)` + trailer.
 
 ---
 
@@ -3183,7 +3183,7 @@ index 5cb73b9..f3de35f 100644
  }
  
 -// ------------------------------------------------------------------ SubjectAccount
-+// ------------------------------------------------------------------ SmartKeyAccount (CTR-ACC-01, CTR-ACC-02)
++// ------------------------------------------------------------------ SmartKeyAccount (CTR-ACC-0001, CTR-ACC-0002)
  
  export const KEY_P256_WEBAUTHN = 1;
  export const KEY_SECP256K1 = 2;
@@ -3192,7 +3192,7 @@ index 5cb73b9..f3de35f 100644
  }
  
 -/** `abi.encode(keyIndex, proof, sig)` — what `SubjectAccount.isValidSignature` decodes (RS4-3). */
-+/** `abi.encode(keyIndex, proof, sig)` — what `SmartKeyAccount.isValidSignature` decodes (CTR-ACC-02). */
++/** `abi.encode(keyIndex, proof, sig)` — what `SmartKeyAccount.isValidSignature` decodes (CTR-ACC-0002). */
  export function accountSignature(keyIndex, proof, inner) {
    return abiEncode(['uint256', 'bytes32[]', 'bytes'], [keyIndex, proof, inner]);
  }
@@ -3202,7 +3202,7 @@ index 5cb73b9..f3de35f 100644
    { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }];
 -const OWNER_CALL_TYPES = { EIP712Domain: DOMAIN_TYPE, OwnerCall: [{ name: 'data', type: 'bytes' },
 -  { name: 'nonce', type: 'uint256' }, { name: 'validUntil', type: 'uint256' }] };
-+// The salted domain of every contract on `MetaTxBase` (CTR-MTX-02, CLI-SGN-33) and its generic struct (CTR-MTX-15).
++// The salted domain of every contract on `MetaTxBase` (CTR-MTX-0002, CLI-SGN-0033) and its generic struct (CTR-MTX-0015).
 +const SALTED_DOMAIN_TYPE = [...DOMAIN_TYPE, { name: 'salt', type: 'bytes32' }];
 +const MTX_TYPES = { EIP712Domain: SALTED_DOMAIN_TYPE, MetaTransaction: ['from:address', 'data:bytes', 'batch:uint256',
 +  'nonce:uint256', 'validUntil:uint256', 'mode:uint32', 'relayer:address', 'fee:uint256', 'feeRecipient:address']
@@ -3216,7 +3216,7 @@ index 5cb73b9..f3de35f 100644
  }
  
 -export function ownerCallTypedData({ account, chainId, data, nonce, validUntil }) {
-+/** A `MetaTransaction` (CTR-MTX-15) of the SCaaS contract `contract` in its salted domain `(name, "1", chainId,
++/** A `MetaTransaction` (CTR-MTX-0015) of the SCaaS contract `contract` in its salted domain `(name, "1", chainId,
 + *  contract, chainUid)`; unset fields are 0 (no relayer or fee binding, fee mode NONE). */
 +export function metaTxTypedData({ name, contract, chainId, chainUid, message }) {
 +  const m = { from: ZERO_ADDRESS, data: '0x', batch: '0', nonce: '0', validUntil: '0', mode: 0, relayer: ZERO_ADDRESS,
@@ -3235,7 +3235,7 @@ index 5cb73b9..f3de35f 100644
 -/** The server's OwnerCall must be exactly `addKey(newKey)` on `account`/`chainId`; nonce and a
 - *  near deadline come from the server. Returns the digest to sign, or throws. */
 -export function checkOwnerCall(td, { account, chainId, newKey, now = Math.floor(Date.now() / 1000), maxWindow = 3600 }) {
-+/** The account's own call (CTR-ACC-10): `MetaTransaction{from: account, data, batch: 0, nonce, validUntil}` in the
++/** The account's own call (CTR-ACC-0010): `MetaTransaction{from: account, data, batch: 0, nonce, validUntil}` in the
 + *  domain `SCaaS SmartKeyAccount`, exactly what `mtxExecuteAsOwner(data, nonce, validUntil, sig)` builds. */
 +export function ownerCallTypedData({ account, chainId, chainUid, data, nonce, validUntil }) {
 +  return metaTxTypedData({ name: 'SCaaS SmartKeyAccount', contract: account, chainId, chainUid,
@@ -3243,8 +3243,8 @@ index 5cb73b9..f3de35f 100644
 +}
 +
 +/** The server's owner call must be exactly `addKey(newKey)` signed by `account` itself on lane 0, on `chainId` and the
-+ *  signer's own pinned `chainUid` (a missing or different salt is refused, CLI-SGN-33); nonce and a near deadline come
-+ *  from the server. Returns the digest to sign, or throws (CLI-SGN-05). */
++ *  signer's own pinned `chainUid` (a missing or different salt is refused, CLI-SGN-0033); nonce and a near deadline come
++ *  from the server. Returns the digest to sign, or throws (CLI-SGN-0005). */
 +export function checkOwnerCall(td, { account, chainId, chainUid, newKey, now = Math.floor(Date.now() / 1000), maxWindow = 3600 }) {
    const m = (td && td.message) || {};
    const nonce = uint(m.nonce, 'the nonce');
@@ -3400,7 +3400,7 @@ index 8b7177f..41e6c59 100644
 +    serverOwnerCall(addKeyCalldata(NEW_KEY), { from: '0x' + 'bd'.repeat(20) }),  // signed as another party
 +    serverOwnerCall(addKeyCalldata(NEW_KEY), { chainId: 1 }),
 +    serverOwnerCall(addKeyCalldata(NEW_KEY), { salt: '0x' + '11'.repeat(32) }),  // another chain_uid
-+    unsalted,                                                                    // no salt (CLI-SGN-33)
++    unsalted,                                                                    // no salt (CLI-SGN-0033)
 +    oldShape,                                                                    // the built domain name
 +    serverOwnerCall(addKeyCalldata(NEW_KEY), { batch: '1' }),
 +    serverOwnerCall(addKeyCalldata(NEW_KEY), { mode: 1, relayer: '0x' + '02'.repeat(20) }),
@@ -3726,15 +3726,15 @@ diff --git a/README.md b/README.md
 index c28e6ae..c2a2f90 100644
 --- a/README.md
 +++ b/README.md
-@@ -279,7 +279,7 @@ heavy logic sits in external libraries ([CTR-TOK-21](docs/contracts/token-wrappe
+@@ -279,7 +279,7 @@ heavy logic sits in external libraries ([CTR-TOK-0021](docs/contracts/token-wrappe
  | Tradable tokens | `mtxTrade`: the token pulls a signed `TradeOrder` into the DEX named in it | `IERC20MetaTx` | SPECIFIED (`TradeLib`, P2; today: the `trade` op and the legacy `MetaTxDex`, both to be removed) | [metatx](docs/contracts/metatx.md), [legacy DEX](docs/contracts/dex.md#legacy-metatxdex) |
- | DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2/v3), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-20](docs/contracts/dex.md#CTR-DEX-20)) | BUILT (P2c: the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
+ | DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2/v3), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-0020](docs/contracts/dex.md#CTR-DEX-0020)) | BUILT (P2c: the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
  | Mandates | `MandateWallet` | `MetaTxBase` + `IERC1271` | BUILT (own signed structs; on `MetaTxBase` in P4) | [mandates](docs/contracts/mandates.md) |
--| Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` (built: `SubjectAccount`) | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-10](docs/contracts/accounts.md#CTR-ACC-10)) | BUILT (`OwnerCall`; on `MetaTxBase` in P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
-+| Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-10](docs/contracts/accounts.md#CTR-ACC-10)) | BUILT (on `MetaTxBase`, P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
+-| Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` (built: `SubjectAccount`) | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-0010](docs/contracts/accounts.md#CTR-ACC-0010)) | BUILT (`OwnerCall`; on `MetaTxBase` in P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
++| Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-0010](docs/contracts/accounts.md#CTR-ACC-0010)) | BUILT (on `MetaTxBase`, P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
  | Universal Accounts | today the Zether-only `UniversalAccountRegistry`; next the UA registry with one verifier per kind, and MetaToken v3 with a UA ledger | the signature, multisig, BLS and hash-to-curve libraries | legacy registry BUILT; UA registry and v3 SPECIFIED | [accounts](docs/contracts/accounts.md#universal-account) |
  | Zether | the `*_ZETHER` kinds (`ZetherLayer` + `ZetherLib`), `ZetherStatements`, `ZetherVerifierBn254`, `ZetherVerifierBls12381`, `ITransferDisclosure` | `MetaTokenBase`; EIP-196/197 and EIP-2537 precompiles | BUILT, unaudited (P3) | [zether](docs/contracts/zether.md) |
- | PQ Zether | `PqzToken` | `ERC20MetaTx`, relayed like Zether ([CTR-PQZ-21](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-21)); a lattice precompile on chain 7622 — public chains once they offer one | SPECIFIED | [pq-zether](docs/contracts/pq-zero-knowledge.md) |
+ | PQ Zether | `PqzToken` | `ERC20MetaTx`, relayed like Zether ([CTR-PQZ-0021](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0021)); a lattice precompile on chain 7622 — public chains once they offer one | SPECIFIED | [pq-zether](docs/contracts/pq-zero-knowledge.md) |
 diff --git a/TODO.md b/TODO.md
 index a61503a..6315e38 100644
 --- a/TODO.md
@@ -3750,21 +3750,21 @@ index a61503a..6315e38 100644
  **P1 start checklist (owner decisions 2026-10-08):**
 @@ -49,7 +49,7 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
        `msg.sender` directly except the allowed spots; UA path split into `UAMetaTransaction`/`UAMetaTransfer` +
-       `uaExecuteTransfer`/`uaBatchTransfer` (CTR-UA-26); KATs `metatx_kat.json`, `metatransfer_kat.json`, v3 pair.
+       `uaExecuteTransfer`/`uaBatchTransfer` (CTR-UA-0026); KATs `metatx_kat.json`, `metatransfer_kat.json`, v3 pair.
  - [ ] **MT-3** `approve` only by contracts (caller and spender) — built in P1b on the v2 line; open: v1 line (P5, E1); `mtxWrap` for a SCaaS underlying done in P2a (WrappedToken), inherited by `WrappedZetherToken` (P3); the approve rule holds on both Zether kinds (tested in P3).
 -- [~] **MT-4** (built in P1e for tokens and the token factory: both deploy scripts on CREATE2, gate on `chainUid()`; open for the other domains: SmartKeyAccount, MandateWallet P4, UA registry UA F1; Zether digests done in P3) `salt = chain_uid` in every domain (implementation immutables; SmartKeyAccount, MandateWallet, SCaaSDex,
 +- [~] **MT-4** (built in P1e for tokens and the token factory: both deploy scripts on CREATE2, gate on `chainUid()`; open for the UA registry, UA F1; Zether digests done in P3, SmartKeyAccount and MandateWallet in P4) `salt = chain_uid` in every domain (implementation immutables; SmartKeyAccount, MandateWallet, SCaaSDex,
        UA registry, Zether digests); deploy scripts on a CREATE2 deployer; deploy gate checks `chainUid()`.
  
- - UA ledger split (CTR-UA-26: `UAMetaTransaction`/`UAMetaTransfer`, `uaExecuteTransfer`/`uaBatchTransfer`) moved from P1b to UA F1 (R4).
+ - UA ledger split (CTR-UA-0026: `UAMetaTransaction`/`UAMetaTransfer`, `uaExecuteTransfer`/`uaBatchTransfer`) moved from P1b to UA F1 (R4).
 @@ -78,9 +78,9 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
- - [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-21, with the PQZ stream).
+ - [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-0021, with the PQZ stream).
  
  **P4 — MT-7**
--- [ ] **MT-7** `MandateWallet` and `SmartKeyAccount` (renamed from `SubjectAccount`, CTR-ACC-11) on `MetaTxBase` (CTR-ACC-06/07/10): delegate/owner calls as
+-- [ ] **MT-7** `MandateWallet` and `SmartKeyAccount` (renamed from `SubjectAccount`, CTR-ACC-0011) on `MetaTxBase` (CTR-ACC-0006/0007/0010): delegate/owner calls as
 -      `MetaTransaction` self-calls, `SmartKeyAccount` signs as itself, typed `PayUnderMandate`/`RevokeMandate`/`OwnerCall`
 -      removed, named entries derive their lanes; Hedera `mtxExecuteAsOwnerRaw` over the same owner digest; `mtx…` renames.
-+- P4 (done on branch `p4-accounts`, merge pending the final review): `SmartKeyAccount` / `SmartKeyAccountFactory(chainUid)` and `MandateWallet(owner, chainUid)` / `HederaMandateWallet` on `MetaTxBase` (domains `SCaaS SmartKeyAccount`, `SCaaS MandateWallet`, `salt = chain_uid`), the account signs its own key management (`_selfSender` hook), `mtxExecuteAsOwner`, `mtxPayUnderMandate`, `mtxRevoke` with derived lanes, `revoke(token, epoch)` (CTR-ACC-07), `mtxExecuteAsOwnerRaw`; Solana `state::SmartKeyAccount`; clientkeys `checkOwnerCall` on the salted `MetaTransaction`; KATs `smart_key_account_kat.json`, `mandate_pay_kat.json`, `mandate_revoke_kat.json`, `smart_key_account_create2.json`; deploy JSON `smart_key_account_factory` / `_implementation`; the typed-struct `SubjectAccount`, `MandateWallet`, `HederaMandateWallet` and their tests in `smartcontracts/evm/legacy/p4/`. Plan `docs/superpowers/plans/2026-10-11-p4-accounts-mandates.md`.
++- P4 (done on branch `p4-accounts`, merge pending the final review): `SmartKeyAccount` / `SmartKeyAccountFactory(chainUid)` and `MandateWallet(owner, chainUid)` / `HederaMandateWallet` on `MetaTxBase` (domains `SCaaS SmartKeyAccount`, `SCaaS MandateWallet`, `salt = chain_uid`), the account signs its own key management (`_selfSender` hook), `mtxExecuteAsOwner`, `mtxPayUnderMandate`, `mtxRevoke` with derived lanes, `revoke(token, epoch)` (CTR-ACC-0007), `mtxExecuteAsOwnerRaw`; Solana `state::SmartKeyAccount`; clientkeys `checkOwnerCall` on the salted `MetaTransaction`; KATs `smart_key_account_kat.json`, `mandate_pay_kat.json`, `mandate_revoke_kat.json`, `smart_key_account_create2.json`; deploy JSON `smart_key_account_factory` / `_implementation`; the typed-struct `SubjectAccount`, `MandateWallet`, `HederaMandateWallet` and their tests in `smartcontracts/evm/legacy/p4/`. Plan `docs/superpowers/plans/2026-10-11-p4-accounts-mandates.md`.
 +- [ ] bamboo-dms (other repo, P4 follow-up): the Odoo owner call (`_owner_call_typed_data`, `_owner_call_digest`) becomes the account's salted `MetaTransaction` (`smart_key_account_kat.json`); the mandate digests and calldata (`lib/eip712.py`, `lib/abi.py`, `test_eip712.TestMandateKat`) move to `mtxPayUnderMandate` / `mtxRevoke(token, epoch, …)` (`mandate_pay_kat.json`, `mandate_revoke_kat.json`); `blockchain.subject.account._predict` reads `smart_key_account_create2.json`; deploy seeding reads `smart_key_account_factory`; wallets are deployed with `<owner> <chain_uid>`.
 +- [ ] Agent mandates (research `docs/research/node-ai-agents.md` row c, not accepted): several delegates per token, per-payee caps, a co-sign threshold, a gateway route for mandate payments — owner decision.
  
@@ -3829,7 +3829,7 @@ index f16bf16..f4f9bab 100644
 -`contracts.factoryV1`, `token_factory` (was `factory_v2`) → `contracts.factoryV2`, `subject_account_factory` → `contracts.subjectAccountFactory`;
 +`contracts.factoryV1`, `token_factory` (was `factory_v2`) → `contracts.factoryV2`, `smart_key_account_factory` (P4; was `subject_account_factory`) → `contracts.smartKeyAccountFactory`;
  the deployment's `dex` key is `MetaTxDex`, a different contract, and is not mapped; other families are written by hand.
- Target (SPECIFIED): the deployment file also carries `chain_uid` and the DEX list ([NET-EVM-05](../networks/evm.md#NET-EVM-05)),
+ Target (SPECIFIED): the deployment file also carries `chain_uid` and the DEX list ([NET-EVM-0005](../networks/evm.md#NET-EVM-0005)),
  mapped to `chainUid` and `contracts.dexes` (with `contracts.dex` = the venue's DEX, which must be on the list); the
 @@ -750,7 +750,7 @@ Unit (Vitest / `node --test`, no network):
  
@@ -3853,7 +3853,7 @@ index 9b27e43..ed0f267 100644
 +asked. Transitional (BUILT): clientkeys builds and checks `salt` for the Universal Account (PoP flow,
 +[integration.md](../integration.md)) and, since P4, the `SmartKeyAccount` owner call; the v1 token checks stay unsalted (P5).
  
- <a id="CLI-SGN-34"></a>**CLI-SGN-34** — **A meta-transaction's `data` is decoded and shown before the user signs;
+ <a id="CLI-SGN-0034"></a>**CLI-SGN-0034** — **A meta-transaction's `data` is decoded and shown before the user signs;
  a selector outside the token's allowlist is refused.** Status: **SPECIFIED**. clientkeys and the app encode
 diff --git a/docs/contracts/README.md b/docs/contracts/README.md
 index 0cfdc68..c03d26f 100644
@@ -3866,7 +3866,7 @@ index 0cfdc68..c03d26f 100644
 -`"SCaaS SubjectAccount"` (built; target `SCaaS SmartKeyAccount`, P4), `"SCaaS Dex"`, `"SCaaS PqzToken"`, `"SCaaS UARegistry"`), version `"1"` (the UA
 +`"SCaaS SmartKeyAccount"`, `"SCaaS Dex"`, `"SCaaS PqzToken"`, `"SCaaS UARegistry"`), version `"1"` (the UA
  registry: its generation), `chainId`,
- `verifyingContract` = the clone or contract itself, `salt` = the chain's `chain_uid` ([CTR-GEN-05](#CTR-GEN-05)). All
+ `verifyingContract` = the clone or contract itself, `salt` = the chain's `chain_uid` ([CTR-GEN-0005](#CTR-GEN-0005)). All
  clones of one implementation share the name; replay safety comes from `verifyingContract` and the salt
 @@ -233,7 +233,7 @@ by rolling to block 1), else the script stops; unset it defaults to that hash.
  
@@ -3876,7 +3876,7 @@ index 0cfdc68..c03d26f 100644
 +of `META`, when the registrar is the deployer), `MetaTxDex` and `SCaaSDexV1`, plus `SmartKeyAccountFactory`. The JSON gains
  `token_factory`, `implementation_normal`, `dex_implementation` (the `SCaaSDex` implementation) and `chain_uid`. `forge script … --broadcast` needs `--sender <deployer address>`; `DEPLOY_SALT` is optional.
  
- <a id="CTR-GEN-06"></a>**CTR-GEN-06** — **Every SCaaS EVM contract is deployed through a deterministic CREATE2
+ <a id="CTR-GEN-0006"></a>**CTR-GEN-0006** — **Every SCaaS EVM contract is deployed through a deterministic CREATE2
 diff --git a/docs/contracts/accounts.md b/docs/contracts/accounts.md
 index ddc3d1e..b1e3194 100644
 --- a/docs/contracts/accounts.md
@@ -3903,20 +3903,20 @@ index ddc3d1e..b1e3194 100644
  
  Status: **BUILT** (`smartcontracts/evm/src/account/`).
  
--<a id="CTR-ACC-11"></a>**CTR-ACC-11** — **The multi-key ERC-1271 contract account is named `SmartKeyAccount` (factory `SmartKeyAccountFactory`) in every chain family**: "smart" marks a contract account, "key" its many keys. **Transitional:** built code and non-EVM programs still use `SubjectAccount`; including the EIP-712 domain name, built `SCaaS SubjectAccount`, target `SCaaS SmartKeyAccount`; the vectors change with it; renamed in P4 (every family at once).
-+<a id="CTR-ACC-11"></a>**CTR-ACC-11** — **The multi-key ERC-1271 contract account is named `SmartKeyAccount` (factory `SmartKeyAccountFactory`) in every chain family**: "smart" marks a contract account, "key" its many keys. Renamed in P4 in every family at once (EVM contract, factory, domain `SCaaS SmartKeyAccount` and vectors; the Solana PDA type; Sui/Aptos `meta::Account<T>` and Soroban `scaas-account` keep their family names, [networks](../networks/README.md)); the built `SubjectAccount` is in `smartcontracts/evm/legacy/p4/`.
+-<a id="CTR-ACC-0011"></a>**CTR-ACC-0011** — **The multi-key ERC-1271 contract account is named `SmartKeyAccount` (factory `SmartKeyAccountFactory`) in every chain family**: "smart" marks a contract account, "key" its many keys. **Transitional:** built code and non-EVM programs still use `SubjectAccount`; including the EIP-712 domain name, built `SCaaS SubjectAccount`, target `SCaaS SmartKeyAccount`; the vectors change with it; renamed in P4 (every family at once).
++<a id="CTR-ACC-0011"></a>**CTR-ACC-0011** — **The multi-key ERC-1271 contract account is named `SmartKeyAccount` (factory `SmartKeyAccountFactory`) in every chain family**: "smart" marks a contract account, "key" its many keys. Renamed in P4 in every family at once (EVM contract, factory, domain `SCaaS SmartKeyAccount` and vectors; the Solana PDA type; Sui/Aptos `meta::Account<T>` and Soroban `scaas-account` keep their family names, [networks](../networks/README.md)); the built `SubjectAccount` is in `smartcontracts/evm/legacy/p4/`.
  
  <a id="subjectaccount"></a>
- <a id="CTR-ACC-09"></a>**CTR-ACC-09** — **`SmartKeyAccount` is option (b), kept as built**: an optional ERC-1271 smart
+ <a id="CTR-ACC-0009"></a>**CTR-ACC-0009** — **`SmartKeyAccount` is option (b), kept as built**: an optional ERC-1271 smart
 @@ -1404,8 +1404,8 @@ identifier features. Tokens verify a `SmartKeyAccount` through ERC-1271 with the
  - Keys: multiple authorized keys (`P256_WEBAUTHN(x, y, rpIdHash, originHash)`, `SECP256K1(address)`), never zero keys (`LastKey`);
    guardian `initiateRecovery(newKey)` → anyone `completeRecovery` after `RECOVERY_DELAY`. Its
-   `SECP256K1` keys come from the role path `m/7622'/0'/<account>'/2'/<i>'` ([CLI-SGN-30](../clients/signers-clientkeys.md#CLI-SGN-30)),
+   `SECP256K1` keys come from the role path `m/7622'/0'/<account>'/2'/<i>'` ([CLI-SGN-0030](../clients/signers-clientkeys.md#CLI-SGN-0030)),
 -  never from the EOA path (the factory salt and the 400 k cap as built: `SmartKeyAccountFactory.sol:21-23`,
 -  `MetaToken.sol:141-144`); registering a key whose address equals the subject's own EOA (its payer address) on the
 +  never from the EOA path (the factory salt and the 400 k cap as built: `SmartKeyAccountFactory.salt`,
 +  `MetaTokenBase._erc1271Gas`); registering a key whose address equals the subject's own EOA (its payer address) on the
-   same account is refused ([CLI-SGN-07](../clients/signers-clientkeys.md#CLI-SGN-07)). Its P-256 keys are passkeys
+   same account is refused ([CLI-SGN-0007](../clients/signers-clientkeys.md#CLI-SGN-0007)). Its P-256 keys are passkeys
    (per `rpId`). A passkey that is a `webauthn-p256` UA may **also** be a `SmartKeyAccount` key: same kind, same
    WebAuthn scheme, digests differ (the account's challenge is the token's EIP-712 digest with `from` = the account);
 @@ -1416,10 +1416,9 @@ identifier features. Tokens verify a `SmartKeyAccount` through ERC-1271 with the
@@ -3930,26 +3930,26 @@ index ddc3d1e..b1e3194 100644
 +  `("SCaaS SmartKeyAccount", "1", chainId, account, chain_uid)`, the 2D lane nonce, fee mode `NONE` (the relayer pays
 +  gas); `cancelRecovery` and the base `cancelNonce` are allowlisted too. `mtxExecuteAsOwner(data, nonce, validUntil,
 +  signature)` is the named builder of that `MetaTransaction` with `batch = 0`. A plain EOA never rotates. BUILT (P4).
- - The client backup predicate ([CLI-SGN-13](../clients/signers-clientkeys.md#CLI-SGN-13)) applies to it unchanged;
+ - The client backup predicate ([CLI-SGN-0013](../clients/signers-clientkeys.md#CLI-SGN-0013)) applies to it unchanged;
    derived UAs are "single-key, no recovery" by construction and the app shows that.
  - `msig` UAs may list a `SmartKeyAccount` as a member (native contract member).
 @@ -1470,7 +1469,7 @@ implementation pins the chain's `SmartKeyAccount` implementation (constructor pa
  gas on chains without the precompile. Other contract wallets (Safe, …) keep 50 k. `Deploy.s.sol` deploys
  `SmartKeyAccountFactory` before the token and records its address in `deployments/<chainid>.json`. The same rule is
- applied by `SCaaSDex` ([CTR-DEX-08](dex.md#CTR-DEX-08)) and to Zether envelopes ([CTR-ZTH-21](zether.md#CTR-ZTH-21)).
+ applied by `SCaaSDex` ([CTR-DEX-0008](dex.md#CTR-DEX-0008)) and to Zether envelopes ([CTR-ZTH-0021](zether.md#CTR-ZTH-0021)).
 -`SmartKeyAccount` has its own salted domain `("SCaaS SubjectAccount","1", chainId, account, chain_uid)` (built; target `SCaaS SmartKeyAccount`, P4); the factory
 +`SmartKeyAccount` has its own salted domain `("SCaaS SmartKeyAccount","1", chainId, account, chain_uid)`; the factory
  takes `chain_uid` as a constructor argument and passes it to `new SmartKeyAccount(chainUid)`, so a user's account has a
- different address on each chain and the node and app predict it per chain ([CTR-GEN-05](README.md#CTR-GEN-05)).
+ different address on each chain and the node and app predict it per chain ([CTR-GEN-0005](README.md#CTR-GEN-0005)).
  
 @@ -1483,7 +1482,7 @@ is rejected for now: it would change every 1271 digest, every KAT and every clie
  |---|---|
  | `initialize(firstKey, guardian)` | factory only, once |
- | `isValidSignature(digest, sig)` | ERC-1271; [CTR-ACC-02](#CTR-ACC-02) encoding |
+ | `isValidSignature(digest, sig)` | ERC-1271; [CTR-ACC-0002](#CTR-ACC-0002) encoding |
 -| `mtxExecuteAsOwner(data, nonce, validUntil, signature)` | self-call of `addKey`/`removeKey`/`rotateKey`/`setGuardian`/`execute`; the nonce increments before the call |
 +| `mtxExecuteAsOwner(data, nonce, validUntil, signature)`, `mtxExecute` | self-call of `addKey`/`removeKey`/`rotateKey`/`setGuardian`/`cancelRecovery`/`execute`, signed as the account; the lane nonce increments before the call |
- | `initiateRecovery` / `completeRecovery` / `cancelRecovery` | [CTR-ACC-03](#CTR-ACC-03) |
- | factory `predict`, `deploy` | idempotent, [CTR-ACC-01](#CTR-ACC-01) |
+ | `initiateRecovery` / `completeRecovery` / `cancelRecovery` | [CTR-ACC-0003](#CTR-ACC-0003) |
+ | factory `predict`, `deploy` | idempotent, [CTR-ACC-0001](#CTR-ACC-0001) |
  
 diff --git a/docs/contracts/mandates.md b/docs/contracts/mandates.md
 index a28c848..ddcf697 100644
@@ -3975,15 +3975,15 @@ index a28c848..ddcf697 100644
  
  **Why a wallet per payer** rather than an allowance to one shared mandate contract: a
 @@ -41,12 +42,9 @@ is `("SCaaS MandateWallet","1", chainId, wallet, salt = chain_uid)` with `chain_
- chain profile ([CTR-GEN-05](README.md#CTR-GEN-05)); because the deployer chooses that value per wallet, the node checks
+ chain profile ([CTR-GEN-0005](README.md#CTR-GEN-0005)); because the deployer chooses that value per wallet, the node checks
  the wallet's `chainUid()` against the chain profile before relaying anything for it.
  
 -**Transitional (BUILT):** the
 -entry points are named `payUnderMandate(token, payee, amount, entryRef, validUntil, sig)`, `revokeWithSig` and
 -`executeAsOwner`, each verifying its own typed struct (`PayUnderMandate(address token,address payee,uint256
 -amount,bytes32 entryRef,uint256 validUntil)`, `RevokeMandate(…)`, the owner call) instead of a `MetaTransaction`, and
--the domain has no `salt`; the renames follow [CTR-MTX-21](metatx.md#CTR-MTX-21), the move onto `MetaTxBase`
--[CTR-MTX-22](metatx.md#CTR-MTX-22).
+-the domain has no `salt`; the renames follow [CTR-MTX-0021](metatx.md#CTR-MTX-0021), the move onto `MetaTxBase`
+-[CTR-MTX-0022](metatx.md#CTR-MTX-0022).
 +**Errors** (besides the base's): `NotOwner`, `NotDelegate` (`_msgSender()` is not the mandate's delegate), `NoMandate`,
 +`MandateExpired`, `PayeeNotAllowed`, `OverPaymentCap`, `OverPeriodCap`, `RefAlreadyPaid`, `StaleEpoch(current, signed)`,
 +`BadMandate`, `PayFailed` (a token answering false: the whole payment reverts), `CallFailed`, `ZeroOwner`.
@@ -4035,43 +4035,43 @@ index 77b1fdc..ff412fa 100644
 +`"SCaaS SmartKeyAccount"`; a contract built on SCaaS names its own); both structs of a contract share its domain; `eip712Domain()`
  (ERC-5267) reports fields `0x1f`. `chain_uid` is the implementation's constructor immutable, so a clone (which runs the
  implementation's code by `DELEGATECALL`) uses it with no storage and cannot declare another value
- ([CTR-GEN-05](README.md#CTR-GEN-05)). There is no cross-token replay because `verifyingContract` differs, and no
+ ([CTR-GEN-0005](README.md#CTR-GEN-0005)). There is no cross-token replay because `verifyingContract` differs, and no
 @@ -255,7 +255,7 @@ prefix:
  
  | Step | Check / action | Error |
  |---|---|---|
--| 1 | `MODE_RESTRICT_RELAYER` ⇒ `msg.sender == m.relayer`; `block.timestamp ≤ m.validUntil`; `validateMode(m.mode)`; `m.nonce == mtxNonce(from, batch)`; the fee-recipient binding; `from ≠ address(this)` (overridden by `SmartKeyAccount`, which signs as itself, [CTR-ACC-10](accounts.md#CTR-ACC-10)) | `MetaTxUnauthorizedRelayer`, `MetaTxExpired`, `MetaTxUnknownMode`, `MetaTxBadNonce(expected, got)`, `SelfSender()` |
-+| 1 | `MODE_RESTRICT_RELAYER` ⇒ `msg.sender == m.relayer`; `block.timestamp ≤ m.validUntil`; `validateMode(m.mode)`; `m.nonce == mtxNonce(from, batch)`; the fee-recipient binding; `from ≠ address(this)` (the `_selfSender` hook; overridden by `SmartKeyAccount`, which signs as itself, [CTR-ACC-10](accounts.md#CTR-ACC-10)) | `MetaTxUnauthorizedRelayer`, `MetaTxExpired`, `MetaTxUnknownMode`, `MetaTxBadNonce(expected, got)`, `SelfSender()` |
- | 2 | Signature over the digest (`_hashTypedDataV4(hashStruct(m))`) through the virtual `_requireValidSignature`: EOA ⇒ `ECDSA.tryRecover` (65 bytes, low-s); contract ⇒ ERC-1271 `isValidSignature` staticcall (50 000 gas; 400 000 for `SmartKeyAccount` clones, which verify P-256 in Solidity when no precompile, [CTR-ACC-05](accounts.md#CTR-ACC-05)) | `MetaTxBadSignature` |
- | 3 | Shape: `data.length ≥ 4`; `bytes4(data)` allowlisted; `data.length` equals the selector's static ABI length where it has one; the fee mode is allowed by the selector's fee class ([CTR-MTX-20](#CTR-MTX-20)) and by `supportedModes()` | `MtxSelectorNotAllowed(bytes4)`, `MtxDataShape(bytes4)`, `MtxFeeClass(bytes4, uint32 mode)`, `MetaTxUnknownMode` |
+-| 1 | `MODE_RESTRICT_RELAYER` ⇒ `msg.sender == m.relayer`; `block.timestamp ≤ m.validUntil`; `validateMode(m.mode)`; `m.nonce == mtxNonce(from, batch)`; the fee-recipient binding; `from ≠ address(this)` (overridden by `SmartKeyAccount`, which signs as itself, [CTR-ACC-0010](accounts.md#CTR-ACC-0010)) | `MetaTxUnauthorizedRelayer`, `MetaTxExpired`, `MetaTxUnknownMode`, `MetaTxBadNonce(expected, got)`, `SelfSender()` |
++| 1 | `MODE_RESTRICT_RELAYER` ⇒ `msg.sender == m.relayer`; `block.timestamp ≤ m.validUntil`; `validateMode(m.mode)`; `m.nonce == mtxNonce(from, batch)`; the fee-recipient binding; `from ≠ address(this)` (the `_selfSender` hook; overridden by `SmartKeyAccount`, which signs as itself, [CTR-ACC-0010](accounts.md#CTR-ACC-0010)) | `MetaTxUnauthorizedRelayer`, `MetaTxExpired`, `MetaTxUnknownMode`, `MetaTxBadNonce(expected, got)`, `SelfSender()` |
+ | 2 | Signature over the digest (`_hashTypedDataV4(hashStruct(m))`) through the virtual `_requireValidSignature`: EOA ⇒ `ECDSA.tryRecover` (65 bytes, low-s); contract ⇒ ERC-1271 `isValidSignature` staticcall (50 000 gas; 400 000 for `SmartKeyAccount` clones, which verify P-256 in Solidity when no precompile, [CTR-ACC-0005](accounts.md#CTR-ACC-0005)) | `MetaTxBadSignature` |
+ | 3 | Shape: `data.length ≥ 4`; `bytes4(data)` allowlisted; `data.length` equals the selector's static ABI length where it has one; the fee mode is allowed by the selector's fee class ([CTR-MTX-0020](#CTR-MTX-0020)) and by `supportedModes()` | `MtxSelectorNotAllowed(bytes4)`, `MtxDataShape(bytes4)`, `MtxFeeClass(bytes4, uint32 mode)`, `MetaTxUnknownMode` |
  | 4 | Write `mtxNonce = expected + 1` | — |
 @@ -320,7 +320,7 @@ it. Nothing else is reachable through `mtxExecute`.
- | | `zetherTransfer`, `…Bundle`, `…NoBundle`, `…Single` `(bytes,bytes,bytes,bytes32)`, `zetherUnshield(bytes,bytes,bytes,bytes32,address,uint256)`, `zetherUnshieldUnwrap` | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-34](zether.md#CTR-ZTH-34)) |
- | `PqzToken` | `pqzTransfer(bytes,bytes,bytes[],bytes,bytes)`, `pqzUnshield(bytes,bytes,bytes[],uint256,address,bytes,bytes)`, `pqzShield(bytes32,uint256)`, `pqzRollOver(bytes32,bytes,bytes[])` | `ABSOLUTE`; not batchable ([CTR-PQZ-21](pq-zero-knowledge.md#CTR-PQZ-21)) |
- | `MandateWallet` | delegate: `payUnderMandate(address,address,uint256,bytes32)`, `revoke(address,uint64)`; owner: `setMandate`, `setPayee`, `revoke(address)`, `execute` ([CTR-ACC-06](mandates.md#CTR-ACC-06)) | fee `NONE` only |
--| `SmartKeyAccount` | `addKey`, `removeKey`, `rotateKey`, `setGuardian`, `execute`, signed by the account itself ([CTR-ACC-10](accounts.md#CTR-ACC-10)) | fee `NONE` only |
-+| `SmartKeyAccount` | `addKey`, `removeKey`, `rotateKey`, `setGuardian`, `cancelRecovery`, `execute`, signed by the account itself ([CTR-ACC-10](accounts.md#CTR-ACC-10)) | fee `NONE` only |
+ | | `zetherTransfer`, `…Bundle`, `…NoBundle`, `…Single` `(bytes,bytes,bytes,bytes32)`, `zetherUnshield(bytes,bytes,bytes,bytes32,address,uint256)`, `zetherUnshieldUnwrap` | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-0034](zether.md#CTR-ZTH-0034)) |
+ | `PqzToken` | `pqzTransfer(bytes,bytes,bytes[],bytes,bytes)`, `pqzUnshield(bytes,bytes,bytes[],uint256,address,bytes,bytes)`, `pqzShield(bytes32,uint256)`, `pqzRollOver(bytes32,bytes,bytes[])` | `ABSOLUTE`; not batchable ([CTR-PQZ-0021](pq-zero-knowledge.md#CTR-PQZ-0021)) |
+ | `MandateWallet` | delegate: `payUnderMandate(address,address,uint256,bytes32)`, `revoke(address,uint64)`; owner: `setMandate`, `setPayee`, `revoke(address)`, `execute` ([CTR-ACC-0006](mandates.md#CTR-ACC-0006)) | fee `NONE` only |
+-| `SmartKeyAccount` | `addKey`, `removeKey`, `rotateKey`, `setGuardian`, `execute`, signed by the account itself ([CTR-ACC-0010](accounts.md#CTR-ACC-0010)) | fee `NONE` only |
++| `SmartKeyAccount` | `addKey`, `removeKey`, `rotateKey`, `setGuardian`, `cancelRecovery`, `execute`, signed by the account itself ([CTR-ACC-0010](accounts.md#CTR-ACC-0010)) | fee `NONE` only |
  
- Transfer and payment are `MetaTransfer`s ([CTR-MTX-23](#CTR-MTX-23)); neither `transfer` nor `pay` is ever
+ Transfer and payment are `MetaTransfer`s ([CTR-MTX-0023](#CTR-MTX-0023)); neither `transfer` nor `pay` is ever
  allowlisted, so one transfer has one encoding and one digest. `WrappedToken`'s two-argument `unwrap(uint256,address)` is not listed (the same intent with a
 @@ -912,15 +912,13 @@ named in brackets). The v2 tiers run on the new tree (last bullet).
    `WrapperHasNoMint`; errors `NotMinter`, `NotAWrapper`) and `HederaMetaToken`; the Zether kinds are on `MetaTokenBase` (P3; the old `ZetherMetaTx` is in `legacy/p3/`). Invariants as
    built: `Σ balance == totalSupply`; wrapper `reserve >= totalSupply`, fuzzed as `reserve >= supply`.
- - **Signature checks** ([CTR-MTX-25](#CTR-MTX-25)). Built (P1a): `SigCheck` serves `MetaTxBase` and the built bases
+ - **Signature checks** ([CTR-MTX-0025](#CTR-MTX-0025)). Built (P1a): `SigCheck` serves `MetaTxBase` and the built bases
 -  `ERC20MetaTxV1`, `ERC20MetaTx` (and the Zether kinds through `MetaTokenBase`, P3); `SigLib` is deleted. `SCaaSDex`, `MandateWallet` and
 -  `SmartKeyAccount` keep their own checks until P2/P4, and the HIP-632 override stays in the four Hedera children
 -  until P1c.
 +  `ERC20MetaTxV1`, `ERC20MetaTx` (and the Zether kinds through `MetaTokenBase`, P3), `MandateWallet` and `SmartKeyAccount`
 +  (on `MetaTxBase`, P4; the account checks its own keys); `SigLib` is deleted. The v1 `SCaaSDexV1` keeps its own check.
- - **Structs** ([CTR-MTX-15](#CTR-MTX-15), [CTR-MTX-23](#CTR-MTX-23)). v1 (and the pre-P3 Zether line, `legacy/p3/`): one 11-field
+ - **Structs** ([CTR-MTX-0015](#CTR-MTX-0015), [CTR-MTX-0023](#CTR-MTX-0023)). v1 (and the pre-P3 Zether line, `legacy/p3/`): one 11-field
    `MetaTransaction{from, to, value, data, batch, nonce, validUntil, mode, relayer, fee, feeRecipient}` (typehash
    `MetaTransaction(address from,address to,uint256 value,bytes data,…)`) carries transfers (`data` empty), payments
    (`data = pay(bytes32)`) and the ops below, named `MetaTxLib.LegacyMetaTransaction` (typehash unchanged, vector
 -  `metatx_v1_kat.json`). `MandateWallet` and `SmartKeyAccount` verify their own typed structs (`PayUnderMandate`,
 -  `RevokeMandate`, `OwnerCall`) with their own nonces.
 +  `metatx_v1_kat.json`). Before P4, `MandateWallet` and `SmartKeyAccount` verified their own typed structs (`legacy/p4/`).
- - **Domains** ([CTR-MTX-02](#CTR-MTX-02)). v1 `("SCaaS MetaToken", "1", chainId, clone)`; no salt.
- - **Dispatch** ([CTR-MTX-17](#CTR-MTX-17), [CTR-MTX-19](#CTR-MTX-19)). v1 `executeMetaTransaction(m, signature)` runs
+ - **Domains** ([CTR-MTX-0002](#CTR-MTX-0002)). v1 `("SCaaS MetaToken", "1", chainId, clone)`; no salt.
+ - **Dispatch** ([CTR-MTX-0017](#CTR-MTX-0017), [CTR-MTX-0019](#CTR-MTX-0019)). v1 `executeMetaTransaction(m, signature)` runs
    the legacy steps: relayer, expiry, mode, `m.nonce == metaNonce(from, batch)`, signature, then the fee and `_checkOp`,
 diff --git a/docs/history/dropped-artifacts.tsv b/docs/history/dropped-artifacts.tsv
 index c3d3751..9cec652 100644
@@ -4083,8 +4083,8 @@ index c3d3751..9cec652 100644
  ConfidentialTransfer(entryRef)	obsolete	old ZetherToken OP_ZTRANSFER event (legacy/p3); the kinds emit ZetherTransfer with entryRef, contracts/zether.md
 +contracts.subjectAccountFactory	renamed	contracts.smartKeyAccountFactory, from the deploy key smart_key_account_factory (P4), clients/app.md
 +subject_account_create2	renamed	smart_key_account_create2 (P4), clients/app.md
-+"SCaaS SubjectAccount"	renamed	"SCaaS SmartKeyAccount" (P4, CTR-ACC-11), contracts/accounts.md
-+SCaaS SubjectAccount	renamed	SCaaS SmartKeyAccount (P4, CTR-ACC-11), contracts/accounts.md
++"SCaaS SubjectAccount"	renamed	"SCaaS SmartKeyAccount" (P4, CTR-ACC-0011), contracts/accounts.md
++SCaaS SubjectAccount	renamed	SCaaS SmartKeyAccount (P4, CTR-ACC-0011), contracts/accounts.md
 diff --git a/docs/networks/evm.md b/docs/networks/evm.md
 index 72613d1..bcbb797 100644
 --- a/docs/networks/evm.md
@@ -4109,16 +4109,16 @@ diff --git a/docs/node/job-api.md b/docs/node/job-api.md
 index aa831a8..6961762 100644
 --- a/docs/node/job-api.md
 +++ b/docs/node/job-api.md
-@@ -380,7 +380,7 @@ equals `chain.chain_uid` ([NODE-GW-07](gateway.md#NODE-GW-07)); a mismatch ⇒ `
+@@ -380,7 +380,7 @@ equals `chain.chain_uid` ([NODE-GW-0007](gateway.md#NODE-GW-0007)); a mismatch ⇒ `
  | Selector | Target rule | Typical producer |
  |---|---|---|
  | `SmartKeyAccountFactory.deploy((uint8,bytes32,bytes32,bytes32,bytes32),address)` | the chain's account factory (`chain_contract.kind = account_factory`) | client subject-account onboarding |
 -| `SmartKeyAccount.mtxExecuteAsOwner(bytes,uint256,uint256,bytes)` (built as `SubjectAccount.mtxExecuteAsOwner`, renamed in P4) | runtime code = EIP-1167 clone of that factory's `IMPLEMENTATION` (checked at lease, cached); the account address is predicted per chain (the factory's constructor takes `chain_uid`, so the same owner has a different account address on each chain) | client subject accounts; role holders that are subject accounts |
 +| `SmartKeyAccount.mtxExecuteAsOwner(bytes,uint256,uint256,bytes)` (built in P4) | runtime code = EIP-1167 clone of that factory's `IMPLEMENTATION` (checked at lease, cached); the account address is predicted per chain (the factory's constructor takes `chain_uid`, so the same owner has a different account address on each chain) | client subject accounts; role holders that are subject accounts |
- | `MandateWallet.mtxPayUnderMandate`, `mtxRevoke` (epoch-bound, [CTR-ACC-07](../contracts/mandates.md#CTR-ACC-07)), `mtxExecuteAsOwner`; `HederaMandateWallet.mtxExecuteAsOwnerRaw` | any address that is not a registered token and whose `chainUid()` equals `chain.chain_uid` (self-authenticating: the target checks the delegate/owner signature; a wallet is deployed per user with a deployer-chosen value, so it is read at lease and cached) | client payment requests, auto-pay |
- | `SCaaSDex.mtxSettle` / `mtxExchange` / `mtxExchangeVia` ([CTR-DEX-20](../contracts/dex.md#CTR-DEX-20), BUILT on the new `SCaaSDex` (P2c); the node side, [NODE-DEX-17](dex-venue.md#NODE-DEX-17), SPECIFIED) / `mtxCancelOrders` / `mtxInvalidateNonces` | a DEX on the chain profile's DEX list (`chain_contract.kind = dex`, [NET-ALL-24](../networks/README.md#NET-ALL-24)); never any other address | DEX venue (`~dex`) |
- | `UniversalAccountRegistry.register` (`UARegistry.register` once the UA registry is deployed) | `chain.ua_registry`, `~gateway` only ([NODE-GW-03](gateway.md#NODE-GW-03)) | node gateway |
-@@ -391,8 +391,8 @@ equals `chain.chain_uid` ([NODE-GW-07](gateway.md#NODE-GW-07)); a mismatch ⇒ `
+ | `MandateWallet.mtxPayUnderMandate`, `mtxRevoke` (epoch-bound, [CTR-ACC-0007](../contracts/mandates.md#CTR-ACC-0007)), `mtxExecuteAsOwner`; `HederaMandateWallet.mtxExecuteAsOwnerRaw` | any address that is not a registered token and whose `chainUid()` equals `chain.chain_uid` (self-authenticating: the target checks the delegate/owner signature; a wallet is deployed per user with a deployer-chosen value, so it is read at lease and cached) | client payment requests, auto-pay |
+ | `SCaaSDex.mtxSettle` / `mtxExchange` / `mtxExchangeVia` ([CTR-DEX-0020](../contracts/dex.md#CTR-DEX-0020), BUILT on the new `SCaaSDex` (P2c); the node side, [NODE-DEX-0017](dex-venue.md#NODE-DEX-0017), SPECIFIED) / `mtxCancelOrders` / `mtxInvalidateNonces` | a DEX on the chain profile's DEX list (`chain_contract.kind = dex`, [NET-ALL-0024](../networks/README.md#NET-ALL-0024)); never any other address | DEX venue (`~dex`) |
+ | `UniversalAccountRegistry.register` (`UARegistry.register` once the UA registry is deployed) | `chain.ua_registry`, `~gateway` only ([NODE-GW-0003](gateway.md#NODE-GW-0003)) | node gateway |
+@@ -391,8 +391,8 @@ equals `chain.chain_uid` ([NODE-GW-0007](gateway.md#NODE-GW-0007)); a mismatch ⇒ `
  
  `pqz_call` jobs are not `call` jobs: their own selector list is in the kinds table above.
  

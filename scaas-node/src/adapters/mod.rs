@@ -111,7 +111,7 @@ pub(crate) mod testkit {
                             .into_response();
                     }
                     let pq = uri.path_and_query().map_or("", |p| p.as_str());
-                    let mut r = reqwest::Client::new()
+                    let mut r = scaas_rpc::tls::client()
                         .request(m, format!("{origin}{pq}"))
                         .body(b.to_vec());
                     if let Some(c) = h.get("content-type") {
@@ -179,7 +179,13 @@ mod tests {
     fn example_config_builds_every_family() {
         let mut cfg: Config = toml::from_str(include_str!("../../node.example.toml")).unwrap();
         cfg.validate().unwrap();
-        // review P5 m3: the EVM example pins the recorded block 0 of chain 7622
+        // NODE-JOB-0037: node.fee.example.toml merges into the example and validates with it
+        assert_eq!(cfg.fee_file.as_deref(), Some("node.fee.toml"));
+        cfg.fee_file = Some("node.fee.example.toml".into());
+        cfg.load_fee_file(std::path::Path::new(env!("CARGO_MANIFEST_DIR")))
+            .unwrap();
+        cfg.validate().unwrap();
+        // review P5 m3: the EVM example pins chain 22779's word, derived from its recorded block 0 (NET-ALL-0022)
         let uids: serde_json::Value =
             serde_json::from_str(include_str!("../../../smartcontracts/evm/chain-uids.json"))
                 .unwrap();
@@ -187,7 +193,7 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
-            .find(|c| c["chainId"] == 7622)
+            .find(|c| c["chainId"] == 22779)
             .unwrap()["chainUid"]
             .as_str()
             .unwrap();

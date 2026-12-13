@@ -58,7 +58,7 @@ contract UAKindsTest is Test {
     function test_kindTable() public view {
         string memory j = _k();
         uint256 n = _count(j, "kinds");
-        assertEq(n, 34); // + mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40), bls12381-multi (0x0121, spec 2026-11-19)
+        assertEq(n, 35); // + mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040), bls12381-multi (0x0121, spec 2026-11-19), icp-principal (0x0019)
         for (uint256 i; i < n; ++i) {
             uint16 kind = uint16(vm.parseJsonUint(j, _at("kinds", i, "kind")));
             bool native = vm.parseJsonBool(j, _at("kinds", i, "native"));
@@ -79,11 +79,10 @@ contract UAKindsTest is Test {
         }
     }
 
-    /// near-algorand T2 (spec §3.3, §4.3, §8): the two native kinds, 32-byte ids, no member kind; 0x0019 unknown.
+    /// near-algorand T2 (spec §3.3, §4.3, §8): the two native kinds, 32-byte ids, no member kind.
     function test_nearAlgorandNatives() public {
         assertTrue(UAKinds.isNative(0x0017));
         assertTrue(UAKinds.isNative(0x0018));
-        assertFalse(UAKinds.isNative(0x0019));
         assertEq(UAKinds.name(0x0017), "near-account");
         assertEq(UAKinds.name(0x0018), "algorand-address");
         assertFalse(UAKinds.isMember(0x0017, true));
@@ -93,8 +92,28 @@ contract UAKindsTest is Test {
         h.validate(0x0017, new bytes(32), false);
         vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindNotDerived.selector, uint16(0x0018)));
         h.validate(0x0018, new bytes(32), false);
-        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x0019)));
+    }
+
+    /// ICP T1 (NET-ICP-0005, NET-ICP-0020, Q7): the native kind `icp-principal` 0x0019, the last of the native range; no member kind on
+    /// EVM (the caller of an ICP entry is not an EVM account); 0x001a unknown.
+    function test_icpPrincipalNative() public {
+        assertTrue(UAKinds.isNative(0x0019));
+        assertFalse(UAKinds.isNative(0x001a));
+        assertFalse(UAKinds.isNative(0x000f));
+        assertEq(UAKinds.name(0x0019), "icp-principal");
+        assertFalse(UAKinds.isMember(0x0019, false));
+        assertFalse(UAKinds.isMember(0x0019, true));
+        assertFalse(UAKinds.isDerived(0x0019));
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindNotDerived.selector, uint16(0x0019)));
         h.validate(0x0019, new bytes(32), false);
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x001a)));
+        h.validate(0x001a, new bytes(32), false);
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x001a)));
+        this.nameOf(0x001a);
+    }
+
+    function nameOf(uint16 kind) external pure returns (string memory) {
+        return UAKinds.name(kind);
     }
 
     function test_groupsPurposesConstants() public view {
@@ -106,10 +125,11 @@ contract UAKindsTest is Test {
                 vm.parseJsonBytes32(j, _at("groups", i, "GROUP"))
             );
         }
-        // every purpose at v1 (kem, pqz-key: UA-8; membership: CTR-UA-37; msig-update: CTR-UA-44; pqz-verdict: group 3f), then pop v2
+        // every purpose at v1 (kem, pqz-key: UA-8; membership: CTR-UA-0037; msig-update: CTR-UA-0044; pqz-verdict: group 3f), then pop v2
         // (UA-8 P1)
-        // set-auditor (CTR-PQZ-43, spec §5.2, O10): + the PQZ auditor consent's purpose, the string form of the others
-        bytes32[18] memory p = [
+        // set-auditor (CTR-PQZ-0043, spec §5.2, O10): + the PQZ auditor consent's purpose, the string form of the others; zether-pool
+        // L2 Task 17 (anonymity contract spec §5): + the Zether pool's purpose
+        bytes32[19] memory p = [
             UAKinds.PURPOSE_POP,
             UAKinds.PURPOSE_METATX,
             UAKinds.PURPOSE_METATX_CANCEL,
@@ -127,11 +147,13 @@ contract UAKindsTest is Test {
             UAKinds.PURPOSE_MSIG_UPDATE,
             UAKinds.PURPOSE_PQZ_VERDICT,
             UAKinds.PURPOSE_AUDITOR_CONSENT,
+            UAKinds.PURPOSE_ZETHER_POOL,
             UAKinds.PURPOSE_POP_V2
         ];
         assertEq(UAKinds.PURPOSE_AUDITOR_CONSENT, keccak256("scaas.ua.purpose.auditor-consent.v1"));
-        assertEq(_count(j, "purposes"), 18);
-        for (uint256 i; i < 18; ++i) {
+        assertEq(UAKinds.PURPOSE_ZETHER_POOL, keccak256("scaas.ua.purpose.zether-pool.v1"));
+        assertEq(_count(j, "purposes"), 19);
+        for (uint256 i; i < 19; ++i) {
             assertEq(p[i], vm.parseJsonBytes32(j, _at("purposes", i, "purposeTag")));
         }
         assertEq(UAKinds.MSG_TAG, vm.parseJsonBytes32(j, ".constants.MSG_TAG"));
@@ -345,7 +367,7 @@ contract UAKindsTest is Test {
         }
     }
 
-    /// CTR-UA-39: `mldsa87` (0x0134), tag `scaas.ua.mldsa87.v1`, group `mldsa87`, key data the FIPS 204 `pk` of 2,592 B (the
+    /// CTR-UA-0039: `mldsa87` (0x0134), tag `scaas.ua.mldsa87.v1`, group `mldsa87`, key data the FIPS 204 `pk` of 2,592 B (the
     /// length is the whole check); SIGNING and MEMBER like the other PQ kinds; PQ weight (`UAStore.isPq`, owner Q3).
     function test_mldsa87Kind() public {
         uint16 k = 0x0134;
@@ -367,7 +389,7 @@ contract UAKindsTest is Test {
         this.validate(0x0136, new bytes(2592));
     }
 
-    /// CTR-UA-40: `fndsa1024` (0x0135), tag `scaas.ua.fndsa1024.v1`, group `fndsa1024`, key data `0x0A ‖ h` of 1,793 B with every
+    /// CTR-UA-0040: `fndsa1024` (0x0135), tag `scaas.ua.fndsa1024.v1`, group `fndsa1024`, key data `0x0A ‖ h` of 1,793 B with every
     /// 14-bit `h_i < q` (header, length and range are the whole check, as `fndsa512`'s at n = 512); SIGNING and MEMBER; PQ weight
     /// (`UAStore.isPq`, owner Q3); stored.
     function test_fndsa1024Kind() public {
@@ -449,7 +471,7 @@ contract UAKindsTest is Test {
     function test_portableTypehashesPinned() public {
         vm.pauseGasMetering(); // a 2.5 MB JSON string per cheatcode call; correctness test, not a gas test
         string memory j = _p();
-        // CTR-UA-44 (TODO 3ze): + `UAMsigUpdate`, `UAMsigMember`
+        // CTR-UA-0044 (TODO 3ze): + `UAMsigUpdate`, `UAMsigMember`
         string[8] memory t = [
             "UAKemRecord",
             "UAPortableRecord",
@@ -508,7 +530,7 @@ contract UAKindsTest is Test {
         vm.pauseGasMetering(); // a 2.5 MB JSON string per cheatcode call; correctness test, not a gas test
         string memory j = _p();
         uint256 n = _count(j, "registrations");
-        assertEq(n, 27); // + mldsa87, fndsa1024 (CTR-UA-39 / -40)
+        assertEq(n, 27); // + mldsa87, fndsa1024 (CTR-UA-0039 / -0040)
         uint256 pqzRows;
         for (uint256 i; i < n; ++i) {
             string memory r = _row("registrations", i);
@@ -539,7 +561,7 @@ contract UAKindsTest is Test {
         vm.pauseGasMetering(); // a 2.5 MB JSON string per cheatcode call; correctness test, not a gas test
         string memory j = _p();
         uint256 n = _count(j, "registrations");
-        assertEq(n, 27); // + mldsa87, fndsa1024 (CTR-UA-39 / -40)
+        assertEq(n, 27); // + mldsa87, fndsa1024 (CTR-UA-0039 / -0040)
         for (uint256 i; i < n; ++i) {
             string memory r = _row("registrations", i);
             string memory name_ = vm.parseJsonString(j, string.concat(r, ".name"));
@@ -570,7 +592,7 @@ contract UAKindsTest is Test {
         vm.pauseGasMetering(); // a 2.5 MB JSON string per cheatcode call; correctness test, not a gas test
         string memory j = _p();
         uint256 n = _count(j, "kemRecords");
-        assertEq(n, 12); // T66a (CTR-UA-32): msig-pq v1-v3 left, an msig holds no KEM key
+        assertEq(n, 12); // T66a (CTR-UA-0032): msig-pq v1-v3 left, an msig holds no KEM key
         for (uint256 i; i < n; ++i) {
             string memory r = _row("kemRecords", i);
             string memory id = vm.parseJsonString(j, string.concat(r, ".id"));

@@ -28,7 +28,7 @@ MUTANTS = [
      [("clients/scaas-sdk/src/confidential/words.rs", "    Ok(pool\n        .storage_at(at, who, U256::from_be_bytes(*slot))\n        .await?\n        .to_be_bytes::<32>())",
        "    let b = pool.call_at(at, who, alloy::primitives::Bytes::from(slot.to_vec())).await?;\n    Ok(U256::from_be_slice(&b).to_be_bytes::<32>())")],
      T + "view_never_serves_a_word"),
-    ("read at Depth(1)", [(R, ".read_at_block(final_block(&profile), PURPOSE, |at| fetch(", ".read_at_block(scaas_rpc::pool::BlockChoice::Depth(1), PURPOSE, |at| fetch(")],
+    ("read at Depth(1)", [(R, ".read_at_block(final_block(&chain_profile), PURPOSE, |at| {\n            fetch(", ".read_at_block(scaas_rpc::pool::BlockChoice::Depth(1), PURPOSE, |at| {\n            fetch(")],
      T + "words_at_one_final_block"),
     # each check of the task
     ("no factory record check", [(R, "if class != CLASS_TOKEN || !ZETHER_KINDS.contains(&kind) {", "if false {")],

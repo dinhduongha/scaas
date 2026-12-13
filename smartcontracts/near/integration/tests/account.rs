@@ -490,7 +490,7 @@ async fn recovery_after_delay_only() {
     .await;
     let (op, a, p) = t.finish_op(&g, &h, 1);
     t.ok(&t.relayer, "mtx_finish_recovery", &op, &a, &p).await;
-    // CTR-ACC-03: the key is added, none removed
+    // CTR-ACC-0003: the key is added, none removed
     let got = t.subject(&h).await.unwrap();
     assert_eq!(
         (got.keys, got.recovery, got.key_nonce),

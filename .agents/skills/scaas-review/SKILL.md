@@ -5,7 +5,7 @@ description: Use when preparing, running or fixing a review of a SCaaS spec, pla
 
 # SCaaS review
 
-The rule is [ARCH-POS-22](../../../docs/review.md): every review covers the 13 dimensions of `docs/review.md` §1, divided into
+The rule is [ARCH-POS-0022](../../../docs/review.md): every review covers the 13 dimensions of `docs/review.md` §1, divided into
 areas. This skill is the procedure; `docs/review.md` is the authority. If the current checkout lacks it, read it from the
 integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev` once that branch is renamed.
 
@@ -37,17 +37,22 @@ integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev`
    - Each row gets a lead area and the change-specific things to hunt.
    - A row may say `N/A: <reason>`; it is never deleted.
    - Rows 2 (cryptography) and 3 (security) are never N/A for contract code.
-6. **List rulings.** Add the owner rulings not to reopen and the accepted risks, from `docs/decisions.md` (`owner: yes`) and the
+6. **List rulings.** Add the owner rulings not to reopen and the accepted risks, from `docs/decisions/` (indexed in `docs/decisions.md`; `owner: yes`) and the
    spec.
 7. **Dispatch.** One reviewer per area, in parallel. The prompt is one line: "Read `<dir>/BRIEF.md`. Your area is `<X>`. Write
    `<dir>/<reviewer>-<X>.md`." Here `<reviewer>` is the tool in lower case (`fable`, `codex`, `agy`) and `<X>` is the area's
    letter, e.g. `fable-A.md`. Codex runs only when the owner asks, with the model and effort from its config.
-8. **Collect.** Write `<dir>/STATUS.md`, one row per finding, in the §5 row format. Rule on each finding: fix, reject (with a
-   reason), or ask the owner.
-9. **Fix**, task by task, on a work branch.
+8. **Collect and verify.** Write `<dir>/STATUS.md`, one row per finding, in the §5 row format. One fresh agent, any
+   model, neither the writer nor the reporter, verifies and then fixes (ARCH-POS-0037, `docs/review.md` §3). Before any
+   fix it fills each P0–P2 row: ruling **confirmed**, **wording** (fixed in the text only) or **rejected**, evidence
+   `file:line`, fix; no prose beyond the row. P3 rows, findings that name only the text and test-tooling findings (at
+   most P3) are not verified and go straight to the fix. A question for the owner stays a row too.
+9. **Fix**, task by task, on a work branch, by the same agent.
    - Each new check gets its test **red first**, with the red line pasted in the commit, then a mutant.
    - Gates are sized to the change (AGENTS.md "Verify").
    - Update STATUS.md with the commit.
+10. **Re-review** the fix diff only, in one report covering every area. Loop until no P0–P2 remains; P3 rows are fixed
+   with no further round. Every agent report is at most about one page.
 
 ## Check before dispatch
 
@@ -56,6 +61,7 @@ integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev`
 | Tree | it names a branch, not a commit and a worktree |
 | Directory | it is not `scratchpad/<subject>-review-<ts>/` |
 | Dimension table | it has fewer than 13 rows, or a row is missing its lead area |
+| Layer coverage | a layer the change reaches (core math → verification: precompile → contract per family → `ua-rs` → SDK → app cores; node; verifier service; vectors; deploy, catalogue, gas rows) has no spec section and no PLANNED reason |
 | Areas | crypto is touched with no cryptography area; several layers are touched with no cross-layer area |
 | Finding format | it lacks the dimension number or the rule id |
 | Limits | it invents a time box or a scope the owner did not set |

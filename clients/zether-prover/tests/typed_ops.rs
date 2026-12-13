@@ -5,7 +5,7 @@ use zether_prover::api::call;
 
 /// Rows of the vector the Zether prover does not build, each with its reason: another contract kind's domain (the row has no
 /// `zether` domain), so a Zether key never signs it. Any other row without a `zether` domain fails the test.
-const NOT_ZETHER: [&str; 86] = [
+const NOT_ZETHER: [&str; 88] = [
     // the token kind's own (non-Zether) accounts: UA prepare is a NormalToken / WrappedToken entry
     "UAPrepareAcc",
     // SmartKeyAccount: signed by its owner's keys, not by a Zether key
@@ -32,12 +32,12 @@ const NOT_ZETHER: [&str; 86] = [
     "UAPqzUnshieldUnwrap",
     "PqzAuth",
     "UAPqzRollOver",
-    // the three-key model (CTR-PQZ-41): the PQZ holder's raw signed rollover, the PQZ token's domain
+    // the three-key model (CTR-PQZ-0041): the PQZ holder's raw signed rollover, the PQZ token's domain
     "PqzRollOver",
     // the DEX's domain
     "CancelDexOrder",
     // the GovernanceRouter's domain (governance spec §3.2): the closed table on its merged entries; signed by an admin's or
-    // holder's key through the router, never by a Zether key (CTR-GOV-33's Change: + the keyed cancel)
+    // holder's key through the router, never by a Zether key (CTR-GOV-0033's Change: + the keyed cancel)
     "UACancelNonceFor",
     "UAGrantRole",
     "UARevokeRole",
@@ -80,11 +80,11 @@ const NOT_ZETHER: [&str; 86] = [
     "UAPqzRevokeVerifier",
     // group 3h T61: bit 24's router op
     "UASetProofStore",
-    "UASetVerifierFee", // round 3t (CTR-PQZ-36): the PQZ verifier fee router op
+    "UASetVerifierFee", // round 3t (CTR-PQZ-0036): the PQZ verifier fee router op
     // group 3l: the two wrap-limit router ops (bit 26 and the wrapped kinds' admin); no Zether key signs them
     "UASetWrapLimits",
     "UASetWrapMember",
-    // round 3r (CTR-GOV-23): the factory's and a compliance registry's admin ops on the router; signed by that admin's key
+    // round 3r (CTR-GOV-0023): the factory's and a compliance registry's admin ops on the router; signed by that admin's key
     "UAPublishTokenEnv",
     "UAPublishDexEnv",
     "UAPublishClassEnv",
@@ -100,17 +100,21 @@ const NOT_ZETHER: [&str; 86] = [
     "UAApproveDexRelease",
     "UAApproveRelease",
     "UARevokeApproval",
-    // round 3s (CTR-GOV-24): the router's list edits and enableFeature, no Zether statement
+    // round 3s (CTR-GOV-0024): the router's list edits and enableFeature, no Zether statement
     "UASetAllowed",
     "UASetDenied",
     "UAEnableFeature",
-    // round 3zc (CTR-GOV-30): the admin's two supply caps on the router
+    // round 3zc (CTR-GOV-0030): the admin's two supply caps on the router
     "UASetMaxSupply",
     "UASetMaxWrapSupply",
-    // set-auditor (CTR-GOV-31): bit 32's two router ops, signed by the holder's key (the new auditor's own consent rides
+    // set-auditor (CTR-GOV-0031): bit 32's two router ops, signed by the holder's key (the new auditor's own consent rides
     // beside them; on Zether its proof of possession, `auditorPop`)
     "UASetAuditorKey",
     "UASetAuditorUA",
+    // CTR-GOV-0034 (the PQZ pool L2 plan, Part S Task 2): the router's two pool exclusions, signed by the ASP's key through the
+    // router; no Zether key signs them (the Zether pool's own entries are its L2 plan's)
+    "UAPqzPoolExclude",
+    "UAZetherPoolExclude",
 ];
 
 fn vector() -> Value {
@@ -162,7 +166,7 @@ fn every_zether_row_digest_equals_the_vector() {
         );
         assert_eq!(out["digest"], dom["digest"], "{op} digest");
     }
-    assert_eq!(zether, 29, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent)");
+    assert_eq!(zether, 33, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic; T18: 30 -> 31, + ZetherPoolDepositHidden; T20: 31 -> 32, + ZetherPoolRagequit); T23: 32 -> 33, + ZetherPoolAspRoot");
     assert_eq!(zether + other.len(), ops.len());
     let mut want = NOT_ZETHER.to_vec();
     want.sort_unstable();
@@ -428,6 +432,37 @@ fn named_call_refuses_a_corrupted_leg_count() {
     }
 }
 
+/// core-l0 CZT-9: a multi payload of 0 or `MAX_RECIPIENTS + 1` legs, its length consistent with `M`, is refused by name
+/// (`1 ≤ M ≤ MAX_RECIPIENTS`, zether.rs); control: the vector's own count.
+#[test]
+fn named_call_refuses_a_leg_count_out_of_range() {
+    const P: usize = 128;
+    let v = vector();
+    for op in ["UAZetherTransfer", "UAZetherTransferCompact"] {
+        let good = named_req(&v, op, Value::Null);
+        assert!(
+            call("namedCall", &good.to_string()).is_ok(),
+            "{op} positive control"
+        );
+        let p = h(&good["payload"]);
+        let legs = usize::try_from(u64::from_be_bytes(p[136..144].try_into().unwrap())).unwrap();
+        let (head, end) = (176 + 3 * P, 176 + 3 * P + legs * 4 * P);
+        for m in [0, zether_prover::zether::MAX_RECIPIENTS + 1] {
+            let mut q = p[..head].to_vec();
+            for j in 0..m {
+                let l = head + (j % legs) * 4 * P;
+                q.extend_from_slice(&p[l..l + 4 * P]);
+            }
+            q.extend_from_slice(&p[end..]);
+            q[136..144].copy_from_slice(&(m as u64).to_be_bytes());
+            let mut r = good.clone();
+            r["payload"] = json!(format!("0x{}", hex::encode(&q)));
+            let e = call("namedCall", &r.to_string()).err().unwrap_or_default();
+            assert!(e.contains("not a multi transfer's"), "{op} M = {m}: {e:?}");
+        }
+    }
+}
+
 /// A derived subject (R35): `from` any `bytes32` id, signed by its own record's key through `requireAuthorized`; the digest is
 /// `typedDigest`'s over the same message, and differs from the native row's. `from` as a 20-byte address is refused.
 #[test]
@@ -496,7 +531,7 @@ fn named_call_encodes_a_full_ua_sig() {
     assert!(err.contains("`sig` is required"), "{err}");
 }
 
-/// Set-auditor (CTR-ZTH-95, spec §5.2): `auditorPop` builds the token's `AuditorConsent` digest from named fields (the vector's
+/// Set-auditor (CTR-ZTH-0095, spec §5.2): `auditorPop` builds the token's `AuditorConsent` digest from named fields (the vector's
 /// row for the key's own UA) and a proof of possession that verifies over it, and only over it.
 #[test]
 fn auditor_pop_over_the_consent_digest() {

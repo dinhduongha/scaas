@@ -1,11 +1,11 @@
 //! `pqz-ffi`: the precompile boundary in front of both PQZ verifiers (P6e plan D10, R5; pq-zero-knowledge.md §9.1,
-//! CTR-PQZ-10).
+//! CTR-PQZ-0010).
 //!
 //! Input `u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ proof` → `pqz_stmt::decode_input` (MAX_INPUT, op, opTag, id, the form's
 //! length — op 7: the `(id, M, auditorOn)` length of the header words, P6-ANON R4 —, every D15 / R6 rule, `1 ≤
 //! len(proof) ≤ MAX_PROOF(id)`) → dispatch on the `proofSystemId` word: PQZL to the specialised verifier of the PQZL
 //! core (`pqzl`, one process-wide lock; the Rust crate `pqzl` by default, the C core with feature `pqzl-c`,
-//! CTR-PQZ-09), PQZH to Ligero (`pqzh`); op 6 to the cached self-test (`selftest`). Output: 32 bytes, `…01` valid,
+//! CTR-PQZ-0009), PQZH to Ligero (`pqzh`); op 6 to the cached self-test (`selftest`). Output: 32 bytes, `…01` valid,
 //! `…00` anything else; the one revert is an input over `MAX_INPUT`. Every entry catches panics; nothing here aborts.
 //! Faults (controller 2026-10-14): a panic in the decode / verify logic is a property of the input (every node hits
 //! it on the same input) ⇒ `…00` (`PQZ_FFI_INTERNAL`); a fault of this node (worker or core unavailable; Rust core:
@@ -18,7 +18,7 @@
 //! fixtures in [`fixture`].
 #![deny(clippy::float_arithmetic)]
 
-// catch_unwind is the never-crash boundary (CTR-PQZ-10): a native build with panic = "abort" would turn every caught
+// catch_unwind is the never-crash boundary (CTR-PQZ-0010): a native build with panic = "abort" would turn every caught
 // panic into a process abort. wasm32 (clients, P6h) is panic = abort by design.
 #[cfg(all(panic = "abort", not(target_arch = "wasm32")))]
 compile_error!("pqz-ffi needs panic = \"unwind\" on native targets (catch_unwind is the precompile's never-crash boundary)");
@@ -41,8 +41,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub use pqz_stmt::{self as stmt, Input, Reject, Word, MAX_INPUT, PQZH_ID, PQZL_ID};
 
-// the parameter set (owner 2026-10-21: one per build): feature `set-<set>`, forwarded to pqz-stmt (which refuses to
-// build without exactly one) and pqzl; `stmt::SET` names it
+// the parameter set (owner 2026-10-21: one per build): feature `set-<set>`, forwarded to pqz-stmt (at most one: two
+// refuse to build; none builds n2048-kmax1024, core L0 review C-4) and pqzl; `stmt::SET` names it
 /// whether PQZH (Ligero) is compiled in: every set whose set.json says pqzh (plan 5h Task 8c part 2: three of the four
 /// sets with pqz-ffi; not n2816-kmax65536). A set without PQZH knows no PQZH id (pqz-stmt `HAS_PQZH`): its zero-word
 /// `PQZH_ID` is refused by the decoder, so the verdict is `…00`, and its prover refuses
@@ -54,14 +54,48 @@ const _: () = assert!(
     "feature pqzh at a set without PQZH (set.toml pqzh = false)"
 );
 
+/// CLI-UAL-0042 (owner 2026-11-06; core L0 review M7, ARCH-POS-0013): a raw decryption entry of the backend (`pqzl::dec`,
+/// `pqzl::dec_win`: digits and noise) is `pub` only under feature `hazmat`, `pub(crate)` otherwise (the self-test keeps it)
+macro_rules! hazmat_pub {
+    ($(#[$m:meta])* fn $($t:tt)*) => {
+        #[cfg(feature = "hazmat")]
+        $(#[$m])*
+        pub fn $($t)*
+        #[cfg(not(feature = "hazmat"))]
+        #[allow(dead_code)]
+        $(#[$m])*
+        pub(crate) fn $($t)*
+    };
+}
+
 #[cfg(feature = "prove")]
 pub mod fixture;
+pub mod fndsa;
 #[cfg(feature = "prove")]
 pub mod memo;
+pub mod merkle;
 #[cfg(feature = "prove")]
 pub mod opening;
+pub mod pool;
 #[cfg_attr(not(feature = "pqzh"), path = "pqzh_none.rs")]
 pub mod pqzh;
+#[cfg_attr(
+    not(feature = "hazmat"),
+    doc = "Without `hazmat` neither raw decryption entry is nameable (CLI-UAL-42):",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::dec;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::dec_win;",
+    doc = "```"
+)]
+#[cfg_attr(
+    feature = "hazmat",
+    doc = "With `hazmat` both are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "```no_run",
+    doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win);",
+    doc = "```"
+)]
 pub mod pqzl;
 pub mod selftest;
 
@@ -75,6 +109,9 @@ pub enum Error {
     /// a fault of this node, not of the input: no result; the host stops processing (P6f), never treats the input
     /// as invalid
     NodeFault,
+    /// the result is longer than the caller's room (an op 13 result through the 32-byte [`precompile`]): the caller's
+    /// error, no result (PQP-0054 "The native boundary")
+    Capacity,
 }
 
 /// `…01`
@@ -91,12 +128,17 @@ pub fn decode(input: &[u8]) -> Result<Input<'_>, Reject> {
     pqz_stmt::decode_input(input)
 }
 
-/// Decode and verify one input of op 1..5 or 7: true only for a canonical input whose proof the id's verifier accepts.
-/// Op 6 (self-test) and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
+/// Decode and verify one input of op 1..5, 7, 8..12 or 14: true only for a canonical input whose proof the id's
+/// verifier accepts; a pool statement (ops 8-12, 14) after the decoder's pre-checks (PQP-0050) goes to the one pool
+/// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 6 and op 15 (the self-tests)
+/// and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
 pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
     let Ok(inp) = decode(input) else {
         return Ok(false);
     };
+    if let pqz_stmt::Stmt::Pool(_) = inp.stmt {
+        return pool::verify(inp.op, inp.stmt_bytes, inp.proof);
+    }
     match inp.stmt.proof_system_id() {
         Some(id) if *id == PQZL_ID => pqzl::verify_fast(inp.op, inp.stmt_bytes, inp.proof),
         Some(id) if *id == PQZH_ID => pqzh::verify(inp.op, inp.stmt_bytes, inp.proof),
@@ -105,7 +147,8 @@ pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
 }
 
 enum Outcome {
-    Word(Word),
+    /// the answer: a 32-byte word (ops 1-12, 14, 15, an op 13 refusal) or an op 13 result (64, 128 or 2,048 bytes)
+    Bytes(Vec<u8>),
     Revert,
     /// a panic in the decode / verify logic (input-caused)
     Panic,
@@ -117,45 +160,121 @@ fn run(input: &[u8]) -> Outcome {
         return Outcome::Revert;
     }
     match catch_unwind(|| {
+        if input.first() == Some(&pqz_stmt::pool::OP_POOL_MERKLE_HASH) {
+            // op 13, the Merkle hash (PQP-0054): after the cap, before any other byte is read as a frame; a refusal
+            // is the zero word
+            return Ok(merkle::hash(input).unwrap_or_else(|| INVALID.to_vec()));
+        }
         if input == [6, 0, 0, 0, 0] {
             selftest::selftest()
+        } else if input == [15, 0, 0, 0, 0] {
+            // the pool self-test (PQP-0051; op 15 since the owner's numbering of 2026-12-08, op 13 before): exactly this
+            // input; any other op-15 input decodes to nothing (`…00`)
+            selftest::pool_digest()
         } else {
             verify_input(input).map(|ok| if ok { VALID } else { INVALID })
         }
+        .map(|w| w.to_vec())
     }) {
-        Ok(Ok(w)) => Outcome::Word(w),
+        Ok(Ok(b)) => Outcome::Bytes(b),
         Ok(Err(NodeFault)) => Outcome::NodeFault,
         Err(_) => Outcome::Panic,
     }
 }
 
-/// The precompile: `Ok(…01 / …00 / the self-test hash)`; `Err(Revert)` for an input over `MAX_INPUT`,
-/// `Err(NodeFault)` for a fault of this node. A panic in the decode / verify logic gives `…00` (CTR-PQZ-10).
-pub fn precompile(input: &[u8]) -> Result<Word, Error> {
+/// The precompile's one dispatch, the bytes it answers: a 32-byte word for ops 1-12, 14 and 15 (`…01`, `…00`, a
+/// self-test hash) and for an op 13 refusal; an op 13 result (64 or 128 bytes for `APPEND`, 2,048 for `PATH`,
+/// PQP-0054); `Err(Revert)` for an input over `MAX_INPUT`, `Err(NodeFault)` for a fault of this node. A panic in the
+/// decode / verify logic gives `…00` (CTR-PQZ-0010).
+pub fn precompile_bytes(input: &[u8]) -> Result<Vec<u8>, Error> {
     match run(input) {
-        Outcome::Word(w) => Ok(w),
+        Outcome::Bytes(b) => Ok(b),
         Outcome::Revert => Err(Error::Revert),
-        Outcome::Panic => Ok(INVALID),
+        Outcome::Panic => Ok(INVALID.to_vec()),
         Outcome::NodeFault => Err(Error::NodeFault),
     }
 }
 
-/// `out[0..32]` holds the result (`…01`, `…00`, or the self-test hash)
+/// The precompile with a 32-byte answer: [`precompile_bytes`]'s word; an op 13 result, longer than a word, is
+/// `Err(Capacity)`.
+pub fn precompile(input: &[u8]) -> Result<Word, Error> {
+    precompile_bytes(input)?
+        .try_into()
+        .map_err(|_| Error::Capacity)
+}
+
+/// `out[0..n]` holds the result: a 32-byte word (`…01`, `…00`, a self-test hash, an op 13 refusal) or an op 13 result
+/// (64, 128 or 2,048 bytes); `n` the count [`pqz_precompile_bytes`] reports
 pub const PQZ_FFI_OK: i32 = 0;
-/// input longer than `MAX_INPUT`: revert; `out` zeroed
+/// input longer than `MAX_INPUT`: revert; `out[0..32]` zeroed
 pub const PQZ_FFI_REVERT: i32 = 1;
-/// `input` null with `len > 0`, `out` null, or `out_len < 32`; nothing written
+/// `input` null with `len > 0`, `out` null, `written` null, or ([`pqz_precompile`]) `out_len < 32`; nothing written
 pub const PQZ_FFI_BAD_ARGS: i32 = 2;
 /// a panic in the decode / verify logic was caught (input-caused, the same on every node); `out` = `…00`
-/// (CTR-PQZ-10); worth a log line
+/// (CTR-PQZ-0010); worth a log line
 pub const PQZ_FFI_INTERNAL: i32 = 3;
 /// a fault of this node, not of the input (worker or core unavailable; Rust core: out of memory in a verifier,
 /// `Error::Memory`; PQZH: a verifier buffer not reserved; C core: arena exhaustion or allocation): no result, nothing
 /// written; the host must abort block processing, never treat the input as invalid
 pub const PQZ_FFI_NODE_FAULT: i32 = 4;
+/// the result is longer than the capacity given (an op 13 result, PQP-0054): the caller's error; nothing written, no
+/// partial result, count 0
+pub const PQZ_FFI_CAPACITY: i32 = 5;
 
-/// C ABI for the node (P6f, P/Invoke): see `pqz_ffi.h`. Thread-safe (PQZL calls are serialised inside); never
-/// unwinds or aborts.
+/// C ABI for the node (P6f, P/Invoke; the Merkle hash plan, Task 3: PQP-0054 "The native boundary"), the precompile's
+/// counted entry: the one dispatch's answer into `out` and the number of bytes written into `*written`, apart from the
+/// capacity `cap`. A result longer than `cap` is [`PQZ_FFI_CAPACITY`]: nothing written, count 0. An input over
+/// `MAX_INPUT` is [`PQZ_FFI_REVERT`] with the zero word (count 32; with `cap < 32` nothing written, count 0); a caught
+/// input panic [`PQZ_FFI_INTERNAL`] with the zero word (count 32); a node fault [`PQZ_FFI_NODE_FAULT`], nothing
+/// written, count 0. Thread-safe; never unwinds or aborts.
+///
+/// # Safety
+/// `input` must point to `len` readable bytes (or be null with `len == 0`), `out` to `cap` writable bytes, `written` to
+/// a writable `usize`.
+#[no_mangle]
+pub unsafe extern "C" fn pqz_precompile_bytes(
+    input: *const u8,
+    len: usize,
+    out: *mut u8,
+    cap: usize,
+    written: *mut usize,
+) -> i32 {
+    if (input.is_null() && len > 0) || out.is_null() || written.is_null() {
+        return PQZ_FFI_BAD_ARGS;
+    }
+    *written = 0;
+    if len > MAX_INPUT {
+        // revert before any slice is built over the caller's buffer
+        if cap >= 32 {
+            std::ptr::write_bytes(out, 0, 32);
+            *written = 32;
+        }
+        return PQZ_FFI_REVERT;
+    }
+    let inp = if len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(input, len)
+    };
+    // a panic outside run()'s own catch (framing, the outcome match) cannot be classified: a node fault
+    let (w, rc) = match catch_unwind(AssertUnwindSafe(|| run(inp))).unwrap_or(Outcome::NodeFault) {
+        Outcome::Bytes(b) => (b, PQZ_FFI_OK),
+        Outcome::Revert => (INVALID.to_vec(), PQZ_FFI_REVERT),
+        Outcome::Panic => (INVALID.to_vec(), PQZ_FFI_INTERNAL),
+        Outcome::NodeFault => return PQZ_FFI_NODE_FAULT,
+    };
+    if w.len() > cap {
+        return PQZ_FFI_CAPACITY;
+    }
+    std::slice::from_raw_parts_mut(out, w.len()).copy_from_slice(&w);
+    *written = w.len();
+    rc
+}
+
+/// C ABI for the node (P6f, P/Invoke): see `pqz_ffi.h`. [`pqz_precompile_bytes`] with `out_len` as its capacity and
+/// the count dropped, so a word op (ops 1-12, 14, 15) answers in `out[0..32]` exactly as before the counted entry; an
+/// `out_len` below 32 is [`PQZ_FFI_BAD_ARGS`], an op 13 result longer than `out_len` [`PQZ_FFI_CAPACITY`].
+/// Thread-safe (PQZL calls are serialised inside); never unwinds or aborts.
 ///
 /// # Safety
 /// `input` must point to `len` readable bytes (or be null with `len == 0`), `out` to `out_len` writable bytes.
@@ -169,25 +288,8 @@ pub unsafe extern "C" fn pqz_precompile(
     if (input.is_null() && len > 0) || out.is_null() || out_len < 32 {
         return PQZ_FFI_BAD_ARGS;
     }
-    if len > MAX_INPUT {
-        // revert before any slice is built over the caller's buffer
-        std::ptr::write_bytes(out, 0, 32);
-        return PQZ_FFI_REVERT;
-    }
-    let inp = if len == 0 {
-        &[][..]
-    } else {
-        std::slice::from_raw_parts(input, len)
-    };
-    // a panic outside run()'s own catch (framing, the outcome match) cannot be classified: a node fault
-    let (w, rc) = match catch_unwind(AssertUnwindSafe(|| run(inp))).unwrap_or(Outcome::NodeFault) {
-        Outcome::Word(w) => (w, PQZ_FFI_OK),
-        Outcome::Revert => (INVALID, PQZ_FFI_REVERT),
-        Outcome::Panic => (INVALID, PQZ_FFI_INTERNAL),
-        Outcome::NodeFault => return PQZ_FFI_NODE_FAULT,
-    };
-    std::slice::from_raw_parts_mut(out, 32).copy_from_slice(&w);
-    rc
+    let mut n = 0;
+    pqz_precompile_bytes(input, len, out, out_len, &mut n)
 }
 
 /// C ABI for the node: this build's precompile input limit, pqz-stmt's `MAX_INPUT` (the parameter set's `set.toml`
@@ -197,6 +299,60 @@ pub unsafe extern "C" fn pqz_precompile(
 #[no_mangle]
 pub extern "C" fn pqz_max_input() -> usize {
     MAX_INPUT
+}
+
+/// C ABI for the node (fndsa-precompile spec FP-3; the Merkle hash plan's Task 7b): the Falcon precompile's verdict on
+/// FP-2's raw input `pk ‖ sig ‖ msg` at degree `2^logn` (9: `fndsa512`, 10: `fndsa1024`), one of
+/// [`fndsa::PQZ_FNDSA_VERDICT_0`], [`fndsa::PQZ_FNDSA_VERDICT_1`] and [`fndsa::PQZ_FNDSA_FAULT`] (an unknown degree,
+/// `input` null with `len > 0`, a library return code other than success, FORMAT or BADSIG, a caught panic); see
+/// [`fndsa`]. Beside the precompile entry, not an op of it. Reads no state, writes nothing; thread-safe; never unwinds.
+///
+/// # Safety
+/// `input` must point to `len` readable bytes (or be null with `len == 0`).
+#[no_mangle]
+pub unsafe extern "C" fn pqz_fndsa_verify(logn: u32, input: *const u8, len: usize) -> i32 {
+    if input.is_null() && len > 0 {
+        return fndsa::PQZ_FNDSA_FAULT;
+    }
+    let inp = if len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(input, len)
+    };
+    fndsa::verify(logn, inp)
+}
+
+/// This build's pool length table (PQP-0051's schedule key, [`pool::rows`] in its order) as the C ABI writes it: per row
+/// `u8(op) ‖ id (32 bytes) ‖ be32(stmtLen)`, 37 bytes; empty at a set without a pool
+pub fn pool_rows_bytes() -> Vec<u8> {
+    pool::rows()
+        .iter()
+        .flat_map(|r| {
+            let mut b = Vec::with_capacity(37);
+            b.push(r.op);
+            b.extend_from_slice(&r.id);
+            b.extend_from_slice(&(r.stmt_len as u32).to_be_bytes());
+            b
+        })
+        .collect()
+}
+
+/// C ABI for the node (pqz-pool L1 Task 24; PQP-0051): writes [`pool_rows_bytes`] to `out` and returns the bytes
+/// written; a null `out` or a `cap` below the table's size writes nothing and returns `-needed` (the caller allocates
+/// and calls again); 0 at a set without a pool. Never unwinds.
+///
+/// # Safety
+/// `out` must point to `cap` writable bytes, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn pqz_pool_rows(out: *mut u8, cap: usize) -> isize {
+    let b = pool_rows_bytes();
+    let n = b.len() as isize;
+    if out.is_null() || cap < b.len() {
+        return -n;
+    }
+    // SAFETY: the caller's contract above, `b.len() <= cap`
+    unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), out, b.len()) };
+    n
 }
 
 /// Why `prove` failed.
@@ -216,11 +372,11 @@ pub enum ProveError {
 /// Prove `stmt` (op `op`) with the prover-API witness `wit` (pqz.h layouts, [`fixture`]) and 32 bytes of CSPRNG
 /// output; the proof system is the statement's `proofSystemId`. On wasm32 a PQZL op 7 statement with M >
 /// `pqzl::WASM_PQZL_MAX_LEGS` is refused (`Statement(Reject::Legs)`). Deterministic in its inputs (both provers hedge
-/// `rnd32` with the statement and the witness, CTR-PQZ-19). Panics are caught on native builds; wasm32 builds with
+/// `rnd32` with the statement and the witness, CTR-PQZ-0019). Panics are caught on native builds; wasm32 builds with
 /// `panic = "abort"`, so there a panic traps the instance and the cores' clearing guards (`Wiped`) do not run: the
 /// embedder must drop the instance and its memory after a trap (review 3w u3-7).
 ///
-/// ARCH-POS-13 (no decryption oracle): whether a debit or an R_DR proof succeeds depends on the decryption of a
+/// ARCH-POS-0013 (no decryption oracle): whether a debit or an R_DR proof succeeds depends on the decryption of a
 /// ciphertext in the statement under the witness's key. The result (proof, error, or only success or failure) goes to
 /// the key holder only, never to whoever chose the ciphertext; PQZL fails with one code, PQZH with one message for
 /// every decryption-dependent failure (review 3w u2-3).
@@ -237,7 +393,7 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
         }
     }
     catch_unwind(|| {
-        // PQZL_SPLIT_ID (three-key spec K3-4): the PQZL library, its split forms (pqz-stmt ties forms to the id)
+        // PQZL_SPLIT_ID (three-key spec K3-0004): the PQZL library, its split forms (pqz-stmt ties forms to the id)
         if id == PQZL_ID || id == pqz_stmt::PQZL_SPLIT_ID {
             pqzl::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzl)
         } else {

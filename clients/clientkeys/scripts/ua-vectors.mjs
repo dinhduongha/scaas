@@ -173,7 +173,7 @@ const row = (kind, keyData, hederaNative = false) => {
   };
 };
 const valid = [...[...key].map(([k, d]) => row(k, d)), row(0x0120, msigKey), row(0x0120, msigHedera, true)];
-// the same key under two kinds of one group: two ids, one keyHash (the registry's UAKeyInUse, CTR-UA-11)
+// the same key under two kinds of one group: two ids, one keyHash (the registry's UAKeyInUse, CTR-UA-0011)
 valid.push(
   row(0x0141, key.get(0x0105)),
   row(0x0100, concatBytes(key.get(0x0101), sha256(utf8ToBytes("scaas.example")))),
@@ -548,18 +548,34 @@ bad(0x0108, put(secpKey, 32, be((int(secpKey.subarray(32, 64)) + 1n) % SECP_P, 3
 bad(0x0108, new Uint8Array(64), "(0, 0)");
 
 // --- natives, native space, canonical ids ---
-const natives = ua.KINDS.filter((k) => k.native).flatMap((k) =>
-  k.lengths.map((n) => {
-    const raw = label(`native ${k.name} ${n}`).subarray(0, n);
-    const nid = ua.nativeId(k.kind, raw);
-    return { kind: k.kind, raw: hex(raw), id: hex(nid), canonical: ua.canonicalId(hex(nid)) };
-  }),
-);
+const nativeRow = (kind, raw) => {
+  const nid = ua.nativeId(kind, raw);
+  return { kind, raw: hex(raw), id: hex(nid), canonical: ua.canonicalId(hex(nid)) };
+};
+const p29 = put(label("native icp-principal 0x04 at both ends").subarray(0, 29), 0, Uint8Array.of(0x04));
+const natives = [
+  ...ua.KINDS.filter((k) => k.native).flatMap((k) =>
+    k.lengths.map((n) => nativeRow(k.kind, label(`native ${k.name} ${n}`).subarray(0, n))),
+  ),
+  // icp-principal: only the empty and the one-byte 0x04 principals are refused; a principal that starts or ends with 0x04,
+  // or holds zero bytes (a leading zero, all zeros), is a holder (review C-3: a refusal that reaches too far fails a row)
+  ...[
+    Uint8Array.of(0x04, 0x00),
+    Uint8Array.of(0x00, 0x04),
+    Uint8Array.of(0x04, 0x04),
+    put(p29, 28, Uint8Array.of(0x04)),
+    Uint8Array.of(0x00),
+    new Uint8Array(29),
+  ].map((raw) => nativeRow(0x0019, raw)),
+];
 const nativeInvalid = [
   [0x0001, new Uint8Array(19), "UAKeyData"],
   [0x0010, new Uint8Array(31), "UAKeyData"],
   [0x0017, new Uint8Array(31), "UAKeyData"],
   [0x0018, new Uint8Array(33), "UAKeyData"],
+  [0x0019, new Uint8Array(0), "UAKeyData"], // the empty principal (the management canister; its id would be zero)
+  [0x0019, Uint8Array.of(0x04), "UAKeyData"], // the anonymous principal
+  [0x0019, new Uint8Array(30), "UAKeyData"], // above 29 bytes
   [0x0101, new Uint8Array(32), "UAKindNotNative"],
   [0x0109, new Uint8Array(32), "UAKindUnknown"],
 ].map(([kind, raw, error]) => {
@@ -613,10 +629,12 @@ const canonicalIds = [
 
 // --- messages ---
 const digest = label("digest");
-// per kind: the portable PoP's purpose (pop v2, UA-8 P1); then every purpose at v1 under webauthn-p256
+// per kind: the portable PoP's purpose (pop v2, UA-8 P1); then every purpose at v1 under webauthn-p256; then the Zether UA's
+// pool purpose (`0x0141`, `zether-pool`: the message a hidden depositor or an `aspUA` signs, ZAP-0015, ZAP-0026; review S-7)
 const messages = [
   ...[...key.keys(), 0x0120, 0x0121, 0x0142].map((kind) => [kind, "pop", 2]),
   ...ua.PURPOSES.map((p) => [0x0100, p, 1]),
+  [0x0141, "zether-pool", 1],
 ].map(([kind, purpose, version]) => ({
   kind,
   purpose,
@@ -631,8 +649,8 @@ const registry = "0x5ca0000000000000000000000000000000000001";
 // the chain contexts of the chain-bound UAAuth rows (and of signatures.json); the PoP rows have none (UA-8 P1)
 const contexts = {
   A: { chainId: 31337, chainUid: hex(label("chain uid A")), registry },
-  B: { chainId: 7622, chainUid: hex(label("chain uid B")), registry },
-  C: { chainId: 7622, chainUid: hex(label("chain uid C")), registry },
+  B: { chainId: 22779, chainUid: hex(label("chain uid B")), registry },
+  C: { chainId: 22779, chainUid: hex(label("chain uid C")), registry },
   D: { chainId: 31337, chainUid: hex(label("chain uid A")), registry: "0x5ca0000000000000000000000000000000000002" },
   E: { chainId: 2 ** 40 + 7, chainUid: hex(label("chain uid E")), registry },
 };
@@ -663,10 +681,10 @@ assert(
   "registrationDigest must separate ua, kind and every attribute hash",
 );
 // R_REG's message: uaMessage(0x0142, pop v2, portableRecordDigest(ua, kind, keyHash(0x0142, pqzKey), kemRecordHash)), per holder kind
-// mldsa87 (0x0134, CTR-UA-39, 2026-11-04): not in `key` (its rows are appended after every earlier row, so earlier positions are unchanged)
+// mldsa87 (0x0134, CTR-UA-0039, 2026-11-04): not in `key` (its rows are appended after every earlier row, so earlier positions are unchanged)
 const ml87 = pq("mldsa87");
 const id87 = ua.deriveUA(0x0134, ml87);
-// fndsa1024 (0x0135, CTR-UA-40, 2026-11-04): appended the same way
+// fndsa1024 (0x0135, CTR-UA-0040, 2026-11-04): appended the same way
 const fn1024 = pq("fndsa1024");
 const id1024 = ua.deriveUA(0x0135, fn1024);
 const late = { [0x0134]: id87, [0x0135]: id1024 };
@@ -693,7 +711,7 @@ assert(
   new Set(pqzReg.map((p) => p.pqzRegMessage)).size === pqzReg.length,
   "pqz_reg_message must separate holder and KEM record",
 );
-// msig_pqz_eligible: the weight of members outside 0x0130-0x0135 must be below the threshold (CTR-PQZ-12)
+// msig_pqz_eligible: the weight of members outside 0x0130-0x0135 must be below the threshold (CTR-PQZ-0012)
 const pqzMsig = [
   ["classical members outweigh the threshold", msigKey, false],
   [
@@ -942,10 +960,18 @@ const note =
   "Solidity UAKinds, clientkeys ua.js, clients/ua-rs, clients/ua-py, clients/ua-go and clients/ua-cs must reproduce every " +
   "field and refuse every invalid row with its error (the reason is a label). MuSig2 / FROST rows are valid layouts of valid " +
   "points, not real groups.";
+// kinds.json's own note: its readers (review X-9); structures.json keeps the note above
+const kindsNote =
+  "Generated by clients/clientkeys/scripts/ua-vectors.mjs (src/ua.js on @noble/curves 2.4.0); never edit by hand. " +
+  "Its readers: Solidity UAKinds (smartcontracts/evm/test/ua), clientkeys ua.js, clients/ua-rs and the bindings over it " +
+  "(ua-c's ScaasUaKind table, ua-cxx, ua-qt, ua-dart-frb), clients/ua-py, clients/ua-go, clients/ua-cs, clients/ua-dart, " +
+  "Soroban's ua-registry, NEAR's common crate, Algorand's account contract, clients/zether-prover and " +
+  "smartcontracts/vectors/metatx/famvec.py. Each must reproduce every field and refuse every invalid row with its error " +
+  "(the reason is a label). MuSig2 / FROST rows are valid layouts of valid points, not real groups.";
 mkdirSync(OUT, { recursive: true });
 const write = (name, obj) => writeFileSync(join(OUT, name), `${JSON.stringify(obj, null, 2)}\n`);
 write("kinds.json", {
-  note,
+  note: kindsNote,
   version: 1,
   constants,
   kinds,

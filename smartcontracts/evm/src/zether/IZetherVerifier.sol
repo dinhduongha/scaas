@@ -13,7 +13,7 @@ pragma solidity ^0.8.20;
 ///         phép cộng đồng hình qua các hàm `g1*` của transfer verifier. Đặc tả byte-exact:
 ///         `docs/contracts/zether.md` (bản đóng băng `docs/history/specs/2026-10-03-zether-design.md`).
 ///
-///         CTR-ZTH-20 (owner 2026-10-19): one canonical transfer verifier (`IZetherVerifier`) and one burn verifier
+///         CTR-ZTH-0020 (owner 2026-10-19): one canonical transfer verifier (`IZetherVerifier`) and one burn verifier
 ///         (`IZetherBurnVerifier`) per curve, implementation immutables of the token, recorded by `OpenFactory`. The
 ///         creator no longer passes an address. `IZetherVerifierCommon` is what both answer.
 interface IZetherVerifierCommon {
@@ -75,9 +75,9 @@ interface IZetherBurnVerifier is IZetherVerifierCommon {
     function verifyBurn(bytes calldata statement, bytes calldata proof) external view returns (bool);
 }
 
-/// @title The inner-product (Bulletproof) verifier of a curve (CTR-ZTH-20 split, candidate (2)): it holds the NUMS
+/// @title The inner-product (Bulletproof) verifier of a curve (CTR-ZTH-0020 split, candidate (2)): it holds the NUMS
 ///        generators, checks the 64-bit range proofs for the curve's transfer and burn verifiers, which fix it in their
-///        constructor, and runs the one MSM of the merged check (zether.md §9.1, CTR-ZTH-53).
+///        constructor, and runs the one MSM of the merged check (zether.md §9.1, CTR-ZTH-0053).
 interface IZetherInnerProductVerifier is IZetherVerifierCommon {
     /// @notice The caller's side of the merged check, before the range proofs. A fold slot is a position of
     ///         `G ‖ Hb ‖ U ‖ G_0..63 ‖ H_0..63 ‖ points`.

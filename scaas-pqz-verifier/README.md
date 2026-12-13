@@ -7,28 +7,28 @@ A token created in `OFFCHAIN` mode names a verifier UA; a proof-carrying operati
 signed `PqzVerdict` instead of the precompile's answer. This binary is one such verifier: it signs a verdict only when
 
 - the token is a proxy of a configured release (release address → parameter set; this build verifies the set of its
-  `pqz-ffi` features only, `n2304-kmax4096` by default) whose code names the configured registry and `chainUid`, names
+  `set-<set>` feature only, `n2304-kmax4096` by default) whose code names the configured registry and `chainUid`, names
   this verifier, is `OFFCHAIN`, and is at the request's `pqzVerifierEpoch`;
 - the statement has one of the set's lengths, and word 32 is the token's own `proofSystemId`: `PQZL_SPLIT_ID` on a token
-  with the sealed opening (its split transfer, `u_f` appended), the set's PQZL id otherwise (three-key spec K3-4); the
+  with the sealed opening (its split transfer, `u_f` appended), the set's PQZL id otherwise (three-key spec K3-0004); the
   token's own statement view, called with the request's named arguments at the current state, builds exactly these bytes;
 - `pqz-offchain` answers `…01`: pqz-ffi's verifiers (byte for byte the precompile) plus `PQZL_SPLIT_ID`, which the
   precompile never serves;
 - every key the statement names passes spec §6 per key version (3g KV-12): its `pqzPop` bytes are stored and hash to
   its `pqzPopHash`, its `R_REG` proof verifies over that version's message, and no other UA or version owns it. The
-  keys of an `OFFCHAIN` token are scoped records (CTR-UA-43): scope 0 (class 2) or, with `pqzOwnKey`, the token
+  keys of an `OFFCHAIN` token are scoped records (CTR-UA-0043): scope 0 (class 2) or, with `pqzOwnKey`, the token
   (class 3), read with `pqzScopedKeyOf` / `pqzScopedKeyAt` / `pqzScopedPopOf`; the `R_REG` message is
   `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(ua, class, chainUid, scope, version, keyHash))`.
 - The verdict carries the token's `proofSystemId`.
 
 **What it signs.** One process serves one chain, pinned in its configuration: `chain_id` (the RPC must answer it at start),
-`chain_uid`, and the UA `registry` with its `registry_generation`. The only thing signed is the `UAAuth` digest of a
+`chain_uid`, and the UA `registry` with its `registry_generation` (1 to 16, [CTR-UA-0070](../docs/contracts/accounts.md#CTR-UA-0070)). The only thing signed is the `UAAuth` digest of a
 `PqzVerdict` (`UAKinds.uaAuthDigest`: `UAAuth{ua, PURPOSE_PQZ_VERDICT, digest}` in the registry's domain `"SCaaS UARegistry"`,
 the generation, the chain id, the registry, salt `chainUid`), built locally from those pinned values; a hash an RPC or a
 contract returns is never signed (Fable C-1). A token whose code names another registry or `chainUid` is refused
 (`FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID`).
 
-It verifies public bytes only and decrypts nothing ([ARCH-POS-13](../docs/decisions.md#ARCH-POS-13)). A refusal is a
+It verifies public bytes only and decrypts nothing ([ARCH-POS-0013](../docs/decisions/ARCH-POS-0013.md)). A refusal is a
 named JSON error, never a signature. Every signature is logged with the token, `statementHash` and `proofHash`.
 
 ## A separate trust role
@@ -39,16 +39,24 @@ stays keyless and only carries or fetches verdicts. The key is an encrypted JSON
 keystore's path and the environment variable holding its password, never a secret
 ([`pqz-verifier.example.toml`](pqz-verifier.example.toml)).
 
+**Keystore rules at start** ([CTR-PQZ-0028](../docs/decisions/CTR-PQZ-0028.md)'s
+Change of 2026-11-28): the verdict key signs with k256 0.14. The keystore must be a v3 JSON file of at most 64 KiB,
+`aes-128-ctr` with a 16-byte `iv`, a 32-byte ciphertext and MAC, `dklen` 32 to 64, and scrypt (`n` a power of two up to
+2^18, `r` ≤ 8, `p` ≤ 4) or PBKDF2-HMAC-SHA256 (`c` ≤ 2^22); anything else is refused by name at start. **A keystore whose
+plaintext is 24 to 31 bytes** (some tools drop a key's leading zero bytes) loaded before this change and is refused now:
+re-export the key as 32 bytes. Errors name the reason only, never the password or the file's content; the password may be
+any bytes, and the process environment keeps its own copy of it while the verifier runs.
+
 ## Operator rule: trusted nodes, or a majority
 
 **Under `rpc_policy = "failover"` (the default) every `rpc_urls` endpoint must be a node the verifier's operator trusts**
 (owner ruling 2026-11-11): the service reads one node per request and fails over; it does not compare nodes. **Under
-`rpc_policy = "strict_majority"`** (two endpoints or more; [CLI-RPC-12](../docs/clients/scaas-rpc.md#CLI-RPC-12)) every read of
+`rpc_policy = "strict_majority"`** (two endpoints or more; [CLI-RPC-0012](../docs/clients/scaas-rpc.md#CLI-RPC-0012)) every read of
 a request is agreed by ⌊n/2⌋ + 1 endpoints at one block by hash before the proof is checked, and the operator trusts that fewer
 than ⌊n/2⌋ + 1 endpoints lie together (`n = 2` detects one liar and tolerates no failure; tolerance of one needs `n ≥ 3`). That
 path reads every key before the proof check: a request costs up to the key count (at most 9) × about 7 reads per key × `n`
 before `VERDICT_ZERO`; `concurrency`, `queue` and `rate_per_minute` bound it, sized for it by the operator who turns it on. The signed digest never
-depends on an RPC answer, but the key checks do: a lying RPC could pass a key check (§6, CTR-PQZ-30: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for, and the token does not repeat them. Under `failover` the
+depends on an RPC answer, but the key checks do: a lying RPC could pass a key check (§6, CTR-PQZ-0030: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for, and the token does not repeat them. Under `failover` the
 block of a request is pinned by number (R-6); under `strict_majority` by hash.
 
 ## Interface
@@ -62,17 +70,20 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
 - `POST /v1/pqz-verdict/probe` `{token, chainId, proposal?}`: a verdict over the fixed probe statement
   `SCAAS-PQZ-VERIFIER-PROBE-V1` and an empty proof, for an `OFFCHAIN` token of the pinned chain, registry and `chainUid`
   that names this verifier (else `NOT_OFFCHAIN`, `NOT_THIS_VERIFIER`; what the node's `refuse_shield_when_unserved`
-  asks). With `proposal: true` (spec §4.2's typo guard, asked of the proposed `next` before `pqzSetVerifier`) the token
+  asks), whose `proofSystemId` is its class's PQZL id of this build's set, as a verdict requires (else `PROOF_SYSTEM`: a
+  release of another set labelled with this one is never probed as served). With `proposal: true` (spec §4.2's typo guard, asked of the proposed `next` before `pqzSetVerifier`) the token
   may name another verifier or none; every other refusal stays. Only the probe statement is signed on this route, and
   no token builds it: 27 bytes, while every statement a token hashes is at least 640 bytes, so a real debit's
   `_check` refuses a probe verdict `PqzVerdictMismatch(3)` (`tests/anvil.rs`).
 
-Chain reads ([ARCH-POS-15](../docs/decisions.md#ARCH-POS-15)): `rpc_urls` is a list, asked in order; every read of one
+Chain reads ([ARCH-POS-0015](../docs/decisions/ARCH-POS-0015.md)): `rpc_urls` is a list, asked in order; every read of one
 request comes from one node at one block number (its head when the request starts); a node that does not answer within
 10 s (`RPC_TIMEOUT`), or answers with an error that is not a revert (`header not found`, a rate limit), sends the whole
 request to the next one; a revert (revert data, or `execution reverted`) or a refusal is an answer. At start every
-endpoint must answer the pinned `chain_id`, and the pinned registry its `registry_generation` and `chain_uid`, or the
-service does not start. With `rpc_policy = "strict_majority"` the reads of a request are agreed first (the operator rule above;
+endpoint must answer the pinned `chain_id`, and the pinned registry its `registry_generation` (1 to 16, [CTR-UA-0070](../docs/contracts/accounts.md#CTR-UA-0070)) and `chain_uid`, or the
+service does not start. Before those reads the service runs `OP_SELFTEST` (every relation's specialised-verifier setup,
+the KAT, the `R_REG` proofs) and starts only if it gives the hash of its set's `selftest.json` (the Nethermind plugin's
+`ExpectedHash`): a broken build refuses to start instead of answering every proof of a relation "invalid". With `rpc_policy = "strict_majority"` the reads of a request are agreed first (the operator rule above;
 no majority is `RPC_NO_MAJORITY`, 503, nothing signed). Both policies read an error answer by `scaas-rpc`'s classifier: revert
 data, a "revert", or an execution error that is not a node's own limit is a revert (a refusal by name).
 
@@ -84,9 +95,10 @@ place in the bounded queue (a slow body never holds one); bounded verification c
 
 - Under `failover` every endpoint must be a node the operator trusts (the operator rule above), and the block is pinned by
   number, not by hash (R-6): a reorg at that height between two reads of one request mixes two blocks; the token recomputes
-  `statementHash`, so only the off-chain key checks could see it. `strict_majority` closes both (CLI-RPC-12).
+  `statementHash`, so only the off-chain key checks could see it. `strict_majority` closes both (CLI-RPC-0012).
 - The key ownership record (`pqzKeyHash` → `(ua, version)`) lives in memory: bounded at 2^18 keys (`KEY_RECORD_FULL`
-  when full), not persisted, lost on restart.
+  when full), not persisted, lost on restart. Single ownership of a key the chain does not index rests on `R_REG`'s
+  message, which names the UA; the service's record (`pqzKeyHash` → `(ua, version)`) is a second guard, per process.
 - No factory lookup of "is a factory instance": a token is an EIP-1167 proxy of a configured release whose code names the
   pinned registry and `chainUid`.
 - One registry, one generation, one chain per process: tokens naming the other generation's registry are refused
@@ -100,6 +112,9 @@ place in the bounded queue (a slow body never holds one); bounded verification c
 ../scripts/capped cargo test --offline --locked -j2
 ../scripts/capped cargo clippy --offline --locked --all-targets -- -D warnings
 ../scripts/capped cargo build --release --offline --locked -j2
+# one parameter set per build (default n2304-kmax4096): set-n2048-kmax1024, set-n2304-kmax4096, set-n2560-kmax16384,
+# set-n2816-kmax65536
+../scripts/capped cargo build --offline --locked -j2 --no-default-features --features set-<set>
 # opt-in, against a real OFFCHAIN token on a local anvil (needs anvil and forge in PATH, smartcontracts/evm/lib installed):
 # the repo's deploy script, the PQZ release on deps = [0], the service's verdict sent with a transfer and accepted on chain
 ../scripts/capped cargo test --offline --locked -j2 --test anvil -- --ignored --nocapture

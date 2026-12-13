@@ -1,5 +1,5 @@
 #[test_only]
-/// CTR-MTX-27 on Aptos (spec §7.2): `scaas::relayfee`'s static wrappers. Vectors from `scripts/gen_vectors.py`:
+/// CTR-MTX-0027 on Aptos (spec §7.2): `scaas::relayfee`'s static wrappers. Vectors from `scripts/gen_vectors.py`:
 /// each `rf_<name>` runs one fee-less signed entry, then Alice's payment of 10 EUR (valid until 2000 s; the inner
 /// calls until 1000 s) bound to that call: `pay_ref = ref`, `lane = payLane(ref)`, nonce 0, relayer = marker.
 module scaas::relayfee_tests {

@@ -32,14 +32,23 @@ def codegen(params_file, delta=None, kmlwe_min=None):
         g["kmlwe_min"] = kmlwe_min
     g.update(verbose=0, code=0, loaded=1, pqz_verbose=0)
     load("lnp-tbox-codegen.sage")
+    # PQL-1 (early audit 2026-12-02): the length bound covers what the four verifiers accept for z1, l2(z1)^2 <=
+    # floor(2 (m1 + Z) d 962 2^(2 log2stdev1) / 400) (lnp-quad.c, quad.rs, pqz_sv.c, sv.rs): Bound1 = 2 sqrt(that)
+    # at least (2^-40: mpmath's rounding, far below the 962 / 961 step)
+    l2s1 = int(mp.log(stdev1 / mpf(1.55), 2))
+    z1bnd = (2 * int(m1 + Z) * int(d) * 962 * 2 ** (2 * l2s1)) // 400
+    assert Bound1() ** 2 * (1 + mpf(2) ** -40) >= 4 * z1bnd, f"PQL-1: Bound1^2 {Bound1() ** 2} < 4 z1bnd {4 * z1bnd}"
     rows = int(kmsis + l + lmbda / 2 + 256 / d + approx_proof * 256 / d + 2)
     return dict(kmsis=int(kmsis), kmlwe=int(kmlwe), m1=int(m1), Z=int(Z), m2=int(m2), rows=rows, q=int(q), lmbda=int(lmbda),
                 B=float(Bound()), D=int(D), gamma=int(gamma), proof_bytes=int(ceil(proof_bits / 8)))
 
 
 def sis_params(c):
-    return SISParameters(n=c["kmsis"] * 64, q=c["q"], length_bound=c["B"], m=(c["m1"] + c["m2"]) * 64, norm=2,
-                         tag=f"MSIS({c['kmsis']},{c['m1'] + c['m2']},2^{float(log(c['B'], 2)):.2f})")
+    m = (c["m1"] + c["Z"] + c["m2"]) * 64
+    # PQL-2 (early audit 2026-12-02): the SIS width is the compiled commitment's, abdlop_params_t's (m1 + Z, m2)
+    assert m == 64 * (c["m1"] + c["Z"] + c["m2"]), f"PQL-2: SIS width {m} != 64 (m1 + Z + m2) {64 * (c['m1'] + c['Z'] + c['m2'])}"
+    return SISParameters(n=c["kmsis"] * 64, q=c["q"], length_bound=c["B"], m=m, norm=2,
+                         tag=f"MSIS({c['kmsis']},{m // 64},2^{float(log(c['B'], 2)):.2f})")
 
 
 def mlwe_params(c):

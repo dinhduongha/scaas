@@ -2,7 +2,7 @@ import { Address, beginCell, internal, SendMode, toNano } from "@ton/core";
 import { keyPairFromSeed } from "@ton/crypto";
 import { WalletContractV5R1 } from "@ton/ton";
 import "@ton/test-utils";
-import { storeSignedOp } from "../build/jetton/jetton_ScaasJettonWallet";
+import { storeSignedOp } from "./wrappers";
 import { DOMAIN, events, globalIdOf, setup, signedPay, Subject } from "./fixture";
 import {
   domainCell,
@@ -332,7 +332,7 @@ describe("ScaasJettonWallet meta-tx (R30, R67)", () => {
     });
     const fw = await walletOf(fake, alice.address);
     const { internal } = require("@ton/sandbox");
-    const { storeJettonTransferInternal } = require("../build/jetton/jetton_ScaasJettonWallet");
+    const { storeJettonTransferInternal } = require("./wrappers");
     const r = await bc.sendMessage(
       internal({
         from: fw.address,
@@ -516,7 +516,7 @@ describe("ScaasJettonWallet meta-tx (R30, R67)", () => {
   });
 });
 
-// CTR-MTX-26 (metatx-split T15): pay-meta is `OP_PAY` with `params = salt:uint256 ^meta`.
+// CTR-MTX-0026 (metatx-split T15): pay-meta is `OP_PAY` with `params = salt:uint256 ^meta`.
 describe("pay-meta on OP_PAY (CTR-MTX-26)", () => {
   const META = snakeCell(Buffer.from("invoice 2026-0042: thanh toán đợt 1"));
   const SALT = BigInt("0x" + "5a".repeat(32));

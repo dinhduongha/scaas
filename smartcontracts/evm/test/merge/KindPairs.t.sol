@@ -385,7 +385,7 @@ contract KindPairsTest is UALedgerBase {
         IMergedT3(address(wrp)).mtxWrapOrder(address(und), o, a);
     }
 
-    /// CTR-GOV-12: the hybrid's one cap holds on the merged entry.
+    /// CTR-GOV-0012: the hybrid's one cap holds on the merged entry.
     function test_wrapOrderCapStillHolds() public {
         IFactoryToken.TokenConfig memory c;
         (c.name, c.symbol, c.decimals, c.admin, c.maxSupply) = ("H", "H", 6, nid(address(0x0A)), CAP);
@@ -534,7 +534,7 @@ contract KindPairsTest is UALedgerBase {
     function test_kindPairInterfaceIdsArePinned() public pure {
         // group 3l (wrap limits spec §7): + setWrapLimits, setWrapMember, wrapLimits, wrapQuotaOf, wrapQuotaTotal:
         // 0xa84f2937 -> 0x24c296a1 (the XOR of the five selectors)
-        // round 3zb + 3zc (CTR-GOV-28 Change, CTR-GOV-30: the chain word on mint, mintToUA, disableWrap, the rate entries, setWrapLimits, setWrapMember; setMaxSupply, setMaxWrapSupply and the four views): 0x24c296a1 -> 0xab54992e
+        // round 3zb + 3zc (CTR-GOV-0028 Change, CTR-GOV-0030: the chain word on mint, mintToUA, disableWrap, the rate entries, setWrapLimits, setWrapMember; setMaxSupply, setMaxWrapSupply and the four views): 0x24c296a1 -> 0xab54992e
         assertEq(type(IWrappedToken).interfaceId, bytes4(0xab54992e), "IWrappedToken");
         assertEq(type(ITradeToken).interfaceId, bytes4(0xe393854e), "ITradeToken");
     }

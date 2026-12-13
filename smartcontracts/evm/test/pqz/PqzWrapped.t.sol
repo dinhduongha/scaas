@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 
@@ -82,7 +83,7 @@ contract PqzWrappedTest is PqzFixture {
         console2.log("mtxUnshieldUnwrap (mocked proof) gas", g - gasleft());
         assertEq(usd.balanceOf(address(0xD00D)), 400 * SCALE);
         assertEq(w.totalShielded(), 600);
-        // round 3zc (CTR-GOV-30): the shield-wrap counted, the unshield-unwrap's burn left the counter (a pure wrap)
+        // round 3zc (CTR-GOV-0030): the shield-wrap counted, the unshield-unwrap's burn left the counter (a pure wrap)
         assertEq(IWrappedToken(address(w)).totalWrapped(), w.totalSupply(), "the counter is the supply");
         assertEq(IWrappedToken(address(w)).totalWrapped(), 600 * SCALE);
         assertGe(usd.balanceOf(address(w)), w.totalSupply(), "reserve invariant (the pool is in totalSupply)");
@@ -99,7 +100,7 @@ contract PqzWrappedTest is PqzFixture {
         w.mtxUnshieldUnwrap(_bs(pl), x, hex"c0de", _pqAuth(), "", noVerdict());
     }
 
-    /// W-Q(f) / CTR-MTX-18: the kind's restated `disableFeature` and `executeRate` carry the guard too; a hook leg that
+    /// W-Q(f) / CTR-MTX-0018: the kind's restated `disableFeature` and `executeRate` carry the guard too; a hook leg that
     /// calls either mid-pull gets `Reentrancy` (before 5g: the entry's own refusal).
     function test_reentryIntoTheRestatedAdminEntriesRefused() public {
         HookLeg hook = new HookLeg();
@@ -143,7 +144,7 @@ contract PqzWrappedTest is PqzFixture {
     /// The largest implementation (`WrappedPqzToken`, plan 5g-Z) fits one transaction's regular-gas cap as `deploy.sh`
     /// sends a deploy (gas limit = forge's estimate × `--gas-estimate-multiplier 105`; forge's estimate ran ~1.05× the
     /// measured CREATE2 + intrinsic + calldata, ZetherDeploy.t; Osaka: the limit itself, ×1.30 did not fit). Init code over EIP-3860's 49,152
-    /// fits 7622 / anvil (131,072 with `--code-size-limit 65536`).
+    /// fits 22779 / anvil (131,072 with `--code-size-limit 65536`).
     /// Plan 5g-Z2: measured through `OpenFactory.deployTokenImplementation` itself (the env appended, the release's checks),
     /// as the registrar's transaction: intrinsic + calldata + the call.
     function test_largestImplementationFitsOneOsakaTx() public {
@@ -170,8 +171,8 @@ contract PqzWrappedTest is PqzFixture {
         assertLe(init, 49_152, "T66b: within EIP-3860");
         assertLe(init, 131_072);
         assertLt(txGas * 105 * 105 / 10_000, 1 << 24, "regular gas fits EIP-7825 with --gas-estimate-multiplier 105");
-        // C5-1: regular + state gas against the block gas limit NET-EVM-06 / the deploy gate require for this release
-        uint256 need = vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedPqzToken") * 1530 + (1 << 24);
+        // C5-1: regular + state gas against the block gas limit NET-EVM-0006 / the deploy gate require for this release
+        uint256 need = sizeBaseline("WrappedPqzToken") * 1530 + (1 << 24);
         emit log_named_uint("WrappedPqzToken release block gas limit needed (NET-EVM-06)", need);
         assertLe(txGas + uint256(int256(vg.gasStateUsed)), need, "regular + state gas fits the deploy gate's budget");
     }

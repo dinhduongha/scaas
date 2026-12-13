@@ -4,12 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../../../api.dart';
+import '../../../api/user_profile.dart';
 import '../../../frb_generated.dart';
 import '../error.dart';
 import '../platform.dart';
 import '../vault.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'prf.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `OpenSeed`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
@@ -25,7 +26,7 @@ abstract class Vault implements RustOpaqueInterface {
   /// `KeystoreRollback` and changes nothing.
   Future<void> acceptRollback();
 
-  /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-19), so the PRF
+  /// A new vault passphrase for every vault of the seed: the pin envelope re-wrapped, the data key kept (CLI-UAL-0019), so the PRF
   /// envelope still opens. `VaultOpen` for a wrong old one, `VaultPassphraseWeak` for a new one under vault v1's rule.
   Future<void> changePassphrase({
     required String seed,
@@ -78,13 +79,24 @@ abstract class Vault implements RustOpaqueInterface {
   Future<NewSeed> generate({required Generate req});
 
   /// Imports a classical key as a leaf of the seed's main set (spec §6.7) through `ua-rs` `import_native_key` (tagged with its
-  /// network, refused for another, CLI-SGN-11; the networks without import refuse it: `Argument`). The seed must be unlocked
+  /// network, refused for another, CLI-SGN-0011; the networks without import refuse it: `Argument`). The seed must be unlocked
   /// (`WalletLocked`); `vault_passphrase` must open the seed's own `seed` vault (`VaultOpen` otherwise: every vault of a seed
   /// opens with one passphrase). The new vault, the re-sealed manifest (same DEK, its envelopes kept), the warning
   /// `imported_key` and the rewritten MAC go in one write, refused `StoreConflict` when the stored seed moved since it was read
   /// (its label taken, its manifest another: a second SDK on the same store). Any failure after the open wallet took the key
   /// locks the seed, so no later re-seal writes a manifest that lists an import with no vault (closing review P2-7).
+  /// With `key_passphrase` it is [`Vault::import_key_locked`] (plan W7: the key lock's binding form).
   Future<ImportedKey> importKey({required ImportKey req});
+
+  /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-0024): the key sealed under `key_passphrase` (vault
+  /// v1's rule, `VaultPassphraseWeak`) as `native-import-locked:<network>:<n>` with a pin envelope only, whatever unlock the
+  /// seed has; it stays open in this session until [`Vault::lock_key`] or the seed's lock, and later opens only by
+  /// [`Vault::unlock_key`]. Rust-only until the bindings' wave-2 regeneration (plan W7), where it becomes `ImportKey`'s
+  /// `key_passphrase` (controller call W3).
+  Future<ImportedKey> importKeyLocked({
+    required ImportKey req,
+    required ArcSecretBytes keyPassphrase,
+  });
 
   /// Imports 12 to 24 English words (spec §6.4): checksum checked (`MnemonicInvalid`), 12 to 21 words with `short_seed`,
   /// `backup: verified`; `SeedExists` when its fingerprint is held, `LabelTaken`, `VaultPassphraseWeak`.
@@ -105,8 +117,29 @@ abstract class Vault implements RustOpaqueInterface {
   /// terminal come back (none are followed in memory before plan T10).
   Future<List<String>> lock({required String seed});
 
-  /// Locks every seed.
+  /// Locks every seed: each seed with an open main set or a hidden set (one `lock` each), so a hidden set opened on a locked
+  /// seed is locked too.
   Future<List<String>> lockAll();
+
+  /// Locks the key-locked import `key` again (user-profiles spec §7.4): its secret dropped from the seed's session, so a
+  /// signature by it is `KeyLocked` until [`Vault::unlock_key`]. `Argument` for an import that is not key-locked,
+  /// `WalletLocked`. Rust-only until plan W7's bindings.
+  Future<void> lockKey({required String seed, required ImportedKey key});
+
+  /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-0024): the seed unlocked
+  /// (`WalletLocked`), its plain vault `native-import:<network>:<n>` (`Argument` without one) opened if it is not, the key
+  /// sealed as a new `native-import-locked:<network>:<n>` vault under a fresh data key and `key_passphrase` (vault v1's rule,
+  /// `VaultPassphraseWeak`), the plain vault dropped and the manifest re-sealed in one write, then the container written a
+  /// second time so `keystore.prev` holds no plain vault of the key either; the held key is dropped (review B-1: a signature
+  /// needs [`Vault::unlock_key`] now). A failure after the open wallet marked the key locks the seed. A key already
+  /// key-locked with no plain vault (the second write failed, or a crash between the two: review B-7) gets the second write
+  /// alone, `Ok`; an import with neither vault `Argument`. Residual, stated: old
+  /// disk blocks, an export made before and any copy made elsewhere may keep the plain vault. Rust-only until plan W7.
+  Future<void> lockKeySeparately({
+    required String seed,
+    required ImportedKey key,
+    required ArcSecretBytes keyPassphrase,
+  });
 
   /// The memory protection of an unlocked seed's key arena now (`mlock`, no-dump; best effort, closing review P3): an app can
   /// tell whether the retained PRF key and the opened keys are locked in RAM. `WalletLocked` for a locked seed.
@@ -143,6 +176,17 @@ abstract class Vault implements RustOpaqueInterface {
   /// `KeystoreMismatch` when the index MAC does not verify (the seed stays locked, the event says so), `SeedUnknown`. A seed
   /// already open stays as it is (`Ok`, nothing asked): one session per seed.
   Future<void> unlock({required String seed, required Unlock unlock});
+
+  /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-0024): its vault
+  /// `native-import-locked:<network>:<n>` by its own passphrase, typed; `Unlock::Passkey` and `Unlock::Platform` are
+  /// `Argument` (no PRF envelope opens it). Open until [`Vault::lock_key`], the seed's lock or the profile's. `VaultOpen` for a
+  /// wrong passphrase, `VaultFormat` for a vault that does not parse (one with a PRF envelope), `Argument` for an import with
+  /// no key-locked vault, `WalletLocked`. Rust-only until plan W7's bindings.
+  Future<void> unlockKey({
+    required String seed,
+    required ImportedKey key,
+    required Unlock unlock,
+  });
 
   /// Whether `word` (one word, as a secret) is on the BIP-39 English list; the list never leaves `scaas-ua` (R17).
   Future<bool> wordInList({required ArcSecretBytes word});
@@ -229,11 +273,16 @@ class ImportKey {
   final ArcSecretBytes secret;
   final ArcSecretBytes vaultPassphrase;
 
+  /// user-profiles spec §7.4, CLI-UPR-0024 (plan W7): a key lock, the key sealed under this passphrase of its own
+  /// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+  final ArcSecretBytes? keyPassphrase;
+
   const ImportKey({
     required this.seed,
     required this.network,
     required this.secret,
     required this.vaultPassphrase,
+    this.keyPassphrase,
   });
 
   @override
@@ -241,7 +290,8 @@ class ImportKey {
       seed.hashCode ^
       network.hashCode ^
       secret.hashCode ^
-      vaultPassphrase.hashCode;
+      vaultPassphrase.hashCode ^
+      keyPassphrase.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -251,7 +301,8 @@ class ImportKey {
           seed == other.seed &&
           network == other.network &&
           secret == other.secret &&
-          vaultPassphrase == other.vaultPassphrase;
+          vaultPassphrase == other.vaultPassphrase &&
+          keyPassphrase == other.keyPassphrase;
 }
 
 /// `vault.import_words`'s request: 12 to 24 English words as a secret.

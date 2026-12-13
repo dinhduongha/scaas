@@ -8,7 +8,7 @@ import {regArgs} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// Round 3r R3 (spec docs/superpowers/specs/2026-11-10-admin-not-owner.md §4.1, §4.2, §8 (1); CTR-GOV-23): on each of the
+/// Round 3r R3 (spec docs/superpowers/specs/2026-11-10-admin-not-owner.md §4.1, §4.2, §8 (1); CTR-GOV-0023): on each of the
 /// 12 token kinds and the DEX, the five admin entries answer and the five ownership selectors of before have no entry (a
 /// call reverts with no data: no kind has a fallback). Raw selectors from §4.2, so the file does not name an identifier of
 /// either side. Each kind is a bare clone of its release (the test plays the factory), its admin written into the
@@ -23,8 +23,8 @@ contract AdminNamesTest is Test {
     // the new five (§4.2) and the errors they raise
     bytes4 internal constant ADMIN = 0xf851a440; // admin()
     bytes4 internal constant PENDING_ADMIN = 0x26782247; // pendingAdmin()
-    bytes4 internal constant TRANSFER_ADMIN = 0xc0e34c56; // transferAdmin(bytes32,bytes32) (CTR-GOV-27; was 0xe923bc3d)
-    bytes4 internal constant TRANSFER_ADMIN_OLD = 0xe923bc3d; // transferAdmin(bytes32): no entry since CTR-GOV-27
+    bytes4 internal constant TRANSFER_ADMIN = 0xc0e34c56; // transferAdmin(bytes32,bytes32) (CTR-GOV-0027; was 0xe923bc3d)
+    bytes4 internal constant TRANSFER_ADMIN_OLD = 0xe923bc3d; // transferAdmin(bytes32): no entry since CTR-GOV-0027
     bytes4 internal constant ACCEPT_ADMIN = 0x0e18b681; // acceptAdmin()
     bytes4 internal constant RENOUNCE_ADMIN = 0x4fa3ed14; // renounceAdmin(bytes32) (Fable recheck-2 P3-1; was 0x8bad0c0a, renounceAdmin())
     bytes4 internal constant RENOUNCE_ADMIN_OLD = 0x8bad0c0a; // renounceAdmin(): no entry since recheck-2 P3-1
@@ -131,7 +131,7 @@ contract AdminNamesTest is Test {
         assertEq(_word(t, ADMIN), 0, string.concat(name, ": admin after renounceAdmin"));
     }
 
-    /// CTR-GOV-27: the admin's transfer made for a sibling (another chain word) is refused by name, nothing written; the old
+    /// CTR-GOV-0027: the admin's transfer made for a sibling (another chain word) is refused by name, nothing written; the old
     /// selector has no entry; the same call with the clone's own word is the control (`_check`, after this).
     function _transferSibling(string memory name, address t) internal {
         (bool okT, bytes memory retT) = _call(t, A1, abi.encodeWithSelector(TRANSFER_ADMIN, nid(A2), SIB));

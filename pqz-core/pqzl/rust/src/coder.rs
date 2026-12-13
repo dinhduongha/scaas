@@ -291,6 +291,30 @@ impl Rd<'_> {
     }
 }
 
+// core-l0 F-CPZ-4: `grandom` decodes a coefficient to 2^(s+1) z1 + z0 with |z0| <= 2^s and z1 from at most 8 MAX_PROOF
+// unary bits (|z1| <= 4 MAX_PROOF), so |value| <= 2^(s+1) (4 MAX_PROOF + 1), below q / 2 when 2^(s+1) (8 MAX_PROOF + 2) < q:
+// no decoded value of a proof within the cap wraps past the centred representative. Checked at build time for every
+// relation's four Gaussian widths (log2stdev1..4), at every set and with `oversize`.
+const _: () = {
+    let mut i = 0;
+    while i < crate::rel::NREL {
+        let p = crate::rel::RELS[i].p;
+        let qm = p.quad_eval.quad_many;
+        assert!(p.tbox.ring.q.n == 1, "F-CPZ-4: q in one limb");
+        let q = p.tbox.ring.q.l[0] as u128;
+        let w = [qm.log2stdev1, qm.log2stdev2, p.log2stdev3, p.log2stdev4];
+        let mut j = 0;
+        while j < 4 {
+            assert!(
+                (1u128 << (w[j] + 1)) * (8 * MAX_PROOF as u128 + 2) < q,
+                "F-CPZ-4: a Gaussian width whose largest decodable value reaches q / 2"
+            );
+            j += 1;
+        }
+        i += 1;
+    }
+};
+
 /// The proof of relation `p` from `b`, with the reductions every C caller applies after `pqz_decproof` (`do_verify`,
 /// `pqz_sv_verify`, `pqz_test_mutate`: the length cap MAX_PROOF before it; h, c, z1, z21, z3, z4 to centred
 /// representatives mod q after it). `Err(Input)` where C's decoding fails: a read past the end, a fixed-width value

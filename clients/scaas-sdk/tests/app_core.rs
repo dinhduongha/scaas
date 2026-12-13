@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T21 (spec §12; CLI-SDK-19, CLI-SDK-20): the `app_core` surface. A scope's label prefixes (`AppLabelRefused` for an
+//! Plan T21 (spec §12; CLI-SDK-0019, CLI-SDK-0020): the `app_core` surface. A scope's label prefixes (`AppLabelRefused` for an
 //! overlap, either order), handles of one usage that never leave `scaas-ua` (`AppHandleForeign`, `AppKeyUsage`, revoked at the
 //! seed's lock), plaintexts as `SecretBytes` only, the KEM wrap to the account's own key and back, the app root key, and app
 //! record signing on both paths with the review and each refusal by name beside its control. Local only (no chain is read: a
-//! chain-bound UA-key record needs the profile alone).
+//! chain-bound UA-key record needs the chain profile alone).
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -38,7 +38,7 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.map_or_else(|e| e.code(), |_| "Ok")
 }
-fn profile() -> ChainProfile {
+fn chain_profile() -> ChainProfile {
     ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -77,7 +77,7 @@ fn profile() -> ChainProfile {
 }
 async fn sdk() -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile()],
+        chain_profiles: vec![chain_profile()],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -330,6 +330,103 @@ async fn read_app_feeds_decryption_by_default() {
     assert_eq!(read(true).await.unwrap(), r#"{"g":"1"}"#);
 }
 
+/// Spec 2026-11-21-avax-polkadot-arweave §5.5 (C4; pqchat-core's `chainstore` entry): `code_hash_app` is the keccak-256 of the
+/// contract's code at the chain profile's final block (`eth_getCode`), a read that feeds a decryption (a list of discovered nodes only:
+/// `NoTrustedEndpoint`, nothing asked); an address without code answers the empty code's hash; `agreed` is the agreed read's own
+/// check (`Argument` on a one-endpoint list, the control answering).
+#[tokio::test(flavor = "multi_thread")]
+async fn code_hash_app_is_a_trusted_code_read() {
+    let hash = |a: Arc<AppCore>, k: &str, agreed: bool| {
+        let k = k.to_string();
+        async move { a.code_hash_app("local".into(), k, agreed).await }
+    };
+    let (s, _seed, chain) = on_fake(None, scaas_rpc::Class::Discovered).await;
+    let a = AppCore::new(s, desc(Some(APP_ID), &["scaas/code/v1/"])).unwrap();
+    assert_eq!(
+        code(hash(a, APP_CONTRACT, false).await),
+        "NoTrustedEndpoint"
+    );
+    assert!(!chain
+        .lock()
+        .unwrap()
+        .requests
+        .iter()
+        .any(|r| r.contains("eth_getCode")));
+    let (s, _seed, chain) = on_fake(None, scaas_rpc::Class::Named).await;
+    let a = AppCore::new(s, desc(Some(APP_ID), &["scaas/code/v1/"])).unwrap();
+    let runtime = [0x60u8, 0x80, 0x60, 0x40, 0x52];
+    chain.lock().unwrap().code.insert(
+        APP_CONTRACT.into(),
+        format!("0x{}", alloy::hex::encode(runtime)),
+    );
+    assert_eq!(
+        hash(a.clone(), APP_CONTRACT, false).await.unwrap(),
+        keccak_hex(&runtime)
+    );
+    assert_eq!(
+        hash(
+            a.clone(),
+            "0x00000000000000000000000000000000000000bb",
+            false
+        )
+        .await
+        .unwrap(),
+        keccak_hex(&[])
+    );
+    assert_eq!(code(hash(a.clone(), APP_CONTRACT, true).await), "Argument");
+    // C4's final block (review B-1): with the head past it, the code is read at the final block's hash, never the head's
+    let blocks = |ch: &Fake| -> Vec<String> {
+        let ch = ch.lock().unwrap();
+        ch.requests
+            .iter()
+            .flat_map(
+                |r| match serde_json::from_str::<serde_json::Value>(r).unwrap() {
+                    serde_json::Value::Array(v) => v,
+                    v => vec![v],
+                },
+            )
+            .filter(|r| r["method"] == "eth_getCode")
+            .map(|r| {
+                let b = &r["params"][1];
+                b["blockHash"].as_str().or(b.as_str()).unwrap().to_string()
+            })
+            .collect()
+    };
+    let fin = {
+        let mut ch = chain.lock().unwrap();
+        ch.head = ch.finalized + 4;
+        ch.requests.clear();
+        ch.finalized
+    };
+    hash(a.clone(), APP_CONTRACT, false).await.unwrap();
+    assert_eq!(
+        blocks(&chain),
+        [fake_chain::hash_of(fin)],
+        "the final block's hash"
+    );
+    // review B-2: code above an app read's bound (1 MiB) is refused, not hashed; the control at the bound answers
+    let big = |n: usize| format!("0x{}", "60".repeat(n));
+    chain
+        .lock()
+        .unwrap()
+        .code
+        .insert(APP_CONTRACT.into(), big((1 << 20) + 1));
+    assert_eq!(code(hash(a.clone(), APP_CONTRACT, false).await), "Argument");
+    chain
+        .lock()
+        .unwrap()
+        .code
+        .insert(APP_CONTRACT.into(), big(1 << 20));
+    assert_eq!(
+        hash(a.clone(), APP_CONTRACT, false).await.unwrap(),
+        keccak_hex(&vec![0x60; 1 << 20])
+    );
+    // the chain profile's pair, the one its endpoints are checked against (CLI-RPC-0003); no such chain profile: `ChainUnknown`
+    let uid = fake_chain::uid_of(&chain.lock().unwrap().genesis);
+    assert_eq!(a.chain_pair("local").unwrap(), (CHAIN_ID, uid));
+    assert_eq!(code(a.chain_pair("nowhere")), "ChainUnknown");
+}
+
 /// T26 A-5: an app record is prepared (its review and digest, nothing signed) and signed apart; the review is the SDK's from
 /// the parsed typed data, so a typed-data text holding `message` twice shows the value that is signed.
 #[tokio::test(flavor = "multi_thread")]
@@ -436,7 +533,7 @@ async fn app_records_both_paths() {
         ),
         "Argument"
     );
-    // path B: the control (the app's contract, the profile's chain), then each refusal
+    // path B: the control (the app's contract, the chain profile's chain), then each refusal
     let b = |chain_id: u64, contract: &str| {
         record(
             json!({"name": "My App", "version": "1", "chainId": chain_id.to_string(), "verifyingContract": contract}),
@@ -560,22 +657,47 @@ fn word32(n: u64) -> Vec<u8> {
 }
 
 async fn on_fake(factory: Option<&str>, class: scaas_rpc::Class) -> (Arc<Sdk>, String, Fake) {
+    on_fake_gas(factory, class, Default::default(), None).await
+}
+
+/// [`on_fake`] with the chain profile's measured gas rows `gas` and its per-transaction cap `tx_gas_cap`.
+async fn on_fake_gas(
+    factory: Option<&str>,
+    class: scaas_rpc::Class,
+    gas: scaas_sdk::GasRows,
+    tx_gas_cap: Option<u64>,
+) -> (Arc<Sdk>, String, Fake) {
+    on_fake_tables(factory, class, gas, tx_gas_cap, vec![], Limits::default()).await
+}
+
+/// [`on_fake_gas`] with the module tables `tables`, each opted in by the chain profile.
+async fn on_fake_tables(
+    factory: Option<&str>,
+    class: scaas_rpc::Class,
+    gas: scaas_sdk::GasRows,
+    tx_gas_cap: Option<u64>,
+    tables: Vec<scaas_sdk::GasTable>,
+    limits: Limits,
+) -> (Arc<Sdk>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    let mut p = profile();
-    p.chain_uid = chain.lock().unwrap().genesis.clone();
+    let mut p = chain_profile();
+    p.chain_uid = fake_chain::uid_of(&chain.lock().unwrap().genesis); // the derived word (NET-ALL-0022)
     p.rpc[0].url = url;
     p.rpc[0].class = class;
     p.factory = factory.map(Into::into);
+    p.gas = gas;
+    p.tx_gas_cap = tx_gas_cap;
+    p.gas_opt_in = tables.iter().map(|t| t.name.clone()).collect();
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
+        limits,
         clock: None,
-        gas_tables: vec![],
+        gas_tables: tables,
     })
     .await
     .unwrap();
@@ -677,7 +799,7 @@ async fn kem_wrap_to_a_ua_reads_its_key_at_the_final_block() {
         "AppLabelRefused"
     );
     assert!(wrap(1, label.clone()).await.is_ok());
-    // a list of discovered nodes only: never asked for a read that feeds a decryption (ARCH-POS-15)
+    // a list of discovered nodes only: never asked for a read that feeds a decryption (ARCH-POS-0015)
     let (s2, seed2, chain2) = on_fake(None, scaas_rpc::Class::Discovered).await;
     kem_answer(&chain2, &id, 1, 1, ek, x);
     let a2 = AppCore::new(s2, desc(Some(APP_ID), &["scaas/kwub/v1/"])).unwrap();
@@ -898,7 +1020,7 @@ async fn verify_app_record_reads_the_registry() {
         !verify(ms, AppPath::Portable, pa.clone(), app_sig(&ma)).await,
         "a slot not accepted"
     );
-    // CTR-UA-74: at version 0 every slot is enabled (the registration's structure), whatever the enabled word says; a slot
+    // CTR-UA-0074: at version 0 every slot is enabled (the registration's structure), whatever the enabled word says; a slot
     // disabled at a later version is refused there (below)
     state_answer(&chain, &ms, 1 << i1, 0b11);
     assert!(
@@ -928,7 +1050,7 @@ async fn verify_app_record_reads_the_registry() {
         generation: 1,
         chain_id: CHAIN_ID,
         registry: reg,
-        chain_uid: alloy::hex::decode(&chain.lock().unwrap().genesis[2..])
+        chain_uid: alloy::hex::decode(&fake_chain::uid_of(&chain.lock().unwrap().genesis)[2..])
             .unwrap()
             .try_into()
             .unwrap(),
@@ -966,7 +1088,7 @@ async fn verify_app_record_reads_the_registry() {
         "below the threshold"
     );
 
-    // CTR-UA-74 (F-1b): ms updated twice on its registry, version 1 the same slots at threshold 1, version 2 (current) the native
+    // CTR-UA-0074 (F-1b): ms updated twice on its registry, version 1 the same slots at threshold 1, version 2 (current) the native
     // slot disabled. A record kept at version 0 (no tag, both slots) verifies by the first structure; one at version 1 (k1 alone,
     // its tag) by `msigAt(ms, 1)`, read beside the records; a tag naming version 3 is refused
     let structure = |t: u64| {
@@ -1013,7 +1135,7 @@ async fn verify_app_record_reads_the_registry() {
         verify(ms, AppPath::Portable, pa.clone(), app_sig(&m1)).await,
         "kept at version 1: msigAt(ms, 1)"
     );
-    // C-3, R-2 (CTR-UA-74 step 6): along one chain the record at version 0 after the one at version 1 is refused, though each
+    // C-3, R-2 (CTR-UA-0074 step 6): along one chain the record at version 0 after the one at version 1 is refused, though each
     // verifies alone; the versions as the tags name them, the order kept by `msig_versions_up` (pqchat-core's walk, pqvault-core)
     let named = |s: &scaas_ua::ua_portable::UASig| {
         vec![scaas_sdk::app_core::MsigVersion {
@@ -1054,7 +1176,7 @@ async fn verify_app_record_reads_the_registry() {
     }
 }
 
-/// Spec §12.4: a chain-bound domain's `verifyingContract` made by the profile's factory is refused unless of the scope's class
+/// Spec §12.4: a chain-bound domain's `verifyingContract` made by the chain profile's factory is refused unless of the scope's class
 /// (the factory's `infoOf` record); a contract the factory did not make (class 0) passes.
 #[tokio::test(flavor = "multi_thread")]
 async fn factory_instance_of_another_class_refused() {
@@ -1098,7 +1220,7 @@ async fn factory_instance_of_another_class_refused() {
     answer(&chain, FACTORY, "infoOf(address)", &c, info(0));
     assert_eq!(sign(&a).await, "Ok");
     assert_eq!(sign(&none).await, "Ok");
-    // T26 A-10: the class is read at the profile's final block, never the head: a head answering another class is not read
+    // T26 A-10: the class is read at the chain profile's final block, never the head: a head answering another class is not read
     answer(&chain, FACTORY, "infoOf(address)", &c, info(7));
     {
         let mut ch = chain.lock().unwrap();
@@ -1162,8 +1284,15 @@ async fn prepare_app_call_builds_named_calldata() {
     let call = |contract: &str, args: serde_json::Value| {
         let (a, p, contract) = (a.clone(), payer.clone(), contract.to_string());
         async move {
-            a.prepare_app_call("local".into(), contract, entry.into(), args.to_string(), p)
-                .await
+            a.prepare_app_call(
+                "local".into(),
+                contract,
+                entry.into(),
+                args.to_string(),
+                p,
+                None,
+            )
+            .await
         }
     };
     let got = call(APP_CONTRACT, args.clone()).await.unwrap();
@@ -1245,7 +1374,710 @@ async fn prepare_app_call_builds_named_calldata() {
     assert!(call(APP_CONTRACT, args).await.is_ok());
 }
 
-/// Controller call 2026-11-22 (CLI-SDK-33): one handle given twice in one call is `Argument`, before any lock is taken (it
+/// CLI-SDK-0036: `quote_app_call` quotes a call of the app's contract before its record is signed, from the gas rows alone: the
+/// rows `(entry, "app_<class>", signer kind, not fresh)` (the contract's factory class, 7 here: wave-2 review B-3) and the transaction row of the chain profile give the figure (no simulation:
+/// the fake chain's estimate is never asked, so a call that would revert still quotes); without the entry's row the call is
+/// unquoted (`quote` none), its review still built; the contract checks of `prepare_app_call` hold (a listed token refused).
+#[tokio::test(flavor = "multi_thread")]
+async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
+    let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        per_item_also: None,
+        entry: entry.into(),
+        kind: "app_7".into(),
+        fresh: false,
+        gas,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        regular: None,
+    };
+    let tx = scaas_sdk::GasBase {
+        entry: "transaction".into(),
+        kind: "evm".into(),
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        ..base("transaction", 21_000)
+    };
+    let verify = scaas_sdk::GasVerify {
+        signer: 0x0132,
+        gas: 300_000,
+        sig_bytes: 1000,
+        margin: 0,
+        per_item: None,
+        line: Default::default(),
+    };
+    let rows = scaas_sdk::GasRows {
+        base: vec![base("putNote", 500_000), tx],
+        verify: vec![verify],
+    };
+    let (s, seed, chain) = on_fake_gas(Some(FACTORY), scaas_rpc::Class::Named, rows, None).await;
+    let mut d = desc(Some(APP_ID), &["scaas/quote/v1/"]);
+    d.class = Some(7);
+    let a = AppCore::new(s.clone(), d).unwrap();
+    let mut c = [0u8; 32];
+    c[12..].copy_from_slice(&alloy::hex::decode(&APP_CONTRACT[2..]).unwrap());
+    let info = format!(
+        "{}{}{}{}{}{}{}",
+        hexs(&c),
+        w(9),
+        w(7),
+        w(1),
+        w(1),
+        w(1),
+        w(1)
+    );
+    answer(&chain, FACTORY, "infoOf(address)", &c, info);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let signer = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: 0x0132,
+        account: 0,
+        index: 0,
+    };
+    let entry = |name: &str| {
+        json!({"type": "function", "name": name, "stateMutability": "nonpayable", "outputs": [], "inputs": [
+            {"name": "id", "type": "bytes32"},
+            {"name": "sig", "type": "tuple", "components": [{"name": "keyData", "type": "bytes"},
+                {"name": "signature", "type": "bytes"}, {"name": "members", "type": "tuple[]", "components": [
+                    {"name": "index", "type": "uint16"},
+                    {"name": "members", "type": "tuple[]", "components": [{"name": "index", "type": "uint16"},
+                        {"name": "sig", "type": "bytes"}]},
+                    {"name": "sig", "type": "bytes"}]}]}]})
+        .to_string()
+    };
+    let args = json!({"id": format!("0x{}", "11".repeat(32)),
+        "sig": {"keyData": "0x", "signature": "0x", "members": []}})
+    .to_string();
+    let quote_by = |contract: &str, name: &str, p: KeyRef, k: KeyRef| {
+        let (a, contract, e, args) = (a.clone(), contract.to_string(), entry(name), args.clone());
+        async move {
+            a.quote_app_call("local".into(), contract, e, args, p, k)
+                .await
+        }
+    };
+    let quote =
+        |contract: &str, name: &str| quote_by(contract, name, payer.clone(), signer.clone());
+    let got = quote(APP_CONTRACT, "putNote").await.unwrap();
+    let q = got.quote.expect("the rows quote it");
+    assert_eq!(
+        q.gas_from,
+        Some(scaas_sdk::op::GasSources {
+            base: scaas_sdk::op::GasFrom::Chain,
+            verify: scaas_sdk::op::GasFrom::Chain,
+        })
+    );
+    // base + verify (with its 1000 signature bytes at 64 gas) + the intrinsic cost + the unsigned calldata at 64, plus half
+    let calldata = 4 + 32 * 8;
+    let g = 500_000 + 300_000 + 1000 * 64 + 21_000 + calldata * 64;
+    assert_eq!(q.gas, Some(g + g / 2));
+    assert!(got
+        .review
+        .iter()
+        .any(|f| f.name == "entry" && f.value.starts_with("putNote(bytes32,")));
+    // the twin without the entry's row: unquoted, the review still there
+    let none = quote(APP_CONTRACT, "putOther").await.unwrap();
+    assert!(none.quote.is_none());
+    assert!(none.review.iter().any(|f| f.name == "contract"));
+    assert_eq!(
+        code(quote(TOKEN, "putNote").await),
+        "AppDomainRefused",
+        "a listed token"
+    );
+    // review A-6: a signer kind without a verify row, an `msig` signer: unquoted, never another kind's figure
+    let mldsa = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: 0x0130,
+        account: 0,
+        index: 0,
+    };
+    let q = quote_by(APP_CONTRACT, "putNote", payer.clone(), mldsa)
+        .await
+        .unwrap();
+    assert!(q.quote.is_none(), "no verify row of the kind");
+    let msig = KeyRef::Msig {
+        ua: format!("0x{}", "22".repeat(32)),
+        slots: vec![],
+    };
+    let q = quote_by(APP_CONTRACT, "putNote", payer.clone(), msig)
+        .await
+        .unwrap();
+    assert!(q.quote.is_none(), "an msig signer");
+    // review A-2: a payer that is no native EVM key is refused before the review, rows or none
+    for name in ["putNote", "putOther"] {
+        assert_eq!(
+            code(quote_by(APP_CONTRACT, name, signer.clone(), signer.clone()).await),
+            "Argument",
+            "{name}"
+        );
+    }
+}
+
+/// Controller call 2026-11-30 (owner: no; the EIP-8037 gas ruling's rule for an operation with rows, as a registry write's
+/// quote): `prepare_app_call` reads the rows `quote_app_call` reads (`(entry, "app_<class>", signer kind, not fresh)`, the
+/// signer's verify row, the transaction row): the gas limit the larger of the estimate and the rows' figure, the regular bound
+/// the rows' plus the estimate's excess over their figure (wave-2 review B-1: gas the rows do not describe is of unknown
+/// kind; the base then named `Estimate`). A call whose estimate (20 M, regular + state) is above the 2^24 cap is prepared,
+/// its regular bound the rows' plus the 20 M's excess; the estimate below the rows' figure gives the figure, the rows'
+/// regular bound; without the entry's row the estimate stays whole (`GasAboveTxCap`).
+#[tokio::test(flavor = "multi_thread")]
+async fn prepare_app_call_takes_the_rows_regular_bound() {
+    let base = |entry: &str, gas: u64, regular: Option<u64>| scaas_sdk::GasBase {
+        per_item_also: None,
+        entry: entry.into(),
+        kind: "app_7".into(),
+        fresh: false,
+        gas,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        regular,
+    };
+    let tx = scaas_sdk::GasBase {
+        entry: "transaction".into(),
+        kind: "evm".into(),
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        ..base("transaction", 21_000, None)
+    };
+    let verify = scaas_sdk::GasVerify {
+        signer: 0x0132,
+        gas: 300_000,
+        sig_bytes: 1000,
+        margin: 0,
+        per_item: None,
+        line: Default::default(),
+    };
+    let rows = scaas_sdk::GasRows {
+        base: vec![base("putNote", 9_000_000, Some(100_000)), tx],
+        verify: vec![verify],
+    };
+    let (s, seed, chain) =
+        on_fake_gas(Some(FACTORY), scaas_rpc::Class::Named, rows, Some(1 << 24)).await;
+    let mut d = desc(Some(APP_ID), &["scaas/rows/v1/"]);
+    d.class = Some(7);
+    let a = AppCore::new(s.clone(), d).unwrap();
+    let mut c = [0u8; 32];
+    c[12..].copy_from_slice(&alloy::hex::decode(&APP_CONTRACT[2..]).unwrap());
+    let info = format!(
+        "{}{}{}{}{}{}{}",
+        hexs(&c),
+        w(9),
+        w(7),
+        w(1),
+        w(1),
+        w(1),
+        w(1)
+    );
+    answer(&chain, FACTORY, "infoOf(address)", &c, info);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let entry = |name: &str| {
+        json!({"type": "function", "name": name, "stateMutability": "nonpayable", "outputs": [], "inputs": [
+            {"name": "id", "type": "bytes32"},
+            {"name": "sig", "type": "tuple", "components": [{"name": "keyData", "type": "bytes"},
+                {"name": "signature", "type": "bytes"}, {"name": "members", "type": "tuple[]", "components": [
+                    {"name": "index", "type": "uint16"},
+                    {"name": "members", "type": "tuple[]", "components": [{"name": "index", "type": "uint16"},
+                        {"name": "sig", "type": "bytes"}]},
+                    {"name": "sig", "type": "bytes"}]}]}]})
+        .to_string()
+    };
+    let args = json!({"id": format!("0x{}", "11".repeat(32)),
+        "sig": {"keyData": "0x", "signature": "0x", "members": []}})
+    .to_string();
+    let signer = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: 0x0132,
+        account: 0,
+        index: 0,
+    };
+    let prep_by = |name: &str, k: Option<KeyRef>| {
+        let (a, e, args, p) = (a.clone(), entry(name), args.clone(), payer.clone());
+        async move {
+            a.prepare_app_call("local".into(), APP_CONTRACT.into(), e, args, p, k)
+                .await
+        }
+    };
+    let prep = |name: &str| prep_by(name, Some(signer.clone()));
+    let calldata: u64 = 4 + 32 * 8;
+    let fixed = 21_000 + calldata * 64;
+    // the rows' figure and regular bound: base (or its regular) + verify (with its signature bytes) + the transaction row
+    let fig = |b: u64| {
+        let g = b + 300_000 + 1000 * 64 + fixed;
+        g + g / 2
+    };
+    chain.lock().unwrap().gas = 20_000_000;
+    let q = prep("putNote").await.unwrap().quote.quote;
+    assert_eq!(
+        q.gas_limit, 20_000_000,
+        "the estimate, above the rows' figure"
+    );
+    assert_eq!(
+        q.regular_gas,
+        fig(100_000) + 20_000_000 - fig(9_000_000),
+        "the rows' regular bound plus the estimate's excess (B-1)"
+    );
+    assert_eq!(
+        q.gas_from.as_ref().map(|f| &f.base),
+        Some(&scaas_sdk::op::GasFrom::Estimate)
+    );
+    assert!(q.regular_gas < 1 << 24 && q.gas_limit > 1 << 24);
+    // an excess that takes the regular bound over the cap is refused (B-1)
+    chain.lock().unwrap().gas = fig(9_000_000) + (1 << 24);
+    assert_eq!(code(prep("putNote").await), "GasAboveTxCap");
+    chain.lock().unwrap().gas = 1_000_000;
+    let q = prep("putNote").await.unwrap().quote.quote;
+    assert_eq!(
+        q.gas_limit,
+        fig(9_000_000),
+        "the rows' figure, above the estimate"
+    );
+    assert_eq!(q.regular_gas, fig(100_000), "the rows' regular bound");
+    // the twin without the entry's row: the estimate whole, above the cap
+    chain.lock().unwrap().gas = 20_000_000;
+    assert_eq!(code(prep("putOther").await), "GasAboveTxCap");
+    // and without the signer (a record another key signed): the estimate, whole
+    assert_eq!(code(prep_by("putNote", None).await), "GasAboveTxCap");
+    // owner 2026-12-01 (the tree-creation ruling): a measured figure the app holds (a PqChat tree row: regular 2 M, state
+    // 18 M) quotes the call: its regular bound the figure's, not the estimate held whole; the gas limit the larger of the
+    // estimate and (regular + state) x 1.05; the estimate's excess over the figure joins the regular bound (B-1)
+    let measured = || {
+        let (a, e, args, p) = (a.clone(), entry("putOther"), args.clone(), payer.clone());
+        async move {
+            a.prepare_app_call_measured(
+                "local".into(),
+                APP_CONTRACT.into(),
+                e,
+                args,
+                p,
+                2_000_000,
+                18_000_000,
+            )
+            .await
+        }
+    };
+    let q = measured().await.unwrap().quote.quote;
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (21_000_000, 2_000_000),
+        "the measured figure, above the estimate (20 M)"
+    );
+    assert_eq!(
+        q.gas_from.as_ref().map(|f| &f.base),
+        Some(&scaas_sdk::op::GasFrom::App)
+    );
+    chain.lock().unwrap().gas = 25_000_000;
+    let q = measured().await.unwrap().quote.quote;
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (25_000_000, 6_000_000),
+        "the estimate above the figure: its excess joins the regular bound"
+    );
+    chain.lock().unwrap().gas = 20_000_000;
+    // review B-5: a quote handed back with its regular gas raised above the cap is refused at the submit, nothing signed
+    chain.lock().unwrap().gas = 1_000_000;
+    let q = prep("putNote").await.unwrap().quote;
+    // reviews R2-B-3, R2-E-2: its gas raised above the block (30 M on the fake), and its regular gas left 0 with the gas
+    // above the cap (0 read as the gas): refused too
+    for (gas_limit, regular_gas) in [
+        (q.quote.gas_limit, (1 << 24) + 1),
+        (30_000_001, q.quote.regular_gas),
+        ((1 << 24) + 1, 0),
+    ] {
+        let mut raised = q.clone();
+        raised.quote.gas_limit = gas_limit;
+        raised.quote.regular_gas = regular_gas;
+        assert_eq!(
+            s.wallet()
+                .submit_native_send(raised)
+                .await
+                .map(|_| ())
+                .map_err(|e| e.code()),
+            Err("GasAboveTxCap"),
+            "{gas_limit} {regular_gas}"
+        );
+    }
+    assert!(chain.lock().unwrap().sent.is_empty(), "nothing sent");
+}
+
+/// Owner 2026-12-01 (C-1-open, option (c)): on a chain with a per-transaction cap (2^24 here), an app call counted within its
+/// row's measured counts (64 members) is quoted by the row, its regular bound under the cap: it prepares; one member more has
+/// no row (M18: never extrapolated), so the estimate is held whole as regular (ARCH-POS-0033) and is above the cap:
+/// `GasAboveTxCap` at prepare, nothing sent. A flat PqChat session's creation meets this at its 65th member key.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
+    let row = scaas_sdk::GasBase {
+        entry: "putList".into(),
+        kind: "app_7".into(),
+        fresh: false,
+        gas: 100_000,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: Some(scaas_sdk::GasPerItem {
+            item: "members".into(),
+            gas: 400_000,
+            regular: Some(50_000),
+            measured_max: Some(64),
+        }),
+        per_item_also: None,
+        regular: Some(160_000),
+    };
+    let tx = scaas_sdk::GasBase {
+        entry: "transaction".into(),
+        kind: "evm".into(),
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        per_item: None,
+        regular: None,
+        gas: 21_000,
+        ..row.clone()
+    };
+    let verify = scaas_sdk::GasVerify {
+        signer: 0x0132,
+        gas: 300_000,
+        sig_bytes: 0,
+        margin: 0,
+        per_item: None,
+        line: Default::default(),
+    };
+    let rows = scaas_sdk::GasRows {
+        base: vec![row, tx],
+        verify: vec![verify],
+    };
+    let (s, seed, chain) = on_fake_tables(
+        Some(FACTORY),
+        scaas_rpc::Class::Named,
+        rows,
+        Some(1 << 24),
+        vec![],
+        Limits::default(),
+    )
+    .await;
+    {
+        // the estimate (all of it regular without a row) above 2^24, the block large enough for the rows' whole figure
+        let mut c = chain.lock().unwrap();
+        c.gas = 20_000_000;
+        c.block_gas_limit = 200_000_000;
+    }
+    let mut d = desc(Some(APP_ID), &["scaas/cap64/v1/"]);
+    d.class = Some(7);
+    let a = AppCore::new(s.clone(), d).unwrap();
+    let mut c = [0u8; 32];
+    c[12..].copy_from_slice(&alloy::hex::decode(&APP_CONTRACT[2..]).unwrap());
+    let out = format!(
+        "{}{}{}{}{}{}{}",
+        hexs(&c),
+        w(9),
+        w(7),
+        w(1),
+        w(1),
+        w(1),
+        w(1)
+    );
+    answer(&chain, FACTORY, "infoOf(address)", &c, out);
+    let entry = json!({"type": "function", "name": "putList", "stateMutability": "nonpayable", "outputs": [], "inputs": [
+        {"name": "members", "type": "bytes32[]"}]})
+    .to_string();
+    let signer = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: 0x0132,
+        account: 0,
+        index: 0,
+    };
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let prep = |n: usize| {
+        let args = json!({"members": vec![format!("0x{}", "11".repeat(32)); n]}).to_string();
+        let (a, e, p, k) = (a.clone(), entry.clone(), payer.clone(), signer.clone());
+        async move {
+            a.prepare_app_call("local".into(), APP_CONTRACT.into(), e, args, p, Some(k))
+                .await
+                .map(|x| x.quote.quote)
+        }
+    };
+    let q = prep(64).await.unwrap();
+    assert!(
+        q.regular_gas <= 1 << 24 && q.gas_limit > 1 << 24,
+        "64: the row's figure, its regular bound under the cap ({} / {})",
+        q.regular_gas,
+        q.gas_limit
+    );
+    assert_eq!(
+        prep(65).await.map(|_| ()).map_err(|e| e.code()),
+        Err("GasAboveTxCap"),
+        "65: above the measured range, the estimate whole"
+    );
+    assert!(chain.lock().unwrap().sent.is_empty(), "nothing sent");
+}
+
+/// Wave-2 review B-3, C-1, X-1: an app's gas rows answer only (1) a contract whose factory record names the app's class (a
+/// contract of class 0, the factory's record of none, is quoted by the estimate, whole, even with the entry's row present), (2)
+/// a count within the rows' measured counts (above it: no row, the estimate whole, never `GasCountUnknown`), and (3) for an
+/// ML-DSA signer, the chain's verify path: its row of no path where the registry's verifier names a precompile, its `cache` row
+/// where it names none (no `cache` row: the estimate, whole); each with its control.
+#[tokio::test(flavor = "multi_thread")]
+async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
+    let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        entry: entry.into(),
+        kind: "app_7".into(),
+        fresh: false,
+        gas,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        per_item_also: None,
+        regular: None,
+    };
+    let tx = scaas_sdk::GasBase {
+        entry: "transaction".into(),
+        kind: "evm".into(),
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        ..base("transaction", 21_000)
+    };
+    let list = scaas_sdk::GasBase {
+        per_item: Some(scaas_sdk::GasPerItem {
+            item: "members".into(),
+            gas: 1_000,
+            regular: None,
+            measured_max: Some(2),
+        }),
+        ..base("putList", 100_000)
+    };
+    let verify = |signer: u16, gas: u64, path: Option<&str>| scaas_sdk::GasVerify {
+        signer,
+        gas,
+        sig_bytes: 0,
+        margin: 0,
+        per_item: None,
+        line: scaas_sdk::GasLine {
+            path: path.map(Into::into),
+            ..Default::default()
+        },
+    };
+    let rows = scaas_sdk::GasRows {
+        base: vec![list, tx],
+        verify: vec![],
+    };
+    // the verify rows in a module table: the chain profile's own rows, measured on that chain, answer as they are (X-1)
+    let module = scaas_sdk::GasTable {
+        name: "rowsb".into(),
+        family: "evm".into(),
+        rows: scaas_sdk::GasRows {
+            base: vec![],
+            verify: vec![
+                verify(0x0132, 300_000, None),
+                verify(0x0131, 123_000, None),
+                verify(0x0131, 4_000_000, Some("cache")),
+                verify(0x0130, 81_000, None),
+            ],
+        },
+    };
+    let (s, seed, chain) = on_fake_tables(
+        Some(FACTORY),
+        scaas_rpc::Class::Named,
+        rows,
+        Some(1 << 24),
+        vec![module],
+        Limits::default(),
+    )
+    .await;
+    let mut d = desc(Some(APP_ID), &["scaas/rowsb/v1/"]);
+    d.class = Some(7);
+    let a = AppCore::new(s.clone(), d).unwrap();
+    let info = |contract: &str, class: u64| {
+        let mut c = [0u8; 32];
+        c[12..].copy_from_slice(&alloy::hex::decode(&contract[2..]).unwrap());
+        let out = format!(
+            "{}{}{}{}{}{}{}",
+            hexs(&c),
+            w(9),
+            w(class),
+            w(1),
+            w(1),
+            w(1),
+            w(1)
+        );
+        answer(&chain, FACTORY, "infoOf(address)", &c, out);
+    };
+    const OTHER: &str = "0x00000000000000000000000000000000000000bb";
+    info(APP_CONTRACT, 7);
+    info(OTHER, 0);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let ua = |kind: u16| KeyRef::Ua {
+        seed: seed.clone(),
+        kind,
+        account: 0,
+        index: 0,
+    };
+    let entry = json!({"type": "function", "name": "putList", "stateMutability": "nonpayable", "outputs": [], "inputs": [
+        {"name": "members", "type": "bytes32[]"}]})
+    .to_string();
+    let args = |n: usize| json!({"members": vec![format!("0x{}", "11".repeat(32)); n]}).to_string();
+    let prep = |contract: &str, n: usize, k: KeyRef| {
+        let (a, c, e, args, p) = (
+            a.clone(),
+            contract.to_string(),
+            entry.clone(),
+            args(n),
+            payer.clone(),
+        );
+        async move {
+            a.prepare_app_call("local".into(), c, e, args, p, Some(k))
+                .await
+                .map(|x| x.quote.quote)
+        }
+    };
+    let rows_quoted = |q: &scaas_sdk::op::SubmitQuote| {
+        q.gas_from.as_ref().map(|f| f.base.clone()) != Some(scaas_sdk::op::GasFrom::Estimate)
+    };
+    chain.lock().unwrap().gas = 50_000;
+    // (1) the class: the app's own contract quoted by the rows; a contract the factory records as class 0 by the estimate
+    let q = prep(APP_CONTRACT, 2, ua(0x0132)).await.unwrap();
+    assert!(rows_quoted(&q) && q.gas_limit > 50_000, "control: the rows");
+    let q = prep(OTHER, 2, ua(0x0132)).await.unwrap();
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (50_000, 50_000),
+        "B-3: no class, no row"
+    );
+    // (2) a count above the rows' measured counts: no row, the estimate whole (C-1)
+    let q = prep(APP_CONTRACT, 3, ua(0x0132)).await.unwrap();
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (50_000, 50_000),
+        "C-1: above the measured counts"
+    );
+    // (3) an ML-DSA signer: the precompile named, its row; none named, a `cache` row only
+    let v = "0x00000000000000000000000000000000000000cc";
+    let mut vw = [0u8; 32];
+    vw[12..].copy_from_slice(&alloy::hex::decode(&v[2..]).unwrap());
+    for k in [0x0130u64, 0x0131] {
+        answer(
+            &chain,
+            REGISTRY,
+            "verifierOf(uint16)",
+            &word32(k),
+            hexs(&vw),
+        );
+    }
+    let precompile = |p: u64| answer(&chain, v, "PRECOMPILE()", &[], w(p));
+    precompile(0x13);
+    let named = prep(APP_CONTRACT, 2, ua(0x0131)).await.unwrap();
+    assert!(rows_quoted(&named), "X-1 control: the precompile's row");
+    let q = prep(APP_CONTRACT, 2, ua(0x0130)).await.unwrap();
+    assert!(rows_quoted(&q), "X-1 control: ML-DSA-44's row of no path");
+    precompile(0);
+    let cached = prep(APP_CONTRACT, 2, ua(0x0131)).await.unwrap();
+    assert!(rows_quoted(&cached), "X-1: the cache row");
+    let m = |g: u64| g + g / 2;
+    let d = (cached.gas_limit - named.gas_limit).abs_diff(m(4_000_000) - m(123_000));
+    assert!(
+        d <= 1,
+        "X-1: the cache row's gas, not the precompile's ({d})"
+    );
+    let q = prep(APP_CONTRACT, 2, ua(0x0130)).await.unwrap();
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (50_000, 50_000),
+        "X-1: the cached path, no cache row"
+    );
+    // (4) review B-3-open: `review_app_call` is `quote_app_call`'s review and contract checks with no row read, `quote` none
+    let review = |c: &str| {
+        let (a, c, e, args, p) = (
+            a.clone(),
+            c.to_string(),
+            entry.clone(),
+            args(2),
+            payer.clone(),
+        );
+        async move { a.review_app_call("local".into(), c, e, args, p).await }
+    };
+    let quoted = a
+        .quote_app_call(
+            "local".into(),
+            APP_CONTRACT.into(),
+            entry.clone(),
+            args(2),
+            payer.clone(),
+            ua(0x0131),
+        )
+        .await
+        .unwrap();
+    assert!(quoted.quote.is_some(), "control: the rows quote it");
+    let r = review(APP_CONTRACT).await.unwrap();
+    assert_eq!((r.review, r.quote), (quoted.review, None));
+    assert_eq!(
+        review(FACTORY).await.map(|_| ()).map_err(|e| e.code()),
+        Err("AppDomainRefused"),
+        "the contract checks kept"
+    );
+}
+
+/// Wave-2 review B-6: a tree plan's limits are the quote's two caps: the block gas limit (30 M on the fake) or a lower
+/// `Limits::max_gas`, and the lower of the chain's 2^24 and `Limits::max_regular_gas`; the control, default limits.
+#[cfg(feature = "pqchat-records")]
+#[tokio::test(flavor = "multi_thread")]
+async fn tree_limits_take_the_app_limits() {
+    let limits = Limits {
+        max_gas: Some(20_000_000),
+        max_regular_gas: Some(10_000_000),
+        ..Limits::default()
+    };
+    for (i, (l, want)) in [
+        (limits, (20_000_000, Some(10_000_000))),
+        (Limits::default(), (30_000_000, Some(1 << 24))),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (s, _, _) = on_fake_tables(
+            None,
+            scaas_rpc::Class::Named,
+            Default::default(),
+            Some(1 << 24),
+            vec![],
+            l,
+        )
+        .await;
+        let label = format!("scaas/treelim{i}/v1/");
+        let a = AppCore::new(s, desc(None, &[&label])).unwrap();
+        let got = a.pqchat_tree_limits("local").await.unwrap();
+        assert_eq!((got.block, got.tx_regular), want);
+    }
+}
+
+/// Controller call 2026-11-22 (CLI-SDK-0033): one handle given twice in one call is `Argument`, before any lock is taken (it
 /// waited on itself before: each handle's lock is taken in turn); every call over handles goes through that one path. Each
 /// refusal beside its twin (two distinct handles), and each call run on its own thread under a 20 s bound, so a hang is a
 /// failure, not a stuck suite.
@@ -1376,5 +2208,130 @@ async fn the_app_root_never_leaves_by_a_kem_wrap() {
         a.kem_wrap_to_key(kem_pk, epoch, label, b"ctx".to_vec())
             .is_ok(),
         "a drawn key wraps to a caller's KEM key"
+    );
+}
+
+/// CLI-PQC-0018 F3 (NODE-GW-0009): `relay_app_call` posts the signed record's call to the chain profile's gateways as the job API's
+/// `{chain, op: {entry, contract, token, args, validUntil}}`, an `int8` as a JSON number, nothing simulated; `true` when a
+/// gateway queued it, `false` when every gateway refused; a kind no app factory class names and an entry or arguments that do
+/// not parse are `Argument`, nothing posted; a SCaaS contract of the chain profile is `AppDomainRefused`.
+#[tokio::test(flavor = "multi_thread")]
+async fn relay_app_call_posts_the_job_to_the_gateways() {
+    let chain = fake();
+    let url = serve(chain.clone()).await;
+    let mut p = chain_profile();
+    p.chain_uid = fake_chain::uid_of(&chain.lock().unwrap().genesis); // the derived word (NET-ALL-0022)
+    p.rpc[0].url = url.clone();
+    p.gateways = vec![EndpointConfig {
+        url,
+        class: scaas_rpc::Class::Named,
+        label: None,
+        auth: None,
+    }];
+    let s = Sdk::open(SdkConfig {
+        chain_profiles: vec![p],
+        store: MemoryStore::new(),
+        authenticator: None,
+        rp_id: None,
+        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap();
+    let a = AppCore::new(s.clone(), desc(Some(APP_ID), &["scaas/relay/v1/"])).unwrap();
+    // the contract's `voteEntry(PqTopicVote v, UASig sig)` (IPqChat; the node's door test posts the same body)
+    let entry = json!({"type": "function", "name": "voteEntry", "stateMutability": "nonpayable", "outputs": [], "inputs": [
+        {"name": "v", "type": "tuple", "components": [{"name": "entryId", "type": "bytes32"},
+            {"name": "voter", "type": "bytes32"}, {"name": "value", "type": "int8"}, {"name": "seq", "type": "uint64"}]},
+        {"name": "sig", "type": "tuple", "components": [{"name": "keyData", "type": "bytes"},
+            {"name": "signature", "type": "bytes"}, {"name": "members", "type": "tuple[]", "components": [
+                {"name": "index", "type": "uint16"}, {"name": "sig", "type": "bytes"}]}]}]})
+    .to_string();
+    let (id, voter) = (
+        format!("0x{}", "11".repeat(32)),
+        format!("0x{}", "a1".repeat(32)),
+    );
+    let args = json!({"v": {"entryId": id, "voter": voter, "value": "-1", "seq": "3"},
+        "sig": {"keyData": "0x01", "signature": "0xabcd", "members": []}})
+    .to_string();
+    let relay = |kind: &str, contract: &str, entry: &str, args: &str| {
+        let (a, k, c, e, x) = (
+            a.clone(),
+            kind.to_string(),
+            contract.to_string(),
+            entry.to_string(),
+            args.to_string(),
+        );
+        async move { a.relay_app_call("local".into(), k, c, e, x).await }
+    };
+    let upper = APP_CONTRACT.replace("aa", "AA");
+    let r = relay("pqchat", &upper, &entry, &args).await.unwrap();
+    let queued = scaas_sdk::app_core::AppRelay {
+        queued: true,
+        refused: vec![],
+        unreachable: 0,
+    };
+    assert_eq!(r, queued);
+    let body: serde_json::Value = {
+        let c = chain.lock().unwrap();
+        assert_eq!(c.gw_paths.last().map(String::as_str), Some("/v1/op"));
+        serde_json::from_str(c.bodies.last().unwrap()).unwrap()
+    };
+    assert_eq!(body["chain"], json!(CHAIN_ID));
+    let op = &body["op"];
+    let named = (&op["entry"], &op["contract"], &op["token"]);
+    assert_eq!(
+        named,
+        (&json!("voteEntry"), &json!("pqchat"), &json!(APP_CONTRACT))
+    );
+    assert_eq!(
+        op["args"]["v"]["value"],
+        json!(-1),
+        "an int8 as a JSON number"
+    );
+    assert_eq!(
+        op["args"]["v"]["seq"],
+        json!("3"),
+        "a uint64 as its decimal string"
+    );
+    assert_eq!(op["args"]["sig"]["signature"], json!("0xabcd"));
+    let until: u64 = op["validUntil"].as_str().unwrap().parse().unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let window = Limits::default().max_valid_secs;
+    assert!(
+        until > now && until <= now + window + 60,
+        "now plus the chain profile's window"
+    );
+    assert!(chain.lock().unwrap().sent.is_empty(), "no transaction");
+    let posted = chain.lock().unwrap().bodies.len();
+    let (e, x) = (entry.as_str(), args.as_str());
+    let refusals = [
+        ("token", APP_CONTRACT, e, x, "Argument"),
+        ("pqvault", APP_CONTRACT, e, x, "Argument"),
+        ("pqchat", APP_CONTRACT, "{}", x, "Argument"),
+        ("pqchat", APP_CONTRACT, e, "{\"v\": 1}", "Argument"),
+        ("pqchat", TOKEN, e, x, "AppDomainRefused"),
+    ];
+    for (kind, contract, e, x, want) in refusals {
+        let got = code(relay(kind, contract, e, x).await);
+        assert_eq!(got, want, "{kind} {contract}");
+    }
+    assert_eq!(chain.lock().unwrap().bodies.len(), posted, "nothing posted");
+    chain.lock().unwrap().gw = fake_chain::Gw::Refuse;
+    let r = relay("pqchat", APP_CONTRACT, &entry, &args).await.unwrap();
+    assert!(
+        !r.queued && r.refused.len() == 1 && r.unreachable == 0,
+        "{r:?}"
+    );
+    chain.lock().unwrap().gw = fake_chain::Gw::Down;
+    let r = relay("pqchat", APP_CONTRACT, &entry, &args).await.unwrap();
+    assert!(
+        !r.queued && r.refused.is_empty() && r.unreachable == 1,
+        "{r:?}"
     );
 }

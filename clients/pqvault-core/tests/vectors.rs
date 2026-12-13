@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `smartcontracts/vectors/pqvault/` through `pqvault-core` (plan V10; CLI-PQV-09): every record's typed digest as the SDK's
+//! `smartcontracts/vectors/pqvault/` through `pqvault-core` (plan V10; CLI-PQV-0009): every record's typed digest as the SDK's
 //! PqVault signing call computes it over `pqvault-core`'s typed JSON, in both domains; ids, scopes, wrap hashes and
 //! `sigHash`; the key schedule of `keys.rs` (the vectors' `K_e` and `P_k` imported through the SDK's test entries, every
 //! derived key compared in `scaas-ua`); `sealedInfo`, `prev`, items and their refusals. No `scaas-ua` call here.
@@ -15,7 +15,7 @@ mod prepared;
 use pqvault_core::content;
 use pqvault_core::keys::{self, ItemAt};
 use pqvault_core::records::*;
-use pqvault_core::{Error, PqVault};
+use pqvault_core::{Error, Item, PqVault};
 use prepared::SignPrepared as _;
 use scaas_sdk::app_core::{AppCore, AppKey, AppKeyUsage, AppPath, SecretBytes};
 use scaas_sdk::op::KeyRef;
@@ -25,6 +25,7 @@ use scaas_sdk::{
 };
 use serde_json::Value;
 use std::sync::Arc;
+use zeroize::Zeroizing;
 
 pub const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 
@@ -53,10 +54,10 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 /// One live PqVault scope at a time (spec §12.3): each test holds this lock.
 static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// An SDK with the repository seed imported, a profile `local` of chain 31337 (no factory: no read on the chain-bound
+/// An SDK with the repository seed imported, a chain profile `local` of chain 31337 (no factory: no read on the chain-bound
 /// signing path), PqVault's scope.
 async fn setup() -> (Arc<Sdk>, Arc<AppCore>, String) {
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -88,7 +89,7 @@ async fn setup() -> (Arc<Sdk>, Arc<AppCore>, String) {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -156,7 +157,7 @@ async fn records_ids_scopes_and_digests() {
         d["purpose"]["appId"].as_str().unwrap()
     );
     let mut n = 0;
-    // every vault's records, then CTR-PQV-18's `createTreeKem` (groupMode 1 in mode 0; `verify` refuses it: tests/core.rs)
+    // every vault's records, then CTR-PQV-0018's `createTreeKem` (groupMode 1 in mode 0; `verify` refuses it: tests/core.rs)
     let tk = serde_json::json!({"mode": 0, "vaultId": d["createTreeKem"]["id"], "records": [d["createTreeKem"].clone()]});
     for v in d["vaults"].as_array().unwrap().iter().chain([&tk]) {
         let mode = v["mode"].as_u64().unwrap();
@@ -351,8 +352,8 @@ async fn key_schedule() {
             e["json"].as_str().unwrap()
         );
         assert_eq!(
-            content::pad_info(e["json"].as_str().unwrap().as_bytes()).unwrap(),
-            ub(&e["pt"])
+            &content::pad_info(e["json"].as_str().unwrap().as_bytes()).unwrap()[..],
+            &ub(&e["pt"])[..]
         );
         let again = keys::seal_info(&a, &kv, vid, eid, &info).unwrap();
         assert_eq!(again.len(), ub(&e["sealedInfo"]).len());
@@ -394,8 +395,9 @@ async fn key_schedule() {
     .is_none());
 }
 
-/// items.json: each version opened by `keys::decrypt_item` into its content, its plaintext `content::item_plaintext` of the
-/// content, its AAD `item_aad`; a fresh encryption opening back; a file item's key opening under `kFile`; every refusal row
+/// items.json: each version opened by `keys::decrypt_item` into its content, typed by the item layer (CLI-PQV-0016 H1); the
+/// generator's canonical bytes read by `Item::from_canonical` and written back by `Item::plaintext` byte for byte (the stored
+/// format unchanged by the typed layer); its AAD `item_aad`; a fresh encryption opening back; a file item's key opening under `kFile`; every refusal row
 /// the one `Unreadable`, beside the base that opens.
 #[tokio::test(flavor = "multi_thread")]
 async fn item_versions_and_refusals() {
@@ -428,22 +430,63 @@ async fn item_versions_and_refusals() {
             ub(&x["aad"]),
             "{name}"
         );
+        let item = Item::from_canonical(x["json"].as_str().unwrap().as_bytes()).unwrap();
+        // a `file` row before C14 (an https url, a `Data` key) is read, never written by this client (its bounds: `Shape`)
+        let legacy_file = x["content"]["type"] == "file"
+            && !x["content"]["url"].as_str().unwrap().starts_with("ar://");
+        if legacy_file {
+            assert!(item.plaintext().is_err(), "{name}");
+            assert!(
+                pqvault_core::file::file_info(&item).is_none(),
+                "{name}: no fetch of an https url"
+            );
+            assert_eq!(
+                &content::pad(&item.canonical().unwrap()).unwrap()[..],
+                &ub(&x["pt"])[..],
+                "{name}"
+            );
+        } else {
+            assert_eq!(&item.plaintext().unwrap()[..], &ub(&x["pt"])[..], "{name}");
+        }
         assert_eq!(
-            content::item_plaintext(&x["content"]).unwrap(),
-            ub(&x["pt"]),
+            serde_json::from_slice::<Value>(&item.canonical().unwrap()).unwrap(),
+            x["content"],
             "{name}"
         );
         let got = keys::decrypt_item(&a, &kv, &p, &ub(&x["ciphertext"])).unwrap();
-        assert_eq!(got, x["content"], "{name}");
-        let ct = keys::encrypt_item(&a, &seed, &kv, &p, ub(&x["pt"])).unwrap();
+        assert_eq!(got, item, "{name}");
+        let ct = keys::encrypt_item(&a, &seed, &kv, &p, Zeroizing::new(ub(&x["pt"]))).unwrap();
         assert_eq!(ct.len(), ub(&x["ciphertext"]).len());
-        assert_eq!(keys::decrypt_item(&a, &kv, &p, &ct).unwrap(), x["content"]);
+        assert_eq!(keys::decrypt_item(&a, &kv, &p, &ct).unwrap(), item);
         if let Some(f) = x.get("file").filter(|f| !f.is_null()) {
             let wire = ub(&x["content"]["keyWrap"]);
+            if legacy_file {
+                // the form before C14: its `Data` key does not open as a file key
+                assert!(matches!(
+                    keys::open_file_key(&a, &kv, &p, &wire),
+                    Err(Error::Unreadable)
+                ));
+                continue;
+            }
+            assert_eq!(f["usage"], 4, "{name}");
             let fk = keys::open_file_key(&a, &kv, &p, &wire).unwrap();
             assert!(a
-                .same_key(fk.clone(), imp(&a, &seed, &f["key"], AppKeyUsage::Data))
+                .same_key(fk.clone(), imp(&a, &seed, &f["key"], AppKeyUsage::File))
                 .unwrap());
+            // the row's file sealed under the row's key: the opened key opens that object (review F-7)
+            let k: [u8; 32] = ub(&f["key"]).try_into().unwrap();
+            let file = ub(&f["file"]);
+            let c = &x["content"];
+            let pt = a
+                .open_file(
+                    fk.clone(),
+                    object_of(&k, &file),
+                    c["size"].as_u64().unwrap(),
+                    ub(&c["sha256"]),
+                    ub(&c["ctSha256"]),
+                )
+                .unwrap();
+            assert_eq!(pt.with(|b| b.to_vec()), file, "{name}");
             let again = keys::seal_file_key(&a, &kv, &p, fk).unwrap();
             assert!(keys::open_file_key(&a, &kv, &p, &again).is_ok());
             // the file key does not open as a prev key wrap (another label), nor under another version's kFile
@@ -526,4 +569,56 @@ async fn passphrase_keys() {
         keys::pass_key(&a, &seed, 1, Some(&sec(b"a\x07b")), salt).await,
         Err(Error::PassphraseInvalid)
     ));
+}
+
+/// C14 (CLI-PQV-0020 (2)): the Arweave `file` row's item is what a writer writes; one change each outside the writer's bounds
+/// is `Shape` (an https url, an `ar://` id of 42 characters, with a `+` or not canonical, a hash or a wrap of another
+/// length, a size 0).
+#[test]
+fn a_file_items_bounds() {
+    let it = doc("items");
+    let row = it["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["name"] == "personal1/ui-4")
+        .unwrap();
+    let base = row["content"].clone();
+    let item = |v: &Value| Item::from_canonical(&serde_json::to_vec(v).unwrap()).unwrap();
+    assert!(item(&base).plaintext().is_ok());
+    let id = base["url"].as_str().unwrap()[5..].to_string();
+    // `B` is not a canonical last character (a canonical id ends in one of `AEIMQUYcgkosw048`)
+    let last = "B";
+    let bad: [(&str, Value); 9] = [
+        ("url", Value::from(format!("ar://{}{last}", &id[..42]))),
+        ("url", Value::from(format!("https://arweave.net/{id}"))),
+        ("url", Value::from(format!("ar://{}", &id[1..]))),
+        ("url", Value::from(format!("ar://+{}", &id[1..]))),
+        ("sha256", Value::from("0x00")),
+        (
+            "ctSha256",
+            Value::from(format!("{}00", base["ctSha256"].as_str().unwrap())),
+        ),
+        (
+            "keyWrap",
+            Value::from(&base["keyWrap"].as_str().unwrap()[..120]),
+        ),
+        ("size", Value::from(0)),
+        ("mediaType", Value::from("")),
+    ];
+    for (k, v) in bad {
+        let mut c = base.clone();
+        c[k] = v.clone();
+        assert!(item(&c).plaintext().is_err(), "{k} = {v}");
+    }
+}
+
+/// The object of `file` under `key` (CLI-UAL-0065): `size` (8 B, big-endian) ‖ file ‖ zeros to its bucket, AES-256-GCM, nonce 0.
+fn object_of(key: &[u8; 32], file: &[u8]) -> Vec<u8> {
+    let b = scaas_ua::file::bucket(file.len() as u64, scaas_ua::file::CAP).unwrap() as usize;
+    let mut frame = vec![0u8; b];
+    frame[..8].copy_from_slice(&(file.len() as u64).to_be_bytes());
+    frame[8..8 + file.len()].copy_from_slice(file);
+    scaas_ua::wallet::aead_seal(scaas_ua::wallet::Alg::Aes256Gcm, key, &[0; 12], &[], &frame)
+        .unwrap()
 }

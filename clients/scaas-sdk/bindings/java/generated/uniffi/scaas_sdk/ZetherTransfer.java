@@ -19,6 +19,10 @@ public class ZetherTransfer {
      */
     private java.lang.Integer tableBits;
     private java.lang.Integer boundBits;
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    private ZetherAuditorChoice auditor;
 
     public ZetherTransfer(
         java.lang.String seed, 
@@ -31,7 +35,8 @@ public class ZetherTransfer {
         long validUntilBlock, 
         Envelope envelope, 
         java.lang.Integer tableBits, 
-        java.lang.Integer boundBits
+        java.lang.Integer boundBits, 
+        ZetherAuditorChoice auditor
     ) {
         
         this.seed = seed;
@@ -55,6 +60,8 @@ public class ZetherTransfer {
         this.tableBits = tableBits;
         
         this.boundBits = boundBits;
+        
+        this.auditor = auditor;
     }
     
     public java.lang.String seed() {
@@ -100,6 +107,10 @@ public class ZetherTransfer {
     public java.lang.Integer boundBits() {
         return this.boundBits;
     }
+    
+    public ZetherAuditorChoice auditor() {
+        return this.auditor;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -133,6 +144,9 @@ public class ZetherTransfer {
     public void setBoundBits(java.lang.Integer boundBits) {
         this.boundBits = boundBits;
     }
+    public void setAuditor(ZetherAuditorChoice auditor) {
+        this.auditor = auditor;
+    }
 
     
 
@@ -162,7 +176,9 @@ public class ZetherTransfer {
               
               java.util.Objects.equals(tableBits, t.tableBits) && 
               
-              java.util.Objects.equals(boundBits, t.boundBits)
+              java.util.Objects.equals(boundBits, t.boundBits) && 
+              
+              java.util.Objects.equals(auditor, t.auditor)
               
             );
         };
@@ -182,6 +198,7 @@ public class ZetherTransfer {
         result = 31 * result + java.util.Objects.hashCode(envelope);
         result = 31 * result + java.util.Objects.hashCode(tableBits);
         result = 31 * result + java.util.Objects.hashCode(boundBits);
+        result = 31 * result + java.util.Objects.hashCode(auditor);
         return result;
     }
 

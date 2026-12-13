@@ -1,10 +1,10 @@
-//! NET-ALL-04 passkey check in wasm (RustCrypto `p256`; NEP-635 `p256_verify` is not used, spec §3.5), in its order:
+//! NET-ALL-0004 passkey check in wasm (RustCrypto `p256`; NEP-635 `p256_verify` is not used, spec §3.5), in its order:
 //! authenticatorData ≥ 37 B, rpIdHash, flags UP and UV; clientDataJSON in the bounded grammar (`origin_of`), its
 //! origin exactly one of `origins`; s ≤ n/2; P-256 over sha256(authenticatorData ‖ sha256(clientDataJSON)).
 use near_sdk::env;
 use p256::ecdsa::signature::hazmat::PrehashVerifier;
 use p256::ecdsa::{Signature, VerifyingKey};
-use p256::EncodedPoint;
+use p256::Sec1Point;
 
 /// UP (0x01) and UV (0x04).
 const FLAGS_UP_UV: u8 = 0x05;
@@ -37,11 +37,11 @@ pub fn verify(
         return Err(AuthError::ClientData);
     }
     let sig = Signature::from_slice(sig).map_err(|_| AuthError::BadSignature)?;
-    if sig.normalize_s().is_some() {
+    if sig.normalize_s() != sig {
         return Err(AuthError::HighS);
     }
-    let point = EncodedPoint::from_untagged_bytes(key.into());
-    let vk = VerifyingKey::from_encoded_point(&point).map_err(|_| AuthError::BadKey)?;
+    let point = Sec1Point::from_untagged_bytes(key.into());
+    let vk = VerifyingKey::from_sec1_point(&point).map_err(|_| AuthError::BadKey)?;
     let mut msg = Vec::with_capacity(ad.len() + 32);
     msg.extend_from_slice(ad);
     msg.extend_from_slice(&env::sha256_array(cd));
@@ -49,7 +49,7 @@ pub fn verify(
         .map_err(|_| AuthError::BadSignature)
 }
 
-/// NET-ALL-04 item 4 (WebAuthn L3 §5.8.1.2 bounded parse): clientDataJSON is exactly
+/// NET-ALL-0004 item 4 (WebAuthn L3 §5.8.1.2 bounded parse): clientDataJSON is exactly
 /// `{"type":"webauthn.get","challenge":"<b64url(challenge)>","origin":"` ‖ origin ‖ `"` followed by `}` (end) or
 /// `,"crossOrigin":false` then `}` (end) or `,` … `}` (the object must close, as EVM C1-2); no whitespace, no member before `crossOrigin`, and neither a
 /// `topOrigin` nor a second `crossOrigin` anywhere after. Returns the origin bytes (never containing `\`).

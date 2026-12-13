@@ -1,6 +1,6 @@
 {
  "file": "selftest.json",
- "description": "OP_SELFTEST (P6e D13; pq-zether.md 9.1): input exactly 06 00000000, output keccak256(kat_digest || u8(pqzl_valid) || u8(pqzl_invalid) || u8(pqzh_valid) || u8(pqzh_invalid)); kat_digest = keccak256(a_digest || keccak256(pk) || keccak256(u || v) || M (16 bytes) || keccak256(fft) || u8(fft_ok)): a_digest = matrix.json a_keccak; pk = KeyGen(seed_key); u || v = Enc(pk, digits(msg_value), seed_enc); M = Dec; fft = Ligero's forward FFT over the 1,634-point domain (omega = 3^((q-1)/1634)) of a_i = (i^2 * 0x9E3779B9 + 1) mod q, 7-byte BE elements, fft_ok = the inverse gives a back. The four results: the precompile path on the REGISTER statement (opTag || id || keccak256(SCAAS-PQZ-SELFTEST-V1) || pk) with the REGISTER proof of each id (rnd32 = 0x53 x 32), and the same proof with the last message byte flipped (statement byte 95 bit 0). Computed by pqz-ffi (selftest::report, the hash also through pqz_precompile on 06 00000000), whose build.rs compiles in these REGISTER proofs.",
+ "description": "OP_SELFTEST (P6e D13; pq-zero-knowledge.md 9.1): input exactly 06 00000000, output keccak256(kat_digest || u8(pqzl_valid) || u8(pqzl_invalid) || u8(pqzh_valid) || u8(pqzh_invalid)); kat_digest = keccak256(a_digest || keccak256(pk) || keccak256(u || v) || M (16 bytes) || keccak256(fft) || u8(fft_ok)): a_digest = matrix.json a_keccak; pk = KeyGen(seed_key); u || v = Enc(pk, digits(msg_value), seed_enc); M = Dec; fft = Ligero's forward FFT over the 1,634-point domain (omega = 3^((q-1)/1634)) of a_i = (i^2 * 0x9E3779B9 + 1) mod q, 7-byte BE elements, fft_ok = the inverse gives a back. The four results: the precompile path on the REGISTER statement (opTag || id || keccak256(SCAAS-PQZ-SELFTEST-V1) || pk) with the REGISTER proof of each id (rnd32 = 0x53 x 32), and the same proof with the last message byte flipped (statement byte 95 bit 0). Computed by pqz-ffi (selftest::report, the hash also through pqz_precompile on 06 00000000), whose build.rs compiles in these REGISTER proofs.",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "input": "0600000000",
  "seed_key": "5151515151515151515151515151515151515151515151515151515151515151",
@@ -20,7 +20,7 @@
  "kat_digest": "e2a21912bf79494ab4e903ead4e72fb37bbdcc8bb3aa4275e9f702c732e18129",
  "register": {
   "pqzl": {
-   "proof_keccak": "08727c355aaf86d97d460a5ce7559e85168caf8d0c0b22bbce6a629f142c4634",
+   "proof_keccak": "27ac435b2344a9a14ea36d86a9591d54a16fd68510fb15ff02cc4db47f25f02d",
    "valid": 1,
    "invalid": 0
   },

@@ -21,7 +21,7 @@ const HANDOFF_DEPTH: usize = 8;
 pub struct SignedOpBlob {
     /// 1
     pub v: u32,
-    /// the profile's `chain_uid` (`0x` + 64 hex)
+    /// the chain profile's `chain_uid` (`0x` + 64 hex)
     pub chain_uid: String,
     /// `evm`, `soroban`
     pub family: String,

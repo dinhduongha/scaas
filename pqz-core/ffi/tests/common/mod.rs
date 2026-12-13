@@ -1,6 +1,7 @@
 //! Shared by the integration tests: the honest inputs (proved here, or loaded from a child process's file), the
 //! decoder-rejection corpus, the abort-freedom generator, the C ABI call.
 #![allow(dead_code)]
+pub mod toml_label;
 use pqz_ffi::fixture;
 use pqz_ffi::stmt::{
     self, Form, Reject, HEADER_BYTES, H_AUDITOR_ON, H_FEE, H_SALT, H_TO, MAX_PROOF_PQZH,
@@ -69,18 +70,21 @@ pub fn ids() -> Vec<Word> {
 }
 
 /// The "other id" of a negative case: the other proof system's, and at a set without PQZH (PQZL inputs only) another
-/// set's PQZL id, n2304-kmax4096's current keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5") (review 8d1b M2: not the
-/// zero word, which the "unknown id" case already sends; R0 fix round m7: a live id, not a retired one; pqz-vectors' rows
-/// use the same id)
+/// set's PQZL id, keccak256 of n2304-kmax4096's current label, read from its set.toml (core-l0 F-I-2: a copied id
+/// outlives an id rotation) (review 8d1b M2: not the zero word, which the "unknown id" case already sends; R0 fix round
+/// m7: a live id, not a retired one; pqz-vectors' rows use the same id)
 pub fn other_id(pqzl: bool) -> Word {
-    const FOREIGN: &str = "ef1ffbcbd05394f8276e50a6c254022edf53bbd08a56e22aadddac2b9b90336e";
     match (pqzl, stmt::HAS_PQZH) {
         (false, _) => PQZL_ID,
         (true, true) => PQZH_ID,
         (true, false) => {
-            let w: Word = std::array::from_fn(|i| {
-                u8::from_str_radix(&FOREIGN[2 * i..2 * i + 2], 16).unwrap()
-            });
+            // cx A-9: by TOML's syntax, the reader pqz-vectors uses
+            let label = toml_label::top_level_string(
+                include_str!("../../../params/sets/n2304-kmax4096/set.toml"),
+                "pqzl_id",
+            )
+            .expect("n2304-kmax4096 set.toml: pqzl_id");
+            let w = selftest::keccak(&[label.as_bytes()]);
             assert_ne!(w, PQZL_ID, "the foreign id is this set's");
             w
         }
@@ -236,10 +240,16 @@ pub fn negatives(h: &Honest) -> Vec<(String, Vec<u8>, Option<Reject>)> {
     };
     // an op 7 shape that fits MAX_PROOF + 1 within MAX_INPUT (every built shape since the R0 review fix: MAX_INPUT 512 KiB
     // at every set; `multi_limits_and_memo` checks the PQZH (4, on) boundary)
-    let over_fits = 5 + st.len() + max + 1 <= MAX_INPUT;
+    let over_fits = 5 + st.len() + max < MAX_INPUT;
     let mut v: Vec<(String, Vec<u8>, Option<Reject>)> = vec![
         ("op 0".into(), inp(0, st, pf), Some(Reject::Op)),
-        ("op 8".into(), inp(8, st, pf), Some(Reject::Op)),
+        // ops 8-12 and 14 are the pool's since pqz-pool L1 Task 22 (PQP-0050): a PQZ statement there fails the pool
+        // decoder's first check, the opTag of the op (was `Op` while op 8 was unknown); 15 and 16 stay unknown ops to
+        // the decoder (op 15, the pool self-test, is pqz-ffi's exact input; 15 moved to 16 here, owner 2026-12-08).
+        // Op 13, the Merkle hash, answers by its own rule (PQP-0054; tests/pool_merkle.rs; the Merkle hash plan's
+        // controller call 3 dropped its row here)
+        ("op 8".into(), inp(8, st, pf), Some(Reject::OpTag)),
+        ("op 16".into(), inp(16, st, pf), Some(Reject::Op)),
         (
             "op 1 <-> op 7".into(),
             inp(

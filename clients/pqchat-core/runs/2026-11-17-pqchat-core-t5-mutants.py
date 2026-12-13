@@ -25,7 +25,7 @@ MUTANTS = [
        "        let members: Vec<String> = sorted(&r.members, None)?;")],
      T + "removed_member_dropped_and_authors_nothing"),
     ("the highest KEM version replaced by the first seen",
-     [(RD, "            Ok(version)\n        })?;\n        Ok((kept, raised))", "            Ok(high.unwrap_or(version))\n        })?;\n        Ok((kept, raised))")],
+     [(RD, "                Ok(version)\n            })\n            .await?;\n        Ok((kept, raised))", "                Ok(high.unwrap_or(version))\n            })\n            .await?;\n        Ok((kept, raised))")],
      T + "wraps_at_the_highest_version"),
     ("via not set",
      [(SE, "            seated.extend(leaves.into_iter().map(|l| (l, ua.clone())));",

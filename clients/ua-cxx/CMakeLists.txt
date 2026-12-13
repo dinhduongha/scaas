@@ -34,7 +34,8 @@ target_link_libraries(scaas_ua PUBLIC scaas_ua_rust Threads::Threads ${CMAKE_DL_
 include(CTest)
 if(BUILD_TESTING)
   include(FetchContent)
-  FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3 GIT_SHALLOW TRUE)
+  # nlohmann/json v3.12.0, pinned by its commit (a moved tag would go unseen); a commit cannot be fetched shallow
+  FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG 55f93686c01528224f448c19128836e7df245f72)
   FetchContent_MakeAvailable(json)
   set(SCAAS_UA_VECTORS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../smartcontracts/vectors/ua" CACHE PATH "kinds.json / structures.json / portable.json")
   add_executable(vectors_test tests/vectors_test.cpp)

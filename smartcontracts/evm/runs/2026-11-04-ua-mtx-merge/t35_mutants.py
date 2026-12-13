@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """ua-mtx-merge T35 (node rows, guard, errors, indexer, venue for the regulated kinds 8-13): one mutant at a time on the T35
 tree. `t35_mutants.py <name>` from the repository root applies one (every edit's anchor must be found exactly once, and the
-edit must change something; a `json:` edit rewrites one entry of `selector_audit.json`); `run_t35_mutants.sh` runs the
+edit must change something; a `json:` edit rewrites one entry of a contract's file in `selector_audit/`); `run_t35_mutants.sh` runs the
 node's lib tests after each (`e2e-` names: the regulated e2e on a local anvil) and restores the tree with `git checkout`.
 `--list` prints the names. The plan's step 5 rows first, then this task's own."""
 import json
@@ -14,7 +14,7 @@ CHAIN = 'scaas-node/src/chain.rs'
 CONFIG = 'scaas-node/src/config.rs'
 INDEXER = 'scaas-node/src/indexer.rs'
 TYPED = 'scaas-node/src/typed.rs'
-AUDIT = 'smartcontracts/evm/test/vectors/selector_audit.json'
+AUDIT = 'smartcontracts/evm/test/vectors/selector_audit/'  # one file per contract (ARCH-POS-41; review X-13)
 PQZ12 = 'smartcontracts/evm/src/regulated/NormalPqzRegulatedToken.sol'
 
 FROZEN_DEAD = [(ABI, 'const LIFTABLE: [&str; 6] = ["Frozen", "TokenPaused",', 'const LIFTABLE: [&str; 6] = ["FrozenX", "TokenPaused",')]
@@ -39,14 +39,14 @@ def make_signed(contract, sig):
 MUT = {
     # ------------------------------------------------------------------ plan T35 step 5
     # a kind 8-13 row missing on one side: the contract's (selector_audit.json) and the node's (typed.rs)
-    'audit-row-missing-11': [('json:' + AUDIT, drop_signed('WrappedZetherRegulatedToken', 'mtxExecuteTransfer((bytes32,bytes32,uint256,bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))'))],
+    'audit-row-missing-11': [('json:' + AUDIT + 'WrappedZetherRegulatedToken.json', drop_signed('WrappedZetherRegulatedToken', 'mtxExecuteTransfer((bytes32,bytes32,uint256,bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))'))],
     'node-row-missing': [(TYPED, '("UAFreeze", "mtxFreeze", GR,', '// ("UAFreeze", "mtxFreeze", GR,')],
     'frozen-as-dead': FROZEN_DEAD,
     'e2e-frozen-as-dead': FROZEN_DEAD,
     'market-not-halted': [(VENUE, 'Some("Paused") => self.set_paused(addr_of("contract").unwrap_or_default(), e["until"].as_u64().unwrap_or(u64::MAX)),',
                            'Some("Paused") => {}')],
     # ------------------------------------------------------------------ this task's own
-    'audit-control-signed-9': [('json:' + AUDIT, make_signed('WrappedRegulatedToken', 'freeze(bytes32,bytes32,bytes32)'))],
+    'audit-control-signed-9': [('json:' + AUDIT + 'WrappedRegulatedToken.json', make_signed('WrappedRegulatedToken', 'freeze(bytes32,bytes32,bytes32,bytes32)'))],
     'router-control-on-token': [(TYPED, '("UAFreeze", "mtxFreeze", GR,', '("UAFreeze", "mtxFreeze", &["gov_router", "token"],')],
     'sol-ua-allowed-extended-12': [(PQZ12, 'return super._uaAllowed(sel);', 'return sel == this.cancelNonce.selector || super._uaAllowed(sel);')],
     'registry-unavailable-dead': [(ABI, '"RegistryUnavailable", "RegistryGasStarved"]', '"RegistryUnavailableX", "RegistryGasStarved"]')],

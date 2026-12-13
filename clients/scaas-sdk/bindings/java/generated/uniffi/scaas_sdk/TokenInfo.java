@@ -12,7 +12,7 @@ public class TokenInfo {
     private java.lang.String symbol;
     private byte decimals;
     /**
-     * on the profile's reviewed list
+     * on the chain profile's reviewed list
      */
     private boolean listed;
     /**

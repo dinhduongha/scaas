@@ -1,7 +1,7 @@
 #!/bin/sh
 # pqz-core reproducibility run, both proof systems (README.md): PQZL (the LaZer fork, C) and PQZH (Ligero, Rust), and
 # pqz-ffi (the one precompile over both). Runs in the Docker image (Dockerfile) or on a local toolchain: clang 18,
-# wasm-ld-18, node, python3, Rust 1.97.1 with wasm32-unknown-unknown and clippy (x86-64 Linux; --upstream also gcc / g++,
+# wasm-ld-18, node, python3, Rust 1.100.1 with wasm32-unknown-unknown and clippy (x86-64 Linux; --upstream also gcc / g++,
 # cmake, unzip, git, libgmp-dev, libmpfr-dev).
 #
 #   artifact/reproduce.sh              quick: PQZL build, KAT, check_tbox_fixes.sh, pqzl/sv/check_sv_fixes.sh, the
@@ -16,7 +16,7 @@
 #                                      Rust = C (the Rust core pqzl/rust/: proofs_fnv of its prover native + wasm32,
 #                                      the keys KAT; --full: + verify_fast); tables + comparison with
 #                                      expected-results.json. pqz-ffi's PQZL backend is the Rust core (default feature
-#                                      pqzl-rust, CTR-PQZ-09), so the pqz-ffi and vectors stages check the Rust core
+#                                      pqzl-rust, CTR-PQZ-0009), so the pqz-ffi and vectors stages check the Rust core
 #                                      against the values the C core fixed in expected-results.json
 #   artifact/reproduce.sh --full       the same with the frozen run's sample sizes (PQZL: research/pqzl-measure/relfix.sh + pqzl/sv/rel3.sh;
 #                                      PQZH: pqzh/ligero/runs/tx0.sh, the gate-B method, 1,000 verifies per form)
@@ -90,8 +90,9 @@ if [ $MODE = upstream ]; then
     N=${2:-3}
     PIN=3330e487228f633eceb322807b13a596b516770f
     U=$(pwd)/build/upstream
-    SRC=${LAZER_SRC:-$U/lazer-src}
-    [ -d "$SRC/.git" ] || git clone -q https://github.com/lazer-crypto/lazer "$SRC"
+    # LAZER_SRC (the Docker image's clone), else vendor/lazer-3330e48 (ARCH-POS-0024: scripts/vendor.sh install kat)
+    SRC=${LAZER_SRC:-$(cd .. && pwd)/vendor/lazer-3330e48}
+    [ -n "${LAZER_SRC:-}" ] || sh ../scripts/vendor.sh check kat >/dev/null || exit 1
     [ "$(git -C "$SRC" rev-parse "$PIN^{commit}")" = $PIN ] || {
         echo "no LaZer $PIN in $SRC" >&2
         exit 1
@@ -272,7 +273,7 @@ for m in 1 2 4 8 16 32; do
         >>"$OUT/alone-wasm-nosv.jsonl" || true
 done
 
-# ---- PQZH (Ligero, Rust 1.97.1 = the root rust-toolchain.toml), THE proven preset (Params::preset, --regime proven
+# ---- PQZH (Ligero, Rust 1.100.1 = the root rust-toolchain.toml), THE proven preset (Params::preset, --regime proven
 # --r431 1), all six forms (R_TX0 = op 1 by length)
 if [ $MODE = full ]; then
     LNP=5 LNV=1000 LNA=80 LWV=1000 LWA=4 FN=200 # = pqzh/ligero/runs/tx0.sh (gate-B method); pqz-ffi as ffi/run.sh
@@ -306,7 +307,7 @@ run ffi-native.txt ffi sh -c "cargo test $C --lib && cargo build $C \
   && F=\$(cargo tree --locked --offline -e features -i pqz-ffi --prefix none) \
   && case \$F in \
        *'pqz-ffi feature \"pqzl-c\"'*) ../pqzl/check_symbols.sh \"\$(pwd)/\$(ls -t target/release/build/pqz-ffi-*/out/libpqz.a | head -1)\" ;; \
-       *'pqz-ffi feature \"pqzl-rust\"'*) echo 'symbols ok: no C core in this build (default backend pqzl-rust, CTR-PQZ-09: feature pqzl-c off)' ;; \
+       *'pqz-ffi feature \"pqzl-rust\"'*) echo 'symbols ok: no C core in this build (default backend pqzl-rust, CTR-PQZ-0009: feature pqzl-c off)' ;; \
        *) echo 'C core in this build: unknown (no PQZL backend feature in cargo tree)'; false ;; \
      esac \
   && \${CC:-clang} -std=c11 -Wall -Wextra -DPQZ_SET_MAX_INPUT=\$(python3 -I -c \"import json; print(json.load(open('../params/sets/n2304-kmax4096/set.json'))['max_input'])\") -o target/c_abi tests/c_abi.c -Ltarget/release -lpqz_ffi -Wl,-rpath,\"\$(pwd)/target/release\" \
@@ -321,7 +322,7 @@ run ffi-bench.jsonl ffi cargo run $C --features prove,test-hooks --example ffi_b
 # check mode only: the image never rewrites them); tamper.py (179 single-leaf edits, each caught) with --full only
 V=../smartcontracts/vectors/pqz
 step "vectors: pqz-vectors --check (a second generation, byte for byte, every proof and negative input through pqz_precompile)"
-run vectors-build.txt ffi cargo build $C --features prove --bin pqz-vectors
+run vectors-build.txt ffi cargo build $C --features prove,hazmat --bin pqz-vectors
 run vectors-check.txt ffi target/release/pqz-vectors --check
 step "vectors: pqz_kat.py --check (independent Python)"
 run vectors-pqz-kat.txt . python3 -I $V/pqz_kat.py --check

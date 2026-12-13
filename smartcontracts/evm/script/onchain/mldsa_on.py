@@ -56,7 +56,7 @@ def set_entries(book, label):
 
 
 def load_book(label, book_path=None):
-    """The set's entries, the book found by the chain's key (NET-EVM-13) unless `book_path` names it."""
+    """The set's entries, the book found by the chain's key (NET-EVM-0013) unless `book_path` names it."""
     chain = int(E.rpc("eth_chainId"), 16)
     g = E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"]
     path = book_path or os.path.join(EVM, "deployments", E.deploybook.resolve(chain, g)[0] + ".json")
@@ -196,7 +196,7 @@ def u(h, i=0):
 
 def ml_ua(pq, sd, name, kind, seed):
     """An ML-DSA UA of `seed`, registered with its portable PoP (e2e.py's `ml_ua`); on a cache path its expanded-key
-    parts first (`cacheExpandedKey`, CTR-UA-39), on a precompile path none (the verifier refuses the cache)."""
+    parts first (`cacheExpandedKey`, CTR-UA-0039), on a precompile path none (the verifier refuses the cache)."""
     lvl = {E.MLDSA44: 44, E.MLDSA65: 65, 0x0134: 87}[kind]
     pk = pq.ml_pk(lvl, seed)
     reg = E.REG[0]
@@ -254,7 +254,7 @@ def g_mldsa(pq, sd, sr, s3):
                         E.cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], kind, pk, p),
                         f"cacheExpandedKey {name} part {p}",
                     )
-            attrs = [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32]
+            attrs = [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32, []]
             sd.send(
                 reg,
                 E.cd(E.REGISTER, E.REGISTER_T, kind, pk, attrs, E.hb(row["pop"]["sig"]), b""),
@@ -668,7 +668,14 @@ def g_pqchat(pq, sd, sr, s3):
     r = [s3_, s3_, 1, [uas[2]], uas[0], 1]
     sg = sig(0, h("remove", r))
     sr.send(chat, cdx(F["remove"], r, sg), "remove C from epoch 0")
-    nneg(cdx(F["remove"], r, sg), "PqChatNonceUsed", "remove replayed")
+    # E-3 (owner 2026-11-25): an exit checks membership before the nonce, so the byte-for-byte replay stops at C's
+    # membership; the replay negative names B (still a member), signed by A at the first record's nonce
+    again = [s3_, s3_, 1, [uas[1]], uas[0], 1]
+    nneg(
+        cdx(F["remove"], again, sig(0, h("remove", again))),
+        "PqChatNonceUsed",
+        "remove replayed (the admin's used nonce)",
+    )
     e, ew = epoch(s3_, 2, 1, 1, s3_, s[4], [0, 1, 2])
     nneg(cdx(F["rekey"], e, ew, sig(2, h("epoch", e))), "PqChatNotMember", "the removed member's rekey")
     e, ew = epoch(s3_, 1, 1, 1, s3_, s[4], [0, 1, 2])
@@ -761,7 +768,7 @@ def main():
         raise Stop(f"GROUP_UNKNOWN: {', '.join(bad)} (groups: {', '.join(GROUPS)})")
     E.RPC = a.rpc
     chain = int(E.rpc("eth_chainId"), 16)
-    E.CTX[:] = [chain, E.hb(E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])]
+    E.set_ctx(chain, E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
     DEP = load_book(a.set, a.book)
     E.REG[0] = DEP["ua_registry"]
     keys = []

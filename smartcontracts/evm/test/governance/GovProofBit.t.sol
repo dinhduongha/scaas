@@ -73,7 +73,7 @@ contract Bit24Masks13 is WrappedPqzRegulatedToken {
     }
 }
 
-/// Group 3h, T61 (spec 2026-11-06-pqz-proof-path §5, O10; CTR-PQZ-35 draft): bit 24 `PQZ_PROOF`, valid on the PQZ kinds 4, 5,
+/// Group 3h, T61 (spec 2026-11-06-pqz-proof-path §5, O10; CTR-PQZ-0035 draft): bit 24 `PQZ_PROOF`, valid on the PQZ kinds 4, 5,
 /// 12, 13 only; any holder (EOA, single-key UA, `msig`, contract), granted with the issuer seat (`ISSUER_BITS`), never
 /// contract-only, never delay-relaxed; `setProofStore(next)` gated by `use(24)`, `NONE` <-> `LOG` from the next debit, the
 /// current value a no-op without an event; disabling the bit freezes the value; relayed by the router as `mtxSetProofStore`
@@ -236,7 +236,25 @@ contract GovProofBitTest is PqzOffchainBase {
         Catalogue.release(factory, IOpenFactory.TokenKind.NORMAL, 1, _plain(), type(NormalToken).creationCode);
         vm.prank(registrar);
         factory.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL, true, EnvKit.uidOf(address(factory)));
-        c.conf = IFactoryToken.ConfidentialConfig("", 0, 0, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 0,
+            maxShielded: 0,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureInvalidForKind.selector, BIT));
         factory.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), "plain-24");
     }
@@ -429,7 +447,7 @@ contract GovProofBitTest is PqzOffchainBase {
     }
 
     // keccak256(abi.encode(mtxSelectors().selectors)) at 6dbb5d3d (T60), before bit 24: 10 entries on 4 and 12, 18 on 5 and 13;
-    // the three-key model (CTR-PQZ-40, -41): the two single-transfer selectors move (`PqzTransferArgs`) and `mtxRollOverSigned`
+    // the three-key model (CTR-PQZ-0040, -0041): the two single-transfer selectors move (`PqzTransferArgs`) and `mtxRollOverSigned`
     // is appended, 11 / 19: 4 0xf6b2b024… -> 0x7af66375…, 5 0x2138d643… -> 0xeb88d7e0…
     bytes32 internal constant MTX_SELECTORS_4 = 0x7af66375a489083c22331c992edb126d2234e82ee5f26d10915bf2370531619d;
     bytes32 internal constant MTX_SELECTORS_5 = 0xeb88d7e0190996fd39d24638f13302395d2454b08ccdf39841ec4cbd676940df;

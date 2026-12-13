@@ -109,7 +109,7 @@ pub(super) struct Credit {
     proof: Option<Vec<u8>>,
     header: Option<[Word; 20]>,
     call: Option<Call>,
-    /// The entry's auditor (CTR-PQZ-43), resolved from the record's `auditor` words by [`entry_auditor`]; none: the open's
+    /// The entry's auditor (CTR-PQZ-0043), resolved from the record's `auditor` words by [`entry_auditor`]; none: the open's
     /// `auditorUA` (the current epoch's).
     auditor: Option<Word>,
 }
@@ -158,7 +158,7 @@ pub(super) struct Session {
 /// `c = (c + x) mod q` lane-wise (`x` 64-bit lanes, each below `2^B`).
 fn add_mod(c: &mut [u64], x: &[u8]) {
     c.iter_mut()
-        .zip(x.chunks_exact(8))
+        .zip(x.as_chunks::<8>().0)
         .for_each(|(a, b)| *a = (*a + b.iter().fold(0u64, |s, y| s << 8 | u64::from(*y))) % Q);
 }
 
@@ -259,7 +259,7 @@ fn open_words(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Open> {
         }
         _ => return Err(Error::Argument),
     };
-    // `p` as path (A) chooses it (CTR-PQZ-06); the parts: the own `v_f` and every entry of `[p_last, p)`, with `Trivial(shieldIn)`
+    // `p` as path (A) chooses it (CTR-PQZ-0006); the parts: the own `v_f` and every entry of `[p_last, p)`, with `Trivial(shieldIn)`
     // at most `K_MAX` units
     let room = (K_MAX as u64)
         .checked_sub(a.units + 1)
@@ -748,7 +748,7 @@ impl PqzKey {
         h.ok()?.0.with(|s| Zeroizing::new(s.to_vec())).ok()
     }
 
-    /// A migration credit by re-encryption: CTR-PQZ-19's `seed_enc` of the debit `(ua, k)` from `seed32` of the debited version,
+    /// A migration credit by re-encryption: CTR-PQZ-0019's `seed_enc` of the debit `(ua, k)` from `seed32` of the debited version,
     /// then `u == Aᵀr + e1` and `v − pkᵀr − e2 ∈ Δ·[0, 16)^16` in constant time, `pk` the handle's (op 1 to its own UA).
     fn reencrypted(
         &self,
@@ -1017,7 +1017,7 @@ fn known(
         (H_FROM, *from),
         (H_SEND_COUNTER, u64_word(k)),
         (H_P, u64_word(rec.p)),
-        (H_PLAIN_USED, u64_word(rec.shield_in)),
+        (H_SHIELD_IN, u64_word(rec.shield_in)),
         (H_CHAIN_UID, o.chain_uid),
     ] {
         if hd.get(i) != Some(&w) {
@@ -1119,7 +1119,7 @@ fn header_of(
         send_counter: k,
         p: rec.p,
         valid_until_block,
-        plain_used: rec.shield_in,
+        shield_in: rec.shield_in,
         chain_uid: o.chain_uid,
         envelope_binding: env,
     }
@@ -1213,7 +1213,9 @@ impl PqzKey {
             }
             let cached = match &o.acc {
                 Some(acc) => acc
-                    .chunks_exact(8)
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
                     .map(|c| c.iter().fold(0u64, |x, y| x << 8 | u64::from(*y)))
                     .eq(s.below.iter().copied()),
                 None => o.rolled == o.p_last,
@@ -1234,7 +1236,7 @@ impl PqzKey {
                 send_counter: o.send_counter,
                 p: o.p,
                 valid_until_block: a.valid_until_block,
-                plain_used: a.shield_in,
+                shield_in: a.shield_in,
                 chain_uid: o.chain_uid,
                 envelope_binding: a.envelope_binding,
             };

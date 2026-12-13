@@ -2,8 +2,9 @@
 //! Plan V10e (and V10's chain rows): the real client on a local `anvil` (ignored by default: needs `anvil`, `forge`, `cast` and
 //! `smartcontracts/evm/lib`; run by `runs/<date>-pqvault-e2e.sh`, capped, foreground). The contracts' own `script/Deploy.s.sol`
 //! deploys the registry, the factory and a PqVault instance (`DEPLOY_PQVAULT`); every member's UA (FN-DSA-512, its KEM key
-//! ML-KEM-1024 + X25519) is registered through the SDK; every record is built and signed by `pqvault-core` over the SDK,
-//! prepared by the SDK's `prepare_app_call` and sent by `submit_native_send` (the seed's EVM key pays, fee 0); every read is
+//! ML-KEM-1024 + X25519) is registered through the SDK; every record is built by `pqvault-core` over the SDK and quoted
+//! before its signature (`quote_app_call`), signed on the confirm (`PqVault::confirm`), prepared by the SDK's
+//! `prepare_app_call` and sent by `submit_native_send` (the seed's EVM key pays, fee 0); every read is
 //! the SDK's `read_app`. No step calls `scaas-ua` or the contract directly except `cast` reads that compare raw state, and the
 //! factory's second instance (a replica) made by the deployer. Local only; nothing leaves the machine.
 #![allow(
@@ -14,6 +15,8 @@
     clippy::too_many_arguments
 )]
 
+#[path = "../../scaas-sdk/tests/common/fake_http.rs"]
+mod fake_http;
 #[path = "../../scaas-sdk/tests/common/prepared.rs"]
 mod prepared;
 use pqvault_core::records::*;
@@ -73,13 +76,10 @@ async fn anvil() -> (Anvil, String) {
 }
 
 async fn anvil_on(chain_id: u64) -> (Anvil, String) {
+    use std::io::BufRead;
     let want = chain_id.to_string();
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let rpc = format!("http://127.0.0.1:{port}");
+    // `--port 0`: anvil binds its own port and prints it; a port picked free here and released before anvil binds it can go
+    // to a parallel test's anvil
     let mut a = Anvil(
         Command::new("anvil")
             .args([
@@ -92,14 +92,25 @@ async fn anvil_on(chain_id: u64) -> (Anvil, String) {
                 "--code-size-limit",
                 "65536",
                 "--port",
-                &port.to_string(),
-                "--silent",
+                "0",
             ])
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .expect("anvil in PATH"),
     );
+    let mut lines = std::io::BufReader::new(a.0.stdout.take().unwrap()).lines();
+    let addr = lines
+        .by_ref()
+        .map_while(Result::ok)
+        .find_map(|l| {
+            l.strip_prefix("Listening on ")
+                .map(|x| x.trim().to_string())
+        })
+        .expect("anvil printed no `Listening on` line");
+    // anvil logs every call to stdout: keep draining it so a full pipe never blocks it
+    std::thread::spawn(move || lines.for_each(drop));
+    let rpc = format!("http://{addr}");
     for _ in 0..100 {
         assert!(a.0.try_wait().unwrap().is_none(), "anvil exited");
         let id = Command::new("cast")
@@ -191,7 +202,7 @@ async fn chain() -> Chain {
     }
 }
 
-fn profile(c: &Chain) -> ChainProfile {
+fn chain_profile(c: &Chain) -> ChainProfile {
     profile_of(&c.rpc, 31337, &c.registry, &c.factory)
 }
 
@@ -200,7 +211,18 @@ fn profile_of(rpc: &str, chain_id: u64, registry: &str, factory: &str) -> ChainP
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(chain_id),
-        chain_uid: cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]),
+        // the word block 0 and the chain id derive (NET-ALL-0022)
+        chain_uid: {
+            let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+            let g: [u8; 32] = alloy::hex::decode(g.trim_start_matches("0x"))
+                .unwrap()
+                .try_into()
+                .unwrap();
+            format!(
+                "0x{}",
+                alloy::hex::encode(scaas_ua::chain_uid(&g, chain_id))
+            )
+        },
         rpc: vec![EndpointConfig {
             url: rpc.to_string(),
             class: scaas_rpc::Class::Named,
@@ -243,12 +265,12 @@ struct Device {
 }
 
 async fn device(c: &Chain, words: &str) -> Device {
-    device_with(&c.rpc, vec![profile(c)], words).await
+    device_with(&c.rpc, vec![chain_profile(c)], words).await
 }
 
-async fn device_with(rpc: &str, profiles: Vec<ChainProfile>, words: &str) -> Device {
+async fn device_with(rpc: &str, chain_profiles: Vec<ChainProfile>, words: &str) -> Device {
     let sdk = Sdk::open(SdkConfig {
-        profiles,
+        chain_profiles,
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -336,6 +358,23 @@ async fn register_on(d: &Device, key: &KeyRef, chain: &str) {
     }
 }
 
+/// A prepared write confirmed (its one signing call, then the call's simulation) and sent: the signed record.
+async fn sent<R: Record>(pv: &PqVault, d: &Device, p: Prepared<R>) -> Signed<R> {
+    let c = pv.confirm(p).await.unwrap();
+    send(d, c.call.unwrap()).await;
+    c.signed
+}
+
+/// The item of a test's JSON (its canonical bytes read by the item layer).
+fn as_item(v: &Value) -> Item {
+    Item::from_canonical(content::canonical(v).unwrap().as_bytes()).unwrap()
+}
+
+/// A test's JSON of an item (its canonical bytes).
+fn json_of(i: &Item) -> Value {
+    serde_json::from_slice(&i.canonical().unwrap()).unwrap()
+}
+
 /// A prepared call sent by the SDK and followed: `Landed`.
 async fn send(d: &Device, call: AppCall) {
     let op = d.sdk.wallet().submit_native_send(call.quote).await.unwrap();
@@ -368,15 +407,17 @@ fn info(name: &str, shared: bool) -> VaultInfo {
     }
 }
 
-fn login(title: &str, pw: &str) -> Value {
-    json!({"type": "login", "title": title, "username": "u@example.org", "password": pw,
-        "urls": [{"url": "https://example.org", "match": "host"}]})
+fn login(title: &str, pw: &str) -> Item {
+    as_item(
+        &json!({"type": "login", "title": title, "username": "u@example.org", "password": pw,
+        "urls": [{"url": "https://example.org", "match": "host"}]}),
+    )
 }
 
 fn values(v: &[ItemVersion]) -> Vec<Value> {
     let mut out: Vec<Value> = v
         .iter()
-        .map(|x| x.value.as_ref().unwrap().clone())
+        .map(|x| json_of(x.value.as_ref().unwrap()))
         .collect();
     out.sort_by_key(|x| x["title"].as_str().unwrap_or_default().to_string());
     out
@@ -392,17 +433,11 @@ async fn create(
     pass: &Passphrase,
     i: &VaultInfo,
 ) -> VaultState {
-    let (s, wraps) = pv
-        .create_vault(key, i, members, at, mode, pass)
+    let p = pv
+        .create_vault(key, i, members, at, mode, pass, d.payer.clone())
         .await
         .unwrap();
-    send(
-        d,
-        pv.prepare_create(at, &s, &wraps, d.payer.clone())
-            .await
-            .unwrap(),
-    )
-    .await;
+    let s = sent(pv, d, p).await;
     let vid = vault_id(
         s.record.creator,
         s.record.nonce.0,
@@ -499,9 +534,22 @@ impl Net for Seam {
         s: &str,
         a: Value,
         p: KeyRef,
+        k: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         self.calls.lock().unwrap().push("call".into());
-        self.inner.call(c, ct, s, a, p).await
+        self.inner.call(c, ct, s, a, p, k).await
+    }
+    async fn quote(
+        &self,
+        c: &str,
+        ct: Addr,
+        s: &str,
+        a: Value,
+        p: KeyRef,
+        k: KeyRef,
+    ) -> Result<scaas_sdk::app_core::AppQuote, SdkError> {
+        self.calls.lock().unwrap().push("quote".into());
+        self.inner.quote(c, ct, s, a, p, k).await
     }
 }
 
@@ -574,71 +622,88 @@ async fn personal_vault_recovery_conflict_passphrase() {
     .await;
     say("index and personal vaults created");
     let iu = pv.unlock(&k0, idx.clone(), &Passphrase::Off).await.unwrap();
-    let r = pv.accept(&iu, &per, true, Some(1)).await.unwrap();
-    send(&d, pv.prepare_item(&at, &r, d.payer.clone()).await.unwrap()).await;
+    let r = pv
+        .accept(&iu, &per, true, Some(1), d.payer.clone())
+        .await
+        .unwrap();
+    sent(&pv, &d, r).await;
 
     // items, an edit, a batch
     let u = pv
         .unlock(&k1, per.clone(), &Passphrase::Given(sec(PASS.as_bytes())))
         .await
         .unwrap();
-    let it = pv.create_item(&u, &login("mail", "p1")).await.unwrap();
-    send(
-        &d,
-        pv.prepare_item(&at, &it, d.payer.clone()).await.unwrap(),
-    )
-    .await;
-    let latest = pv.open_latest(&u).await.unwrap();
-    assert_eq!(values(&latest), vec![login("mail", "p1")]);
-    let base = &latest[0];
-    // two devices write n + 1 from the same base: the first lands, the second is refused (PqVaultVersion)
-    let e1 = pv.edit_item(&u, base, &login("mail", "p2")).await.unwrap();
-    let mut ours = login("mail", "p1");
-    ours["notes"] = json!("from device 2");
-    let e2 = pv.edit_item(&u, base, &ours).await.unwrap();
-    send(
-        &d,
-        pv.prepare_edit(&at, &e1, d.payer.clone()).await.unwrap(),
-    )
-    .await;
-    assert!(
-        pv.prepare_edit(&at, &e2, d.payer.clone()).await.is_err(),
-        "the second n + 1 is refused"
-    );
-    let (e3, m) = pv
-        .resolve(&u, &login("mail", "p1"), &ours, base.item_id)
+    let it = pv
+        .create_item(&u, &login("mail", "p1"), d.payer.clone())
         .await
         .unwrap();
-    assert_eq!(e3.record.version.0, 3);
+    sent(&pv, &d, it).await;
+    let latest = pv.open_latest(&u).await.unwrap();
+    assert_eq!(values(&latest), vec![json_of(&login("mail", "p1"))]);
+    let base = &latest[0];
+    // two devices write n + 1 from the same base: the first lands, the second is refused (PqVaultVersion) by the
+    // simulation that follows its signature
+    let e1 = pv
+        .edit_item(&u, base, &login("mail", "p2"), d.payer.clone())
+        .await
+        .unwrap();
+    let mut ours = login("mail", "p1");
+    ours.set("notes", Field::Plain(json!("from device 2")));
+    let e2 = pv
+        .edit_item(&u, base, &ours, d.payer.clone())
+        .await
+        .unwrap();
+    sent(&pv, &d, e1).await;
+    let refused = pv.confirm(e2).await.unwrap();
+    assert!(
+        refused.call.is_err(),
+        "the second n + 1 is refused by the simulation after its signature"
+    );
+    let (e3, m) = pv
+        .resolve(
+            &u,
+            &login("mail", "p1"),
+            &ours,
+            base.item_id,
+            d.payer.clone(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(e3.record().version.0, 3);
     let Merge::Clean(merged) = m else {
         panic!("{m:?}")
     };
+    let merged = json_of(&merged);
     assert_eq!(merged["password"], "p2");
     assert_eq!(merged["notes"], "from device 2");
-    send(
-        &d,
-        pv.prepare_edit(&at, &e3, d.payer.clone()).await.unwrap(),
-    )
-    .await;
+    sent(&pv, &d, e3).await;
     say("conflict merged as version 3");
-    let notes: Vec<Value> = (0..5)
+    let notes: Vec<Item> = (0..5)
         .map(|i| {
-            json!({"type": "note", "title": format!("n{i}"), "mediaType": "text/plain",
-        "body": "x".repeat(600)})
+            as_item(
+                &json!({"type": "note", "title": format!("n{i}"), "mediaType": "text/plain",
+        "body": "x".repeat(600)}),
+            )
         })
         .collect();
     let small = ChainLimits {
         max_gas: 400_000 + 3 * 150_000 + 3 * 1100 * 700,
         ..LIMITS
     };
-    let batches = pv.create_items(&u, &notes, &small).await.unwrap();
+    let batches = pv
+        .create_items(&u, &notes, &small, d.payer.clone())
+        .await
+        .unwrap();
     assert!(batches.len() >= 2, "sized by the limits: {}", batches.len());
     assert_eq!(
-        batches.iter().map(|b| b.record.items.len()).sum::<usize>(),
+        batches
+            .iter()
+            .map(|b| b.record().items.len())
+            .sum::<usize>(),
         5
     );
-    for b in &batches {
-        send(&d, pv.prepare_batch(&at, b, d.payer.clone()).await.unwrap()).await;
+    for b in batches {
+        sent(&pv, &d, b).await;
     }
     let all = pv.open_latest(&u).await.unwrap();
     assert_eq!(all.len(), 6);
@@ -715,24 +780,19 @@ async fn personal_vault_recovery_conflict_passphrase() {
         .unwrap();
     pv.open_latest(&u).await.unwrap();
     const NEW: &str = "a new passphrase for the vault";
-    let (e, wraps, x) = pv
+    let (e, x) = pv
         .rekey(
             &u,
             &u.state.newest().unwrap().members,
             &[u.state.me],
             Some(&Passphrase::On(sec(NEW.as_bytes()))),
             Link::Prev,
+            d2.payer.clone(),
         )
         .await
         .unwrap();
     assert!(!x.weaker);
-    send(
-        &d2,
-        pv.prepare_rekey(&at, &e, &wraps, d2.payer.clone())
-            .await
-            .unwrap(),
-    )
-    .await;
+    sent(&pv, &d2, e).await;
     let s = pv.load(&at, per.vault_id, u.state.me).await.unwrap();
     let un = pv
         .unlock(&k1b, s.clone(), &Passphrase::Given(sec(NEW.as_bytes())))
@@ -742,28 +802,25 @@ async fn personal_vault_recovery_conflict_passphrase() {
     assert_eq!(values(&pv.open_latest(&un).await.unwrap()), want);
     // an item under the new epoch beside those under the old: each opens under its own epoch's key only
     let it = pv
-        .create_item(&un, &login("after the change", "c1"))
+        .create_item(&un, &login("after the change", "c1"), d2.payer.clone())
         .await
         .unwrap();
-    assert_ne!(it.record.epoch_id, per.vault_id);
-    send(
-        &d2,
-        pv.prepare_item(&at, &it, d2.payer.clone()).await.unwrap(),
-    )
-    .await;
+    assert_ne!(it.record().epoch_id, per.vault_id);
+    sent(&pv, &d2, it).await;
     let mut want = want;
-    want.push(login("after the change", "c1"));
+    want.push(json_of(&login("after the change", "c1")));
     want.sort_by_key(|x| x["title"].as_str().unwrap_or_default().to_string());
     assert_eq!(values(&pv.open_latest(&un).await.unwrap()), want);
     // the exposure of a weaker rekey that links prev (passphrase off): every item and version it would open (built, not sent)
     let latest = pv.open_latest(&un).await.unwrap();
-    let (_, _, x) = pv
+    let (_, x) = pv
         .rekey(
             &un,
             &un.state.newest().unwrap().members,
             &[un.state.me],
             Some(&Passphrase::Off),
             Link::Prev,
+            d2.payer.clone(),
         )
         .await
         .unwrap();
@@ -790,28 +847,24 @@ async fn personal_vault_recovery_conflict_passphrase() {
         "the old passphrase: the new epoch cannot be opened"
     );
     assert!(matches!(
-        pv.create_item(&old, &login("x", "y")).await,
+        pv.create_item(&old, &login("x", "y"), d2.payer.clone())
+            .await,
         Err(Error::EpochUnopenable { epoch: 1, .. })
     ));
     // passphrase off then on again without prev: a fresh epoch without history
-    let (e, wraps, x) = pv
+    let (e, x) = pv
         .rekey(
             &un,
             &un.state.newest().unwrap().members,
             &[un.state.me],
             Some(&Passphrase::Off),
             Link::None,
+            d2.payer.clone(),
         )
         .await
         .unwrap();
     assert!(x.weaker);
-    send(
-        &d2,
-        pv.prepare_rekey(&at, &e, &wraps, d2.payer.clone())
-            .await
-            .unwrap(),
-    )
-    .await;
+    sent(&pv, &d2, e).await;
     let s = pv.load(&at, per.vault_id, un.state.me).await.unwrap();
     let off = pv.unlock(&k1b, s, &Passphrase::Off).await.unwrap();
     assert_eq!(
@@ -878,7 +931,7 @@ async fn personal_vault_recovery_conflict_passphrase() {
     };
     send(
         &d2,
-        pv.prepare_rekey(&at, &signed, &[w], d2.payer.clone())
+        pv.prepare_signed(&at, &signed, &[w], d2.payer.clone())
             .await
             .unwrap(),
     )
@@ -949,7 +1002,7 @@ async fn shared_vault_both_modes() {
     // one PqVault scope per process at a time (spec §12.3): each device's phase opens its own and drops it
     for mode in [Mode::Portable, Mode::ChainBound] {
         let given = || Passphrase::Given(sec(PASS.as_bytes()));
-        let both = vec![login("by A", "a1"), login("by B", "b1")];
+        let both = vec![json_of(&login("by A", "a1")), json_of(&login("by B", "b1"))];
         // A: the vault and A's item
         let (pa, seam) = seamed(&da);
         let ua = pa.ua(&ka).unwrap();
@@ -971,12 +1024,11 @@ async fn shared_vault_both_modes() {
         .await;
         let vid = s.vault_id;
         let u = pa.unlock(&ka, s, &given()).await.unwrap();
-        let it = pa.create_item(&u, &login("by A", "a1")).await.unwrap();
-        send(
-            &da,
-            pa.prepare_item(&at, &it, da.payer.clone()).await.unwrap(),
-        )
-        .await;
+        let it = pa
+            .create_item(&u, &login("by A", "a1"), da.payer.clone())
+            .await
+            .unwrap();
+        sent(&pa, &da, it).await;
         drop((u, pa, seam));
         // B: pending until accepted; then reads A's item and writes its own
         let pb = PqVault::new(db.sdk.clone()).unwrap();
@@ -989,12 +1041,11 @@ async fn shared_vault_both_modes() {
         ));
         sb.pending = false; // the user accepted it (the vaultRef itself is the personal test's)
         let u = pb.unlock(&kb, sb, &given()).await.unwrap();
-        let it = pb.create_item(&u, &login("by B", "b1")).await.unwrap();
-        send(
-            &db,
-            pb.prepare_item(&at, &it, db.payer.clone()).await.unwrap(),
-        )
-        .await;
+        let it = pb
+            .create_item(&u, &login("by B", "b1"), db.payer.clone())
+            .await
+            .unwrap();
+        sent(&pb, &db, it).await;
         assert_eq!(values(&pb.open_latest(&u).await.unwrap()), both);
         drop((u, pb));
         // A: reads B's item; a lying node; removes B and rekeys without it
@@ -1005,23 +1056,18 @@ async fn shared_vault_both_modes() {
             .unwrap();
         assert_eq!(values(&pa.open_latest(&u).await.unwrap()), both);
         say(&format!("{mode:?}: A and B read each other's items"));
-        let (e, wraps, _) = pa
+        let (e, _) = pa
             .rekey(
                 &u,
                 &u.state.newest().unwrap().members,
                 &[ua],
                 None,
                 Link::Prev,
+                da.payer.clone(),
             )
             .await
             .unwrap();
-        send(
-            &da,
-            pa.prepare_rekey(&at, &e, &wraps, da.payer.clone())
-                .await
-                .unwrap(),
-        )
-        .await;
+        sent(&pa, &da, e).await;
         *seam.lie.lock().unwrap() = true;
         assert!(
             matches!(pa.load(&at, vid, ua).await, Err(Error::ChainUnverified)),
@@ -1039,43 +1085,29 @@ async fn shared_vault_both_modes() {
             .await
             .unwrap();
         pa.open_latest(&u).await.unwrap();
-        let (r, affected) = pa.remove(&u, &[ub]).await.unwrap();
+        let (r, affected) = pa.remove(&u, &[ub], da.payer.clone()).await.unwrap();
         assert_eq!(
             affected.len(),
             2,
             "both items' latest versions were readable by B"
         );
-        send(
-            &da,
-            pa.prepare_remove(&at, &r, da.payer.clone()).await.unwrap(),
-        )
-        .await;
+        sent(&pa, &da, r).await;
         let u = pa
             .unlock(&ka, pa.load(&at, vid, ua).await.unwrap(), &given())
             .await
             .unwrap();
-        let (e, wraps, _) = pa
-            .rekey(&u, &[member(ua)], &[ua], None, Link::Prev)
+        let (e, _) = pa
+            .rekey(&u, &[member(ua)], &[ua], None, Link::Prev, da.payer.clone())
             .await
             .unwrap();
-        send(
-            &da,
-            pa.prepare_rekey(&at, &e, &wraps, da.payer.clone())
-                .await
-                .unwrap(),
-        )
-        .await;
+        sent(&pa, &da, e).await;
         let home = pa.load(&at, vid, ua).await.unwrap();
         let u = pa.unlock(&ka, home.clone(), &given()).await.unwrap();
         let it = pa
-            .create_item(&u, &login("after B left", "z"))
+            .create_item(&u, &login("after B left", "z"), da.payer.clone())
             .await
             .unwrap();
-        send(
-            &da,
-            pa.prepare_item(&at, &it, da.payer.clone()).await.unwrap(),
-        )
-        .await;
+        sent(&pa, &da, it).await;
         match mode {
             Mode::Portable => {
                 // the replica: the same signed create record and wraps at the second instance
@@ -1095,7 +1127,7 @@ async fn shared_vault_both_modes() {
                 };
                 send(
                     &da,
-                    pa.prepare_create(&replica, &signed, &wraps, da.payer.clone())
+                    pa.prepare_signed(&replica, &signed, &wraps, da.payer.clone())
                         .await
                         .unwrap(),
                 )
@@ -1110,16 +1142,10 @@ async fn shared_vault_both_modes() {
                     .unwrap();
                 let u0 = pa.unlock(&ka, s0, &given()).await.unwrap();
                 let only = pa
-                    .create_item(&u0, &login("replica only", "r"))
+                    .create_item(&u0, &login("replica only", "r"), da.payer.clone())
                     .await
                     .unwrap();
-                send(
-                    &da,
-                    pa.prepare_item(&replica, &only, da.payer.clone())
-                        .await
-                        .unwrap(),
-                )
-                .await;
+                sent(&pa, &da, only).await;
                 assert!(
                     !pa.replica_agrees(&home, &replica).await.unwrap(),
                     "a divergent replica is found"
@@ -1285,7 +1311,7 @@ async fn a_second_app_core_is_kept_apart() {
     );
 }
 
-/// Owner 2026-11-22 (CLI-PQV-15 (1)): KEM key rotation and an `msig` admin with a native member, V10e's rows. B stores
+/// Owner 2026-11-22 (CLI-PQV-0015 (1)): KEM key rotation and an `msig` admin with a native member, V10e's rows. B stores
 /// KEM key version 1 through the SDK's `prepare_set_kem_key` (the registry's `setKemKey` check); A wraps the next epoch to it
 /// (`member_key` reads `kemKeyOf`); B opens the old epoch by its version-0 key and the new one by version 1, and reads every
 /// item. Then, in both modes, an `msig` M of A's UA and A's native EVM key (threshold 2, both slots accepted at registration)
@@ -1349,14 +1375,10 @@ async fn kem_rotation_and_msig_admin() {
         "no box for another set"
     );
     let it = pa
-        .create_item(&u, &login("before rotation", "r0"))
+        .create_item(&u, &login("before rotation", "r0"), da.payer.clone())
         .await
         .unwrap();
-    send(
-        &da,
-        pa.prepare_item(&at, &it, da.payer.clone()).await.unwrap(),
-    )
-    .await;
+    sent(&pa, &da, it).await;
     drop((u, pa));
     let w = db
         .sdk
@@ -1393,31 +1415,24 @@ async fn kem_rotation_and_msig_admin() {
         .find(|m| m.ua == ua)
         .unwrap()
         .clone();
-    let (e, wraps, _) = pa
-        .rekey(&u, &[ma, mb1], &[ua], None, Link::Prev)
+    let (e, _) = pa
+        .rekey(&u, &[ma, mb1], &[ua], None, Link::Prev, da.payer.clone())
         .await
         .unwrap();
-    assert_eq!(wraps.iter().find(|w| w.member == ub).unwrap().key_id.0, 1);
-    send(
-        &da,
-        pa.prepare_rekey(&at, &e, &wraps, da.payer.clone())
-            .await
-            .unwrap(),
-    )
-    .await;
+    assert_eq!(
+        e.wraps().iter().find(|w| w.member == ub).unwrap().key_id.0,
+        1
+    );
+    sent(&pa, &da, e).await;
     let u = pa
         .unlock(&ka, pa.load(&at, vid, ua).await.unwrap(), &given())
         .await
         .unwrap();
     let it = pa
-        .create_item(&u, &login("after rotation", "r1"))
+        .create_item(&u, &login("after rotation", "r1"), da.payer.clone())
         .await
         .unwrap();
-    send(
-        &da,
-        pa.prepare_item(&at, &it, da.payer.clone()).await.unwrap(),
-    )
-    .await;
+    sent(&pa, &da, it).await;
     drop((u, pa));
     let pb = PqVault::new(db.sdk.clone()).unwrap();
     let mut sb = pb.load(&at, vid, ub).await.unwrap();
@@ -1437,8 +1452,8 @@ async fn kem_rotation_and_msig_admin() {
     assert_eq!(
         values(&pb.open_latest(&u).await.unwrap()),
         vec![
-            login("after rotation", "r1"),
-            login("before rotation", "r0")
+            json_of(&login("after rotation", "r1")),
+            json_of(&login("before rotation", "r0"))
         ]
     );
     drop((u, pb));
@@ -1519,7 +1534,7 @@ async fn kem_rotation_and_msig_admin() {
         "both slots accepted"
     );
     say("msig admin registered");
-    // CLI-PQV-15 controller call 3: a slot not accepted signs nothing on this path (`MsigSlotInactive`), beside its twins: the
+    // CLI-PQV-0015 controller call 3: a slot not accepted signs nothing on this path (`MsigSlotInactive`), beside its twins: the
     // accepted slot signs, and the same slot signs once it accepts
     {
         use scaas_sdk::account::AcceptMembership;
@@ -1657,19 +1672,24 @@ async fn kem_rotation_and_msig_admin() {
         let vid = s.vault_id;
         let u = pa.unlock(&ka, s, &Passphrase::Off).await.unwrap();
         let it = pa
-            .create_item(&u, &login("under epoch 0", "m0"))
+            .create_item(&u, &login("under epoch 0", "m0"), da.payer.clone())
             .await
             .unwrap();
-        send(
-            &da,
-            pa.prepare_item(&at, &it, da.payer.clone()).await.unwrap(),
-        )
-        .await;
+        sent(&pa, &da, it).await;
         let ms0 = u.state.newest().unwrap().members.clone();
         assert!(
             matches!(
-                pa.rekey_by(&u, &msig, m, &ms0, &[ua], None, Link::Prev)
-                    .await,
+                pa.rekey_by(
+                    &u,
+                    &msig,
+                    m,
+                    &ms0,
+                    &[ua],
+                    None,
+                    Link::Prev,
+                    da.payer.clone()
+                )
+                .await,
                 Err(Error::NotAdmin)
             ),
             "M before it is an admin"
@@ -1678,34 +1698,34 @@ async fn kem_rotation_and_msig_admin() {
         let mut admins = vec![ua, m];
         admins.sort();
         let ms = u.state.newest().unwrap().members.clone();
-        let (e, wraps, _) = pa.rekey(&u, &ms, &admins, None, Link::Prev).await.unwrap();
-        send(
-            &da,
-            pa.prepare_rekey(&at, &e, &wraps, da.payer.clone())
-                .await
-                .unwrap(),
-        )
-        .await;
+        let (e, _) = pa
+            .rekey(&u, &ms, &admins, None, Link::Prev, da.payer.clone())
+            .await
+            .unwrap();
+        sent(&pa, &da, e).await;
         let u = pa
             .unlock(&ka, pa.load(&at, vid, ua).await.unwrap(), &Passphrase::Off)
             .await
             .unwrap();
         // M authors the next epoch, signed by both its members
-        let (e, wraps, _) = pa
-            .rekey_by(&u, &msig, m, &ms, &admins, None, Link::Prev)
+        let (e, _) = pa
+            .rekey_by(
+                &u,
+                &msig,
+                m,
+                &ms,
+                &admins,
+                None,
+                Link::Prev,
+                da.payer.clone(),
+            )
             .await
             .unwrap();
-        assert_eq!(e.record.author, m);
+        assert_eq!(e.record().author, m);
+        let e = sent(&pa, &da, e).await;
         assert!(
             e.sig.key_data.is_empty() && e.sig.signature.is_empty() && e.sig.members.len() == 2
         );
-        send(
-            &da,
-            pa.prepare_rekey(&at, &e, &wraps, da.payer.clone())
-                .await
-                .unwrap(),
-        )
-        .await;
         let s = pa.load(&at, vid, ua).await.unwrap();
         assert_eq!(
             s.newest().unwrap().author,
@@ -1716,7 +1736,7 @@ async fn kem_rotation_and_msig_admin() {
         assert_eq!(u.readable().len(), 3);
         assert_eq!(
             values(&pa.open_latest(&u).await.unwrap()),
-            vec![login("under epoch 0", "m0")]
+            vec![json_of(&login("under epoch 0", "m0"))]
         );
         drop((u, pa));
         say(&format!("{mode:?}: the msig admin's epoch verified"));
@@ -1787,8 +1807,10 @@ fn deploy_line(rpc: &str, chain_id: u64) -> (Value, String) {
     )
 }
 
-/// Controller call 2026-11-22 (CLI-PQV-15, F2): PqVault's dedicated path on a registry line of two generations (chain 31930,
-/// its own). The profile `g2` binds generation 2, `g1` generation 1, where the FN-DSA-512 UA and the `msig` M of it and a
+/// Controller call 2026-11-22 (CLI-PQV-0015, F2): PqVault's dedicated path on a registry line of two generations (its own
+/// anvil at anvil's chain id 31337: the SDK takes the head as final only there, owner 2026-11-23, T26 B-22; chain 31930
+/// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1 (each in its own SDK: one word names one
+/// chain, NET-ALL-0025), where the FN-DSA-512 UA and the `msig` M of it and a
 /// native EVM key are registered (generation 2 holds neither). Through `g2`: M's chain-bound record is signed with its native
 /// member over `UAAuth` in generation 1's domain (M's holder), generation 2's `requireAuthorized` forwards it there and
 /// accepts it, and `verify_pqvault_record` agrees; the native key signing alone is generation 2's (its own check); the same
@@ -1800,9 +1822,9 @@ async fn pqvault_records_on_a_two_generation_line() {
     use scaas_sdk::account::{msig_structure, MsigMemberArgs, MsigRegister};
     use scaas_sdk::app_core::AppUaSig;
     use scaas_sdk::op::MsigSlot;
-    const CHAIN: u64 = 31930;
+    const CHAIN: u64 = 31337;
     let (_a, rpc) = anvil_on(CHAIN).await;
-    say("anvil up (31930); deploying generations 1 and 2");
+    say("anvil up (31337); deploying generations 1 and 2");
     let (dep, gen2) = deploy_line(&rpc, CHAIN);
     let gen1 = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
     let inst = dep["pqvault_instance"]
@@ -1819,7 +1841,10 @@ async fn pqvault_records_on_a_two_generation_line() {
     p1.key = "g1".into();
     let mut p2 = profile_of(&rpc, CHAIN, &gen2, &factory);
     p2.key = "g2".into();
-    let d = device_with(&rpc, vec![p1, p2], REPO).await;
+    // one chain, one word (NET-ALL-0025, NET-ALL-0022): the two generations' chain profiles share the chain's `chain_uid`, so
+    // each is opened in its own SDK over the same words (`d` through g1, `d2` through g2)
+    let d = device_with(&rpc, vec![p1], REPO).await;
+    let d2 = device_with(&rpc, vec![p2], REPO).await;
     let ka = KeyRef::Ua {
         seed: d.seed.clone(),
         kind: FNDSA512,
@@ -1989,13 +2014,51 @@ async fn pqvault_records_on_a_two_generation_line() {
         chain: chain.into(),
         purpose: None,
     };
-    let ms = KeyRef::Msig {
-        ua: m.clone(),
-        slots: slots.clone(),
+    // the same keys in `d2`'s vault (the same words under its own seed id)
+    let re = |k: &KeyRef| match k {
+        KeyRef::Ua {
+            kind,
+            account,
+            index,
+            ..
+        } => KeyRef::Ua {
+            seed: d2.seed.clone(),
+            kind: *kind,
+            account: *account,
+            index: *index,
+        },
+        KeyRef::Native { network, index, .. } => KeyRef::Native {
+            seed: d2.seed.clone(),
+            network: network.clone(),
+            index: *index,
+        },
+        _ => unreachable!(),
     };
+    let native2 = re(&native);
+    let slots2: Vec<MsigSlot> = slots
+        .iter()
+        .map(|x| match x {
+            MsigSlot::Member { index, key } => MsigSlot::Member {
+                index: *index,
+                key: re(key),
+            },
+            _ => unreachable!(),
+        })
+        .collect();
+    let ms2 = KeyRef::Msig {
+        ua: m.clone(),
+        slots: slots2.clone(),
+    };
+    // generation 1's own native record through g1 (`d`), signed before g2's core opens (one live core per app's labels)
+    let s1 = core
+        .sign_pqvault_record(native.clone(), cb("g1"), None, tb.clone())
+        .await
+        .unwrap();
+    drop(core);
+    let core2 = PqVault::scope(&d2.sdk).unwrap();
     // M, chain-bound through generation 2: its native member in generation 1's domain
-    let sm = core
-        .sign_pqvault_record(ms.clone(), cb("g2"), None, tb.clone())
+    let sm = core2
+        .sign_pqvault_record(ms2.clone(), cb("g2"), None, tb.clone())
         .await
         .unwrap();
     assert!(
@@ -2006,11 +2069,11 @@ async fn pqvault_records_on_a_two_generation_line() {
         !accepts(&gen2, "requireAuthorized", &m, &hex(&p_v.0), &twin(&sm)),
         "the twin"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), m.clone(), cb("g2"), tb.clone(), app_sig(&sm))
         .await
         .unwrap());
-    assert!(!core
+    assert!(!core2
         .verify_pqvault_record(
             "g2".into(),
             m.clone(),
@@ -2021,22 +2084,18 @@ async fn pqvault_records_on_a_two_generation_line() {
         .await
         .unwrap());
     // the native key alone, chain-bound: generation 2's own domain; through g1 generation 1's, which generation 2 refuses
-    let sn = core
-        .sign_pqvault_record(native.clone(), cb("g2"), None, tb.clone())
+    let sn = core2
+        .sign_pqvault_record(native2.clone(), cb("g2"), None, tb.clone())
         .await
         .unwrap();
     assert!(
         accepts(&gen2, "requireAuthorized", &nid, &hex(&p_v.0), &sn),
         "a native id in generation 2's domain"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), nid.clone(), cb("g2"), tb.clone(), app_sig(&sn))
         .await
         .unwrap());
-    let s1 = core
-        .sign_pqvault_record(native.clone(), cb("g1"), None, tb.clone())
-        .await
-        .unwrap();
     assert_ne!(s1.signature, sn.signature);
     assert!(
         accepts(&gen1, "requireAuthorized", &nid, &hex(&p_v.0), &s1),
@@ -2047,8 +2106,8 @@ async fn pqvault_records_on_a_two_generation_line() {
         "generation 1's domain refused by generation 2"
     );
     // M's portable record, its records named on g2: requirePortableApp forwards it to the holder
-    let sp = core
-        .sign_pqvault_record(ms, AppPath::Portable, Some("g2".into()), tv.clone())
+    let sp = core2
+        .sign_pqvault_record(ms2, AppPath::Portable, Some("g2".into()), tv.clone())
         .await
         .unwrap();
     assert!(accepts(
@@ -2062,7 +2121,7 @@ async fn pqvault_records_on_a_two_generation_line() {
         !accepts(&gen2, "requirePortableApp", &m, &hex(&app_id.0), &twin(&sp)),
         "the twin"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), m.clone(), AppPath::Portable, tv, app_sig(&sp))
         .await
         .unwrap());
@@ -2083,7 +2142,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     // a generic app's scope (PqVault's purpose is its dedicated path's only)
     let gen_app = format!("0x{}", "5a".repeat(32));
     let gc = scaas_sdk::app_core::AppCore::new(
-        d.sdk.clone(),
+        d2.sdk.clone(),
         scaas_sdk::app_core::AppDesc {
             app_id: Some(gen_app.clone()),
             name: "E2E App".into(),
@@ -2101,7 +2160,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     )
     .0);
     let gn = gc
-        .sign_app_record(native.clone(), cb("g2"), note.clone())
+        .sign_app_record(native2.clone(), cb("g2"), note.clone())
         .await
         .unwrap();
     assert!(
@@ -2138,6 +2197,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     // F2, (120)), signed by both slots of the stored structure. Threshold 2 -> 1 lets the native member authorize alone: M is
     // no longer PQ-eligible, which the chain refuses (UA-6 U3, `msigBound`'s `UAPqzHolder`), its reason kept (decision (161))
     // `pq`: the PQ member's weight (the native one weighs 1)
+    let acc2 = d2.sdk.account();
     let update = |pq: u16, threshold: u16| {
         let mut members = st.members.clone();
         for m in members.iter_mut().filter(|m| m.kind == FNDSA512) {
@@ -2145,30 +2205,186 @@ async fn pqvault_records_on_a_two_generation_line() {
         }
         let structure = msig_structure(members, threshold).unwrap();
         let block: u64 = cast(&["block-number", "--rpc-url", &rpc]).parse().unwrap();
-        acc.prepare_update_msig(scaas_sdk::account::UpdateMsig {
+        acc2.prepare_update_msig(scaas_sdk::account::UpdateMsig {
             chain: "g2".into(),
             ua: m.clone(),
             structure,
             enabled: vec![0, 1],
             valid_until_block: block + 100,
-            slots: slots.clone(),
-            payer: d.payer.clone(),
+            slots: slots2.clone(),
+            payer: d2.payer.clone(),
             verifier: false,
             family_without_update: false,
         })
     };
     let plan = update(1, 1).await.unwrap();
-    let e = acc.quote_registry_write(plan.write).await.unwrap_err();
+    let e = acc2.quote_registry_write(plan.write).await.unwrap_err();
     assert!(
         format!("{e:?}").contains("UAPqzHolder") || format!("{e:?}").contains("5c98ad17"),
         "the chain's reason: {e:?}"
     );
     // the twin: the PQ member weighs 2, threshold 2: every quorum holds it, M stays PQ-eligible
     let plan = update(2, 2).await.unwrap();
-    let q = acc.quote_registry_write(plan.write.clone()).await.unwrap();
-    let op = acc.submit_registry_write(plan.write, q).await.unwrap();
-    assert!(matches!(follow(&d.sdk, op).await, OpState::Landed { .. }));
-    let st = acc.msig_state("g2".into(), m.clone()).await.unwrap();
+    let q = acc2.quote_registry_write(plan.write.clone()).await.unwrap();
+    let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
+    assert!(matches!(follow(&d2.sdk, op).await, OpState::Landed { .. }));
+    let st = acc2.msig_state("g2".into(), m.clone()).await.unwrap();
     assert!(st.version == 1 && st.active, "{st:?}");
     say("M's updateMsig with its native member landed at generation 1");
+}
+
+/// C14 (owner 2026-11-28) on anvil, with the SDK's Arweave test path: in-process fakes of a bundler and a gateway
+/// (`scaas-sdk/tests/common/fake_http.rs`, as `scaas-sdk/tests/arweave.rs` uses them). A `file` item of a personal vault: the
+/// file sealed by the SDK, its item posted by `ArweaveFiles::upload_file` on the free tier, read back once through the
+/// gateway (the `ctSha256` check) before the record is signed and sent; then the vault read from state, the item's object
+/// fetched on the user's action and its file opened, equal byte for byte.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib"]
+async fn file_item_on_arweave() {
+    let c = chain().await;
+    let at = instance(&c);
+    let d = device(&c, REPO).await;
+    let (pv, _seam) = seamed(&d);
+    let k1 = PqVault::vault_key(&d.seed, 1);
+    register(&d, &k1).await;
+    let me = pv.ua(&k1).unwrap();
+    let s = create(
+        &pv,
+        &d,
+        &at,
+        &k1,
+        &[member(me)],
+        Mode::Portable,
+        &Passphrase::Off,
+        &info("files", false),
+    )
+    .await;
+    let u = pv.unlock(&k1, s, &Passphrase::Off).await.unwrap();
+    say("personal vault created");
+    // the fakes: the bundler keeps the item it is sent under the id the test expects; the gateway serves its object
+    type Kept = Arc<Mutex<(String, usize, Option<Vec<u8>>)>>;
+    let kept: Kept = Arc::new(Mutex::new((String::new(), 0, None)));
+    let k2 = kept.clone();
+    let (bundler, _) = fake_http::serve(Arc::new(move |m: &str, p: &str, b: &[u8]| {
+        let mut k = k2.lock().unwrap();
+        if m == "POST" && p == "/tx" {
+            k.2 = Some(b.to_vec());
+            return (
+                200,
+                json!({"id": k.0, "owner": "o"}).to_string().into_bytes(),
+            );
+        }
+        (404, vec![])
+    }))
+    .await;
+    let k3 = kept.clone();
+    let (gw, _) = fake_http::serve(Arc::new(move |_: &str, p: &str, _: &[u8]| {
+        if p == "/info" {
+            return (
+                200,
+                json!({"network": "arweave.N.1", "height": 1})
+                    .to_string()
+                    .into_bytes(),
+            );
+        }
+        let k = k3.lock().unwrap();
+        match &k.2 {
+            Some(item) if p == format!("/raw/{}", k.0) => (200, item[item.len() - k.1..].to_vec()),
+            _ => (404, vec![]),
+        }
+    }))
+    .await;
+    let cfg: scaas_sdk::arweave::ArweaveConfig = serde_json::from_value(json!({
+        "gateways": {"rpc": [{"url": gw, "class": "default"}]},
+        "operators": ["op0"],
+        "bundlers": {"rpc": [{"url": bundler, "class": "default"}]},
+        "max_object": (1u64 << 17) + 16,
+    }))
+    .unwrap();
+    let files = scaas_sdk::arweave::ArweaveFiles::new(&cfg, |_| None).unwrap();
+    let bytes: Vec<u8> = (0..5000u32).map(|i| (i * 7 % 256) as u8).collect();
+    let f = pqvault_core::file::FileToSave {
+        file: zeroize::Zeroizing::new(bytes.clone()),
+        title: "Recovery sheet".into(),
+        media_type: "application/pdf".into(),
+        name: "sheet.pdf".into(),
+        max_object: (1u64 << 17) + 16,
+    };
+    let mut p = pv.prepare_file(&u, f, d.payer.clone()).await.unwrap();
+    {
+        let up = p.upload();
+        let mut k = kept.lock().unwrap();
+        k.0 = up.url.strip_prefix("ar://").unwrap().to_string();
+        k.1 = scaas_ua::file::object_len(up.size, scaas_ua::file::CAP).unwrap() as usize;
+    }
+    let out = files.upload_file(p.upload().item.clone()).await.unwrap();
+    assert_eq!(out.url, p.upload().url);
+    assert_eq!(out.paid, scaas_sdk::arweave::Paid::FreeTier);
+    pv.check_uploaded(&mut p, &files).await.unwrap();
+    let c = pv.confirm_file(&p).await.unwrap();
+    send(&d, c.call.unwrap()).await;
+    say("file item written after its object was read back");
+    let latest = pv.open_latest(&u).await.unwrap();
+    let v = latest
+        .iter()
+        .find(|x| x.value.as_ref().is_ok_and(|i| i.ty == "file"))
+        .unwrap();
+    let fi = pqvault_core::file::file_info(v.value.as_ref().unwrap()).unwrap();
+    let object = files
+        .fetch_file(&fi.url, fi.size, fi.ct_sha256)
+        .await
+        .unwrap();
+    let opened = pv.open_file(&u, v, object.clone()).unwrap();
+    assert_eq!(opened.with(|b| b.to_vec()), bytes);
+    say("fetched on action and opened, equal byte for byte");
+    // review F-4: a rekey, then an edit re-seals the file key under the new epoch's kFile
+    let item = v.value.as_ref().unwrap().clone();
+    let (e, _) = pv
+        .rekey(
+            &u,
+            &u.state.newest().unwrap().members,
+            &[u.state.me],
+            None,
+            Link::Prev,
+            d.payer.clone(),
+        )
+        .await
+        .unwrap();
+    sent(&pv, &d, e).await;
+    let s = pv.load(&at, u.state.vault_id, u.state.me).await.unwrap();
+    let u = pv.unlock(&k1, s, &Passphrase::Off).await.unwrap();
+    let v1 = pv.history(&u, v.item_id).await.unwrap().pop().unwrap();
+    let mut renamed = item.clone();
+    renamed.set("title", Field::Plain(json!("Recovery sheet (2031)")));
+    let ed = pv
+        .edit_item(&u, &v1, &renamed, d.payer.clone())
+        .await
+        .unwrap();
+    assert_ne!(ed.record().epoch_id, v1.epoch_id, "the new epoch");
+    sent(&pv, &d, ed).await;
+    let v2 = pv.history(&u, v.item_id).await.unwrap().pop().unwrap();
+    assert_eq!(v2.version, 2);
+    let opened = pv.open_file(&u, &v2, object.clone()).unwrap();
+    assert_eq!(opened.with(|b| b.to_vec()), bytes);
+    say("an edit after a rekey opens under the new epoch");
+    // review E-3: a rename kept against a tombstone (resolve): the key re-sealed from the version whose wrap it kept
+    let gone = pv
+        .edit_item(&u, &v2, &Item::deleted(), d.payer.clone())
+        .await
+        .unwrap();
+    sent(&pv, &d, gone).await;
+    let base = v2.value.as_ref().unwrap();
+    let mut ours = base.clone();
+    ours.set("title", Field::Plain(json!("Recovery sheet (kept)")));
+    let (r, _) = pv
+        .resolve(&u, base, &ours, v.item_id, d.payer.clone())
+        .await
+        .unwrap();
+    sent(&pv, &d, r).await;
+    let v4 = pv.history(&u, v.item_id).await.unwrap().pop().unwrap();
+    assert_eq!(v4.version, 4);
+    assert_eq!(v4.value.as_ref().unwrap().ty, "file", "the edit kept");
+    let opened = pv.open_file(&u, &v4, object).unwrap();
+    assert_eq!(opened.with(|b| b.to_vec()), bytes);
+    say("a rename kept against a delete opens");
 }

@@ -17,8 +17,9 @@ use ua::facade::{pqz as fpqz, zether as fzether};
 use ua::wallet as uw;
 use zeroize::Zeroize;
 
-/// The surface generation of this bridge, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1).
-pub const ABI_VERSION: u32 = 7;
+/// The surface generation of this bridge, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1; 8,
+/// ICP T1).
+pub const ABI_VERSION: u32 = 8;
 /// The PQZ facade's largest output (`SCAAS_UA_PQZ_OUT_MAX`): a proof is sized by this bound, never by a size query.
 pub const PQZ_OUT_MAX: usize = 1_052_672;
 const _: () = assert!(PQZ_OUT_MAX >= fpqz::OUT_MAX);
@@ -218,7 +219,7 @@ mod ffi {
             key_use: u32,
         ) -> Result<Box<ZetherKey>>;
         fn wallet_pqz_key(w: &Wallet, account: u32, index: u32) -> Result<Box<PqzKey>>;
-        // P6h (3), CLI-SGN-55: the registry-class leaf sealed in vault v2 (sealPqKey) and opened alone (openPqKey)
+        // P6h (3), CLI-SGN-0055: the registry-class leaf sealed in vault v2 (sealPqKey) and opened alone (openPqKey)
         fn wallet_seal_pq_key(
             w: &Wallet,
             account: u32,
@@ -942,7 +943,7 @@ fn wallet_seal_pq_key(
     wipe(&mut [vault_passphrase]);
     r
 }
-/// Every refusal of the vault is `UAVaultOpen` (CLI-SGN-55).
+/// Every refusal of the vault is `UAVaultOpen` (CLI-SGN-0055).
 fn pqz_open_leaf(
     vault_json: &str,
     vault_passphrase: &mut [u8],

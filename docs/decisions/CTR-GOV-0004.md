@@ -1,0 +1,9 @@
+### CTR-GOV-0004 — Two-call grantDelay and holderCount
+- old: governance:D4 · status: current · owner: yes · date: 2026-11-02 · normative: decisions/CTR-GOV-0004.md#CTR-GOV-0004 · superseded-by: —
+
+**Rule.** `grantDelay` is set at creation (`TokenConfig`, `DexConfig`), immutable, 0 allowed. The **owner calls `grantRole` twice**: propose, then confirm in `[eta, eta + grantDelay]`; nobody else executes, the confirmer must be the proposer, outside the window the pending is dead, so an owner of 0 and a new owner cannot confirm. Views `pendingGrant(bit, account)`, `lastProposedAt()`, `holderCount(bit)`; `holderCount` counts INIT grants once and never a pending. `acceptOwnership` is **not** delayed. Wizard default 2 days, dev chains 0.
+**Status.** BUILT on branch `governance` with its Change (plan T7 `c2525e28`): two calls within `[eta, eta + grantDelay]`, confirmer = proposer, `termsHash` on `setGrant`, `cancelGrant`, the ownership generation, `grantDelay` in `TokenConfig` and `DexConfig`, bound 30 days (`GrantDelayTooLong`), views `pendingGrant`, `lastProposedAt`, `holderCount`; test `GovDelay.t.sol`. No wizard exists in this repository: "wizard default 2 days" binds a later wizard (GD-9).
+**Why.** An executable pending grant survives a renounce or a transfer and makes "owner 0 means nothing above can change" false; a window and an owner-only confirm remove both. A delay on `acceptOwnership` gives a stalemate with a shared key, not recovery.
+**Cost if wrong.** `grantRole` tests double; a config field through init on every kind.
+**Change (owner 2026-11-02).** `setGrant` that creates a holder or widens any term takes the same two calls, and the pending binds a `termsHash` the confirm must match; a pure narrowing runs at once. `grantDelay = 0` means one call. `grantDelay ≤ 30 days`. Attack B-01, B-27.
+**Source.** `research/governance/permission-model.md` §3 A1, A2, A20, §6; `research/governance/permission-model-attack.md` A1, A2, A6.

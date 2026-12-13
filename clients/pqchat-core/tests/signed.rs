@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CLI-PQC-15 / CLI-PQC-16 (owner 2026-11-23, the spec's O11; CTR-CHAT-23): on an `sstore2` home every control-plane record the
+//! CLI-PQC-0015 / CLI-PQC-0016 (owner 2026-11-23, the spec's O11; CTR-CHAT-0023): on an `sstore2` home every control-plane record the
 //! crate uses counts only with its author's kept signature, verified through V1 over the record's fields; the rows of
 //! `smartcontracts/vectors/pqchat/records.json` (real ML-DSA-65 signatures) served by a fake endpoint. A substituted `sealedInfo`,
 //! another record's signature, a leave nobody signed and a downgraded setting are each refused by name; a `none` home is read as
@@ -11,6 +11,7 @@
     clippy::indexing_slicing
 )]
 mod common;
+use common::confirmed;
 
 use common::net::FakeNet;
 use common::sdk::*;
@@ -334,7 +335,12 @@ async fn a_posted_message_counts_by_its_kept_signature() {
         k: w.app.pqchat_epoch_key(&w.seed).unwrap(),
     };
     // past the signature: a later check refuses it (the epoch key here is not the vector's), never `signature`
-    let past = w.pq.posted(HOME, 0, &ep).await.err().unwrap();
+    let past =
+        w.pq.posted(HOME, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped())
+            .unwrap();
     assert!(
         !matches!(past, DropReason::Signature | DropReason::Unsigned),
         "{past:?}"
@@ -348,17 +354,26 @@ async fn a_posted_message_counts_by_its_kept_signature() {
         json!({"sig": r["leave"]["uaSig"]}),
     );
     assert_eq!(
-        w.pq.posted(HOME, 0, &ep).await.err().unwrap(),
+        w.pq.posted(HOME, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped())
+            .unwrap(),
         DropReason::Signature
     );
     serve(&w.net, &r, 0);
     assert_eq!(
-        required(&w, true).posted(HOME, 0, &ep).await.err().unwrap(),
+        required(&w, true)
+            .posted(HOME, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped())
+            .unwrap(),
         DropReason::Unsigned
     );
 }
 
-/// CLI-PQC-16: the agreed option covers the trusted `IPqChat` reads only; over the SDK's one-endpoint list an agreed read is the
+/// CLI-PQC-0016: the agreed option covers the trusted `IPqChat` reads only; over the SDK's one-endpoint list an agreed read is the
 /// SDK's `Argument` (strict majority needs two endpoints), the same read without the option answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn agreed_reads_cover_the_control_plane_only() {
@@ -369,6 +384,9 @@ async fn agreed_reads_cover_the_control_plane_only() {
         agreed_item("IPqChat.sessionOf")
             && agreed_item("IPqChat.sessionSig")
             && agreed_item("IPqChat.sigStore")
+            // D-11, R2-D-8 of the TreeKEM T4-T9 re-check: the tree views are the instance's trusted reads too
+            && agreed_item("IPqChatTreeViews.treeOf")
+            && agreed_item("IPqChatTreeViews.commitOf")
     );
     assert!(
         !agreed_item("IPqChat.topics")
@@ -403,9 +421,17 @@ async fn agreed_reads_cover_the_control_plane_only() {
         .read(CHAIN, REGISTRY, "IUARegistry.checkedOf", c)
         .await
         .is_ok());
+    // a `PqChatStore`'s identity reads (review A-6, D-6): its interface and its code hash agreed as the instance reads
+    assert!(agreed_item("PqChatStore.supportsInterface"));
+    assert_eq!(
+        net().code_hash(CHAIN, HOME).await.unwrap(),
+        common::net::NO_CODE
+    );
+    let e = AgreedNet(net()).code_hash(CHAIN, HOME).await.unwrap_err();
+    assert_eq!(e.code(), "Argument");
 }
 
-/// CLI-PQC-15: under `require_signed_records` a session is not created on a `none` home (`HomeUnsigned`, nothing prepared); the
+/// CLI-PQC-0015: under `require_signed_records` a session is not created on a `none` home (`HomeUnsigned`, nothing prepared); the
 /// control, the same request without the option, goes past that check (to the next one this fake does not answer).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_is_not_created_on_a_none_home_when_required() {
@@ -425,7 +451,7 @@ async fn a_session_is_not_created_on_a_none_home_when_required() {
         info: Info {
             stores: vec![StoreEntry::Chain {
                 chain_id: "31337".into(),
-                chain_uid: hex_of(&[7; 32]),
+                chain_uid: common::sdk::uid(),
                 contract: HOME.into(),
             }],
             name: "signed".into(),
@@ -453,7 +479,7 @@ fn hex_of(b: &[u8]) -> String {
     pqchat_core::model::hex(b)
 }
 
-/// CLI-PQC-16: `PqChat::new` takes the option: with `agreed_reads` its control-plane reads are agreed (refused on the one-endpoint
+/// CLI-PQC-0016: `PqChat::new` takes the option: with `agreed_reads` its control-plane reads are agreed (refused on the one-endpoint
 /// list, so the setting cannot be read: `decode`), without it the same read answers. Each over its own SDK (one scope per SDK).
 #[tokio::test(flavor = "multi_thread")]
 async fn pqchat_new_wires_the_agreed_option() {
@@ -538,7 +564,7 @@ fn info_of() -> Info {
     Info {
         stores: vec![StoreEntry::Chain {
             chain_id: "31337".into(),
-            chain_uid: hex_of(&[7; 32]),
+            chain_uid: common::sdk::uid(),
             contract: HOME.into(),
         }],
         name: "chain".into(),
@@ -560,7 +586,8 @@ async fn signed_session() -> (World, pqchat_core::reads::SessionRef, OpenEpoch) 
     for a in [&w.alice, &w.bob, &w.carol] {
         kem(&w, a, 1);
     }
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.create(CreateSession {
             me: me_of(&w.alice),
             chain: CHAIN.into(),
@@ -571,8 +598,10 @@ async fn signed_session() -> (World, pqchat_core::reads::SessionRef, OpenEpoch) 
             info: info_of(),
             payer: payer_of(&w),
         })
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     serve_written(
         &w.net,
         "IPqChat.createSession",
@@ -635,7 +664,9 @@ async fn rekey_on(
         info: info_of(),
         payer: payer_of(w),
     };
-    let b = w.pq.rekey(s, parent, r).await.unwrap();
+    let b = confirmed(&w.pq, w.pq.rekey(s, parent, r).await)
+        .await
+        .unwrap();
     serve_written(
         &w.net,
         "IPqChat.rekey",
@@ -667,7 +698,8 @@ async fn a_forged_parent_and_child_are_not_followed() {
     for a in [&w.alice, &w.bob, &w.carol] {
         kem(&w, a, 1);
     }
-    let b =
+    let b = confirmed(
+        &w.pq,
         w.pq.create(CreateSession {
             me: me_of(&w.alice),
             chain: CHAIN.into(),
@@ -678,8 +710,10 @@ async fn a_forged_parent_and_child_are_not_followed() {
             info: info_of(),
             payer: payer_of(&w),
         })
-        .await
-        .unwrap();
+        .await,
+    )
+    .await
+    .unwrap();
     let sid = b.session_id.clone();
     serve_written(
         &w.net,
@@ -858,7 +892,7 @@ async fn chain17() -> (World, pqchat_core::reads::SessionRef, Vec<OpenEpoch>) {
     (w, s, e)
 }
 
-/// B2-3 (mode 0, CTR-CHAT-10 / -20, C9): an exit kept under the head `e[17]` counts when it names the head or an ancestor at
+/// B2-3 (mode 0, CTR-CHAT-0010 / -0020, C9): an exit kept under the head `e[17]` counts when it names the head or an ancestor at
 /// most 16 above it, read through the verified chain; 17 above does not, nor a removal whose `nextEpoch` is not the named
 /// number plus one. Each negative beside its positive control, one change at a time.
 #[tokio::test(flavor = "multi_thread")]
@@ -903,7 +937,7 @@ async fn a_mode0_exit_names_the_head_or_an_ancestor_within_16() {
     }
 }
 
-/// E-4, CLI-PQC-15: an exit counts only as the contract could have accepted it at the parent: a removal by an admin of it of
+/// E-4, CLI-PQC-0015: an exit counts only as the contract could have accepted it at the parent: a removal by an admin of it of
 /// its members or admins, a leave by a member of it; each beside its twin. D2-1: an ancestor is the record its id names; and
 /// B2-4, a count above what the parent's UAs allow is refused.
 #[tokio::test(flavor = "multi_thread")]
@@ -1405,7 +1439,7 @@ async fn by_msig(
     OpenEpoch { epoch: e, ..b }
 }
 
-/// C-3, R-2 (CTR-UA-74 step 6 in mode 0): M, an admin of e1, signs e2 (M the only admin) at version 1 (bob's slot, its tag)
+/// C-3, R-2 (CTR-UA-0074 step 6 in mode 0): M, an admin of e1, signs e2 (M the only admin) at version 1 (bob's slot, its tag)
 /// after an `updateMsig` that disabled alice's slot; a holder of the old quorum (alice's slot, enabled at version 0) signs e3
 /// (alice an admin again) under an empty tag. Each
 /// record verifies alone, but along the session M's version may not go back: a fresh device walking e3 down to the session
@@ -1552,7 +1586,7 @@ async fn a_mode0_msig_version_never_goes_back() {
     );
 }
 
-/// A-1 (CTR-UA-74, CTR-CHAT-20): M signs e2 before an `updateMsig` (no tag) and the home keeps it so; a replica copies it after,
+/// A-1 (CTR-UA-0074, CTR-CHAT-0020): M signs e2 before an `updateMsig` (no tag) and the home keeps it so; a replica copies it after,
 /// with the tag of its registry's current version (1), so its `sigHash` differs. The copy counts: equal to the home's with the
 /// tags stripped. Twin: a copy whose signature differs in more than the tag (bob's slot at version 1, a valid signature of the
 /// same record) is `replica`.

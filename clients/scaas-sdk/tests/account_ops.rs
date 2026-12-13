@@ -65,11 +65,11 @@ async fn setup() -> T {
 async fn setup_with(registry: Option<&str>) -> T {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis), // the derived word (NET-ALL-0022)
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,
@@ -97,7 +97,7 @@ async fn setup_with(registry: Option<&str>) -> T {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -169,22 +169,30 @@ fn registry(t: &T, ua: &str, registered: bool, kem_pk_hash: &str, kem_stored: bo
             w(0)
         ),
     ));
-    // `(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop)`: `attrs` at 0xc0 after an empty `keyData`
+    // `(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop)`: `attrs` at 0xc0 after an empty `keyData`, its
+    // head `(pqzKey, pqzPopHash, kem, kemPkHash, paymentKems)`, then an empty `pqzKey`, no KEM key, no payment KEM entry
     c.answers.push((
         REGISTRY.into(),
         format!("{}{ua}", sel("registrationOf(bytes32)")),
         format!(
-            "0x{}{}{}{}{}{}{}{}{}{}{}{}",
+            "0x{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             w(1),
             w(0xa0),
             w(0xc0),
-            w(0x1c0),
-            w(0x1e0),
-            w(0),
-            w(0x80),
+            w(0x220),
+            w(0x240),
             w(0),
             w(0xa0),
+            w(0),
+            w(0xc0),
             &kem_pk_hash[2..],
+            w(0x140),
+            w(0),
+            w(0),
+            w(0x60),
+            w(0),
+            w(0),
+            w(0),
             w(0),
             w(0)
         ),
@@ -398,6 +406,7 @@ async fn registration_with_pqz_key() {
                 Default::default()
             },
             kem_pk_hash: [0; 32],
+            payment_kems: vec![],
         };
         let pop = alloy::hex::decode(&f("args.pop")[2..]).unwrap();
         scaas_ua::ua_portable::check_registration(
@@ -488,7 +497,7 @@ async fn registry_write_landed_by_record() {
     assert!(s.registered && !s.kem_stored);
 }
 
-/// The repair of a front-run hash commit (CTR-UA-07): registered with `kemPkHash` set and no key stored, the fill is
+/// The repair of a front-run hash commit (CTR-UA-0007): registered with `kemPkHash` set and no key stored, the fill is
 /// `setKemKey(ua, 0, kem, UASig())`; a stored key or no commit is nothing to repair.
 #[tokio::test(flavor = "multi_thread")]
 async fn kem_repair_after_commit_form() {
@@ -565,7 +574,11 @@ async fn registration_blob_is_clientkeys_form() {
     assert_eq!(keys, ["args", "kem", "kind", "ua", "v"]);
     assert_eq!(b["ua"], json!(ua));
     assert_eq!(b["args"]["entry"], "register");
-    assert_eq!(b["args"], args, "the arguments are scaas-ua's");
+    // scaas-ua's arguments, less `attrs.paymentKems`: the blob (v: 1) omits the list, empty (ZAP-0054)
+    let mut want = args.clone();
+    let dropped = want["attrs"].as_object_mut().unwrap().remove("paymentKems");
+    assert_eq!(dropped, Some(json!([])));
+    assert_eq!(b["args"], want, "the arguments are scaas-ua's");
     assert!(b["kem"].is_null());
     registry(&t, &ua, false, &hx(&[0; 32]), false);
     kind_enabled(&t, ED25519, true);
@@ -946,7 +959,7 @@ async fn pay_to_unregistered_derived_ua() {
         code(t.sdk.wallet().prepare_transfer(transfer(&ua)).await),
         "ReceiverUnregistered"
     );
-    // a profile naming no registry: fail closed for a derived UA (owner 2026-11-19, R3); a native id still passes
+    // a chain profile naming no registry: fail closed for a derived UA (owner 2026-11-19, R3); a native id still passes
     let n = setup_with(None).await;
     let pay = |to: &str| Pay {
         signer: n.payer.clone(),
@@ -962,7 +975,7 @@ async fn pay_to_unregistered_derived_ua() {
     );
 }
 
-/// Owner 2026-11-19, T1 (CTR-UA-23 MD-3, MD-4): an ML-DSA key on a registry that caches expanded keys (`cacheExpandedKey` of
+/// Owner 2026-11-19, T1 (CTR-UA-0023 MD-3, MD-4): an ML-DSA key on a registry that caches expanded keys (`cacheExpandedKey` of
 /// part 0 simulates) registers after each part not stored yet: mldsa65 with part 0 stored gives part 1's write (`scaas-ua`'s
 /// `part_call`, landed by `expandedKeyOf(ua)[1]`, not by the payer's transaction), then the registration; on a registry
 /// whose verifier has the precompile (`cacheExpandedKey` refused) or with every part stored, the registration alone.

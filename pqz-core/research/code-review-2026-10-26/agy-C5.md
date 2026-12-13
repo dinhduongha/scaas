@@ -32,8 +32,8 @@ The review verified compliance with all owner rulings and architectural constrai
 | **Common Libraries** | `smartcontracts/evm/src/common/MetaTxLib.sol`<br>`smartcontracts/evm/src/common/FeePolicy.sol`<br>`smartcontracts/evm/src/common/SaltedEIP712.sol`<br>`smartcontracts/evm/src/common/SSTORE2.sol` |
 
 ### 2.2 Normative Documents & Standards
-- `docs/contracts/metatx.md` (CTR-MTX-01 through CTR-MTX-28)
-- `docs/contracts/token-wrappers.md` (CTR-TOK-01 through CTR-TOK-26)
+- `docs/contracts/metatx.md` (CTR-MTX-0001 through CTR-MTX-0028)
+- `docs/contracts/token-wrappers.md` (CTR-TOK-0001 through CTR-TOK-0026)
 - `docs/decisions.md` (CTR-MTX-*, CTR-TOK-*, NET-EVM-*)
 - `pqz-core/research/code-review-2026-10-19/` (prior review baseline: T, U, V1, V2, V3, T2)
 - `pqz-core/research/code-review-2026-10-25/` (precompile requirements)
@@ -146,7 +146,7 @@ Either remove `requireConfidentialSafe` from `FeePolicy.sol`, or call it as an e
 `SSTORE2.sol:5-7`:
 ```solidity
 /// @title Bytes stored once as contract code (SSTORE2): runtime = `0x00` (STOP) ‖ data, so the data contract cannot
-///        be called into anything; read back with EXTCODECOPY (accounts.md CTR-UA-17 `keyPtr`).
+///        be called into anything; read back with EXTCODECOPY (accounts.md CTR-UA-0017 `keyPtr`).
 /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.**
 library SSTORE2 {
 ```
@@ -177,7 +177,7 @@ Every core security invariant was analyzed with verifiable evidence from code:
 | **Receiver-Pays Integrity** | Sound | `mtxPayReceiverFee` & `uaPayReceiverFee` require payee co-signed `ReceiverFee` over payer's payment digest, enforced on single-use lane `payLane(entryRef)` at nonce 0, fee $\le$ payment value (`MetaTokenBase.sol:317-361`). |
 | **Griefing Resistance & Gas Rules** | Sound | ERC-1271 callers verify `gasleft() >= cap * 64 / 63 + GAS_MARGIN` reverting `SigCheckGasStarved` if starved; inner call reverts bubble raw return data; relayer cannot collect fee on failed execution (`SigCheck.sol:62-64`, `MetaTxBase.sol:218-222`). |
 | **Reentrancy & Ticket Lifecycle** | Sound | Transient storage `_GUARD` and `_TICKET` admit exactly one self-call under ticket=1, consume ticket=2, require allowlisted functions to have `nonReentrant`, and clear slots upon return (`MetaTxBase.sol:57-67, 213-224`). |
-| **Allowance Lockdown (CTR-TOK-01)** | Sound | `approve` and `transferFrom` require both caller and spender to be contracts (`CallerNotContract`, `SpenderNotContract`); EOAs (including EIP-7702 delegated EOAs) cannot approve; never allowlisted (`ERC20MetaTx.sol:257-271`, `SigCheck.sol:26-34`). |
+| **Allowance Lockdown (CTR-TOK-0001)** | Sound | `approve` and `transferFrom` require both caller and spender to be contracts (`CallerNotContract`, `SpenderNotContract`); EOAs (including EIP-7702 delegated EOAs) cannot approve; never allowlisted (`ERC20MetaTx.sol:257-271`, `SigCheck.sol:26-34`). |
 | **Wrapping: Fee-on-Transfer In** | Sound | `UnderlyingLib._pull` measures actual balance increase (`balanceOf(this) - before`), pricing and minting only measured delta; reverts `ReserveShortfall` if balance $<$ reserve (`UnderlyingLib.sol:156-172`). |
 | **Unwrapping: Transfer Fees Out** | Sound | `UnderlyingLib.payOut` burns wrapped tokens first (CEI), executes `SafeERC20.safeTransfer`, and verifies exact outflow (`sent == out`), reverting `UnderlyingTransferMismatch` if token takes fee (`UnderlyingLib.sol:259-272`). |
 | **Guardian & Rate Admin Roles** | Sound | `disableWrap` is permanently one-way (no re-enable); rate changes require timelock (`rateDelay` 2-30 days, step $\le$ 10%), rateAdmin must be contract, and `executeRate` enforces collateral solvency (`UnderlyingLib.sol:311-404`). |

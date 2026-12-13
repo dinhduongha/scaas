@@ -12,12 +12,12 @@
 
 ## Global Constraints
 
-- "Same feature set as the other families: token with `mtx_pay`, the relayed pay, `mtx_pay_meta` (CTR-MTX-26); mandate; DEX; smart-key / passkey UA accounts; relay-fee router (CTR-MTX-27) from the start" (§0).
+- "Same feature set as the other families: token with `mtx_pay`, the relayed pay, `mtx_pay_meta` (CTR-MTX-0026); mandate; DEX; smart-key / passkey UA accounts; relay-fee router (CTR-MTX-0027) from the start" (§0).
 - "The relayer pays storage (NEAR storage staking, Algorand MBR). Users, UA users included, hold no NEAR / ALGO." (§0)
 - "Standard-compatible where possible: NEAR NEP-141 + NEP-145 + NEP-148; Algorand ARC-200." (§0)
 - "Balances and records are permanent (no TTL, no deletion, no refund)"; lanes are kept (both families non-pruning); "only NEAR escrow entries are pruned" (§0).
 - "No admin on the router; no contract upgradeable: NEAR accounts keep no access key; Algorand approval programs reject update and delete" (§0).
-- Out of scope: "Zether and PQZ", PQ signers, "the asset suite, token wrappers, tender", "the mesh (job API only)", "NET-ALL-26 `MetaCall` / `MetaTransfer`", "public testnets and mainnet; receiver-pays" (§1).
+- Out of scope: "Zether and PQZ", PQ signers, "the asset suite, token wrappers, tender", "the mesh (job API only)", "NET-ALL-0026 `MetaCall` / `MetaTransfer`", "public testnets and mainnet; receiver-pays" (§1).
 - Signed op = `MetaOp` v1, names `mtx_*`, digest `sha256` (§2 row 1); `payId` / `payLane` / `ref` "byte-for-byte the EVM derivation" (§2 rows 3, 8); "salt = the payment op's payer-signed `extra`, always" (§2 row 8).
 - "it fits one transaction's protocol gas limit, 300 Tgas (not 1 PGas from nearcore 2.11: no chain's own limit is assumed)" (§3.5); no gas price 0 assumed anywhere.
 - "Every gas, budget, storage and MBR figure: measured and pinned, with run logs" (§11); run logs under `smartcontracts/{near,algorand}/runs/2026-10-28-*.txt`.
@@ -61,7 +61,7 @@
 ## Shared decisions (every task)
 
 - **Op codes** (controller call; `MetaOp.op`, both families): 0 pay, 1 trade, 2 mandate_pay, 3 revoke (as built elsewhere), 4 transfer, 5 execute_transfer, 6 add_key, 7 remove_key, 8 add_origin, 9 remove_origin, 10 set_guardian, 11 start_recovery, 12 cancel_recovery, 13 mandate_open, 14 cancel, 15 invalidate_nonces. Ops other than pay / transfer / execute_transfer bind their parameters by `extra = sha256(encoding of the op's own parameters)` (Borsh on NEAR, ARC-4 on Algorand).
-- **Signed text** (both): `"scaas.metaop.v1:" ‖ hex(digest)` (NET-ALL-23 first build); passkey challenge = b64url(digest).
+- **Signed text** (both): `"scaas.metaop.v1:" ‖ hex(digest)` (NET-ALL-0023 first build); passkey challenge = b64url(digest).
 - **Recovery** (controller call; §3.3 names only set / cancel): `mtx_start_recovery` (guardian-signed, op 11) and permissionless `finish_recovery(subject)` after `RECOVERY_DELAY` = 172,800 s, as Aptos `start_recovery` / `finish_recovery`.
 - **NEAR argument encoding** (controller call): every `mtx_*`, `relay_*`, `*_check` and escrow method takes and returns Borsh (`#[serializer(borsh)]`, `#[result_serializer(borsh)]`); NEP methods stay JSON with `U128` strings.
 - NEAR sandbox runs (`--test <file>` below): `cd smartcontracts/near && ../../scripts/capped ../scripts/build.sh near && ../../scripts/capped cargo test -j2 -p scaas-near-integration --test <file>`; the whole family: `scripts/capped smartcontracts/scripts/test.sh near`.
@@ -76,7 +76,7 @@
 - Modify: `smartcontracts/scripts/build.sh`, `smartcontracts/scripts/test.sh` (`near`: `build.sh near && (cd near && cargo test -j2)`), `docs/research/near-algorand.md` (§ "P-256 spike, 2026-10-28": harness, figures, verdict)
 
 **Interfaces:**
-- Produces: `scaas_near_common::webauthn::verify(key: &[u8; 64], challenge: &[u8; 32], authenticator_data: &[u8], client_data_json: &[u8], sig: &[u8; 64], rp_id_hash: &[u8; 32], origins: &[String]) -> Result<(), AuthError>` (NET-ALL-04: `type == "webauthn.get"`, challenge, origin ∈ origins, rpIdHash, UP flag, low-s; RustCrypto `p256`); `build.sh near` writes `smartcontracts/near/target/near/<crate>.wasm` for every contract crate.
+- Produces: `scaas_near_common::webauthn::verify(key: &[u8; 64], challenge: &[u8; 32], authenticator_data: &[u8], client_data_json: &[u8], sig: &[u8; 64], rp_id_hash: &[u8; 32], origins: &[String]) -> Result<(), AuthError>` (NET-ALL-0004: `type == "webauthn.get"`, challenge, origin ∈ origins, rpIdHash, UP flag, low-s; RustCrypto `p256`); `build.sh near` writes `smartcontracts/near/target/near/<crate>.wasm` for every contract crate.
 
 - [ ] **Step 1: Failing tests** (`integration/tests/p256_spike.rs`): `webauthn_vector_accepted` (the vector file passes; one flipped bit in `signature`, `clientDataJSON` or `authenticatorData` fails; the high-s form fails); `p256_two_passkey_relay_fee_fits_300_tgas` — `spike.two_passkey(a, b, call)` with 300 Tgas attached does two full `verify` calls, `env::keccak256` over a 4,096 B `call`, writes an 8-key account record, one lane, two balances and two NEP-297 logs (the largest wrapper's work, §3.8); assert `outcome.is_success()` and `outcome.total_gas_burnt <= Gas::from_tgas(300)`; print burnt gas total and per `verify`.
 - [ ] **Step 2:** `scripts/capped smartcontracts/scripts/test.sh near` — FAIL (no crates).
@@ -174,7 +174,7 @@
 - [ ] **Step 4:** PASS.
 - [ ] **Step 5: Commit** `near-algorand T7: NEAR mandate`.
 
-### Task 8: NEAR escrow DEX, relayer-bound (§3.6; CTR-DEX-09/-10)
+### Task 8: NEAR escrow DEX, relayer-bound (§3.6; CTR-DEX-0009/-0010)
 
 **Files:**
 - Create: `smartcontracts/near/token/src/trade.rs`, `smartcontracts/near/dex/{Cargo.toml,src/lib.rs}`, `smartcontracts/near/integration/tests/dex.rs`
@@ -262,7 +262,7 @@
 - [ ] **Step 4:** Same command — PASS.
 - [ ] **Step 5: Commit** `near-algorand T13: Algorand mandate app`.
 
-### Task 14: Algorand DEX app (§4.7; CTR-DEX-09/-10)
+### Task 14: Algorand DEX app (§4.7; CTR-DEX-0009/-0010)
 
 **Files:**
 - Create: `smartcontracts/algorand/contracts/dex.py`, `smartcontracts/algorand/tests/test_dex.py`
@@ -332,7 +332,7 @@
 
 **Interfaces:**
 - Consumes: Task 3 vectors; metatx-split T18 `scaas_ua::{meta_pay_id, pay_lane}`.
-- Produces: `near.js` / `algorand.js` `encodeMetaOp(op) -> Uint8Array`, `digest(op)`, `signText(digest) -> string`, `nep413Hash(text, recipient, nonce)` (NEAR) / `signBytes(text)` (Algorand), `passkeyAssertion(digest, cred)`, `relayRef(network, target, call, salt)`, `buildPayMeta(op, salt, meta)` (throws `PayMetaMismatch` unless `pay_ref == metaPayId(salt, meta)`), `buildRelayFee(entryOrTarget, payOp)` (open mode, one prompt object with both intents), `nativeId(accountId)` (NEAR), `keyOpFanOut(keyOp, tokens) -> MetaOp[]` (NEAR: one op per held token), `send` throws `NativeToUa` for a native send to a UA id (NET-ALL-21); `scaas_ua::near::{metaop_digest(op: &[u8]) -> [u8;32], relay_ref(network: &[u8;32], target: &[u8], call: &[u8], salt: &[u8;32]) -> [u8;32], native_id(account: &str) -> Result<[u8;32]>}`, `scaas_ua::algorand::{metaop_digest, relay_ref, address_to_key(addr: &str) -> Result<[u8;32]>}`; QML `UaKinds.nearDigest(hex)`, `nearRelayRef(…)`, `algorandDigest(hex)`, `algorandRelayRef(…)` (hex strings).
+- Produces: `near.js` / `algorand.js` `encodeMetaOp(op) -> Uint8Array`, `digest(op)`, `signText(digest) -> string`, `nep413Hash(text, recipient, nonce)` (NEAR) / `signBytes(text)` (Algorand), `passkeyAssertion(digest, cred)`, `relayRef(network, target, call, salt)`, `buildPayMeta(op, salt, meta)` (throws `PayMetaMismatch` unless `pay_ref == metaPayId(salt, meta)`), `buildRelayFee(entryOrTarget, payOp)` (open mode, one prompt object with both intents), `nativeId(accountId)` (NEAR), `keyOpFanOut(keyOp, tokens) -> MetaOp[]` (NEAR: one op per held token), `send` throws `NativeToUa` for a native send to a UA id (NET-ALL-0021); `scaas_ua::near::{metaop_digest(op: &[u8]) -> [u8;32], relay_ref(network: &[u8;32], target: &[u8], call: &[u8], salt: &[u8;32]) -> [u8;32], native_id(account: &str) -> Result<[u8;32]>}`, `scaas_ua::algorand::{metaop_digest, relay_ref, address_to_key(addr: &str) -> Result<[u8;32]>}`; QML `UaKinds.nearDigest(hex)`, `nearRelayRef(…)`, `algorandDigest(hex)`, `algorandRelayRef(…)` (hex strings).
 
 - [ ] **Step 1: Failing tests:** `near vectors` / `algorand vectors` (every row of the family file), `refuses pay-meta mismatch`, `relay fee prompt carries both intents`, `refuses native send to a UA id`, `near key op fans out to every held token`; ua-rs `near_vectors`, `algorand_vectors`; `tst_ua.qml` cases for the four invokables.
 - [ ] **Step 2:** `cd clients/clientkeys && ../../scripts/capped npm test`; `cd clients/ua-rs && ../../scripts/capped cargo test -j2`; ua-qt as metatx-split Task 18 Step 2 — FAIL.
@@ -373,8 +373,8 @@
 ### Task 21: Docs, decisions, TODO (§9)
 
 **Files:**
-- Create: `docs/networks/near.md` (NET-NEAR-*), `docs/networks/algorand.md` (NET-ALG-*), both in `aptos.md`'s section order (incl. the wallet-support check of spec §11 — NEP-413 `signMessage`, ARC-60 / ARC-47 sign-bytes — and the NEAR README §11 row "no partial fill", the msig member caps, NET-ALL-03 head-of-line statements, every measured figure with its run log)
-- Modify: `docs/networks/README.md` (§1 rows BUILT, the Algorand path `m/44'/283'/0'/0'/i'`, §4, §5, §7, §8, §9, §11, §12), `docs/contracts/metatx.md` (CTR-MTX-26 / -27 family tables, §12 payers), `docs/contracts/accounts.md` (NEAR / Algorand rows of the family table), `docs/decisions.md` (each spec §0 row and each "controller call" of this plan in full, status, commits), `docs/node/job-api.md`, `docs/node/submit-lanes.md`, `scripts/docs_check.py` (`BUDGET` `networks/near.md`: 500, `networks/algorand.md`: 500), `TODO.md`, `HANDOFF.md`
+- Create: `docs/networks/near.md` (NET-NEAR-*), `docs/networks/algorand.md` (NET-ALG-*), both in `aptos.md`'s section order (incl. the wallet-support check of spec §11 — NEP-413 `signMessage`, ARC-60 / ARC-47 sign-bytes — and the NEAR README §11 row "no partial fill", the msig member caps, NET-ALL-0003 head-of-line statements, every measured figure with its run log)
+- Modify: `docs/networks/README.md` (§1 rows BUILT, the Algorand path `m/44'/283'/0'/0'/i'`, §4, §5, §7, §8, §9, §11, §12), `docs/contracts/metatx.md` (CTR-MTX-0026 / -0027 family tables, §12 payers), `docs/contracts/accounts.md` (NEAR / Algorand rows of the family table), `docs/decisions.md` (each spec §0 row and each "controller call" of this plan in full, status, commits), `docs/node/job-api.md`, `docs/node/submit-lanes.md`, `scripts/docs_check.py` (`BUDGET` `networks/near.md`: 500, `networks/algorand.md`: 500), `TODO.md`, `HANDOFF.md`
 
 - [ ] **Step 1:** Write every change (no `[estimate]` for a measured figure).
 - [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 -I scripts/docs_check.py check` — 0 errors.

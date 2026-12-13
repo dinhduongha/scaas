@@ -1,0 +1,12 @@
+# review mutants (name | outcome | commit | test | first failure line)
+review-ci-map-prefix-dropped | killed | b40720cfa | python3 -I .github/ci_changes.py --self-test | AssertionError: smartcontracts/evm/test/vectors/sdk_gas_map.json
+review-size-nested-slash | killed | b40720cfa | python3 -I scripts/size_gate.py --self-test | AssertionError: {'C': {'a'}, 'L': {'a'}, 'N': {'a/n'}}
+review-size-dir-allowed | killed | b40720cfa | python3 -I scripts/size_gate.py --self-test | AssertionError: []
+review-out-json-split | killed | b40720cfa | python3 -I clients/scaas-sdk/gas/test_generate.py | AssertionError: a module's document split by the contract map
+review-out-dir-unguarded | killed | b40720cfa | python3 -I clients/scaas-sdk/gas/test_generate.py | AssertionError
+review-e2e-update-merge | killed | b40720cfa | out=$(python3 script/pqz/e2e.py --self-test 2>&1); rc=$?; printf '%s\n' "$out" | sed 's/^FAIL  /FAIL: /'; exit $rc | FAIL: release_runtime: a row in two files refused
+review-measure-dup-allowed | killed | b40720cfa | python3 -I clients/scaas-sdk/gas/test_generate.py | AssertionError
+review-map-app-catchall | killed | b40720cfa | python3 -I smartcontracts/evm/script/sdk_gas.py self-test | raise AssertionError("an app class without a rule passed")
+review-ts-rm-before-split | killed | b40720cfa | ${CAPPED:-../../scripts/capped} node --test --test-name-pattern 'before the old files go' test/treekem.test.js | ✖ tree-secrets/: the writer refuses a bad table before the old files go (review X-8) (1.938473ms)
+review-merge-ignores-other | killed | b40720cfa | ${CAPPED:-../../scripts/capped} cargo test --locked --offline -j2 --lib op::gas::tests::reference_merge_refuses_a_malformed_file | test op::gas::tests::reference_merge_refuses_a_malformed_file ... FAILED
+10 mutants, 10 killed, 0 survived, 0 not loaded, 0 other failure

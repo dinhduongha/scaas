@@ -194,7 +194,7 @@ MUTANTS = [
     ),
     (
         "B-7: the send posts to every listed gateway",
-        [(SUB, "    let node = kept_gateways(sdk, &row.chain).await?;", "    let _ = kept_gateways(sdk, &row.chain).await?;\n    let node = scaas_rpc::node::NodeClient::new(\n        sdk.chains.iter().find(|c| c.profile.key == row.chain).and_then(|c| c.gateways.clone()).ok_or(SdkError::SubmitPathNone)?,\n    )?;")],
+        [(SUB, "    let node = kept_gateways(sdk, &row.chain).await?;", "    let _ = kept_gateways(sdk, &row.chain).await?;\n    let node = scaas_rpc::node::NodeClient::new(\n        sdk.chain_where(|c| c.chain_profile.key == row.chain)?.gateways.clone().ok_or(SdkError::SubmitPathNone)?,\n    )?;")],
         T + " --lib op::tests::a_gateway_down_or_of_another_chain_is_left_out",
     ),
     (
@@ -263,7 +263,7 @@ MUTANTS = [
     ),
     (
         "Soroban gateway: the chain_uid not compared",
-        [(FAM, "            .is_some_and(|u| u.eq_ignore_ascii_case(&c.profile.chain_uid))\n    };", "            .is_some()\n    };")],
+        [(FAM, "            .is_some_and(|u| u.eq_ignore_ascii_case(&c.chain_profile.chain_uid))\n    };", "            .is_some()\n    };")],
         T + " --test soroban_ops a_gateway_of_another_chain_takes_no_op",
     ),
     (
@@ -322,7 +322,7 @@ MUTANTS = [
         "C-3: the JS configuration's keys not compared",
         [(JSR, "        if !keys_known(&config, &to_js(&c)?, JS_DEPTH) {", "        if false {")],
         JS,
-        "an EVM profile opens",
+        "an EVM chain profile opens",
     ),
     (
         "B-14: every end said to rest on one endpoint",
@@ -391,7 +391,7 @@ MUTANTS = [
     ),
     (
         "A-10: the factory class read at the head",
-        [(AC, "            .read_at_block(final_block(profile), Purpose::Plain, |at| {\n                let d = data.clone();\n                async move { pool.call_at(&at, f, d).await.map(|b| b.to_vec()) }", "            .read_at_block(scaas_rpc::pool::BlockChoice::Latest, Purpose::Plain, |at| {\n                let d = data.clone();\n                async move { pool.call_at(&at, f, d).await.map(|b| b.to_vec()) }")],
+        [(AC, "            .read_at_block(final_block(chain_profile), Purpose::Plain, |at| {\n                let d = data.clone();\n                async move { pool.call_at(&at, f, d).await.map(|b| b.to_vec()) }", "            .read_at_block(scaas_rpc::pool::BlockChoice::Latest, Purpose::Plain, |at| {\n                let d = data.clone();\n                async move { pool.call_at(&at, f, d).await.map(|b| b.to_vec()) }")],
         T + " --test app_core",
     ),
     (
@@ -462,27 +462,27 @@ MUTANTS = [
     (
         "Sticky: no retry of a moved head",
         [(REVM, "        for _ in 0..STICKY_TRIES {", "        for _ in 0..1 {")],
-        R + " --test evm_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
+        R + " --test evm_chain_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
     ),
     (
         "Sticky: the head not read again",
         [(REVM, "                    Ok((head().await? == (number, hash)).then_some((v, number, hash)))", "                    Ok(Some((v, number, hash)))")],
-        R + " --test evm_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
+        R + " --test evm_chain_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
     ),
     (
         "Sticky: a request named by a made-up pin",
         [(REVM, "        if self.pinned_reads {\n            pinned(at)\n        } else {\n            alloy::eips::BlockId::latest()\n        }", "        pinned(at)")],
-        R + " --test evm_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
+        R + " --test evm_chain_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
     ),
     (
         "Sticky: a read feeding a decryption served",
         [(REVM, "        if purpose == Purpose::FeedsDecryption\n            || self.pool.policy()", "        if self.pool.policy()")],
-        R + " --test evm_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
+        R + " --test evm_chain_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
     ),
     (
         "Sticky: strict majority served",
         [(REVM, "            || self.pool.policy() == crate::Policy::StrictMajority\n", "            || false\n")],
-        R + " --test evm_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
+        R + " --test evm_chain_profiles a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head",
     ),
     (
         "Sticky: read_line pinned on every chain",
@@ -556,7 +556,7 @@ MUTANTS = [
     ),
     (
         "B2-3: no half-block share",
-        [(BLS, "    if profile.tx_gas_cap.is_none() && gas > block / 2 {", "    if profile.tx_gas_cap.is_none() && gas > block {")],
+        [(BLS, "    if chain_profile.tx_gas_cap.is_none() && gas > block / 2 {", "    if chain_profile.tx_gas_cap.is_none() && gas > block {")],
         T + " --lib op::tests::",
     ),
     (
@@ -637,7 +637,7 @@ MUTANTS = [
     ),
     (
         "B2-8: the DEX's prepares sign a disabled kind",
-        [(DEX, "    if let KeyRef::Ua { kind, .. } = signer {\n        let (profile, _, _) = evm(sdk, chain)?;", "    if let (true, KeyRef::Ua { kind, .. }) = (false, signer) {\n        let (profile, _, _) = evm(sdk, chain)?;")],
+        [(DEX, "    if let KeyRef::Ua { kind, .. } = signer {\n        let (chain_profile, _, _) = evm(sdk, chain)?;", "    if let (true, KeyRef::Ua { kind, .. }) = (false, signer) {\n        let (chain_profile, _, _) = evm(sdk, chain)?;")],
         T + " --test dex",
     ),
     (
@@ -652,7 +652,7 @@ MUTANTS = [
     ),
     (
         "B2-14: an unreadable index token ends the list",
-        [(TOK, "                        Err(e) if n >= listed && !matches!(e, SdkError::ProfileMismatch) => out", "                        Err(e) if false && n >= listed && !matches!(e, SdkError::ProfileMismatch) => out")],
+        [(TOK, "                        Err(e) if n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => {", "                        Err(e) if false && n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => {")],
         T + " --test wallet",
     ),
     (

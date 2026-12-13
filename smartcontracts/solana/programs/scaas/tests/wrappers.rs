@@ -1,4 +1,4 @@
-//! CTR-MTX-27 static wrappers `relay_fee_<entry>` (owner 2026-10-27, as Sui / Aptos): for each fee-less signed entry
+//! CTR-MTX-0027 static wrappers `relay_fee_<entry>` (owner 2026-10-27, as Sui / Aptos): for each fee-less signed entry
 //! of `scaas`, the entry runs in-process, then the router-bound payment; `ref` commits to the entry's call as if sent
 //! alone (declared accounts, discriminator ‖ Borsh arguments, its `auth` included) and the salt `args.extra`.
 mod common;

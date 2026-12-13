@@ -18,7 +18,7 @@ contract ZetherKatTest is Test {
     IZetherVerifier bls;
     IZetherBurnVerifier blsB;
 
-    /// BLS12-381 only since UA-6 (CTR-ZTH-32); the bn254 verifier KATs are in `legacy/ua6/`. The transcript and
+    /// BLS12-381 only since UA-6 (CTR-ZTH-0032); the bn254 verifier KATs are in `legacy/ua6/`. The transcript and
     /// hash-to-scalar cases keep both group orders (the `G1Bn254` library serves the `*-bn254` UA kinds).
     function setUp() public {
         (bls, blsB) = ZetherVerifiers.deploy();

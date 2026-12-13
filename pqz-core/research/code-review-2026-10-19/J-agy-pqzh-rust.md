@@ -54,13 +54,13 @@ then the controller's triage.
 
 ---
 
-### B-F3 — P2 — stark-backup: Prover masks seeded from raw `rnd32` without CTR-PQZ-19 hedge
+### B-F3 — P2 — stark-backup: Prover masks seeded from raw `rnd32` without CTR-PQZ-0019 hedge
 - **Locations**:
   - [pqz-core/pqzh/stark-backup/src/rel.rs:502-514](../../../pqz-core/pqzh/stark-backup/src/rel.rs#L502-L514) (`rnd32` passed directly into config methods)
   - [pqz-core/pqzh/stark-backup/src/config.rs:252-258](../../../pqz-core/pqzh/stark-backup/src/config.rs#L252-L258) (`StdRng::from_seed(rnd)` seeding `HidingValMmcs` and `HidingFriPcs`)
   - [pqz-core/pqzh/stark-backup/src/whirpcs.rs:78-80](../../../pqz-core/pqzh/stark-backup/src/whirpcs.rs#L78-L80) (`StdRng::from_seed(rnd)` for WHIR trace and quotient masking)
 - **Trigger**: Running the prover in a client environment where the operating system or browser CSPRNG is compromised, predictable, or repeated across VM snapshots.
-- **Impact**: Failure of catastrophic hedge. CTR-PQZ-19 requires all proof masking randomness to be hedged with `H(secret || statement || rnd32)` so that low-entropy or repeated `rnd32` values cannot compromise zero-knowledge. Because `stark-backup` feeds raw `rnd32` into `StdRng`, predictable randomness allows an observer to regenerate all random trace rows, quotient blinding polynomials, and Merkle salts, subtracting them from open proof values and exposing secret witness data.
+- **Impact**: Failure of catastrophic hedge. CTR-PQZ-0019 requires all proof masking randomness to be hedged with `H(secret || statement || rnd32)` so that low-entropy or repeated `rnd32` values cannot compromise zero-knowledge. Because `stark-backup` feeds raw `rnd32` into `StdRng`, predictable randomness allows an observer to regenerate all random trace rows, quotient blinding polynomials, and Merkle salts, subtracting them from open proof values and exposing secret witness data.
 - **Confirmed or hypothesis**: Confirmed.
 - **Suggested fix**: In `prove_inner`, derive the prover RNG seed via `SHAKE256("SCAAS-PQZH-STARK-RNG-V1" || rnd32 || op || be32(len) || stmt || wit)[0..32]`, matching the defense in Ligero. Does not change proof verification.
 
@@ -168,7 +168,7 @@ then the controller's triage.
    - Multi-recipient transfer $R_{TXM}$ (op 7) layout and constraints are correctly bound by header words and built leg sets ([pqz-core/pqzh/ligero/src/cs.rs:175-178, 312-325, 370-391](../../../pqz-core/pqzh/ligero/src/cs.rs#L175-L178)).
 
 9. **Prover Mask Hedging (`ligero.rs`)**:
-   - Fully compliant with CTR-PQZ-19: `Rng::new` derives all masking polynomials and column salts from `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" || rnd32 || op || be32(len) || stmt || wit)` ([pqz-core/pqzh/ligero/src/ligero.rs:165-178](../../../pqz-core/pqzh/ligero/src/ligero.rs#L165-L178)).
+   - Fully compliant with CTR-PQZ-0019: `Rng::new` derives all masking polynomials and column salts from `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" || rnd32 || op || be32(len) || stmt || wit)` ([pqz-core/pqzh/ligero/src/ligero.rs:165-178](../../../pqz-core/pqzh/ligero/src/ligero.rs#L165-L178)).
 
 10. **Build Flags & Feature Separation (`Cargo.toml`)**:
     - `pqz-ffi` depends on `pqzh-ligero` with `default-features = false`, excluding bench-only floating point calculations and client test modules ([pqz-core/ffi/Cargo.toml:18](../../../pqz-core/ffi/Cargo.toml#L18)).

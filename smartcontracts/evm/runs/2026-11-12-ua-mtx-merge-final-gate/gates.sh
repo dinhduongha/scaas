@@ -50,7 +50,8 @@ step() {
                 r=$?
                 rm -rf test-sg-top
                 exit $r
-            ) ;;
+            )
+            ;;
         forge-modules)
             (cd $EVM && { [ -f out/t66b-legacy/dex.json ] || python3 script/modules/legacy_artifacts.py build; } && FOUNDRY_TEST=test/modules \
                 FOUNDRY_SCRIPT=test/modules FOUNDRY_OUT=out/t66a-test-modules FOUNDRY_CACHE_PATH=cache/t66a-test-modules "$C" forge test -j 1 \
@@ -97,7 +98,8 @@ step() {
         pq-build) # the matrix's PQ groups: pqz_prove (pqz-ffi, feature prove) and a build at the default set in out/t66b-e2e
             (cd pqz-core/ffi && "$C" cargo build -j 2 --release --features prove --example pqz_prove) && (cd $EVM &&
                 FOUNDRY_OUT=out/t66b-e2e FOUNDRY_CACHE_PATH=cache/t66b-e2e "$C" forge build src test/helpers/Mocks.sol \
-                    script/onchain/OnchainForwarder.sol) ;;
+                    script/onchain/OnchainForwarder.sol)
+            ;;
         e2e-self-test) (cd $EVM && EVM_OUT=out/t66b-e2e python3 script/pqz/e2e.py --self-test) ;;
         verifier) (cd scaas-pqz-verifier && "$C" cargo test -j 2) ;;
         verifier-clippy) (cd scaas-pqz-verifier && "$C" cargo clippy -j 2 --all-targets -- -D warnings) ;;

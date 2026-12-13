@@ -65,8 +65,8 @@ LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.59, D 12, gamma 1408508: 
 => /set/txm8_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 12, gamma = 1408508, lambda = 4, MSIS beta 453, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~89098 B)
 
 == /set/txm80_params.sage
-LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.43, D 13, gamma 3122486: MSIS beta 459, MLWE uSVP beta 470, proof ~61634 B
-  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.43, D 13, gamma 3122486, lambda 4: MSIS beta 459, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~61634 B
+LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.44, D 13, gamma 3122486: MSIS beta 459, MLWE uSVP beta 470, proof ~61634 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.44, D 13, gamma 3122486, lambda 4: MSIS beta 459, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~61634 B
 => /set/txm80_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 13, gamma = 3122486, lambda = 4, MSIS beta 459, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~61634 B)
 
 == /set/txm16_params.sage

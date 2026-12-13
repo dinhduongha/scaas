@@ -7,7 +7,7 @@ Status: **decided — owner ruling 2026-10-31: option (c) on every family, optio
 mainnet"; decisions.md, the 2026-10-28 owner-rulings entry, item 7). This note lists what exists, the four options, and
 what each costs. It builds nothing. Plan: `docs/superpowers/plans/2026-10-31-ua8-soroban.md` Task R1 (U8S-D10).
 
-Scope: the fee of a **relay-fee job** ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27): a token payment to the relayer
+Scope: the fee of a **relay-fee job** ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027): a token payment to the relayer
 for a call that has no fee of its own). `metatx` and `ua_metatx` jobs are not in scope: they get no fee check by rule
 (every state-changing mtx* is relayable with fee 0, owner 2026-10-20; decisions.md, node-ua-jobs entry item 7).
 
@@ -44,11 +44,11 @@ EVM address `relay` on an unpriced token, Solana beyond first-use rent), `min_am
 lane, and its default 1 base unit protects nothing.
 
 **On chain: no router enforces a minimum.** EVM `MtxRelayFee` requires fee mode `NONE`, `t.fee == 0` and takes
-`t.value` as the fee with no lower bound ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27) step 2); the Soroban
+`t.value` as the fee with no lower bound ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027) step 2); the Soroban
 `relay-fee` contract (`smartcontracts/soroban/contracts/relay-fee/src/lib.rs`) has no amount check; no relay-fee router
 or wrapper on any family (`evm/src/metatx/MtxRelayFee.sol`, `near/relayfee`, `near/token/src/relayfee.rs`,
 `algorand/contracts/relayfee.py`, `solana/programs/scaas/src/wrappers.rs`, Cosmos `relayfee`, Sui / Aptos
-`relayfee`, TON router) has a `min_fee` / `min_amount`. CTR-MTX-27: "The payment is optional: the same call can always
+`relayfee`, TON router) has a `min_fee` / `min_amount`. CTR-MTX-0027: "The payment is optional: the same call can always
 be submitted without it."
 
 ## 2. The options
@@ -117,14 +117,14 @@ be submitted without it."
   Sui / Aptos `relayfee`, NEAR `relayfee` + the 13 `relay_fee_<entry>` token wrappers, Algorand `relayfee.py`, TON
   router. Plus vectors, gas re-pins and the audit scope. Must land **before the freeze** (work order item 7).
 - **Who maintains:** nobody after deploy. The routers have no owner and no admin by rule (EVM stateless CREATE2; Cosmos
-  refuses an admin; Sui / Aptos packages immutable, NET-SUI-15 / NET-APT-20), so the number is either a constant in the
+  refuses an admin; Sui / Aptos packages immutable, NET-SUI-0015 / NET-APT-0020), so the number is either a constant in the
   code or a constructor argument. Changing it means a new router: on EVM a new CREATE2 address on every chain, and every
   client signs `relayer = router`, so outstanding signed payments to the old router stay valid only there.
 - **Failure / abuse:** a contract cannot know the native/token rate or the operator's cost, so the on-chain number is
   a token amount, i.e. option (b) frozen. It does not protect the relayer any better than (a)–(c): the relayer already
   decides off chain whether to submit, and only the relayer loses on an under-priced job. What it adds is a restriction
   on users: a payee self-relay or a sponsored bound-payee payment (`relay_bound_payee`) with a small or 0 fee becomes
-  impossible through the router, against "the payment is optional" (CTR-MTX-27) and the spirit of "fee may be 0"
+  impossible through the router, against "the payment is optional" (CTR-MTX-0027) and the spirit of "fee may be 0"
   (owner 2026-10-20). A per-token on-chain table would need an admin or a registry, which the routers deliberately do
   not have.
 - **Cost if wrong:** frozen into immutable contracts on every chain; a wrong number means a redeploy of every router and

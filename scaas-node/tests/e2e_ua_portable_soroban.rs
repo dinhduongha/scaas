@@ -78,12 +78,14 @@ const STELLAR_ACCOUNT: u16 = 0x0011;
 
 alloy::sol! {
     struct SolKem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct SolAttrs { bytes pqzKey; bytes32 pqzPopHash; SolKem kem; bytes32 kemPkHash; }
     struct SolMember { uint16 kind; bytes32 id; uint16 weight; }
     struct SolStructure { uint16 threshold; SolMember[] members; }
     struct SolInnerSig { uint16 index; bytes sig; }
     struct SolMemberSig { uint16 index; SolInnerSig[] members; bytes sig; }
     struct SolSig { bytes keyData; bytes signature; SolMemberSig[] members; }
+    // ZAP-0054: the payment KEM entries (`registrationOf` and `UARegistered` carry them empty)
+    struct SolPaymentKem { uint8 family; uint64 version; SolKem kem; SolSig sig; }
+    struct SolAttrs { bytes pqzKey; bytes32 pqzPopHash; SolKem kem; bytes32 kemPkHash; SolPaymentKem[] paymentKems; }
     function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32 ua);
     function register(uint16 kind, bytes keyData, SolAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
     function registerMsig(SolStructure structure, SolAttrs attrs, SolMemberSig[] pop, bytes pqzPop) external returns (bytes32);
@@ -181,11 +183,18 @@ fn kem_eq(what: &str, a: &KemKey, b: &KemKey) {
 impl Rec {
     fn of_row(r: &Value) -> Rec {
         let a = &r["args"]["attrs"];
+        // ZAP-0054: Soroban has no payment KEM record; an EVM row's empty `paymentKems` drops, a non-empty one is refused
+        assert_eq!(
+            a["paymentKems"].as_array().map(Vec::len),
+            Some(0),
+            "a portable row carries an empty paymentKems"
+        );
         let attrs = UAAttrs {
             pqz_key: hx(&a["pqzKey"]),
             pqz_pop_hash: hx32(&a["pqzPopHash"]),
             kem: kem_of_row(&a["kem"]),
             kem_pk_hash: hx32(&a["kemPkHash"]),
+            payment_kems: vec![],
         };
         Rec {
             kind: r["kind"].as_u64().unwrap() as u16,
@@ -209,6 +218,7 @@ impl Rec {
             pqz_pop_hash: by32(field(a, "pqz_pop_hash")),
             kem: kem_sc(field(a, "kem")),
             kem_pk_hash: by32(field(a, "kem_pk_hash")),
+            payment_kems: vec![],
         };
         Rec {
             kind: kind as u16,
@@ -338,7 +348,10 @@ fn evm_kem(k: &KemKey) -> Value {
 }
 
 fn evm_attrs(a: &UAAttrs) -> Value {
-    json!({"pqzKey": h(&a.pqz_key), "pqzPopHash": h(&a.pqz_pop_hash), "kem": evm_kem(&a.kem), "kemPkHash": h(&a.kem_pk_hash)})
+    // a `Rec` never holds payment KEM entries (Soroban has no record of them)
+    assert!(a.payment_kems.is_empty());
+    json!({"pqzKey": h(&a.pqz_key), "pqzPopHash": h(&a.pqz_pop_hash), "kem": evm_kem(&a.kem), "kemPkHash": h(&a.kem_pk_hash),
+        "paymentKems": []})
 }
 
 fn evm_member_sigs(m: &[MemberSig]) -> Vec<Value> {
@@ -357,6 +370,10 @@ fn evm_sig(kind: u16, stored: &[u8]) -> Value {
 }
 
 fn attrs_json(a: &UAAttrs) -> Value {
+    assert!(
+        a.payment_kems.is_empty(),
+        "a Soroban registration carries no payment KEM entry"
+    );
     json!({"pqz_key": h(&a.pqz_key), "pqz_pop_hash": h(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kem_pk_hash": h(&a.kem_pk_hash)})
 }
 
@@ -393,6 +410,10 @@ fn sol_attrs(a: &UAAttrs) -> SolAttrs {
         pqzPopHash: a.pqz_pop_hash.into(),
         kem: sol_kem(&a.kem),
         kemPkHash: a.kem_pk_hash.into(),
+        paymentKems: {
+            assert!(a.payment_kems.is_empty());
+            vec![]
+        },
     }
 }
 
@@ -543,7 +564,7 @@ async fn simulate_rpc(
         .extend(extra.as_object().unwrap().clone());
     let body =
         json!({"jsonrpc": "2.0", "id": 1, "method": "simulateTransaction", "params": params});
-    reqwest::Client::new()
+    scaas_rpc::tls::client()
         .post(rpc_url())
         .json(&body)
         .send()
@@ -728,7 +749,7 @@ fn call_job(registry: &str, f: &str, args: Value) -> Value {
     json!({"id": id, "kind": "call", "op": {"contract": registry, "function": f, "args": args, "valid_until": now() + 600}})
 }
 
-/// A member's acceptance as the node's `ua_metatx` job (CTR-UA-37).
+/// A member's acceptance as the node's `ua_metatx` job (CTR-UA-0037).
 fn accept_job(registry: &str, ua: &[u8; 32], slot: &MemberSig, relayer: &Value) -> Value {
     let id = JOB.fetch_add(1, Ordering::Relaxed);
     let member_sig = json!({"index": slot.index, "key_data": "0x", "sig": h(&slot.sig)});
@@ -984,7 +1005,7 @@ fn deploy_evm(id: u64, rpc: &str) -> Address {
         .env("FOUNDRY_PROFILE", "scaas-testnet")
         // owner X1: the registry's txGasCap, the deploy book's value; a local anvil applies EIP-7825's 2^24
         .env("TX_GAS_CAP", "16777216")
-        .env("DEPLOY_NAME", format!("local-{id}-testnet")) // NET-EVM-13: an anvil is not in chain-uids.json
+        .env("DEPLOY_NAME", format!("local-{id}-testnet")) // NET-EVM-0013: an anvil is not in chain-uids.json
         .status()
         .expect("forge in PATH");
     assert!(st.success(), "forge script on chain {id}");
@@ -1004,7 +1025,8 @@ impl Evm {
     }
 
     async fn view<C: SolCall>(&self, c: C) -> C::Return {
-        let p = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         C::abi_decode_returns(
             &p.call(
                 TransactionRequest::default()
@@ -1022,7 +1044,7 @@ impl Evm {
         let from: PrivateKeySigner = DEPLOYER_KEY.parse().unwrap();
         let p = ProviderBuilder::new()
             .wallet(EthereumWallet::from(from))
-            .connect_http(self.rpc.parse().unwrap());
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let r = p
             .send_transaction(
                 TransactionRequest::default()
@@ -1062,11 +1084,17 @@ impl Evm {
     async fn rec(&self, ua: &[u8; 32]) -> Rec {
         let r = self.view(registrationOfCall { ua: ua.into() }).await;
         let a = r.attrs;
+        // ZAP-0054: `registrationOf` returns `attrs.paymentKems` empty in every case
+        assert!(
+            a.paymentKems.is_empty(),
+            "registrationOf: paymentKems not empty"
+        );
         let attrs = UAAttrs {
             pqz_key: a.pqzKey.to_vec(),
             pqz_pop_hash: a.pqzPopHash.0,
             kem: kem_sol(&a.kem),
             kem_pk_hash: a.kemPkHash.0,
+            payment_kems: vec![],
         };
         let pop = if r.kind == MSIG && !r.pop.is_empty() {
             self.msig_pop(ua, &r.keyData, &r.pop).await
@@ -1085,7 +1113,8 @@ impl Evm {
     /// Owner 2026-11-03: an `msig` keeps `keccak256(pop)` (`popOf`'s 32 bytes) and a hash per slot, not the `pop`: it is rebuilt from the
     /// registry's `UAMemberSig` events of purpose `pop`, in index order, each slot checked against `memberSigHashOf`, the whole against `hash`.
     async fn msig_pop(&self, ua: &[u8; 32], key_data: &[u8], hash: &[u8]) -> Vec<u8> {
-        let p = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let f = Filter::new()
             .address(self.registry)
             .event_signature(UAMemberSig::SIGNATURE_HASH)
@@ -1140,7 +1169,8 @@ impl Evm {
     /// `(key, pqz_pop_hash, sig)` of a `setPqzKey` key: the key is the SSTORE2 pointer's code, past its STOP byte.
     async fn pqz(&self, ua: &[u8; 32]) -> (Vec<u8>, [u8; 32], Vec<u8>) {
         let k = self.view(pqzKeyOfCall { ua: ua.into() }).await;
-        let p = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let code = p.get_code_at(k.ptr).await.unwrap();
         (
             code[1..].to_vec(),
@@ -1234,7 +1264,8 @@ impl EvmLane {
                 .unwrap()
                 .to_string()
         };
-        let p = ProviderBuilder::new().connect_http(e.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), e.rpc.parse().unwrap());
         let hash: B256 = tx.parse().unwrap();
         println!(
             "COPY evm {} {what}: gas_used {} (call job)",
@@ -1313,7 +1344,7 @@ fn set_attrs(set: &str) -> (UAAttrs, Vec<u8>, [u8; 32]) {
     )
 }
 
-/// `a` without its KEM key: an `msig` has none (CTR-UA-32, T66a), its attributes are the PQZ key only.
+/// `a` without its KEM key: an `msig` has none (CTR-UA-0032, T66a), its attributes are the PQZ key only.
 fn pqz_only(a: &UAAttrs) -> UAAttrs {
     UAAttrs {
         kem: KemKey::default(),
@@ -1747,7 +1778,8 @@ async fn ua_portable_copy_evm_soroban_evm() {
     let (m1, m2) = ("mldsa65#2", "msig-pq/n2816-kmax65536");
     copy_registration(c, m1, &none).await;
     let r = Rec::of_row(&row("registrations", m2));
-    let p = ProviderBuilder::new().connect_http(c.a.rpc.parse().unwrap());
+    let p =
+        ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), c.a.rpc.parse().unwrap());
     let e = p
         .call(
             TransactionRequest::default()
@@ -2094,7 +2126,7 @@ async fn ua_portable_network_fit() {
             &attrs.pqz_key,
         );
 
-        // the largest `register`: 16 of 16 with PQZ (an `msig` has no KEM key, CTR-UA-32), whole and split; the same record's
+        // the largest `register`: 16 of 16 with PQZ (an `msig` has no KEM key, CTR-UA-0032), whole and split; the same record's
         // set_kem_key, 16 slots: `KemHolder` at the host's simulation (`relayer = None`: the chain checks), dead, nothing signed
         // or stored
         let group = |k: usize, len: usize, t: u16| {
@@ -2168,7 +2200,7 @@ async fn ua_portable_network_fit() {
             .job_args(&none);
         n.mined(&format!("register_msig 15 slots {set}"), f, args)
             .await;
-        // the heavy member is listed, the `pop` did not hold it (CTR-UA-37): the largest `Ua(ua)` an acceptance loads, one `mldsa65` slot
+        // the heavy member is listed, the `pop` did not hold it (CTR-UA-0037): the largest `Ua(ua)` an acceptance loads, one `mldsa65` slot
         let heavy_id = heavy.members[at].0.ua;
         let m = member_message(
             MLDSA65,
@@ -2599,7 +2631,7 @@ async fn pop_job(n: &Node, seed: u8, size: usize) -> Value {
     )
 }
 
-/// What the real host answers for the Soroban spend stop (NET-SOR-14): `tx_fee` against the balances, plain and fee-bumped,
+/// What the real host answers for the Soroban spend stop (NET-SOR-0014): `tx_fee` against the balances, plain and fee-bumped,
 /// `SUCCESS` and `FAILED`, whose `resultXdr` are the bytes of `adapters::soroban`'s tests; `lane_balance` of a funded and an
 /// unfunded account; the entry limit's exact edge; a job over it refused at build.
 #[tokio::test]
@@ -2821,7 +2853,7 @@ async fn host_refuses(n: &Node, name: &str, f: &str, args: Value, code: u32) {
     );
 }
 
-/// `KemHolder` (CTR-UA-32): an `msig` has no KEM key, at `register` or `set_kem_key`.
+/// `KemHolder` (CTR-UA-0032): an `msig` has no KEM key, at `register` or `set_kem_key`.
 const KEM_HOLDER: u32 = 14;
 
 /// A slot kind's registered members, junk signatures of its length.
@@ -2901,7 +2933,7 @@ impl Pool {
     }
 
     /// `count` members needed for a later record and one heavy member: a later write's size does not need a `register` of the same
-    /// size. Only an accepted slot writes (CTR-UA-37), so up to `edge` the light members sign the `pop` and past it the heavy member
+    /// size. Only an accepted slot writes (CTR-UA-0037), so up to `edge` the light members sign the `pop` and past it the heavy member
     /// registers alone and `accept_all` follows. `(record, the later record's slots)`.
     fn light_and_heavy(
         &self,
@@ -3018,7 +3050,7 @@ async fn ua_portable_relayer_table() {
         assert!(ok, "register_frost {t} of 16");
     }
 
-    // `msig` slots per set per kind: `register` with attributes (the PQZ key only: an `msig` has no KEM key, CTR-UA-32), then
+    // `msig` slots per set per kind: `register` with attributes (the PQZ key only: an `msig` has no KEM key, CTR-UA-0032), then
     // `set_pqz_key`; the KEM key at `register` and `set_kem_key` are `KemHolder` on the host, at every size
     for (si, set) in SETS.iter().enumerate() {
         let (attrs, proof, _) = set_attrs(set);
@@ -3541,7 +3573,7 @@ async fn ua_portable_attestation_binds() {
     binds_on_host(&n, "register_msig pop.sig", &base, &o).await;
 }
 
-/// Owner 2026-11-01, CTR-UA-33.A on Soroban: every `frost-bn254` shape registers on the real host. A key over 15,360 B leaves the
+/// Owner 2026-11-01, CTR-UA-0033.A on Soroban: every `frost-bn254` shape registers on the real host. A key over 15,360 B leaves the
 /// event and nothing else: its `ua` is the key's, `registration_of` returns it byte for byte. Threshold 1 exists on no chain.
 #[tokio::test]
 #[ignore]

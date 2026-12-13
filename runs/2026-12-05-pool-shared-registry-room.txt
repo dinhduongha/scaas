@@ -1,0 +1,76 @@
+# pool-shared Task 25-0: the registry's room (plan 2026-12-05-pqz-anonymity-l2, owner 2026-12-06)
+# runtime / init in bytes, forge build src --sizes --json (Foundry 1.9.0, solc 0.8.38, amsterdam, optimizer 200);
+# libraries measured from out/ as scripts/size_gate.py does; line = the size-baseline row (a ratchet), T-1 in brackets
+
+step | contract | before | after | line
+base (285aeb829) | UARegistry | 35,049 / 46,539 | - | 35,049 (plain T-1 35,286)
+base (285aeb829) | UARegistryAuxLib | 35,152 | - | 35,152 (library T-1 35,694)
+base (285aeb829) | UARegistryRegLib | 31,792 | - | 31,792 (library T-1 35,694)
+base (285aeb829) | UARegistryCoreLib | 23,843 | - | 23,843 (library T-1 35,694)
+2.1 AuxLib's predecessor decode | UARegistryAuxLib | 35,152 | 35,152 | nothing to change at 25-0: UAAttrs has no paymentKems field yet; variant 6 / the split decode lands with the field (25c)
+2.2 bodies off the face | UARegistry | 35,049 / 46,539 | 32,334 / 43,863 | keyOf, kemKeyOf, muSig2KeyOf, frostKeyOf -> UARegistryPayLib (no contract reads them on chain)
+2.2 bodies off the face | UARegistryPayLib | - | 5,796 | new row (library)
+2.3 forwarder shape | - | - | - | not needed: the target is met after 2.2
+2.4 duplicated helpers | - | - | - | not needed: the target is met after 2.2
+
+target before 25a: UARegistry <= 35,286 - 1,793 = 33,493 B: 32,334 B (1,159 B under the target, 2,952 B under T-1)
+AuxLib, RegLib, CoreLib unchanged; every library under 35,694 B. size gate: 0 errors, 187 contracts.
+
+measured first in a scratch copy (src at e35e0689e): six views moved (+ msigOf, kemKeyAt) gave UARegistry 30,530 B; not
+taken, msigOf (PqzCore) and kemKeyAt (PqGroupBase, PqGroupTree) are read on chain and stay on the face.
+
+moved views, gas through the face (test/ua/UARegistryRoom.t.sol test_movedViews_gasPinned, one isolated call), old -> new:
+keyOf (MuSig2 aggregate key) 6,852 -> 11,092
+kemKeyOf (a PQ holder's KEM key) 14,478 -> 21,034
+muSig2KeyOf 18,458 -> 22,768
+frostKeyOf 27,386 -> 31,992
+requireAuthorized and the other hot views: unchanged (test_b_hotViewsRunInNoLibrary, UAGas, UARegistryGroups).
+
+# Task 25a: setPaymentKemKey and its views (ZAP-54 / PQP-80), five forwarders on the face (paymentKemFamilies a constant there)
+step | contract | before | after | line
+25a | UARegistry | 32,334 | 33,180 | 35,286 (plain T-1); 25-0's target 33,493 for ten forwarders: 846 B for six entries
+25a | UARegistryPayLib | 5,796 | 11,561 | 35,694 (library T-1)
+25a | UARegistryAuxLib | 35,152 | 35,206 | 35,694 (UAStore.kemAt reads through the shared split)
+25a | UARegistryCoreLib | 23,843 | 23,887 | 35,694 (PURPOSE_PAYMENT_KEM in the portable purpose list)
+25a | UARegistryRegLib | 31,792 | 31,792 | 35,694
+size gate: 0 errors, 188 contracts.
+
+moved views, gas through the face (UARegistryRoom.t.sol test_movedViews_gasPinned), old -> new at 25a (six face selectors added):
+keyOf 11,092 -> 11,136; kemKeyOf 21,034 -> 21,268; muSig2KeyOf 22,768 -> 22,765; frostKeyOf 31,992 -> 32,006
+requireAuthorized and the hot views: unchanged (UAGas, UARegistryGroups --isolate green).
+
+# Task 25b: setPaymentRequest and its views (ZAP-54 / PQP-80), four forwarders on the face
+step | contract | before | after | line
+25b | UARegistry | 33,180 | 34,181 | 35,286 (plain T-1): 1,105 B left for 25c
+25b | UARegistryPayLib | 11,561 | 14,495 | 35,694 (library T-1)
+25b | UARegistryAuxLib | 35,206 | 35,206 | 35,694
+25b | UARegistryCoreLib | 23,887 | 23,887 | 35,694
+25b | UARegistryRegLib | 31,792 | 31,792 | 35,694
+size gate: 0 errors, 188 contracts.
+
+moved views, gas through the face, old -> new at 25b (four face selectors added):
+keyOf 11,136 -> 11,070; kemKeyOf 21,268 -> 21,248; muSig2KeyOf 22,765 unchanged; frostKeyOf 32,006 -> 32,008
+the face's dispatch moved the hot paths: requireAuthorized callers -22 per call in sdk_gas (UAGas, UARegistryGroups
+--isolate green, within their pins); registrationOf (UARegistryUaPortable) gen 2 +110, gen 1 +154; PqChat's member key
+reads +162 a member (sdk_gas app_3 rows, PqChatTreeGas pins).
+
+# Task 25c: paymentKems at registration (ZAP-54 / PQP-80): RegLib _entries, the six registration selectors moved
+step | contract | before | after | line
+25c | UARegistry | 34,181 | 34,346 | 35,286 (plain T-1): the face's calldata checks of the deeper UAAttrs
+25c | UARegistryRegLib | 31,792 | 34,503 | 35,694 (library T-1): the entries' loop, UAPayKem's check and store
+25c | UARegistryAuxLib | 35,206 | 35,303 | 35,694 (library T-1): registrationOf in IUARegistrationRead's shape (391 B left)
+25c | UARegistryPayLib | 14,495 | 14,495 | 35,694
+25c | UARegistryCoreLib | 23,887 | 23,887 | 35,694
+size gate: 0 errors, 188 contracts.
+measured first: AuxLib returning IUARegistry.UAAttrs (the full encoder) was 35,756 B, 62 B over its line; not taken.
+
+moved views, gas through the face, old -> new at 25c (six face selectors changed value):
+keyOf 11,070 -> 11,114; kemKeyOf 21,248 -> 21,292; muSig2KeyOf 22,765 -> 22,677; frostKeyOf 32,008 -> 31,985
+
+# Review round 1, Codex F-2: _payOk's msig arm by UARegistryCoreLib.msigOk (the current accepted quorum)
+step | contract | before | after | line
+F-2 | UARegistryPayLib | 14,495 | 17,433 | 35,694 (library T-1): msigOk's call encodes the MemberSig[] tree from calldata
+F-2 | UARegistry | 34,346 | 34,346 | 35,286
+F-2 | UARegistryCoreLib | 23,887 | 23,887 | 35,694
+F-2 | UARegistryRegLib | 34,503 | 34,503 | 35,694
+F-2 | UARegistryAuxLib | 35,303 | 35,303 | 35,694

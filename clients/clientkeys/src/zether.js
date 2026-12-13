@@ -6,7 +6,7 @@
 // `zether-prover/src/keys.rs` + `schnorr.rs` (pinned by test/vectors/r33_keys.json and schnorr_*.json),
 // so the browser does not need the 1 MB prover wasm just to register. `x` is sealed like the seed
 // (vault.js) and never sent anywhere; only `Y`, `UA` and the PoP leave the device. The UA, the PoP and the
-// owner-op signature are the UA registry's (accounts.md CTR-UA-07, CTR-UA-16; ids and digests from ua.js).
+// owner-op signature are the UA registry's (accounts.md CTR-UA-0007, CTR-UA-0016; ids and digests from ua.js).
 import { bls12_381 } from "@noble/curves/bls12-381.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
@@ -82,7 +82,8 @@ export function deriveMasterSk(curve, seed) {
 }
 
 export function deriveChildSk(curve, parent, index) {
-  return hkdfModR(curve, lamportPk(parent, index));
+  // core-l0 CZT-10: the index by the same rule as every path (an index past 2^32 - 1 throws, never wraps)
+  return hkdfModR(curve, lamportPk(parent, pathIndex(index)));
 }
 
 export function encodePoint(curve, P) {
@@ -105,7 +106,7 @@ export function decodePoint(curve, bytes) {
 /** The UA kind of the Zether key: `zether-bls12381` 0x0141 (accounts.md §1.6). */
 export const zetherKind = (curve) => (curveOf(curve), 0x0141);
 
-/** `Y = g^x`, `UA = keccak256(TAG(zether-<curve>) ‖ Y)` (ZetherTypes.toUA, CTR-UA-16). */
+/** `Y = g^x`, `UA = keccak256(TAG(zether-<curve>) ‖ Y)` (ZetherTypes.toUA, CTR-UA-0016). */
 export function confPublic(curve, x) {
   const { Point } = curveOf(curve);
   const s = typeof x === "bigint" ? x : toInt(x);
@@ -157,12 +158,15 @@ function challenge(curve, R, Y, msg) {
   );
 }
 
-/** `sig = R ‖ be32(z)`. `k` only for vectors; otherwise hedged `k = H(x ‖ msg ‖ CSPRNG) mod r`. */
-export function schnorrSign(curve, x, msg, k) {
+/** `sig = R ‖ be32(z)`, the nonce hedged inside: `k = H(x ‖ msg ‖ CSPRNG) mod r`. CTR-ZTH-0025 (core-l0 ZP-CZT-5): the
+ *  export takes no caller nonce (a fourth argument throws); the vectors' fixed-nonce form lives outside the shipped module,
+ *  in `scripts/zether-vector-nonce.mjs` (Fable F-6). */
+export function schnorrSign(curve, x, msg, ...rest) {
+  if (rest.length) throw new Error("schnorrSign takes no nonce (CTR-ZTH-25): schnorrSign(curve, x, msg)");
   const { Point } = curveOf(curve);
   const r = Point.Fn.ORDER;
   const xs = toInt(x);
-  let nonce = k;
+  let nonce = 0n;
   while (!nonce) {
     const wide = sha512(concatBytes(word(xs), msg, crypto.getRandomValues(new Uint8Array(32))));
     nonce = toInt(wide) % r;
@@ -214,11 +218,22 @@ export function zetherPop(curve, x, ...rest) {
 }
 
 // The purposes a Zether UA signs: no contract accepts `member` (the kind is SIGNING, not MEMBER) or `zether-auth` (no PQZ key).
-const ZETHER_PURPOSES = ["metatx", "metatx-cancel", "keyop", "payee-fee", "vp", "vc-anchor", "trade", "zether-owner"];
+// `zether-pool`: a hidden deposit's depositor and a pool's `aspUA` (ZAP-0015, ZAP-0026; review S-7).
+const ZETHER_PURPOSES = [
+  "metatx",
+  "metatx-cancel",
+  "keyop",
+  "payee-fee",
+  "vp",
+  "vc-anchor",
+  "trade",
+  "zether-owner",
+  "zether-pool",
+];
 
 /**
  * The `sig` a Zether UA gives every UA-ledger write (metatx, metatx-cancel, keyop, payee-fee, vp, vc-anchor, trade,
- * zether-owner): Schnorr by `x` over `uaMessage(0x0141, purpose, digest)`, returned RAW as `R‖z` (160 bytes); the
+ * zether-owner, zether-pool): Schnorr by `x` over `uaMessage(0x0141, purpose, digest)`, returned RAW as `R‖z` (160 bytes); the
  * registry reads `Y` from its record. A token's `bytes auth` wants `abi.encode(bytes(""), sig)`, `requireAuthorized` and
  * the owner ops (`zetherOwnerSig`) take `UASig{signature: sig}` (`uaSig` in ua.js). Spends carry no signature: the
  * proof alone authorizes them (UA-6).
@@ -328,7 +343,7 @@ export const openConfKey = openVault;
 // (`[b]G == C − [x]D`, one comparison): a stale or wrong value is dropped, never spent — the prover
 // and the contract would refuse a proof built on it anyway. Balances are BigInt (they pass 2^53).
 //
-// ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7): every
+// ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7): every
 // `acc` / `pending` these functions take (`state.acc`, the ciphertexts `readBalance` hands to `decrypt`) must be the
 // holder's own account as a reading layer meeting R1–R7 read it: one source the holder trusts (their own node, a node they
 // configured, a verifying light client), the configured chain, one final block, storage words (not views), a token the
@@ -356,14 +371,35 @@ export function checkBalance(curve, x, acc, balance) {
   return m.equals(b === 0n ? Point.ZERO : Point.BASE.multiply(b));
 }
 
+// the marker of an exact `accSeq` in `sealBalanceCache`'s JSON, rewritten as the value of an `accSeq` key only (cx D-11)
+const U64 = "\u0000u64:";
+const U64_QUOTED = /"accSeq":"\\u0000u64:(\d+)"/g;
+
+/** cx F-7 / D-11: `accSeq` as a uint64 `bigint`: a `bigint` or a decimal string over the whole range, a Number only while
+ *  it is a safe integer (past 2^53 `JSON.parse` has already rounded it); anything else `null`, refused by the callers. */
+function seqOf(v) {
+  const n =
+    typeof v === "bigint"
+      ? v
+      : typeof v === "string" && /^\d{1,20}$/.test(v)
+        ? BigInt(v)
+        : typeof v === "number" && Number.isSafeInteger(v)
+          ? BigInt(v)
+          : -1n;
+  return n >= 0n && n < 1n << 64n ? n : null;
+}
+
 function cacheKey(x) {
   return hkdf(sha256, typeof x === "bigint" ? word(x) : x, undefined, CACHE_INFO, 32);
 }
 
-/** Seal the cache entries (`{key: {ua, token, accSeq, balance}}`) under `x`. */
+/** Seal the cache entries (`{key: {ua, token, accSeq, balance}}`) under `x`: `balance` a decimal string, `accSeq` a JSON
+ *  integer written digit for digit (core-l0 CZT-11: exact past 2^53, the box's bytes as before). */
 export async function sealBalanceCache(curve, x, entries) {
   const k = cacheKey(x);
-  const json = JSON.stringify(entries, (_, v) => (typeof v === "bigint" ? v.toString() : v));
+  const json = JSON.stringify(entries, (key, v) =>
+    typeof v === "bigint" ? (key === "accSeq" ? `${U64}${v}` : v.toString()) : v,
+  ).replace(U64_QUOTED, '"accSeq":$1');
   try {
     return await seal(k, utf8ToBytes(json), `zether-cache:${curve}`);
   } finally {
@@ -376,8 +412,13 @@ export async function openBalanceCache(curve, x, box) {
   if (!box) return {};
   const k = cacheKey(x);
   try {
-    const entries = JSON.parse(new TextDecoder().decode(await open(k, box, `zether-cache:${curve}`)));
-    for (const e of Object.values(entries)) e.balance = BigInt(e.balance);
+    // `accSeq` read digit for digit (a JSON number past 2^53 would round)
+    const text = new TextDecoder().decode(await open(k, box, `zether-cache:${curve}`));
+    const entries = JSON.parse(text.replace(/"accSeq":(\d+)/g, '"accSeq":"$1"'));
+    for (const e of Object.values(entries)) {
+      e.balance = BigInt(e.balance);
+      e.accSeq = BigInt(e.accSeq);
+    }
     return entries;
   } catch {
     return {};
@@ -390,7 +431,9 @@ export async function openBalanceCache(curve, x, box) {
  *  never replace it — a backend knowing `Y` can build an `acc` for any balance within the device bound. */
 function staleSeq(entries, state) {
   const e = entries[keyOf(state)];
-  return !!e && Number(state.accSeq) < e.accSeq;
+  const seq = seqOf(state.accSeq);
+  // core-l0 CZT-11: compared as integers, past 2^53 too; an unreadable or rounded `accSeq` counts as stale (cx F-7)
+  return seq === null || (!!e && seq < BigInt(e.accSeq));
 }
 
 /**
@@ -401,7 +444,7 @@ function staleSeq(entries, state) {
 export function setCachedBalance(curve, x, entries, state, balance) {
   const b = BigInt(balance);
   if (staleSeq(entries, state) || b < 0n || !checkBalance(curve, x, state.acc, b)) return false;
-  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq: Number(state.accSeq), balance: b };
+  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq: seqOf(state.accSeq), balance: b };
   return true;
 }
 
@@ -433,6 +476,7 @@ export function cacheAfterRollOver(curve, x, entries, state, pending) {
  */
 export async function readBalance(curve, x, entries, state, decrypt) {
   const e = entries[keyOf(state)];
+  if (seqOf(state.accSeq) === null) throw new Error(`accSeq ${state.accSeq} is not an exact uint64 (cx F-7)`);
   if (staleSeq(entries, state)) throw new Error(`acc with accSeq ${state.accSeq} is older than the cached ${e.accSeq}`);
   if (e && checkBalance(curve, x, state.acc, e.balance)) return { balance: e.balance, source: "cache" };
   const tries = [];

@@ -68,7 +68,7 @@ coefficient `16·(j mod s_aud) + i` → the disclosure statement needs the offse
 pqz-stmt, `PqzCore.disclosureStatement`, provers / verifiers, vectors; (2) the group map `g(j) = ⌊j / s_aud⌋` (auditor on)
 / `⌊j / 4⌋` (off) everywhere (`pqz_rel.c` shapes, `pqz.h` `PQZ_TXM_GROUPS`, pqz-stmt, `PqzCore._legOf`, `cs.rs`, `sv.rs`,
 the Enc group seeds, the auditor's Dec) — new R_TXM shapes need codegen / e-s1 / e-s0 runs and `MAX_PROOF` checks;
-(3) state in SET.md / CTR-PQZ-04 that `s_aud` at n2304 rests on the dual_hybrid − offset heuristic with a 3-β margin;
+(3) state in SET.md / CTR-PQZ-0004 that `s_aud` at n2304 rests on the dual_hybrid − offset heuristic with a 3-β margin;
 (4) F-4's contract rule.
 
 **Fix without an id bump (tooling, docs, robustness), triage in the fix brief:** R0-2 = R0-C7 = F-5 (e_s0 certifies a

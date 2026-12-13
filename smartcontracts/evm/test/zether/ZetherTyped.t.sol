@@ -264,7 +264,7 @@ abstract contract ZetherNamedBase is ZetherFixture {
         u.fee = fee;
     }
 
-    /// The address binding of `e` (`executeMetaTransaction`'s, CTR-ZTH-06), as a client computes it.
+    /// The address binding of `e` (`executeMetaTransaction`'s, CTR-ZTH-0006), as a client computes it.
     function _bindingOf(NormalZetherToken t, MetaTxLib.Envelope memory e) internal view returns (bytes32) {
         return _addrBinding(
             t,
@@ -946,9 +946,25 @@ contract ZetherTypedWrappedTest is ZetherNamedBase {
         c.features = 1 << GovernanceBits.PAYABLE;
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            bytes(""), SCALE, uint256(1) << 40, FEE, dMode, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: bytes(""),
+            shieldScale: SCALE,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         w = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "zw"))
         );
@@ -1335,9 +1351,25 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
         c.features = 1 << GovernanceBits.PAYABLE;
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(new MockERC20("USD", "USD", 6)), 1, 1);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            bytes(""), SCALE, uint256(1) << 40, FEE, dMode, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: bytes(""),
+            shieldScale: SCALE,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         w = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "zw"))
         );
@@ -1368,7 +1400,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                 j.readBytes(_p(op, "proof")),
                 _uaSigOf(op)
             ),
-            IZetherToken.AccountNotRegistered.selector
+            // the row's beneficiary: an unshield's recipient rule, before the proof (CTR-ZTH-0005, 2026-12-08)
+            IUALedger.UANotRegistered.selector
         );
     }
 
@@ -1403,7 +1436,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                     j.readBytes(_p(op, "proof")),
                     _uaSigOf(op)
                 ),
-                IZetherToken.AccountNotRegistered.selector
+                // the row's beneficiary: an unshield's recipient rule, before the proof (CTR-ZTH-0005, 2026-12-08)
+                IUALedger.UANotRegistered.selector
             );
         }
     }
@@ -1476,7 +1510,8 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
                 j.readBytes(_p(op, "proof")),
                 _uaSigOf(op)
             ),
-            bytes4(keccak256("UnknownUnderlying(address)"))
+            // the row's beneficiary, before the leg (CTR-ZTH-0005, 2026-12-08)
+            IUALedger.UANotRegistered.selector
         );
     }
 

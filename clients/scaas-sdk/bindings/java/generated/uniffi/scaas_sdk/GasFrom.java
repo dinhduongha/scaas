@@ -18,7 +18,7 @@ public sealed interface GasFrom {
   
   
     /**
-     * a row of the named module table, the profile having opted in
+     * a row of the named module table, the chain profile having opted in
      */
   record Module(
     java.lang.String v1) implements GasFrom {
@@ -29,7 +29,7 @@ public sealed interface GasFrom {
   }
   
     /**
-     * a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+     * a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
      */
   record Reference() implements GasFrom {
     

@@ -1,0 +1,4 @@
+# 4a mutants at commit 4741ef51d (name | outcome | test)
+gen-merged-in-digest | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
+gen-merged-not-written | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

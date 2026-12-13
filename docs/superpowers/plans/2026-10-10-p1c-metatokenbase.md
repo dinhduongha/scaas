@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give every token the creation-time feature flags and the one-owner administration model of CTR-TOK-22
+**Goal:** Give every token the creation-time feature flags and the one-owner administration model of CTR-TOK-0022
 through an external library `AdminLib` (ERC-7201 `scaas.token`), gate pay behind `PAYABLE`, move init/provenance into
 that namespace, replace the Hedera children by the implementation immutable `IS_HEDERA` with `HederaLib`, and move kind
 `NORMAL` (`NormalToken`) fully onto it (`MINTABLE` role instead of `minter`, `BURNABLE`, `PAYABLE`); the wrapper
@@ -19,8 +19,8 @@ keeps one-line wrappers (`grantRole` …), the views, ERC-165, the `PAYABLE` gat
 OpenZeppelin Contracts 5.2.0, forge-std 1.16.2; `scaas-node` e2e (Rust, `cargo test --ignored`) as the deploy check.
 
 **Spec:** `docs/history/specs/2026-10-08-token-tree-design.md` (§2 T2/T3/T8/T11, §4, §5 Features, §7 TokenConfig);
-normative: `docs/contracts/token-wrappers.md` CTR-TOK-10, -21, -22, -23, -24, -25; `docs/contracts/asset-suite.md`
-CTR-AS-17; `docs/contracts/metatx.md` CTR-MTX-07; TODO.md §00 "P1c notes" (a)–(e).
+normative: `docs/contracts/token-wrappers.md` CTR-TOK-0010, -0021, -0022, -0023, -0024, -0025; `docs/contracts/asset-suite.md`
+CTR-AS-0017; `docs/contracts/metatx.md` CTR-MTX-0007; TODO.md §00 "P1c notes" (a)–(e).
 
 ## Global Constraints
 
@@ -30,7 +30,7 @@ CTR-AS-17; `docs/contracts/metatx.md` CTR-MTX-07; TODO.md §00 "P1c notes" (a)�
   `timeout 900 scripts/capped bash -c 'cd smartcontracts/evm && forge test …'`. `rtk` rewrites git/grep output: use
   `/usr/bin/grep`, `rtk proxy git diff`.
 - Build pins unchanged (solc 0.8.28, optimizer 200, no via-IR, EVM prague). Touched/new files `pragma solidity ^0.8.24;`.
-- Flag bits (CTR-TOK-22, verbatim): 0 `PAYABLE`, 1 `MINTABLE` (role minter), 2 `BURNABLE`, 3 `RATE_ADJUSTABLE` (role
+- Flag bits (CTR-TOK-0022, verbatim): 0 `PAYABLE`, 1 `MINTABLE` (role minter), 2 `BURNABLE`, 3 `RATE_ADJUSTABLE` (role
   rateAdmin, contract), 4 `WRAP_DISABLEABLE` (role guardian), 5 `FREEZE`, 6 `FORCE`, 7 `PAUSE`, 8 `ALLOWLIST`.
   Valid: `NORMAL` {0,1,2,5–8}, `WRAPPED` {0,3,4,5–8}, `NORMAL_ZETHER` {0,1,2}, `WRAPPED_ZETHER` {0,3,4}.
   `PAYABLE`/`BURNABLE` are always locked. Kinds (fresh): 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`,
@@ -51,7 +51,7 @@ CTR-AS-17; `docs/contracts/metatx.md` CTR-MTX-07; TODO.md §00 "P1c notes" (a)�
 - Constructors: tiers `(factory_, smartKeyAccountImpl_, chainUid_, isHedera_)`; Hedera wrapper children
   `(factory_, chainUid_)`; `HederaNoUnderlyingToken` is deleted (kind NORMAL on Hedera = `NormalToken` with
   `isHedera_ = true`).
-- Size budget (CTR-TOK-24): token implementation ≤ 20,480 B. Measured in a scratch copy of this plan's code:
+- Size budget (CTR-TOK-0024): token implementation ≤ 20,480 B. Measured in a scratch copy of this plan's code:
   `NormalToken` 20,038 (NORMAL has 442 B left — see C9), `SingleUnderlyingToken` 28,296, `MultiUnderlyingToken`
   29,337, `HederaSingleUnderlyingToken` 29,201, `HederaMultiUnderlyingToken` 30,242 (wrappers over EIP-170 until P1d,
   P1b ruling R3), `AdminLib` 3,359, `HederaLib` 753.
@@ -76,14 +76,14 @@ CTR-AS-17; `docs/contracts/metatx.md` CTR-MTX-07; TODO.md §00 "P1c notes" (a)�
 
 - **C1 — Own `AdminLib`, not OpenZeppelin `AccessControlDefaultAdminRules`** (the spec's "candidate, decided in
   P1"). ADAR is inline contract code with linear storage, a `bytes32` role-admin hierarchy and a transfer delay —
-  more than CTR-TOK-22 asks and bytes the 20,480 B budget does not have. `AdminLib` keeps exactly CTR-TOK-22: roles
+  more than CTR-TOK-0022 asks and bytes the 20,480 B budget does not have. `AdminLib` keeps exactly CTR-TOK-0022: roles
   keyed by flag bit, one owner, two-step `transferOwnership`/`acceptOwnership` **without delay** (the owner cannot
-  touch balances, CTR-TOK-10), `renounceOwnership`, holders keep roles. Event names follow OZ `Ownable2Step`.
+  touch balances, CTR-TOK-0010), `renounceOwnership`, holders keep roles. Event names follow OZ `Ownable2Step`.
 - **C2 — Regulated flags 5–8 are refused at init with `FeatureNotBuilt(bit)`** on the non-confidential kinds (and
-  `FeatureInvalidForKind` on confidential ones). Their controls (CTR-AS-04…07) are specified only; accepting the flag
+  `FeatureInvalidForKind` on confidential ones). Their controls (CTR-AS-0004…0007) are specified only; accepting the flag
   without the control would advertise a power that does nothing. The asset-suite stream lifts the refusal.
   `Roles.issuer`/`compliance` ≠ 0 ⇒ `RoleWithoutFeature(5|8)`. Flag to the owner.
-- **C3 — No external `PayLib`.** The pay entries are thin builders over the inline `MetaTransfer` core (CTR-TOK-24
+- **C3 — No external `PayLib`.** The pay entries are thin builders over the inline `MetaTransfer` core (CTR-TOK-0024
   keeps that core inline), which an external library cannot call. Pay stays in `MetaTokenBase` behind
   `AdminLib.requireFeature(PAYABLE)` on `mtxPay`, `payWithFee`, `mtxPayReceiverFee`; `payLane` (pure helper) and every
   `MetaTransfer` (with or without `entryRef`) stay ungated (T2: "`MetaTransfer` is never gated"). Flag to the owner.
@@ -175,7 +175,7 @@ import {AdminLib} from "../../src/metatx/AdminLib.sol";
 import {AdminHarness} from "./helpers/AdminHarness.sol";
 import {Puller} from "../helpers/WalletMocks.sol";
 
-/// CTR-TOK-22: creation-time flag validation, owner, roles, `disableFeature`.
+/// CTR-TOK-0022: creation-time flag validation, owner, roles, `disableFeature`.
 contract AdminLibTest is Test {
     AdminHarness internal h;
     address internal ownerA = address(0x0A);
@@ -396,14 +396,14 @@ pragma solidity ^0.8.24;
 
 import {SigCheck} from "../common/SigCheck.sol";
 
-/// @title Features, owner and roles of every SCaaS token (CTR-TOK-22), in the ERC-7201 namespace `scaas.token`.
-/// @notice External library: the token keeps one-line wrappers, the logic is linked at deploy (CTR-TOK-24).
+/// @title Features, owner and roles of every SCaaS token (CTR-TOK-0022), in the ERC-7201 namespace `scaas.token`.
+/// @notice External library: the token keeps one-line wrappers, the logic is linked at deploy (CTR-TOK-0024).
 ///         `features`/`lockedFeatures` are written once by `init`; a flag can later only be cleared, once, by the
 ///         owner and only when not locked. One `owner` (0 = no administration ever) grants and revokes the role of a
 ///         set flag, disables disableable flags, transfers (two-step) or renounces ownership. Role holders keep their
 ///         roles after the owner renounces; a holder may renounce its own role.
 library AdminLib {
-    // ------------------------------------------------------------------ flags (bit numbers, CTR-TOK-22)
+    // ------------------------------------------------------------------ flags (bit numbers, CTR-TOK-0022)
     uint8 internal constant PAYABLE = 0;
     uint8 internal constant MINTABLE = 1;
     uint8 internal constant BURNABLE = 2;
@@ -414,19 +414,19 @@ library AdminLib {
     uint8 internal constant PAUSE = 7;
     uint8 internal constant ALLOWLIST = 8;
 
-    // ------------------------------------------------------------------ kinds (CTR-TOK-21, fresh enum)
+    // ------------------------------------------------------------------ kinds (CTR-TOK-0021, fresh enum)
     uint8 internal constant KIND_NORMAL = 0;
     uint8 internal constant KIND_WRAPPED = 1;
     uint8 internal constant KIND_NORMAL_ZETHER = 2;
     uint8 internal constant KIND_WRAPPED_ZETHER = 3;
 
-    /// @dev Flags 5–8 (regulated controls, CTR-AS-17): valid on non-confidential kinds, not built yet (asset suite).
+    /// @dev Flags 5–8 (regulated controls, CTR-AS-0017): valid on non-confidential kinds, not built yet (asset suite).
     uint256 internal constant REGULATED = (1 << FREEZE) | (1 << FORCE) | (1 << PAUSE) | (1 << ALLOWLIST);
     /// @dev Flags with a role. PAYABLE and BURNABLE have none and are always locked.
     uint256 internal constant ROLE_BITS = (1 << MINTABLE) | (1 << RATE_ADJUSTABLE) | (1 << WRAP_DISABLEABLE);
     uint256 internal constant ALWAYS_LOCKED = (1 << PAYABLE) | (1 << BURNABLE);
 
-    /// @notice Initial role holders (CTR-TOK-25 `Roles`); each only for a set flag, 0 = none.
+    /// @notice Initial role holders (CTR-TOK-0025 `Roles`); each only for a set flag, 0 = none.
     struct Roles {
         address minter;      // MINTABLE
         address rateAdmin;   // RATE_ADJUSTABLE, contract only
@@ -476,7 +476,7 @@ library AdminLib {
         assembly ("memory-safe") { s.slot := _STORAGE }
     }
 
-    // ------------------------------------------------------------------ init (CTR-TOK-22 "Validation in the token")
+    // ------------------------------------------------------------------ init (CTR-TOK-0022 "Validation in the token")
 
     /// @notice Validates the flags for `kind` and writes features, owner and initial roles. Called once by the
     ///         token's `initialize` (the factory only forwards; anyone may bring an implementation).
@@ -593,8 +593,8 @@ library AdminLib {
         if (caller != s.owner || caller == address(0)) revert NotOwner(caller);
     }
 
-    /// @dev Valid flags per kind (CTR-TOK-22 table): NORMAL* mint/burn, WRAPPED* rate/wrap, regulated only on
-    ///      non-confidential kinds (CTR-AS-17), PAYABLE everywhere. An unknown kind has no valid flag.
+    /// @dev Valid flags per kind (CTR-TOK-0022 table): NORMAL* mint/burn, WRAPPED* rate/wrap, regulated only on
+    ///      non-confidential kinds (CTR-AS-0017), PAYABLE everywhere. An unknown kind has no valid flag.
     function _validFor(uint8 kind) private pure returns (uint256) {
         uint256 none = (1 << PAYABLE) | (1 << MINTABLE) | (1 << BURNABLE);
         uint256 und = (1 << PAYABLE) | (1 << RATE_ADJUSTABLE) | (1 << WRAP_DISABLEABLE);
@@ -617,7 +617,7 @@ library AdminLib {
 
 - [ ] **Step 3: Run** — Expected: 14 passed. Full suite: 758 + 14 = 772 passed.
 
-- [ ] **Step 4: Commit** — message `P1c: AdminLib — feature flags, owner, roles in scaas.token (CTR-TOK-22)` + trailer.
+- [ ] **Step 4: Commit** — message `P1c: AdminLib — feature flags, owner, roles in scaas.token (CTR-TOK-0022)` + trailer.
 
 ---
 
@@ -654,7 +654,7 @@ pragma solidity ^0.8.24;
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {HederaAccountAuth} from "./HederaAccountAuth.sol";
 
-/// @title Hedera branches of every token (CTR-TOK-23, NET-HED-14), behind the implementation's immutable `IS_HEDERA`.
+/// @title Hedera branches of every token (CTR-TOK-0023, NET-HED-0014), behind the implementation's immutable `IS_HEDERA`.
 /// @notice `requireValid`: a 64-byte signature from an address without code (a native ED25519 account `0.0.N`) goes
 ///         through `isAuthorizedRaw` (HIP-632): the precompile reads the account's key from Hedera state, a key sent by
 ///         the client is never the basis. Every other signature (ECDSA 65 bytes, ERC-1271) takes the EVM path.
@@ -667,7 +667,7 @@ import {HederaAccountAuth} from "./HederaAccountAuth.sol";
 library HederaLib {
     /// @dev Public (linked, DELEGATECALL): keeps the HIP-632 call out of every token's bytecode. Declared `view` for the
     ///      `view` caller; `HederaAccountAuth.asView` issues a plain CALL, and every call site is a non-view entry point
-    ///      (CTR-TOK-23), so the frame is never static.
+    ///      (CTR-TOK-0023), so the frame is never static.
     function requireValid(address from, bytes32 digest, bytes calldata sig) public view {
         if (!HederaAccountAuth.asView()(from, digest, sig)) revert IMetaTx.MetaTxBadSignature();
     }
@@ -740,12 +740,12 @@ import {IOpenFactoryV2} from "../common/IOpenFactoryV2.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {FeePolicy, FeeMode} from "../common/FeePolicy.sol";
 
-/// @title Common root of the v2 tiers on `ERC20MetaTx` (TW2 §3.3, §7; CTR-MTX-07). EIP-1167 clones.
-/// @notice The named functions (CTR-MTX-09) only build the struct of their kind and run its pipeline; receiver-pays
-///         (CTR-MTX-05/06). Features, owner and roles (CTR-TOK-22) live in `AdminLib`, init and provenance in the
+/// @title Common root of the v2 tiers on `ERC20MetaTx` (TW2 §3.3, §7; CTR-MTX-0007). EIP-1167 clones.
+/// @notice The named functions (CTR-MTX-0009) only build the struct of their kind and run its pipeline; receiver-pays
+///         (CTR-MTX-0005/0006). Features, owner and roles (CTR-TOK-0022) live in `AdminLib`, init and provenance in the
 ///         ERC-7201 namespace `scaas.token`. Pay (`mtxPay`, `payWithFee`, `mtxPayReceiverFee`) works only with
 ///         `PAYABLE`; a `MetaTransfer` (with or without `entryRef`) is never gated. Hedera is the immutable
-///         `IS_HEDERA` (CTR-TOK-23): HIP-632 signatures through `HederaLib`.
+///         `IS_HEDERA` (CTR-TOK-0023): HIP-632 signatures through `HederaLib`.
 abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, IERC165 {
     using MetaTxLib for MetaTxLib.MetaTransfer;
 
@@ -759,7 +759,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, I
     address public immutable SMART_KEY_ACCOUNT_IMPL;
     bytes32 private immutable _SMART_KEY_CLONE_CODEHASH;
 
-    /// @notice Set on implementations deployed for Hedera (CTR-TOK-23): 64-byte signatures from accounts without code
+    /// @notice Set on implementations deployed for Hedera (CTR-TOK-0023): 64-byte signatures from accounts without code
     ///         take the HIP-632 path.
     bool public immutable IS_HEDERA;
 
@@ -818,10 +818,10 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, I
     function implementation() external view returns (address) { return _SELF; }
     function creator() external view returns (address) { return AdminLib.$().creator; }
     function version() external view returns (uint64) { return AdminLib.$().version; }
-    /// @notice CTR-TOK-21 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`.
+    /// @notice CTR-TOK-0021 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`.
     function kind() external view returns (uint8) { return AdminLib.$().kind; }
 
-    // ------------------------------------------------------------------ features, owner, roles (CTR-TOK-22)
+    // ------------------------------------------------------------------ features, owner, roles (CTR-TOK-0022)
 
     function features() external view returns (uint256) { return AdminLib.$().features; }
     function lockedFeatures() external view returns (uint256) { return AdminLib.$().lockedFeatures; }
@@ -848,7 +848,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, I
         return uint256(keccak256(abi.encodePacked("scaas.pay.lane", payId)));
     }
 
-    // ------------------------------------------------------------------ named functions (CTR-MTX-09)
+    // ------------------------------------------------------------------ named functions (CTR-MTX-0009)
 
     function mtxTransfer(
         address from, address to, uint256 amount, uint256 batch, uint256 nonce, uint256 validUntil,
@@ -896,7 +896,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, I
         return _execute(m, signature);
     }
 
-    /// @notice Payment `payId` on its own lane `payLane(payId)`, nonce 0 (CTR-MTX-10).
+    /// @notice Payment `payId` on its own lane `payLane(payId)`, nonce 0 (CTR-MTX-0010).
     function mtxPay(
         address from, address to, uint256 amount, bytes32 payId, uint256 validUntil,
         uint32 mode, address relayer, uint256 fee, address feeRecipient, bytes calldata signature
@@ -917,7 +917,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, I
         return true;
     }
 
-    // ------------------------------------------------------------------ receiver-pays (CTR-MTX-05, CTR-MTX-06)
+    // ------------------------------------------------------------------ receiver-pays (CTR-MTX-0005, CTR-MTX-0006)
 
     function receiverFeeDigest(bytes32 paymentDigest, uint256 fee, address feeRecipient, uint256 validUntil)
         public view returns (bytes32)
@@ -957,7 +957,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, I
 
     // ------------------------------------------------------------------ direct path
 
-    /// @notice The caller pays gas itself; the fee is on top, `amount` arrives whole; never to the payee (CTR-MTX-08).
+    /// @notice The caller pays gas itself; the fee is on top, `amount` arrives whole; never to the payee (CTR-MTX-0008).
     function payWithFee(
         address to, uint256 amount, FeeMode feeMode, uint256 fee, address feeRecipient, bytes32 entryRef
     ) external returns (bool) {
@@ -974,7 +974,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, I
         return true;
     }
 
-    /// @dev Hedera (CTR-TOK-23): a 64-byte signature from an account without code is HIP-632; all else is EVM.
+    /// @dev Hedera (CTR-TOK-0023): a 64-byte signature from an account without code is HIP-632; all else is EVM.
     function _requireValidSignature(address from, bytes32 digest, bytes calldata sig) internal view override {
         if (IS_HEDERA && sig.length == 64 && !_isContract(from)) return HederaLib.requireValid(from, digest, sig);
         super._requireValidSignature(from, digest, sig);
@@ -999,12 +999,12 @@ import {MetaTxBase} from "./MetaTxBase.sol";
 import {IMetaTx} from "./IMetaTx.sol";
 import {IOpenFactoryV2} from "../common/IOpenFactoryV2.sol";
 
-/// @title Kind `NORMAL` (CTR-TOK-21): a standalone token, no underlying.
+/// @title Kind `NORMAL` (CTR-TOK-0021): a standalone token, no underlying.
 /// @notice Flags valid here: `PAYABLE`, `MINTABLE` (role `minter`), `BURNABLE` (holder burn). A supply cap or a mint
 ///         rate limit, if an issuer needs one, lives in its minter contract. Built by the factory through
 ///         `initialize(creator, [], version, abi.encode(NoneInit))`; P1e switches to `TokenConfig`.
 contract NormalToken is MetaTokenBase {
-    /// @notice The NORMAL subset of `TokenConfig` (CTR-TOK-25).
+    /// @notice The NORMAL subset of `TokenConfig` (CTR-TOK-0025).
     struct NoneInit {
         string name;
         string symbol;
@@ -1040,13 +1040,13 @@ contract NormalToken is MetaTokenBase {
         _mint(to, amount);
     }
 
-    /// @notice Allowlisted `AMOUNT(0)` (CTR-MTX-19): gasless through `mtxExecute`.
+    /// @notice Allowlisted `AMOUNT(0)` (CTR-MTX-0019): gasless through `mtxExecute`.
     function burn(uint256 amount) external nonReentrant {
         AdminLib.requireFeature(AdminLib.BURNABLE);
         _burn(_msgSender(), amount);
     }
 
-    /// @notice The allowlist (CTR-MTX-19): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`.
+    /// @notice The allowlist (CTR-MTX-0019): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`.
     function mtxSelectors()
         public pure override(IMetaTx, MetaTxBase) returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
@@ -1111,7 +1111,7 @@ import {SingleUnderlyingToken} from "../metatx/SingleUnderlyingToken.sol";
 import {MultiUnderlyingToken} from "../metatx/MultiUnderlyingToken.sol";
 import {HederaLib} from "./HederaLib.sol";
 
-/// @title Transitional Hedera wrapper tiers (CTR-TOK-23): `IS_HEDERA = true` gives them HIP-632 signatures from
+/// @title Transitional Hedera wrapper tiers (CTR-TOK-0023): `IS_HEDERA = true` gives them HIP-632 signatures from
 ///        `MetaTokenBase`; what is left here is the fail-closed HTS check and association of every leg at init
 ///        (`HederaLib.checkAndAssociate`), which moves into `WrappedLib` with `WrappedToken` in P1d. Kind `NORMAL`
 ///        on Hedera is a `NormalToken` deployed with `isHedera_ = true`. No SmartKeyAccount on Hedera:
@@ -1205,7 +1205,7 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {FeeMode} from "../../src/common/FeePolicy.sol";
 import {MockHederaAccountService} from "../hedera/HederaMocks.sol";
 
-/// Kind NORMAL on the flags and the owner model (CTR-TOK-21, CTR-TOK-22) and the Hedera branch (CTR-TOK-23).
+/// Kind NORMAL on the flags and the owner model (CTR-TOK-0021, CTR-TOK-0022) and the Hedera branch (CTR-TOK-0023).
 contract FeaturesTest is Test {
     bytes32 internal constant UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
     uint256 internal constant PK = 0xA11CE;
@@ -1430,7 +1430,7 @@ contract FeaturesTest is Test {
         assertEq(t.balanceOf(alice), 100);
     }
 
-    // ------------------------------------------------------------------ IS_HEDERA (CTR-TOK-23)
+    // ------------------------------------------------------------------ IS_HEDERA (CTR-TOK-0023)
 
     function test_isHedera_takesTheHip632Path_onlyWhenSet() public {
         address has = address(0x16a);
@@ -1471,14 +1471,14 @@ contract FeaturesTest is Test {
 **Model:** Sonnet, effort medium.
 
 **Files:**
-- Modify: `docs/contracts/token-wrappers.md` — CTR-TOK-22 "Transitional (BUILT)" paragraph (owner model and flags
+- Modify: `docs/contracts/token-wrappers.md` — CTR-TOK-0022 "Transitional (BUILT)" paragraph (owner model and flags
   built on kind NORMAL through `AdminLib`; regulated flags refused `FeatureNotBuilt` until the asset suite (C2); wrapper
-  tiers report legacy powers (C5)); CTR-TOK-23 Transitional (NORMAL child gone; `IS_HEDERA` built; Hedera wrapper children
-  remain until P1d); CTR-TOK-24 (the `AdminLib`/`HederaLib` rows as built, no external `PayLib` (C3), the measured
+  tiers report legacy powers (C5)); CTR-TOK-0023 Transitional (NORMAL child gone; `IS_HEDERA` built; Hedera wrapper children
+  remain until P1d); CTR-TOK-0024 (the `AdminLib`/`HederaLib` rows as built, no external `PayLib` (C3), the measured
   sizes and C9); §8 storage table (C8 and the `scaas.token` namespace); §7 Interfaces rows for `NormalToken`
   (no `MinterRenounced`/`NotMinter`; `AdminLib` events/errors) and Hedera children. Net ≤ 0 lines (budget warning).
 - Modify: `docs/contracts/metatx.md` §16 "P1b (BUILT)" bullet → add P1c (features/roles/`PAYABLE` gate built on NORMAL).
-- Modify: `docs/contracts/asset-suite.md` CTR-AS-17 neighbourhood: one sentence "Transitional (BUILT): the flags exist,
+- Modify: `docs/contracts/asset-suite.md` CTR-AS-0017 neighbourhood: one sentence "Transitional (BUILT): the flags exist,
   `initialize` refuses 5–8 with `FeatureNotBuilt` until this stream builds the controls" (only if no such note exists).
 - Modify: `TODO.md` (§00 P1 line: P1c done with its merge; P1c notes (a)–(e) dispositions: (a) no `_update`
   refusal added in P1c — carry to the asset-suite stream; (b) unchanged; (c) unchanged, moot after P1d; (d) done;

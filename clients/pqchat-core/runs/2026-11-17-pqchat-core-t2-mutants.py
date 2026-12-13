@@ -16,8 +16,8 @@ MUTANTS = [
        "        let revision = items.values().map(|i| i.revision).max().unwrap_or(0);")],
      T + "--test store revisions_per_item"),
     ("let an error carry its input",
-     [(S, "        match self.0.load(key).map_err(io)? {",
-       "        match self.0.load(key).map_err(|e| {\n            tracing::debug!(item = key, \"load\");\n            io(e)\n        })? {")],
+     [(S, "        match call(self.0, key, |s, k| s.load(k)).await? {",
+       "        match call(self.0, key, |s, k| s.load(k))\n            .await\n            .inspect_err(|_| tracing::debug!(item = key, \"load\"))? {")],
      T + "--test errors no_error_or_log_line_holds_an_input"),
 ]
 

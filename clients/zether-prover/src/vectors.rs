@@ -29,7 +29,7 @@ use crate::zether::{
 pub const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
 const CHAIN: u64 = 31337;
-/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-36).
+/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-0036).
 const CHAIN_UID: &str = "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464";
 const TOKEN: &str = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
 /// > 2^44 and a transfer > 2^32 (limits D1/D5): the Solidity side checks both through these files.
@@ -79,7 +79,7 @@ fn per_curve<C: ZCurve>(files: &mut Vec<(String, Value)>, transcripts: &mut Vec<
     let (from, to) = (conf::<C>(0), conf::<C>(1));
     let aud =
         ZetherKey::<C>::conf(&seed_from_mnemonic(MNEMONIC, "auditor").unwrap()[..], 60, 0).unwrap();
-    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(0x1234_5678_9abc_def0u64));
+    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(0x1234_5678_9abc_def0u64)).expect("a key");
     let acc_j = json!({"C": hx(&encode_point::<C>(&acc.c)), "D": hx(&encode_point::<C>(&acc.d))});
     let base = json!({
         "curve": C::NAME, "key": key_json(0, USE_CONF), "chainId": CHAIN, "chainUid": CHAIN_UID, "token": TOKEN,
@@ -291,7 +291,7 @@ fn r33_curve<C: ZCurve>() -> Value {
             if key_use == USE_CONF {
                 // the portable PoP (UA-8 P1: no chain, chainUid or registry; no PQZ key or KEM record), over the typed
                 // `UARegistration` (typed-signing TS-D3); `popDigest` is the typed `UAPortableRecord` digest
-                let pop = schnorr::zether_pop(&k, &mut rng);
+                let pop = schnorr::zether_pop(&k, &mut rng).unwrap();
                 schnorr::verify_pop(&k.y, &pop).unwrap();
                 let rd = schnorr::zether_registration_digest::<C>(&k.ua());
                 v["pop"] = json!({
@@ -411,7 +411,7 @@ pub fn generate() -> Vec<(String, Value)> {
     files
 }
 
-/// A relayed `mtxConfidentialTransfer` envelope (CTR-ZTH-34): its binding and digest through the JSON API, for the forge KAT.
+/// A relayed `mtxConfidentialTransfer` envelope (CTR-ZTH-0034): its binding and digest through the JSON API, for the forge KAT.
 fn envelope_vector() -> Value {
     let mut req = json!({
         "chainId": CHAIN, "chainUid": CHAIN_UID, "token": TOKEN,
@@ -427,7 +427,7 @@ fn envelope_vector() -> Value {
     req
 }
 
-/// Set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's proof of possession, `smartcontracts/vectors/zether/auditor_pop.json`
+/// Set-auditor A3 (CTR-ZTH-0095, spec §5.2): the auditor's proof of possession, `smartcontracts/vectors/zether/auditor_pop.json`
 /// (`zether-cli auditor-pop <path>`; never by hand). Each row: the key `x` (zether-prover `r33_keys.json`'s `m/12381/60/0/8`
 /// and `m/12381/60/1/8`), its `Y`, a digest `d`, the nonce `k` (explicit, vectors only), `R`, `c`, `z` and `pop = R ‖ be32(z)`;
 /// `refused`: the same rows' proofs broken one way each (`z + r`, `R` off the curve, another `d`, a byte too many), every one
@@ -485,4 +485,198 @@ pub fn auditor_pop() -> Value {
     }
     json!({"_comment": "set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's Schnorr proof of possession over its AuditorConsent digest d, pop = R ‖ be32(z), c = hashToScalar(keccak256(\"SCAAS-ZETHER-AUDITOR-POP-V1\" ‖ d ‖ G ‖ Y ‖ R)), [z]G − R − [c]Y = O; written by zether-cli auditor-pop (zether-prover src/vectors.rs), never by hand; read by zether-prover tests/auditor_pop.rs and smartcontracts/evm/test/zether/ZetherAuditor.t.sol. UNAUDITED.",
         "curve": "bls12381", "rows": rows, "refused": refused})
+}
+
+/// ZAP-0079's rows of this crate under `smartcontracts/vectors/zether-pool/` (`zether-cli pool-vectors <dir>`):
+/// `derive.json` (`poolId`, `H_pool`, labels; ZAP-0005, ZAP-0006, ZAP-0024) and `transfer_pool.json` (the transfer under both
+/// pool opTags with `envelopeBinding = statementDigest`, overview §2). The statement digest is a fixed test word until
+/// the entries exist (plan 2026-12-02-zether-anonymity-l0, controller call 6). UNAUDITED.
+pub fn pool() -> Vec<(String, Value)> {
+    use crate::pool::{h_pool, h_pool_bytes, label, pool_id, DepositSource, H_POOL_DST};
+    use crate::zether::{
+        op_tag_pool_deposit, prepare_pool_deposit, prove_pool_deposit, Binding, Header,
+        TransferMode,
+    };
+    use ark_ff::Zero;
+    let uid: [u8; 32] = hex::decode(&CHAIN_UID[2..]).unwrap().try_into().unwrap();
+    let token: [u8; 20] = hex::decode(&TOKEN[2..]).unwrap().try_into().unwrap();
+    let mut pairs = vec![(uid, token)];
+    pairs.extend((1u8..4).map(|i| ([i; 32], [i.wrapping_mul(37); 20])));
+    let from = conf::<Bls12381>(0);
+    let labels: Vec<Value> = [DepositSource::Hidden, DepositSource::Public]
+        .into_iter()
+        .flat_map(|s| [0u64, 3, u64::MAX].map(|n| (s, n)))
+        .map(|(s, n)| json!({
+            "chainUid": CHAIN_UID, "token": TOKEN, "depositor": hx(&from.ua()), "source": s as u8, "nonce": n.to_string(),
+            "label": hx(&label(&uid, &token, &from.ua(), s, n)),
+        }))
+        .collect();
+    // review R2-4: the UA of a Zether key (CTR-UA-0022), which the pool crate reproduces for a hidden withdraw
+    let zether_uas: Vec<Value> = [0u32, 1, 2]
+        .iter()
+        .map(|&a| {
+            let k = conf::<Bls12381>(a);
+            json!({"y": hx(&crate::curve::encode_point::<Bls12381>(&k.y)), "ua": hx(&k.ua())})
+        })
+        .collect();
+    let derive = json!({
+        "comment": "Generated by zether-cli pool-vectors (clients/zether-prover/src/vectors.rs), do not edit. UNAUDITED.",
+        "hPoolDst": String::from_utf8(H_POOL_DST.to_vec()).unwrap(),
+        "pools": (pairs).iter().map(|(u, t)| json!({
+            "chainUid": hx(u), "token": hx(t), "poolId": hx(&pool_id(u, t)), "hPool": hx(&h_pool_bytes(u, t)),
+        })).collect::<Vec<_>>(),
+        "labels": labels,
+        "zetherUas": zether_uas,
+    });
+    let gens = Gens::<Bls12381>::new();
+    let acc = encrypt(
+        &from.y,
+        BAL,
+        &Fr::<Bls12381>::from(0x1234_5678_9abc_def0u64),
+    )
+    .expect("a key");
+    let digest = [0x5d; 32];
+    let header = Header {
+        chain_id: CHAIN,
+        chain_uid: uid,
+        token,
+        binding: Binding::Direct,
+        send_counter: 3,
+        acc_seq: 5,
+        fee: 0,
+        beneficiary: [0; 32],
+        amount: 0,
+        recipient: [0; 32],
+        salt: [0; 16],
+        memo_hash: [0; 32],
+        valid_until_block: 1_000_000,
+    };
+    let mut rng = ChaCha20Rng::seed_from_u64(0x9001_d3b0);
+    let transfers: Vec<Value> = TransferMode::ALL
+        .iter()
+        .map(|&mode| {
+            let prep = prepare_pool_deposit(
+                &from,
+                header.clone(),
+                mode,
+                h_pool(&uid, &token),
+                AMOUNT,
+                crate::curve::G::<Bls12381>::zero(),
+                acc,
+                BAL,
+                &mut rng,
+            )
+            .unwrap();
+            let (st, p, w) = prove_pool_deposit(&gens, prep, digest, &mut rng).unwrap();
+            json!({
+                "mode": mode.name(), "opTag": hx(&op_tag_pool_deposit(mode == TransferMode::Bundle)),
+                "statementDigest": hx(&digest), "ctxSource": "test-word", "key": key_json(0, USE_CONF),
+                "hPool": hx(&h_pool_bytes(&uid, &token)), "amount": AMOUNT, "balance": BAL,
+                "statement": hx(&st.encode()), "proof": hx(&p.encode()), "memo": hx(&w.memo),
+                "expect": true, "plainDecoder": "BadStatement(opTag)",
+            })
+        })
+        .collect();
+    vec![
+        ("derive.json".into(), derive),
+        (
+            "transfer_pool.json".into(),
+            json!({
+                "comment": "Generated by zether-cli pool-vectors (clients/zether-prover/src/vectors.rs), do not edit. UNAUDITED.",
+                "curve": "bls12381", "transfers": transfers,
+            }),
+        ),
+    ]
+}
+
+/// zether-pool L2 Task 18 (the L2 plan's controller call 6 and its call of 2026-12-09): the hidden deposit rows' transfers,
+/// made by this crate's `prepare_pool_deposit` / `prove_pool_deposit` on the state a forge fixture wrote
+/// (`smartcontracts/vectors/zether-pool/entries-fixture.json`). `prove` false: each row's transfer prepared from its
+/// seed (statement, memo, `s`, `C_out`, `D_out`), what the fixture's next pass digests; `prove` true: the same preparation,
+/// then the proof under the pool `opTag` over the row's statement digest `D`, which the fixture computed (no EIP-712 here).
+/// Test keys only. UNAUDITED.
+pub fn pool_entries(fixture: &Value, prove: bool) -> Result<Value, String> {
+    use crate::curve::decode_point;
+    use crate::pool::h_pool;
+    use crate::zether::{prepare_pool_deposit, prove_pool_deposit, Binding, Header, TransferMode};
+    use ark_ff::Zero;
+    fn bytes(v: &Value, k: &str) -> Result<Vec<u8>, String> {
+        let s = v[k].as_str().ok_or(format!("{k}: missing"))?;
+        hex::decode(s.trim_start_matches("0x")).map_err(|_| format!("{k}: not hex"))
+    }
+    fn arr<const N: usize>(v: &Value, k: &str) -> Result<[u8; N], String> {
+        bytes(v, k)?
+            .try_into()
+            .map_err(|_| format!("{k}: not {N} bytes"))
+    }
+    fn num(v: &Value, k: &str) -> Result<u64, String> {
+        v[k].as_u64().ok_or(format!("{k}: missing"))
+    }
+    let gens = Gens::<Bls12381>::new();
+    let mut rows = vec![];
+    for r in fixture["rows"].as_array().ok_or("rows: missing")? {
+        let name = r["name"].as_str().ok_or("name: missing")?;
+        let uid: [u8; 32] = arr(r, "chainUid")?;
+        let token: [u8; 20] = arr(r, "token")?;
+        let key = ZetherKey::<Bls12381>::from_secret(
+            decode_scalar::<Bls12381>(&bytes(r, "x")?).map_err(|e| format!("{name}: x {e:?}"))?,
+        )
+        .map_err(|e| format!("{name}: key {e:?}"))?;
+        let acc = crate::elgamal::Ciphertext {
+            c: decode_point::<Bls12381>(&bytes(r, "accC")?)
+                .map_err(|e| format!("{name}: accC {e:?}"))?,
+            d: decode_point::<Bls12381>(&bytes(r, "accD")?)
+                .map_err(|e| format!("{name}: accD {e:?}"))?,
+        };
+        let mode = TransferMode::from_name(r["mode"].as_str().unwrap_or("")).ok_or("mode")?;
+        let header = Header {
+            chain_id: num(r, "chainId")?,
+            chain_uid: uid,
+            token,
+            binding: Binding::Direct,
+            send_counter: num(r, "sendCounter")?,
+            acc_seq: num(r, "accSeq")?,
+            fee: num(r, "fee")?,
+            beneficiary: arr(r, "beneficiary")?,
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: num(r, "validUntilBlock")?,
+        };
+        let mut rng = ChaCha20Rng::seed_from_u64(0x7d18_0000 + num(r, "seed")?);
+        let prep = prepare_pool_deposit(
+            &key,
+            header,
+            mode,
+            h_pool(&uid, &token),
+            num(r, "v")?,
+            crate::curve::G::<Bls12381>::zero(),
+            acc,
+            num(r, "balance")?,
+            &mut rng,
+        )
+        .map_err(|e| format!("{name}: prepare {e:?}"))?;
+        let mut row = json!({"name": name});
+        if prove {
+            let d: [u8; 32] =
+                arr(r, "D").map_err(|e| format!("{name}: {e} (run the fixture's second pass)"))?;
+            let (st, p, w) = prove_pool_deposit(&gens, prep, d, &mut rng)
+                .map_err(|e| format!("{name}: prove {e:?}"))?;
+            row["statement"] = json!(hx(&st.encode()));
+            row["memo"] = json!(hx(&w.memo));
+            row["proof"] = json!(hx(&p.encode()));
+            row["D"] = json!(hx(&d));
+            // the transfer's opening `s` (`C_out = v·G + s·H_pool`, `D_out = s·G`), which the deposit's Σ link proves
+            row["s"] = json!(hx(&encode_scalar::<Bls12381>(&w.s)));
+        } else {
+            row["statement"] = json!(hx(&prep.statement().encode()));
+            row["memo"] = json!(hx(prep.memo()));
+        }
+        rows.push(row);
+    }
+    Ok(json!({
+        "comment": "Generated by zether-cli pool-entries (clients/zether-prover/src/vectors.rs pool_entries), do not edit: zether-prover's transfer of each hidden deposit row of entries-fixture.json, under the pool opTag over the row's statement digest D. Test keys only. UNAUDITED.",
+        "rows": rows,
+    }))
 }

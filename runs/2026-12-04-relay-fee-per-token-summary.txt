@@ -1,0 +1,15 @@
+# relay-fee-per-token (NODE-JOB-37, owner rulings 2026-12-04): the fee file, per-token / default / function tables, refusals
+# at load, the conversion read through the new table. scripts/capped (CAPPED_MEM 3G), -j 2. Full output in git-ignored .log files.
+step | commit | rc | counts
+node cargo test (whole suite, lib + every test binary; e2e ignored) | a7389d88e | 0 | 19 binaries, 941 passed, 0 failed, 75 ignored
+node cargo clippy --all-targets -- -D warnings | a7389d88e | 0 | clean
+mutants runs/2026-12-04-relay-fee-per-token-mutants.py run | a7389d88e | 0 | 15 mutants, 15 killed, 0 survived, 0 not loaded (-node-mutants.txt)
+error-text fix (field list of the unknown-key refusal), config::tests | a7389d88e+fix | 0 | 31 passed; clippy clean
+docs_check.py check / paths / test_docs_check.py | a7389d88e+fix | 0 | 0 errors (8 budget warnings, as before); 0 machine paths; ok
+format.sh --check rust toml sh | a7389d88e+fix | 0 | every part ok
+derived-payer rule restored (owner 2026-12-04): red first, submit::tests::ua_relay_fee_converts_through_the_fee_table before the fix | a7389d88e+test | 101 | 1 failed: "a derived payer on a token with no rate: [("signed", ""), ("broadcast", "")]"
+node cargo test --lib | d5204228e | 0 | 929 passed, 0 failed
+node cargo clippy --all-targets -- -D warnings | d5204228e | 0 | clean
+mutants runs/2026-12-04-relay-fee-per-token-mutants.py run (adds derived_no_rate_accepted) | d5204228e | 0 | 16 mutants, 16 killed, 0 survived, 0 not loaded
+docs_check.py check / paths / test_docs_check.py; format.sh --check rust toml sh | d5204228e | 0 | 0 errors; 0 machine paths; ok; every part ok
+not run: e2e (--ignored: anvil, family localnets) | - | - | the round-end matrix

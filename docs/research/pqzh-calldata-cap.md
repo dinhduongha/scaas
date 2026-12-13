@@ -28,7 +28,7 @@ non-zero bytes, so slightly more). **The ≈ 261,909 B limit comes from EIP-7976
 
 **Which regime decides.** The precompile may ship to customer chains, and one rule applies to every chain kind (owner
 2026-10-21, 2026-10-25). Ethereum's next fork carries EIP-7976 and the contracts' build profile is Amsterdam for every
-chain (NET-EVM-06), so a form is "built" only if it fits the **stricter** regime, EIP-7976. A chain that runs EIP-7623
+chain (NET-EVM-0006), so a form is "built" only if it fits the **stricter** regime, EIP-7976. A chain that runs EIP-7623
 alone would accept more, but no rule may depend on that.
 
 ## 2. Measurements per set (PQZH proof at its bound)
@@ -39,7 +39,7 @@ Every PQZH form the token builds (op 7 M ∈ {1, 2, 4}; M = 8 is not offered), a
 the whole transaction's data (envelope + payload + proof + ML-DSA auth [+ hint]); the precompile input is built in
 memory by the contract, so the statement itself is not calldata. The proof is the crate's bound `max_proof_len` (the
 worst case a client can be handed; the vector proofs are 3–4 KB smaller). Gas in millions: standard calldata (4 / 16),
-the precompile (provisional row + 3 per input word, CTR-PQZ-11), execution (everything else, ML-DSA-65 at 68,006
+the precompile (provisional row + 3 per input word, CTR-PQZ-0011), execution (everything else, ML-DSA-65 at 68,006
 [estimate] included), the EIP-7976 floor, the transaction's regular gas as forge measures it (= max(15,000 + standard +
 precompile + execution, floor)), and the EIP-7623-only floor of the same bytes. State gas (EIP-8037) is apart and does
 not count against 2^24 (it is in the logs). **[measured]** for every column but the EIP-7623 floor, which is computed
@@ -172,7 +172,7 @@ so the EIP-7976 regime), one rule for every chain kind, ciphertexts never leave 
 PQZH offers on chain only the forms under the cap, per set: at `n2048-kmax1024` every built form except op 7 M = 4
 with the auditor (and clients send no hint for PQZH); at `n2304-kmax4096` and `n2560-kmax16384` registration and
 disclosures only — **no PQZH debit at the default set**. Cost: no protocol or core change; documents (PQZH.md, the
-sets README, spec §12 item 4, CTR-PQZ-11 / D20), the client's PQZH form list per set, optionally a deploy-time rule that
+sets README, spec §12 item 4, CTR-PQZ-0011 / D20), the client's PQZH form list per set, optionally a deploy-time rule that
 no PQZH token release (env with a PQZH `UAPqzVerifier`) is published at a set whose debits do not fit (a token whose
 holders can never debit would trap funds). Optionally the token could refuse op 7 M = 4 with the auditor for PQZH at
 n2048 (one line next to the existing M = 8 refusal), but the chain refuses that transaction anyway.

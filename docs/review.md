@@ -3,7 +3,7 @@
 Status: **BUILT** as a process rule: every review brief since the TreeKEM code review uses it. A checker for the brief
 is **PLANNED**.
 
-<a id="ARCH-POS-22"></a>**ARCH-POS-22**: **a review covers every dimension below, divided into areas.**
+<a id="ARCH-POS-0022"></a>**ARCH-POS-0022**: **a review covers every dimension below, divided into areas.**
 
 - **Who decides.** The owner, 2026-11-24.
 - **Briefs.** Every review brief names, for each dimension, the area that covers it, or says why the dimension does not
@@ -11,8 +11,21 @@ is **PLANNED**.
 - **What it applies to.** This holds for:
   - a spec review and a code review;
   - a review by Fable, Codex or agy;
-  - the AI audit rounds of [ARCH-POS-14](decisions.md#ARCH-POS-14).
+  - the AI audit rounds of [ARCH-POS-0014](decisions/ARCH-POS-0014.md).
 - **Reviewers.** Fable reviews every crypto spec and its code. Codex runs only when the owner asks.
+- **Layer coverage** (owner 2026-12-01). A spec that adds or changes an entry point covers every layer it reaches,
+  bottom-up: core math (`pqz-core`: relations and circuits, the statement builder, transcripts, hash constants;
+  `zether-prover`'s circuits; prove and verify) → verification (the chain-side precompile `pqz-core/nethermind`, through
+  `pqz-ffi`, where a mode uses it; the verifier service for `OFFCHAIN`) → contract (EVM and each other family, or
+  PLANNED for a family with its reason) → `ua-rs` and the other signers → SDK → app cores (`pqvault-core`,
+  `pqchat-core`, …) → CLI, bindings and clients, with the node as a side service (drawn in
+  [architecture.md §3.1](architecture.md#layers)). Two requirements cross every layer: the vectors (`smartcontracts/vectors/`,
+  generated with `clientkeys`) are the one source of bytes every layer reads; and operations: deploy scripts, the
+  factory catalogue release, and a gas row for each new entry. Each layer names its interface to the layer below
+  (entries, typehashes, relation ids, the vectors it reads). Every layer up to the SDK is specified; a layer above it may be a frame; a layer
+  left out is marked PLANNED with its reason. A review checks this first ([§2](#2-areas)): a layer left out without a
+  reason is a P2 finding. Layers are reviewed bottom-up, each clean before the next; no layer is built while its spec
+  is missing.
 - **Reports.** They go to `scratchpad/<subject>-review-<YYYYMMDD-HHMM>/`, one file per reviewer and area. The fixes are
   tracked there in `STATUS.md`.
 
@@ -55,14 +68,14 @@ dimension 4, and no review skips them.
    - Input validation at every trust boundary.
 4. **Rules that do not bend.**
    - Never lose ciphertext.
-   - No decryption oracle ([ARCH-POS-13](decisions.md#ARCH-POS-13)).
+   - No decryption oracle ([ARCH-POS-0013](decisions/ARCH-POS-0013.md)).
    - Explicit parameters.
    - Every `mtx*` call is relayable.
    - No EIP-7702.
    - No assumption about a chain.
-   - Maximal support ([ARCH-POS-18](decisions.md#ARCH-POS-18)).
+   - Maximal support ([ARCH-POS-0018](decisions/ARCH-POS-0018.md)).
    - One rule on every chain.
-   - Every RPC consumer takes a list of nodes ([ARCH-POS-15](decisions.md#ARCH-POS-15)).
+   - Every RPC consumer takes a list of nodes ([ARCH-POS-0015](decisions/ARCH-POS-0015.md)).
    - The node is open.
    - Nothing deployed is upgraded.
 5. **Secrets and privacy.**
@@ -70,7 +83,7 @@ dimension 4, and no review skips them.
      a binding, a log, `Debug` output or an error text.
    - Zeroizing.
    - Metadata a public observer learns from state, events, calldata, sizes or timing.
-   - Business identifiers in clear ([ARCH-POS-17](decisions.md#ARCH-POS-17)).
+   - Business identifiers in clear ([ARCH-POS-0017](decisions/ARCH-POS-0017.md)).
 6. **Robustness and denial of service.**
    - Every untrusted decode is bounded by length and by depth.
    - Gas and storage griefing.
@@ -123,7 +136,7 @@ dimension 4, and no review skips them.
     - Logs and the metrics are useful and leak nothing.
     - New dependencies: their licence, `cargo deny` / `npm audit`, the size they add, the pins.
     - SPDX headers.
-    - No machine path ([ARCH-POS-16](decisions.md#ARCH-POS-16)).
+    - No machine path ([ARCH-POS-0016](decisions/ARCH-POS-0016.md)).
     - Nothing a secret scan of the push would hit.
 
 ## 2. Areas
@@ -134,6 +147,8 @@ A review is divided into areas, one reviewer each. Every area applies all thirte
 
 - **One area per layer touched.** The layers are the contracts, `ua-rs` and the other signers, the SDK and its
   bindings, `clientkeys` with its generators and vectors, the node, and `pqz-core`. A big layer can be split.
+- **Layer coverage first.** Before the areas, the brief lists the layers the change reaches (see ARCH-POS-0022's layer
+  coverage) with, for each, the spec section that covers it or PLANNED and why.
 - **One cross-layer area**, always when more than one layer is touched. It covers dimension 8 end to end: spec ↔
   contract ↔ clients ↔ node. It looks for places where two layers read the same rule differently.
 - **One cryptography area**, always when the change touches cryptography. It reads the spec's mathematics, then one
@@ -167,7 +182,7 @@ Each **finding** has:
   - P0: loss of a key or plaintext, a forgery, an oracle;
   - P1: a broken rule with security impact;
   - P2: a correctness or design defect;
-  - P3: docs or tests;
+  - P3: docs or tests; a test-tooling finding (harness files, fixtures, mutant scripts) is at most P3;
 - the location, `file:line`;
 - the rule id it breaks;
 - the dimension number;
@@ -176,12 +191,23 @@ Each **finding** has:
 
 Only verified findings count; a doubtful one is marked `UNSURE`, with what would settle it.
 
-Each report ends with:
+Each report is at most about one page and ends with:
 - what was read and what was not;
 - a verdict: approve, approve with fixes, or rework.
 
+**Verification, then the fix** ([ARCH-POS-0037](decisions/ARCH-POS-0037.md)). No P0–P2 finding is fixed on the
+reporter's word. One fresh agent, of any model, neither the writer of the work nor the reporter, verifies and then
+fixes. Before any fix it writes one `STATUS.md` row per P0–P2 finding, with no prose beyond the row: the ruling
+(**confirmed**, a real defect, severity set by the verifier; **wording**, the design is right and only the text says
+more or less than it, fixed in the words, with no new mechanism, test or byte; or **rejected**), the evidence as
+`file:line`, the fix. P3 rows, findings that name only the text and test-tooling findings are not verified: they go
+straight to the fixer.
+
 **Fixes** go task by task. Every check gets its test red first, then a mutant. `STATUS.md` holds one row per finding
 with its commit.
+
+**Re-review.** It reads only the fix diff, in one report covering every area. The loop stops when no P0–P2 remains;
+the P3 rows are fixed with no further round.
 
 ## 4. Scale
 
@@ -192,7 +218,7 @@ Status: **BUILT**.
   adversarial area if it touches cryptography, value or access control.
 - **A round across several layers**: one area per layer, plus the cross-layer area, plus the cryptography area when
   cryptography is touched, plus the adversarial area.
-- **The pre-freeze audit**: the same areas over the whole scope of [ARCH-POS-14](decisions.md#ARCH-POS-14).
+- **The pre-freeze audit**: the same areas over the whole scope of [ARCH-POS-0014](decisions/ARCH-POS-0014.md).
   Its application of this rule (units, prompts with their dimension tables, running order, ledger) is in [audit/](audit/README.md).
 
 ## 5. Brief template
@@ -209,19 +235,36 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 ## Setup
 - **Tree:** branch `<branch>` at `<commit>`, checked out read-only at `<worktree>`. Edit, commit, stash or push nothing there.
 - **Reports:** `<dir>/<reviewer>-<area>.md`. The directory is git-ignored and never pushed.
-- **Who fixes:** the controller fixes the findings later, task by task, in `<dir>/STATUS.md`. Reviewers only report.
+- **Who fixes:** one fresh agent, neither writer nor reviewer, verifies the P0–P2 rows, then fixes, task by task, in
+  `<dir>/STATUS.md`. Reviewers only report.
 
 ## What this is
 <one paragraph: what changed, its spec / plan / decisions by path and id, its size>
 
 ## Rules, by precedence
-1. `docs/decisions.md` entries with `owner: yes`.
+1. `docs/decisions/` entries (indexed in `docs/decisions.md`) with `owner: yes`.
 2. The component docs: <paths>.
 3. The spec and plan: <paths>.
 4. `AGENTS.md`, above all "Rules that do not bend".
 
 **Owner rulings, not to be reopened:** <list>
 **Accepted risks, never to be raised again:** <list>
+
+## Layer coverage
+| Layer | Spec section (or PLANNED: reason) |
+|---|---|
+| core math (`pqz-core`, `zether-prover`) | <…> |
+| verification: precompile (`pqz-core/nethermind`) | <…> |
+| contract: EVM | <…> |
+| contract: each other family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos) | <…> |
+| `ua-rs` and the other signers | <…> |
+| SDK | <…> |
+| app cores | <…> |
+| node | <…> |
+| verifier service (side service, `scaas-pqz-verifier`) | <…> |
+| CLI, bindings, clients | <…> |
+| vectors + `clientkeys` (every layer) | <…> |
+| operations: deploy, catalogue release, gas rows | <…> |
 
 ## Areas
 | Area | Scope (files, entries) |
@@ -261,8 +304,9 @@ reason.
 - concrete failure scenario;
 - fix in one or two lines.
 
-Only verified findings count. Mark a doubtful one `UNSURE`, with what would settle it. At the top of the report, list
-what you read and what you did not get to. End with a verdict: approve, approve with fixes, or rework.
+A test-tooling finding (harness files, fixtures, mutant scripts) is at most P3. Only verified findings count. Mark a
+doubtful one `UNSURE`, with what would settle it. Keep the report to about one page. At the top, list what you read and
+what you did not get to. End with a verdict: approve, approve with fixes, or rework.
 
 ## Machine rules
 - Prefer reading code.
@@ -276,5 +320,5 @@ what you read and what you did not get to. End with a verdict: approve, approve 
 **`STATUS.md`** has one row per finding:
 
 ```text
-| id | sev | dim | verdict (fix / reject: reason / owner) | commit | test (red line) | mutant |
+| id | sev | dim | ruling (confirmed / wording / rejected / P3 unverified / owner) | evidence file:line | fix | commit | test (red line) | mutant |
 ```

@@ -2,33 +2,33 @@
 
 2026-11-15. Status: the contract sections (MD-1 .. MD-13, MD-15) **BUILT** on branch `3zh-mldsa` (`ba98edc41`, merged
 into `ua-mtx-merge` `0df1aea32`); MD-14 (the node job and the client builders) **BUILT** in the `ua-rs-sign`
-port round (the node's lane `2064e707d`, `clientkeys` `bd23168d7`, `ua-rs` `97b96e967`; NODE-JOB-29). The measured figures below come from that build (forge 1.8.5, Amsterdam, `isolate`, regular =
+port round (the node's lane `2064e707d`, `clientkeys` `bd23168d7`, `ua-rs` `97b96e967`; NODE-JOB-0029). The measured figures below come from that build (forge 1.8.5, Amsterdam, `isolate`, regular =
 `lastCallGas` × 64/63; MD-13's re-measured in 3zh-core group 2), the rest is marked [estimate]. Everything cryptographic is **UNAUDITED**. Rule ids here are local
-(`MD-n`); the build round turns them into Changes of CTR-UA-23 / CTR-UA-39 and NET-EVM-06 / -11 and a `decisions.md`
-entry with §0 verbatim. **Scope: EVM.** A grep of every other family (soroban, solana, near, algorand, move, ton, cosmos)
+(`MD-n`); the build round turns them into Changes of CTR-UA-0023 / CTR-UA-0039 and NET-EVM-0006 / -0011 and a `decisions.md`
+entry with §0 in full. **Scope: EVM.** A grep of every other family (soroban, solana, near, algorand, move, ton, cosmos)
 and of `scaas-node/src` finds no 66 % rule and no ML-DSA cap (ML-DSA appears only in Soroban's `spike/` and `runs/`):
 no other family changes in this round; the EVM node and clients are SPECIFIED here (MD-14) and built in the `ua-rs-sign`
 port round; a family that gets ML-DSA takes the same rules in its own round. TODO item 3zh.
 
 ## 0. Owner rulings this spec implements (2026-11-15)
 
-1. "Có thể tạm không phụ thuộc Hedera. Nâng rule lên 70%, hoặc giá trị nào đó khớp." then "1. OK" to **75 %** (MD-1).
-2. "Xác định đi theo 2 đường: có precompiler; không precompiler thì phải có cache cho mldsa65 và 87 … đăng ký cache trước,
-   register sau? Register mà thiếu cache là revert." (MD-2, MD-3); extended to mldsa44 (its uncached verify is over the
+1. The rule need not depend on Hedera for now; it is raised from 66 % to a value that fits, accepted at **75 %** (MD-1).
+2. Two paths: with the precompile; without it, a cache for mldsa65 and mldsa87, the cache written before `register`, and a
+   `register` whose cache is missing reverts (MD-2, MD-3); extended to mldsa44 (its uncached verify is over the
    75 % rule too).
-3. mldsa87 cache: "Cần tính cho sau Glamsterdam (vì còn giới hạn 64 k code), 2 part có được không?", then, on MD-5's
-   60 M-block finding, "MD-5: Chia 3 part?": **3 parts** (MD-4). mldsa65: "Cân nhắc mldsa65 dùng 1 part" then kept at 2 parts (3 % margin at 1 part) (MD-4).
-4. "Thế forge không cần bật trần nữa": forge's `enable_tx_gas_limit` stays off; explicit asserts instead (MD-9).
-5. `verifyCached` trusts its pointers: "Ghi docs." (documented, not restricted in code) (MD-10).
-6. "Ok, dùng pre-compiler cho 0x0131"; then option B: "Theo tôi thì option cho mldsa trên scaas testnet: dùng
-   precompiler hoặc không, để còn biết so với các mạng khác." "Ok, theo B" (MD-6, MD-7, MD-8).
-7. On the Fable review (2026-11-15): "Còn lại như đề xuất", then "F-3: như đề xuất." — F-1: the PQZ debit bound for every
+3. mldsa87 cache: sized for after Glamsterdam (the 64 KiB code limit still holds), two parts asked first, then, on MD-5's
+   60 M-block finding, **3 parts** (MD-4). mldsa65: one part considered, then kept at 2 parts (3 % margin at 1 part) (MD-4).
+4. forge needs no cap enabled: forge's `enable_tx_gas_limit` stays off; explicit asserts instead (MD-9).
+5. `verifyCached` trusts its pointers: documented, not restricted in code (MD-10).
+6. The precompile for `0x0131`; then option B: ML-DSA on the SCaaS testnet runs both with and without the precompile, to
+   compare with other networks (MD-6, MD-7, MD-8).
+7. On the Fable review (2026-11-15): the rest as proposed, F-3 included — F-1: the PQZ debit bound for every
    holder kind (MD-13); F-3: the contracts in this round, the node job and the client builders SPECIFIED here and built in
    the `ua-rs-sign` port round after 3zh (MD-14); F-7: a probe call that fails
    refuses the deploy by name (MD-15); the other findings as proposed (§7).
-8. "Dời baseline": `UARegistryCoreLib`'s size baseline moves with this round's reason (MD-12). "Giữ như hiện tại" on the
-   funds-before-register question: the build round answers it (§6).
-9. Order: this round first, pushed and merged into `ua-mtx-merge` (PR #18 carries it, "Đi chung"), then the pqz-core
+8. `UARegistryCoreLib`'s size baseline moves with this round's reason (MD-12). The funds-before-register question is kept as
+   it is: the build round answers it (§6).
+9. Order: this round first, pushed and merged into `ua-mtx-merge` (PR #18 carries it), then the pqz-core
    batch (3zh-core).
 
 ## 1. The finding
@@ -54,7 +54,7 @@ cached cap without a precompile: the uncached fallback fails closed for every ML
 
 ## 2. Rules
 
-**MD-1 (CTR-UA-23 Change).** A PQ kind is enabled on a chain only if its measured cap ≤ **75 %** of the chain's
+**MD-1 (CTR-UA-0023 Change).** A PQ kind is enabled on a chain only if its measured cap ≤ **75 %** of the chain's
 `UA_VERIFY_BUDGET = min(12,000,000, ⌊0.7 × per-tx gas cap⌋)`: `DeployBase._pqKindFits`, integer-exact
 `cap * 100 <= budget * 75` (12 M: 9,000,000; Hedera 10.5 M: 7,875,000). Was 66 % (ruling 2026-10-31). One rule, per chain
 budget, no chain named: mldsa87's cached cap (MD-4) is enabled at 12 M and off at Hedera's budget by the rule itself. A
@@ -82,10 +82,10 @@ base+1 where they are and adds base+2, so no existing slot moves; the registry's
 existing pins stay true) with this reason (nothing deployed holds value; a new deploy, nothing upgraded). mldsa87's
 verifier is constructible without a precompile (`UAMldsaNoPrecompile` retired; the old file kept under `legacy/`).
 
-**MD-5 (a kind is enabled only where its cache fits) — derived from CTR-UA-23 "never registrable but unusable"; owner to
+**MD-5 (a kind is enabled only where its cache fits) — derived from CTR-UA-0023 "never registrable but unusable"; owner to
 confirm.** Without a precompile, `DeployBase` enables an ML-DSA kind only if (i) its cap passes MD-1 and (ii) every cache
 part transaction fits the chain: regular × 1.05 < 2^24 (EIP-7825) **and** (regular + state) × 1.05 ≤ the chain's block gas
-limit (EIP-8037 inclusion, NET-EVM-06's rule), from the measured figures. With MD-4's parts every ML-DSA cache part is ≈ 40–45 M total
+limit (EIP-8037 inclusion, NET-EVM-0006's rule), from the measured figures. With MD-4's parts every ML-DSA cache part is ≈ 40–45 M total
 (× 1.05 ≤ ≈ 47 M), so all three kinds fit a 60 M block (the measured 2-part mldsa87 part 0, 15.24 M regular + 55.1 M state,
 needed ≈ 74 M and was the reason for 3 parts); the gate still matters on a chain with a smaller block. A chain whose block cannot hold a part gets the kind disabled
 (verifier 0), never a kind whose keys cannot be cached.
@@ -125,7 +125,7 @@ verdict. An integrator calling it directly gets a meaningless verdict.
 `register` / `setPqzKey` refuses `UAPqzHolder` where `w + w/63 + margin + PQZ_DEBIT_MIN_GAS + calldata > 2^24`, so a kind
 that can receive PQZ credits can always spend them. Arithmetic at cap 8.8 M: 16.24 / 16.46 / 16.67 / 16.91 M at the four sets
 (`PQZ_DEBIT_MIN_GAS` 7.30 / 7.52 / 7.73 / 7.97 M): a cached mldsa87 is a signing kind everywhere but **not a PQZ holder at
-n2816-kmax65536** (and within 0.6 % at n2560): stated in CTR-UA-16 / CTR-PQZ-12. Measured as built (3zh-mldsa, `DeployBase`'s
+n2816-kmax65536** (and within 0.6 % at n2560): stated in CTR-UA-0016 / CTR-PQZ-0012. Measured as built (3zh-mldsa, `DeployBase`'s
 cap 8,850,000, `test_register_cachedHolders_thisSet`): 16,372,788 / 16,588,788 / 16,801,788 / 17,042,788, a holder at n2048 and
 n2304 only. **Re-measured 3zh-core group 2 (2026-11-15)**, `PQZ_DEBIT_MIN_GAS` 7,364,000 / 6,074,000 / 7,793,000 / 8,033,000
 (ML-DSA-65 at 100,006; n2304 at its calibrated rows): the bound 16,436,788 / **15,146,788** / 16,865,788 / 17,105,788, the
@@ -133,17 +133,17 @@ largest single mldsa87 cap that fits 9,185,109 / 10,454,953 / 8,762,812 / 8,526,
 the 44 / 65 cached caps 11.73 / 13.47 M at n2048 … 12.40 / 14.14 M at n2816. **What fits per single kind is unchanged**: a
 cached mldsa87 is a PQZ holder at n2048-kmax1024 and n2304-kmax4096, not at n2560-kmax16384 / n2816-kmax65536. **One `msig`
 verdict changes at n2304-kmax4096**: the room for a holder's worst authorization grows from ≈ 9.26 M to ≈ 10.70 M, so
-`{fndsa512 × 4}, t = 4` (≈ 10.2 M) now fits there. Owner 2026-11-15 ("Ok, theo đề xuất"): the rule stays; the negative
+`{fndsa512 × 4}, t = 4` (≈ 10.2 M) now fits there. Owner 2026-11-15: the rule stays; the negative
 `test_register_msigHolderOverBound` takes a holder over the bound at every set (2-of-2 `fndsa1024` at 5,250,000: bound
 18,255,960 / 16,965,960 / 18,684,960 / 18,924,960, beside `{fndsa512 × 4, slhdsa128s}, t = 5`), its `UAPqzHolder` assertion
 unchanged; the new `test_register_msigHolder_fndsa512x4_perSet` states the per-set boundary: a PQZ holder at n2304-kmax4096,
 `UAPqzHolder` at the three other sets. Tests per set: the cheapest debit and a
 `ROLL_MAX` rollover with a cached mldsa87 holder and a cached ML-DSA fee signer, measured; the refusal where it does not fit.
 
-**MD-14 (who sends the cache parts; F-3, owner "như đề xuất") — BUILT in the `ua-rs-sign` port round after 3zh
-([NODE-JOB-29](../../node/job-api.md#NODE-JOB-29); the gateway route `POST /v1/ua/register` stays SPECIFIED).** The node sends them on its submit lane, as
+**MD-14 (who sends the cache parts; F-3, owner: as proposed) — BUILT in the `ua-rs-sign` port round after 3zh
+([NODE-JOB-0029](../../node/job-api.md#NODE-JOB-0029); the gateway route `POST /v1/ua/register` stays SPECIFIED).** The node sends them on its submit lane, as
 a job of its own (`docs/node/job-api.md`: named fields `kind`, `pk`, `part`; the node builds the calldata; an explicit gas
-limit per NET-EVM-11; allow-lists equal to the contract's in both directions: `guard.rs`, `CALL_TABLE`, `typed.rs`), before
+limit per NET-EVM-0011; allow-lists equal to the contract's in both directions: `guard.rs`, `CALL_TABLE`, `typed.rs`), before
 the `register` job of the same key, and maps `UAKeyNotCached` to a named node error; the guarantee is the node's (open
 node), with its spec section in `docs/node/` and `docs/integration.md`. Clients: `clientkeys` and `ua-rs` get a builder for
 the part transactions (plain calls, no signature; the subject or anyone may send them) and the cache-then-register order;
@@ -154,7 +154,7 @@ from a probe that answers "no") refuses the deploy by name; it never falls back 
 the path each ML-DSA kind took (`precompile <address>` or `cache`), beside the flag.
 
 **MD-12 (size).** `UARegistryCoreLib`'s ratchet baseline in `size-baseline.json` moves to the round's measured size
-(WIP: 35,165 → 35,262 B, +97 B, under its 35,694 B line) with this reason in the commit (owner "Dời baseline"); re-measured
+(WIP: 35,165 → 35,262 B, +97 B, under its 35,694 B line) with this reason in the commit (owner ruling 8); re-measured
 after the 3-part change. No module split without asking.
 
 **MD-11 (caps).** Cache caps: 44 4,250,000 and 65 5,950,000 (unchanged), **87 8,800,000** (the least multiple of 50,000 at
@@ -194,14 +194,14 @@ old → new in the commit); CREATE2 address pins (moved with the reason). Mutant
 
 ## 5. Docs
 
-CTR-UA-23 (MD-1, MD-3, MD-5), CTR-UA-39 (Q1: the cache without a precompile; MD-4, MD-11), accounts.md gas table (the 87
+CTR-UA-0023 (MD-1, MD-3, MD-5), CTR-UA-0039 (Q1: the cache without a precompile; MD-4, MD-11), accounts.md gas table (the 87
 cached rows and the uncached-over-2^24 facts), NET-EVM notes for `MLDSA_PRECOMPILE` and `pq_verifiers.py`, the matrix group,
 `verifyCached`'s note (MD-10), §3 in short; `decisions.md` entry with §0; `legacy/README.md` entry for the retired
 `UAMldsaNoPrecompile` path. Status tags: BUILT only with code and tests.
 
 ## 6. Open, for the owner
 
-1. MD-5 stands with MD-4's 3 parts for mldsa87 (owner "Chia 3 part?"); the per-part figures are re-measured in the build.
+1. MD-5 stands with MD-4's 3 parts for mldsa87 (owner ruling 3); the per-part figures are re-measured in the build.
 2. Size: decided, MD-12.
 3. **Funds before `register`:** can a UA id receive tokens / PQZ / Zether before it is registered? If yes, MD-3's ordering
    matters for users (cache, then register, before anyone pays the id); to be answered by the build round with a test or a
@@ -217,7 +217,7 @@ this section wins.
 |---|---|
 | F-1 (P1) cached mldsa87 PQZ holder cannot debit within 2^24 | MD-13 (owner) |
 | F-2 (P1) cap from one signature | MD-11 measured over the **worst accepting input**: least working gas cold (3 pointers for 87) over every valid ACVP case of the level, the `pq_kat.json` rows and a generated batch including a signature with exactly ω hints (75 / 55 / 80 for 87 / 65 / 44); `PqGas.t.sol` asserts `max + 30,000 <= cap` for 44, 65, 87; the cap and the max stated in MD-11 / accounts.md |
-| F-3 (P2) nobody sends `cacheExpandedKey` | MD-14, SPECIFIED; built in the `ua-rs-sign` port round (owner "F-3: như đề xuất"); until then a subject caches with its own gas or anyone sends the parts (open call) |
+| F-3 (P2) nobody sends `cacheExpandedKey` | MD-14, SPECIFIED; built in the `ua-rs-sign` port round (owner ruling 7); until then a subject caches with its own gas or anyone sends the parts (open call) |
 | F-4 (P2) `UAStore.expanded` dropped its kind check | the kind check comes back, as a per-kind part count (1 / 2 / 3) — one shared function used by `MldsaVerifier.expandedKeyParts`, `UARegistryAuxLib._ekParts` and `UAStore.expanded`, or a test that the three agree per kind (F-12) |
 | F-5 (P2) MD-5 gate not built, measures used gas, deploy-time snapshot | built in `DeployBase`; it compares each part's **least working gas limit** (regular and total) with 2^24 and the block gas limit read from the chain; documented as a deploy-time check (a later block-limit cut is the chain operator's change, named in the runbook) |
 | F-6 (P2) handed-in verifier trusted on two getters; precompile caps placeholders | `DeployBase` recomputes each env verifier's CREATE2 address from `DEPLOY_SALT` and the init code with its arguments and requires equality (beside `KIND` / `PRECOMPILE`); precompile caps from T-GAS (MD-11), placeholders refused by a test once measured |
@@ -227,7 +227,7 @@ this section wins.
 | F-10 (P3) one path per chain | §3 reworded; `mldsaalt` uses its own `DEPLOY_SALT` per run (no CREATE2 collision with the main deploy or a re-run) |
 | F-11 (P3) remaining-gas figure | MD-1 reworded with the hold |
 | F-12 (P3) part count in three places; `verifyCached(bytes chunks)` | one source for the count (F-4); `chunks` documented in MD-10 as an internal verifier interface (packed pointers, written only by the registry) |
-| F-13 (P3) docs missed | CTR-UA-39 gets a Change with old → new (its title "enabled only through a precompile" is reversed); its "Cost if wrong" says the 3-part cache is now built; `IUARegistry.sol` comments (`UAKeyCache`, part list "0, 1, 2" for 87); CTR-UA-16 / CTR-PQZ-12 for MD-13 |
+| F-13 (P3) docs missed | CTR-UA-0039 gets a Change with old → new (its title "enabled only through a precompile" is reversed); its "Cost if wrong" says the 3-part cache is now built; `IUARegistry.sol` comments (`UAKeyCache`, part list "0, 1, 2" for 87); CTR-UA-0016 / CTR-PQZ-0012 for MD-13 |
 | F-14 (P2) 3-part ABI change, stale text, pin path | `expandedKeyOf(bytes32)` returns `address[3]` (same selector, 96 B instead of 64: every caller in tests and `script/onchain/*.s.sol` updated; named in §5); pin path fixed (MD-4); tests with only parts 0 + 1 and only 0 + 2 stored expect `UAKeyNotCached`; stale 2-part rows marked superseded |
 
 Funds before `register` (§6.3), Fable's reading: the token ledger refuses an unregistered id (`_checkTo` reverts

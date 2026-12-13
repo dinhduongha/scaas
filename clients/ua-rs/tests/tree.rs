@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! TreeKEM in `ua-rs` (plan T2 of docs/superpowers/plans/2026-11-23-pqchat-treekem.md): every row of
-//! `smartcontracts/vectors/pqchat/tree.json` (the public side, `wallet::tree_public`) and of `tree-secrets.json` (the secrets
+//! `smartcontracts/vectors/pqchat/tree.json` (the public side, `wallet::tree_public`) and of `tree-secrets/` (the secrets
 //! behind handles, `wallet::tree`) reproduced byte for byte, the scenarios landed on a model of the home and every device's
 //! replay compared with its row: states, `K`, the info in force, the warnings and the reads in order; the tree's signing
 //! operations (every signature the rows carry reproduced through prepare → review → sign) and the registry KEM record check
@@ -10,13 +10,15 @@ use scaas_ua::ua_portable::{kem_record_digest, kem_record_message, KemKey, UAAtt
 use scaas_ua::wallet::derive::{ua_key_data, ua_secret};
 use scaas_ua::wallet::kem::x25519;
 use scaas_ua::wallet::tree::{
-    key_of, path_context, tree_prepare, tree_prepare_leave, tree_prepare_remove, CommitInput, CtAt,
-    EpochFields, Info, InfoTook, PathCt, Pin, PreparedCommit, State, TargetKey, TreeDevice,
-    TreeLeave, TreeReader, TreeRemove, View, PQCHAT_TREE,
+    key_of, path_context, tree_prepare, tree_prepare_leave, tree_prepare_remove, warn_at,
+    CommitInput, CtAt, EpochFields, Info, InfoTook, PathCt, PathlessInput, Pin, PreparedCommit,
+    State, TargetKey, TreeDevice, TreeLeave, TreeReader, TreeRemove, View, ADD_NONCE_TRIES,
+    PATHLESS_WARN_LEAVES, PQCHAT_TREE,
 };
 use scaas_ua::wallet::tree_public::{
     array_hash, ct_targets_hash, genesis_ctx, kem_admission, kem_record_key, leaf_hash,
-    path_list_hash, struct_hash, tree_id, Add, Changes, KemRecord, Leaf, Node, Remove, Tree, ZERO,
+    path_list_hash, path_page_hashes, struct_hash, tree_id, Add, Changes, KemRecord, Leaf, Node,
+    Remove, Tree, PATH_PAGE, ZERO,
 };
 use scaas_ua::wallet::{
     pqchat, tree_public as tp, AppKeys, Error, ExternalKey, KemKeyPair, KeyRef, KeyUsage,
@@ -38,6 +40,67 @@ fn pq(f: &str) -> Value {
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
+include!("support/tree_secrets.rs");
+
+const TREE_SECRETS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../smartcontracts/vectors/pqchat/tree-secrets"
+);
+
+/// `tree-secrets/` as one document (ARCH-POS-0041).
+fn tree_secrets() -> Value {
+    tree_secrets_at(std::path::Path::new(TREE_SECRETS))
+}
+
+/// ARCH-POS-0041: the reader takes every file of `tree-secrets/` (as many rows as files), and refuses a gap, a duplicate
+/// number and a renamed row, one change at a time after the control.
+#[test]
+fn tree_secrets_layout() {
+    let dir = std::path::Path::new(TREE_SECRETS);
+    let v = tree_secrets();
+    for part in ["scenarios", "lies"] {
+        let files = std::fs::read_dir(dir.join(part)).unwrap().count();
+        assert_eq!(v[part].as_array().unwrap().len(), files, "{part}");
+    }
+    assert_eq!(tree_secrets_slug("A (\u{a7}14) b--C"), "a-14-b-c");
+    let tmp = std::env::temp_dir().join(format!("tree-secrets-{}", std::process::id()));
+    let lay = |rows: &[(&str, &str)]| {
+        let _ = std::fs::remove_dir_all(&tmp);
+        for d in ["scenarios", "lies"] {
+            std::fs::create_dir_all(tmp.join(d)).unwrap();
+        }
+        std::fs::write(tmp.join("fixtures.json"), "{}").unwrap();
+        for (f, n) in rows {
+            std::fs::write(
+                tmp.join("scenarios").join(f),
+                json!({ "name": n }).to_string(),
+            )
+            .unwrap();
+        }
+    };
+    lay(&[("00-a.json", "a"), ("01-b.json", "b")]);
+    assert_eq!(
+        tree_secrets_at(&tmp)["scenarios"][1]["name"],
+        "b",
+        "the control"
+    );
+    for (why, rows) in [
+        ("a gap", [("00-a.json", "a"), ("02-b.json", "b")]),
+        (
+            "a duplicate number",
+            [("00-a.json", "a"), ("00-b.json", "b")],
+        ),
+        ("a renamed row", [("00-a.json", "a"), ("01-b.json", "c")]),
+    ] {
+        lay(&rows);
+        assert!(
+            std::panic::catch_unwind(|| tree_secrets_at(&tmp)).is_err(),
+            "{why}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
 fn unhex(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
 }
@@ -114,6 +177,7 @@ fn tree_leaf_bound_512() {
         key_id: 1,
         removes,
         adds,
+        pathless: false,
     };
     let add = |at: u32| {
         let n = leaf(600);
@@ -138,6 +202,170 @@ fn tree_leaf_bound_512() {
     let freed = t.apply_commit(&by(rm, vec![]), &nk).unwrap().tree;
     let back = freed.apply_commit(&by(vec![], add(511)), &nk).unwrap();
     assert_eq!(back.tree.leaves, 512);
+}
+
+/// fable-C-9 of the path-less review: a tree JSON without `sincePath` or `pathBound` is refused, never read as 0 (the
+/// control: the cold tree's own JSON reads back).
+#[test]
+fn tree_json_needs_its_counter() {
+    let mut ua = [0u8; 32];
+    ua[31] = 1;
+    let t = Tree::cold_with(
+        &[Leaf {
+            ua,
+            key_id: 1,
+            kem_hash: keccak256(&ua),
+        }],
+        5,
+        true,
+        512,
+    )
+    .unwrap();
+    let j = t.to_json();
+    assert_eq!(Tree::vectors_from_json(&j).unwrap().to_json(), j, "control");
+    // ARCH-POS-0033: the mode and the size likewise, and a size other than 512 or 1,024 is a lying read
+    for f in ["sincePath", "pathBound", "pathlessAdds", "size"] {
+        let mut k = j.clone();
+        k.as_object_mut().unwrap().remove(f);
+        assert!(Tree::vectors_from_json(&k).is_err(), "{f} missing");
+    }
+    let mut k = j.clone();
+    k["size"] = json!(600);
+    assert_eq!(code(Tree::vectors_from_json(&k)), "TreeReadCorrupted");
+}
+
+/// ARCH-POS-0033 (owner 2026-11-30): the tree's size per session and path-less Adds per mode, as clientkeys'
+/// `pqchat-tree.test.js`: sizes other than 512 and 1,024 refused; a session of 1,024 takes 8 changes and Adds past 512 and
+/// walks a path of 10; a path-less commit in a mode-1 tree is `PqChatTreePathRequired`, in a mode-2 tree it lands.
+#[test]
+fn tree_size_and_mode() {
+    let leaf = |i: u32| {
+        let mut ua = [0u8; 32];
+        ua[28..].copy_from_slice(&(i + 1).to_be_bytes());
+        Leaf {
+            ua,
+            key_id: 1,
+            kem_hash: keccak256(&ua),
+        }
+    };
+    for z in [0, 256, 513, 2048] {
+        assert_eq!(
+            code(Tree::cold_with(&[leaf(0)], 0, false, z)),
+            "PqChatShape",
+            "{z}"
+        );
+    }
+    let many = |n: u32| (0..n).map(leaf).collect::<Vec<_>>();
+    assert_eq!(
+        code(Tree::cold_with(&many(1025), 0, false, 1024)),
+        "PqChatShape"
+    );
+    let big = Tree::cold_with(&many(600), 0, false, 1024).unwrap();
+    assert_eq!(big.leaves, 1024);
+    assert_eq!(big.filtered_path(0).len(), 10);
+    let add = |l: u32, i: u32| Add {
+        leaf: l,
+        ua: leaf(i).ua,
+        key_id: 1,
+        via: ZERO,
+        kem_hash: leaf(i).kem_hash,
+    };
+    let ch = |adds: Vec<Add>, pathless: bool| Changes {
+        author: leaf(0).ua,
+        leaf: 0,
+        key_id: 1,
+        removes: vec![],
+        adds,
+        pathless,
+    };
+    let c = ch(vec![add(600, 5000)], false);
+    let n = big.filtered_path_after(&c).unwrap().len();
+    assert!(
+        big.apply_commit(&c, &vec![[7u8; 32]; n]).is_ok(),
+        "an Add past 512 in a session of 1,024"
+    );
+    let two = Tree::cold_with(&many(2), 0, false, 1024).unwrap();
+    let c8 = ch((0..8).map(|i| add(2 + i, 6000 + i)).collect(), false);
+    assert!(two.filtered_path_after(&c8).is_ok(), "8 changes at 1,024");
+    let c9 = ch((0..9).map(|i| add(2 + i, 6000 + i)).collect(), false);
+    assert_eq!(
+        code(two.filtered_path_after(&c9)),
+        "PqChatShape",
+        "9 changes at 1,024"
+    );
+    let small = Tree::cold_with(&many(2), 0, false, 512).unwrap();
+    assert!(small.filtered_path_after(&c9).is_ok(), "9 changes at 512");
+    let pl = ch(vec![add(2, 7000)], true);
+    assert_eq!(code(small.apply_commit(&pl, &[])), "PqChatTreePathRequired");
+    let m2 = Tree::cold_with(&many(2), 0, true, 512).unwrap();
+    assert_eq!(m2.apply_commit(&pl, &[]).unwrap().tree.since_path, 1);
+}
+
+/// fable-E-4 of the path-less review: the two path-less refusals by name in the public walk. On a cold tree of 3 leaves with
+/// bound 2: two path-less Adds accepted (the control), three `PqChatTreePathBound`; a path-less record with a Remove, or
+/// with an admin list other than the head's, `PqChatTreePathRequired` (the head's list accepted).
+#[test]
+fn tree_pathless_refusals_by_name() {
+    let leaf = |i: u32| {
+        let mut ua = [0u8; 32];
+        ua[28..].copy_from_slice(&(i + 1).to_be_bytes());
+        Leaf {
+            ua,
+            key_id: 1,
+            kem_hash: keccak256(&ua),
+        }
+    };
+    let three: Vec<Leaf> = (0..3).map(leaf).collect();
+    let t = Tree::cold_with(&three, 2, true, 512).unwrap();
+    let adds = |n: u32| -> Vec<Add> {
+        (0..n)
+            .map(|i| {
+                let l = leaf(100 + i);
+                Add {
+                    leaf: 3 + i,
+                    ua: l.ua,
+                    key_id: 1,
+                    via: ZERO,
+                    kem_hash: l.kem_hash,
+                }
+            })
+            .collect()
+    };
+    let by = |removes: Vec<Remove>, adds: Vec<Add>| Changes {
+        author: three[0].ua,
+        leaf: 0,
+        key_id: 1,
+        removes,
+        adds,
+        pathless: true,
+    };
+    assert_eq!(code(t.apply_commit(&by(vec![], adds(2)), &[])), "accepted");
+    assert_eq!(
+        code(t.apply_commit(&by(vec![], adds(3)), &[])),
+        "PqChatTreePathBound"
+    );
+    let head = vec![three[0].ua];
+    let c = by(vec![], adds(1));
+    let after = t.apply_commit(&c, &[]).unwrap().tree;
+    assert_eq!(code(t.judge_commit(&after, &c, &head, &head)), "accepted");
+    let other = vec![three[0].ua, three[1].ua];
+    assert_eq!(
+        code(t.judge_commit(&after, &c, &other, &head)),
+        "PqChatTreePathRequired"
+    );
+    let rm = by(
+        vec![Remove {
+            leaf: 2,
+            ua: three[2].ua,
+            key_id: 1,
+        }],
+        adds(1),
+    );
+    let after = t.apply_commit(&rm, &[]).unwrap().tree;
+    assert_eq!(
+        code(t.judge_commit(&after, &rm, &head, &head)),
+        "PqChatTreePathRequired"
+    );
 }
 
 // ------------------------------------------------------------------ tree.json
@@ -242,13 +470,17 @@ fn tree_json_every_row() {
     // the cold trees, the commits applied, the refusals
     let mut trees: BTreeMap<String, Tree> = BTreeMap::new();
     for r in v["treeHash"]["cold"].as_array().unwrap() {
-        let t = Tree::cold(
+        // ARCH-POS-0033: the rows' trees with their mode and size
+        let t = Tree::cold_with(
             &r["members"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .map(leaf_of)
                 .collect::<Vec<_>>(),
+            0,
+            r["tree"]["pathlessAdds"].as_bool().unwrap(),
+            u(&r["tree"]["size"]) as u32,
         )
         .unwrap();
         assert_eq!(tree_json(&t), r["tree"], "{}", r["name"]);
@@ -407,13 +639,34 @@ fn tree_json_every_row() {
         .iter()
         .find(|r| r["struct"] == "PathList")
         .unwrap();
+    // ARCH-POS-0033: the `PathList` row is one page's struct hash; `ctListHash` is keccak256 of the page hashes
+    let one = path_page_hashes(pqchat::typed, &targets, &hashes).unwrap();
+    assert_eq!(one.len(), 1);
+    assert_eq!(hx(&one[0]), pl["structHash"]);
     assert_eq!(
         hx(&path_list_hash(pqchat::typed, &targets, &hashes).unwrap()),
-        pl["structHash"]
+        hx(&keccak256(&one[0]))
     );
     assert_eq!(
         hx(&path_list_hash(pqchat::typed, &[], &[]).unwrap()),
         d["emptyPathList"]
+    );
+    assert!(path_page_hashes(pqchat::typed, &[], &[])
+        .unwrap()
+        .is_empty());
+    // a list of 300 in pages of 128, 128 and 44
+    let pg = &d["pagedList"];
+    assert_eq!(u(&pg["pathPage"]) as usize, PATH_PAGE);
+    let targets: Vec<u32> = arr(&pg["ctTargets"]).iter().map(|x| u(x) as u32).collect();
+    let hashes: Vec<[u8; 32]> = arr(&pg["ctHashes"]).iter().map(a32).collect();
+    let pages = path_page_hashes(pqchat::typed, &targets, &hashes).unwrap();
+    assert_eq!(
+        pages.iter().map(|h| hx(h)).collect::<Vec<_>>(),
+        arr(&pg["pageHashes"])
+    );
+    assert_eq!(
+        hx(&path_list_hash(pqchat::typed, &targets, &hashes).unwrap()),
+        pg["ctListHash"]
     );
     for r in d["records"].as_array().unwrap() {
         let name = r["struct"].as_str().unwrap();
@@ -450,7 +703,7 @@ struct Epoch {
     removals: Vec<Value>,
 }
 
-/// `msigAt(ua, version)` answers: `(ua, version)` → `(structure, enabled)` (CTR-UA-74).
+/// `msigAt(ua, version)` answers: `(ua, version)` → `(structure, enabled)` (CTR-UA-0074).
 type MsigVersions = BTreeMap<([u8; 32], u64), (Vec<u8>, [u8; 32])>;
 
 struct Home {
@@ -465,9 +718,11 @@ struct Home {
     /// the registry's KEM records (`kemKeyAt` serves `{kemPk, sig}` of each, C-1)
     kems: BTreeMap<([u8; 32], u64), KemRecord>,
     ua_keys: BTreeMap<[u8; 32], (u16, Vec<u8>)>,
-    /// an updated `msig`'s structures by version, `msigAt` (CTR-UA-74)
+    /// an updated `msig`'s structures by version, `msigAt` (CTR-UA-0074)
     msig: MsigVersions,
     log: Vec<String>,
+    /// the contract's `treeOf.owed`: the live leaves of the UAs gone at the head, owed by the next commit
+    owed: u64,
 }
 
 impl Home {
@@ -519,6 +774,7 @@ impl Home {
             self.node_key.insert(*x, (unhex(&st["nodeKeys"][k]), epoch));
         }
         self.tree = a.tree;
+        self.owed = 0;
         self.epochs.push(Epoch {
             id: a32(&st["epochId"]),
             record: c.clone(),
@@ -546,8 +802,15 @@ impl Home {
                 .map(a32)
                 .collect()
         };
-        self.tree.mark_gone(&uas);
         let head = self.epochs.len() as u64 - 1;
+        for ua in &uas {
+            if !self.gone.contains_key(ua) {
+                self.owed += (0..self.tree.leaves)
+                    .filter(|i| self.tree.leaf(*i).is_some_and(|l| l.ua == *ua))
+                    .count() as u64;
+            }
+        }
+        self.tree.mark_gone(&uas);
         for ua in uas {
             self.gone.entry(ua).or_insert((kind, head));
         }
@@ -577,7 +840,9 @@ impl TreeReader for Home {
         Ok(match v {
             View::SessionOf => json!({"record": self.epochs[0].record, "sig": self.epochs[0].sig}),
             View::TreeOf => json!({"treeId": hx(&self.tree_id), "leaves": self.tree.leaves, "used": self.tree.used,
-                "treeHash": hx(&self.tree.tree_hash()), "genesisTreeHash": hx(&self.genesis_tree_hash)}),
+                "treeHash": hx(&self.tree.tree_hash()), "genesisTreeHash": hx(&self.genesis_tree_hash),
+                "sincePath": self.tree.since_path,
+                "owed": self.owed}),
             View::TreeLeaves => json!((0..self.tree.leaves)
                 .map(|i| match self.tree.leaf(i) {
                     Some(l) => {
@@ -655,7 +920,13 @@ fn new_home(
             kem_hash: keccak256(kems[&(a32(&m["ua"]), u(&m["keyId"]))].kem_pk()),
         })
         .collect();
-    let tree = Tree::cold(&cold).unwrap();
+    let tree = Tree::cold_with(
+        &cold,
+        u(&rec["pathRefreshBound"]) as u32,
+        u(&rec["groupMode"]) == 2,
+        u(&rec["treeLeaves"]) as u32,
+    )
+    .unwrap();
     Home {
         tree_id,
         genesis_tree_hash: tree.tree_hash(),
@@ -681,10 +952,11 @@ fn new_home(
         ua_keys,
         msig: BTreeMap::new(),
         log: vec![],
+        owed: 0,
     }
 }
 
-// ------------------------------------------------------------------ tree-secrets.json
+// ------------------------------------------------------------------ tree-secrets/
 
 /// A vector person's ML-DSA-65 key: `ua_secret(rnd(tree-secrets/mldsa65-bip39-seed, 64), mldsa65, 0, i)`, `i` its `index`,
 /// signing as clientkeys' `signUA(…, {extraEntropy: false})`, the deterministic variant (FIPS 204, `rnd` zero).
@@ -809,23 +1081,29 @@ fn info_of(
     session: &[u8; 32],
     epoch: &[u8; 32],
     sealed: &Value,
-) -> Option<String> {
+) -> Option<Option<String>> {
     let h = keys.vectors_import(k, KeyUsage::Derive).unwrap();
-    match keys
-        .vectors_tree_open_info(SC, &h, session, epoch, &unhex(sealed))
-        .unwrap()
-    {
-        Info::Marker => None,
-        Info::Json(j) => Some(j),
-    }
+    // `None`: the sealedInfo does not open under K (a fault row: the delta's F-8)
+    Some(
+        match keys.vectors_tree_open_info(SC, &h, session, epoch, &unhex(sealed))? {
+            Info::Marker => None,
+            Info::Json(j) => Some(j),
+        },
+    )
 }
 
 #[test]
 fn tree_secrets_every_row() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     for (name, label) in v["labels"].as_object().unwrap() {
-        assert_eq!(*label, format!("{}/{name}", SC.prefix));
+        // clientkeys' scope names (addJoiner, addNonce) for the labels add-joiner, add-nonce (the path-less delta §4.1)
+        let l = match name.as_str() {
+            "addJoiner" => "add-joiner",
+            "addNonce" => "add-nonce",
+            x => x,
+        };
+        assert_eq!(*label, format!("{}/{l}", SC.prefix));
     }
     assert_eq!(hx(&SC.tag_path()), v["tags"]["tagPath"]);
     assert_eq!(hx(&SC.tag_context()), v["tags"]["tagContext"]);
@@ -908,12 +1186,58 @@ fn tree_secrets_every_row() {
             admins: f["admins"].as_array().unwrap().iter().map(a32).collect(),
         };
         assert_eq!(hx(&f.context(SC)), r["ctx"], "{}", r["name"]);
-        let (s, k) = keys
+        let (s, k, next, tag) = keys
             .vectors_tree_schedule(SC, &unhex(&r["joiner"]), &f)
             .unwrap();
         assert_eq!(hx(&s), r["S"]);
         assert_eq!(hx(&k), r["K"]);
+        // the four branches of one S (the path-less delta §4.1): next and the tag apart from K
+        assert_eq!(hx(&next), r["next"], "{} next", r["name"]);
+        assert_eq!(hx(&tag), r["confirmTag"], "{} tag", r["name"]);
+        assert!(k != next && k != tag && next != tag);
     }
+    // the path-less rows (C47, R20, C46)
+    let pl = &v["pathless"];
+    for r in pl["addNonce"].as_array().unwrap() {
+        let i = &r["input"];
+        let parent = [
+            a32(&i["treeId"]),
+            a32(&i["parentEpochId"]),
+            a32(&i["parentTreeHash"]),
+            a32(&i["addsHash"]),
+        ];
+        let seed: [u8; 96] = unhex(&r["kemSeed"]).try_into().unwrap();
+        let kem = KemKeyPair::vectors_ephemeral(&seed).unwrap();
+        for (t, want) in r["nonces"].as_array().unwrap().iter().enumerate() {
+            let n = keys
+                .vectors_tree_add_nonce(SC, &kem, &parent, t as u32)
+                .unwrap();
+            assert_eq!(json!(n), *want, "{} try {t}", r["name"]);
+        }
+        assert_eq!(json!(r["nonces"][0]), r["nonce"]);
+        assert_eq!(
+            code(keys.vectors_tree_add_nonce(SC, &kem, &parent, ADD_NONCE_TRIES)),
+            "TreeAddNonce"
+        );
+    }
+    for r in pl["addJoiner"].as_array().unwrap() {
+        let j = keys
+            .vectors_tree_add_joiner(
+                SC,
+                &unhex(&r["next"]),
+                &a32(&r["treeId"]),
+                &a32(&r["epochId"]),
+                &a32(&r["addsHash"]),
+            )
+            .unwrap();
+        assert_eq!(hx(&j), r["joiner"], "{}", r["name"]);
+    }
+    let e = &pl["exitNext"];
+    assert_ne!(e["tried"], e["joiner"]);
+    for r in pl["warn"].as_array().unwrap() {
+        assert_eq!(json!(warn_at(u(&r["N"]) as u32)), r["W"], "W({})", r["N"]);
+    }
+    assert_eq!(warn_at(0), PATHLESS_WARN_LEAVES);
     let mut rebuilt_differs = Vec::new();
     for sc in v["scenarios"].as_array().unwrap() {
         scenario(&keys, &v, &world, sc, &mut rebuilt_differs, None);
@@ -937,6 +1261,17 @@ const KNOWN_FAULTS: &[&str] = &[
     "small-order/epoch-1",
     "small-order/epoch-2",
     "flag-clear/epoch-1",
+    // the path-less delta's faults: a wrong tag on an unanchored joiner's own record (F-1); a bad Welcome, wrong tags, a bad
+    // sealedInfo; an insider's record under B's UA
+    "pathless-first/epoch-3",
+    "pathless-faults/epoch-2",
+    "pathless-faults/epoch-3",
+    "pathless-faults/epoch-5",
+    "pathless-faults/epoch-6",
+    "pathless-faults/epoch-8",
+    "pathless-own/epoch-3",
+    "pathless-own-behind/epoch-1",
+    "pathless-own-behind/epoch-2",
 ];
 
 /// Steps whose author chose the info (the fixture's `info:`); every other step seals what its author's replay of the head
@@ -946,9 +1281,15 @@ const EXPLICIT_INFO: &[&str] = &[
     "gap-control/epoch-1",
     "foreign/epoch-1",
     "admin-gap/epoch-4",
+    "pathless-faults/epoch-4",
+    "pathless-faults/epoch-7",
+    "pathless-faults-control/epoch-4",
+    "pathless-faults-control/epoch-7",
+    "pathless-own/epoch-3",
+    "pathless-own-behind/epoch-2",
 ];
 
-/// The updated `msig`s of `tree-secrets.json`'s signers (F-1, CTR-UA-74): `msigAt` of each version they hold, its structure and
+/// The updated `msig`s of `tree-secrets/`' signers (F-1, CTR-UA-0074): `msigAt` of each version they hold, its structure and
 /// enabled word.
 fn currents(v: &Value) -> MsigVersions {
     v["signers"]
@@ -971,7 +1312,7 @@ fn currents(v: &Value) -> MsigVersions {
         .collect()
 }
 
-/// Every signer's registry record of `tree-secrets.json` (F-3): the people, the keyless admins M (msig), W (WebAuthn) and
+/// Every signer's registry record of `tree-secrets/` (F-3): the people, the keyless admins M (msig), W (WebAuthn) and
 /// N (an msig updated on its registry, F-1).
 fn signers(v: &Value) -> BTreeMap<[u8; 32], (u16, Vec<u8>)> {
     v["signers"]
@@ -1006,6 +1347,7 @@ fn scenario(
         .collect();
     let sid = a32(&g["sessionId"]);
     let info = info_of(keys, &a32(&g["K"]), &sid, &sid, &rec["sealedInfo"])
+        .flatten()
         .expect("a genesis carries a full info");
     let mut rand = |name: &str, n: usize| Ok(rnd(&format!("tree-secrets/{tag}/genesis/{name}"), n));
     let gen = keys
@@ -1070,13 +1412,16 @@ fn rebuild(keys: &AppKeys, world: &World, home: &mut Home, st: &Value) -> bool {
     let c = &st["record"];
     let author = st["author"].as_str().unwrap();
     let prep = tree_prepare(SC, home, None).unwrap();
-    let info = info_of(
+    // a sealedInfo the epoch's K does not open is a fault row (the delta's F-8): not the author's honest build
+    let Some(info) = info_of(
         keys,
         &a32(&st["K"]),
         &a32(&c["sessionId"]),
         &a32(&st["epochId"]),
         &c["sealedInfo"],
-    );
+    ) else {
+        return false;
+    };
     let adds = c["adds"]
         .as_array()
         .unwrap()
@@ -1088,20 +1433,72 @@ fn rebuild(keys: &AppKeys, world: &World, home: &mut Home, st: &Value) -> bool {
         })
         .collect();
     let name = st["name"].as_str().unwrap().to_string();
+    let (d, kem) = &world.devices[author];
+    let dev = TreeDevice {
+        ua: a32(&d["ua"]),
+        key_id: u(&d["keyId"]),
+        kem,
+    };
+    let own = keys.tree_replay(SC, home, &dev, None, 0).unwrap().unwrap();
     if !EXPLICIT_INFO.contains(&name.as_str()) {
         // the info the author's own replay of the head says to seal: the full info in force, or the marker (C33)
-        let (d, kem) = &world.devices[author];
-        let dev = TreeDevice {
-            ua: a32(&d["ua"]),
-            key_id: u(&d["keyId"]),
-            kem,
-        };
-        let r = keys.tree_replay(SC, home, &dev, None, 0).unwrap().unwrap();
         assert_eq!(
-            r.info_to_seal(),
+            own.info_to_seal(),
             info.as_deref(),
             "{name}: the info to seal"
         );
+    }
+    let mut rand = |x: &str, n: usize| Ok(rnd(&format!("tree-secrets/{name}/{x}"), n));
+    if c["pathless"] == json!(true) {
+        // the path-less operation on the author's own head handle (the delta §6.5): none when it does not hold the head
+        let Some(hd) = own.head.as_ref() else {
+            return false;
+        };
+        let input = PathlessInput {
+            parent: &prep,
+            session_id: a32(&c["sessionId"]),
+            tree_id: a32(&c["treeId"]),
+            author: a32(&c["author"]),
+            leaf: u(&c["leaf"]) as u32,
+            key_id: u(&c["keyId"]),
+            kem: world.kem(author),
+            adds,
+            info: info.as_deref().map(str::as_bytes),
+        };
+        let parent = [
+            a32(&c["treeId"]),
+            a32(&c["parentEpochId"]),
+            a32(&c["parentTreeHash"]),
+            array_hash(pqchat::typed, "TreeAdd", c["adds"].as_array().unwrap()).unwrap(),
+        ];
+        let try_ = (0..ADD_NONCE_TRIES).find(|t| {
+            json!(keys
+                .vectors_tree_add_nonce(SC, world.kem(author), &parent, *t)
+                .unwrap())
+                == c["nonce"]
+        });
+        let Some(try_) = try_ else { return false };
+        let p = keys
+            .vectors_tree_prepare_pathless(SC, input, hd, try_, None, &mut rand)
+            .unwrap();
+        assert!(p
+            .review()
+            .iter()
+            .any(|(k, v)| k == "pathless"
+                && v.starts_with("adds without refreshing the group's keys")));
+        let person = world.person(&a32(&c["author"]));
+        let (b, sig) = p.sign(&person.key()).unwrap();
+        if b.record == *c {
+            assert_eq!(
+                json!(hx(&sig.signature)),
+                st["sig"],
+                "{name}: the author's signature"
+            );
+        }
+        return b.record == *c
+            && hx(&b.epoch_id) == st["epochId"]
+            && json!(b.wraps) == st["wraps"]
+            && hx(&keys.vectors_reveal(&b.k).unwrap()) == st["K"];
     }
     let tree = prep.tree().clone();
     let rec = |ua: &[u8; 32], k: u64| world.record(ua, k);
@@ -1125,7 +1522,6 @@ fn rebuild(keys: &AppKeys, world: &World, home: &mut Home, st: &Value) -> bool {
         info: info.as_deref().map(str::as_bytes),
         key_of: &mut key_fn,
     };
-    let mut rand = |x: &str, n: usize| Ok(rnd(&format!("tree-secrets/{name}/{x}"), n));
     let p = keys
         .vectors_tree_prepare_commit(SC, input, u(&c["nonce"]), &mut rand)
         .unwrap();
@@ -1176,6 +1572,7 @@ fn replay_row(keys: &AppKeys, world: &World, home: &mut Home, tag: &str, dev: &s
             State::Followed => json!([e.epoch, "followed", null]),
             State::NotFollowed(why) => json!([e.epoch, "not followed", why]),
             State::Compromise => json!([e.epoch, "compromise", null]),
+            State::AuthorDidNotHold => json!([e.epoch, "author did not hold", null]),
         })
         .collect();
     assert_eq!(json!(states), want["states"], "{at} states");
@@ -1197,6 +1594,7 @@ fn replay_row(keys: &AppKeys, world: &World, home: &mut Home, tag: &str, dev: &s
                 InfoTook::Changed => "changed",
                 InfoTook::Ignored => "ignored",
                 InfoTook::Marker => "marker",
+                InfoTook::NotTaken => "not taken",
             });
             json!([i, e.in_force, e.flagged])
         })
@@ -1213,6 +1611,29 @@ fn replay_row(keys: &AppKeys, world: &World, home: &mut Home, tag: &str, dev: &s
         })
         .collect();
     assert_eq!(json!(warnings), want["warnings"], "{at} warnings");
+    // the path-less delta: the C45 epochs, the leaves under review, the counter, the admins' warning, the head's handle
+    let suspects: Vec<Value> = r
+        .suspects
+        .iter()
+        .map(|s| {
+            json!({"epoch": s.epoch, "author": hx(&s.author),
+                "adds": s.adds.iter().map(|(l, ua, k)| json!({"leaf": l, "ua": hx(ua), "keyId": k})).collect::<Vec<_>>(),
+                "leavesLeft": s.leaves_left})
+        })
+        .collect();
+    assert_eq!(json!(suspects), want["suspects"], "{at} suspects");
+    assert_eq!(json!(r.review), want["review"], "{at} review");
+    assert_eq!(json!(r.since_path), want["sincePath"], "{at} sincePath");
+    assert_eq!(
+        json!(r.path_warning),
+        want["pathWarning"],
+        "{at} pathWarning"
+    );
+    let head = r.head.as_ref().map(|h| {
+        json!({"epochId": hx(&h.epoch_id()), "treeHash": hx(&h.tree_hash()),
+            "next": hx(&keys.vectors_reveal(h.next()).unwrap())})
+    });
+    assert_eq!(json!(head), want["head"], "{at} head");
     assert_eq!(json!(home.log), want["reads"], "{at} reads");
     // a key still in the tree holds exactly the head's nodes it derived: each a parent of the head tree under that key's
     // hash (a node a Remove blanked is dropped, never kept)
@@ -1252,10 +1673,8 @@ fn replay_row(keys: &AppKeys, world: &World, home: &mut Home, tag: &str, dev: &s
         .tree_replay(SC, home, &device, None, pin.epoch)
         .unwrap()
         .unwrap();
-    assert!(w
-        .epochs
-        .iter()
-        .all(|e| e.k.is_some() == (e.epoch == pin.epoch && e.state == State::Followed)));
+    assert!(w.epochs.iter().all(|e| e.k.is_some()
+        == (e.epoch == pin.epoch && matches!(e.state, State::Followed | State::AuthorDidNotHold))));
 }
 
 // ------------------------------------------------------------------ refusals beside their positive twins
@@ -1303,7 +1722,7 @@ fn flip(v: &mut Value) {
 
 #[test]
 fn tree_refusals_beside_twins() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let main = &v["scenarios"][0];
@@ -1682,7 +2101,7 @@ impl Own {
         let session = json!({"creator": hx(&self.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
             "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&self.ua(0))],
             "members": (0..3).map(|i| json!({"ua": hx(&self.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
-            "groupMode": 1});
+            "groupMode": 1, "pathRefreshBound": 0, "treeLeaves": 512});
         let kems: Vec<KemRecord> = (0..3).map(|i| self.record(i)).collect();
         let g = self
             .keys
@@ -1856,6 +2275,13 @@ fn tree_states_of_signed_faults() {
     let r = o.replay(&mut h, 2);
     assert_eq!(last(&r), (State::Followed, Some(InfoTook::Changed)));
     assert_eq!(r.epochs.last().unwrap().in_force.as_deref(), Some(INFO_B));
+    // the admin judged on the parent's admins (T6b of the TreeKEM plan): an admin that hands the role to another member in the
+    // same commit still changes the info; a member made admin by that commit does not count as one for it
+    let mut h = o.home();
+    o.commit(&mut h, 0, &[1], INFO_B, &[], honest);
+    let r = o.replay(&mut h, 2);
+    assert_eq!(last(&r), (State::Followed, Some(InfoTook::Changed)));
+    assert_eq!(r.epochs.last().unwrap().in_force.as_deref(), Some(INFO_B));
     // the derived-key comparison: ciphertexts that open to secrets whose keys are not the signed ones
     let mut h = o.home();
     o.commit(&mut h, 0, &[0], INFO_A, &[], other_node_keys);
@@ -1917,12 +2343,12 @@ fn line(name: &str, value: &Value) -> (String, String) {
 }
 
 /// `treeLeave` and `treeRemove` prepared from named fields, reviewed, then signed on PqChat's dedicated path: the digests of
-/// `tree.json`, every signed `treeRemove` of `tree-secrets.json` byte for byte (the commits: `rebuild`, every step), the
+/// `tree.json`, every signed `treeRemove` of `tree-secrets/` byte for byte (the commits: `rebuild`, every step), the
 /// review naming the session by `treeId` and saying the UA cannot come back. Refused beside their twins: a struct other
 /// than a tree record on the tree's path, a tree record on the generic record path.
 #[test]
 fn tree_signing_ops() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let world = World::new(&v);
     let d = &pq("tree")["digests"];
     let row = |name: &str| {
@@ -1994,7 +2420,8 @@ fn tree_signing_ops() {
     }
     // the keyless admins' exits: M's, W's two, N's (the msig updated on its registry, F-1), N's two of msig-history (F-1b: one at
     // version 0, one at version 1), X's of msig-nested (C-4: through its msig member N at N's version 1); 6 -> 7 with msig-nested
-    assert_eq!((n, keyless), (6, 7));
+    // 6 -> 7 with the path-less delta's world pathless-exit (C's leave at a path-less head)
+    assert_eq!((n, keyless), (7, 7));
     // a treeLeave (no row carries its signature): signed by its member, the signature verifies over the row's signedDigest
     let a = &world.people["A"];
     let l = TreeLeave {
@@ -2082,7 +2509,9 @@ fn tree_commit_review() {
     assert!(r
         .iter()
         .any(|(n, x)| n == "adds" && x.contains(&hx(&o.ua(3)))));
-    assert_eq!(r.len(), 1 + 19 + 2 + 2);
+    // 21 fields since the path-less delta (pathless, confirmTag: C42, C43)
+    assert_eq!(r.len(), 1 + 21 + 2 + 2);
+    assert!(r.contains(&("pathless".into(), "false".into())));
     assert!(r.contains(&("purpose".into(), hx(&own_purpose()))));
     let (p, _) = o.prepare(&mut h, 0, &[0], INFO_A, &[]).unwrap();
     assert!(p
@@ -2203,6 +2632,7 @@ fn tree_kem_record_check() {
             pqz_pop_hash: a32(&g["attrs"]["pqzPopHash"]),
             kem: kem_of(&unhex(&g["attrs"]["kemPk"])),
             kem_pk_hash: [0; 32],
+            payment_kems: vec![],
         },
         pop: unhex(&g["pop"]),
         kem_pk: unhex(&g["attrs"]["kemPk"]),
@@ -2219,6 +2649,7 @@ fn tree_kem_record_check() {
                 ..Default::default()
             },
             kem_pk_hash: a32(&c["attrs"]["kemPkHash"]),
+            payment_kems: vec![],
         },
         pop: unhex(&c["pop"]),
         kem_pk: unhex(&g["attrs"]["kemPk"]),
@@ -2305,11 +2736,11 @@ impl TreeReader for Lying<'_> {
 }
 
 /// The pin of every epoch is clientkeys' byte for byte, and the walk from any of them reaches the tree, admins and pin of the
-/// walk from the cold tree; every lie row of `tree-secrets.json` (E-1, F-1, sc-F-3, sc-F-7, E-4, the lag, exits under the
+/// walk from the cold tree; every lie row of `tree-secrets/` (E-1, F-1, sc-F-3, sc-F-7, E-4, the lag, exits under the
 /// wrong epoch, treeId or signer) gives the row's result in replay and in prepare, its honest views accepted.
 #[test]
 fn tree_lies_and_pins() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let mut homes = BTreeMap::new();
@@ -2437,6 +2868,7 @@ fn tree_builder_bounds() {
         key_id: me.key_id,
         removes: vec![],
         adds: (0..n).map(|i| add(i, ua(i))).collect(),
+        pathless: false,
     };
     // the author's own UA: 1 leaf + 7 Adds = KEYS_PER_UA_MAX, one more is refused
     assert!(prep.tree().filtered_path_after(&ch(7, &|_| me.ua)).is_ok());
@@ -2512,6 +2944,7 @@ fn tree_judge_commit() {
                 key_id: 1,
                 removes,
                 adds,
+                pathless: false,
             };
             let n = tree.filtered_path_after(&c).unwrap().len();
             let after = tree.apply_commit(&c, &vec![id("k"); n]).unwrap();
@@ -2582,7 +3015,7 @@ fn tree_judge_commit() {
 /// the head, and a join past the head, are `TreePeriod`; the honest period is the twin.
 #[test]
 fn tree_period_bounds() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let sc = v["scenarios"]
@@ -2669,6 +3102,42 @@ fn tree_key_never_sealed() {
     assert_eq!(code(o.keys.seal_key(&under, k, b"")), "Argument");
     let drawn = o.keys.random_key(KeyUsage::Data).unwrap();
     assert_eq!(o.keys.seal_key(&under, &drawn, b"").unwrap().len(), 60);
+}
+
+/// The path-less delta §4.1 (fable-C-1 = F-3 of the path-less review): the head's `next` never leaves `ua-rs`: sealed,
+/// KEM-wrapped, derived from or MACed it is refused; a drawn `Derive` key derives (the control).
+#[test]
+fn tree_next_never_leaves() {
+    let o = Own::new();
+    let mut h = o.home();
+    let r = o.replay(&mut h, 1);
+    let hd = r.head.as_ref().expect("the head's handle");
+    let under = o.keys.random_key(KeyUsage::KeyWrap).unwrap();
+    assert_eq!(code(o.keys.seal_key(&under, hd.next(), b"")), "Argument");
+    assert_eq!(
+        code(
+            o.keys
+                .kem_wrap(hd.next(), b"l", b"", &[0u8; 1600])
+                .map(|_| ())
+        ),
+        "Argument"
+    );
+    assert_eq!(
+        code(
+            o.keys
+                .derive(&[hd.next()], b"", b"x", KeyUsage::Data, false)
+        ),
+        "AppKeyUsage"
+    );
+    assert_eq!(
+        code(o.keys.mac_derive(hd.next(), b"x", KeyUsage::Data)),
+        "AppKeyUsage"
+    );
+    let d = o.keys.random_key(KeyUsage::Derive).unwrap();
+    assert!(o
+        .keys
+        .derive(&[&d], b"", b"x", KeyUsage::Data, false)
+        .is_ok());
 }
 
 /// E-3, B2-2: a replay resumed from the device's previous one walks from its pin and opens only the epochs after it, with the
@@ -2786,4 +3255,395 @@ fn tree_path_of_a_leaf_outside() {
     assert!(scaas_ua::wallet::tree::path_from_list(0, &[2], 4).is_some());
     let t = Tree::cold(&[]).unwrap_or_default();
     assert!(t.filtered_path(u32::MAX).is_empty());
+}
+
+/// C-4 = D-6 (+ B-16) of the TreeKEM T4-T9 review: a resume that finds no new epoch keeps the info in force and the node keys
+/// (its replay seals the full info as the previous one did), and a device that resumes from it after more commits follows
+/// them as a full replay does: each resume chains, none drops what the device held.
+#[test]
+fn tree_resume_twice_keeps_the_keys_and_the_info() {
+    let o = Own::new();
+    let mut h = o.home();
+    for n in 1..=4usize {
+        o.commit(&mut h, n % 2, &[0], INFO_A, &[], honest);
+    }
+    let mut r4 = o.replay(&mut h, 2);
+    let seal = r4.info_to_seal().map(str::to_string);
+    assert!(
+        seal.is_some(),
+        "control: the device holds the info in force at 4"
+    );
+    let held = r4.held.keys().copied().collect::<Vec<_>>();
+    let mut idle = o
+        .keys
+        .tree_resume(OWN, &mut h, &o.dev(2), &mut r4, 0)
+        .unwrap()
+        .unwrap();
+    assert!(idle.epochs.is_empty(), "no new epoch");
+    assert_eq!(
+        idle.info_to_seal().map(str::to_string),
+        seal,
+        "the info in force kept"
+    );
+    assert_eq!(
+        idle.held.keys().copied().collect::<Vec<_>>(),
+        held,
+        "the node keys kept"
+    );
+    for n in 5..=7usize {
+        o.commit(&mut h, n % 2, &[0], INFO_A, &[], honest);
+    }
+    let full = o.replay(&mut h, 2);
+    let more = o
+        .keys
+        .tree_resume(OWN, &mut h, &o.dev(2), &mut idle, 0)
+        .unwrap()
+        .unwrap();
+    let reveal = |k: &Option<scaas_ua::wallet::KeyHandle>| {
+        k.as_ref().map(|k| o.keys.vectors_reveal(k).unwrap())
+    };
+    assert_eq!(
+        more.epochs.iter().map(|e| e.epoch).collect::<Vec<_>>(),
+        vec![5, 6, 7]
+    );
+    for e in &more.epochs {
+        let g = full.epochs.iter().find(|x| x.epoch == e.epoch).unwrap();
+        assert_eq!(
+            (e.state, reveal(&e.k)),
+            (g.state, reveal(&g.k)),
+            "epoch {}",
+            e.epoch
+        );
+    }
+    assert_eq!(more.info_to_seal(), full.info_to_seal());
+}
+
+// ------------------------------------------------------------------ the path-less operation's handle (the path-less delta §6.5)
+
+/// claude-19: the path-less operation on a handle of another parent is `TreeHandle`, nothing built; the device's handle of
+/// the head it replayed builds. The handle's `next` is the replay's head only (every row's `head` compared in `replay_row`:
+/// none for a device that did not follow the head or whose period ended).
+#[test]
+fn tree_pathless_handle_of_another_parent() {
+    let v = tree_secrets();
+    let (_w, keys) = keys();
+    let world = World::new(&v);
+    let s = v["scenarios"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["name"] == "pathless")
+        .unwrap();
+    let mut differs = Vec::new();
+    let mut home = scenario(&keys, &v, &world, s, &mut differs, Some(3));
+    let (d, kem) = &world.devices["A"];
+    let dev = TreeDevice {
+        ua: a32(&d["ua"]),
+        key_id: u(&d["keyId"]),
+        kem,
+    };
+    let old = keys
+        .tree_replay(SC, &mut home, &dev, None, 0)
+        .unwrap()
+        .unwrap();
+    let step6 = &s["steps"][5]["record"];
+    let add = Add::from_json(&step6["adds"][0]).unwrap();
+    let input = |prep| PathlessInput {
+        parent: prep,
+        session_id: a32(&step6["sessionId"]),
+        tree_id: a32(&step6["treeId"]),
+        author: dev.ua,
+        leaf: 0,
+        key_id: dev.key_id,
+        kem,
+        adds: vec![(add.clone(), world.record(&add.ua, add.key_id))],
+        info: None,
+    };
+    home.land_commit(&s["steps"][3]);
+    let prep = tree_prepare(SC, &mut home, None).unwrap();
+    let mut rand = |x: &str, n: usize| Ok(rnd(&format!("t/handle/{x}"), n));
+    let hd = old.head.as_ref().expect("the head's handle");
+    assert_eq!(
+        code(keys.vectors_tree_prepare_pathless(SC, input(&prep), hd, 0, None, &mut rand)),
+        "TreeHandle"
+    );
+    let now = keys
+        .tree_replay(SC, &mut home, &dev, None, 0)
+        .unwrap()
+        .unwrap();
+    let hd = now.head.as_ref().expect("the head's handle");
+    assert_eq!(hd.epoch_id(), prep.parent_epoch_id());
+    assert!(keys
+        .vectors_tree_prepare_pathless(SC, input(&prep), hd, 0, None, &mut rand)
+        .is_ok());
+}
+
+/// C43, F-7 (the path-less delta §4.2): epoch 0's tag in the session record decides the genesis key state: a record signed
+/// with another tag is not followed ("tag") by every member; the honest record is followed.
+#[test]
+fn tree_genesis_tag_decides() {
+    let o = Own::new();
+    let session = json!({"creator": hx(&o.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
+        "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&o.ua(0))],
+        "members": (0..3).map(|i| json!({"ua": hx(&o.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
+        "groupMode": 1, "pathRefreshBound": 0, "treeLeaves": 512});
+    let kems: Vec<KemRecord> = (0..3).map(|i| o.record(i)).collect();
+    let g = o
+        .keys
+        .tree_create_genesis(OWN, &session, &kems, INFO_A.as_bytes())
+        .unwrap();
+    for bad in [false, true] {
+        let mut rec = g.record.clone();
+        if bad {
+            rec["confirmTag"] = json!(hx(&[0x7a; 32]));
+        }
+        let sig = o.sign(0, "PqChatSession", &rec);
+        let kems = (0..4).map(|i| ((o.ua(i), 1), o.record(i))).collect();
+        let ua_keys = (0..4)
+            .map(|i| (o.ua(i), (MLDSA65, o.uas[i].key_data())))
+            .collect();
+        let tid = tp::tree_id(OWN.typed, &rec).unwrap();
+        let mut h = new_home(&rec, sig, g.wraps.clone(), g.session_id, tid, kems, ua_keys);
+        for i in 0..3 {
+            let r = o.replay(&mut h, i);
+            let want = if bad {
+                State::NotFollowed("tag")
+            } else {
+                State::Followed
+            };
+            assert_eq!(r.epochs[0].state, want, "member {i}, bad tag {bad}");
+        }
+    }
+}
+
+/// C41 (the path-less delta §3.1): a session record whose `pathRefreshBound` is above 510 is one the contract refuses, so the
+/// walk takes it as a lying read; 510 is walked.
+#[test]
+fn tree_session_bound_above_the_cap_is_a_lie() {
+    let o = Own::new();
+    for (bound, ok) in [(510u32, true), (511, false)] {
+        let session = |b: u32| {
+            json!({"creator": hx(&o.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
+            "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&o.ua(0))],
+            "members": (0..3).map(|i| json!({"ua": hx(&o.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
+            "groupMode": 1, "pathRefreshBound": b, "treeLeaves": 512})
+        };
+        let kems: Vec<KemRecord> = (0..3).map(|i| o.record(i)).collect();
+        // fable-E-3 = C-5: a creation above the cap is refused before anything is built; the lying record is the 510 one
+        // with its bound changed after the build
+        if !ok {
+            assert_eq!(
+                code(
+                    o.keys
+                        .tree_create_genesis(OWN, &session(bound), &kems, INFO_A.as_bytes())
+                        .map(|_| ())
+                ),
+                "PqChatShape"
+            );
+        }
+        let mut g = o
+            .keys
+            .tree_create_genesis(OWN, &session(510), &kems, INFO_A.as_bytes())
+            .unwrap();
+        g.record["pathRefreshBound"] = json!(bound);
+        let sig = o.sign(0, "PqChatSession", &g.record);
+        let kems = (0..4).map(|i| ((o.ua(i), 1), o.record(i))).collect();
+        let ua_keys = (0..4)
+            .map(|i| (o.ua(i), (MLDSA65, o.uas[i].key_data())))
+            .collect();
+        let mut h = new_home(
+            &g.record,
+            sig,
+            g.wraps.clone(),
+            g.session_id,
+            g.tree_id,
+            kems,
+            ua_keys,
+        );
+        let r = o.keys.tree_replay(OWN, &mut h, &o.dev(1), None, 0);
+        if ok {
+            assert_eq!(r.unwrap().unwrap().epochs[0].state, State::Followed);
+        } else {
+            assert_eq!(code(r), "TreeReadCorrupted", "bound {bound}");
+        }
+    }
+}
+
+/// F-3 of the path-less delta (fable-C-2 = G-1 of the path-less review): a resume past a C45 epoch keeps the leaves under
+/// review. A's replay of `pathless-faults` up to epoch 4 holds epoch 3's C45 state; resumed to the head it names the same
+/// leaves under review and the same C45 epochs as a cold replay of the head (each leaf left recomputed there).
+#[test]
+fn tree_resume_keeps_the_leaves_under_review() {
+    let v = tree_secrets();
+    let (_w, keys) = keys();
+    let world = World::new(&v);
+    let sc = v["scenarios"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "pathless-faults")
+        .unwrap();
+    let mut differs = vec![];
+    let mut part = scenario(&keys, &v, &world, sc, &mut differs, Some(4));
+    // the fault steps differ from a seed's own rebuild by design (KNOWN_FAULTS)
+    let mut full = scenario(&keys, &v, &world, sc, &mut differs, None);
+    let (d, kem) = &world.devices["A"];
+    let dev = TreeDevice {
+        ua: a32(&d["ua"]),
+        key_id: u(&d["keyId"]),
+        kem,
+    };
+    let mut early = keys
+        .tree_replay(SC, &mut part, &dev, None, 0)
+        .unwrap()
+        .unwrap();
+    assert!(
+        !early.review.is_empty(),
+        "control: epoch 3's C45 state names leaves"
+    );
+    let cold = keys
+        .tree_replay(SC, &mut full, &dev, None, 0)
+        .unwrap()
+        .unwrap();
+    assert!(early.head.is_some(), "control: epoch 4's head handle");
+    let resumed = keys
+        .tree_resume(SC, &mut full, &dev, &mut early, 0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(resumed.review, cold.review, "the leaves under review");
+    assert_eq!(
+        resumed.suspects.iter().map(|s| s.epoch).collect::<Vec<_>>(),
+        cold.suspects.iter().map(|s| s.epoch).collect::<Vec<_>>(),
+        "the C45 epochs"
+    );
+    // F-1 (owner 2026-11-28): A's own wrong-tag record at 6 lies between the resume's start and the head
+    assert_eq!(
+        resumed.warnings.iter().map(|w| w.epoch).collect::<Vec<_>>(),
+        vec![6],
+        "the F-1 warning across the resume"
+    );
+    assert_eq!(
+        resumed.warnings.iter().map(|w| w.epoch).collect::<Vec<_>>(),
+        cold.warnings.iter().map(|w| w.epoch).collect::<Vec<_>>(),
+        "the warnings"
+    );
+    // fable-F-2 = C-4: `tree_resume` adopts, and the consumed replay keeps no head's `next`
+    assert!(early.head.is_none(), "the old head's next dropped by adopt");
+    // the compromise warnings as well (the first P9 mutant run: dropping them survived): B's own path-less record of
+    // `pathless-own` it cannot reproduce warns at epoch 3 and puts leaf 4 under review; a resume that finds no new epoch
+    // keeps both
+    let sc = v["scenarios"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "pathless-own")
+        .unwrap();
+    let mut own = scenario(&keys, &v, &world, sc, &mut differs, None);
+    let (d, kem) = &world.devices["B"];
+    let dev = TreeDevice {
+        ua: a32(&d["ua"]),
+        key_id: u(&d["keyId"]),
+        kem,
+    };
+    let mut first = keys
+        .tree_replay(SC, &mut own, &dev, None, 0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (
+            first.warnings.iter().map(|w| w.epoch).collect::<Vec<_>>(),
+            first.review.clone()
+        ),
+        (vec![3], vec![4]),
+        "control: the warning and its leaf"
+    );
+    let again = keys
+        .tree_resume(SC, &mut own, &dev, &mut first, 0)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (
+            again.warnings.iter().map(|w| w.epoch).collect::<Vec<_>>(),
+            again.review
+        ),
+        (vec![3], vec![4]),
+        "a resume keeps the warning and its leaf"
+    );
+}
+
+/// F-1 (owner 2026-11-28): a device's own path-less record whose nonce its seed reproduces but whose tag it could not have
+/// written is the compromise warning, with no key and no chain until a path commit, at an anchored device (`pathless-faults`:
+/// B at 3, A at 6) and at one unanchored in the run (`pathless-first`: C joined path-less at 1, its own Add at 3); the
+/// controls: another member's wrong tag stays C45 at an anchored device and "welcome may not match" at an unanchored one.
+#[test]
+fn tree_pathless_own_wrong_tag_is_the_warning() {
+    let v = tree_secrets();
+    let (_w, keys) = keys();
+    let world = World::new(&v);
+    let mut differs = vec![];
+    let mut replay = |name: &str, who: &str| {
+        let sc = v["scenarios"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["name"] == name)
+            .unwrap();
+        let mut home = scenario(&keys, &v, &world, sc, &mut differs, None);
+        let (d, kem) = &world.devices[who];
+        let dev = TreeDevice {
+            ua: a32(&d["ua"]),
+            key_id: u(&d["keyId"]),
+            kem,
+        };
+        let r = keys
+            .tree_replay(SC, &mut home, &dev, None, 0)
+            .unwrap()
+            .unwrap();
+        let rows: BTreeMap<u64, (State, bool)> = r
+            .epochs
+            .iter()
+            .map(|e| (e.epoch, (e.state, e.k.is_some())))
+            .collect();
+        (rows, r.head.is_some())
+    };
+    let (b, _) = replay("pathless-faults", "B");
+    let (a, _) = replay("pathless-faults", "A");
+    let (c, c_head) = replay("pathless-first", "C");
+    assert_eq!(b[&3], (State::Compromise, false), "B's own record");
+    assert_eq!(a[&6], (State::Compromise, false), "A's own record");
+    assert_eq!(
+        c[&2],
+        (State::Followed, true),
+        "control: C's own honest Add"
+    );
+    assert_eq!(
+        c[&3],
+        (State::Compromise, false),
+        "C's own record, unanchored"
+    );
+    assert!(!c_head, "C holds no head");
+    // no chain after it: B's next path-less epoch is not followed until A's path commit at 7
+    assert_eq!(
+        b[&4].0,
+        State::NotFollowed("parent not followed"),
+        "B lost the chain"
+    );
+    assert_eq!(b[&7].0, State::Followed, "the path commit reaches B");
+    // controls: another member's wrong tag
+    assert_eq!(a[&3], (State::AuthorDidNotHold, true), "B's record at A");
+    assert_eq!(
+        replay("pathless-faults", "C").0[&6].0,
+        State::AuthorDidNotHold,
+        "A's record at C"
+    );
+    assert_eq!(
+        replay("pathless-first", "A").0[&3].0,
+        State::AuthorDidNotHold,
+        "C's record at A"
+    );
+    assert_eq!(
+        replay("pathless-first", "C2").0[&3].0,
+        State::NotFollowed("welcome may not match"),
+        "C's record at C2, unanchored"
+    );
 }

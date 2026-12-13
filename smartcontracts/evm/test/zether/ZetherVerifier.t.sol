@@ -37,7 +37,7 @@ contract ZetherVerifierTest is Test {
     uint256 constant S = 0x5;
 
     function setUp() public {
-        (bls, blsB) = ZetherVerifiers.deploy(); // BLS12-381 only since UA-6 (CTR-ZTH-32)
+        (bls, blsB) = ZetherVerifiers.deploy(); // BLS12-381 only since UA-6 (CTR-ZTH-0032)
         prover = new ZetherProver();
     }
 
@@ -112,7 +112,7 @@ contract ZetherVerifierTest is Test {
         return transfer ? v.verifyTransfer(st, pr) : _burnOf(v).verifyBurn(st, pr);
     }
 
-    /// The burn verifier of `v`'s curve (CTR-ZTH-20: a transfer and a burn verifier per curve).
+    /// The burn verifier of `v`'s curve (CTR-ZTH-0020: a transfer and a burn verifier per curve).
     function _burnOf(IZetherVerifier) internal view returns (IZetherBurnVerifier) {
         return blsB;
     }
@@ -265,7 +265,7 @@ contract ZetherVerifierTest is Test {
         assertFalse(_ok(bls, t, pr, true));
     }
 
-    /// CTR-ZTH-22 (c): `s = 0` gives `D_out = O` and `C_out = [v]G` (the amount in the clear); refused even with an
+    /// CTR-ZTH-0022 (c): `s = 0` gives `D_out = O` and `C_out = [v]G` (the amount in the clear); refused even with an
     /// otherwise honest proof.
     function test_dOutIdentityRejected() public view {
         bytes memory st = _zeroSStatement(bls, 1000, 300, 5);
@@ -298,7 +298,7 @@ contract ZetherVerifierTest is Test {
         return bytes.concat(cOut, dOut, cDeb, cAud);
     }
 
-    /// CTR-ZTH-22 (b): a BLS12-381 point on the curve but outside the subgroup is refused by the subgroup check of
+    /// CTR-ZTH-0022 (b): a BLS12-381 point on the curve but outside the subgroup is refused by the subgroup check of
     /// G1MSM (0x0c), not by the statement binding: as `Y_f` it reaches E1's MSM, which reverts `BadPoint`, while any
     /// subgroup point there only makes the proof fail (`false`). Without the check the verifier would return false.
     function test_blsNonSubgroupPointRejected() public {

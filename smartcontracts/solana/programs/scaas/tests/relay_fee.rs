@@ -1,4 +1,4 @@
-//! CTR-MTX-27 `relay_fee`: the call first (CPI to the target), then the payment bound to it (`ref` commits to the
+//! CTR-MTX-0027 `relay_fee`: the call first (CPI to the target), then the payment bound to it (`ref` commits to the
 //! chain, the target program, its accounts with their flags, its data and the payer-signed salt `args.extra`); the
 //! router marker PDA `[b"relayfee"]` as the payment's relayer; open mode pays the lane signer; any failure reverts both.
 mod common;
@@ -688,7 +688,7 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// CTR-MTX-16 / -27 (T11 fix 1): `invoke` forwards the outer signers' privileges, so a target account flagged signer
+/// CTR-MTX-0016 / -0027 (T11 fix 1): `invoke` forwards the outer signers' privileges, so a target account flagged signer
 /// is refused on chain before the CPI, whatever the relayer runs: a payer-signed `system_program::transfer` from the
 /// lane, and a call flagging another co-signer of the transaction, move nothing.
 #[test]

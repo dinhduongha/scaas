@@ -43,6 +43,16 @@ type UAAttrs struct {
 	PqzPopHash Hex    `json:"pqzPopHash"`
 	Kem        KemKey `json:"kem"`
 	KemPkHash  Hex    `json:"kemPkHash"`
+	// PaymentKems is ZAP-0054 (Task 25c): the payment KEM entries at registration; RegistrationArgs builds none (L3).
+	PaymentKems []UAPaymentKemAttr `json:"paymentKems"`
+}
+
+// UAPaymentKemAttr is one payment KEM entry of UAAttrs (ZAP-0054): the family's KEM key at a version, signed by the subject.
+type UAPaymentKemAttr struct {
+	Family  uint8  `json:"family"`
+	Version uint64 `json:"version"`
+	Kem     KemKey `json:"kem"`
+	Sig     UASig  `json:"sig"`
 }
 
 // MsigMember is one member of a typed MsigStructure.
@@ -52,7 +62,7 @@ type MsigMember struct {
 	Weight uint16 `json:"weight"`
 }
 
-// MsigStructure is CTR-UA-09 key data, typed (TS-D10).
+// MsigStructure is CTR-UA-0009 key data, typed (TS-D10).
 type MsigStructure struct {
 	Threshold uint16       `json:"threshold"`
 	Members   []MsigMember `json:"members"`
@@ -201,8 +211,8 @@ func EncodeInnerSigs(members []InnerSig) []byte {
 	return append(out, tails...)
 }
 
-// ReplayedMemberSig is the MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-37): an msig slot's
-// stored bytes are abi.encode(InnerSig[]), canonical, at most 16, followed by that member's version tag (CTR-UA-74: 8 bytes big-endian, >= 1,
+// ReplayedMemberSig is the MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-0037): an msig slot's
+// stored bytes are abi.encode(InnerSig[]), canonical, at most 16, followed by that member's version tag (CTR-UA-0074: 8 bytes big-endian, >= 1,
 // when the length is 8 mod 32), which comes back as Sig; a signing slot's its sig. UAUnauthorized otherwise.
 func ReplayedMemberSig(keyData []byte, index uint16, stored []byte) (*MemberSig, error) {
 	s, err := MsigStructureOf(keyData)
@@ -349,8 +359,19 @@ func bytesArrLen(xs []Hex) int {
 	}
 	return n
 }
-func kemLen(k KemKey) int    { return 96 + tailLen(k.MlkemEk) }
-func attrsLen(a UAAttrs) int { return 128 + tailLen(a.PqzKey) + kemLen(a.Kem) }
+func kemLen(k KemKey) int { return 96 + tailLen(k.MlkemEk) }
+func attrsLen(a UAAttrs) int {
+	// ZAP-0054 (Task 25c): `paymentKems`, a `UAPaymentKemAttr[]` tail: per entry its offset, (family, version, kem,
+	// sig) heads, both tails
+	n := 160 + tailLen(a.PqzKey) + kemLen(a.Kem) + 32
+	for _, e := range a.PaymentKems {
+		n += 32 + 128 + kemLen(e.Kem) + uaSigLen(e.Sig)
+	}
+	return n
+}
+func uaSigLen(s UASig) int {
+	return 96 + tailLen(s.KeyData) + tailLen(s.Signature) + memberSigsLen(s.Members)
+}
 func memberSigsLen(ms []MemberSig) int {
 	n := 32
 	for _, m := range ms {
@@ -392,7 +413,7 @@ func (a *RegisterArgs) CalldataLength() int {
 
 // CalldataLength is the ABI calldata length of setKemKey (selector included).
 func (a *SetKemKeyArgs) CalldataLength() int {
-	return 4 + 128 + kemLen(a.Kem) + 96 + tailLen(a.Sig.KeyData) + tailLen(a.Sig.Signature) + memberSigsLen(a.Sig.Members)
+	return 4 + 128 + kemLen(a.Kem) + uaSigLen(a.Sig)
 }
 
 // RegistrationInput is the registration of RegistrationArgs. Pop: the signer's signature; Members: an msig's member signatures.
@@ -425,7 +446,7 @@ func RegistrationArgs(in RegistrationInput) (*RegisterArgs, *SetKemKeyArgs, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	a := &RegisterArgs{Entry: "register", Attrs: UAAttrs{in.PqzKey, popHash[:], kem, make(Hex, 32)}, PqzPop: in.PqzPop, Pop: Hex(in.Pop)}
+	a := &RegisterArgs{Entry: "register", Attrs: UAAttrs{in.PqzKey, popHash[:], kem, make(Hex, 32), []UAPaymentKemAttr{}}, PqzPop: in.PqzPop, Pop: Hex(in.Pop)}
 	switch in.Kind {
 	case 0x0120:
 		if a.Structure, err = MsigStructureOf(in.KeyData); err != nil {

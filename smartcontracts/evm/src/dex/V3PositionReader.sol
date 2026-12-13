@@ -25,7 +25,7 @@ interface IV3PositionManager {
         );
 }
 
-/// @title The position reader of a Uniswap v3 `NonfungiblePositionManager` (CTR-DEX-31, spec 2026-11-10-dex-liquidity.md
+/// @title The position reader of a Uniswap v3 `NonfungiblePositionManager` (CTR-DEX-0031, spec 2026-11-10-dex-liquidity.md
 ///        §7.1): the pool is the factory's pool of the position's tokens and fee, as bytes32; never encumbered (v3's
 ///        per-token approval, the position's `operator`, is cleared by the transfer [inference, checked by the fork
 ///        test]). Immutables only, no admin. UNAUDITED.

@@ -1,0 +1,17 @@
+# 3 mutants at commit f11ab507a (name | outcome | test)
+cfg-fields-swapped | not loaded | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_fieldOrder
+cfg-other-kind-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_poolField_nonEmpty_onKindsWithoutThatDesign_reverts
+cfg-zether-field-read-on-pqz | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_zetherPool_mode2_onPqzKind_reverts
+cfg-pqz-field-read-on-zether | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_pqzPool_mode2_onZetherKind_reverts
+cfg-custom-accepted-off-pqz | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_custom_refusedBeforePoolRelease
+cfg-custom-accepted-off-zether | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_custom_refusedBeforePoolRelease
+cfg-mode-bound-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_mode3_reverts
+cfg-first-nonzero-skips-last-field | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_ownField_defaultOrOff_nonZeroField_reverts
+node-mode-defaults-to-zero | killed | "$CAPPED" cargo test -j 2 --lib -- typed::tests::token_config_without_mode_is_refused --exact
+8 of 9 killed at f11ab507a, 1 not loaded: the swapped struct did not compile against the positional fixture literals
+
+# 3 mutants at commit 6cc61a6be (name | outcome | test)
+cfg-fields-swapped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/PoolConfigField.t.sol --match-test test_fieldOrder
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+Task 3: 9 of 9 killed (8 at f11ab507a; cfg-fields-swapped at 6cc61a6be, the literals by member name, same code under test)

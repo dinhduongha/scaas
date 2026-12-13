@@ -23,7 +23,7 @@ Kết luận ngắn:
   (TradeEngine). `Via` không phải chế độ thứ 5, chỉ là cách thực thi của chế độ 2, 3 và 4.
 - Chế độ 1 xong trên EVM. Non-EVM chỉ khớp từng cặp.
 - Chế độ 2 xong phía contract. Thiếu toàn bộ phía node, thiếu executor thật và fork test Uniswap.
-- Chế độ 3 và 4 không cần entry mới. Việc cần làm: test cho đúng các dạng plan, sửa NODE-DEX-17 thành một plan nguyên
+- Chế độ 3 và 4 không cần entry mới. Việc cần làm: test cho đúng các dạng plan, sửa NODE-DEX-0017 thành một plan nguyên
   tử, build planner.
 - **Khớp chính xác một cặp gần như không bao giờ xảy ra** (mục 5.2). Giải pháp: không đòi khớp chính xác. Một plan bù
   trừ nội bộ những gì trùng nhau, phần lệch ròng đi nguồn ngoài, phần làm tròn để contract chia cho người ký.
@@ -41,7 +41,7 @@ So sánh hai nhóm hàm:
 | | `mtxSettle` | `mtxExchange` (a) / `mtxExchangeVia` (b) |
 |---|---|---|
 | Hình dạng | 1 taker × N maker, đúng một cặp A/B | N leg bất kỳ, token "known", nhiều cặp, cycle X→X, chiều bất kỳ |
-| Giá | contract tính giá maker `⌈fill·receiveAmount/amount⌉`; taker nhận đúng tổng (`FillMismatch`), toàn bộ price improvement về taker | mỗi leg chỉ cần floor ≥ giới hạn; phần vượt floor (`excess_T`) chia theo tỷ lệ floor giữa các leg nhận T, leg cuối nhận phần dư làm tròn (CTR-DEX-21) |
+| Giá | contract tính giá maker `⌈fill·receiveAmount/amount⌉`; taker nhận đúng tổng (`FillMismatch`), toàn bộ price improvement về taker | mỗi leg chỉ cần floor ≥ giới hạn; phần vượt floor (`excess_T`) chia theo tỷ lệ floor giữa các leg nhận T, leg cuối nhận phần dư làm tròn (CTR-DEX-0021) |
 | Market | phải listed (`MarketNotListed`) | chỉ cần cả hai token "known" |
 | Nguồn ngoài | không | (a) `Interaction[]` do submitter sắp thứ tự; (b) executor trả lại ≥ Σ floor trong `exchangeCallback` |
 | Cô lập lỗi | `Settlement[]`, mỗi settlement tự revert (`MatchFailed`) | một plan mỗi giao dịch, nguyên tử: một leg hỏng làm hỏng cả giao dịch |
@@ -53,31 +53,31 @@ So sánh hai nhóm hàm:
 Hệ quả cho mọi chế độ dựa trên `mtxExchange`: giá maker và cách chia surplus **thực chất là chính sách của submitter**.
 Submitter chọn floor (miễn ≥ giới hạn), còn quy tắc pro-rata chỉ áp cho phần vượt floor. Contract bảo đảm mỗi người ký
 nhận ít nhất giới hạn của mình và DEX không giữ lại gì. Contract không bảo đảm surplus được chia "công bằng". Vì vậy
-`relayer` của lệnh mặc định là node venue (CTR-DEX-17, NODE-DEX-18).
+`relayer` của lệnh mặc định là node venue (CTR-DEX-0017, NODE-DEX-0018).
 
 ## 2. Chế độ 1 — Book: một taker × nhiều maker
 
 **Đã làm (EVM).**
 - `mtxSettle(Settlement[])`, `Settlement{ref, taker, makers[]}`; vai trò taker / maker do submitter chọn lúc settle,
-  lệnh không mang vai trò (CTR-DEX-13).
-- Maker bán ở đúng giá của nó, làm tròn có lợi cho maker. Phí của taker tính một lần trên tổng nhận (CTR-DEX-17).
+  lệnh không mang vai trò (CTR-DEX-0013).
+- Maker bán ở đúng giá của nó, làm tròn có lợi cho maker. Phí của taker tính một lần trên tổng nhận (CTR-DEX-0017).
   Lệnh SCaaS Path A / Path B, lệnh token ngoài qua `DexPuller`, lệnh UA (shape 1) dùng chung một book.
 - Settlement hỏng chỉ ra `MatchFailed`. Riêng lỗi thiếu gas (`SigCheckGasStarved` / `UAVerifyGas`) revert cả giao dịch.
-- Node venue (P5): book theo market, price-time, IOC / FOK / GTC, xử lý dust (NODE-DEX-05), committed balance, gossip,
+- Node venue (P5): book theo market, price-time, IOC / FOK / GTC, xử lý dust (NODE-DEX-0005), committed balance, gossip,
   managed market.
 
 **Giới hạn hiện có (đúng spec).**
-- Minimum fill 50 % (CTR-DEX-14) áp cho **mỗi** lệnh trong một settlement: lệnh Path A khớp tối đa ở hai settlement,
+- Minimum fill 50 % (CTR-DEX-0014) áp cho **mỗi** lệnh trong một settlement: lệnh Path A khớp tối đa ở hai settlement,
   và maker chỉ khớp với taker lấy ít nhất một nửa lệnh của nó. **Owner 2026-10-29: bỏ sàn này** (mục 6.3).
 - Một settlement một cặp token. Ring A→B→C→A là chế độ 4.
-- Số maker mỗi giao dịch bị giới hạn bởi gas verify của từng loại chữ ký (bảng CTR-DEX-26: `mldsa65` 2 leg, classical
+- Số maker mỗi giao dịch bị giới hạn bởi gas verify của từng loại chữ ký (bảng CTR-DEX-0026: `mldsa65` 2 leg, classical
   > 90).
 
 **Non-EVM: chưa có 1 × N.** Mọi program khác đều khớp từng cặp:
 
 | Family | Entry | Ghi chú |
 |---|---|---|
-| Sui / Aptos | `settle<A, B>(…)` một cặp | IOC đóng ở lần khớp đầu (NODE-DEX-09) |
+| Sui / Aptos | `settle<A, B>(…)` một cặp | IOC đóng ở lần khớp đầu (NODE-DEX-0009) |
 | Solana | `settle(a, b, …, fill_a, fill_b, …)` | như trên |
 | Soroban | `settle(maker, taker, maker_fill)` | không có `minNonce` |
 | Cosmos | `Settle { maker, taker }` | chỉ FOK |
@@ -100,7 +100,7 @@ Node có thể giả lập 1 × N bằng nhiều cặp trong một giao dịch (
   địch), `UADex.t.sol` / `UADexInvariant.t.sol` (leg UA).
 
 **Chưa làm.**
-1. **Node TradeEngine** (NODE-DEX-17, NODE-DEX-18) mới SPECIFIED. Node mới có ABI và guard cho `mtxExchange` /
+1. **Node TradeEngine** (NODE-DEX-0017, NODE-DEX-0018) mới SPECIFIED. Node mới có ABI và guard cho `mtxExchange` /
    `mtxExchangeVia` (`scaas-node/src/abi.rs`, `guard.rs`). Chưa có: quoter, tìm route (`max_hops` 3, split), intake lệnh
    exchange-only, tính floor (`quote × (1 − buffer)`), simulate, job, `GET /v1/dex/exchanges/{ref}`, indexer
    `ExchangeLegSettled`.
@@ -116,9 +116,9 @@ Node có thể giả lập 1 × N bằng nhiều cặp trong một giao dịch (
 
 ## 4. Chế độ 3 — Hybrid: maker trước, phần dư ra nguồn ngoài
 
-**Hiện trạng.** Không có entry riêng. NODE-DEX-17 mô tả mỗi tick: (1) khớp book bằng `mtxSettle`, (3) lệnh book còn dư
+**Hiện trạng.** Không có entry riêng. NODE-DEX-0017 mô tả mỗi tick: (1) khớp book bằng `mtxSettle`, (3) lệnh book còn dư
 thì fill qua AMM. Tức là **hai giao dịch riêng**. Cách này hỏng ở ba chỗ:
-- **IOC** đóng ngay ở lần pull đầu (`pulled = amount`, CTR-DEX-04). Sau `mtxSettle`, phần dư của taker IOC không thể
+- **IOC** đóng ngay ở lần pull đầu (`pulled = amount`, CTR-DEX-0004). Sau `mtxSettle`, phần dư của taker IOC không thể
   đi AMM nữa.
 - **FOK** (`minFill = amount`) không chia được cho hai giao dịch.
 - **Minimum fill 50 %** (luật hiện tại, sẽ bỏ, mục 6.3): phần dư sau maker phải ≥ 50 % hoặc đúng là phần đóng lệnh.
@@ -160,7 +160,7 @@ cùng một tick. Lợi ích: không trả phí pool, không có price impact, k
   `test_exchange_coincidenceOfWants_noInteractions_refundNotDistributed` thanh toán hai lệnh ngược chiều, Path B, phần
   vượt floor về người ký. Ring 3 token chưa có test, nhưng không cần gì mới: floor cộng theo token nhận, conservation
   từng token.
-- Node: NODE-DEX-17 có nhắc "coincidences of wants among exchange-only orders", chưa có thuật toán, chưa build.
+- Node: NODE-DEX-0017 có nhắc "coincidences of wants among exchange-only orders", chưa có thuật toán, chưa build.
 
 ### 5.2 Khớp chính xác một cặp rất khó — giải quyết thế nào
 
@@ -177,7 +177,7 @@ là **không đòi khớp chính xác**, theo bốn lớp:
    độ 3: một plan = bù trừ nội bộ + maker trong book + phần lệch ra ngoài.
 2. **Floor, không phải số tuyệt đối.** Contract không đòi khoản nhận bằng một con số chính xác. Nó đòi số dư cuối của
    mỗi token nhận ≥ Σ floor, rồi chia phần thừa (`excess_T`) cho người nhận, leg cuối nhận phần dư làm tròn
-   (CTR-DEX-21). Phần lẻ do làm tròn ở token nhận vì vậy **không làm plan revert**, nó về người ký. Planner đặt floor
+   (CTR-DEX-0021). Phần lẻ do làm tròn ở token nhận vì vậy **không làm plan revert**, nó về người ký. Planner đặt floor
    theo giá tham chiếu (ví dụ giá biên AMM hoặc điểm giữa hai giới hạn), hơi thấp hơn một chút (buffer); phần thừa
    quay về người ký.
 3. **Chỉ token trung gian mới phải chính xác.** Conservation đòi token chỉ-bán hoặc trung gian (không leg nào nhận)
@@ -249,8 +249,8 @@ IOC và FOK của taker chạy được vì chỉ có một giao dịch. Đánh 
 
 ### 6.2 Maker cuối chỉ khớp một phần
 
-Bình thường, và có luật chung cho contract (CTR-DEX-14) và matcher của node (`scaas-node/src/dex.rs`, vòng chọn
-maker). Book không ở on-chain: nó nằm trong store của node (NODE-DEX-14, `dex_order`). On-chain chỉ có
+Bình thường, và có luật chung cho contract (CTR-DEX-0014) và matcher của node (`scaas-node/src/dex.rs`, vòng chọn
+maker). Book không ở on-chain: nó nằm trong store của node (NODE-DEX-0014, `dex_order`). On-chain chỉ có
 `pulled[orderHash]` và `minNonce[from][batch]`, mỗi lần khớp contract kiểm tra lại mọi giới hạn đã ký.
 
 Ngưỡng mỗi lần khớp `m`:
@@ -259,10 +259,10 @@ Ngưỡng mỗi lần khớp `m`:
 
 | Trường hợp maker cuối | Kết quả |
 |---|---|
-| Phần taker cần `x ≥ m` | khớp một phần; phần còn lại **nằm nguyên chỗ cũ** trong book off-chain của node (NODE-DEX-14: chỉ giảm `remaining`, không xếp lại, giữ thứ tự price-time); on-chain chỉ ghi `pulled[h]`; lần khớp sau không verify chữ ký lại (`pulled[h] ≠ 0`, CTR-DEX-15 bước 4) |
+| Phần taker cần `x ≥ m` | khớp một phần; phần còn lại **nằm nguyên chỗ cũ** trong book off-chain của node (NODE-DEX-0014: chỉ giảm `remaining`, không xếp lại, giữ thứ tự price-time); on-chain chỉ ghi `pulled[h]`; lần khớp sau không verify chữ ký lại (`pulled[h] ≠ 0`, CTR-DEX-0015 bước 4) |
 | `x < m` | **bỏ qua maker này**, thử maker sâu hơn (giá kém hơn) xem có vừa không. Contract sẽ từ chối (`BelowMinFill`) nên node không bao giờ gửi. Sau khi bỏ sàn, chỉ xảy ra khi chính maker ký `minFill` lớn |
 | Phần còn lại < `m` | chỉ khớp được **toàn bộ phần còn lại** (vế "đóng lệnh"), và chỉ khi các fill trước đã mined. Vế này giữ nguyên sau khi bỏ sàn: không có nó, phần dư nhỏ hơn `minFill` không bao giờ đóng được |
-| Phần còn lại không mua nổi 1 đơn vị ở giá của nó | dust: bị gỡ khỏi book (NODE-DEX-05) |
+| Phần còn lại không mua nổi 1 đơn vị ở giá của nó | dust: bị gỡ khỏi book (NODE-DEX-0005) |
 
 Hệ quả:
 - **Hiện tại:** lệnh Path A khớp tối đa ở hai settlement; maker chỉ khớp với taker lấy ít nhất một nửa lệnh của nó.
@@ -274,15 +274,15 @@ Hệ quả:
 
 ### 6.3 Bỏ sàn minimum fill 50 % (owner 2026-10-29)
 
-**Quyết định.** Owner 2026-10-29 bỏ sàn giao thức `MIN_FILL_PPM` (50 %) của CTR-DEX-14, luật owner đặt ngày
+**Quyết định.** Owner 2026-10-29 bỏ sàn giao thức `MIN_FILL_PPM` (50 %) của CTR-DEX-0014, luật owner đặt ngày
 2026-10-08. Ngưỡng mỗi lần khớp chỉ còn `minFill` người ký đặt trong lệnh. Trạng thái: **spec xong 2026-10-29, chưa
-code.** CTR-DEX-14 viết lại trong `contracts/dex.md` (SPECIFIED, code hiện tại ghi Transitional), entry trong
-`decisions.md`, NODE-DEX-15 (`node/dex-venue.md`: minimum fill + khớp rác là chính sách venue), CLI-SGN-35, `settlement.md`.
+code.** CTR-DEX-0014 viết lại trong `contracts/dex.md` (SPECIFIED, code hiện tại ghi Transitional), entry trong
+`decisions.md`, NODE-DEX-0015 (`node/dex-venue.md`: minimum fill + khớp rác là chính sách venue), CLI-SGN-0035, `settlement.md`.
 
 **Vì sao bỏ.**
 - Lý do gốc ("no order is matched as junk"; khớp lặt vặt bắt maker tạo lại lệnh, tăng việc on-chain) yếu:
   - khớp một phần không bắt maker tạo lại lệnh, phần còn lại vẫn nằm trong book;
-  - lách phí bằng cách chia nhỏ đã bị chặn riêng (phí làm tròn lên, CTR-DEX-11);
+  - lách phí bằng cách chia nhỏ đã bị chặn riêng (phí làm tròn lên, CTR-DEX-0011);
   - gas do relayer trả, relayer là node venue (relayer-bound), node tự bỏ khớp không đáng gas;
   - chữ ký chỉ verify một lần mỗi lệnh (`pulled ≠ 0` thì bỏ qua), không phụ thuộc sàn.
 - 50 % là con số tùy ý. 0x, 1inch limit order, CoW (`partiallyFillable`) để người ký tự chọn. Các family non-EVM của
@@ -305,7 +305,7 @@ code.** CTR-DEX-14 viết lại trong `contracts/dex.md` (SPECIFIED, code hiện
   giới hạn giá và `receiveFill > 0` vẫn kiểm tra như cũ.
 - FOK giữ nguyên: `minFill = amount` với `pulled == 0`.
 - Path B (`ESCROW`): DEX kiểm tra `sold ≥ minFill` hoặc `sold == amount`, bỏ vế nửa `receiveAmount`.
-- Giữ: overfill, giới hạn giá, phí làm tròn lên, dust (NODE-DEX-05), vế "đóng lệnh chỉ khi các fill trước đã mined"
+- Giữ: overfill, giới hạn giá, phí làm tròn lên, dust (NODE-DEX-0005), vế "đóng lệnh chỉ khi các fill trước đã mined"
   ở matcher.
 
 **Chống khớp rác bằng chính sách node, không phải luật contract.**
@@ -313,7 +313,7 @@ code.** CTR-DEX-14 viết lại trong `contracts/dex.md` (SPECIFIED, code hiện
   tiền gas của relayer.
 - Client đặt `minFill` mặc định theo kích thước tối thiểu của market. Người ký vẫn chọn được 50 % hay 100 % nếu muốn.
 - Khớp lặt vặt on-chain bởi submitter khác (lệnh `relayer = 0`) không có lợi: submitter trả gas, maker vẫn nhận đúng
-  giá, phí ≥ 1 đơn vị mỗi lần (CTR-DEX-11). Maker không muốn thì tự đặt `minFill`.
+  giá, phí ≥ 1 đơn vị mỗi lần (CTR-DEX-0011). Maker không muốn thì tự đặt `minFill`.
 - Bức tường giả chỉ còn khi người ký **tự ký** `minFill` lớn. Lúc đó node thấy rõ: `depth` / `ticker` tách riêng
   thanh khoản có `minFill` > `min_base_amount` của market, không tính nó vào best bid / ask.
 
@@ -322,8 +322,8 @@ code.** CTR-DEX-14 viết lại trong `contracts/dex.md` (SPECIFIED, code hiện
   NatSpec, test `Trade.t.sol` / `Dex.t.sol` / `UATrade.t.sol` (các case `BelowMinFill`), KAT nếu có vector phụ thuộc.
 - Node: `min_fill` (`scaas-node/src/dex.rs:295`) và các test của nó; `depth` / `ticker` tách thanh khoản `minFill` lớn.
 - `clientkeys`: hiển thị "effective minimum fill" (giờ = `minFill`), `minFill` mặc định theo market.
-- Docs: CTR-DEX-14, CTR-DEX-05, các dòng "50 %" trong `dex.md` (§1, §3, §4), `dex-venue.md` (§2), decision mới thay
-  CTR-DEX-14 trong `decisions.md`.
+- Docs: CTR-DEX-0014, CTR-DEX-0005, các dòng "50 %" trong `dex.md` (§1, §3, §4), `dex-venue.md` (§2), decision mới thay
+  CTR-DEX-0014 trong `decisions.md`.
 - Mọi chain hiện chỉ để test: không migration. Non-EVM không phải sửa (vốn không có sàn): đồng bộ với EVM.
 
 ### 6.4 Tính atomic
@@ -341,7 +341,7 @@ cái khác vẫn chạy. Một plan `mtxExchange` atomic nguyên plan: mọi leg
 | Loại lệnh | Atomic cả lệnh? |
 |---|---|
 | FOK (`minFill = amount`) | có: khớp đủ trong một settlement, hoặc không khớp gì |
-| IOC | có: một settlement, phần không khớp bị đóng ngay ở lần pull (CTR-DEX-04) |
+| IOC | có: một settlement, phần không khớp bị đóng ngay ở lần pull (CTR-DEX-0004) |
 | Path B (`ESCROW`, ngầm định IOC) | có: pull cả `amount`, phần dư hoàn trong cùng giao dịch |
 | GTC Path A | **không**: khớp dần qua nhiều settlement / giao dịch, mỗi lần atomic riêng |
 
@@ -349,7 +349,7 @@ Với GTC, giữa các lần khớp phần chưa khớp **vẫn nằm trong ví 
 `pulled[h]`. Người ký tiêu số dư đó thì lần khớp sau fail riêng (`MatchFailed`); node gỡ maker và khớp lại.
 
 **Giữa book off-chain và chain.** Node khớp off-chain rồi mới gửi. Trong khoảng đó maker có thể hủy, hết số dư, hết
-hạn: settlement fail riêng, không mất tiền, node quy lỗi theo bằng chứng (NODE-DEX-02) và khớp lại. Một lệnh có thể
+hạn: settlement fail riêng, không mất tiền, node quy lỗi theo bằng chứng (NODE-DEX-0002) và khớp lại. Một lệnh có thể
 "đã khớp trong book" mà chưa thanh toán, cho đến khi event cuối được xác nhận. Đây cũng là lý do chế độ 3 phải là một
 plan, không phải `mtxSettle` rồi AMM ở giao dịch sau (mục 4).
 
@@ -393,7 +393,7 @@ plan, không phải `mtxSettle` rồi AMM ở giao dịch sau (mục 4).
    `mtxExchange`).
 
 **Node.**
-5. **Sửa NODE-DEX-17** theo mục 6: bốn chế độ, mỗi plan một giao dịch nguyên tử.
+5. **Sửa NODE-DEX-0017** theo mục 6: bốn chế độ, mỗi plan một giao dịch nguyên tử.
 6. **Build TradeEngine** theo thứ tự: quoter + route 1 hop → multi-hop / split (`max_hops` 3) → planner hybrid (chế độ
    3) → bù trừ ròng cặp ngược chiều (chế độ 4, lớp 1–3 của mục 5.2) → ring + cửa sổ gom lệnh (lớp 4) → simulate → job
    → indexer `ExchangeLegSettled` → `GET /v1/dex/exchanges/{ref}`.
@@ -402,13 +402,13 @@ plan, không phải `mtxSettle` rồi AMM ở giao dịch sau (mục 4).
 
 **Non-EVM.**
 8. **1 × N** ở từng family: settle một taker với nhiều maker trong một lần gọi, phí taker một lần trên tổng nhận, như
-   CTR-DEX-16. Mỗi family một program version.
+   CTR-DEX-0016. Mỗi family một program version.
 9. **Đường exchange non-EVM** (chế độ 2–4: DeepBook / Cetus, Jupiter CPI, Ref, Tinyman, Osmosis, STON.fi / DeDust…):
    chưa có spec. Mỗi family khác hẳn nhau (CPI, PTB, inner group, async receipt), cần spec riêng trước khi làm.
 
 ## 8. Owner trả lời (2026-10-29)
 
-1. **Hybrid / CoW: cả hai đường.** Plan `mtxExchange` hiện có (test hybrid, CoW một phần, ring; NODE-DEX-17 thành một
+1. **Hybrid / CoW: cả hai đường.** Plan `mtxExchange` hiện có (test hybrid, CoW một phần, ring; NODE-DEX-0017 thành một
    plan nguyên tử) **và** entry riêng `mtxHybrid` / `mtxHybridVia` trong đó contract tự tính giá maker như `mtxSettle`
    và surplus chỉ về taker (mục 7.2b). Planner dùng `mtxHybrid` cho chế độ 3 trên market listed; plan `mtxExchange` cho
    chế độ 4 và các hình dạng khác.

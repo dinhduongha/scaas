@@ -126,7 +126,7 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
     uint16 internal constant ML44 = UAKinds.MLDSA44;
     uint16 internal constant ML65 = UAKinds.MLDSA65;
     uint16 internal constant ML87 = UAKinds.MLDSA87;
-    uint16 internal constant K1 = UAKinds.BIP340; // a classical kind: no PQZ holder rule (CTR-UA-44 row 12)
+    uint16 internal constant K1 = UAKinds.BIP340; // a classical kind: no PQZ holder rule (CTR-UA-0044 row 12)
     // the gen-1 caps of spec §13 (software path on the cache) and a verify-only cap
     uint64 internal constant HC44 = 4_250_000;
     uint64 internal constant HC65 = 5_950_000;
@@ -268,7 +268,7 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
     // ----- P9 -----
 
     /// §4's treasury `{mldsa65 ×3} t=2` on gen 2 fits 2^24 at registration; each mode alone fits, their sum does not
-    /// (`test_bound_isMaxNotSum` pins the boundary). Its `updateMsig` passes the hard bound and meets CTR-UA-44 row 12 (a
+    /// (`test_bound_isMaxNotSum` pins the boundary). Its `updateMsig` passes the hard bound and meets CTR-UA-0044 row 12 (a
     /// PQ-eligible target passes the PQZ debit bound) at the fallback worst: `UAPqzHolder` (owner M2, spec §3: "refused at
     /// registration and at `setPqzKey` / `updateMsig`"). The same structure of a classical kind (`secp256k1`, the same caps)
     /// registers and updates.
@@ -383,12 +383,12 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
 
     /// M2's other row: `{mldsa44 ×2} t=2` holds a PQZ key where the compiled set's debit fits (`n2304-kmax4096`, the default: it
     /// must); else `UAPqzHolder`. Spec §4 estimated it fits at `n2048-kmax1024` too; at the built figures it needs
-    /// `PQZ_DEBIT_MIN_GAS` ≤ 2^24 less the fallback worst (≈ 9.5 M): only the default set's 6,074,000 is below that.
+    /// `PQZ_DEBIT_MIN_GAS` ≤ 2^24 less the fallback worst (≈ 9.5 M): only the default set's is (checked by name).
     function test_mldsa44x2_pqzKey_fitsAtDefaultSet() public {
         (,, uint256 fb) = _model(ML44, HC44, 200_000, 2, 2, true);
         bool fits = _debit(fb, 2 * (192 + 2_432)) <= 1 << 24;
         emit log_named_uint("mldsa44 x2 debit bound", _debit(fb, 2 * (192 + 2_432)));
-        if (PqzSet.PQZ_DEBIT_MIN_GAS == 6_074_000) assertTrue(fits, "fits at the default set");
+        if (keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096")) assertTrue(fits, "fits at the default set");
         UARegistry r = _g2(ML44, 200_000, 1 << 24, true);
         bytes memory d = _d(ML44, 2, 2);
         IUARegistry.UAAttrs memory a;

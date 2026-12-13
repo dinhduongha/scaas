@@ -6,7 +6,7 @@ import {ITradeToken} from "../../src/trade/ITradeToken.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {Vm} from "forge-std/Vm.sol";
 
-/// The address-shaped DEX legs the P2b suites were written in (before CTR-DEX-26 tagged them), and `wire`, which turns
+/// The address-shaped DEX legs the P2b suites were written in (before CTR-DEX-0026 tagged them), and `wire`, which turns
 /// them into tagged legs at the call: shape 1 on a token the order's DEX lists as SCaaS (ua-mtx-merge T6, R12: the
 /// order as its `UATradeOrder`, `ua`, the address zero-padded; the signature, over that order's digest, as a native
 /// id's `auth.signature`), else shape 0 (an outside token's `DexOrder`). `leg`, `uaLeg`, `xLeg`, `uaXLeg`: tagged legs

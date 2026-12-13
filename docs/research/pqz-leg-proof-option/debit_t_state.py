@@ -9,7 +9,7 @@ Inputs copied from the repository (each tagged where it is used):
   - CTP = (N + 16) * PACK_BITS / 8, PACK_BITS = ceil(log2 q) (pq-zero-knowledge.md stored form; 13,340 B at n2304-kmax4096,
     PqzSet.ZERO_HASH comment); ACC_WORDS 339 / 417 / 504 / 598;
   - op 1 with the auditor: blob 11,052 / 13,572 / 16,348 / 19,380 B and 17.58 / 21.44 / 25.69 / 30.33 M state gas,
-    regular 8.99 / 9.17 / 9.35 / 9.55 M (CTR-PQZ-07, §9.3; leg_proof_cost.py BASE);
+    regular 8.99 / 9.17 / 9.35 / 9.55 M (CTR-PQZ-0007, §9.3; leg_proof_cost.py BASE);
   - PQZL proof sizes (pqz-core/params/sets/README.md, as in leg_proof_cost.py); PQZH debit about 250 KB (note §11.3);
   - a new code account about 183,600 state gas (docs/research/zether-library-split.md, a library account);
   - 24,576 B code limit on public chains, 60 M block (review C0-10 reference), node max_gas_per_tx 64 M (networks/evm.md).

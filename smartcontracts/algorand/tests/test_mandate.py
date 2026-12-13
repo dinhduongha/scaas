@@ -1,4 +1,4 @@
-"""Mandate app on localnet (near-algorand T13; spec §4.7 → §3.6, README §3 item 2, CTR-ACC-06 / CTR-ACC-07; rulings R4,
+"""Mandate app on localnet (near-algorand T13; spec §4.7 → §3.6, README §3 item 2, CTR-ACC-0006 / CTR-ACC-0007; rulings R4,
 R9, R11, T13 pre-flight (a)–(f); parity with the NEAR mandate of Task 7: smartcontracts/near/integration/tests/mandate.rs).
 
 The owner signs one op to open a mandate (Ruling T13-open, fix 1 C1): a token `mtx_pay` of `terms.funding` with relayer
@@ -612,7 +612,7 @@ def test_funding_only_through_the_open(mandate, token, probe, make, relayer):
 
 
 def test_limits_exceeded_refused(mandate, token, make, relayer):
-    """Per payment, per period (CTR-ACC-07: fixed windows on the grid from the open, never restarted at `now`)."""
+    """Per payment, per period (CTR-ACC-0007: fixed windows on the grid from the open, never restarted at `now`)."""
     erin, dele, bob = EdKey("erin"), EdKey("dele"), make()
     b = native(bob)
     mid = opened(mandate, relayer, token, erin, 1_000, mandate.terms(dele.ua(), b, 50, 80, 300))

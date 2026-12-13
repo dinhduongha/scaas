@@ -4,15 +4,17 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../../../frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they have generic arguments: `delete`, `delete`, `get`, `get`, `lock`, `lock`, `put_if`, `put_if`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FileStore`, `MemoryStore`, `StoreLock`, `StoredItem`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `new`, `new`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
-/// The revision of an item's bytes: its top-level JSON `rev`, else `u64::MAX`.
+/// The revision of an item's bytes: its top-level JSON `rev`, else `u64::MAX`. Read up to 16 MiB, or for a sealed item (bytes
+/// that begin `{"rev":<digits>,"sealed":"`) up to the base64 of 16 MiB plus 1 KiB.
 Future<BigInt> revOf({required List<int> bytes}) =>
     ScaasSdk.instance.api.scaasSdkVaultStoreRevOf(bytes: bytes);
 
@@ -32,6 +34,18 @@ enum StoreError {
   io,
   unavailable,
   unexpected,
+
+  /// user-profiles spec §7.2 "Errors" (each the `SdkError` of its name): a sealed item that does not open, or a plain item in
+  /// a protected profile
+  vaultFormat,
+  profileLocked,
+  profilePassphraseRequired,
+  profileRollback,
+  profileDamaged,
+
+  /// owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+  profileBusy,
+  profilePartFull,
 }
 
 /// How an item is kept: on this device only, out of cloud backups, behind user presence.

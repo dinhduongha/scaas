@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// CTR-GOV-25 Change (RescueVault): both admin digests equal the contract's for the KAT rows written by forge
+// CTR-GOV-0025 Change (RescueVault): both admin digests equal the contract's for the KAT rows written by forge
 // (smartcontracts/evm/test/governance/RescueVault.t.sol, WRITE_RESCUE_VAULT=true).
 import { test } from "node:test";
 import assert from "node:assert/strict";

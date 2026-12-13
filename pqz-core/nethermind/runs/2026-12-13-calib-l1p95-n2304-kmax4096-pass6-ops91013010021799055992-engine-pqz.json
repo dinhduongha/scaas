@@ -1,0 +1,22 @@
+{
+  "schedules": [
+    {
+      "timestamp": "0x0",
+      "pqz": [
+        {
+          "op": 10,
+          "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
+          "stmtLen": 55992,
+          "gas": 11460000
+        }
+      ],
+      "mldsa44Gas": 130000,
+      "mldsa65Gas": 166000,
+      "mldsa87Gas": 236000,
+      "poolAppendMdsGas": 74000,
+      "poolAppendP2Gas": 94000,
+      "poolPathMdsGas": 93000,
+      "poolPathP2Gas": 81000
+    }
+  ]
+}

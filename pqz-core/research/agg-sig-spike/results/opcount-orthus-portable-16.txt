@@ -1,0 +1,13 @@
+# Instruction counts (valgrind callgrind, Ir) of orthus_agg_portable built without LTO (build line as build.sh's
+# orthus_agg_portable, minus -flto=auto, plus -g), run "16 real", 2026-12-10. Instructions retired do not depend on load.
+# Rerun: scripts/capped valgrind --tool=callgrind --callgrind-out-file=<out> <that binary> 16 real
+#        callgrind_annotate --inclusive=yes --auto=yes <out>
+phase | calls | Ir
+program total | 1 | 257,148,690,044
+ort_pack_prove | 1 | 131,863,556,853
+ort_pack_preprocess (prover; verifier; tampered) | 3 | 82,767,744; 82,776,401; 82,778,707
+ort_pack_verify (honest proof) | 1 | 63,726,487,394
+ort_pack_verify (tampered target, rejected) | 1 | 59,428,830,777
+ort_verify (witness self-check) | 1 | 70,140,848
+falcon_inner_verify_raw (Falcon-impl-20211101, -O3, no -march) | 16 | 1,981,792 (123,862 per call)
+falcon_inner_hash_to_point_vartime (40-byte salt + 32-byte message) | 16 | 1,585,088 (99,068 per call)

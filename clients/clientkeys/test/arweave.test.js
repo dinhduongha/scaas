@@ -152,7 +152,7 @@ test("the reader's check before decryption: the exact length and ctSha256", () =
     let o = good;
     if (r.change === "drop-last") o = good.slice(0, -1);
     if (r.change === "append-zero") o = concatBytes(good, Uint8Array.of(0));
-    if (r.change === "flip-1000") (o = good.slice()), (o[1000] ^= 1);
+    if (r.change === "flip-1000") ((o = good.slice()), (o[1000] ^= 1));
     if (r.code) assert.throws(() => ar.checkObject(o, O.checks.size, ct), { code: r.code }, r.name);
     else assert.doesNotThrow(() => ar.checkObject(o, O.checks.size, ct), r.name);
   }

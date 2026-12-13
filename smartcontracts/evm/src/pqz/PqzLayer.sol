@@ -32,7 +32,7 @@ interface IPqzDisclosureStatement {
         returns (bytes memory);
 }
 
-/// @title The PQZ layer of the kinds `NORMAL_PQZ` and `WRAPPED_PQZ` (CTR-PQZ-15, CTR-PQZ-22; P6g plan D1): the entry
+/// @title The PQZ layer of the kinds `NORMAL_PQZ` and `WRAPPED_PQZ` (CTR-PQZ-0015, CTR-PQZ-0022; P6g plan D1): the entry
 ///        points and views of pq-zero-knowledge.md §9.4; the state and the logic are the four libraries (`scaas.pqz`; D14).
 /// @notice **UNAUDITED.** Any chain whose `PQZ` precompile passes the self-test (`PqzSafety`); never on Hedera.
 ///         A layer over the
@@ -42,10 +42,10 @@ interface IPqzDisclosureStatement {
 ///         (txFee to the beneficiary, op 7's `decoyFee` to every leg) go from the pool to public UA-ledger balances. Nothing is minted or burnt by the
 ///         layer: `balanceOf(SHIELD_POOL) == totalShielded · shieldScale`. Ciphertexts, `acc` and the queue
 ///         live in state (plan 5h D1–D9): debits take an optional `accHint`, rollovers are `(ua, n)` by anyone. The verifier (precompile and proof system) is an
-///         implementation immutable (CTR-ZTH-20 / CTR-PQZ-10), so the proof system is an attribute of the release; the
+///         implementation immutable (CTR-ZTH-0020 / CTR-PQZ-0010), so the proof system is an attribute of the release; the
 ///         auditor UA and the two modes are fixed at creation. Every entry point is `nonReentrant`; the shared entry
 ///         points are `IConfidentialToken`'s (plan 5h D20), allowlisted on both relaying paths (fee class `ABSOLUTE`)
-///         and never batched (CTR-PQZ-21); the rollover and `mtxPrepareAcc` are allowlisted too, never batched (Task R,
+///         and never batched (CTR-PQZ-0021); the rollover and `mtxPrepareAcc` are allowlisted too, never batched (Task R,
 ///         owner 2026-10-20). A holder is a signing UA: `pqzAuth` is that UA's own signature over the typed `PqzAuth` of the
 ///         statement (TS-D19), and its PQZ key is a record attribute (UA-6 U7); a UA without the key is refused as sender, leg,
 ///         beneficiary, shield target and auditor. The direct ops take explicit parameters (`IPqzToken`, TS-D17); each has a
@@ -53,7 +53,7 @@ interface IPqzDisclosureStatement {
 ///         through the ticket self-call, so the op's body and the statement's binding are the generic path's.
 abstract contract PqzLayer is MetaTokenBase {
     /// @notice The PQZ parameter set this code was built at: `PqzSet.SET_DIGEST`, the keccak of the set's whole generated
-    ///         constant block (CTR-PQZ-42, T-26; rewritten by `at-set.sh`). Every body module of a PQZ kind answers it, and
+    ///         constant block (CTR-PQZ-0042, T-26; rewritten by `at-set.sh`). Every body module of a PQZ kind answers it, and
     ///         the implementation's constructor compares it (T66b, Fable P2-A).
     function pqzSet() public pure returns (bytes32) {
         return PqzSet.SET_DIGEST;
@@ -94,7 +94,7 @@ abstract contract PqzLayer is MetaTokenBase {
         PqzStateLib.validateEnv(env.deps, env.hedera, env.registry);
     }
 
-    /// @notice CTR-PQZ-15: the token signs under `"SCaaS PqzToken"`.
+    /// @notice CTR-PQZ-0015: the token signs under `"SCaaS PqzToken"`.
     function _domainName() internal pure virtual override returns (string memory) {
         return "SCaaS PqzToken";
     }
@@ -133,7 +133,7 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzCore.$().auditorUA;
     }
 
-    /// @notice CTR-PQZ-43: the auditor UA of `entryRef`'s epoch.
+    /// @notice CTR-PQZ-0043: the auditor UA of `entryRef`'s epoch.
     function _auditorUAOfBody(bytes32 entryRef) internal view returns (bytes32) {
         return PqzCore.auditorUAOf(entryRef);
     }
@@ -146,8 +146,8 @@ abstract contract PqzLayer is MetaTokenBase {
         );
     }
 
-    /// @notice Bit 32 `AUDITOR` (CTR-PQZ-43, CTR-GOV-31): the caller's bit (`MissingRole` first), its chain word
-    ///         (CTR-GOV-28), one use of its grant, then `PqzStateLib.setAuditorUA` with the caller and the delay.
+    /// @notice Bit 32 `AUDITOR` (CTR-PQZ-0043, CTR-GOV-0031): the caller's bit (`MissingRole` first), its chain word
+    ///         (CTR-GOV-0028), one use of its grant, then `PqzStateLib.setAuditorUA` with the caller and the delay.
     function _setAuditorUABody(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig calldata consent, bytes32 chainUid_)
         internal
     {
@@ -282,7 +282,7 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzViewLib.disclosureStatementOf(entryRef, leg, amount, kind, keyVersion, _envOf(0));
     }
 
-    /// @notice CTR-PQZ-14 / -26: the precompile's verdict on `proof` for `amount` in leg `leg` of `entryRef` (`R` from
+    /// @notice CTR-PQZ-0014 / -0026: the precompile's verdict on `proof` for `amount` in leg `leg` of `entryRef` (`R` from
     ///         the op blob, D11). A view; no attestation. An empty proof, an unknown entry, no leg `leg`, `kind > 2`
     ///         and `amount ≥ 2^64` are false; a precompile call that fails (out of gas) reverts (C2-6).
     function _verifyTransferAmountBody(
@@ -302,7 +302,7 @@ abstract contract PqzLayer is MetaTokenBase {
     ///         precompile's answer as above. `OFFCHAIN`: true iff the verdict passes spec §5.3 against `disclosureStatement`
     ///         and `proof`; false on a mismatch, a refused signature, a revoked or changed verifier, and on the statement's
     ///         shape errors as above; a starved signature check reverts `UAVerifyGas`. A view: nothing recorded
-    ///         (CTR-PQZ-14). The stronger check runs off chain: `pqz-ffi`'s verifier on `disclosureStatement` and `proof`.
+    ///         (CTR-PQZ-0014). The stronger check runs off chain: `pqz-ffi`'s verifier on `disclosureStatement` and `proof`.
     function _verifyTransferAmountBody(
         bytes32 entryRef,
         uint256 leg,
@@ -363,7 +363,7 @@ abstract contract PqzLayer is MetaTokenBase {
 
     /// @notice The admin's transfer of a transferable `OFFCHAIN` verifier (`PqzStateLib.setVerifier`): propose, then
     ///         confirm after the notice period; through the router as `mtxPqzSetVerifier`.
-    ///         CTR-GOV-28: the admin's word before any write; any other caller is refused by `PqzStateLib` first
+    ///         CTR-GOV-0028: the admin's word before any write; any other caller is refused by `PqzStateLib` first
     ///         (`NotProposer`, `NotAdmin`).
     function _pqzSetVerifierBody(bytes32 next, bytes32 chainUid_) internal {
         (bytes32 c, bool admin) = _subjectWord(chainUid_);
@@ -371,20 +371,20 @@ abstract contract PqzLayer is MetaTokenBase {
         if (!admin) _govChainWord(chainUid_);
     }
 
-    /// @notice The admin deletes a live pending transfer; the admin, then the chain word (CTR-GOV-28).
+    /// @notice The admin deletes a live pending transfer; the admin, then the chain word (CTR-GOV-0028).
     function _pqzCancelVerifierBody(bytes32 chainUid_) internal {
         PqzStateLib.cancelVerifier(_adminOnChain(chainUid_));
     }
 
     /// @notice The admin's immediate revocation of a transferable verifier (freeze only, spec §4.3); the admin, then the
-    ///         chain word (CTR-GOV-28).
+    ///         chain word (CTR-GOV-0028).
     function _pqzRevokeVerifierBody(bytes32 chainUid_) internal {
         PqzStateLib.revokeVerifier(_adminOnChain(chainUid_));
     }
 
-    /// @notice Round 3t (CTR-PQZ-36, spec §7.1): the admin's verifier fee (`PqzStateLib.setVerifierFee`), a decrease at once,
+    /// @notice Round 3t (CTR-PQZ-0036, spec §7.1): the admin's verifier fee (`PqzStateLib.setVerifierFee`), a decrease at once,
     ///         an increase after the notice period; through the router as `mtxSetVerifierFee`.
-    ///         CTR-GOV-28: the admin's word before any write; any other caller is refused by `PqzStateLib` first.
+    ///         CTR-GOV-0028: the admin's word before any write; any other caller is refused by `PqzStateLib` first.
     function _setVerifierFeeBody(uint64 next, bytes32 chainUid_) internal {
         (bytes32 c, bool admin) = _subjectWord(chainUid_);
         PqzStateLib.setVerifierFee(next, c);
@@ -393,7 +393,7 @@ abstract contract PqzLayer is MetaTokenBase {
 
     /// @notice Group 3h (spec §5): bit 24 `PQZ_PROOF`'s power, `use(24)` (no scalar; disabling the bit freezes the value:
     ///         `FeatureNotSet`), then `PqzStateLib.setProofStore`; through the router as `mtxSetProofStore`. The holder's chain word first
-    ///         (CTR-GOV-28 Change, round 3zb + 3zc).
+    ///         (CTR-GOV-0028 Change, round 3zb + 3zc).
     function _setProofStoreBody(uint8 next, bytes32 chainUid_) internal {
         GovernanceUse.use(GovernanceBits.PQZ_PROOF, _holderOnChain(GovernanceBits.PQZ_PROOF, chainUid_), 0);
         PqzStateLib.setProofStore(next);
@@ -404,7 +404,7 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzStateLib.verifyConfig();
     }
 
-    /// @notice CTR-PQZ-21, R36: the binding of every relayed proof on the merged entries and `mtxExecute`, tag
+    /// @notice CTR-PQZ-0021, R36: the binding of every relayed proof on the merged entries and `mtxExecute`, tag
     ///         `SCAAS-PQZ-UA-ENVELOPE-V1`, `from` as `bytes32` (native ids zero-padded); every envelope field except `data`,
     ///         plus `chainUid`. `executeMetaTransaction` keeps the address binding (`SCAAS-PQZ-ENVELOPE-V1` over its
     ///         `MetaTransaction`), which clients compute; its view is in legacy/ua-mtx-merge/.
@@ -434,9 +434,9 @@ abstract contract PqzLayer is MetaTokenBase {
         );
     }
 
-    // ------------------------------------------------------------------ transfer (§7.4, CTR-PQZ-23, CTR-PQZ-25)
+    // ------------------------------------------------------------------ transfer (§7.4, CTR-PQZ-0023, CTR-PQZ-0025)
 
-    /// @notice The multi-recipient transfer, op 7 `R_TXM` (`M` legs, decoys included; CTR-PQZ-26), in the token's
+    /// @notice The multi-recipient transfer, op 7 `R_TXM` (`M` legs, decoys included; CTR-PQZ-0026), in the token's
     ///         default form: the bundle stored (BUNDLE token) or commit-reveal (COMPACT token). `accHint`: optional,
     ///         the materialised `acc` packed at `PACK_BITS` (P46: `PqzCt.CTP` bytes, `pack(pqzAcc(ua))`; `pqzAcc`
     ///         returns 64-bit lanes), used only when it hashes to `accHash`, else ignored (plan 5h D5).
@@ -551,8 +551,8 @@ abstract contract PqzLayer is MetaTokenBase {
         return _ref(ret);
     }
 
-    /// @dev Op 1 in the form of `e.mode`; the token pays what the library moved. Round 3t (CTR-PQZ-36, spec §6.1): the
-    ///      verifier fee's payee checked with the beneficiary before effects (CTR-AS-25), paid after txFee.
+    /// @dev Op 1 in the form of `e.mode`; the token pays what the library moved. Round 3t (CTR-PQZ-0036, spec §6.1): the
+    ///      verifier fee's payee checked with the beneficiary before effects (CTR-AS-0025), paid after txFee.
     function _single(
         PqzCore.Env memory e,
         IPqzToken.PqzTransferArgs calldata t,
@@ -724,7 +724,7 @@ abstract contract PqzLayer is MetaTokenBase {
         PqzStateLib.rollOver(ua, keyVersion, n);
     }
 
-    /// @notice CTR-PQZ-41: the holder's signed rollover with skip marks (opening tokens; `PqzStateLib.rollOverSigned`).
+    /// @notice CTR-PQZ-0041: the holder's signed rollover with skip marks (opening tokens; `PqzStateLib.rollOverSigned`).
     function _mtxRollOverSignedBody(
         bytes32 ua,
         uint64 keyVersion,
@@ -736,7 +736,7 @@ abstract contract PqzLayer is MetaTokenBase {
         PqzStateLib.rollOverSigned(_envOf(0), ua, keyVersion, n, skip, validUntilBlock, ownerSig);
     }
 
-    /// @notice CTR-PQZ-41: the skip mark of pending entry `index` of `(ua, keyVersion)`.
+    /// @notice CTR-PQZ-0041: the skip mark of pending entry `index` of `(ua, keyVersion)`.
     function _pqzSkippedBody(bytes32 ua, uint64 keyVersion, uint64 index) internal view returns (bool) {
         return PqzStateLib.skipped(ua, keyVersion, index);
     }
@@ -796,7 +796,7 @@ abstract contract PqzLayer is MetaTokenBase {
 
     /// @dev `units · shieldScale` public units of the signer (a derived UA signer: its UA-ledger balance) to
     ///      `SHIELD_POOL` (D19). The caller is read only when there is something to pull: with `units = 0` the
-    ///      submitter is an open role, so a designator relayer is not refused (D3, CTR-UA-24).
+    ///      submitter is an open role, so a designator relayer is not refused (D3, CTR-UA-0024).
     function _toPool(uint256 units) internal {
         if (units != 0) {
             address m = _msgSender();
@@ -873,9 +873,9 @@ abstract contract PqzLayer is MetaTokenBase {
         );
     }
 
-    /// @dev The PQZ ops of both kinds (CTR-PQZ-21): allowlisted `ABSOLUTE` on both paths, never batched; includes the
+    /// @dev The PQZ ops of both kinds (CTR-PQZ-0021): allowlisted `ABSOLUTE` on both paths, never batched; includes the
     ///      permissionless `mtxRollOver` / `mtxPrepareAcc` (relayed, owner 2026-10-20; the fee may be 0) and the holder's
-    ///      `mtxRollOverSigned` (CTR-PQZ-41, any fee, 0 included).
+    ///      `mtxRollOverSigned` (CTR-PQZ-0041, any fee, 0 included).
     function _isPqzOp(bytes4 sel) internal pure virtual returns (bool) {
         return sel == IConfidentialToken.mtxShield.selector || sel == IPqzToken.mtxConfidentialTransfer.selector
             || sel == IPqzToken.mtxConfidentialTransferCompact.selector

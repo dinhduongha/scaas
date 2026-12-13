@@ -39,7 +39,7 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 async fn setup() -> (Arc<Sdk>, HashMap<String, String>, Value) {
     let v = load();
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

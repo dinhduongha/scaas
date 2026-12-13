@@ -27,15 +27,15 @@ script); Part Z: `clients/zether-prover` (Rust, wasm), Foundry only for the exis
 **Spec:** `docs/superpowers/specs/2026-10-30-ua-soroban-design.md` (§0 rows S1–S18 with S13a / S13b, §1–§13;
 §11 conflict rulings C11–C17, owner accepted 2026-10-30, S6 and S10 confirmed; S13a in this round by the owner the same
 day). Background: the UA-8 plan `docs/superpowers/plans/2026-10-30-ua8-portable-registrations.md` (Part B);
-`docs/contracts/accounts.md` (CTR-UA-03/-04/-07/-09/-12/-15/-17/-18/-23/-26/-27/-28/-29/-31); `docs/networks/soroban.md`
-(NET-SOR-01…16); `docs/networks/README.md` NET-ALL-20/-21/-83/-84; `docs/contracts/zether.md` (Part Z);
-`docs/contracts/metatx.md` CTR-MTX-26/-27.
+`docs/contracts/accounts.md` (CTR-UA-0003/-0004/-0007/-0009/-0012/-0015/-0017/-0018/-0023/-0026/-0027/-0028/-0029/-0031); `docs/networks/soroban.md`
+(NET-SOR-0001…0016); `docs/networks/README.md` NET-ALL-0020/-0021/-0083/-0084; `docs/contracts/zether.md` (Part Z);
+`docs/contracts/metatx.md` CTR-MTX-0026/-0027.
 
 ## Global Constraints
 
 Binding rules of the spec (quoted or restated without change):
 
-- S2: "`register(kind, key_data, attrs, pop, pqz_pop, relayer)` on the CTR-UA-07 digests"; "UA-Soroban accepts only empty
+- S2: "`register(kind, key_data, attrs, pop, pqz_pop, relayer)` on the CTR-UA-0007 digests"; "UA-Soroban accepts only empty
   `attrs` (error `Attrs`)"; "UA-Soroban already defines the full `Registration` type, so Part B changes no layout".
 - S3: enabled kinds `webauthn-p256` 0x0100, `p256` 0x0101, `ed25519` 0x0102, `secp256k1` 0x0108, `msig` 0x0120,
   `mldsa44` 0x0130, `mldsa65` 0x0131; "Every other derived kind is disabled (`KindDisabled`)". Part Z adds
@@ -117,25 +117,25 @@ spec's "who" column copied: "controller proposal, owner may override" or the own
 
 | Row | Built by | NET-SOR id (normative `networks/soroban.md`) | Who (spec) |
 |---|---|---|---|
-| S1 registry contract `ua-registry` | T3 | NET-SOR-17 | controller call |
-| S2 portable `register` | T3 | NET-SOR-17 | owner P1 / P2 (2026-10-25); split controller call |
-| S3 kinds of generation 1 | T2, T3 (0x0141 by Z2) | NET-SOR-18 | controller call within the owner's list |
-| S4 ML-DSA via CAP-0087 | T2 | NET-SOR-17 | controller call |
-| S5 SDK / network pins | T0, T1, T14 | NET-SOR-24 | controller call |
-| S6 UA ledger with `ua_*` entries | T5 | NET-SOR-20 | owner confirmed 2026-10-30 |
-| S7 lanes in persistent storage | T5 | NET-SOR-20 | controller call |
-| S8 `relayer: Option<Address>` | T5–T8 | NET-SOR-20 | controller call |
-| S9 receivability | T3, T5 | NET-SOR-19 | controller call |
-| S10 `msig` members | T3 | NET-SOR-18 | owner confirmed 2026-10-30 |
-| S11 storage class and TTL | T3, T5–T8 | NET-SOR-22 | controller call (UA8-D22) |
-| S12 who pays | T9 | NET-SOR-22 | owner precedent 2026-10-28, applied here |
-| S13a classical Zether | Part Z | NET-SOR-25 | owner 2026-10-30 (in scope); port design controller proposal |
-| S13b PQZ | — (Part B stores attributes unproven) | NET-SOR-26 | owner (UA-8 P8, P10; never-lose rule) |
-| S14 code authority | T9 | NET-SOR-23 | owner (D1–D5, 2026-10-30) |
-| S15 node job kinds | T9 | NET-SOR-23 | controller call |
-| S16 no admin / upgrade | T3, T5 | NET-SOR-17 | CTR-UA-15 (owner) |
-| S17 test order | T0, T10, T14 | NET-SOR-24 | owner 2026-10-29 |
-| S18 order inside the round | this plan | NET-SOR-24 | plan (controller), unchanged |
+| S1 registry contract `ua-registry` | T3 | NET-SOR-0017 | controller call |
+| S2 portable `register` | T3 | NET-SOR-0017 | owner P1 / P2 (2026-10-25); split controller call |
+| S3 kinds of generation 1 | T2, T3 (0x0141 by Z2) | NET-SOR-0018 | controller call within the owner's list |
+| S4 ML-DSA via CAP-0087 | T2 | NET-SOR-0017 | controller call |
+| S5 SDK / network pins | T0, T1, T14 | NET-SOR-0024 | controller call |
+| S6 UA ledger with `ua_*` entries | T5 | NET-SOR-0020 | owner confirmed 2026-10-30 |
+| S7 lanes in persistent storage | T5 | NET-SOR-0020 | controller call |
+| S8 `relayer: Option<Address>` | T5–T8 | NET-SOR-0020 | controller call |
+| S9 receivability | T3, T5 | NET-SOR-0019 | controller call |
+| S10 `msig` members | T3 | NET-SOR-0018 | owner confirmed 2026-10-30 |
+| S11 storage class and TTL | T3, T5–T8 | NET-SOR-0022 | controller call (UA8-D22) |
+| S12 who pays | T9 | NET-SOR-0022 | owner precedent 2026-10-28, applied here |
+| S13a classical Zether | Part Z | NET-SOR-0025 | owner 2026-10-30 (in scope); port design controller proposal |
+| S13b PQZ | — (Part B stores attributes unproven) | NET-SOR-0026 | owner (UA-8 P8, P10; never-lose rule) |
+| S14 code authority | T9 | NET-SOR-0023 | owner (D1–D5, 2026-10-30) |
+| S15 node job kinds | T9 | NET-SOR-0023 | controller call |
+| S16 no admin / upgrade | T3, T5 | NET-SOR-0017 | CTR-UA-0015 (owner) |
+| S17 test order | T0, T10, T14 | NET-SOR-0024 | owner 2026-10-29 |
+| S18 order inside the round | this plan | NET-SOR-0024 | plan (controller), unchanged |
 
 ### Plan decisions (controller proposals, owner may override; recorded in full by T11 / Z8)
 
@@ -149,7 +149,7 @@ spec's "who" column copied: "controller proposal, owner may override" or the own
 | SOR-D6 | UA-Soroban and unverifiable parts | In UA-Soroban a signature part the chain cannot verify (an `evm-contract` member's slot, any `MemberSig` of a kind outside MEMBER) is `NotVerifiable`, whatever `relayer` says; `relayer` is accepted and ignored for chain-verified parts (UA8-D18). Part B's B4 adds the relayer-checked mode on top, with no caller change (C13). |
 | SOR-D7 | `ua_ref_used` | Derived, no own entry: `ua_ref_used(ua, pay_ref) = ua_nonce(ua, pay_lane(pay_ref)) > 0` (`ua_pay` is nonce 0 of its pay lane, S7). |
 | SOR-D8 | Constructors | Token `__constructor(admin, decimals, name, symbol, registry: Option<Address>)`; mandate `__constructor(owner: Holder, registry: Option<Address>)`; DEX `__constructor(admin, fee_recipient, registry: Option<Address>)` (its `ua_cancel` verifies a UA); the router stores the executor id (`__constructor(executor)`; change note, controller ruling 2026-10-31 after the T8 review: it was stateless before, but the target now runs through `contracts/relay-executor`, which stores the router id, so a router cannot call a target as itself; spec §5.4); its `ua_relay` reaches the registry through `token.ua_pay`. |
-| SOR-D9 | Mandate names | The mandate takes the NET-SOR-16 names in this deployment (spec §5.2): `mtx_set_mandate`, `mtx_set_payee`, `mtx_revoke`, `mtx_withdraw`, `mtx_mandate_pay` — one entry each for a native and a UA holder. Owner entries end in `(lane, nonce, valid_until, relayer, auth)`; a native holder authorises by host auth (`auth` must be empty, `BadAuth`), its lane is not consumed; expiry and `relayer` are checked for both. The token's `pay` and the DEX's `settle` / `cancel` keep their names (their NET-SOR-16 renames stay SPECIFIED, outside UA-Soroban). Change note (owner ruling 2026-10-30, T6b): the mandate epoch of CTR-ACC-07 — `epoch(token)` +1 on every `mtx_set_mandate` and every revoke; the delegate's `mtx_revoke(token, by, epoch, …)` and `mtx_mandate_pay(token, payee, amount, pay_ref, epoch, …)` sign it and are refused `StaleEpoch` unless current; the owner's `epoch` argument is not checked. |
+| SOR-D9 | Mandate names | The mandate takes the NET-SOR-0016 names in this deployment (spec §5.2): `mtx_set_mandate`, `mtx_set_payee`, `mtx_revoke`, `mtx_withdraw`, `mtx_mandate_pay` — one entry each for a native and a UA holder. Owner entries end in `(lane, nonce, valid_until, relayer, auth)`; a native holder authorises by host auth (`auth` must be empty, `BadAuth`), its lane is not consumed; expiry and `relayer` are checked for both. The token's `pay` and the DEX's `settle` / `cancel` keep their names (their NET-SOR-0016 renames stay SPECIFIED, outside UA-Soroban). Change note (owner ruling 2026-10-30, T6b): the mandate epoch of CTR-ACC-0007 — `epoch(token)` +1 on every `mtx_set_mandate` and every revoke; the delegate's `mtx_revoke(token, by, epoch, …)` and `mtx_mandate_pay(token, payee, amount, pay_ref, epoch, …)` sign it and are refused `StaleEpoch` unless current; the owner's `epoch` argument is not checked. |
 | SOR-D10 | DEX `ua_cancel` purpose | Purpose `trade` over `op_digest(dex, "ua_cancel", (order,))`, verified by the DEX through the registry (the spec names the entry, not its purpose; the function name in the digest separates it from the order signature). |
 | SOR-D11 | `RelayFeePaid` | `payer` **and** `payee` become `Holder` (a bound payee of `ua_relay` may be a UA; one event shape for `relay` and `ua_relay`). |
 | SOR-D12 | `ua-ops.json` | Generated by clientkeys (`scripts/soroban-ua-ops-vectors.mjs`, the deterministic signers of `scripts/ua-signers.mjs`), network passphrase `Standalone Network ; February 2017`, fixed contract ids; `--check` mode; the contract tests (registered at those ids with that network id), the adapter and clientkeys reproduce it. |
@@ -311,7 +311,7 @@ pub trait UaRegistryApi {
     fn record_of(env: Env, ua: BytesN<32>) -> Option<Registration>;
 }
 pub const PURPOSE_METATX: [u8; 32]; PURPOSE_METATX_CANCEL; PURPOSE_TRADE; PURPOSE_MEMBER; PURPOSE_POP_V2; PURPOSE_KEM; PURPOSE_PQZ_KEY;
-pub fn op_digest(env: &Env, contract: &Address, function: &str, args: Vec<Val>) -> BytesN<32>;   // NET-SOR-16 digest, spec §2
+pub fn op_digest(env: &Env, contract: &Address, function: &str, args: Vec<Val>) -> BytesN<32>;   // NET-SOR-0016 digest, spec §2
 pub fn pay_lane(env: &Env, pay_ref: &BytesN<32>) -> BytesN<32>;   // keccak256("scaas.pay.lane" ‖ pay_ref), as EVM `payLane`
 pub fn meta_pay_id(env: &Env, salt: &BytesN<32>, meta: &Bytes) -> BytesN<32>;
 ```
@@ -321,12 +321,12 @@ pub fn meta_pay_id(env: &Env, salt: &BytesN<32>, meta: &Bytes) -> BytesN<32>;
 - Produces (`ua-registry`, crate-private): `digest::{TAG(kind) -> BytesN<32>, ua_of(env, kind, key_data) -> BytesN<32>,
   ua_message(env, kind, purpose, digest), pq_message(env, kind, ua_msg), member_digest(env, structure_ua, ua_msg),
   portable_pop_digest(env, ua, pqz_key_hash, kem_record_hash), registration_digest(env, portable, pqz_pop_hash)}` —
-  `env.crypto().keccak256`, CTR-UA-04 / -12 / -23 and UA8-D1 words; `verify::check(env, kind, key_data, msg: &Hash<32>, sig: &Bytes)`
+  `env.crypto().keccak256`, CTR-UA-0004 / -0012 / -0023 and UA8-D1 words; `verify::check(env, kind, key_data, msg: &Hash<32>, sig: &Bytes)`
   per S3 kind (spec §3 table; the signature bytes are the EVM encodings the vectors carry: WebAuthn
   `abi.encode(bytes authenticatorData, bytes clientDataJSON, bytes32 r, bytes32 s)`, P-256 `r ‖ s`, ed25519 64 B,
   secp256k1 `r ‖ s ‖ v`, ML-DSA raw), panicking on failure; `verify::check_evm_eoa_personal_sign(env, id20, member_digest, sig)`
   (S10, `secp256k1_recover` of the EIP-191 `personal_sign` hash, address = last 20 B of `keccak256(pubkey)`);
-  `webauthn::check(…)` (spec §3 row 1: NET-ALL-04 grammar, challenge = base64url(`ua_msg`), `crossOrigin` absent or
+  `webauthn::check(…)` (spec §3 row 1: NET-ALL-0004 grammar, challenge = base64url(`ua_msg`), `crossOrigin` absent or
   false, no `topOrigin`, `authData[0..32] == rpIdHash`, UP and UV, **no origin compare**); `abi::decode_member_sigs(bytes) -> Vec<MemberSig>`
   (`{u16 index, bytes keyData, bytes sig}`, UA8-D5) refusing any input that does not re-encode to the same bytes.
   `ua_message` is never taken from an argument and the `hazmat` feature is never enabled (spec §2).
@@ -344,7 +344,7 @@ pub fn meta_pay_id(env: &Env, salt: &BytesN<32>, meta: &Bytes) -> BytesN<32>;
   `kind_mldsa65_negatives_fail` (`pq_signatures.json` `kinds[]`); `member_sigs_abi_canonical_only` (a valid encoding
   decodes; trailing byte, non-minimal offset, unsorted index refused); `evm_eoa_member_personal_sign_recovers` (the
   `portable.json` `msig-pq-native` member 0 signature); `webauthn_origin_not_compared` (two origins, same key: both
-  verify); `webauthn_cross_origin_refused` (`"crossOrigin":true` and a `topOrigin` refused, NET-SOR-13).
+  verify); `webauthn_cross_origin_refused` (`"crossOrigin":true` and a `topOrigin` refused, NET-SOR-0013).
 - [ ] **Step 2:** `cd smartcontracts/soroban && ../../scripts/capped cargo test -j2 -p scaas-ua-registry` — FAIL.
 - [ ] **Step 3: Implement.** Ed25519 key validation (`y < p`, the eight small-order encodings) in the contract unless
   `kind_ed25519_negatives_fail` and the `kinds.json` `invalid` rows show the host already refuses them (record which).
@@ -382,10 +382,10 @@ fn ua_page(env: Env, kind: u32, start: u32, n: u32) -> Vec<BytesN<32>>;     // c
   contract-events limit). `register` checks in spec §3's order;
   `pop_checked = Chain`, `pqz_pop_checked = None`, `proven = false`, `signable` per spec §4 (`msig`: the summed weight of
   members Soroban can verify for signing — registered signable S3 members, 0x0011; `evm-eoa` and
-  `evm-contract` weigh 0 — must reach the threshold); `index` = the list position (CTR-UA-29); `ledger` = the sequence.
-  `msig` key data per CTR-UA-09 (threshold, members sorted strictly by id, `count ≤ 16`); a member is a registered S3
+  `evm-contract` weigh 0 — must reach the threshold); `index` = the list position (CTR-UA-0029); `ledger` = the sequence.
+  `msig` key data per CTR-UA-0009 (threshold, members sorted strictly by id, `count ≤ 16`); a member is a registered S3
   single-key UA, 0x0011, `evm-eoa` 0x0001 or `evm-contract` 0x0002, else `MemberUnknown` (0x0012 dropped from MEMBER:
-  owner ruling 2026-10-31 after the final review, Soroban invoker auth, NET-SOR-18); the `msig` `pop` is
+  owner ruling 2026-10-31 after the final review, Soroban invoker auth, NET-SOR-0018); the `msig` `pop` is
   `abi.encode(MemberSig[])` under purpose `member` (`member_digest(ua, uaMessage(MSIG, POP_V2, registrationDigest))`),
   a registered member's slot with an **empty `keyData`** (its key read from the member's record; non-empty ⇒ `Pop`;
   owner ruling 2026-10-30 after T0):
@@ -439,7 +439,7 @@ fn ua_page(env: Env, kind: u32, start: u32, n: u32) -> Vec<BytesN<32>>;     // c
   `opDigest({ networkId, contract, fn, args }) = sha256(xdr(Vec[Symbol("scaas_metaop_v1"), Bytes(networkId),
   Address(contract), Symbol(fn), Vec(args)]))`; `uaOpMessage(kind, purpose, digest)` (= `ua.uaMessage`);
   `uaUrn(kind, id) = "urn:scaas:ua:v1:<kind>:<hex32>"`, `parseRecipient(text) → { addr } | { ua, kind }`,
-  `assertNativeRecipient(text)` (throws `UAError('UaNotNative')` on a URN; spec §2, NET-ALL-21); strkeys via
+  `assertNativeRecipient(text)` (throws `UAError('UaNotNative')` on a URN; spec §2, NET-ALL-0021); strkeys via
   `seed.js` `strkey`.
 - Produces `ua-ops.json`: `{ note, version: 1, network: { passphrase, networkId }, contracts: { registry, token, mandate,
   dex, router }, registrations[] (the S3 rows used plus a 2-of-3 msig of ed25519 / p256 / mldsa65#1 with its portable
@@ -562,7 +562,7 @@ fn ua_trade(env: Env, dex: Address, order: Order, auth: Bytes, amount: i128);
 **Interfaces:**
 - Consumes: `Order` (T2), `token.ua_trade` (T5).
 - Produces: `settle(maker: Order, taker: Order, maker_fill: i128, maker_auth: Bytes, taker_auth: Bytes)`: both orders'
-  `relayer.require_auth()` (NET-SOR-10); per leg: `Holder::Addr(a)` ⇒ `a.require_auth_for_args((order,))`, `auth` empty,
+  `relayer.require_auth()` (NET-SOR-0010); per leg: `Holder::Addr(a)` ⇒ `a.require_auth_for_args((order,))`, `auth` empty,
   funds by `transfer_from`; `Holder::Ua(u)` ⇒ `sell_token.ua_trade(dex, order, auth, fill)`; proceeds to each order's
   `destination` (native `transfer`, UA `transfer_to_ua` from the DEX); fees as today; `filled[order_hash]` bounds every
   fill (overfill rule unchanged); `cancel(order)` for native makers; `ua_cancel(order: Order, auth: Bytes)` (SOR-D10) sets
@@ -578,7 +578,7 @@ fn ua_trade(env: Env, dex: Address, order: Order, auth: Bytes, amount: i128);
 - [ ] **Step 4:** `CARGO_BUILD_JOBS=2 scripts/capped smartcontracts/scripts/test.sh soroban` — PASS.
 - [ ] **Step 5: Commit** `ua-soroban T7: DEX UA legs (ua_trade, destinations, ua_cancel, bound relayer)`.
 
-### Task T8: relay-fee router `ua_relay` (spec §5.4, §5.5; CTR-MTX-27; SOR-D11)
+### Task T8: relay-fee router `ua_relay` (spec §5.4, §5.5; CTR-MTX-0027; SOR-D11)
 
 **Files:**
 - Modify: `contracts/relay-fee/src/{lib.rs,test.rs}`, `contracts/relay-fee/Cargo.toml`
@@ -613,7 +613,7 @@ fn ua_trade(env: Env, dex: Address, order: Order, auth: Bytes, amount: i128);
   `settle`, `ua_cancel`; any contract: `mtx_set_mandate`, `mtx_set_payee`, `mtx_revoke`, `mtx_withdraw`,
   `mtx_mandate_pay`; a per-function table gives arity and the indexes of `valid_until`, `relayer`, `from` / `lane` /
   `nonce` / `pay_ref`; `relayer` must be `None` or this lane (`ua_relay`: this lane); `valid_until` and the contract come
-  from the signed arguments (NET-SOR-15); `op.auth` entries only for native legs (`host_call`'s decoder); when the
+  from the signed arguments (NET-SOR-0015); `op.auth` entries only for native legs (`host_call`'s decoder); when the
   relayer is this lane, one `SourceAccount` entry rooted at exactly the call (as `relay_fee_job`); the digest
   `op_digest` over the arguments without `auth` (none for `settle`). `fn check_recorded_auth(sim: &Value, call: &InvokeContractArgs) -> Result<()>`:
   a simulation result whose auth contains a `SourceAccount` entry not rooted at exactly `call` fails the job before
@@ -668,23 +668,23 @@ fn ua_trade(env: Env, dex: Address, order: Order, auth: Bytes, amount: i128);
 ### Task T11: docs, decisions, TODO (spec §1 docs list; every §0 row)
 
 **Files:**
-- Modify: `docs/networks/soroban.md` — new section "UA base (UA-Soroban)" with NET-SOR-17 (registry: S1, S2, S4, S16, ids and
-  URN display of spec §2, the `register` order, errors), NET-SOR-18 (kinds S3, `msig` members S10), NET-SOR-19
-  (receivability S9), NET-SOR-20 (UA ledger S6, S7, S8, the pool, events), NET-SOR-21 (mandate, DEX, router UA holders,
-  spec §5.2–§5.5), NET-SOR-22 (storage, TTL, archival, who pays: S11, S12), NET-SOR-23 (node: S14, S15, spec §8, §9),
-  NET-SOR-24 (pins and order: S5, S17, S18; the T0 limits and figures with the run logs, the largest `msig`),
-  NET-SOR-25 (classical Zether, S13a: in this round, Part Z, status SPECIFIED), NET-SOR-26 (PQZ, S13b); NET-SOR-11 (the
-  node's restore half BUILT), NET-SOR-16 (the mandate names built), §8 conformance (the new tests); §9 "Confidential
-  payments" points to NET-SOR-25. `docs/contracts/accounts.md` — the Soroban row of the non-EVM table ("registry =
+- Modify: `docs/networks/soroban.md` — new section "UA base (UA-Soroban)" with NET-SOR-0017 (registry: S1, S2, S4, S16, ids and
+  URN display of spec §2, the `register` order, errors), NET-SOR-0018 (kinds S3, `msig` members S10), NET-SOR-0019
+  (receivability S9), NET-SOR-0020 (UA ledger S6, S7, S8, the pool, events), NET-SOR-0021 (mandate, DEX, router UA holders,
+  spec §5.2–§5.5), NET-SOR-0022 (storage, TTL, archival, who pays: S11, S12), NET-SOR-0023 (node: S14, S15, spec §8, §9),
+  NET-SOR-0024 (pins and order: S5, S17, S18; the T0 limits and figures with the run logs, the largest `msig`),
+  NET-SOR-0025 (classical Zether, S13a: in this round, Part Z, status SPECIFIED), NET-SOR-0026 (PQZ, S13b); NET-SOR-0011 (the
+  node's restore half BUILT), NET-SOR-0016 (the mandate names built), §8 conformance (the new tests); §9 "Confidential
+  payments" points to NET-SOR-0025. `docs/contracts/accounts.md` — the Soroban row of the non-EVM table ("registry =
   `UaRegistry`, persistent entries") and of "Where the records live" (`UaRegistry` `Ua(ua)` / `Key(keyHash)`, TTL
-  extended by use, **no node job**), the CTR-UA-31 family table (Soroban: UA-Soroban built, Part B next).
+  extended by use, **no node job**), the CTR-UA-0031 family table (Soroban: UA-Soroban built, Part B next).
   `docs/node/job-api.md` — the Soroban `ua_metatx` payload (SOR-D14) and allow-list. `docs/decisions.md` (section 30,
-  Networks — Soroban) — NET-SOR-17…26 entries, each spec row S1–S18 (S13a, S13b separate) **in full** with its "who",
+  Networks — Soroban) — NET-SOR-0017…0026 entries, each spec row S1–S18 (S13a, S13b separate) **in full** with its "who",
   and SOR-D1–D18 in full ("controller proposal, owner may override", status, commit). The spec's status line ("UA-Soroban built
   on `ua-soroban` …"); `TODO.md` step 4 (UA-Soroban built, next: review, owner go, then Part B and Part Z).
 - [ ] **Step 1:** Write every change (measured figures only, no `[estimate]` for a measured one).
 - [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 -I scripts/docs_check.py check` — 0 errors.
-- [ ] **Step 3: Commit** `ua-soroban T11: docs (soroban NET-SOR-17..26, accounts, job API, decisions S1-S18 and SOR-D1..D18, TODO)`.
+- [ ] **Step 3: Commit** `ua-soroban T11: docs (soroban NET-SOR-0017..0026, accounts, job API, decisions S1-S18 and SOR-D1..D18, TODO)`.
 
 ### Task T12: gate runner (resumable per step)
 
@@ -737,7 +737,7 @@ Runs after Part B's B9 and Part Z's Z10, before B10, on the branch named in SOR-
   `STELLAR_URL=<testnet rpc> STELLAR_PASSPHRASE='Test SDF Network ; September 2015' STELLAR_FRIENDBOT=https://friendbot.stellar.org scripts/capped sh -c 'cd scaas-node && cargo test -j2 --test e2e_soroban_ua -- --ignored --test-threads=1 --nocapture'`
   (plus Part Z's `e2e_soroban_zether` when Part Z is merged) — PASS.
 - [ ] **Step 4:** Log `smartcontracts/soroban/runs/<run-date>-ua-soroban-e2e-testnet.txt` (ledgers, contract ids, CPU, fees,
-  the network settings of the day); add the testnet figures to NET-SOR-24; docs check — 0 errors.
+  the network settings of the day); add the testnet figures to NET-SOR-0024; docs check — 0 errors.
 - [ ] **Step 5: Commit** `ua-soroban T14: soroban-sdk 30.0.0, Stellar testnet e2e (Protocol 30)`; report to the controller;
   B10 follows.
 
@@ -750,7 +750,7 @@ Runs after Part B's B9 and Part Z's Z10, before B10, on the branch named in SOR-
 of this track. Source of truth for the protocol: `docs/contracts/zether.md` (CTR-ZTH-*), the EVM sources
 `smartcontracts/evm/src/zether/` and `clients/zether-prover` (one prover, two verifiers).
 
-**Part Z decisions (controller proposals, owner may override; recorded in full by Z8 under NET-SOR-25):**
+**Part Z decisions (controller proposals, owner may override; recorded in full by Z8 under NET-SOR-0025):**
 
 | # | Decision | Choice and why |
 |---|---|---|
@@ -759,7 +759,7 @@ of this track. Source of truth for the protocol: `docs/contracts/zether.md` (CTR
 | ZS-D3 | Points and proof bytes | Proof, payload and statement bytes are byte-identical to `zether-prover`'s BLS12-381 form (`P` = 128 B, the EIP-2537 encoding of zether.md §3); the verifier converts each point to the host's 96 B uncompressed form, checks subgroup membership, and absorbs the 128 B form in the transcript. |
 | ZS-D4 | Statement header on Soroban | zether.md §7 header with: word 2 `chainId` = 0, word 3 `chainUid` = the network id (`sha256(passphrase)`), word 4 the token's 32-byte contract id (EVM: 12 zero bytes ‖ address); `zether-prover`'s header carries word 4 as 32 bytes (EVM bytes unchanged). `bindingTag` = `ZTX_V1_DIRECT` and `envelopeBinding` = 0 (the proof alone authorises, UA-6), except `unshield_unwrap`'s `unwrapBinding(u, minOut)`. |
 | ZS-D5 | Generators | The NUMS generators compiled into the verifier, checked byte-for-byte against `smartcontracts/evm/test/vectors/zether/generators_bls12381.json` by a test. |
-| ZS-D6 | Entries | `shield(from: Address, to_ua, amount)` (host auth), `ua_shield(from: BytesN<32>, to_ua, amount, lane, nonce, valid_until, relayer, auth)`, `confidential_transfer(payload, proof, beneficiary)` (multi, `M ≥ 1`, CTR-ZTH-37) and `confidential_transfer_single(payload, proof, beneficiary)`, `unshield(payload, proof, beneficiary, amount, recipient: Holder)`, `wrap_shield(amount_in, to_ua)` / `unshield_unwrap(payload, proof, beneficiary, unwrap: Unwrap)` (Wrapped kind), `roll_over(ua, n)`, `roll_over_batch(uas)`, `roll_over_signed(ua, …, auth)`, `set_roll_over_mode(ua, mode, …, auth)`; the EVM `…Compact` (commit-reveal calldata) forms are not ported unless Z0's transaction-size figure needs them (then a recorded cut, owner informed). |
+| ZS-D6 | Entries | `shield(from: Address, to_ua, amount)` (host auth), `ua_shield(from: BytesN<32>, to_ua, amount, lane, nonce, valid_until, relayer, auth)`, `confidential_transfer(payload, proof, beneficiary)` (multi, `M ≥ 1`, CTR-ZTH-0037) and `confidential_transfer_single(payload, proof, beneficiary)`, `unshield(payload, proof, beneficiary, amount, recipient: Holder)`, `wrap_shield(amount_in, to_ua)` / `unshield_unwrap(payload, proof, beneficiary, unwrap: Unwrap)` (Wrapped kind), `roll_over(ua, n)`, `roll_over_batch(uas)`, `roll_over_signed(ua, …, auth)`, `set_roll_over_mode(ua, mode, …, auth)`; the EVM `…Compact` (commit-reveal calldata) forms are not ported unless Z0's transaction-size figure needs them (then a recorded cut, owner informed). |
 | ZS-D7 | State | Per-UA ElGamal `acc` / `pending` (C, D), `accSeq`, `sendCounter`, `pendingSeq`, `rollOverMode`, `totalShielded`, transfer entries and bundles: persistent entries, one per key, TTL as S11; a restore is the relayer's (S12); never temporary, never only a hash (never-lose rule). |
 | ZS-D8 | Zether UAs | Kind 0x0141 `zether-bls12381` is enabled in `ua-registry` with the token (Schnorr PoP over BLS12-381 G1, `schnorr_bls12381.json` / `portable.json` row); `receivable(ua) = false` for it (a Zether UA never holds a public UA-ledger balance, EVM T-V3-3b); owner operations use `require_authorized` under `zether-owner` / `zether-auth`. No deployed registry exists before the round's testnet step, so this is a code change, not a new generation. If Part B merged first, its `checked` table row for 0x0141 changes from `Relayer` to `Chain` in the same commit. |
 | ZS-D9 | Node jobs | Zether proof entries and `ua_shield` are `ua_metatx` jobs (allow-list extended; the proof or the UA signature authorises; no subject auth entry); native `shield` is a `signed_op` host-auth job; `op_consumed`: `accSeq` / `sendCounter` past the proved values. |
@@ -838,7 +838,7 @@ of this track. Source of truth for the protocol: `docs/contracts/zether.md` (CTR
   shield_scale: i128, max_decryptable_shielded: u64, confidential_fee: u64, min_decoy_fee: u64, underlying: Option<Address> }`
   (immutable; the EVM `initialize` checks: `max ≤ 2^54`, `fee < 2^64` and `< max`); `shield`, `ua_shield`,
   `roll_over`, `roll_over_batch`; views `account_state(ua)`, `total_shielded()`, `zether_cfg()`; events `Shielded`,
-  `RolledOver` (zether.md CTR-ZTH-45 shapes, ids as `BytesN<32>`); `Y` read from the registry record of the 0x0141 UA.
+  `RolledOver` (zether.md CTR-ZTH-0045 shapes, ids as `BytesN<32>`); `Y` read from the registry record of the 0x0141 UA.
 
 - [ ] **Step 1: Failing tests:** `zether_shield_native_and_ua`, `zether_roll_over_public_mode`,
   `zether_total_shielded_cap`, `zether_ciphertexts_in_persistent_state` (every ciphertext entry persistent with TTL;
@@ -849,7 +849,7 @@ of this track. Source of truth for the protocol: `docs/contracts/zether.md` (CTR
   token within the network's Wasm size limit (logged).
 - [ ] **Step 5: Commit** `zether-soroban Z3: Zether layer state, shield, roll-over`.
 
-### Task Z4: confidential transfers (CTR-ZTH-37/-38; auditor; beneficiary fee)
+### Task Z4: confidential transfers (CTR-ZTH-0037/-0038; auditor; beneficiary fee)
 
 **Files:**
 - Modify: `contracts/token/src/{zether.rs,test_zether.rs}`
@@ -870,8 +870,8 @@ of this track. Source of truth for the protocol: `docs/contracts/zether.md` (CTR
 - Modify: `contracts/token/src/{zether.rs,test_zether.rs}`, `contracts/zether-verifier/src/{lib.rs,test.rs}`
 
 **Interfaces:**
-- Produces: `unshield` (recipient `Holder`: native or a receivable UA, CTR-ZTH-51), `wrap_shield`, `unshield_unwrap`
-  (SEP-41 underlying, `shield_scale` rounding as CTR-ZTH-04 / CTR-ZTH-35), `roll_over_signed`, `set_roll_over_mode`
+- Produces: `unshield` (recipient `Holder`: native or a receivable UA, CTR-ZTH-0051), `wrap_shield`, `unshield_unwrap`
+  (SEP-41 underlying, `shield_scale` rounding as CTR-ZTH-0004 / CTR-ZTH-0035), `roll_over_signed`, `set_roll_over_mode`
   (`PUBLIC` / `OWNER_ONLY`, `require_authorized` under `zether-owner`), verifier views
   `verify_transfer_amount(token, entry_ref, index, opening_kind, opening) -> bool`, `transfer_ciphertext(token, entry_ref, index)`
   (the three openings `SENDER_S`, `RECEIVER_X`, `AUDITOR`, plus `SENDER_CP` where EVM has it).
@@ -914,14 +914,14 @@ of this track. Source of truth for the protocol: `docs/contracts/zether.md` (CTR
 ### Task Z8: docs, decisions, TODO
 
 **Files:**
-- Modify: `docs/networks/soroban.md` (NET-SOR-25 rewritten as BUILT: entries, limits, the Soroban maximum M, figures;
-  §9 "Confidential payments" line), `docs/contracts/zether.md` (CTR-ZTH-01 "Non-EVM families": Soroban built; §19 a
+- Modify: `docs/networks/soroban.md` (NET-SOR-0025 rewritten as BUILT: entries, limits, the Soroban maximum M, figures;
+  §9 "Confidential payments" line), `docs/contracts/zether.md` (CTR-ZTH-0001 "Non-EVM families": Soroban built; §19 a
   Soroban figures table from Z0 / Z7; §22 Soroban row), `docs/contracts/accounts.md` (0x0141 on Soroban),
-  `docs/node/job-api.md` (Zether `ua_metatx` functions), `docs/decisions.md` (NET-SOR-25 with S13a in full — owner
+  `docs/node/job-api.md` (Zether `ua_metatx` functions), `docs/decisions.md` (NET-SOR-0025 with S13a in full — owner
   2026-10-30 in scope, the port design as controller proposal — and ZS-D1–D9 in full), `TODO.md`.
 - [ ] **Step 1:** Write every change.
 - [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 -I scripts/docs_check.py check` — 0 errors.
-- [ ] **Step 3: Commit** `zether-soroban Z8: docs (NET-SOR-25 built, zether.md Soroban, decisions ZS-D1..D9)`.
+- [ ] **Step 3: Commit** `zether-soroban Z8: docs (NET-SOR-0025 built, zether.md Soroban, decisions ZS-D1..D9)`.
 
 ### Task Z9: gate runner
 
@@ -955,7 +955,7 @@ of this track. Source of truth for the protocol: `docs/contracts/zether.md` (CTR
   `ml_dsa_{44,65}_verify` panic on a bad signature, so `register` fails with a host error, not the contract error
   `Pop`, for those kinds. Resolution applied: tests assert "refused" (`is_err()`) for host-checked parts and the exact
   `Pop` only for contract-checked ones (secp256k1 recovery compare, WebAuthn grammar, `msig` weight).
-- **F2 — "the NET-SOR-16 renames apply" only for the mandate.** Spec §5.2 applies them to the mandate; §5.1 / §5.3 keep
+- **F2 — "the NET-SOR-0016 renames apply" only for the mandate.** Spec §5.2 applies them to the mandate; §5.1 / §5.3 keep
   the token's `pay` and the DEX's `settle` / `cancel`. Resolution: SOR-D9 (mandate renamed, token and DEX not).
 - **F3 — `ua_cancel` purpose unstated** (§5.3). Resolution: SOR-D10.
 - **F4 — `RelayFeePaid.payee`.** §5.4 makes `payer` a `Holder`, but a bound `ua_relay` payee may be a UA. Resolution:

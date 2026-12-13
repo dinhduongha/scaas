@@ -200,7 +200,7 @@ contract GovWrapLimitsTest is WrapLimitsBase {
     /// Bit 27 needs no op of its own: the router's `mtxGrantRole` grants it.
     function test_redeemerThroughTheRouterGrantOp() public {
         MetaTxLib.UAEnvelope memory e = _env(_pad(alice));
-        bytes32 wu = EnvKit.codeUidOf(address(w)); // the token's chain word (CTR-GOV-28)
+        bytes32 wu = EnvKit.codeUidOf(address(w)); // the token's chain word (CTR-GOV-0028)
         bytes memory sig = _ecdsa(ALICE_PK, _digest(GRANT, e, abi.encode(uint8(RED), _pad(MERCHANT), wu)));
         vm.prank(RELAYER);
         router.mtxGrantRole(e, address(w), RED, _pad(MERCHANT), wu, UACall.auth(_pad(alice), sig));
@@ -208,7 +208,7 @@ contract GovWrapLimitsTest is WrapLimitsBase {
         assertTrue(w.wrapQuotaOf(_pad(MERCHANT), u).redeemer);
     }
 
-    // ------------------------------------------------------------------ round 3zc (CTR-GOV-30): the two cap ops
+    // ------------------------------------------------------------------ round 3zc (CTR-GOV-0030): the two cap ops
 
     /// `mtxSetMaxSupply` / `mtxSetMaxWrapSupply` signed by the admin over `word` and sent with `sent`.
     function _cap(bool wrap, uint256 pk, bytes32 from, uint256 v, bytes32 word, bytes32 sent, bytes memory err)

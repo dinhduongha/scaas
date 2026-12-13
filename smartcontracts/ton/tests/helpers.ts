@@ -1,5 +1,5 @@
-// Off-chain builders shared by the tests and by the vector generator: the exact bytes Odoo
-// (dms_blockchain/lib/fam_ton.py) and the relayer (scaas-node/src/adapters/ton.rs) must produce.
+// Off-chain builders shared by the tests and by the vector generator: the exact bytes a connector and the relayer
+// (scaas-node/src/adapters/ton.rs) must produce.
 import { Address, beginCell, Builder, Cell, storeStateInit, StateInit } from "@ton/core";
 import { KeyPair, keyPairFromSeed, sign } from "@ton/crypto";
 import { WalletContractV5R1 } from "@ton/ton";
@@ -98,7 +98,7 @@ export function tradeParamsCell(p: {
     .endCell();
 }
 
-/// CTR-MTX-26 `meta` as snake bytes: 127 bytes per cell along the first ref (`ton.rs` `snake`, the same chunking as
+/// CTR-MTX-0026 `meta` as snake bytes: 127 bytes per cell along the first ref (`ton.rs` `snake`, the same chunking as
 /// `storeStringTail`); an empty `meta` is one empty cell.
 export function snakeCell(b: Buffer): Cell {
   const chunks: Buffer[] = [];

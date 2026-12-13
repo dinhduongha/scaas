@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# cargo-deny policy of scaas-node: scaas-rpc's (clients/scaas-rpc/deny.toml; cargo-deny 0.22.1) with the node's own
+# exceptions below, each naming its crate, path and reason. Gate: `cargo deny check` (CI job `node`). Changes move only with
+# old -> new in the commit; .cargo/audit.toml carries the same vulnerability exceptions for cargo audit.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every advisory in the RustSec database fails the check, unmaintained and unsound included; an exception needs an
+# `ignore` entry with its reason. `unsound = "all"`: cargo-deny's default checks unsound advisories of direct dependencies
+# only (node-deps review A-1, 2026-11-28). `unmaintained = "all"`: from cargo-deny 0.22.0 the default checks unmaintained
+# advisories of workspace crates only.
+version = 2
+yanked = "deny"
+unsound = "all"
+unmaintained = "all"
+ignore = [
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 (ed25519-dalek 2 / x25519-dalek 2 require ^4; the fix is 5.1.0 only, 2026-11-29): 4.x selects the AVX-512 backend only on a nightly compiler, and every build here is stable (rust-toolchain.toml); remove when off 4.x; review by 2026-12-13" },
+  # crypto-bigint 0.5.5 (timing variability in constant-time operations; fix only in 0.7.6+) reaches the graph through
+  # k256 0.13.4 -> elliptic-curve 0.13.8 (the last 0.13), held by alloy 2.6 (alloy-signer, alloy-signer-local and
+  # alloy-primitives 1.7.3; alloy-signer-local 2.6's own coins-bip32 0.14 is on k256 0.14). The node's BIP-32 derivation
+  # of every secp256k1 lane key (src/keys.rs) is on coins-bip32 0.17.2 / k256 0.14 (branch deps-k256). No alloy release
+  # is on k256 0.14: checked on crates.io 2026-11-29, alloy 2.6.1 (2026-11-16, the newest) and alloy-primitives 1.7.3
+  # still require k256 ^0.13. The secrets on this path: k256 0.13.4 signs with crypto-bigint's sbb /
+  # sub_mod / add_mod / neg_mod on the secret scalar and nonce (the advisory's subtraction class, which may branch
+  # depending on compiler and CPU), and a remote party can make a lane sign on demand (one signature per job). Bound: a
+  # lane key holds gas only (never a contract role, never subject funds). The id covers any parent of elliptic-curve 0.13:
+  # re-check this entry on any new one (`cargo tree -i crypto-bigint@0.5.5`). Remove when alloy is on k256 >= 0.14.
+  { id = "RUSTSEC-2026-0387", reason = "via alloy 2.6.1 (k256 0.13.4 -> elliptic-curve 0.13.8), still on k256 ^0.13 (crates.io 2026-11-29); lane keys hold gas only; remove when alloy is on k256 >= 0.14; review by 2027-02-28" },
+  { id = "RUSTSEC-2026-0651", reason = "pqcrypto-falcon 0.4.1 (Deserialize of DetachedSignature takes an unbounded length; no patched release, the crate is unmaintained and its repository archived): dev-dependency only (a fresh fndsa512 signer in the soroban adapter tests and tests/e2e*.rs); feature serialization is off (default-features = false, no serde in its Cargo.lock entry), so DetachedSignature derives no Deserialize; the tests only sign (detached_sign, then as_bytes) and never deserialise or verify a DetachedSignature, the contracts' verifiers check the bytes; owner 2026-12-07 (ARCH-POS-0030); review by 2027-02-28" },
+  # unmaintained, no vulnerability
+  { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of alloy-primitives and ark-ff 0.5 (scaas-ua), build-time only, not in the runtime" },
+  { id = "RUSTSEC-2026-0165", reason = "pqcrypto-falcon: dev-dependency only (a fresh fndsa512 signer in the soroban adapter tests)" },
+  { id = "RUSTSEC-2026-0163", reason = "pqcrypto-internals: through the dev-dependency pqcrypto-falcon only" },
+  { id = "RUSTSEC-2026-0162", reason = "pqcrypto-traits: dev-dependency only, with pqcrypto-falcon" },
+]
+
+[licenses]
+version = 2
+# Permissive licences only, compatible with LicenseRef-Vegan-Community-1.0 (scaas-rpc's list, its TLS licences included).
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "ISC",
+  "CDLA-Permissive-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# In-repo crates (publish = false) carry the repository licence.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-dalek", deny-multiple-versions = true }]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

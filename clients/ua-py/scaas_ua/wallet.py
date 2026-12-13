@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v7) by ctypes (spec 2026-11-05-ua-rs-sign §9.2, plan T13d).
+"""The ua-rs wallet through libscaas_ua_c (clients/ua-c, the C ABI of ABI_VERSION) by ctypes (spec 2026-11-05-ua-rs-sign §9.2, plan T13d).
 
 The identity port (``scaas_ua``) stays this package's own code and the independent cross-check; signing, KEM, seal, vault,
-backup, link and the Zether and PQZ facades are the library's. At load the library's ``scaas_ua_abi_version()`` must be 7 and
+backup, link and the Zether and PQZ facades are the library's. At load the library's ``scaas_ua_abi_version()`` must be 8 and
 ``scaas_ua_features()`` a build this binding knows (``LibraryMismatch`` otherwise).
 
 Secrets: every buffer this module hands the library for a secret (mnemonic, passphrases, PRF secret, imported key, AEAD key,
@@ -21,7 +21,7 @@ from collections import namedtuple
 
 from . import UAError
 
-ABI_VERSION = 7
+ABI_VERSION = 8
 FEATURES = (
     "wallet",
     "pq",
@@ -64,7 +64,7 @@ OK, ERR_KEY_DATA, ERR_ARGUMENT, ERR_BUFFER = 0, 1, 8, 9
 
 
 class LibraryMismatch(RuntimeError):
-    """The library is not ABI 7 or its feature bits are not a build this binding knows."""
+    """The library's ABI is not ABI_VERSION or its feature bits are not a build this binding knows."""
 
 
 class WalletError(UAError):
@@ -611,7 +611,7 @@ class Wallet(_Handle):
             return s.out(out, 32)
 
     def seal_pq_key(self, account, index, version, passphrase):
-        """P6h (3), CLI-SGN-55 (clientkeys ``sealPqKey``): the PQZ leaf of ``account`` / ``index`` / ``version`` sealed as a
+        """P6h (3), CLI-SGN-0055 (clientkeys ``sealPqKey``): the PQZ leaf of ``account`` / ``index`` / ``version`` sealed as a
         vault v2 JSON of label ``pqz:registry:<account>:<index>:<version>``; open it with ``pqz_open_leaf``."""
         with _Secrets() as s, _hold(self) as (w,):
             return _str(_c("wallet_seal_pq_key"), w, account, index, version, s.bytes_in(passphrase, True))
@@ -642,7 +642,7 @@ class Wallet(_Handle):
     ):
         """The wallet a backup container carries, or None when ``current`` holds that generation already (an older one is
         ``UABackupRollback``). ``msig_current``: ``{"<msig id>": {msig, enabled}}``, the current structure of an updated
-        ``msig`` (CTR-UA-44); None = none updated."""
+        ``msig`` (CTR-UA-0044); None = none updated."""
         return Wallet._restore(
             "wallet_restore_backup",
             kem_key,
@@ -1091,7 +1091,7 @@ def pqz_check(request):
 
 
 def pqz_open_leaf(vault_json, account, index, version=0, passphrase=None, prf32=None):
-    """P6h (3), CLI-SGN-55 (clientkeys ``openPqKey``): the PQZ key of a leaf vault of ``Wallet.seal_pq_key``, with no wallet;
+    """P6h (3), CLI-SGN-0055 (clientkeys ``openPqKey``): the PQZ key of a leaf vault of ``Wallet.seal_pq_key``, with no wallet;
     every refusal of the vault is ``UAVaultOpen``."""
     with _Secrets() as s:
         return _new(

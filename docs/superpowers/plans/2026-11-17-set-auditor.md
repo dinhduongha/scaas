@@ -1,12 +1,11 @@
 # `setAuditor` on bit 32 `AUDITOR`: plan
 
 **Status (2026-11-17):** PLANNED, nothing built. Spec: [`specs/2026-11-17-set-auditor.md`](../specs/2026-11-17-set-auditor.md)
-(rules [CTR-GOV-31](../../decisions.md#CTR-GOV-31), [CTR-ZTH-95](../../contracts/zether.md#CTR-ZTH-95),
-[CTR-PQZ-43](../../contracts/pq-zero-knowledge.md#CTR-PQZ-43)), revised after the Fable review of the same day (spec §16).
-Owner 2026-11-17: "Do format phải chạy lại rất nhiều, tiện thể làm luôn '- setAuditor', dùng 1 bit cho việc này. Gom chung vào
-format code, để chạy gate .v.v. 1 lần" (build `setAuditor` now, on one bit, bundled with the formatting so the gates run
-once), then "Làm luôn" (do it now); on the holder "Vẫn UA như bình thường chứ, bao gồm cả contract và msig" (any UA); on the
-open points "Ok, theo đề xuất cả O1, O2, O4" (the delay `max(noticePeriod(), grantDelay)`; kind 4 stays in
+(rules [CTR-GOV-0031](../../decisions/CTR-GOV-0031.md), [CTR-ZTH-0095](../../contracts/zether.md#CTR-ZTH-0095),
+[CTR-PQZ-0043](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0043)), revised after the Fable review of the same day (spec §16).
+Owner 2026-11-17: build `setAuditor` now, on one bit, bundled with the formatting so the gates run
+once; then: it is done now; on the holder: any UA as usual, contracts and msig included; on the
+open points: O1, O2 and O4 as proposed (the delay `max(noticePeriod(), grantDelay)`; kind 4 stays in
 `NormalPqzTokenQ`; a delay of 0 applies at once and the wallet says so).
 
 ## How to run this plan
@@ -26,14 +25,14 @@ open points "Ok, theo đề xuất cả O1, O2, O4" (the delay `max(noticePeriod
   `smartcontracts/evm/runs/2026-11-17-set-auditor/` (summary lines only, no absolute paths).
 - **Heavy commands** go through `scripts/capped`, foreground, never inside `timeout`. PQZ per-set runs by
   `script/pqz/at-set.sh <set> test` (it rewrites `src/pqz/PqzSet.sol`: one run per work tree, restored after).
-- **Gates in the tasks** (owner ruling 2026-11-18, "Theo đề xuất"): a task runs only its own suites at the default set, its
+- **Gates in the tasks** (owner ruling 2026-11-18): a task runs only its own suites at the default set, its
   mutants, and every test that pins what it changed (code-hash, typehash, layout, gas or size pins it moves, old → new in the
   commit). No full forge sweep and no per-set sweep per task. A task is committed once its own tests and mutants are green; its
   commit body says "full matrix pending (bundle gate)". The **one full matrix** runs after A10, bundled with F2 (`forge fmt`,
   `bytecode_hash = "none"`) and the re-pin: one compile, one re-pin, one full gate (Closing). After the 2026-11-18 reboot lost
   the per-task snapshots, A1-A8 are one commit (the byte formats change in contracts, clients and node at once), A9 and A10
   their own.
-- **Lanes** (owner ruling 2026-11-18, "Đồng ý. Làm luôn"; `runs/2026-11-17-set-auditor/gates.sh`, `LANE=<name>`): fixed
+- **Lanes** (owner ruling 2026-11-18, done at once; `runs/2026-11-17-set-auditor/gates.sh`, `LANE=<name>`): fixed
   directories under the git-ignored `scratchpad/lanes/` on `/home`, one per PQZ set (`n2304-kmax4096`, `n2048-kmax1024`,
   `n2560-kmax16384`, `n2816-kmax65536`, each with its own `PqzSet.sol`) and one for mutants (`mutants`). A run syncs the tree
   under test into its lane with `rsync -a --delete`, excluding `out/`, `cache/`, `target/`, `lib/`, `node_modules/` (and `.git/`,
@@ -78,7 +77,7 @@ Files: none committed but the summary `runs/2026-11-17-set-auditor/a0.txt`.
 
 ## A1 — the bit, the masks, the vector row
 
-Spec §3, §8, CTR-GOV-31. Files: `src/governance/GovernanceBits.sol` (`AUDITOR = 32`; **not** in `REGULATED_ROLES`, not
+Spec §3, §8, CTR-GOV-0031. Files: `src/governance/GovernanceBits.sol` (`AUDITOR = 32`; **not** in `REGULATED_ROLES`, not
 contract-only), the cores of kinds 2, 3, 4, 5 and 10–13 (`_validBits`, `_roleBits` only), `src/governance/GovernanceLib.sol`
 (`setGrant` refuses `delegable` on 32, `DelegableRefused(32)`), `src/governance/IGovernance.sol` (`DelegableRefused`,
 `FeatureNeedsAdmin`), `ZetherLib.init*` and `PqzStateLib.init` (`BadAuditorMode(0)` for bit 32 on NONE, `FeatureNeedsAdmin(32)`
@@ -94,11 +93,11 @@ and its four sentences, the note "33-127"), then `smartcontracts/vectors/governa
    updated to name bit 32; the wallets' bit printers select `atOnce`, `singleKey` and `locked` by the row's `sentencesWhen`.
 4. Mutants: 32 in `_delayedRelaxBits()`; 32 in `REGULATED_ROLES`; the NONE check dropped; the admin-0 check dropped;
    `delegable` accepted on 32; 32 in `ENABLEABLE`.
-5. Commit `governance: bit 32 AUDITOR, the confidential kinds, any holder (CTR-GOV-31)`.
+5. Commit `governance: bit 32 AUDITOR, the confidential kinds, any holder (CTR-GOV-0031)`.
 
 ## A2 — Zether: storage, setter, consent, per-entry epoch, views
 
-Spec §4–§8, CTR-ZTH-95. Files: `src/zether/ZetherLib.sol` (the fields of spec §6, the state machine of §5.1 with
+Spec §4–§8, CTR-ZTH-0095. Files: `src/zether/ZetherLib.sol` (the fields of spec §6, the state machine of §5.1 with
 `AUDITOR_CONFIRM_WINDOW = 7 days`, the delay `max(IOpenFactory(FACTORY).noticePeriod(), grantDelay)`, the epoch check, the
 checks and the proof of possession of §5.2 with the `AuditorConsent` digest, the apply, the per-entry write in the record
 writers of both formats, the views' bodies), `src/zether/ZetherLayer.sol` (`_setAuditorKeyBody`, `_auditorKeyOfBody`,
@@ -116,7 +115,7 @@ writers of both formats, the views' bodies), `src/zether/ZetherLayer.sol` (`_set
    at epoch 0 unchanged; new probe rows at epoch ≠ 0, regular gas within the cap less the margin), the layout test.
 4. Mutants: spec §13's list for Zether (window, expiry, cancel, delay sources, epoch, consent at each step, proof checks,
    per-entry write, history, layout).
-5. Commit `zether: setAuditorKey on bit 32, consent, auditor epochs and history (CTR-ZTH-95)`.
+5. Commit `zether: setAuditorKey on bit 32, consent, auditor epochs and history (CTR-ZTH-0095)`.
 
 ## A3 — `ZetherDisclosure`, the Zether prover and its vectors
 
@@ -135,11 +134,11 @@ its generator writing `smartcontracts/vectors/zether/auditor_pop.json` (never by
    `cargo test` (both), `./wasm-smoke.sh`, the `read_balance` test against anvil; `ua-rs` the facade cells.
 3. Mutants: the disclosure reads the current key; the prover's recovery uses the current key; the reader uses the current
    auditor; the reader applies its secret before the epoch check; the proof's challenge drops `Y_a` or `d`.
-4. Commit `zether: disclosure, recovery and the auditor's reader by the entry's key; proof-of-possession vectors (CTR-ZTH-43, CTR-ZTH-95)`.
+4. Commit `zether: disclosure, recovery and the auditor's reader by the entry's key; proof-of-possession vectors (CTR-ZTH-0043, CTR-ZTH-0095)`.
 
 ## A4 — PQZ: storage, setter, consent, three-key checks, per-entry epoch, disclosure, the reader
 
-Spec §5–§10, CTR-PQZ-43. Files: `src/pqz/PqzCore.sol` (the fields of spec §6; `_legOf`'s `AUDITOR` owner by the entry's
+Spec §5–§10, CTR-PQZ-0043. Files: `src/pqz/PqzCore.sol` (the fields of spec §6; `_legOf`'s `AUDITOR` owner by the entry's
 epoch), `src/pqz/PqzStateLib.sol` (the state machine with the same window, delay and epoch check; never
 `PqzStorage.noticePeriod`; the consent through `requireAuthorized(newAuditor, PURPOSE_AUDITOR_CONSENT, d, consent)`; the checks
 through `_keyPtrV`; the proven-key check of step 1; the apply), `src/ua/UAKinds.sol` (`PURPOSE_AUDITOR_CONSENT = keccak256("scaas.ua.purpose.auditor-consent.v1")`, the string form of
@@ -169,7 +168,7 @@ change).
 4. Mutants: as A2's for PQZ, plus read `PqzStorage.noticePeriod`; check the consent under `PURPOSE_ZETHER_AUTH`; `_legOf` reads the current auditor; the `_keyPtrV` check
    dropped at the apply; the opening KEM key check dropped; the reader uses the current auditor; the reader applies its secret
    before the epoch check.
-5. Commit `pqz: setAuditorUA on bit 32, consent, auditor epochs, disclosure and reader by the entry's auditor (CTR-PQZ-43)`.
+5. Commit `pqz: setAuditorUA on bit 32, consent, auditor epochs, disclosure and reader by the entry's auditor (CTR-PQZ-0043)`.
 
 ## A5 — faces, modules, selector audit, sizes
 
@@ -194,7 +193,7 @@ Spec §8. Files: `src/governance/GovernanceRouter.sol` / `GovernanceRouterBase.s
 1. Tests, red; code; green. `test/governance/**`.
 2. Mutants: the word not forwarded; the epoch not in the struct; `keccak256(newKey)` replaced by the raw bytes in the struct
    hash; the consent not forwarded.
-3. Commit `router: mtxSetAuditorKey, mtxSetAuditorUA (CTR-GOV-31)`.
+3. Commit `router: mtxSetAuditorKey, mtxSetAuditorUA (CTR-GOV-0031)`.
 
 ## A7 — clientkeys, `ua-rs`, the typed vectors
 
@@ -235,12 +234,12 @@ transfer, an `AUDITOR` disclosure at both epochs), `scripts/e2e-zether.sh` if it
 
 ## A10 — docs
 
-Files: `docs/contracts/zether.md` (§14.1, CTR-ZTH-09's and CTR-ZTH-43's Change tags), `docs/contracts/pq-zero-knowledge.md`
-(§9.7, CTR-PQZ-24's and CTR-PQZ-14's Change tags), `docs/decisions.md` (Status of CTR-GOV-31, CTR-ZTH-95, CTR-PQZ-43 and of the
+Files: `docs/contracts/zether.md` (§14.1, CTR-ZTH-0009's and CTR-ZTH-0043's Change tags), `docs/contracts/pq-zero-knowledge.md`
+(§9.7, CTR-PQZ-0024's and CTR-PQZ-0014's Change tags), `docs/decisions.md` (Status of CTR-GOV-0031, CTR-ZTH-0095, CTR-PQZ-0043 and of the
 Changes: SPECIFIED → BUILT with commits), the spec's status line, `docs/integration.md` if a client step changes. `python3
 scripts/docs_check.py check` at 0 errors; `python3 scripts/test_docs_check.py`.
 
-Commit `docs: setAuditor built (CTR-GOV-31, CTR-ZTH-95, CTR-PQZ-43)`.
+Commit `docs: setAuditor built (CTR-GOV-0031, CTR-ZTH-0095, CTR-PQZ-0043)`.
 
 ## Closing (the bundled round, not this plan's tasks)
 

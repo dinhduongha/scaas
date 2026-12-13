@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! History (spec §8.4): an account's events on the profile's listed tokens read from chain logs through `scaas-rpc`'s
+//! History (spec §8.4): an account's events on the chain profile's listed tokens read from chain logs through `scaas-rpc`'s
 //! `logs_range` (both bounds, at most one span window of `LOG_RANGE_MAX` blocks per call, `Purpose::Plain`), the SDK paging
-//! backwards itself from the profile's final block, newest first; the first page carries the account's operations of §13.4. No
+//! backwards itself from the chain profile's final block, newest first; the first page carries the account's operations of §13.4. No
 //! indexer. A watched account's new items arrive as `Event::HistoryAdded` (`crate::watch`). UNAUDITED.
 use super::balances::id_word;
 use super::tokens::token;
@@ -127,11 +127,11 @@ pub(crate) async fn scan(
     Ok(out)
 }
 
-/// The profile's listed tokens of `chain`, each checked once per session (`ProfileMismatch`).
+/// The chain profile's listed tokens of `chain`, each checked once per session (`ChainProfileMismatch`).
 pub(crate) async fn listed(sdk: &crate::Sdk, chain: &str) -> Result<Vec<Address>, SdkError> {
-    let (profile, _, _) = evm(sdk, chain)?;
-    let mut out = Vec::with_capacity(profile.tokens.len());
-    for t in &profile.tokens {
+    let (chain_profile, _, _) = evm(sdk, chain)?;
+    let mut out = Vec::with_capacity(chain_profile.tokens.len());
+    for t in &chain_profile.tokens {
         let i = token(sdk, chain, &t.address).await?;
         out.push(i.address.parse().map_err(|_| SdkError::Argument)?);
     }
@@ -140,8 +140,8 @@ pub(crate) async fn listed(sdk: &crate::Sdk, chain: &str) -> Result<Vec<Address>
 
 impl Wallet {
     /// The history of `account` (a `0x` 20-byte address or a `0x` 32-byte UA) on `chain`: one span window per call, at or
-    /// below the profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
-    /// cursor: a hidden set's account may be read). `ChainUnknown`, `ProfileMismatch`, `Argument` (`limit` 0, a bad id).
+    /// below the chain profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
+    /// cursor: a hidden set's account may be read). `ChainUnknown`, `ChainProfileMismatch`, `Argument` (`limit` 0, a bad id).
     pub async fn history(
         &self,
         account: String,
@@ -156,9 +156,9 @@ impl Wallet {
                     return Err(SdkError::Argument);
                 }
                 let (word, _) = id_word(&account)?;
-                let (profile, _, pool) = evm(&sdk, &chain)?;
+                let (chain_profile, _, pool) = evm(&sdk, &chain)?;
                 let tokens = listed(&sdk, &chain).await?;
-                let fin = final_number(&pool, &profile).await?;
+                let fin = final_number(&pool, &chain_profile).await?;
                 let top = before.map_or(fin, |c| c.block.min(fin));
                 let from = top.saturating_sub(LOG_RANGE_MAX - 1);
                 let mut items = scan(&pool, &tokens, B256::from(word), from, top).await?;
