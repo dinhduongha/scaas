@@ -14,14 +14,21 @@ and per shape the entry can submit (a PRECOMPILE token: no opening, an empty ver
                    populated delivery (1,856 B) on a CREATOR pass shape
     floor = 15,000 + 64 B
     E = the entry's work + per tree write its EVM side and its op 13 price (the contract spec's table of tree writes) +
-        each pool hash the entry computes in Solidity (HASHES) + the codec where it takes a packed ciphertext + the depositor's authorization on a ragequit; the proof call's
-        length charge 3 ceil((5 + stmtLen + max_proof_len) / 32) is lengthCharge, apart, deducted once
+        each pool hash the entry computes in Solidity (HASHES) + the codec where it takes a packed ciphertext; the proof
+        call's length charge 3 ceil((5 + stmtLen + max_proof_len) / 32) is lengthCharge, apart, deducted once
+    a ragequit, per depositor kind (owner 2026-12-13; DEPOSITOR_KINDS): E + the kind's verifier cap (the registry's capped
+        call bounds the verifier's frame) + the overhead (the typed digest of PqzPoolRagequitAuth, the key read, the
+        registry's call around the verifier: not measured, counted 0), at the kind's own signature bytes; an msig at its
+        registered worst case w: its figure before the authorization (figure - w is its figure) and the largest w
+        register admits at the set (the debit bound of CTR-PQZ-0012). The public ragequit's figure is its dearest single
+        key's; the hidden ragequit has none: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and
+        exits by the public ragequit
     "7825-margin": floor <= 2^24 - 1,000,000: figure 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge
     "floor-bound": 2^24 - 1,000,000 < floor <= 2^24: figure 48 B - E - lengthCharge, a hard limit
     "over-cap":    floor > 2^24: no figure, no price fits
 A missing vector row is an error, never a default. An execution input without a value (op 13's prices before the
 owner's run, read from pool-prices.json; an EVM side or the codec without its bound in pool-evm-bounds/bounds.json,
-Task 12's forge harness, each bound entering E once; an authorization without a measurement) leaves the shape unresolved: no figure, it has not passed. n2560-kmax16384 is a customer set: its
+Task 12's forge harness, each bound entering E once) leaves the shape unresolved: no figure, it has not passed. n2560-kmax16384 is a customer set: its
 shapes keep bytes and kind only (the Merkle hash plan's Global Constraints)."""
 
 import json
@@ -81,6 +88,23 @@ TREE_WRITES = {
 }
 CODEC = ("WITHDRAW-HIDDEN", "NOTE-OUT", "LINK", "RAGEQUIT-HID")  # the entries that take a packed ciphertext
 AUTH = ("RAGEQUIT-PUB", "RAGEQUIT-HID")
+# the depositor's authorization of a ragequit per depositor kind (owner 2026-12-13; the CTR-PQZ-0012 holders): (kind,
+# verifier path, script/DeployBase.sol's cap constant, the cap, the signature's bytes, UARegistryRegLib._sigBytes); the
+# Falcon kinds are Solidity on every chain until the precompile path is built (accounts.md, fndsa-precompile-path)
+DEPOSITOR_KINDS = (
+    ("mldsa44", "precompile", "CAP_MLDSA44_PRECOMPILE", 200_000, 2_420),
+    ("mldsa65", "precompile", "CAP_MLDSA65_PRECOMPILE", 200_000, 3_309),
+    ("mldsa87", "precompile", "CAP_MLDSA87_PRECOMPILE", 250_000, 4_627),
+    ("mldsa44", "cache", "CAP_MLDSA44", 4_250_000, 2_420),
+    ("mldsa65", "cache", "CAP_MLDSA65", 5_950_000, 3_309),
+    ("mldsa87", "cache", "CAP_MLDSA87", 8_850_000, 4_627),
+    ("fndsa512", "solidity", "CAP_FNDSA512", 2_500_000, 666),
+    ("fndsa1024", "solidity", "CAP_FNDSA1024", 5_250_000, 1_280),
+)
+ABI_SIG = 3_328  # the signature ABI's ragequit rows count: single-key ML-DSA-65, 3,309 B padded
+AUTH_OVERHEAD = 0  # the typed digest, the key read, the registry's call around the verifier: not measured, counted 0
+MSIG_A = 192 + ABI_SIG  # an msig's authorization bytes in its debit bound, at the ABI's one signature slot
+SIG_GAS_MARGIN = 5_000  # SigCheck.GAS_MARGIN
 # the bounds the rows read (bounds.json's items): each tree write's EVM side by op 13 mode (a PATH in a proof row is the
 # stored-node association write of step 2 where poolAssocStep() = 2) and the codec by the v legs; bounds.json also holds
 # the exclusions' (exclusion1, exclusion2), which no proof row carries
@@ -153,9 +177,48 @@ def execution(relation, shape, matrix, prices, bounds, nv):
     out += [{"item": h, "gas": bounds.get(HASH_BOUND[matrix])} for h in HASHES.get((relation, shape), ())]
     if relation in CODEC:
         out.append({"item": "codec", "gas": bounds.get("codec2" if nv == 2 else "codec1")})
-    if relation in AUTH:
-        out.append({"item": "depositor authorization", "gas": None})
     return out
+
+
+def pad32(n):
+    return (n + 31) // 32 * 32
+
+
+def registrable_w(set_):
+    """the largest msig worst case w register admits as a PQZ holder at the set (UARegistryRegLib._debitFits, txGasCap
+    2^24, a = MSIG_A): w + w / 63 + SigCheck.GAS_MARGIN + PQZ_DEBIT_MIN_GAS + 16 a <= 2^24"""
+    with open(os.path.join(SETS_DIR, set_, "set.toml"), "rb") as f:
+        room = CAP - SIG_GAS_MARGIN - tomllib.load(f)["debit_min_gas"] - 16 * MSIG_A
+    w = room * 63 // 64
+    while w + 1 + (w + 1) // 63 <= room:
+        w += 1
+    while w + w // 63 > room:
+        w -= 1
+    return w
+
+
+def depositor(x, e, set_):
+    """a ragequit shape's authorization per depositor kind; e = E + the length charge"""
+    rows = []
+    for name, path, const, cap, sig in DEPOSITOR_KINDS:
+        cd = x["calldata"] + pad32(sig) - ABI_SIG
+        rows.append(
+            {
+                "kind": name,
+                "path": path,
+                "verify": cap,
+                "verifySource": f"script/DeployBase.sol {const}",
+                "overhead": AUTH_OVERHEAD,
+                "sigBytes": pad32(sig),
+                "calldata": cd,
+                "figure": figure(kind_of(cd), cd, e + cap + AUTH_OVERHEAD),
+            }
+        )
+    msig = {
+        "figureBeforeAuth": figure(x["kind"], x["calldata"], e + AUTH_OVERHEAD),
+        "registrableW": registrable_w(set_),
+    }
+    return rows, msig
 
 
 def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
@@ -252,6 +315,22 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
                         "figure": None if e is None else figure(kind, cd, e + x["lengthCharge"]),
                         "status": status,
                     }
+                    if rel in AUTH and status == "resolved":
+                        dk, ms = depositor(x, e + x["lengthCharge"], s)
+                        x |= {"depositorKinds": dk, "msig": ms}
+                        if rel == "RAGEQUIT-PUB":
+                            low = min(dk, key=lambda r: r["figure"])
+                            x |= {
+                                "figure": low["figure"],
+                                "status": f"resolved: per depositor kind, the figure of the dearest single key"
+                                f" ({low['kind']} {low['path']})",
+                            }
+                        else:
+                            x |= {
+                                "figure": None,
+                                "status": "per depositor kind: a kind over its figure is refused by the SDK fit check"
+                                " (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+                            }
                 keys.setdefault((r["op"], r["psid"], r["stmtLen"]), []).append(x)
         out[s] = {
             "rows": rows,
@@ -262,7 +341,9 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
         "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000)"
         " = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge;"
         " over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass"
-        " delivery; a shape with an execution input lacking a value is unresolved; n2560-kmax16384 bytes and kind only",
+        " delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the"
+        " kind's verifier cap + the overhead counted 0 at its signature bytes, an msig's figure before its w (owner"
+        " 2026-12-13); n2560-kmax16384 bytes and kind only",
         "sets": out,
     }
 

@@ -15,7 +15,10 @@ not timed on a quiet host, and any pass whose output holds a "# DISCARDED:" line
 Writes 2026-12-13-t13-pool-<set>-engine-pqz.json (one schedule: the rows, poolSelftestGas and the four op 13 prices; the
 calibration output add-schedule.py reads) and ../pool-prices.json (op 13's four prices per set, pool_ceilings.py's
 input). Then, against pool_ceilings.compute() over those prices, each key's price against every eligible shape of the
-figure sets (PQP-0053): over a figure, unresolved, and each merged shape's headroom under 2^24 (§18 Q7)."""
+figure sets (PQP-0053): over a figure, unresolved, and each merged shape's headroom under 2^24 (§18 Q7). A ragequit per
+depositor kind (owner 2026-12-13): the public ragequit must fit for every single key; a hidden ragequit's kind over its
+figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit; an msig at its registered w: the
+public ragequit over 2^24 is over, over its figure only inside the owner's accepted band (MSIG_PUB_BAND)."""
 
 import glob
 import json
@@ -40,6 +43,8 @@ RECORD = {
     "n2048-kmax1024": {"op13": (63_000, 64_000, 50_000, 64_000)},
     "n2560-kmax16384": {"op13": (74_000, 85_000, 56_000, 63_000)},
 }
+# owner 2026-12-13: the msig worst cases w register admits whose public ragequit is over its figure but under 2^24
+MSIG_PUB_BAND = {"n2304-kmax4096": (10_119_901, 10_195_070)}
 RECORD_ROWS = {
     ("n2304-kmax4096", 9, "0217a990", 648): 10_654_000,
     ("n2304-kmax4096", 10, "0217a990", 55_992): 10_327_000,
@@ -110,17 +115,22 @@ def shape_check(merged, prices):
     lines, over = [], 0
     for s in P.FIGURE_SETS:
         price = {key(r): r["gas"] for r in merged[s]["schedules"][0]["pqz"]}
-        n, low, merged_rows, block = {}, None, [], []
+        n, low, merged_rows, block, rq = {}, None, [], [], []
         for k in j["sets"][s]["keys"]:
             p = price[(k["op"], k["id"].lower(), k["stmtLen"])]
             for x in k["shapes"]:
                 st = x["status"].split(":")[0]
                 tag = f"{x['kind']} {st}"
                 n[tag] = n.get(tag, 0) + 1
+                where = f"{s} op {k['op']} {k['id'][2:10]} {k['stmtLen']} {x['variant']} {x['shape']} {x['kind']}"
+                if "depositorKinds" in x:
+                    line, bad = ragequit(s, x, p)
+                    over += len(bad)
+                    block += [f"  OVER {where}: {b}" for b in bad]
+                    rq.append(f"    {where}: price {p:,}; {line}")
                 if x["figure"] is None:
                     continue
                 d = p - x["figure"]
-                where = f"{s} op {k['op']} {k['id'][2:10]} {k['stmtLen']} {x['variant']} {x['shape']} {x['kind']}"
                 if d > 0:
                     over += 1
                     block.append(f"  OVER {where}: price {p:,} figure {x['figure']:,} over {d:,}")
@@ -135,7 +145,39 @@ def shape_check(merged, prices):
                     )
         lines += [f"{s}: {dict(sorted(n.items()))}; smallest margin {low[0]:,} ({low[1]})", *block]
         lines += [f"  merged hidden withdraw (op 10), headroom = 2^24 - max(floor, regular) at {s}:", *merged_rows]
+        lines += [f"  ragequit (op 12) per depositor kind, margin = figure - price (2^24: + 1,000,000) at {s}:", *rq]
     return lines, over
+
+
+def ragequit(s, x, p):
+    """one ragequit shape per depositor kind at price p: (its line, its overs)"""
+    pub = x["variant"].startswith("RAGEQUIT-PUB")
+    fit, refused, bad = [], [], []
+    for r in x["depositorKinds"]:
+        m, who = r["figure"] - p, f"{r['kind']} {r['path']}"
+        if m >= 0:
+            fit.append(f"{who} {m:,}")
+        elif pub:
+            bad.append(f"{who}: price {p:,} figure {r['figure']:,} over {-m:,}")
+        else:
+            refused.append(f"{who} {m:,} (2^24 {m + 1_000_000:,})")
+    wf = x["msig"]["figureBeforeAuth"] - p
+    w24, reg = wf + 1_000_000, x["msig"]["registrableW"]
+    ms = f"msig w <= {wf:,} under its figure, <= {w24:,} under 2^24, register admits <= {reg:,}"
+    if pub and reg > w24:
+        bad.append(f"msig: register admits w {reg:,}, over 2^24 above {w24:,}")
+    elif pub and reg > wf:
+        lo, hi = MSIG_PUB_BAND.get(s, (None, None))
+        if lo is None or not lo <= wf + 1 <= reg <= hi:
+            bad.append(f"msig: w {wf + 1:,} .. {reg:,} over its figure, outside the owner's accepted band")
+        else:
+            ms += f"; w {wf + 1:,} .. {reg:,} over its figure, under 2^24: accepted (owner 2026-12-13)"
+    elif not pub and reg > wf:
+        ms += f"; w above {wf:,} refused by the SDK fit check (AnonExitUnfit) -> public ragequit"
+    line = "fits: " + ", ".join(fit)
+    if refused:
+        line += "; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: " + ", ".join(refused)
+    return line + "; " + ms, bad
 
 
 def main(argv):

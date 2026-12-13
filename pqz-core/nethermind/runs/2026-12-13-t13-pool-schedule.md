@@ -13,7 +13,7 @@
 | the noisy-pass figures of the two rows over a ceiling | `2026-12-13-t30-noisy.json` (`2026-12-13-t30-noisy.py --check` matches) |
 | the PQ verify price table (`pq_price.py`, rc 0, nothing withheld) | `2026-12-13-t30-pq-prices.json`: fndsa512 18,000, fndsa1024 21,904 |
 | Task 12's EVM-side bounds | `../pool-evm-bounds/bounds.json` |
-| the depositor authorization of a ragequit | **none**: no measurement exists |
+| the depositor authorization of a ragequit, per depositor kind (owner 2026-12-13) | `../pool_ceilings.py` `DEPOSITOR_KINDS`: each kind's verifier cap from `smartcontracts/evm/script/DeployBase.sol` (`test_depositor_authorization_per_kind` checks each against it); the overhead (the typed digest of `PqzPoolRagequitAuth`, the key read, the registry's call around the verifier) not measured, counted 0; an `msig` at its registered worst case `w` |
 
 ## 2. The rule over passes, by script
 
@@ -36,21 +36,43 @@ table below.
 
 ## 3. `pool-ceilings.json` regenerated, and the per-shape check (PQP-0053)
 
-`pool_ceilings.py` reads `pool-prices.json`. `--check` reports it up to date. `test_pool_ceilings.py` passes 17 of 17.
+`pool_ceilings.py` reads `pool-prices.json`. `--check` reports it up to date. `test_pool_ceilings.py` passes 18 of 18.
 Each key's installed price is checked against every eligible shape of the regenerated file:
 
-| set | resolved | unresolved | over a figure | smallest margin |
+| set | resolved | ragequit per depositor kind | over a figure | smallest margin |
 |---|---|---|---|---|
-| n2304-kmax4096 | 66 `7825-margin`, 8 `floor-bound` | 12 | 0 | 777,314 (op 9 `0217a990` 576, WITHDRAW-COMMIT A1C0L0U0 p2 basic, `7825-margin`) |
-| n2048-kmax1024 | 74 `7825-margin` | 12 | 0 | 891,272 (op 9 `3d3bed26` 584, WITHDRAW A1C0L1U0 p2 basic, `7825-margin`) |
+| n2304-kmax4096 | 66 `7825-margin`, 8 `floor-bound` | 4 public, 8 hidden | 0 | 777,314 (op 9 `0217a990` 576, WITHDRAW-COMMIT A1C0L0U0 p2 basic, `7825-margin`) |
+| n2048-kmax1024 | 74 `7825-margin` | 4 public, 8 hidden | 0 | 891,272 (op 9 `3d3bed26` 584, WITHDRAW A1C0L1U0 p2 basic, `7825-margin`) |
 | n2560-kmax16384 | customer set: bytes and kind only | | | |
 
 - **Dispositions.** No price is above a `7825-margin` ceiling, so no ceiling is raised and no Change is due. No price is
   above a `floor-bound` figure, so `PqzSet.POOL_MERGED_WITHDRAW` keeps its value (true at n2304-kmax4096). Every
   resolved shape fits 2^24 with its margin.
-- **Unresolved, not passed:** the 12 ragequit shapes (op 12) per figure set. Each lacks "depositor authorization",
-  which has no measurement. Their rows are installed, because the plugin takes the complete pool set or none (PQP-0051).
-  Their ceilings stay open.
+- **Ragequit (op 12), per depositor kind (owner ruling 2026-12-13; no contract rule changes).** The depositor's
+  authorization enters each ragequit shape per CTR-PQZ-0012 holder kind: single-key `mldsa44`, `mldsa65`, `mldsa87` on
+  the precompile (caps 200,000, 200,000, 250,000) and on the expanded-key cache (4,250,000, 5,950,000, 8,850,000),
+  `fndsa512` and `fndsa1024` on Solidity (2,500,000, 5,250,000; the Falcon precompile path is not built on the
+  contract side), each at its own signature bytes; an `msig` at its registered worst case `w`. The registry's capped
+  call bounds the verifier's frame by the cap. The overhead around it is not measured and is counted 0, so each margin
+  below is an upper bound of the true margin. Margin = figure − price; under 2^24 it is 1,000,000 more.
+  - **Public ragequit:** fits for every single-key kind; smallest margin 1,727,500 at n2048-kmax1024 (`3d3bed26` 480
+    A0C0L0U0, `mldsa87` cache) and 1,248,908 at n2304-kmax4096 (`0217a990` 480 A0C0L0U0, `mldsa87` cache). An `msig`
+    fits under 2^24 for every `w` register admits (9,091,586 at n2048-kmax1024, 10,195,070 at n2304-kmax4096, at the
+    ABI's one ML-DSA-65 signature slot; each further byte of the `msig`'s signature lowers both figure limits by 16).
+    At n2304-kmax4096 (`0217a990` 480, A0C0L0U0 and A0C1L0U0) `w` from 10,119,901 (10,154,921 for C1) to 10,195,070 is
+    over its figure and under 2^24: **accepted by the owner** as a recorded disposition (`MSIG_PUB_BAND`).
+  - **Hidden ragequit:** a kind over its figure is refused by the SDK fit check (`AnonExitUnfit`, contract spec §10)
+    and exits by the public ragequit (owner ruling). Fits for the three ML-DSA kinds on the precompile (smallest margin
+    4,518,706 at n2048-kmax1024, 4,549,326 at n2304-kmax4096), `mldsa44` on the cache (554,034 / 584,654) and
+    `fndsa512` (2,332,194 / 2,362,814). Refused: `mldsa87` on the cache in every hidden shape (over 2^24, margins
+    −2,659,617 to −4,081,294); `mldsa65` on the cache in 6 of 8 at n2048-kmax1024 and 8 of 8 at n2304-kmax4096
+    (−23,399 to −1,160,302; 4 of them over 2^24); `fndsa1024` in 2 of 8 at n2048-kmax1024 (−427,534, −392,514) and 4
+    of 8 at n2304-kmax4096 (−396,914, −361,894, −120,627 twice), each under 2^24, the others fitting by 71,449 to
+    994,143; an `msig` above 4,789,698 (n2048-kmax1024) and 4,820,318 (n2304-kmax4096) in the dearest shapes, up to
+    6,211,375 / 5,349,262 in the cheapest.
+  - `2026-12-13-t13-pool.py` prints each shape per kind (fits, refused by the SDK fit check, the `msig` limits) and
+    counts a public ragequit over a single key's figure, an `msig` over 2^24, or a band outside `MSIG_PUB_BAND` as over
+    a figure: 0.
 - The `poolAppendMdsGas` rise, 74,000 → 78,000 (passes 3, 4), lowers each Cauchy APPEND figure by 4,000 against the
   first check in §4 of the run record. No shape crosses.
 

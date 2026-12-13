@@ -1,6 +1,6 @@
 {
  "generator": "pqz-core/nethermind/pool_ceilings.py",
- "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; n2560-kmax16384 bytes and kind only",
+ "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the kind's verifier cap + the overhead counted 0 at its signature bytes, an msig's figure before its w (owner 2026-12-13); n2560-kmax16384 bytes and kind only",
  "sets": {
   "n2048-kmax1024": {
    "rows": [
@@ -2763,14 +2763,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 138257
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 4112843,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 156964,
+         "figure": 12798171
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 157860,
+         "figure": 12783835
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 159172,
+         "figure": 12712843
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 156964,
+         "figure": 8748171
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 157860,
+         "figure": 7033835
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 159172,
+         "figure": 4112843
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 155204,
+         "figure": 10526331
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 155812,
+         "figure": 7766603
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 12983835,
+        "registrableW": 9091586
+       }
       },
       {
        "variant": "RAGEQUIT-PUB A0C1L0U0 mds",
@@ -2788,14 +2870,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 138257
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 4148375,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 154756,
+         "figure": 12833703
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 155652,
+         "figure": 12819367
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 156964,
+         "figure": 12748375
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 154756,
+         "figure": 8783703
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 155652,
+         "figure": 7069367
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 156964,
+         "figure": 4148375
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 152996,
+         "figure": 10561863
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 153604,
+         "figure": 7802135
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 13019367,
+        "registrableW": 9091586
+       }
       }
      ]
     },
@@ -2824,14 +2988,96 @@
         {
          "item": "codec",
          "gas": 316532
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210628,
+         "figure": 11515917
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211524,
+         "figure": 11501581
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212836,
+         "figure": 11430589
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210628,
+         "figure": 7465917
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211524,
+         "figure": 5751581
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212836,
+         "figure": 2830589
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 208868,
+         "figure": 9244077
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 209476,
+         "figure": 6484349
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11701581,
+        "registrableW": 9091586
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U0 mds",
@@ -2853,14 +3099,96 @@
         {
          "item": "codec",
          "gas": 316532
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208452,
+         "figure": 11550937
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209348,
+         "figure": 11536601
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210660,
+         "figure": 11465609
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208452,
+         "figure": 7500937
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209348,
+         "figure": 5786601
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210660,
+         "figure": 2865609
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 206692,
+         "figure": 9279097
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 207300,
+         "figure": 6519369
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11736601,
+        "registrableW": 9091586
+       }
       }
      ]
     },
@@ -2889,14 +3217,96 @@
         {
          "item": "codec",
          "gas": 319331
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210724,
+         "figure": 11510034
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211620,
+         "figure": 11495698
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212932,
+         "figure": 11424706
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210724,
+         "figure": 7460034
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211620,
+         "figure": 5745698
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212932,
+         "figure": 2824706
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 208964,
+         "figure": 9238194
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 209572,
+         "figure": 6478466
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11695698,
+        "registrableW": 9091586
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U1 mds",
@@ -2918,14 +3328,96 @@
         {
          "item": "codec",
          "gas": 319331
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208548,
+         "figure": 11545054
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209444,
+         "figure": 11530718
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210756,
+         "figure": 11459726
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208548,
+         "figure": 7495054
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209444,
+         "figure": 5780718
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210756,
+         "figure": 2859726
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 206788,
+         "figure": 9273214
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 207396,
+         "figure": 6513486
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11730718,
+        "registrableW": 9091586
+       }
       }
      ]
     },
@@ -2950,14 +3442,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 89600
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 4161500,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 156964,
+         "figure": 12846828
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 157860,
+         "figure": 12832492
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 159172,
+         "figure": 12761500
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 156964,
+         "figure": 8796828
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 157860,
+         "figure": 7082492
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 159172,
+         "figure": 4161500
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 155204,
+         "figure": 10574988
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 155812,
+         "figure": 7815260
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 13032492,
+        "registrableW": 9091586
+       }
       },
       {
        "variant": "RAGEQUIT-PUB A0C1L0U0 p2",
@@ -2975,14 +3549,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 89600
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 4197032,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 154756,
+         "figure": 12882360
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 155652,
+         "figure": 12868024
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 156964,
+         "figure": 12797032
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 154756,
+         "figure": 8832360
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 155652,
+         "figure": 7118024
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 156964,
+         "figure": 4197032
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 152996,
+         "figure": 10610520
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 153604,
+         "figure": 7850792
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 13068024,
+        "registrableW": 9091586
+       }
       }
      ]
     },
@@ -3011,14 +3667,96 @@
         {
          "item": "codec",
          "gas": 316532
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210628,
+         "figure": 11564574
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211524,
+         "figure": 11550238
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212836,
+         "figure": 11479246
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210628,
+         "figure": 7514574
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211524,
+         "figure": 5800238
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212836,
+         "figure": 2879246
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 208868,
+         "figure": 9292734
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 209476,
+         "figure": 6533006
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11750238,
+        "registrableW": 9091586
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U0 p2",
@@ -3040,14 +3778,96 @@
         {
          "item": "codec",
          "gas": 316532
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208452,
+         "figure": 11599594
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209348,
+         "figure": 11585258
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210660,
+         "figure": 11514266
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208452,
+         "figure": 7549594
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209348,
+         "figure": 5835258
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210660,
+         "figure": 2914266
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 206692,
+         "figure": 9327754
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 207300,
+         "figure": 6568026
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11785258,
+        "registrableW": 9091586
+       }
       }
      ]
     },
@@ -3076,14 +3896,96 @@
         {
          "item": "codec",
          "gas": 319331
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210724,
+         "figure": 11558691
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211620,
+         "figure": 11544355
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212932,
+         "figure": 11473363
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 210724,
+         "figure": 7508691
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 211620,
+         "figure": 5794355
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 212932,
+         "figure": 2873363
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 208964,
+         "figure": 9286851
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 209572,
+         "figure": 6527123
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11744355,
+        "registrableW": 9091586
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U1 p2",
@@ -3105,14 +4007,96 @@
         {
          "item": "codec",
          "gas": 319331
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208548,
+         "figure": 11593711
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209444,
+         "figure": 11579375
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210756,
+         "figure": 11508383
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 208548,
+         "figure": 7543711
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 209444,
+         "figure": 5829375
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 210756,
+         "figure": 2908383
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 206788,
+         "figure": 9321871
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 207396,
+         "figure": 6562143
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11779375,
+        "registrableW": 9091586
+       }
       }
      ]
     },
@@ -5935,14 +6919,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 92972
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 3875908,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 174500,
+         "figure": 12561236
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 175396,
+         "figure": 12546900
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 176708,
+         "figure": 12475908
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 174500,
+         "figure": 8511236
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 175396,
+         "figure": 6796900
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 176708,
+         "figure": 3875908
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 172740,
+         "figure": 10289396
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 173348,
+         "figure": 7529668
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 12746900,
+        "registrableW": 10195070
+       }
       },
       {
        "variant": "RAGEQUIT-PUB A0C1L0U0 p2",
@@ -5960,14 +7026,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 92972
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 3910928,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 172324,
+         "figure": 12596256
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 173220,
+         "figure": 12581920
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 174532,
+         "figure": 12510928
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 172324,
+         "figure": 8546256
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 173220,
+         "figure": 6831920
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 174532,
+         "figure": 3910928
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 170564,
+         "figure": 10324416
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 171172,
+         "figure": 7564688
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 12781920,
+        "registrableW": 10195070
+       }
       }
      ]
     },
@@ -5996,14 +7144,96 @@
         {
          "item": "codec",
          "gas": 355710
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 228164,
+         "figure": 11239654
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 229060,
+         "figure": 11225318
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 230372,
+         "figure": 11154326
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 228164,
+         "figure": 7189654
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 229060,
+         "figure": 5475318
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 230372,
+         "figure": 2554326
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 226404,
+         "figure": 8967814
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 227012,
+         "figure": 6208086
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11425318,
+        "registrableW": 10195070
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U0 p2",
@@ -6025,14 +7255,96 @@
         {
          "item": "codec",
          "gas": 355710
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 225988,
+         "figure": 11274674
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226884,
+         "figure": 11260338
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228196,
+         "figure": 11189346
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 225988,
+         "figure": 7224674
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226884,
+         "figure": 5510338
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228196,
+         "figure": 2589346
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 224228,
+         "figure": 9002834
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 224836,
+         "figure": 6243106
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11460338,
+        "registrableW": 10195070
+       }
       }
      ]
     },
@@ -6061,14 +7373,96 @@
         {
          "item": "codec",
          "gas": 358510
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 228260,
+         "figure": 11233578
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 229156,
+         "figure": 11219242
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 230468,
+         "figure": 11148250
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 228260,
+         "figure": 7183578
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 229156,
+         "figure": 5469242
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 230468,
+         "figure": 2548250
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 226500,
+         "figure": 8961738
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 227108,
+         "figure": 6202010
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11419242,
+        "registrableW": 10195070
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U1 p2",
@@ -6090,14 +7484,96 @@
         {
          "item": "codec",
          "gas": 358510
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 226084,
+         "figure": 11268598
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226980,
+         "figure": 11254262
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228292,
+         "figure": 11183270
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 226084,
+         "figure": 7218598
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226980,
+         "figure": 5504262
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228292,
+         "figure": 2583270
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 224324,
+         "figure": 8996758
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 224932,
+         "figure": 6237030
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11454262,
+        "registrableW": 10195070
+       }
       }
      ]
     },
@@ -6122,14 +7598,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 141629
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 3862271,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 172324,
+         "figure": 12547599
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 173220,
+         "figure": 12533263
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 174532,
+         "figure": 12462271
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 172324,
+         "figure": 8497599
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 173220,
+         "figure": 6783263
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 174532,
+         "figure": 3862271
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 170564,
+         "figure": 10275759
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 171172,
+         "figure": 7516031
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 12733263,
+        "registrableW": 10195070
+       }
       },
       {
        "variant": "RAGEQUIT-PUB A0C1L0U0 mds",
@@ -6147,14 +7705,96 @@
         {
          "item": "H_6(label) in Solidity",
          "gas": 141629
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
-       "figure": null,
-       "status": "unresolved: depositor authorization"
+       "figure": 3862271,
+       "status": "resolved: per depositor kind, the figure of the dearest single key (mldsa87 cache)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 172324,
+         "figure": 12547599
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 173220,
+         "figure": 12533263
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 174532,
+         "figure": 12462271
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 172324,
+         "figure": 8497599
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 173220,
+         "figure": 6783263
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 174532,
+         "figure": 3862271
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 170564,
+         "figure": 10275759
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 171172,
+         "figure": 7516031
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 12733263,
+        "registrableW": 10195070
+       }
       }
      ]
     },
@@ -6183,14 +7823,96 @@
         {
          "item": "codec",
          "gas": 355710
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 225988,
+         "figure": 11226017
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226884,
+         "figure": 11211681
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228196,
+         "figure": 11140689
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 225988,
+         "figure": 7176017
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226884,
+         "figure": 5461681
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228196,
+         "figure": 2540689
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 224228,
+         "figure": 8954177
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 224836,
+         "figure": 6194449
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11411681,
+        "registrableW": 10195070
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U0 mds",
@@ -6212,14 +7934,96 @@
         {
          "item": "codec",
          "gas": 355710
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 225988,
+         "figure": 11226017
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226884,
+         "figure": 11211681
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228196,
+         "figure": 11140689
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 225988,
+         "figure": 7176017
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226884,
+         "figure": 5461681
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228196,
+         "figure": 2540689
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 224228,
+         "figure": 8954177
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 224836,
+         "figure": 6194449
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11411681,
+        "registrableW": 10195070
+       }
       }
      ]
     },
@@ -6248,14 +8052,96 @@
         {
          "item": "codec",
          "gas": 358510
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 226084,
+         "figure": 11219941
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226980,
+         "figure": 11205605
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228292,
+         "figure": 11134613
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 226084,
+         "figure": 7169941
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226980,
+         "figure": 5455605
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228292,
+         "figure": 2534613
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 224324,
+         "figure": 8948101
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 224932,
+         "figure": 6188373
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11405605,
+        "registrableW": 10195070
+       }
       },
       {
        "variant": "RAGEQUIT-HID A0C1L0U1 mds",
@@ -6277,14 +8163,96 @@
         {
          "item": "codec",
          "gas": 358510
-        },
-        {
-         "item": "depositor authorization",
-         "gas": null
         }
        ],
        "figure": null,
-       "status": "unresolved: depositor authorization"
+       "status": "per depositor kind: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
+       "depositorKinds": [
+        {
+         "kind": "mldsa44",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 226084,
+         "figure": 11219941
+        },
+        {
+         "kind": "mldsa65",
+         "path": "precompile",
+         "verify": 200000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226980,
+         "figure": 11205605
+        },
+        {
+         "kind": "mldsa87",
+         "path": "precompile",
+         "verify": 250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87_PRECOMPILE",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228292,
+         "figure": 11134613
+        },
+        {
+         "kind": "mldsa44",
+         "path": "cache",
+         "verify": 4250000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA44",
+         "overhead": 0,
+         "sigBytes": 2432,
+         "calldata": 226084,
+         "figure": 7169941
+        },
+        {
+         "kind": "mldsa65",
+         "path": "cache",
+         "verify": 5950000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA65",
+         "overhead": 0,
+         "sigBytes": 3328,
+         "calldata": 226980,
+         "figure": 5455605
+        },
+        {
+         "kind": "mldsa87",
+         "path": "cache",
+         "verify": 8850000,
+         "verifySource": "script/DeployBase.sol CAP_MLDSA87",
+         "overhead": 0,
+         "sigBytes": 4640,
+         "calldata": 228292,
+         "figure": 2534613
+        },
+        {
+         "kind": "fndsa512",
+         "path": "solidity",
+         "verify": 2500000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA512",
+         "overhead": 0,
+         "sigBytes": 672,
+         "calldata": 224324,
+         "figure": 8948101
+        },
+        {
+         "kind": "fndsa1024",
+         "path": "solidity",
+         "verify": 5250000,
+         "verifySource": "script/DeployBase.sol CAP_FNDSA1024",
+         "overhead": 0,
+         "sigBytes": 1280,
+         "calldata": 224932,
+         "figure": 6188373
+        }
+       ],
+       "msig": {
+        "figureBeforeAuth": 11405605,
+        "registrableW": 10195070
+       }
       }
      ]
     },

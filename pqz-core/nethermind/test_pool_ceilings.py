@@ -45,6 +45,17 @@ PINS = {
     (N2560, "WITHDRAW-HIDDEN", "A0C0L0U0", "basic"): (264_982, 283_140, None, "over-cap", None),
     (N2560, "WITHDRAW-HIDDEN", "A0C0L0U1", "basic"): (264_982, 283_268, None, "over-cap", None),
 }
+# the ragequit depositor's kinds (owner 2026-12-13): (kind, verifier path, the registry's cap, signature bytes padded)
+KINDS = [
+    ("mldsa44", "precompile", 200_000, 2_432),
+    ("mldsa65", "precompile", 200_000, 3_328),
+    ("mldsa87", "precompile", 250_000, 4_640),
+    ("mldsa44", "cache", 4_250_000, 2_432),
+    ("mldsa65", "cache", 5_950_000, 3_328),
+    ("mldsa87", "cache", 8_850_000, 4_640),
+    ("fndsa512", "solidity", 2_500_000, 672),
+    ("fndsa1024", "solidity", 5_250_000, 1_280),
+]
 # the contract spec's §10 floors of the other entries [computed there]: each relation's counted ABI checked against them
 SPEC_FLOORS = {
     (N2304, "NOTE-OUT", "A0C0L0U1"): 14_168_984,
@@ -326,23 +337,60 @@ class PoolCeilings(unittest.TestCase):
             with self.assertRaisesRegex(P.InputError, "no equal stmts.json row"):
                 P.compute(pool_vec=t)
 
-    def test_unresolved_until_bounded(self):
-        # after the owner's run (Task 13) op 13's prices and Task 12's bounds are inputs: a ragequit, whose depositor
-        # authorization has no measurement, is the only unresolved shape (no figure); every other shape has a figure
+    def test_every_shape_resolved(self):
+        # after the owner's run (Task 13) op 13's prices and Task 12's bounds are inputs, and a ragequit's depositor
+        # authorization is a term per depositor kind (owner 2026-12-13): no shape lacks an execution input; every shape
+        # has a figure but the hidden ragequit, whose kinds each carry their own
         for s in P.FIGURE_SETS:
-            unresolved = 0
             for k, x in shapes(self.j, s).items():
                 if x["kind"] == "over-cap":
                     continue
-                missing = [e["item"] for e in x["execution"] if e["gas"] is None]
-                self.assertEqual(missing, ["depositor authorization"] if k[0] in P.AUTH else [], k)
-                if missing:
-                    unresolved += 1
+                self.assertEqual([e["item"] for e in x["execution"] if e["gas"] is None], [], k)
+                self.assertFalse(x["status"].startswith("unresolved"), k)
+                if k[0] == "RAGEQUIT-HID":
                     self.assertIsNone(x["figure"], k)
-                    self.assertTrue(x["status"].startswith("unresolved: "), k)
                 else:
                     self.assertIs(type(x["figure"]), int, k)
-            self.assertEqual(unresolved, 12, f"{s}: the ragequits")
+
+    def test_depositor_authorization_per_kind(self):
+        """owner 2026-12-13: each ragequit shape carries the depositor's authorization per depositor kind, the kind's
+        verifier cap (the registry's capped call) plus the overhead counted 0, at the kind's own signature bytes; dropping
+        the term from a kind's figure fails here"""
+        with open(os.path.join(P.ROOT, "smartcontracts/evm/script/DeployBase.sol")) as f:
+            deploy = f.read()
+        for name, path, const, cap, _sig in P.DEPOSITOR_KINDS:
+            m = re.search(rf"uint64 internal constant {const} = ([0-9_]+);", deploy)
+            self.assertIsNotNone(m, const)
+            self.assertEqual(int(m.group(1).replace("_", "")), cap, f"{name} {path}: the cap is DeployBase's {const}")
+        n = 0
+        for s in P.FIGURE_SETS:
+            for (rel, fl, mx, sh), x in shapes(self.j, s).items():
+                if rel not in P.AUTH:
+                    self.assertNotIn("depositorKinds", x, (rel, fl, mx, sh))
+                    continue
+                base = sum(e["gas"] for e in x["execution"]) + x["lengthCharge"]
+                got = [(r["kind"], r["path"], r["verify"], r["sigBytes"]) for r in x["depositorKinds"]]
+                self.assertEqual(got, KINDS, (s, rel, fl, mx))
+                for r in x["depositorKinds"]:
+                    self.assertEqual(r["overhead"], 0, "not measured, counted 0")
+                    self.assertEqual(r["calldata"], x["calldata"] + r["sigBytes"] - 3_328, (s, rel, fl, r["kind"]))
+                    want = P.figure(P.kind_of(r["calldata"]), r["calldata"], base + r["verify"])
+                    self.assertEqual(r["figure"], want, (s, rel, fl, mx, r["kind"], r["path"]))
+                    self.assertLessEqual(r["figure"], P.figure(x["kind"], r["calldata"], base) - r["verify"])
+                    n += 1
+                ms = x["msig"]
+                self.assertEqual(ms["figureBeforeAuth"], P.figure(x["kind"], x["calldata"], base), (s, rel, fl, mx))
+                self.assertEqual(ms["registrableW"], {N2048: 9_091_586, N2304: 10_195_070}[s])
+                if rel == "RAGEQUIT-PUB":
+                    self.assertEqual(x["figure"], min(r["figure"] for r in x["depositorKinds"]), (s, fl, mx))
+                else:
+                    self.assertTrue(x["status"].startswith("per depositor kind"), (s, fl, mx))
+        self.assertEqual(n, 2 * 12 * len(KINDS))
+        # by hand: n2304 HID A0C0L0U0 p2, fndsa1024 on Solidity: 2^24 - 1,000,000 - 15,000 - 16 x (229,060 - 2,048) -
+        # 648,682 (E) - 23,256 (length charge) - 5,250,000 = 6,208,086
+        x = shapes(self.j, N2304)[("RAGEQUIT-HID", "A0C0L0U0", "p2", "basic")]
+        r = next(r for r in x["depositorKinds"] if r["kind"] == "fndsa1024")
+        self.assertEqual((x["calldata"], r["calldata"], r["figure"]), (229_060, 227_012, 6_208_086))
 
     def bounds(self, bump=0):
         """a fixture bound per item and set, distinct (never Task 12's figures)"""
@@ -370,7 +418,7 @@ class PoolCeilings(unittest.TestCase):
                 else:
                     self.assertEqual(codec, [], f"{s} {rel} {fl} {sh}: no codec")
                 seen |= {P.EVM_SIDE[m] for m in P.TREE_WRITES[(rel, sh)]}
-                if x["figure"] is not None:
+                if x["figure"] is not None and rel not in P.AUTH:  # a ragequit's: per depositor kind
                     e = sum(g for _, g in items)
                     self.assertEqual(x["figure"], P.figure(x["kind"], x["calldata"], e + x["lengthCharge"]))
         self.assertEqual(seen, {"append", "pathStored", "codec1", "codec2"}, "every bound the rows read")

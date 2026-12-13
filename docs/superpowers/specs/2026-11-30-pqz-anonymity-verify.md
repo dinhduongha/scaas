@@ -3,9 +3,9 @@
 **Status:** PQP-0050, PQP-0051 and PQP-0054 BUILT, with the code and tests §8 names (as of 2026-12-13): plan Tasks 27
 to 29 at ops 8 to 12 and 14 (`7b06cc0a3`, `0a1a91e0c`, `63299c1b6`) and the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s
 Tasks 0 to 13, which moved the self-test from op 13 to op 15 (owner 2026-12-08) and built the Merkle hash op 13.
-PQP-0053 BUILT in part: the prices are calibrated and installed (the owner's run of 2026-12-13; record
-`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). SPECIFIED in part: the 12 ragequit (op 12) shapes per
-figure set are unresolved, so L1's exit check has not passed for them (PQP-0053, "After the owner's run").
+PQP-0053 BUILT: the prices are calibrated and installed (the owner's run of 2026-12-13; record
+`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`); the ragequit (op 12) shapes are checked per depositor kind
+(owner 2026-12-13; PQP-0053, "After the owner's run").
 **UNAUDITED**. Layer L1 of the PQZ anonymity design (owner 2026-12-01: one file
 per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, the verifier
 service's duties for the design (§19: PQP-0062, PQP-0063, PQP-0095) and the vectors. Rule ids and section numbers are the
@@ -81,8 +81,7 @@ pool set (plan Task 29, `63299c1b6`).
   `pqz-core/nethermind/chain/engine-pqz.json` (test `Installed_schedule_starts_with_pool` in `SpecTests.cs`; record
   `pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`).
 
-**Specified, not built:** a pool token's `initialize` compare (PQP-0002, L2); of PQP-0053, the ceilings of the 12
-ragequit (op 12) shapes per figure set ("After the owner's run" under PQP-0053). The schedule is in the tree's
+**Specified, not built:** a pool token's `initialize` compare (PQP-0002, L2). The schedule is in the tree's
 chainspec input only: the live SCaaS testnet takes it at the owner's next reset, and until then its self-test
 answers `…00` (PQP-0051).
 
@@ -203,7 +202,7 @@ one pool verify, the rule of op 6's `selftestGas` (`pq-zero-knowledge.md` §9.1;
 the calibration every figure here used the `R_REG` PQZH row,
 3,322,000 [estimate].
 
-**After the owner's run** (2026-12-13; BUILT but for the ragequit shapes; UNAUDITED; record
+**After the owner's run** (2026-12-13; BUILT; UNAUDITED; record
 `pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). The pool rows, `poolSelftestGas` and op 13's four prices
 are calibrated by the rule over passes ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#calibration-passes)) and
 installed as one schedule at `n2304-kmax4096`: 46 rows of ops 8 to 12 and 14, `poolSelftestGas` 2,439,000 and
@@ -217,10 +216,14 @@ every eligible shape of its key. **Dispositions:**
 - Resolved shapes: 66 `7825-margin` and 8 `floor-bound` at `n2304-kmax4096` (smallest margin 777,314), 74
   `7825-margin` at `n2048-kmax1024` (smallest margin 891,272). `n2560-kmax16384` is a customer set: bytes and kind
   only.
-- **Unresolved, not passed:** the 12 ragequit (op 12) shapes per figure set. Each needs the depositor's
-  authorization in its `E`, which has never been measured, so no defensible bound exists and their ceilings stay
-  open. Their rows are installed all the same, because the plugin takes the complete pool row set or none
-  (PQP-0051). This part of the exit check is SPECIFIED.
+- **Ragequit (op 12), per depositor kind** (owner 2026-12-13; no contract rule changes): `E` takes the depositor's
+  authorization per CTR-PQZ-0012 holder kind, the kind's verifier cap from `DeployBase` (the registry's capped call) at
+  its own signature bytes, the overhead around the verifier counted 0 (not measured); an `msig` at its registered `w`.
+  The public ragequit fits for every single key (smallest margin 1,248,908, `mldsa87` on the cache) and under 2^24 for
+  every `msig` register admits; at `n2304-kmax4096` an `msig` with `w` 10,119,901 to 10,195,070 is over its figure
+  and under 2^24, accepted by the owner. A hidden ragequit whose kind is over its figure (`mldsa65` / `mldsa87` on the
+  cache, `fndsa1024` in some shapes, a large-`w` `msig`) is refused by the SDK fit check (`AnonExitUnfit`) and exits
+  by the public ragequit. The record lists each shape per kind.
 - The merged form's headroom under 2^24 at the installed prices, 332,904 to 1,057,896 at `n2304-kmax4096`, is
   reported in the record for the overview's §18 Q7, which stays the owner's.
 **After the Merkle hash op and the packed wire form** (owner 2026-12-07; BUILT: `pool_ceilings.py`, regenerated with the
@@ -275,8 +278,8 @@ for a price over its row's figure apply unchanged. The codec is in `E`, and the
 contract that runs it is L2's. So L1's exit check uses, for the
 codec's gross gas (the `be8` copy counted, final review C-3) and for every other execution cost that replaces a spike figure, a measurement made before L2 or a
 conservative upper bound with its justification, recorded with the check: the bounds of
-`pqz-core/nethermind/pool-evm-bounds/bounds.json` (the Merkle hash plan's Task 12), which hold none for the
-depositor's authorization. A row without a
+`pqz-core/nethermind/pool-evm-bounds/bounds.json` (the Merkle hash plan's Task 12), and for the depositor's
+authorization the kind's verifier cap (`pool_ceilings.py` `DEPOSITOR_KINDS`, owner 2026-12-13). A row without a
 defensible bound stays unresolved: it has not passed. L2's build replaces the bound by its own measurement.
 
 <a id="PQP-0054"></a>**PQP-0054 — The Merkle hash op** (BUILT, with the code and tests §8 names; UNAUDITED; owner 2026-12-07,
