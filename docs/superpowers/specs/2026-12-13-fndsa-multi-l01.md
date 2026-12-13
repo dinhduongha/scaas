@@ -1,0 +1,342 @@
+# Spec: `fndsa512-multi`, L0 (the core) and L1 (verification)
+
+2026-12-13. **Status: SPECIFIED; nothing built; UNAUDITED** ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The
+ruling is [CTR-UA-0076](../../decisions/CTR-UA-0076.md) (owner 2026-12-12 and 2026-12-13). Plan:
+[2026-12-13-fndsa-multi-l01](../plans/2026-12-13-fndsa-multi-l01.md). Background, not normative:
+[the candidates note](../../research/2026-12-12-lattice-aggregation-candidates.md) (§1.2 Aerie, the rulings) and
+[pq-mpc-threshold](../../research/pq-mpc-threshold.md) §3 (the two kinds).
+
+**What is built.** L0: one aggregate proof that N Falcon-512 signatures exist, with its prover and verifier, from
+Aerie (ePrint 2026/2501) adapted to the registry's round-3 Falcon. L1: a Nethermind precompile that checks it, its
+`pqz-ffi` export and its gas. **Not built here:** L2, the registry kind `fndsa512-multi` (the contract, the member
+list, the bitmap and the threshold); `fndsa1024-multi`; every layer above L2; any family but EVM.
+
+**Tags.** [pin] = read in Aerie at `49b6c212c209286c536196f53618823ffdf0e899`, paths relative to that repository;
+[repo] = read in this repository; [functional] = measured by the spike under load, an indication and not a
+calibration; [estimate]; [inference]. Rule ids are `CTR-PQZ-0045` to `CTR-PQZ-0055`: the plugin's precompiles and
+their prices are the rules of [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §9
+([CTR-PQZ-0010](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0010),
+[CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011)), the ML-DSA ones included; the prefix does not make
+this PQZ. They are defined here until the build moves each to that document; only the ruling has a file in
+`docs/decisions/`.
+
+## 0. Is `HashToPoint` inside the proved relation? (fact, from the pin)
+
+**No. It is outside: the verifier computes each target itself from public inputs.**
+
+- The proved relation takes the target `c_i` as a public row: `s1_i + h_i·s2_i − c_i ≡ 0 (mod q)`, the norm equality
+  and the encoding bound (`specs/falcon.md:125-136`, equations 2.1 and 2.2). No hash is in it.
+- The verifier derives the targets from the statement and the transported salts, never from the prover:
+  `crates/aerie-falcon/src/protocol/transport.rs:193-207` builds `PublicTargets::SourceBound` from the hashed keys,
+  salts and messages; the module header says "Nothing target-shaped is ever trusted from the prover" (`:9-15`).
+  `crates/aerie-falcon/src/protocol/ring/targets.rs:27-29` is that form; `README.md:36-37`: "The verifier computes
+  `HashToPoint` itself; hashing is not proved inside the proof"; `specs/falcon.md:979-988`.
+- The framing is written at three places of one file, `crates/aerie-falcon-native/src/preprocess.rs`: the verifier's
+  streamed form (`:268-277`, `salt, hpk, [0, 0], message`), the batched lanes (`:390-392`) and the scalar reference
+  (`:429-434`). Prover and verifier both call these. `hpk = SHAKE256(pk, 64)` (`:30-36`).
+- `hpk` has a second use that is not the framing: the transcript binds the ordered records through a digest over
+  `LE64(N) ‖ (hpk_i ‖ salt_i ‖ LE64(|m_i|) ‖ m_i)*`
+  (`crates/aerie-falcon/src/protocol/public_records_binding.rs:26-30`, `specs/falcon.md:142-153`). There `hpk_i`
+  stands for the key: "Under collision resistance, `hpk_i` fixes the canonical key bytes" (`specs/falcon.md:982-983`).
+
+**So the round-3 adaptation does not touch the relation, the witness tables, the commitments, the three-stage PIOP,
+the projections, the Akita opening, the parameters or the wire grammar.** What it changes is in §2.
+
+## 1. Rulings this spec follows
+
+- Owner 2026-12-13: build `fndsa512-multi` L0 and L1 now; L2 later.
+- Owner 2026-12-12: Aerie is adapted to the registry's round-3 Falcon, `HashToPoint(salt ‖ msg)` as
+  `smartcontracts/evm/src/ua/FnDsa.sol`; no FN-DSA kind. One design for both degrees, Falcon-512 first. The kind is
+  named after the key algorithm. It needs a precompile.
+- **Open, not decided:** the owner's exception to [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md) for a kind with no
+  software path on an EVM chain without the precompile. L2 needs it; L0 and L1 do not.
+
+## 2. L0: the statement and the adaptation
+
+<a id="CTR-PQZ-0045"></a>**CTR-PQZ-0045 — The statement (SPECIFIED).** Public inputs: an ordered list of N records
+`(pk_i, m_i)`, 1 ≤ N ≤ 512, and N salts `r_i` (40 B each) carried with the proof. `pk_i` is the registry's `fndsa512`
+key, 897 B, `0x09 ‖ h_i` (512 × 14 bits, each `< q`); `m_i` is a byte string (L1 passes one 32-byte message for every
+record). The proof shows knowledge, for every `i`, of integer polynomials `(s1_i, s2_i)` with:
+
+1. `s1_i + h_i·s2_i = c_i` in `Z_q[X]/(X^512 + 1)`, `q = 12289`, `c_i = HashToPoint(r_i ‖ m_i)` by SHAKE256, 16-bit
+   big-endian draws, kept below `61445`, reduced mod `q` (as `Falcon._hashToPoint` [repo]);
+2. `‖s1_i‖² + ‖s2_i‖² ≤ 34,034,726`;
+3. `s2_i` has a canonical compressed encoding of at most 625 B, the body of the 666-byte padded signature.
+
+That is: for each record, a 666-byte signature `0x39 ‖ r_i ‖ comp(s2_i)` exists that `Falcon.verify(9, pk_i, m_i, ·)`
+of `FnDsa.sol` accepts. **This equivalence is a required property, tested in both directions** (§8): every signature
+`FnDsa.sol` and `falcon-rs` accept is a witness the prover takes, and every one they refuse the prover refuses. It is
+not zero knowledge, and none is claimed [pin]. Signatures never reach the verifier.
+
+**Where each input of the kind is bound.**
+
+| Input | Bound by | How |
+|---|---|---|
+| The message | the proof | each `m_i` enters the record digest and the target `c_i` |
+| The signers' keys | the proof | each `pk_i` in full is a verifier input: `h_i` enters the ring equation, `hpk_i` the record digest. A commitment alone is not enough: the verifier needs `h_i` |
+| Their order and count | the proof | the digest is over the ordered records and `LE64(N)` |
+| The signer bitmap | L2, not the proof | the contract derives the ordered key list from its member list and the bitmap; one bitmap gives one list (ascending member index) |
+| The threshold | L2, not the proof | the contract compares the bitmap's weight with it |
+
+L0 and L1 do not require the keys to be distinct; L2's bitmap does that.
+
+<a id="CTR-PQZ-0046"></a>**CTR-PQZ-0046 — The round-3 adaptation (SPECIFIED).** Exactly these changes to the pin, as
+patch files (§4):
+
+1. **The target.** At the three framing sites of `crates/aerie-falcon-native/src/preprocess.rs` the absorbed bytes
+   become `salt ‖ message`: the segments `hpk` and `0x00 0x00` are removed. Nothing else in the target changes (draw
+   width, byte order, the `5q` bound, the reduction are already the registry's).
+2. **The record digest keeps `hpk_i`.** It is still computed, now only as the binding of the key. Removing it would
+   unbind the keys from the transcript; a mutant does it and must be caught (§8).
+3. **Identifiers.** The transcript root becomes `aerie/falcon/r3` (upstream `aerie/falcon/v1`,
+   `crates/aerie-falcon/src/lib.rs:65`) and the per-record frame magic `aerie/falcon/r3p` (upstream
+   `aerie/falcon/v1p`, `crates/aerie-falcon/src/protocol/wire.rs:43`), so a proof of one framing is never a proof of
+   the other. Upstream's own rule asks for it: an incompatible transcript change takes a new identifier
+   (`specs/release-policy.md`). The common-salt magic is not renamed: that mode is refused (§3).
+4. **Fixtures and the oracle.** Upstream's honest fixtures and its differential oracle sign with `fn-dsa` 0.3.0, which
+   frames with `hpk`. Ours come from the repository's round-3 signer, `falcon-rs` 0.4.0 feature `round3` (the one
+   `ua-rs` uses), and the oracle is `falcon-rs` plus the `FnDsa.sol` rows.
+
+Not changed: the relation, the encoding rule, the norm bound, the commitments, the PIOP, the projections, the Akita
+catalog, the wire grammar, the public-record digest's layout and customization strings.
+
+**For the cryptography review** [inference, to be confirmed there]: with the key out of the hash, two records with
+the same salt and message share a target; each still needs its own short preimage under its own `h_i`, as a single
+`fndsa512` check does today. Upstream's argument that a per-record-salt signer is unforgeable cites the FN-DSA signer
+(ePrint 2024/1769); the review confirms it holds for the round-3 signer and that no step of Aerie's proof uses the key
+inside the hash.
+
+## 3. L0: proof format, parameters, prover
+
+<a id="CTR-PQZ-0047"></a>**CTR-PQZ-0047 — Proof format and size (SPECIFIED).** The proof is Aerie's per-record frame
+[pin: `specs/falcon.md` §10.2–10.4]: the 16-byte magic of CTR-PQZ-0046, `LE16` wire version 1, the degree byte `9`,
+the record count, the N salts, then the proof body. One opaque crypto object; its inner grammar is Aerie's and is not
+restated here.
+
+- **Refused:** the common-salt frame (it needs a signer that signs at a target the aggregator chose, with no known
+  reduction [pin: `README.md` "Signers"]), the degree byte `10`, upstream's magics, a record count that differs from
+  the statement's, trailing bytes.
+- **Padding.** Aerie pads N to `2^k` rows, `k = max(3, ⌈log2 N⌉)`; here `k` is 3 to 9.
+- **Size.** Measured frames [functional], salts included: 63,337 / 66,239 / 73,095 / 83,653 B at N = 64 / 128 / 256 /
+  512, so 60,777 to 63,173 B without the salts. **Bound:** `len(proof) ≤ 27 + 40·N + MAX_BODY`, `MAX_BODY = 65,536`
+  [estimate]. The body holds a variable-length Rice section, so the exact maximum comes from the wire grammar; the
+  plan derives it, and `MAX_BODY` moves to that figure before any vector is made.
+
+<a id="CTR-PQZ-0048"></a>**CTR-PQZ-0048 — Parameters and their source (SPECIFIED).** No parameter is ours. The core
+runs Aerie's Falcon-512 profile at the pin, unchanged: challenge field `F_{p²}`, `p = 2^64 − 59`; the Akita catalog
+of Akita `e023b6a46143f7b23199ccecb2684192baf7b640` under its `dev-protocol` feature; 128-bit knowledge soundness in
+the classical random-oracle model for every admitted padded batch (`specs/falcon.md` §2.1 and §6.4,
+`specs/falcon-ledger.md`). What the source itself says is missing [pin]:
+
+- It is a research release: "Neither parameter set has passed the production acceptance criteria" (`README.md`,
+  `specs/release-policy.md`). The open obligations are `specs/falcon.md` §12.2: acceptance evidence, the conditional
+  extraction and the concrete MSIS, setup and sampler assumptions, an unpublished formalization, the release decision.
+- **No quantum random-oracle claim** (`specs/falcon.md:1357`, `specs/falcon-pcs-extraction.md:247`).
+- It keeps Falcon-512's level and not more; a Falcon-1024 proof is argued at 128 bits too.
+
+So the code is built and gated on test chains under these parameters, and it stays `UNAUDITED`. Using it where value
+is at stake needs the owner's acceptance of the list above and an AI audit round (§10, item 2).
+
+<a id="CTR-PQZ-0049"></a>**CTR-PQZ-0049 — Vendoring (SPECIFIED).** By the rules of [vendor/README.md](../../../vendor/README.md),
+with the existing `scripts/vendor.sh` and no new tool:
+
+- `vendor/aerie-49b6c21/` (git, MIT or Apache-2.0) and `vendor/akita-e023b6a/` (git, Apache-2.0 or MIT), each with
+  its commit, sha256 and tree pin in `scripts/vendor.sh` and a `<name>.VENDORED.md`. Group `core`: `pqz-ffi` names
+  the crates by path, and cargo refuses a missing path even behind a feature that is off.
+- **Our changes are patch files** in `vendor/aerie-49b6c21.local/` (the round-3 adaptation, CTR-PQZ-0046) and
+  `vendor/akita-e023b6a.local/` (one constant made 64-bit so the crates compile for a 32-bit target:
+  `crates/akita-params/src/sis/honest_fold_policy.rs`, `1usize << 52`). `install` applies them as recorded steps, as
+  it already does for `falcon-rs-0.4.0`; the tree pin is of the patched tree, and `VENDORED.md` also records the
+  pristine tree id. Each patch keeps the upstream licence notice. Nothing is edited in place.
+- Aerie's other git dependencies (`jolt-field`, `jolt-poly`, `spongefish`) and its crates.io dependencies stay cargo
+  packages, held at the versions of Aerie's own `Cargo.lock` at the pin. That holds some below the line of
+  [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md): the exception is written there, reason "upstream constraint: the
+  pinned Aerie lock", ending with the next pin.
+- A new pin is a new directory and a full rerun of §8 and §9.
+
+<a id="CTR-PQZ-0050"></a>**CTR-PQZ-0050 — The prover, native and wasm32 (SPECIFIED).** One Rust crate,
+`pqz-core/fndsa-multi`, over the vendored Aerie: `verify` always, `prove` behind a feature.
+
+- `prove` takes the ordered records, one 666-byte round-3 signature per record, and returns the frame of
+  CTR-PQZ-0047. It first checks every signature as `FnDsa.sol` does and refuses with the index of the first bad one;
+  it never emits a proof it has not verified.
+- It builds for `wasm32-unknown-unknown` (the target of `ua-rs` and `scaas-sdk`) with `simd128`, one thread, and
+  gives the same accept and refuse results as native on every vector. The spike ran `wasm32-wasip1` only; both
+  entry points read the clock (`crates/aerie-falcon/src/protocol/transport.rs:151`,
+  `crates/aerie-prover/src/protocol/transport.rs:141`), which that target lacks, so the plan tests this first.
+- Functional figures at N = 64 / 512, one thread: native prove 0.23 / 0.47 s; wasm32 prove 1.23 / 2.32 s and verify
+  52 / 73 ms. Peak memory per N is measured by the plan and stated in the crate's README.
+- No node, SDK or wallet integration here: that is L3 and above.
+
+## 4. L1: the FFI boundary and the precompile
+
+<a id="CTR-PQZ-0051"></a>**CTR-PQZ-0051 — The FFI boundary (SPECIFIED).** `pqz-ffi` gains one exported call for this
+precompile, behind a cargo feature that the node's library enables and wallet builds leave off. It takes the
+precompile's input bytes and writes 32 bytes. Its properties are those of `pqz_precompile`
+([CTR-PQZ-0010](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0010)) and it reuses that call's status codes:
+
+| Status | Meaning |
+|---|---|
+| 0 | the 32-byte word is written |
+| 1 | input longer than the limit below: the precompile reverts |
+| 2 | bad arguments, nothing written |
+| 3 | a caught panic in decode or verify: input-caused, the word is `…00`, logged |
+| 4 | a fault of this node, never a verdict |
+
+- **Deterministic.** One thread (the verifier is built without Aerie's `parallel`); the verdict does not depend on
+  the SIMD back-end chosen at run time (scalar, AVX2, AVX-512, NEON give the same word on every vector); no floating
+  point decides a verdict; the clock read is metrics only and never reaches the verdict. Akita's parameter code
+  holds an `f64` constant, so the plan inventories floating point on the verify path before anything else is built.
+- **Bounded.** The input limit is exported by the library, `FNDSA_MULTI_MAX_INPUT = 35 + 512·897 + 27 + 512·40 +
+  MAX_BODY` (545,342 B at the estimate); memory is bounded by it, and the peak is measured at N = 512. The decoder
+  checks every length before any allocation that depends on it.
+- **Set-independent.** The call reads no PQZ set constant; the four sets' libraries carry the same code.
+- **Verifier setup.** Aerie's verifier setup depends only on `k`. It is built once per `k` and kept; the verdict
+  never depends on whether it was already built.
+
+The core returns a named refusal for diagnostics and tests; on chain every one of them is the word `…00`:
+`BAD_OP`, `BAD_LENGTH`, `BAD_COUNT`, `BAD_KEY` (with the record index), `BAD_FRAME`, `PROOF_TOO_LONG`, `REJECTED`.
+
+<a id="CTR-PQZ-0052"></a>**CTR-PQZ-0052 — The precompile `FNDSA_MULTI` (SPECIFIED).** A precompile of the plugin
+`Nethermind.Pqz` at `0x000000000000000000000000000000005caa0f02` [proposal: §10 item 3], beside `PQZ` and the ML-DSA
+ones; the same address on every chain that activates it; active from the first schedule that carries its prices, as
+`MLDSA87` is.
+
+Input, fixed offsets, every field named:
+
+| Field | Bytes | Value |
+|---|---|---|
+| `op` | 1 | `1` = `OP_VERIFY_512`; `2` = `OP_SELFTEST`; anything else `…00` |
+| `count` | 2, big-endian | N, 1 to 512 |
+| `message` | 32 | the one message every record carries |
+| `keys` | 897 · N | the signers' `fndsa512` keys in record order |
+| `proof` | the rest | the frame of CTR-PQZ-0047 |
+
+- **Output:** 32 bytes, `…01` when the proof verifies for the N records `(keys[i], message)`, `…00` otherwise.
+  Never a revert on a cryptographic or format failure. A failed call (all gas) only for an input longer than
+  `FNDSA_MULTI_MAX_INPUT`.
+- **Before any cryptography:** `op`, `1 ≤ count ≤ 512`, the total length at least `35 + 897·count + 27 + 40·count +
+  1` and at most the bound of CTR-PQZ-0047, each key's header `0x09` and every coefficient `< q`, the frame's magic,
+  version, degree byte and record count `= count`.
+- **`OP_SELFTEST`:** the input is exactly the byte `0x02`. Output `keccak256("scaas/fndsa-multi/selftest/v1" ‖
+  u8(valid) ‖ u8(invalid))`, from one compiled-in N = 1 vector and the same vector with the last message bit
+  flipped, computed at the first call in a process and kept. The plugin compares it with its constant at start-up
+  (`PQZ-REFUSE` on a mismatch).
+- **Statuses, faults and the exit watchdog** are the `PQZ` precompile's, unchanged (CTR-PQZ-0010, D4).
+- Reserved: `op = 3` for Falcon-1024 when `fndsa1024-multi` is built; refused until then.
+
+<a id="CTR-PQZ-0053"></a>**CTR-PQZ-0053 — Gas (SPECIFIED; the figures are placeholders).** By
+[CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011), unchanged: a deterministic function of the input
+bytes, calibrated by `Calibrate` on the chain host against `ecMul`, on the larger of the p99 over valid inputs and
+the p99 over adversarial inputs, frozen in the chainspec.
+
+```
+gas(op 1) = row[k] + 3·⌈len(input)/32⌉        k = max(3, ⌈log2 count⌉)
+gas(op 2) = fndsaMultiSelftestGas
+row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
+```
+
+- The schedule gains `fndsaMulti: [{k, gas}]` and `fndsaMultiSelftestGas`, parsed strictly. The rows are the
+  allowlist: an input whose `k` has no row, or that fails the cheap checks of CTR-PQZ-0052, costs the smallest row
+  and never reaches `pqz-ffi`. A schedule holds all seven rows and the self-test price, or none.
+- One price per padded size, measured with every row live, so a batch just above a power of two pays the next size.
+- Placeholders until the calibration, from the functional runs at 375,000 gas per ms [estimate]: `k` = 6 / 7 / 8 / 9
+  → 2,438,000 / 2,513,000 / 3,263,000 / 3,788,000. `k` = 3 to 5 were not measured.
+- **The calibration is L1's exit gate.** The owner schedules it; no agent runs a timing. It also records the cold
+  cost of the verifier setup per `k` and the verifier's peak memory. A `t_k` above the 60 ms row limit of CTR-PQZ-0011
+  stops the build and goes to the owner with the numbers.
+
+## 5. Vectors and negatives
+
+<a id="CTR-PQZ-0054"></a>**CTR-PQZ-0054 — Vectors (SPECIFIED).** `smartcontracts/vectors/fndsa-multi/`, written by one
+generator in `pqz-core/fndsa-multi` with a `--check` mode, read by the crate's tests, the `pqz-ffi` tests, the wasm32
+run and the plugin's tests. Editing one reader alone is a defect.
+
+- **Known answers:** N = 1 (padded to 8), 8, 9 (padded to 16), 64. Each row: the keys, the message, the 666-byte
+  signatures (made once by `falcon-rs` round-3 and fixed in the file), the proof, the precompile input, the expected word. The
+  signatures of each row are also checked by `FnDsa.sol` in a forge test, so the two paths agree on the same bytes.
+- **Negatives.** Each row is one change to a valid row, names the refusal it must produce, and sits beside its
+  unchanged control. A negative that fails for another reason is a failed test.
+
+| Change | Refusal |
+|---|---|
+| one message bit | `REJECTED` |
+| one salt bit in the frame | `REJECTED` |
+| one key replaced by another valid key | `REJECTED` |
+| two records swapped | `REJECTED` |
+| `count` one less, last key dropped | `BAD_FRAME` |
+| a key coefficient `= q`; a key header `0x0A` | `BAD_KEY` |
+| upstream's magic `aerie/falcon/v1p` | `BAD_FRAME` |
+| the common-salt frame; the degree byte `10` | `BAD_FRAME` |
+| one trailing byte; the body cut by one byte | `BAD_FRAME` or `REJECTED`, named per row |
+| `count` = 0; `count` = 513 | `BAD_COUNT` |
+| **a proof made by the unpatched pin over the same keys and message, with `fn-dsa` signatures** | `BAD_FRAME`; with its magic rewritten to ours, `REJECTED` |
+| prover side: one signature valid only under FN-DSA framing | `prove` refuses, naming the index |
+| prover side: one signature with a non-canonical body (`−0`, a coefficient of 2,048, a non-zero tail) | `prove` refuses, naming the index |
+
+## 6. Gates
+
+<a id="CTR-PQZ-0055"></a>**CTR-PQZ-0055 — Gates (SPECIFIED).**
+
+- **A new step `fndsa-multi` in `pqz-core/gate.sh`:** the crate's tests, the generator's `--check`, the negatives,
+  the back-end equivalence run, the wasm32 run, the mutants. It is set-independent and runs once per gate run.
+- **The four sets.** They do not apply to L0. For L1 they apply only because one `pqz-ffi` library is built per set:
+  the existing per-set `ffi` step runs the self-test vector through the new export in each set's library, and the
+  plugin's `run-tests.sh` runs at the four sets as for any plugin change. No contract changes; one forge test reads
+  the vectors (CTR-PQZ-0054), so its directory runs at the default set.
+- **The full gate.** `pqz-ffi/src` changes, so by the repository's rule the CI workflow `pqz-gate.yml` runs once, on
+  the final core tree, as a post-check. The new step is pulled into `gate.sh` before that run.
+- **CI's `pqz` job** runs the new step; `scripts/vendor.sh check` covers the two new packages.
+- **Fuzzing:** one target through the new export, over edited valid inputs, beside the existing ones in
+  `pqz-core/fuzz/`.
+- **Review:** a `scaas-review` round per layer with a cryptography area on CTR-PQZ-0046, looped until no P0 to P2 is
+  open; then Codex on the cryptography.
+
+## 7. What L2 needs from L1, and what L2 must do itself
+
+- **From L1:** the address and the input layout of CTR-PQZ-0052; `OP_SELFTEST` and its constant, so a verifier
+  contract can refuse a chain without the precompile; calibrated `row[k]`; the vectors; the cap of 512 signers.
+- **L2's own duties:** the member list, the bitmap, the threshold and the order rule of CTR-PQZ-0045; distinct
+  members; member keys that passed the registry's proof of possession (a key made up for one target has no secret
+  key behind it); which message the members sign, bound to the group as `bls12381-multi` binds `memberDigest`
+  ([CTR-UA-0048](../../decisions/CTR-UA-0048.md)); the key reads, about 21,000 gas a member [estimate], which with
+  the row and the calldata bring 512 signers to about 16.0 M of the 2^24 cap, so L2 sets its own lower cap; the
+  owner's exception to ARCH-POS-0018.
+
+## 8. Tests the plan must hold (summary)
+
+Positive control and one change at a time everywhere; mutants through `scripts/mutant_guard.py`
+([ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)). The plan lists them per task. The four that carry the design:
+
+1. **Equivalence with `FnDsa.sol`** (CTR-PQZ-0045), both directions, on the vectors and on edge encodings.
+2. **The framing is the registry's at all three sites** (CTR-PQZ-0046): a mutant that restores `hpk` at one site only
+   must be killed, for each site.
+3. **Upstream's own suite still holds:** it passes unchanged on the pristine pin (the control), and on the patched
+   tree with only the fixture signer and the framing expectations replaced; the plan counts the tests it had to touch.
+4. **Determinism of the verdict** across back-ends and targets (CTR-PQZ-0051).
+
+## 9. Controller calls (the owner may override each)
+
+1. `FNDSA_MULTI` is a precompile of its own in the plugin, with an `op` byte, not an op of `PQZ`. Reasons: `PQZ`'s
+   input limit is a set parameter (524,288 B, which holds about 491 signers), its prices are rows per statement
+   length, and its dispatch is by `proofSystemId` of a PQZ set; none of the three fits a signature check.
+2. The bitmap and the threshold are L2's, not inputs of the proof or of the precompile.
+3. One 32-byte message per call.
+4. Per-record salts only.
+5. At most 512 signers per proof at L1.
+6. New transcript root and frame magic for the round-3 form.
+7. One price per padded size.
+8. Rule ids under `CTR-PQZ`.
+
+## 10. Open owner items
+
+1. **The exception to ARCH-POS-0018** for `fndsa512-multi` (no software path without the precompile). Open; needed
+   before L2, not before L0 or L1.
+2. **Maturity of the source** (CTR-PQZ-0048): Aerie is a research release with open obligations of its own, and its
+   soundness argument is classical: it makes no quantum random-oracle claim. Building on test chains needs nothing
+   more. Is the owner's acceptance of that list, with an AI audit round, the bar for mainnet, or is a production
+   release upstream required first?
+3. **The address** `0x…5caa0f02` and controller call 1.
+4. **The calibration run** (CTR-PQZ-0053): the owner schedules it; L2 waits for it.
+5. **Upstream.** The round-3 mode and the 32-bit constant are local patches. Proposing them to Aerie and Akita is
+   contact with a third party in the project's name: the owner's call.
