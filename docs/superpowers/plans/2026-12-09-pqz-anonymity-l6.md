@@ -425,7 +425,7 @@ command with the registration's detail: that write named, the signatures made (t
 records, "no payment KEM record was signed" where none was carried), the earlier writes' operation ids and SDK
 states, the unsent writes dropped, never "nothing was signed or sent" (today's loop loses them,
 `clients/scaas-cli/src/main.rs` `finish`). In a session the signed writes' handles carry that registration, and
-`account submit-registry-write` on one confirms and refuses with the same detail, not `confirm`'s shared one
+`account submit-registry-write` on one confirms and refuses with the same detail, not `confirm`'s shared one; a quote refused on such a handle (`account quote-registry-write`) prints the refusal's code with the same detail, as the submit does (round-6 rereads Z6-6, P6-5); no request before a write's answer carries a signature, an estimate above the printed quote after `y` sends nothing and prints the write again with its new quote, and the detail says "nothing was signed" where the registration's writes carried no signature (ZAP-0077; round-6 rereads Z6-1, Z6-3, P6-2)
 (`calls.rs`; round-5 rereads P5-1, P5-2, P5-4, P5-5; twins of Z5-1, Z5-2, Z5-3, Z5-4, Z5-6; review Z-3's twin; round-3 rereads P3-1, Z3-3's twin). A republication answered `n`
 also prints the SDK's line that payers by UA still pay under the earlier version (PQP-0116; round-3 reread P3-6).
 Tests: the republication answered `n` after the KEM record landed (the earlier operation's id and state and that
@@ -439,7 +439,7 @@ second write answered `n` (the first write's id and state printed, the declined 
 listing no family: the detail says no payment KEM record was signed (one carried family, counted 1, as the
 control); a write refused by its simulation after the review (a family the registry stopped listing): its code
 printed, nothing of it sent, the detail as for `n`; in a session, `account submit-registry-write` answered `n` on
-the first handle and on a later one: the same detail (`y` as the control); the review's own command alone: the
+the first handle and on a later one: the same detail (`y` as the control); in a session, a quote refused on the first handle and on a later one: its code with the registration's detail (a successful quote as the control); the requests recorded before a write's answer carrying no signature byte (after `y`, carrying it, the control); a registration of the KEM fill alone answered `n`: "nothing was signed" (one `register` as the control); the review's own command alone: the
 review printed, both counters zero.
 
 - [ ] **Step 5: Mutants** (`POOL_TASK=5`): `register-signs-before-confirm` (`prepare_register` called before the
@@ -447,7 +447,7 @@ review printed, both counters zero.
   sent" detail), killed by the republication test; `first-receive-no-confirm` (the KEM record sent before the answer),
   `republication-not-asked`, each killed by row 3's test on the counters; `register-later-n-loses-ops` (the loop's
   shared refusal at a later write), `republication-n-warning-dropped`, `register-review-not-the-sdks` (the row
-  built in the CLI), `register-signs-another-review` (a second `review_register`'s value signed, not the one printed), `register-review-omits-a-write` (a `cacheExpandedKey` or `setKemKey` write not printed before the answer), `register-n-says-nothing-signed` (the shared detail after `prepare_register`), `register-n-counts-kem-unsigned` (the detail naming a payment KEM record where none was signed), `register-session-handle-loses-context` (`account submit-registry-write`'s refusal the shared one), each killed by its test; `register-switch-default-in-cli` (the
+  built in the CLI), `register-signs-another-review` (a second `review_register`'s value signed, not the one printed), `register-review-omits-a-write` (a `cacheExpandedKey` or `setKemKey` write not printed before the answer), `register-n-says-nothing-signed` (the shared detail after `prepare_register`), `register-n-counts-kem-unsigned` (the detail naming a payment KEM record where none was signed), `register-session-handle-loses-context` (`account submit-registry-write`'s refusal the shared one), `register-session-quote-loses-context` (a refused session quote printed without the registration's detail), `register-fill-only-names-a-signature`, each killed by its test; `register-switch-default-in-cli` (the
   switch defaulted in the CLI), killed by a test that compares the command's default against the SDK's.
 - [ ] **Step 6: Commit** `pqz-pool L6 T5: requests, KEM versions, dedications`.
 
