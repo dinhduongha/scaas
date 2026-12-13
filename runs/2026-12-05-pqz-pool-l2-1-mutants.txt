@@ -1,0 +1,11 @@
+# 1 mutants at commit 82e738ea1 (name | outcome | test)
+gate-keeps-via-ir-twins | killed | python3 -I scripts/size_gate.py --self-test
+gate-passes-twinless-via-ir | killed | python3 -I scripts/size_gate.py --self-test
+gate-out-ignores-foundry-out | killed | python3 -I scripts/size_gate.py --self-test
+gate-default-twin-not-renamed | killed | python3 -I scripts/size_gate.py --self-test
+release-never-cleans | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-face-legacy-passes | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-nested-twin-passes | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-default-out-accepted | killed | sh smartcontracts/evm/script/release.sh --self-test
+release-stamp-whole-file | killed | sh smartcontracts/evm/script/release.sh --self-test
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
