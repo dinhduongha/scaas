@@ -16,15 +16,23 @@ LOADAVG=${LOADAVG_FILE:-/proc/loadavg}
 held() { # the held capped slot files, by name; empty when none
     local i f n=${CAPPED_SLOTS:-4}
     for ((i = 1; i <= n; i++)); do
-        f=$LOCKS/heavy; ((i > 1)) && f=$LOCKS/heavy.$i
+        f=$LOCKS/heavy
+        ((i > 1)) && f=$LOCKS/heavy.$i
         [ -e "$f" ] || continue
         flock -n -s "$f" true || printf '%s ' "${f##*/}"
     done
 }
 quiet() { # rc 0 when quiet; prints the reason when not
-    local h; h=$(held)
-    if [ -n "$h" ]; then echo "capped slot held: ${h% }"; return 1; fi
-    awk '{ exit !($1 < 3.0) }' "$LOADAVG" || { echo "1-minute load $(cut -d' ' -f1 "$LOADAVG") not under 3.0"; return 1; }
+    local h
+    h=$(held)
+    if [ -n "$h" ]; then
+        echo "capped slot held: ${h% }"
+        return 1
+    fi
+    awk '{ exit !($1 < 3.0) }' "$LOADAVG" || {
+        echo "1-minute load $(cut -d' ' -f1 "$LOADAVG") not under 3.0"
+        return 1
+    }
 }
 if [ "${1:-}" = --self-test ]; then
     t=$(mktemp -d) && trap 'rm -rf "$t"' EXIT
@@ -33,13 +41,21 @@ if [ "${1:-}" = --self-test ]; then
     touch "$t/heavy" "$t/heavy.2"
     ok=0
     expect() { # <want rc> <want text> <command...>
-        local want=$1 text=$2 out rc; shift 2
-        out=$("$@"); rc=$?
-        if [ "$rc" = "$want" ] && [[ "$out" == *"$text"* ]]; then echo "ok: rc $rc ${out:-quiet}"; else echo "FAIL: rc $rc '$out', want rc $want '$text'"; ok=1; fi
+        local want=$1 text=$2 out rc
+        shift 2
+        out=$("$@")
+        rc=$?
+        if [ "$rc" = "$want" ] && [[ "$out" == *"$text"* ]]; then echo "ok: rc $rc ${out:-quiet}"; else
+            echo "FAIL: rc $rc '$out', want rc $want '$text'"
+            ok=1
+        fi
     }
-    echo "0.40 0.50 0.60 1/100 1" >"$t/loadavg"; expect 0 "" quiet
-    echo "2.99 0.50 0.60 1/100 1" >"$t/loadavg"; expect 0 "" quiet
-    echo "3.00 0.50 0.60 1/100 1" >"$t/loadavg"; expect 1 "1-minute load 3.00 not under 3.0" quiet
+    echo "0.40 0.50 0.60 1/100 1" >"$t/loadavg"
+    expect 0 "" quiet
+    echo "2.99 0.50 0.60 1/100 1" >"$t/loadavg"
+    expect 0 "" quiet
+    echo "3.00 0.50 0.60 1/100 1" >"$t/loadavg"
+    expect 1 "1-minute load 3.00 not under 3.0" quiet
     echo "0.40 0.50 0.60 1/100 1" >"$t/loadavg"
     expect 1 "capped slot held: heavy.2" flock "$t/heavy.2" "$me" --probe
     expect 1 "capped slot held: heavy" flock "$t/heavy" "$me" --probe
@@ -47,15 +63,23 @@ if [ "${1:-}" = --self-test ]; then
     [ $ok = 0 ] && echo "self-test: ok" || echo "self-test: FAILED"
     exit $ok
 fi
-if [ "${1:-}" = --probe ]; then quiet; exit; fi
+if [ "${1:-}" = --probe ]; then
+    quiet
+    exit
+fi
 H=$(cd "$(dirname "$0")" && pwd)
 W=$(cd "$H/../../.." && pwd)
 LOG=$H/2026-12-13-t30-steps.log
-P=${1:?PASS}; S=${2:?set}; shift 2
+P=${1:?PASS}
+S=${2:?set}
+shift 2
 L=${CAL_LABEL:-l1final}-$S
 cd "$W" || exit 2
 D=$(date +%F)-calib-$L-pass$P${1:+-ops$(echo "$*" | tr -cd 0-9)}
-if [ -e "pqz-core/nethermind/runs/$D.txt" ]; then echo "skip $D (done)" | tee -a "$LOG"; exit 0; fi
+if [ -e "pqz-core/nethermind/runs/$D.txt" ]; then
+    echo "skip $D (done)" | tee -a "$LOG"
+    exit 0
+fi
 {
     echo "== $D: check $(date -u +%T)Z"
     uptime
@@ -64,7 +88,10 @@ if [ -e "pqz-core/nethermind/runs/$D.txt" ]; then echo "skip $D (done)" | tee -a
 if ! q=$(quiet); then
     echo "not quiet ($q): one wait of ${QUIET_WAIT:-300} s" | tee -a "$LOG"
     sleep "${QUIET_WAIT:-300}"
-    if ! q=$(quiet); then echo "REFUSED, not quiet after the wait: $q" | tee -a "$LOG"; exit 3; fi
+    if ! q=$(quiet); then
+        echo "REFUSED, not quiet after the wait: $q" | tee -a "$LOG"
+        exit 3
+    fi
 fi
 load=$(cut -d' ' -f1 "$LOADAVG")
 echo "start $(date -u +%T)Z 1-minute load $load, capped slots held: none" | tee -a "$LOG"

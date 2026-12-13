@@ -30,7 +30,9 @@ def sched(path):
 def quiet(p):
     """(start load, slots at start, at end, discarded) from step.sh's line in the pass output"""
     t = open(os.path.join(HERE, LAB.format(p) + ".txt")).read()
-    m = re.search(r"^# quiet .*start 1-minute load (\S+); capped slots held at the start: (\w+); at the end: (.*)$", t, re.M)
+    m = re.search(
+        r"^# quiet .*start 1-minute load (\S+); capped slots held at the start: (\w+); at the end: (.*)$", t, re.M
+    )
     return m.groups() + (bool(re.search(r"^# DISCARDED:", t, re.M)),)
 
 
@@ -54,8 +56,11 @@ def main():
         print(f"{kstr(k)} | {cells} | {c:,} | {price[k]:,} | {f'**{c:,}**' if c > price[k] else '-'} |")
     new = {k: max(price[k], g[3][k], g[4][k]) for k in price}
     lo = min(new, key=new.get)
-    print(f"\nrows above their price: {above} of {len(price)}; selftestGas (the smallest row of the raised schedule, "
-          f"D6): {pf['selftestGas']:,} -> {new[lo]:,} ({kstr(lo)[2:].replace(' | ', ' ')})")
+    print(
+        f"\nrows above their price: {above} of {len(price)}; selftestGas (the smallest row of the raised schedule, "
+        f"D6): {pf['selftestGas']:,} -> {new[lo]:,} ({kstr(lo)[2:].replace(' | ', ' ')})"
+    )
+
 
 if __name__ == "__main__":
     sys.exit(main())

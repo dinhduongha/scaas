@@ -53,15 +53,19 @@ def pass_of(f):
 
 ROWS = {"op 9 0217a990 648": ("7825-margin", 11_720_288), "op 10 0217a990 55992": ("floor-bound", 11_301_372)}
 SET = "n2304-kmax4096"
-DISCARDED = {("op 10 0217a990 55992", 5): "owner 2026-12-13: host not quiet",
-             ("op 10 0217a990 55992", 6): "owner 2026-12-13: host not quiet"}
+DISCARDED = {
+    ("op 10 0217a990 55992", 5): "owner 2026-12-13: host not quiet",
+    ("op 10 0217a990 55992", 6): "owner 2026-12-13: host not quiet",
+}
 
 
 def gather(here=HERE, discarded=DISCARDED):
     """{row name: [(pass, p99, gas)]} less the discarded passes, and {row name: {pass: p50}} over every pass"""
     rows, p50 = {}, {}
     files = sorted(glob.glob(os.path.join(here, f"{DAY}-calib-l1final-{SET}-pass[12]-ops89101112131415.txt")))
-    files += sorted(f for f in glob.glob(os.path.join(here, f"{DAY}-calib-l1p95-{SET}-pass*-ops*.txt")) if pass_of(f) > 0)
+    files += sorted(
+        f for f in glob.glob(os.path.join(here, f"{DAY}-calib-l1p95-{SET}-pass*-ops*.txt")) if pass_of(f) > 0
+    )
     for f in files:
         text = open(f).read()
         mark = re.search(r"^# DISCARDED: (.*)$", text, re.M)
@@ -74,7 +78,6 @@ def gather(here=HERE, discarded=DISCARDED):
                 if (k, pass_of(f)) not in discarded:
                     rows.setdefault(k, []).append((pass_of(f), num(r["t_row ms"]), int(num(r["gas"]))))
     return rows, p50
-
 
 
 def rule(passes):
@@ -90,8 +93,13 @@ def compute(rows, p50=None):
     for k, ps in sorted(rows.items()):
         fig, noisy, med = rule(ps)
         old = max(g for p, _, g in ps if p in (1, 2))
-        out[k] = {"passes": {str(p): [p99, g] for p, p99, g in sorted(ps)}, "medianP99": med, "noisy": noisy,
-                  "old": old, "figure": fig}
+        out[k] = {
+            "passes": {str(p): [p99, g] for p, p99, g in sorted(ps)},
+            "medianP99": med,
+            "noisy": noisy,
+            "old": old,
+            "figure": fig,
+        }
         if p50 is not None:
             out[k]["discarded"] = {str(p): why for (r, p), why in sorted(DISCARDED.items()) if r == k}
             out[k]["p50"] = {str(p): v for p, v in sorted(p50[k].items())}
@@ -110,6 +118,7 @@ def self_test():
     bad["x"]["figure"] = 3_900  # the max over every pass, the noisy one included: a wrong figure
     assert check(bad, rows) == ["x"], "a wrong recorded figure must fail"
     import tempfile
+
     with tempfile.TemporaryDirectory() as d:  # a pass marked "# DISCARDED:" by step.sh is left out of the rule
         head = "| op | id | stmtLen | valid inputs | valid n | p50 valid ms | t_row ms | gas |\n|---|---|---|---|---|---|---|---|\n"
         for n, tail in ((3, ""), (4, "\n# DISCARDED: capped slot held at the pass end: heavy.2\n")):
@@ -119,7 +128,9 @@ def self_test():
         rows, _ = gather(d, disc)
         assert rows == {"op 9 0217a990 648": [(3, 25.0, 10_000_000)]}, rows
         assert disc == {("op 9 0217a990 648", 4): "capped slot held at the pass end: heavy.2"}, disc
-    print("self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check; a marked pass is discarded)")
+    print(
+        "self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check; a marked pass is discarded)"
+    )
 
 
 def check(recorded, rows, p50=None):
@@ -133,9 +144,17 @@ def report(res):
         print(f"{k} ({kind} {ceil:,}): median p99 {v['medianP99']:.3f} ms")
         print("| pass | p99 ms | / median | gas | noisy |\n|---|---|---|---|---|")
         for p, (p99, g) in v["passes"].items():
-            print(f"| {p} | {p99:.3f} | {p99 / v['medianP99']:.3f} | {g:,} | {'yes' if int(p) in v['noisy'] else '-'} |")
-        new = "measure again (fewer than two clean passes)" if v["figure"] is None else f"{v['figure']:,} ({v['figure'] - ceil:+,} against the figure)"
-        print(f"dropped: {', '.join(map(str, v['noisy'])) or 'none'}; old {v['old']:,} ({v['old'] - ceil:+,}) -> new {new}")
+            print(
+                f"| {p} | {p99:.3f} | {p99 / v['medianP99']:.3f} | {g:,} | {'yes' if int(p) in v['noisy'] else '-'} |"
+            )
+        new = (
+            "measure again (fewer than two clean passes)"
+            if v["figure"] is None
+            else f"{v['figure']:,} ({v['figure'] - ceil:+,} against the figure)"
+        )
+        print(
+            f"dropped: {', '.join(map(str, v['noisy'])) or 'none'}; old {v['old']:,} ({v['old'] - ceil:+,}) -> new {new}"
+        )
         print(f"discarded: {v['discarded'] or 'none'}; p50 ms by pass (information) {v['p50']}\n")
 
 
@@ -147,7 +166,9 @@ def main(argv):
     res = compute(rows, p50)
     if argv[1:] == ["--check"]:
         bad = check(json.load(open(OUT)), rows, p50)
-        print("noisy figures: " + ("match the record" if not bad else f"DIFFER on {len(bad)} rows: {', '.join(bad[:5])}"))
+        print(
+            "noisy figures: " + ("match the record" if not bad else f"DIFFER on {len(bad)} rows: {', '.join(bad[:5])}")
+        )
         return 1 if bad else 0
     report(res)
     if argv[1:] == ["--write"]:
