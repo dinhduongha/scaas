@@ -13,6 +13,14 @@ library PqzPoolPermMds {
     /// a set without the pool hash (review X-9)
     error PoolUnsupportedSet();
 
+    /// the sponge's capacity IV (PQP-0011): IV<i> + dom[i] is capacity word 10 + i
+    uint256 internal constant IV0 = 0x2ec5dcaa761b8;
+    uint256 internal constant IV1 = 0x11e169ce27db0;
+    uint256 internal constant IV2 = 0x23825cc5c9823;
+    uint256 internal constant IV3 = 0x1fbcbaf770d6f;
+    uint256 internal constant IV4 = 0x37af510b49bfa;
+    uint256 internal constant IV5 = 0x2c7a544ed81f4;
+
     /// the permutation in place: s[i] < q for every i on entry (else NonCanonical) and on exit
     function permute(uint256[16] memory s) internal pure {
         assembly ("memory-safe") {

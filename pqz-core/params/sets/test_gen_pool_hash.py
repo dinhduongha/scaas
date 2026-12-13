@@ -85,6 +85,18 @@ class GenPoolHash(unittest.TestCase):
                 read(HERE, "n2304-kmax4096", f"{lib}.sol"),
             )
 
+    def test_solidity_iv_equals_rust(self):
+        """the sponge's IV (PQP-0011, capacity words 10-15) in both Solidity outputs, as IV0..IV5, equal to the Rust
+        output's IV at every set (zeros in the stub): a contract-only output, controller call 22"""
+        import re
+
+        for s in SETS:
+            for v in ("mds", "p2"):
+                text = rendered(s)[f"pqz-core/params/sets/{s}/{G.LIB[v]}.sol"]
+                got = [re.search(rf"uint256 internal constant IV{i} = 0x([0-9a-f]+);", text) for i in range(6)]
+                self.assertTrue(all(got), f"{s} {v}: IV0..IV5 in the Solidity output")
+                self.assertEqual([int(m.group(1), 16) for m in got], consts(s, v)["IV"], f"{s} {v}")
+
     def test_design_set_rounds(self):
         want = {
             "n2304-kmax4096": (35, "SCAAS-POOL-HASH-Q46-T16-X3-V0", "SCAAS-POOL-HASH-Q46-T16-X3-P2-V0"),
