@@ -141,7 +141,12 @@ run_case() {
             else
                 unset PQ_TEST_PROFILE_JSON
             fi
-            env DEPLOY_NAME=local-u5$c-testnet EVM_OUT=out/u2-deploy FOUNDRY_OUT=out/u2-deploy \
+            # the e2e's artifacts (src and test/helpers, as CI's e2e self-test builds them) and its prover
+            FOUNDRY_OUT=out/u5-e2e FOUNDRY_CACHE_PATH=cache/u5-e2e "$ROOT/scripts/capped" forge build src test/helpers >"$DIR/$c-build.log" 2>&1 ||
+                fail "$c" "forge build ($DIR/$c-build.log)"
+            [ -x "$ROOT/pqz-core/ffi/target/release/examples/pqz_prove" ] ||
+                fail "$c" "no pqz_prove: (cd pqz-core/ffi && scripts/capped cargo build --release --offline --features prove --example pqz_prove)"
+            env DEPLOY_NAME=local-u5$c-testnet EVM_OUT=out/u5-e2e FOUNDRY_OUT=out/u5-e2e \
                 DEPLOY_SALT="$(cast keccak "scaas.pool-l2.u5-copy.$c.$(date +%s).$$")" \
                 "$ROOT/scripts/capped" python3 -I script/pqz/e2e.py --rpc "$RPC" --log "$DIR/$c-e2e.txt" >"$DIR/$c.log" 2>&1
             rc=$?
