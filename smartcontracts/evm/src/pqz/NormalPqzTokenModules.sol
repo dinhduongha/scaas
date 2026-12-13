@@ -15,6 +15,7 @@ import "../metatx/MtxPipelineLib.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
 import "./PqzSet.sol";
+import "./pool/PqzPoolTypes.sol";
 import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
@@ -1012,5 +1013,298 @@ contract NormalPqzTokenQ is NormalPqzTokenCore {
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external view onlyDelegated returns (bool _p0) {
         return _verifyTransferAmountBody(entryRef, leg, amount, kind, keyVersion, proof, pqzVerdict);
+    }
+}
+
+/// @title NormalPqzTokenO: the body module O of NormalPqzToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
+///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
+///        storage only its core's (M6). UNAUDITED.
+contract NormalPqzTokenO is NormalPqzTokenCore {
+    /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
+    constructor(address factory_, bytes memory args) NormalPqzTokenCore(factory_, args) {}
+
+    function moduleGroup() external pure returns (uint8) {
+        return 13;
+    }
+
+    function mtxPoolDepositHidden(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolDepositHiddenBody(t, commitment, delivery, proof, pqzAuth, accHint, pqzVerdict);
+    }
+
+    function mtxPoolDepositHidden(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolDepositHiddenBody(e, t, commitment, delivery, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
+
+    function mtxPoolDepositComplete(
+        PqzPoolNoteIn calldata n,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolDepositCompleteBody(n, proof, pqzVerdict);
+    }
+
+    function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata d, IUARegistry.UASig calldata poolAuth)
+        external
+        onlyDelegated
+    {
+        _mtxPoolDepositPublicBody(d, poolAuth);
+    }
+
+    function mtxPoolWithdraw(
+        PqzPoolWithdraw calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawBody(w, proof, pqzVerdict);
+    }
+
+    function mtxPoolWithdrawHidden(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenBody(w, out, proof, pqzVerdict);
+    }
+
+    function mtxPoolWithdrawStepA(
+        PqzPoolWithdrawStepA calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepABody(w, proof, pqzVerdict);
+    }
+
+    function mtxPoolWithdrawStepB(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepBBody(b, out, proof, pqzVerdict);
+    }
+
+    function mtxPoolLink(
+        PqzPoolLinkOpen calldata l,
+        PqzPoolLink calldata link,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolLinkBody(l, link, proof, pqzVerdict);
+    }
+
+    function mtxPoolRagequit(
+        PqzPoolRagequit calldata r,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IUARegistry.UASig calldata poolAuth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolRagequitBody(r, out, proof, poolAuth, pqzVerdict);
+    }
+
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata a, IUARegistry.UASig calldata auth) external onlyDelegated {
+        _mtxPoolPostAspRootBody(a, auth);
+    }
+
+    function poolOn() external view onlyDelegated returns (bool _p0) {
+        return _poolOnBody();
+    }
+
+    function poolConfig() external view onlyDelegated returns (IFactoryToken.PqzPoolConfig memory _p0) {
+        return _poolConfigBody();
+    }
+
+    function poolConstant() external view onlyDelegated returns (uint256[6] memory _p0) {
+        return _poolConstantBody();
+    }
+
+    function poolSink() external view onlyDelegated returns (bytes32 _p0, address _p1, bytes32 _p2) {
+        return _poolSinkBody();
+    }
+
+    function poolPsid() external view onlyDelegated returns (bytes32 _p0) {
+        return _poolPsidBody();
+    }
+
+    function poolWithdrawForm() external view onlyDelegated returns (uint8 _p0) {
+        return _poolWithdrawFormBody();
+    }
+
+    function poolAssocStep() external view onlyDelegated returns (uint8 _p0) {
+        return _poolAssocStepBody();
+    }
+
+    function poolRoots() external view onlyDelegated returns (PqzPoolDigest[] memory _p0) {
+        return _poolRootsBody();
+    }
+
+    function poolLeaves(uint32 from, uint32 count) external view onlyDelegated returns (PqzPoolDigest[] memory _p0) {
+        return _poolLeavesBody(from, count);
+    }
+
+    function poolNextIndex() external view onlyDelegated returns (uint32 _p0) {
+        return _poolNextIndexBody();
+    }
+
+    function poolReservedLeaves() external view onlyDelegated returns (uint32 _p0) {
+        return _poolReservedLeavesBody();
+    }
+
+    function poolNullifier(PqzPoolDigest calldata nf)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolNullifierRecord memory _p0)
+    {
+        return _poolNullifierBody(nf);
+    }
+
+    function poolStepA(PqzPoolDigest calldata nf) external view onlyDelegated returns (PqzPoolStepARecord memory _p0) {
+        return _poolStepABody(nf);
+    }
+
+    function poolLink(PqzPoolDigest calldata nf) external view onlyDelegated returns (PqzPoolLinkRecord memory _p0) {
+        return _poolLinkBody(nf);
+    }
+
+    function poolDeposit(uint64 n) external view onlyDelegated returns (PqzPoolDepositRecord memory _p0) {
+        return _poolDepositBody(n);
+    }
+
+    function poolDepositCount() external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositCountBody();
+    }
+
+    function poolDepositCount(bytes32 ua) external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositCountBody(ua);
+    }
+
+    function poolDepositAt(bytes32 ua, uint256 i) external view onlyDelegated returns (uint64 _p0) {
+        return _poolDepositAtBody(ua, i);
+    }
+
+    function poolDeliveries(uint64 from, uint256 count)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolDeliveryRecord[] memory _p0)
+    {
+        return _poolDeliveriesBody(from, count);
+    }
+
+    function poolAssocRoots() external view onlyDelegated returns (PqzPoolDigest[] memory _p0, uint64 _p1) {
+        return _poolAssocRootsBody();
+    }
+
+    function poolAspRoots() external view onlyDelegated returns (PqzPoolDigest[] memory _p0, uint64 _p1) {
+        return _poolAspRootsBody();
+    }
+
+    function poolDeposits(uint64 from, uint256 count)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolDepositRecord[] memory _p0)
+    {
+        return _poolDepositsBody(from, count);
+    }
+
+    function poolCompletions(uint64 from, uint256 count)
+        external
+        view
+        onlyDelegated
+        returns (uint64[] memory _p0, uint64 _p1)
+    {
+        return _poolCompletionsBody(from, count);
+    }
+
+    function poolSpends(uint64 from, uint256 count)
+        external
+        view
+        onlyDelegated
+        returns (PqzPoolSpend[] memory _p0, uint64 _p1)
+    {
+        return _poolSpendsBody(from, count);
+    }
+
+    function poolDepositHiddenStatement(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes32 binding
+    ) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolDepositHiddenStatementBody(t, commitment, delivery, binding);
+    }
+
+    function poolNoteInStatement(PqzPoolNoteIn calldata n) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolNoteInStatementBody(n);
+    }
+
+    function poolWithdrawStatement(PqzPoolWithdraw calldata w) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolWithdrawStatementBody(w);
+    }
+
+    function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolWithdrawHiddenStatementBody(w, out);
+    }
+
+    function poolStepAStatement(PqzPoolWithdrawStepA calldata w)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolStepAStatementBody(w);
+    }
+
+    function poolStepBStatement(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolStepBStatementBody(b, out);
+    }
+
+    function poolLinkStatement(PqzPoolLinkOpen calldata l, PqzPoolLink calldata link)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolLinkStatementBody(l, link);
+    }
+
+    function poolRagequitStatement(PqzPoolRagequit calldata r, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolRagequitStatementBody(r, out);
     }
 }

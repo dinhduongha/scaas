@@ -13,6 +13,7 @@ import "../governance/IGovernance.sol";
 import "./ITokenModule.sol";
 import "./NormalTokenCore.sol";
 import "../pqz/IPqzToken.sol";
+import "../pqz/pool/PqzPoolTypes.sol";
 import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";

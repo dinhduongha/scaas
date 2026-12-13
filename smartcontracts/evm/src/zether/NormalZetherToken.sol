@@ -12,6 +12,7 @@ import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
 import "../metatx/ITokenModule.sol";
 import "../pqz/IPqzToken.sol";
+import "../pqz/pool/PqzPoolTypes.sol";
 import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
