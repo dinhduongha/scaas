@@ -1510,7 +1510,7 @@ def self_test():
         globals()["OUT_DIR"] = t  # run() refuses before its first RPC call
         try:
             run(1, 2, 3)
-        except SystemExit as e:
+        except (SystemExit, Exception) as e:  # noqa: BLE001 (no RPC here: a run past the check fails on its first call)
             msg = str(e)
         finally:
             globals()["OUT_DIR"] = out0
