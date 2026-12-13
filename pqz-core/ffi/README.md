@@ -38,15 +38,28 @@ flowchart LR
 ## Status codes
 
 `pqz_precompile` returns a status and, for status 0, writes a 32-byte answer into `out`: `…01` (valid), `…00`
-(invalid) or the self-test hash.
+(invalid) or the self-test hash. `pqz_precompile_bytes` (the counted entry, PQP-0054 "The native boundary") takes a
+capacity `cap` and reports in `*written` the bytes it wrote: 32 for every word (ops 1–12, 14, 15 and an op 13 refusal),
+64 or 128 for op 13's `APPEND` and 2,048 for its `PATH`; `pqz_precompile` is the same call with `out_len` as the
+capacity and the count dropped.
 
 | Status | Meaning | `out` | What the node does |
 |---|---|---|---|
 | 0 | ok | `out[0..32]` holds `…01`, `…00` or the self-test hash | uses the answer |
 | 1 | revert: the input is over the set's `MAX_INPUT` (`pqz_max_input()`: 524,288 B at every set since the R0 review fix, 2026-10-25 (`n2048-kmax1024` had 393,216 B before); largest input at `n2816-kmax65536` 394,117 B, R_TXM M = 8 with the auditor at `MAX_PROOF`); the node takes its limit from the same function (plan 5h Task 8d) | zeroed | the call reverts |
-| 2 | bad arguments (`input` NULL with `len` > 0, `out` NULL, or `out_len` < 32) | nothing written | — |
+| 2 | bad arguments (`input` NULL with `len` > 0, `out` NULL, `written` NULL, or `pqz_precompile`'s `out_len` < 32) | nothing written | — |
 | 3 | a panic in the decode / verify logic was caught. It is caused by the input, so every node hits it on the same input | `…00` (invalid) | treats the input as invalid and logs it |
 | 4 | node fault: a fault of this node, not of the input (see "Faults" below) | untouched, no result | stops block processing; never records the input as invalid |
+| 5 | capacity: the result is longer than the capacity given (an op 13 result) | nothing written, count 0, no partial result | the caller's error: calls again with room for the result |
+
+**The Falcon export** `pqz_fndsa_verify(logn, input, len)` (fndsa-precompile spec FP-3; the Merkle hash plan's Task 7b;
+UNAUDITED) has its own three statuses (controller call 8), any other value illegal:
+
+| Status | Meaning | What the node does |
+|---|---|---|
+| 0 (`PQZ_FNDSA_VERDICT_0`) | the word 0: a frame shorter than `PK + SIG`, `pk[0] ≠ logn`, `sig[0] ≠ 0x30 + logn` (no library call), or falcon-rs's `FALCON_ERR_FORMAT` / `FALCON_ERR_BADSIG` | answers the word 0 |
+| 1 (`PQZ_FNDSA_VERDICT_1`) | the word 1: falcon-rs's padded `falcon_verify` returned 0 | answers the word 1 |
+| 2 (`PQZ_FNDSA_FAULT`) | never a word: a degree other than 9 / 10, `input` NULL with `len` > 0, any other falcon-rs code (`SIZE`, `BADARG`, `INTERNAL`, `RANDOM`, unknown) or a caught panic | stops block processing |
 
 The function is thread-safe. Natively it never unwinds or aborts. The wasm32 build is `panic = abort`, but it is for
 clients only; a native build with `panic = abort` is a compile error.
@@ -56,8 +69,11 @@ clients only; a native build with `panic = abort` is a compile error.
 | Entry | What it does |
 |---|---|
 | `pqz_precompile(input, len, out, out_len) -> int` (`pqz_ffi.h`) | the C ABI the node calls (P/Invoke); status codes in the table above |
+| `pqz_precompile_bytes(input, len, out, cap, written) -> int` (`pqz_ffi.h`) | the counted entry: the same dispatch, the count of the bytes written in `*written` (op 13's results are longer than a word); status 5 when `cap` is below the result's length |
+| `pqz_fndsa_verify(logn, input, len) -> int` (`pqz_ffi.h`) | the Falcon precompile's verdict (fndsa-precompile FP-2, FP-3): `logn` 9 (`fndsa512`, pk 897 B, padded sig 666 B) or 10 (`fndsa1024`, 1,793 B, 1,280 B), `input` = `pk ‖ sig ‖ msg`; falcon-rs 0.4.0 `round3` (the vendored 0.3.1 tree, the signer ua-rs's code, features `round3` + `fpemu` as ua-rs's) behind the export's own length and header checks; statuses above. Rust: `fndsa::verify(logn, &[u8]) -> i32`. Feature `test-hooks`: `fndsa::hooks` counts library calls and forces a return code or a panic. Tests: `tests/fndsa.rs` (every `wire` row of `smartcontracts/vectors/fndsa/verify.json`), `tests/fndsa_vectors.rs` (the vector file, falcon-rs's resolved features) |
 | `pqz_max_input() -> size_t` (`pqz_ffi.h`) | the build's input limit (`MAX_INPUT` of its parameter set); the node's limit (Nethermind `PqzNative.MaxInput`), so it is never a second literal (plan 5h Task 8d) |
-| `precompile(&[u8]) -> Result<[u8; 32], Error>` | the same in Rust: `Error::Revert`, `Error::NodeFault`; a caught input-caused panic gives `…00` |
+| `precompile(&[u8]) -> Result<[u8; 32], Error>` | the same in Rust: `Error::Revert`, `Error::NodeFault`, `Error::Capacity` (an op 13 result, longer than a word); a caught input-caused panic gives `…00` |
+| `precompile_bytes(&[u8]) -> Result<Vec<u8>, Error>` | the one dispatch's whole answer in Rust (a word, or an op 13 result) |
 | `decode(&[u8])` | `pqz_stmt::decode_input` (the crate re-exports `pqz_stmt` as `stmt`) |
 | `verify_input(&[u8]) -> Result<bool, NodeFault>` | decode, then run the id's verifier (ops 1–5 and 7) |
 | `pqz_offchain::verify_offchain(&[u8]) -> Result<bool, NodeFault>` (crate `offchain/`) | the off-chain verifier's entry (three-key spec K3-0004; UNAUDITED): `verify_input` plus `PQZL_SPLIT_ID` (the split transfer of opening tokens, `R_TXS` / `R_TXS0`, which the precompile never serves), same decode, same verifiers; an input-caused panic gives `false`. A crate of its own because the plugin's library carries the checksums of this crate's sources in its debug info (an edit here, a comment too, moves `ExpectedLibrarySha256`). Tests: `offchain/tests/offchain.rs`; `vectors/replay_wasm.mjs` (wasm32); `negative.json` `split_rows` |
@@ -187,7 +203,10 @@ kat_digest = keccak256(A digest ‖ keccak256(pk) ‖ keccak256(u ‖ v) ‖ M �
 `smartcontracts/vectors/pqz/<set>/` (`n2048-kmax1024`: `smartcontracts/vectors/pqz/`; D9, R4). Every value comes from this crate (`pqzl` keygen / enc / dec / `encrypt`,
 `prove`), and every expected output from `pqz_precompile` and `selftest::selftest()`. `--check` regenerates them and
 compares byte for byte. `vectors/run.sh` runs it together with `pqz_kat.py --check`, `vectors/tamper.py` and the
-wasm32 replay `vectors/replay_wasm.mjs` (through `wasm/`).
+wasm32 replay `vectors/replay_wasm.mjs` (through `wasm/`, built with the pool circuit cache off: each pool verify
+builds its circuit) and, at a set with a pool, `vectors/replay_wasm_cached.mjs` (through `wasm/` built again with
+`cache-on-demand`: the pool verifier's values-free pass over a cached circuit; its pool positives valid, its forced
+and cheat rows refused).
 
 **C core build (feature `pqzl-c`).** `build.rs` compiles
 `../pqzl/src/{pqz_lazer,pqz_ntt,pqz_arena,pqz_rel,pqz_keys,pqz_sv}.c` with the flags of `pqzl/build.sh` (clang,

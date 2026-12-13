@@ -293,8 +293,10 @@ fn digits(x: u64) -> [u8; 16] {
 }
 
 fn coeffs(b: &[u8]) -> Vec<u64> {
-    b.chunks_exact(8)
-        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+    b.as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| u64::from_be_bytes(*c))
         .collect()
 }
 
@@ -1311,13 +1313,13 @@ fn opening_rejects(
     // list), an mlkemCt valid for another UA's key (O_t sealed to the auditor's opening KEM key), the auditor's sealed seed
     // given to the recipient, a flipped mlkemCt bit (implicit rejection), an aad of another chain and of another key
     // version (the honest O_t under the edited credit's aad_t, given as `aad`), a malformed auditor kemPk
-    const low: [u8; 32] = [
+    const LOW: [u8; 32] = [
         0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4,
         0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49,
         0xb8, 0x00,
     ];
     let mut lo = c.to.opening.to_vec();
-    lo[op::MLKEM_CT..op::MLKEM_CT + 32].copy_from_slice(&low);
+    lo[op::MLKEM_CT..op::MLKEM_CT + 32].copy_from_slice(&LOW);
     let other_ua = op::seal(
         Role::Recipient,
         c,
@@ -2447,7 +2449,7 @@ fn align_r(w: &[i64], b: i64) -> Vec<i64> {
     });
     let (mut r, mut left) = (vec![0i64; N], b);
     for (_, a, k) in c {
-        if 2 * a + 1 <= left {
+        if 2 * a < left {
             left -= 2 * a + 1;
             r[k] += w[k].signum();
         }
@@ -2544,6 +2546,7 @@ fn aggregate(ct: &[u8], n: u64, plain: u64) -> Vec<u8> {
 }
 
 /// The receiver's debit R_TX over T: out = Enc({T: v, receiver: bp, A: v}, WC_OUT), v = 1,000,000, fee 7.
+#[allow(clippy::too_many_arguments)] // one named input per field of the vector row
 fn debit(
     kr: &Key,
     kt: &Key,

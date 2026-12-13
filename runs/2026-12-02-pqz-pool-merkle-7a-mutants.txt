@@ -1,0 +1,10 @@
+# merkle-7a mutants at commit 05c816e9a (name | outcome | test)
+fv-norm-below | killed | python3 -I smartcontracts/vectors/fndsa/check.py "$T/fndsa/verify.json"; rc=$?; rm -rf "$T"; exit $rc
+fv-timed-one-length | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_timed_rows_cover_fit
+fv-probe-twin-equal | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_probe_rows_pair
+fv-input-unhashed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fndsa_vectors fndsa_inputs_digest
+fs-norm-strict | killed | CAPPED_MEM=3G ${CAPPED:-../../scripts/capped} forge test --match-path test/ua/FnDsaVectors.t.sol --match-test test_wire_rows
+fs-dec-2048 | killed | CAPPED_MEM=3G ${CAPPED:-../../scripts/capped} forge test --match-path test/ua/FnDsaVectors.t.sol --match-test test_wire_rows
+fs-dec-minus-zero | killed | CAPPED_MEM=3G ${CAPPED:-../../scripts/capped} forge test --match-path test/ua/FnDsaVectors.t.sol --match-test test_wire_rows
+fs-pk-coeff-q | killed | CAPPED_MEM=3G ${CAPPED:-../../scripts/capped} forge test --match-path test/ua/FnDsaVectors.t.sol --match-test test_wire_rows
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

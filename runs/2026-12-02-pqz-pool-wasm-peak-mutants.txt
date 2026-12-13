@@ -1,0 +1,4 @@
+# wasm-peak mutants at commit 455f888a0 (name | outcome | test)
+expect-never-compares | killed | ${CAPPED:-../../../scripts/capped} sh peak_check.sh target/n2304-kmax4096-wasm/wasm32-unknown-unknown/release/prove_cost.wasm ../../nethermind/runs/2026-12-09-wasm-peak-n2304-kmax4096.json 39
+expect-not-in-rc | killed | ${CAPPED:-../../../scripts/capped} sh peak_check.sh target/n2304-kmax4096-wasm/wasm32-unknown-unknown/release/prove_cost.wasm ../../nethermind/runs/2026-12-09-wasm-peak-n2304-kmax4096.json 39
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

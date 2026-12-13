@@ -17,6 +17,10 @@ crate-type = ["staticlib"]
 pqz-ffi = { path = "../ffi", default-features = false, features = ["fuzz", "pqzl-rust"] }
 # target `offchain`: the off-chain verifier's entry (three-key spec K3-0004), on the same pqz-ffi build
 pqz-offchain = { path = "../ffi/offchain", default-features = false }
+# op 13's oracle (the Merkle hash plan's Task 7): the reference compression and the empty subtrees of the pool hash, never
+# the op's optimised code; feature `pool`, which build.sh sets at a set with PQZH (the set feature reaches this crate
+# through pqz-ffi's own `pqzh-ligero?/set-<set>`)
+pqzh-ligero = { path = "../pqzh/ligero", default-features = false, optional = true }
 
 [features]
 # the parameter set (pqz-core/params/sets/<set>, one per build): n2304-kmax4096 by default (pqz-ffi's); build.sh: PQZ_SET
@@ -27,6 +31,8 @@ set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
 set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384"]
 set-n2816-kmax65536 = ["pqz-ffi/set-n2816-kmax65536"]
 # END gen_set.py sets
+# op 13's reference oracle (above); build.sh: at every set whose set.toml has `pqzh = true`
+pool = ["dep:pqzh-ligero", "pqz-ffi/pqzh"]
 # mode `pqzl-diff` (pqzl-rust plan Task 11; PQZ_FUZZ_MODE=pqzl-diff build.sh): also the C core (ASan + UBSan, pqz-ffi's
 # `pqzl::c`), compared with the Rust core on every PQZL input (verdict, pqz_test_mutate bytes)
 pqzl-diff = ["pqz-ffi/pqzl-c"]

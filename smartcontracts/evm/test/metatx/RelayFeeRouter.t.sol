@@ -823,11 +823,11 @@ contract RelayFeeRouterTest is PqzRegistryBase {
 
     /// Relay gas, logged (spec §7.1; CTR-MTX-0027's estimate ≈ +200–230 k on Amsterdam with an ECDSA payer): the bare
     /// call (`mtxExecute` by the relayer), `relay` with an ECDSA payer (open mode, bound payee) and `relay` with an
-    /// `mldsa65` payer (the precompile at its calibrated price, 100,006, as `MtxSplitOverhead.t.sol`), each from the same
+    /// `mldsa65` payer (the precompile at its calibrated price, 151,718, as `MtxSplitOverhead.t.sol`), each from the same
     /// state (snapshots), each its own transaction (`isolate`): regular / state (EIP-8037) gas.
     function test_relayGas_ecdsaAndMldsa65() public {
         vm.clearMockedCalls();
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         bytes memory cd = _call(0, address(0));
         bytes32 ref = _ref(address(target), cd);
         uint256 snap = vm.snapshotState();

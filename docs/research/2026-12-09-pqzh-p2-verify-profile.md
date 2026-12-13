@@ -198,6 +198,27 @@ valid, 83 invalid; the pool and PQZH calibration corpora: 976 + 947 rows; in all
 refused at decoding). Mutants: `runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`, 13 killed, 1 equivalent (the
 partial-round mix, as above).
 
+After the code review (Codex, 2026-12-10; each finding verified, then fixed; no proof, transcript, parameter, id or
+vector byte moves): `circuit()` and `comb()` exist on `B<Fq>` only and the pass's `comb_with` requires the cached
+circuit; the `Val` closures are `Fn + Copy + Sync + 'static`, so a closure cannot carry a value out through a capture
+(compile_fail doc tests); withdraw assembles the change's 16 hash inputs a′‖ρ′ in a stack array, with no separate heap
+copy (the builder's rows still hold the words, wiped on drop; `tests/pool_wipe.rs`); the differential requires the full
+build to refuse what both values-free builds refuse and requires `cheat.json` at n2304-kmax4096; the wasm32 replay has
+a cached run on an on-demand module (`ffi/vectors/replay_wasm_cached.mjs`). The equivalent mutant left the list.
+
+Round 2 (Codex, 2026-12-10) and the owner's A-6 ruling (2026-12-12): `Val` has named operations only (add_const,
+lin, mul, square, cube, range_word, bit, carry, select, select_kept, tcompress, sponge), each computed by `Fq` and
+nothing on `NoVal`, so generic pool code passes no closure to a value and only the `Fq` impls compute on one
+(compile_fail doc test); `Val` has no `Debug`; `tests/pool_channels.rs` lists the unwind catchers and statics that a
+text scan of `src/pool/` finds (a declaration inside a line or a helper elsewhere escapes it). The wipe test counts
+heap allocations during the a′‖ρ′ assembly (it read freed memory before); the ordinary wasm32 module builds again at
+n2816-kmax65536 (pqzh-ligero only in the on-demand build).
+
+Round 3 (Codex, 2026-12-12): an out-of-range word no longer panics inside generic code, where a gadget that catches the
+unwind could read a witness bit. `range_word` records the overflow in a value of the builder, and only `B<Fq>`'s
+`check()` and `circuit()` read it and panic `RangeOverflow` on an honest builder. The type guards values only: the
+gadgets still receive the witness's raw words. The record, `runs/2026-12-02-pqz-pool-p1bp2-mutants.txt`: 43 of 43 killed.
+
 Native A/B of the port (2026-12-10, host quiet by the controller's word, load average 2.94 at the start and 2.45 at the
 end): whole `pool::rel::try_verify` of the op 9 rows, a harness built once against b95488424 and once against
 28e49633f (pqzh-ligero unchanged in af5a9dfe2), 200 calls after 3 warm-up calls per run, three interleaved rounds,

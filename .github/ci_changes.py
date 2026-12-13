@@ -18,6 +18,7 @@ env DISPATCH_BASE (default `origin/dev`, fetched from origin if absent) and HEAD
 base that does not resolve runs every job.
 """
 
+import fnmatch
 import json
 import os
 import subprocess
@@ -71,7 +72,8 @@ JOBS = {
     "docs": [""],
     "clientkeys": ["clients/clientkeys/", "smartcontracts/", "scaas-node/src/"] + VENDOR,
     # the directories the pqz job builds and tests (pqzl, ffi, stmt, pqzh/ligero, params, fuzz); pqz-core/nethermind/ (chain
-    # scripts, the C# plugin), artifact/, glic/, research/, runs/ and the top-level gate scripts are run on the owner's machine
+    # scripts, the C# plugin), artifact/, glic/, research/, runs/ and the top-level gate scripts are run on the owner's machine,
+    # except the price checker's and the ML-DSA rows' files listed below
     "pqz": [
         "pqz-core/pqzl/",
         "pqz-core/ffi/",
@@ -81,6 +83,26 @@ JOBS = {
         "pqz-core/fuzz/",
         "pqz-core/gate-controls.sh",
         "smartcontracts/vectors/pqz/",
+        # the Falcon vector file (fndsa-precompile FP-7): fndsa-vectors --check, check.py and pqz-ffi's tests read it
+        "smartcontracts/vectors/fndsa/",
+        # the price checker and what its test runs (FP-10), the ML-DSA calibration rows and their generator (FP-7)
+        "pqz-core/nethermind/pq_price.py",
+        "pqz-core/nethermind/test_pq_price.py",
+        "pqz-core/nethermind/calibrate.sh",
+        "pqz-core/nethermind/chain/add-schedule.py",
+        # the chain scripts' self-checks and the provisional schedules against the sets' ids (FP-4; final L0 + L1 review D-3)
+        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/provisional-rows.py",
+        "pqz-core/nethermind/chain/check-provisional-ids.py",
+        "pqz-core/nethermind/chain/engine-pqz",
+        "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
+        # what fndsa-vectors --check regenerates verify.json from (FP-7)
+        "smartcontracts/vectors/ua/pq_external.json",
+        "smartcontracts/vectors/ua/rs_signatures.json",
+        "pqz-core/nethermind/mldsa_rows.mjs",
+        "pqz-core/nethermind/mldsa-rows.json",
+        # the @noble/post-quantum version mldsa_rows.mjs --check regenerates with
+        "clients/clientkeys/package-lock.json",
     ]
     + VENDOR
     + RT,
@@ -283,10 +305,19 @@ VECTORS_READ = {
 }
 
 
+# Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
+# core group the pqz job installs and checks; matched before the Markdown rule
+MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"]}
+
+
 def readers(p):
-    """The jobs a path names exactly (RUNS_READ, VECTORS_READ; () for a path no test reads), or None: the prefix rule."""
+    """The jobs a path names exactly (RUNS_READ, MD_READ, VECTORS_READ; () for a path no test reads), or None: the prefix
+    rule."""
     if p in RUNS_READ:
         return RUNS_READ[p]
+    md = next((js for pat, js in MD_READ.items() if fnmatch.fnmatchcase(p, pat)), None)
+    if md is not None:
+        return md
     if not read_by_tests(p):
         return ()
     return next((js for d, js in VECTORS_READ.items() if p.startswith(d)), None)
@@ -375,15 +406,39 @@ def main():
 if __name__ == "__main__":
     assert all(needed(None).values())
     assert needed(["pqz-core/fuzz/run.sh"]) == {j: j in ("pqz", "docs") for j in JOBS}
+    # fndsa-precompile FP-15 (the Merkle hash plan, Task 8): the Falcon vectors, falcon-rs's vendoring records and the
+    # vendor script start the pqz job; another vendoring record and vendor/README.md only docs
+    for p in (
+        "smartcontracts/vectors/fndsa/verify.json",
+        "smartcontracts/vectors/fndsa/check.py",
+        "pqz-core/nethermind/pq_price.py",
+        "pqz-core/nethermind/mldsa-rows.json",
+        "clients/clientkeys/package-lock.json",
+        "vendor/falcon-rs-0.4.0.VENDORED.md",
+        "vendor/falcon-rs-0.3.1.VENDORED.md",
+        "scripts/vendor.sh",
+    ):
+        assert needed([p])["pqz"], p
+    assert needed(["vendor/falcon-rs-0.4.0.VENDORED.md"]) == {j: j in ("pqz", "docs") for j in JOBS}
+    for p in ("vendor/forge-std-1.17.0.VENDORED.md", "vendor/README.md"):
+        assert needed([p]) == {j: j == "docs" for j in JOBS}, p
     for p in (
         "pqz-core/ffi/src/x.rs",
         "pqz-core/stmt/src/x.rs",
         "pqz-core/pqzh/ligero/src/x.rs",
         "pqz-core/fuzz/run.sh",
+        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/provisional-rows.py",
+        "pqz-core/nethermind/chain/check-provisional-ids.py",
+        "pqz-core/nethermind/chain/engine-pqz.json",
+        "pqz-core/nethermind/chain/engine-pqz-provisional-n2560.json",
+        "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
+        "smartcontracts/vectors/ua/pq_external.json",
+        "smartcontracts/vectors/ua/rs_signatures.json",
     ):
         assert needed([p])["pqz"], p
     for p in (
-        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/e2e.py",
         "pqz-core/nethermind/Nethermind.Pqz/X.cs",
         "pqz-core/gate.sh",
         "pqz-core/artifact/results.py",

@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.normpath(os.path.join(HERE, "..", ".."))
 REPO = os.path.normpath(os.path.join(CORE, ".."))
 sys.path.insert(0, HERE)
+import gen_pool_hash  # noqa: E402
 import gen_set as g  # noqa: E402
 
 S, S2, S3 = "n2304-kmax4096", "n2560-kmax16384", "n2816-kmax65536"
@@ -36,6 +37,17 @@ def tree(t):
         for f in os.listdir(g.vec_dir(s))
         if f in ("selftest.json", "statement_register.json", "proof_pqzl.json", "proof_pqzh.json")
     }
+    # PQP-0051 (L0 review X-2): the code the pool digest row reads its depth, layout tag and transcript label from
+    lig = os.path.join(CORE, "pqzh", "ligero", "src")
+    paths |= {
+        os.path.join(lig, "pool", "hash.rs"),
+        os.path.join(lig, "pool", "rel.rs"),
+        os.path.join(lig, "transcript.rs"),
+    }
+    # PQP-0051: POOL_SELFTEST's input, each pool set's selftest.json (T21; CI run 47623108083 found it missing here)
+    paths |= {g.pool_selftest_file(s) for s in g.sets()}
+    # what gen_pool_hash.py --check compares (gen_set.py runs it): the generator's own list of its outputs
+    paths |= {os.path.join(REPO, r) for s in gen_pool_hash.SETS for r in gen_pool_hash.outputs(s)}
     for p in paths:
         if os.path.exists(p):
             q = os.path.join(t, os.path.relpath(p, REPO))
@@ -210,6 +222,56 @@ def tools_env(t, dirty):
     return {**make_env(t, hdr), "PQZ_TOOLS": d}
 
 
+POOL_RS = f"pqz-core/params/sets/{S}/rust/pool_hash_mds.rs"
+
+
+def pool_edit(t):
+    """one digit of the design set's mds round constants changed (the generated output no longer the generator's)"""
+    rc = gen_pool_hash.parse_rust(open(os.path.join(REPO, POOL_RS), encoding="utf-8").read())["RC_FULL"][0][0]
+    edit(t, POOL_RS, f"[{rc}, ", f"[{rc ^ 1}, ")
+
+
+def pool_row_absent(t):
+    """the copy's id-digests.json without the design set's mds pool row, and the hash output edited"""
+    p = os.path.join(t, os.path.relpath(g.DIGESTS, REPO))
+    d = json.load(open(p, encoding="utf-8"))
+    del d[g.pool_ids(S)["mds"][0]]
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(json.dumps(d, indent=1, sort_keys=True) + "\n")
+    pool_edit(t)
+
+
+def drop_merkle_kat(t):
+    """the Merkle hash plan, Task 5: S2's pool selftest.json of the shape before merkle_kat (no merkleKat, no op 13
+    answers)"""
+    p = os.path.join(t, os.path.relpath(g.pool_selftest_file(S2), REPO))
+    with open(p, encoding="utf-8") as f:
+        d = json.load(f)
+    del d["merkleKat"], d["merkleAnswers"]
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+
+
+def write_refused_unchanged(t):
+    """gen_set.py --all on the copy; a changed id-digests.json turns a refusal into a pass of nothing"""
+    p = os.path.join(t, os.path.relpath(g.DIGESTS, REPO))
+    before = open(p, "rb").read()
+    rc, out = gen(t, "--all")
+    if open(p, "rb").read() != before:
+        return 0, out + "\nid-digests.json written"
+    return rc, out
+
+
+def no_hash_check_on_plain_write(t):
+    """the untouched copy's write runs no hash check; then, the hash output edited, the same write refuses"""
+    rc, out = gen(t, "--all")
+    if rc != 0 or "gen_pool_hash.py --check" in out:
+        return 1, out + "\nthe plain write ran the hash check, or failed"
+    pool_edit(t)
+    rc, out = gen(t, "--all")
+    return (0, out) if rc == 1 and "gen_pool_hash.py --check failed" in out else (1, out + "\nthe edited write passed")
+
+
 def composite(n):
     """a factor of n by trial division up to 10^5, else None (the control's modulus has a small one)"""
     return next((d for d in range(2, 100_000) if n % d == 0), None)
@@ -220,7 +282,9 @@ def main():
     comp = q - 16  # 9 mod 16, 46 bits, passes the budget; composite (no quadratic non-residue below 10^6)
     assert comp % 16 == 9 and composite(comp), "the composite modulus of the control"
     p = g.load(S)["pqzh_preset"]
-    case("untouched copy: gen_set.py --all --check", nothing, lambda t: gen(t, "--all", "--check"), 0)
+    # controller call 35: one --check per set (each within the 60 s bound of call 28), every set, the pool hash included
+    for s in g.sets():
+        case(f"untouched copy: gen_set.py {s} --check", nothing, lambda t, s=s: gen(t, s, "--check"), 0)
     case(
         "untouched copy: ks_check.py --all",
         nothing,
@@ -234,6 +298,22 @@ def main():
         lambda t: gen(t, S2)[0] == 0 and gen(t, S2, "--check") or (1, "the write failed"),
         1,
         "no vectors",
+    )
+    # PQP-0051: a pool set's selftest.json absent: the write pins zero with a warning, --check fails
+    case(
+        "PQP-51: no pool selftest.json: write, then --check fails",
+        lambda t: os.remove(os.path.join(t, os.path.relpath(g.pool_selftest_file(S2), REPO))),
+        lambda t: gen(t, S2)[0] == 0 and gen(t, S2, "--check") or (1, "the write failed"),
+        1,
+        "no pool self-test digest",
+    )
+    # PQP-0051 / PQP-0054 (the Merkle hash plan, Task 5): a pool set's selftest.json without merkle_kat: --check fails
+    case(
+        "PQP-54: a pool selftest.json without merkleKat: --check fails",
+        drop_merkle_kat,
+        lambda t: gen(t, S2, "--check"),
+        1,
+        "op 13 answers",
     )
     # PQP-0004: an unknown flag is refused, and writes nothing
     case("PQP-4: gen_set.py --chekc refused", nothing, lambda t: gen(t, "--chekc"), 1, "unknown")
@@ -307,6 +387,14 @@ def main():
         1,
         "bump the version",
     )
+    # pqz pool R2 (PQP-0051's clarification, controller call 25): the pool rows carry the accept limits too
+    case(
+        "F-PQP-3 (pool): max_proof changed under the same pool label: the write refused",
+        lambda t: edit(t, toml(S), f"max_proof = {p['max_proof']}", f"max_proof = {p['max_proof'] + 4096}"),
+        lambda t: gen(t, S),
+        1,
+        r"label scaas/pqz/pqzh-pool/[^ ]+ \(n2304-kmax4096\): bump the version",
+    )
     # F-I-4: an unknown set.toml key is refused
     case(
         "F-I-4: an unknown set.toml key",
@@ -369,6 +457,60 @@ def main():
         "restored",
     )
     case("A-6: (control) a new run is installed whole", nothing, codegen(new_run, installed=True), 0)
+    # pqz pool R0 (controller call 28): gen_set.py runs gen_pool_hash.py --check under --check and on a write of pool
+    # rows (one adding or changing a pool label's row), and on no other write
+    case(
+        "pool: a hash output edited: gen_set.py --all --check refuses",
+        pool_edit,
+        lambda t: gen(t, "--all", "--check"),
+        1,
+        "gen_pool_hash.py --check failed",
+    )
+    case(
+        "pool: a hash output edited and a pool row absent from id-digests.json: the write refuses",
+        pool_row_absent,
+        write_refused_unchanged,
+        1,
+        "gen_pool_hash.py --check failed",
+    )
+    case("pool: a write that touches no pool row runs no hash check", nothing, no_hash_check_on_plain_write, 0)
+    # controller call 29: a single-set run checks that set's hash outputs only (S's output edited, S2 checked)
+    case(
+        "pool: a single-set --check covers no set it was not asked for",
+        pool_edit,
+        lambda t: gen(t, S2, "--check"),
+        0,
+        rf"gen_pool_hash.py --check: {S2}: every output",
+    )
+    # L0 review V-8 (PQP-0003): pool_merged_withdraw a TOML boolean only; the quoted "false" (truthy as a string) is refused
+    case(
+        'pool V-8: pool_merged_withdraw = "false" (a string): gen_set.py refuses',
+        lambda t: edit(
+            t,
+            f"pqz-core/params/sets/{S2}/set.toml",
+            "pool_merged_withdraw = false ",
+            'pool_merged_withdraw = "false"',
+            1,
+        ),
+        lambda t: gen(t, S2, "--check"),
+        1,
+        "TOML boolean",
+    )
+    # L0 review X-2: the pool transcript label changed in the Rust code moves the digest row: --check refuses the stale
+    # row (the untouched copy above is its control)
+    case(
+        "pool X-2: the transcript label edited in transcript.rs: gen_set.py --check refuses",
+        lambda t: edit(
+            t,
+            "pqz-core/pqzh/ligero/src/transcript.rs",
+            'Seed::Pool => b"SCAAS-PQZH-POOL-LIGERO-V1"',
+            'Seed::Pool => b"SCAAS-PQZH-POOL-LIGERO-V9"',
+            1,
+        ),
+        lambda t: gen(t, S, "--check"),
+        1,
+        "bump the version",
+    )
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0
 

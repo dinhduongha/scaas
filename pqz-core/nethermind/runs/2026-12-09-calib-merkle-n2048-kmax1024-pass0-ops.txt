@@ -1,0 +1,8 @@
+PQ verify fndsa512: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify fndsa1024: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify mldsa44: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa65: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa87: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify rows checked once: 90, wrong 0
+# dry run (2026-12-09-calib-merkle-n2048-kmax1024-pass0-ops) set n2048-kmax1024; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff; no clock read, no price
+# image scaas/nethermind-pqz:2.2.0-merkle-n2048-kmax1024-calib sha256:8bc5b4153e1e3faed8c41bfae1f3e6b905e2efd440c454768f8b236e616b40c8; host load before: 11.74 7.33 7.63, after: 11.12 7.27 7.61

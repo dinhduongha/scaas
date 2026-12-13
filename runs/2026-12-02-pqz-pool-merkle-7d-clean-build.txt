@@ -1,0 +1,32 @@
+# pqz-pool Merkle hash plan Task 7d: clean-build evidence (fndsa-precompile FP-15), from commit a5e55fdfc2fa2cc6526e8198f579006282f75e4c,
+# one set at a time; full logs local, no timing reported. UNAUDITED.
+# ffi-export: NC=1 OUT=<dir> pqz-core/nethermind/ffi-hashes.sh a5e55fdfc <set> (the archive, then scripts/vendor.sh install core
+#   and check core into it, then the Dockerfile's ffi-export target, rust and ffi stages without the build cache, BuildKit
+#   --resource memory=3g, cargo -j 2 --locked). Exit 1 with NO against the old ExpectedLibrarySha256 is expected (Task 10
+#   renews the pins).
+# fresh: the same kind of archive (install core, check core), then the Dockerfile's fresh target (FRESH=1), same caps.
+# symbol: pqz_fndsa_verify among the library's defined dynamic symbols (nm -D); licence: LICENSE-falcon-rs.txt in the
+#   ffi-export output = vendor/falcon-rs-0.4.0/LICENSE.
+# control: runs/mutants/pqz-pool-l0-l1/cb_vendor_control.sh <set> (HEAD's archive, core installed and checked, one byte
+#   of vendor/falcon-rs-0.3.1/src/codec.rs changed in the context, the Dockerfile's ffi target): must stop at the rust
+#   stage's `scripts/vendor.sh check core` before any cargo command.
+
+set | ffi-export rc | fresh rc | symbol | pin (built sha256 | ExpectedLibrarySha256 at the commit | equal) | control
+n2048-kmax1024 | 0 (built; ffi-hashes rc 1: NO) | 0 | pqz_fndsa_verify, licence | 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff | 073866e42de233c17dfd6283c9a4872590819947184d8ab8789cec3e0fe02394 | NO | ok: the build stopped at scripts/vendor.sh check core, before cargo (docker rc=1)
+n2304-kmax4096 | 0 (built; ffi-hashes rc 1: NO) | 0 | pqz_fndsa_verify, licence | 90f56728e5c36c1ba1a2d6f0c8db9a06d9dd1da68f186a52ba0a7c62e9d41f43 | 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea | NO | ok: the build stopped at scripts/vendor.sh check core, before cargo (docker rc=1)
+n2560-kmax16384 | 0 (built; ffi-hashes rc 1: NO) | 0 | pqz_fndsa_verify, licence | a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99 | ee259c9914050037604057bc245763f659880f8e787e868501330bb592a4f222 | NO | ok: the build stopped at scripts/vendor.sh check core, before cargo (docker rc=1)
+n2816-kmax65536 | 0 (built; ffi-hashes rc 1: NO) | n/a (fresh-proofs has no set-n2816-kmax65536 feature, the calib image is per pool set since ccec29530; cargo stopped at the feature check) | pqz_fndsa_verify, licence | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | 41f24eb629c66eba8eee16abf9bac0762cc099d749f6c7f29033fc26d795a24a | NO | ok: the build stopped at scripts/vendor.sh check core, before cargo (docker rc=1)
+
+## lines
+# vendor core installed and checked: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85) falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40) 
+n2048-kmax1024 | 95ca2f866ca397038987080a0152c1a478d777e7fcdfef75b0ca579b41c6d5ff | 073866e42de233c17dfd6283c9a4872590819947184d8ab8789cec3e0fe02394 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+vendor: falcon-rs-0.3.1 MISMATCH: tree fc6f553300db87dd2e7b6cb63f1ab5c6d4a19dcd, pin 315fb462132276c5cdf64dca2ee094f9652c5f85
+# vendor core installed and checked: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85) falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40) 
+n2304-kmax4096 | 90f56728e5c36c1ba1a2d6f0c8db9a06d9dd1da68f186a52ba0a7c62e9d41f43 | 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+vendor: falcon-rs-0.3.1 MISMATCH: tree fc6f553300db87dd2e7b6cb63f1ab5c6d4a19dcd, pin 315fb462132276c5cdf64dca2ee094f9652c5f85
+# vendor core installed and checked: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85) falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40) 
+n2560-kmax16384 | a4a16b2d5081738cf93911431be4a4d48c33a936d2a17c1bf5f60a55bf1a2a99 | ee259c9914050037604057bc245763f659880f8e787e868501330bb592a4f222 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+vendor: falcon-rs-0.3.1 MISMATCH: tree fc6f553300db87dd2e7b6cb63f1ab5c6d4a19dcd, pin 315fb462132276c5cdf64dca2ee094f9652c5f85
+# vendor core installed and checked: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85) falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40) 
+n2816-kmax65536 | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | 41f24eb629c66eba8eee16abf9bac0762cc099d749f6c7f29033fc26d795a24a | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | toolchain 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+vendor: falcon-rs-0.3.1 MISMATCH: tree fc6f553300db87dd2e7b6cb63f1ab5c6d4a19dcd, pin 315fb462132276c5cdf64dca2ee094f9652c5f85

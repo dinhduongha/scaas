@@ -1,0 +1,142 @@
+0	invalid	expect 1	vec NOTE-IN A0C0L0U0 mds
+1	invalid	expect 1	vec NOTE-IN A0C1L0U0 mds
+2	invalid	expect 1	vec WITHDRAW A0C0L0U0 mds
+3	invalid	expect 1	vec WITHDRAW A0C0L1U0 mds
+4	invalid	expect 1	vec WITHDRAW A0C1L0U0 mds
+5	invalid	expect 1	vec WITHDRAW A0C1L1U0 mds
+6	invalid	expect 1	vec WITHDRAW A1C0L0U0 mds
+7	invalid	expect 1	vec WITHDRAW A1C0L1U0 mds
+8	invalid	expect 1	vec WITHDRAW A1C1L0U0 mds
+9	invalid	expect 1	vec WITHDRAW A1C1L1U0 mds
+10	invalid	expect 1	vec WITHDRAW-COMMIT A0C0L0U0 mds
+11	invalid	expect 1	vec WITHDRAW-COMMIT A0C0L1U0 mds
+12	invalid	expect 1	vec WITHDRAW-COMMIT A0C1L0U0 mds
+13	invalid	expect 1	vec WITHDRAW-COMMIT A0C1L1U0 mds
+14	invalid	expect 1	vec WITHDRAW-COMMIT A1C0L0U0 mds
+15	invalid	expect 1	vec WITHDRAW-COMMIT A1C0L1U0 mds
+16	invalid	expect 1	vec WITHDRAW-COMMIT A1C1L0U0 mds
+17	invalid	expect 1	vec WITHDRAW-COMMIT A1C1L1U0 mds
+18	invalid	expect 1	vec WITHDRAW-HIDDEN A0C0L0U0 mds
+19	invalid	expect 1	vec WITHDRAW-HIDDEN A0C0L0U1 mds
+20	invalid	expect 1	vec WITHDRAW-HIDDEN A0C1L0U0 mds
+21	invalid	expect 1	vec WITHDRAW-HIDDEN A0C1L0U1 mds
+22	invalid	expect 1	vec NOTE-OUT A0C0L0U0 mds
+23	invalid	expect 1	vec NOTE-OUT A0C0L0U1 mds
+24	invalid	expect 1	vec RAGEQUIT-PUB A0C0L0U0 mds
+25	invalid	expect 1	vec RAGEQUIT-PUB A0C1L0U0 mds
+26	invalid	expect 1	vec RAGEQUIT-HID A0C0L0U0 mds
+27	invalid	expect 1	vec RAGEQUIT-HID A0C0L0U1 mds
+28	invalid	expect 1	vec RAGEQUIT-HID A0C1L0U0 mds
+29	invalid	expect 1	vec RAGEQUIT-HID A0C1L0U1 mds
+30	invalid	expect 1	vec LINK A0C0L0U0 mds
+31	invalid	expect 1	vec NOTE-IN A0C1L0U0 p2
+32	invalid	expect 1	vec WITHDRAW-COMMIT A1C1L1U0 p2
+33	invalid	expect 1	vec WITHDRAW-HIDDEN A0C1L0U1 p2
+34	invalid	expect 1	vec NOTE-OUT A0C0L0U1 p2
+35	invalid	expect 1	vec RAGEQUIT-PUB A0C0L0U0 p2
+36	invalid	expect 1	vec RAGEQUIT-HID A0C0L0U1 p2
+37	invalid	expect 1	vec LINK A0C0L0U0 p2
+38	invalid	expect 0	vec cheat pool_withdraw::cheat_ak/PUB
+39	invalid	expect 0	vec cheat pool_withdraw::cheat_ak/STEP_A
+40	invalid	expect 0	vec cheat pool_withdraw::cheat_ivk/PUB
+41	invalid	expect 0	vec cheat pool_withdraw::cheat_ivk/STEP_A
+42	invalid	expect 0	vec cheat pool_withdraw::cheat_addr/PUB
+43	invalid	expect 0	vec cheat pool_withdraw::cheat_addr/STEP_A
+44	invalid	expect 0	vec cheat pool_withdraw::cheat_nf_nk/PUB
+45	invalid	expect 0	vec cheat pool_withdraw::cheat_nf_nk/STEP_A
+46	invalid	expect 0	vec cheat pool_withdraw::cheat_root
+47	invalid	expect 0	vec cheat pool_withdraw::cheat_asp_leaf_raw_label
+48	invalid	expect 0	vec cheat pool_withdraw::cheat_asp_bit
+49	invalid	expect 0	vec cheat pool_withdraw::cheat_asp_root
+50	invalid	expect 0	vec cheat pool_withdraw::cheat_nf
+51	invalid	expect 0	vec cheat pool_withdraw::cheat_nf_free_idx
+52	invalid	expect 0	vec cheat pool_withdraw::cheat_owner2
+53	invalid	expect 0	vec cheat pool_withdraw::cheat_beta_prime_one
+54	invalid	expect 0	vec cheat pool_withdraw::cheat_change_p
+55	invalid	expect 0	vec cheat pool_withdraw::cheat_spent_p
+56	invalid	expect 0	vec cheat pool_withdraw::cheat_link_label
+57	invalid	expect 0	vec cheat pool_withdraw::cheat_link_commit
+58	invalid	expect 0	vec cheat pool_withdraw::cheat_cw
+59	invalid	expect 0	vec cheat pool_withdraw::cheat_carry_5
+60	invalid	expect 0	vec cheat pool_withdraw::cheat_carry_field
+61	invalid	expect 0	vec cheat pool_withdraw::cheat_change_limb
+62	invalid	expect 0	vec cheat pool_withdraw::cheat_w_limb
+63	invalid	expect 0	vec cheat pool_creator::cheat_beta_not_boolean
+64	invalid	expect 0	vec cheat pool_creator::cheat_x_not_boolean
+65	invalid	expect 0	vec cheat pool_creator::cheat_beta_prime_flag
+66	invalid	expect 0	vec cheat pool_creator::cheat_passed_twice
+67	invalid	expect 0	vec cheat pool_creator::cheat_second_pass
+68	invalid	expect 0	vec cheat pool_creator::cheat_rho_next
+69	invalid	expect 0	vec cheat pool_creator::cheat_first_pass_bare_pi
+70	invalid	expect 0	vec cheat pool_creator::cheat_vmemo_pad
+71	invalid	expect 0	vec cheat pool_creator::cheat_pad_bare_pi
+72	invalid	expect 0	vec cheat pool_creator::cheat_pad_domain
+73	invalid	expect 0	vec cheat pool_creator::cheat_nf_creator_uses_nk
+74	invalid	expect 0	vec cheat pool_creator::cheat_c1_ak
+75	invalid	expect 0	vec cheat pool_creator::cheat_c1_ivk
+76	invalid	expect 0	vec cheat pool_creator::cheat_c1_addr
+77	invalid	expect 0	vec cheat pool_hidden::cheat_shared_r/op 10
+78	invalid	expect 0	vec cheat pool_hidden::cheat_va_digits/op 10
+79	invalid	expect 0	vec cheat pool_hidden::cheat_shared_r/op 11
+80	invalid	expect 0	vec cheat pool_hidden::cheat_va_digits/op 11
+81	invalid	expect 0	vec cheat pool_hidden::cheat_w_digits_conservation
+82	invalid	expect 0	vec cheat pool_hidden::cheat_noteout_cw
+83	invalid	expect 0	vec cheat pool_hidden::cheat_h_digit_16/C0 U0
+84	invalid	expect 0	vec cheat pool_hidden::cheat_noteout_digit_16/U0
+85	invalid	expect 0	vec cheat pool_hidden::cheat_h_enc/C0 U0
+86	invalid	expect 0	vec cheat pool_hidden::cheat_noteout_enc/U0
+87	invalid	expect 0	vec cheat pool_hidden::cheat_e2a_norm
+88	invalid	expect 0	vec cheat pool_hidden::cheat_l3_remainder
+89	invalid	expect 0	vec cheat pool_hidden::cheat_h_ak/C0
+90	invalid	expect 0	vec cheat pool_hidden::cheat_h_ivk/C0
+91	invalid	expect 0	vec cheat pool_hidden::cheat_h_addr/C0
+92	invalid	expect 0	vec cheat pool_hidden::cheat_h_nf_nk/C0
+93	invalid	expect 0	vec cheat pool_note_in::cheat_c_beta
+94	invalid	expect 0	vec cheat pool_note_in::cheat_c_p
+95	invalid	expect 0	vec cheat pool_note_in::cheat_beta_two
+96	invalid	expect 0	vec cheat pool_note_in::cheat_cm_value
+97	invalid	expect 0	vec cheat pool_note_in::cheat_beta_c0
+98	invalid	expect 0	vec cheat pool_note_in::cheat_r_norm
+99	invalid	expect 0	vec cheat pool_note_in::cheat_e1_norm
+100	invalid	expect 0	vec cheat pool_note_in::cheat_ni_digit_16/C0
+101	invalid	expect 0	vec cheat pool_note_in::cheat_ni_enc/C0
+102	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_leaf/C0
+103	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_nf/C0
+104	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_ak/hid=false
+105	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_ivk/hid=false
+106	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_addr/hid=false
+107	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_nf_nk/hid=false
+108	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_payout_value/C0
+109	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_va_digits
+110	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_shared_r
+111	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_enc/C0 U0
+112	invalid	expect 0	vec cheat pool_ragequit_link::cheat_rq_digit_16/C0 U0
+113	invalid	expect 0	vec cheat pool_ragequit_link::cheat_link_digit_16
+114	invalid	expect 0	vec cheat pool_ragequit_link::cheat_link_digit8
+115	invalid	expect 0	vec cheat pool_ragequit_link::cheat_link_commit
+116	invalid	expect 0	vec cheat pool_ragequit_link::cheat_link_enc
+117	invalid	expect 0	vec forced WITHDRAW A1C0L0U0 as WITHDRAW-COMMIT A0C0L0U0 mds
+118	invalid	expect 0	vec forced WITHDRAW-COMMIT A0C0L0U0 as WITHDRAW A1C0L0U0 mds
+119	invalid	expect 0	vec forced WITHDRAW A1C0L0U0 as WITHDRAW-COMMIT A0C0L0U0 p2
+120	invalid	expect 0	vec forced WITHDRAW-COMMIT A0C0L0U0 as WITHDRAW A1C0L0U0 p2
+121	valid	expect 1	TRANSFER pqzh
+122	valid	expect 1	TRANSFER0 pqzh
+123	valid	expect 1	BURN pqzh
+124	valid	expect 1	REFRESH pqzh
+125	valid	expect 1	REGISTER pqzh
+126	valid	expect 1	DISCLOSE-SENDER pqzh
+127	valid	expect 1	DISCLOSE-RECEIVER pqzh
+128	valid	expect 1	DISCLOSE-AUDITOR pqzh
+129	valid	expect 1	M1-on pqzh
+130	valid	expect 1	M2-on pqzh
+131	valid	expect 1	M4-on pqzh
+132	valid	expect 1	M1-off pqzh
+133	valid	expect 1	M2-off pqzh
+134	valid	expect 1	M4-off pqzh
+135	valid	expect 1	M2-off-two-real pqzh
+136	valid	expect 1	M4-off-decoys pqzh
+137	valid	expect 1	M8-on-boundary-leg5-auditor pqzh
+138	valid	expect 1	M8-on-boundary-leg6-auditor pqzh
+139	valid	expect 1	M4-on-leg2-auditor pqzh
+140	valid	expect 1	M8-on-boundary-leg6-receiver pqzh
+141	valid	expect 1	M4-on-leg1-auditor pqzh

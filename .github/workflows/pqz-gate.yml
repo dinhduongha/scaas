@@ -68,6 +68,13 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h .
+      # as scaas-ci's pqz job, before the first cargo command (rust-cache's included): group core holds falcon-rs 0.4.0
+      # and the 0.3.1 it re-exports, pqz-ffi's path dependency (the Falcon export, fndsa-precompile FP-15: git holds no
+      # vendor/ tree, a tampered one stops the run here); kat and research are fetched and checked only
+      - name: vendor/ groups core, kat and research at their pins
+        run: |
+          scripts/vendor.sh install core kat research
+          scripts/vendor.sh check core kat research
       # clang 18 as `clang` (Ubuntu 24.04's default clang, the C core's compiler of record; 26.04's image carries clang 20 to
       # 22, so LLVM 18's bin goes first on PATH: cc stays gcc), clang-18 of ub_test.sh / fuzz/build.sh, libFuzzer,
       # wasm-ld-18 (the C core's wasm32 build, fnv/cwasm), llvm-nm-18 (check_symbols.sh reads the wasm32 objects; GNU nm
@@ -112,13 +119,8 @@ jobs:
       - name: clientkeys dependencies
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
-      # as scaas-ci's pqz job: fetched and checked only, no gate step builds or runs them (group core is ua-rs's and forge's:
-      # no pqz-core crate reads it)
-      - name: vendor/ groups kat and research at their pins
-        run: |
-          scripts/vendor.sh install kat research
-          scripts/vendor.sh check kat research
-      # the step scripts build with cargo --offline: fetch every crate they build, at its committed lockfile
+      # the step scripts build with cargo --offline: fetch every crate they build, at its committed lockfile (--locked: a
+      # lockfile its manifest would move fails here, so the --offline builds below resolve exactly the committed graphs)
       - name: cargo fetch (locked)
         working-directory: pqz-core
         run: |
@@ -135,6 +137,9 @@ jobs:
           for s in $SEED; do echo "step/$s $T"; done >"runs/gate/$PQZ_SET-state"
           echo "tree $T; recorded for the other part: $SEED"
           ./gate.sh
+      # every build resolved the committed lockfiles (fndsa-precompile FP-15: built --locked): none moved
+      - name: lockfiles unchanged
+        run: git diff --exit-code -- '*Cargo.lock'
       - name: step table
         if: always()
         run: python3 -I .github/pqz_gate_summary.py "pqz-core/runs/gate/$PQZ_SET-progress.txt" >>"$GITHUB_STEP_SUMMARY" || true

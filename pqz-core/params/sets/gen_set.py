@@ -48,6 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.normpath(os.path.join(HERE, "..", ".."))
 REPO = os.path.normpath(os.path.join(CORE, ".."))
 sys.path.insert(0, os.path.join(CORE, "pqzl", "params", "n-study"))
+sys.path.insert(0, HERE)  # gen_pool_hash.py (the pool hash outputs, PQP-0051)
 from budget import budget  # noqa: E402
 
 N2048 = "n2048-kmax1024"  # pqz-stmt's set without a feature, vectors in smartcontracts/vectors/pqz/ itself (pqz-ffi's default is n2304-kmax4096)
@@ -179,10 +180,151 @@ def check_ids():
     """every id of every set distinct, none retired (a proof of one set never verifies under another set's id)"""
     seen = {}
     for s in sets():
-        for sys_, (lab, h) in ids(s).items():
+        for sys_, (lab, h) in list(ids(s).items()) + [(f"pool {m}", x) for m, x in pool_ids(s).items()]:
             assert lab not in RETIRED and h.hex() not in RETIRED.values(), f"{s}: {sys_} id {lab} is retired"
             assert h not in seen, f"{s}: {sys_} id {lab} = {seen[h]}'s"
             seen[h] = f"{s} {sys_}"
+
+
+# ---------------------------------------------------------------- the anonymity pool (PQP-0051; pqz-pool L0 Task 4)
+# The pool's Fiat-Shamir seed label (core PQP-0052), covered by the pool id's digest row (Codex C-3)
+# PQP-0051 (L0 review X-2): the digest row's depth, layout tag and transcript label are read from the code that uses them,
+# so an edit there moves the row (gen_set.py --check refuses a stale one); each pattern must match exactly once
+POOL_CODE = {
+    "depth": (os.path.join(CORE, "pqzh", "ligero", "src", "pool", "hash.rs"), r"pub const DEPTH: usize = (\d+);"),
+    "layoutTag": (os.path.join(CORE, "pqzh", "ligero", "src", "pool", "rel.rs"), r"B::new\(ell, Layout::(\w+)\)"),
+    "transcript": (os.path.join(CORE, "pqzh", "ligero", "src", "transcript.rs"), r'Seed::Pool => b"([^"]+)"'),
+}
+
+
+def pool_code(key):
+    path, rx = POOL_CODE[key]
+    with open(path) as f:
+        hits = re.findall(rx, f.read())
+    if len(hits) != 1:
+        raise RuntimeError(f"{os.path.relpath(path, REPO)}: the pool {key} found {len(hits)} times, not once")
+    return int(hits[0]) if key == "depth" else hits[0]
+
+
+POOL_MATRICES = ("mds", "p2")
+# PQP-0041: (<NAME>, op, the letters that vary); a letter an op does not vary on is 0
+POOL_OPS = (
+    ("NOTE-IN", 8, "C"),
+    ("WITHDRAW", 9, "ACL"),
+    ("WITHDRAW-COMMIT", 9, "ACL"),
+    ("WITHDRAW-HIDDEN", 10, "CU"),
+    ("NOTE-OUT", 11, "U"),
+    ("RAGEQUIT-PUB", 12, "C"),
+    ("RAGEQUIT-HID", 12, "CU"),
+    ("LINK", 14, ""),
+)
+# PQP-0040's 192-byte header
+POOL_HEADER = (("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32))
+
+
+def has_pool(name):
+    """a set with PQZH whose x^3 permutes its F_q (gen_pool_hash.py writes a stub elsewhere)"""
+    t = load(name)
+    return bool(t.get("pqzh")) and math.gcd(3, t["q"] - 1) == 1
+
+
+def pool_ids(name):
+    """{matrix: (label, id)} of the set's pool ids (PQP-0051), {} without a pool: keccak256 of
+    scaas/pqz/pqzh-pool/ligero-fq<log2q>-n<n>k<k>t<t>-<mds|p2>-keccak256-zk-proven/v1 at the set's preset"""
+    if not has_pool(name):
+        return {}
+    t = load(name)
+    p, L = t["pqzh_preset"], (t["q"] - 1).bit_length()
+    out = {}
+    for m in POOL_MATRICES:
+        lab = f"scaas/pqz/pqzh-pool/ligero-fq{L}-n{p['n']}k{p['k']}t{p['t']}-{m}-keccak256-zk-proven/v1"
+        out[m] = (lab, keccak256(lab.encode()))
+    return out
+
+
+def pool_tags():
+    """the 31 (<NAME>, op, flags) of PQP-0041, in its table's order, each flag set A<a>C<c>L<l>U<u>"""
+    out = []
+    for name, op, var in POOL_OPS:
+        for bits in itertools.product((0, 1), repeat=len(var)):
+            f = dict(zip(var, bits))
+            out.append((name, op, "".join(f"{x}{f.get(x, 0)}" for x in "ACLU")))
+    return out
+
+
+def pool_body(name, flags, n):
+    """the body fields (name, bytes) of a pool statement, core section 7 (Codex C-5: step A's suffix cw, fee, feeB
+    [, linkCommit, feeL])"""
+    f = {flags[i]: flags[i + 1] == "1" for i in range(0, 8, 2)}
+    D, PI, B, V, PK = 64, 48, 8, 128, 8 * n
+    memo = [("vMemo", 16), ("salt", 16)] if f["C"] else []
+    link = [("linkCommit", D), ("feeL", B)] if f["L"] else []
+    asp = [("aspRoot", D)] if f["A"] else []
+    pka = [("pk_a", PK)] if f["U"] else []
+    va = [("v_a", V)] if f["U"] else []
+    head = [("pi", PI), ("root", D)] + asp + [("nf", D), ("changeLeaf", D)] + memo
+    return {
+        "NOTE-IN": [("pi", PI), ("label", D), ("c", D), ("cm", D), ("pk_pool", PK), ("u", PK), ("v_t", V)],
+        "WITHDRAW": head + [("amount", B), ("fee", B)] + link,
+        "WITHDRAW-COMMIT": head + [("cw", D), ("fee", B), ("feeB", B)] + link,
+        "WITHDRAW-HIDDEN": head + [("fee", B), ("pk_R", PK)] + pka + [("u", PK), ("v_R", V)] + va,
+        "NOTE-OUT": [("pi", PI), ("cw", D), ("pk_R", PK)] + pka + [("u", PK), ("v_R", V)] + va,
+        "RAGEQUIT-PUB": [("depositor", 32), ("pi", PI), ("idx", B), ("cm", D), ("label", D), ("nf", D), ("amount", B)],
+        "RAGEQUIT-HID": [("depositor", 32), ("pi", PI), ("idx", B), ("cm", D), ("label", D), ("nf", D), ("pk_D", PK)]
+        + pka
+        + [("u", PK), ("v_D", V)]
+        + va,
+        "LINK": [("pi", PI), ("linkCommit", D), ("pk_a", PK), ("u_l", PK), ("v_l", V)],
+    }[name]
+
+
+def pool_layouts(n):
+    """[[opTag preimage, [[field, bytes, offset], ...]], ...] of the 31 pool statements at ring dimension n, header
+    included (offsets from 0)"""
+    out = []
+    for name, _, flags in pool_tags():
+        fields, off = [], 0
+        for nm, w in list(POOL_HEADER) + pool_body(name, flags, n):
+            fields.append([nm, w, off])
+            off += w
+        out.append([f"SCAAS-PQZ-OP-POOL-{name}-{flags}-V1", fields])
+    return out
+
+
+def pool_hash_outputs(name, m):
+    """the constants gen_pool_hash.py wrote for the set and matrix (main runs its --check first)"""
+    import gen_pool_hash
+
+    with open(os.path.join(HERE, name, "rust", f"pool_hash_{m}.rs"), encoding="utf-8") as f:
+        return gen_pool_hash.parse_rust(f.read())
+
+
+def pool_digest_input(name, m):
+    """what a pool label fixes (PQP-0051; Codex C-3): the set constants, the preset, the matrix's generated hash outputs
+    (constants label, round constants, matrix, mu, R_F, R_P, IV), the depth, the layout tag, the ordered per-tag
+    statement layout, the pool transcript label and the PQZH_ID label whose Fiat-Shamir chain the pool uses"""
+    _, _, cs = consts(name)
+    c = {k: v for k, v, s, _ in cs if s is None}
+    _, gen, nr, rad, n, k, tq, _ = pqzh_preset(name)
+    h = pool_hash_outputs(name, m)
+    return {
+        "set": c,
+        "preset": {"radices": rad, "n": n, "k": k, "t": tq, "gen": gen, "nr": nr},
+        "matrix": m,
+        "hash": {x: h[x] for x in ("LABEL", "RF", "RP", "RC_FULL", "RC_PART", "ME", "MU", "IV")},
+        "depth": pool_code("depth"),
+        "layoutTag": pool_code("layoutTag"),
+        "layout": pool_layouts(c["N"]),
+        "transcript": pool_code("transcript"),
+        "pqzh_label": ids(name)["pqzh"][0],
+        # the verifier's accept limits (PQP-0051's clarification of 2026-12-06, core-l0 F-PQP-3's rule)
+        "max_input": limits(name)[1],
+        "max_proof": limits(name)[0],
+    }
+
+
+def pool_digest(d):
+    return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
 
 
 def c_bytes(h):
@@ -215,6 +357,7 @@ KEYS = {
     "pqzh_preset",
     "pqzl_c",
     "approval",
+    "pool_merged_withdraw",
 }
 SUBKEYS = {
     "pqzh_preset": {"description", "radices", "n", "k", "t", "max_proof"},
@@ -228,6 +371,9 @@ def load(name):
         t = tomllib.load(f)
     bad = sorted(set(t) - KEYS) + [f"{k}.{x}" for k, ks in SUBKEYS.items() for x in sorted(set(t.get(k, {})) - ks)]
     assert not bad, f"set {name}: unknown set.toml keys {bad}"
+    # L0 review V-8 (PQP-0003): a TOML boolean only (bool("false") is true)
+    mw = t.get("pool_merged_withdraw", False)
+    assert isinstance(mw, bool), f"set {name}: set.toml pool_merged_withdraw must be a TOML boolean, not {mw!r}"
     n, K = t["n"], t["k_max"]
     assert n % 64 == 0, f"set {name}: n = {n} is not a multiple of the ring degree 64"
     want = f"n{n}-kmax{K}"
@@ -523,6 +669,37 @@ def rs_text(name):
             out.append(
                 "/// no PQZH at this set: the zero word (pqz-stmt refuses it: `PQZH` is false)\npub(crate) const PQZH_ID: [u8; 32] = [0; 32];"
             )
+    pi = pool_ids(name)
+    out.append(
+        "/// whether this set has the anonymity pool (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool\n"
+        f"/// ids are the zero word and the labels empty\npub(crate) const HAS_POOL: bool = {'true' if pi else 'false'};"
+    )
+    for m in POOL_MATRICES:
+        lab, h = pi.get(m, ("", bytes(32)))
+        out.append(
+            f'/// the pool id label of hashMatrix {m} (PQP-51)\npub(crate) const PQZH_POOL_LABEL_{m.upper()}: &str = "{lab}";'
+        )
+        out.append(
+            f"/// the pool id of hashMatrix {m}: keccak256(PQZH_POOL_LABEL_{m.upper()}) (zero without a pool)\n"
+            f"pub(crate) const PQZH_POOL_ID_{m.upper()}: [u8; 32] = [{', '.join(f'0x{x:02x}' for x in h)}];"
+        )
+    rows = "".join(
+        f'    ("{pre}", &[{", ".join(f'("{nm}", {w})' for nm, w, _ in fs)}]),\n'
+        for pre, fs in (pool_layouts(load(name)["n"]) if pi else [])
+    )
+    tags = "".join(
+        f'    ("{pre}", [{", ".join(f"0x{x:02x}" for x in keccak256(pre.encode()))}]),\n'
+        for pre, _ in pool_layouts(load(name)["n"])
+    )
+    out.append(
+        "/// the 31 pool opTags (PQP-41): (preimage, keccak256(preimage)), at every set\n"
+        f"pub(crate) const POOL_OP_TAGS: &[(&str, [u8; 32])] = &[\n{tags}];"
+    )
+    out.append(
+        "/// the pool statements' layouts (core section 7, PQP-40 / PQP-41): per opTag preimage, the ordered (field, bytes)\n"
+        "/// from offset 0, the header included; the pool ids' digest rows cover them (Codex C-3). Empty without a pool\n"
+        f"pub(crate) const POOL_LAYOUT: &[(&str, &[(&str, usize)])] = &[\n{rows}];"
+    )
     for sys_, (lab, h) in ids(name).items():
         out.append(
             f'/// {sys_.upper()}\'s proofSystemId label (set.toml {sys_}_id)\npub(crate) const {sys_.upper()}_LABEL: &str = "{lab}";'
@@ -734,6 +911,59 @@ def vec_dir(name):
 
 
 STALE = []  # sets whose vectors carry another id (sol_vectors)
+POOL_STALE = []  # sets with a pool whose selftest.json has no digest (pool_selftest)
+
+
+def pool_selftest_file(name):
+    """the pool self-test vectors of `name` (PQP-0051), the input of POOL_SELFTEST"""
+    return os.path.join(REPO, "smartcontracts", "vectors", "pqz-pool", name, "selftest.json")
+
+
+def pool_selftest(name, f=None):
+    """op 15's answer at the set (PQP-0051; pqz-pool L0 Task 21; op 13 until the owner's numbering of 2026-12-08): smartcontracts/vectors/pqz-pool/<set>/selftest.json's
+    digest, written by pqz-pool-vectors proofs as selftest::pool_digest computes it (keccak256 of its 132-byte preimage:
+    pool_kat, merkle_kat, the set's two pool ids, the four results; merkle_kat = keccak256 of the four op 13 answers
+    the file records, PQP-0054, the Merkle hash plan's Task 5); the zero word at a set without a pool. A set with a pool whose file has
+    no digest yet, or whose preimage carries other pool ids (vectors of an older preset: regenerate them), is stale:
+    zero, a warning, and --check fails. A digest that is not keccak256 of its preimage, or a preimage of another
+    length, is refused."""
+    if not pool_ids(name):
+        return bytes(32)
+    quiet, f = f is not None, f or pool_selftest_file(name)  # a given file: selfcheck's copies, no warning
+    j = {}
+    if os.path.exists(f):
+        with open(f, encoding="utf-8") as fh:
+            j = json.load(fh)
+
+    def stale(why):
+        if name not in POOL_STALE:
+            POOL_STALE.append(name)
+            if not quiet:
+                rel = os.path.relpath(f, REPO)
+                print(f"gen_set.py: WARNING {name}: {why} in {rel}, POOL_SELFTEST = 0", file=sys.stderr)
+        return bytes(32)
+
+    if "digest" not in j:
+        return stale("no pool self-test digest")
+    pre, d = bytes.fromhex(j["preimage"][2:]), bytes.fromhex(j["digest"][2:])
+    ids_ = pool_ids(name)
+    assert keccak256(pre) == d, f"{name}: selftest.json's digest is not keccak256 of its preimage"
+    assert len(pre) == 132, f"{name}: selftest.json's preimage is not 132 bytes (PQP-51, PQP-54)"
+    if pre[64:96] != ids_["mds"][1] or pre[96:128] != ids_["p2"][1]:
+        return stale("a pool self-test of other pool ids (PQP-51)")
+    # PQP-0054 "The self-test": merkleKat is keccak256 of the four recorded op 13 answers, in this order
+    a = j.get("merkleAnswers", {})
+    ans = [bytes.fromhex(a.get(k, "0x")[2:]) for k in ("appendMds", "appendP2", "pathMds", "pathP2")]
+    assert [len(x) for x in ans] == [128, 128, 2048, 2048], f"{name}: selftest.json's op 13 answers' lengths (PQP-54)"
+    mk = bytes.fromhex(j["merkleKat"][2:])
+    assert keccak256(b"".join(ans)) == mk, (
+        f"{name}: selftest.json's merkleKat is not keccak256 of its four op 13 answers (PQP-54)"
+    )
+    # L0 review V-9: the pin a correct verifier answers: poolKat, merkleKat, the two ids, the results 1, 0, 1, 0
+    assert j.get("results") == [1, 0, 1, 0], f"{name}: selftest.json's results are not [1,0,1,0] (PQP-51)"
+    want = bytes.fromhex(j["poolKat"][2:]) + mk + ids_["mds"][1] + ids_["p2"][1] + bytes([1, 0, 1, 0])
+    assert pre == want, f"{name}: selftest.json's preimage is not poolKat, merkleKat, the pool ids and 1,0,1,0 (PQP-51)"
+    return d
 
 
 def sol_vectors(name):
@@ -913,6 +1143,28 @@ def sol_text(name):
     out.append(
         f"    /// PQZH's proofSystemId: {'keccak256("' + lab + '")' if has else lab}\n    bytes32 internal constant PQZH_ID = 0x{h.hex()};"
     )
+    pi = pool_ids(name)
+    out.append(
+        "    /// the anonymity pool at this set (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool ids are\n"
+        f"    /// the zero word\n    bool internal constant HAS_POOL = {'true' if pi else 'false'};"
+    )
+    mw = bool(t.get("pool_merged_withdraw", False))
+    out.append(
+        "    /// the merged hidden withdraw at this set (set.toml pool_merged_withdraw; PQP-3's clarification of 2026-12-06):\n"
+        "    /// contract-only, in SET_DIGEST and outside the id-digest rows (review A-7)\n"
+        f"    bool internal constant POOL_MERGED_WITHDRAW = {'true' if mw else 'false'};"
+    )
+    for m in POOL_MATRICES:
+        lab, h = pi.get(m, ("none at this set", bytes(32)))
+        out.append(
+            f"    /// the pool id of hashMatrix {m}: {'keccak256("' + lab + '")' if pi else lab}\n"
+            f"    bytes32 internal constant PQZH_POOL_ID_{m.upper()} = 0x{h.hex()};"
+        )
+    out.append(
+        "    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/\n"
+        "    /// selftest.json's digest; 0 at a set without a pool)\n"
+        f"    bytes32 internal constant POOL_SELFTEST = 0x{pool_selftest(name).hex()};"
+    )
     ctp = ln["ct"] // 32 * pack // 2
     out.append(
         f"    /// keccak256 of the zero ciphertext Trivial(0) packed at PACK_BITS ({ctp:,} zero bytes: a new account's `acc`, P46)\n"
@@ -1053,6 +1305,8 @@ def wiring():
     br = "".join(
         f"#{'if' if i == 0 else 'elif'} PQZ_SET_{s.upper().replace('-', '_')}\n"
         f'    public const string PqzlId = "{ids(s)["pqzl"][1].hex()}", PqzhId = "{ids(s)["pqzh"][1].hex() if "pqzh" in ids(s) else ""}";\n'
+        f'    public const string PoolIdMds = "{pool_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolIdP2 = "{pool_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
+        f'    public const string PoolSelftest = "{pool_selftest(s).hex() if pool_ids(s) else ""}";\n'
         for i, s in enumerate(rs)
     )
     out[os.path.join(CORE, "nethermind", "Nethermind.Pqz", "PqzSetIds.cs")] = (
@@ -1119,6 +1373,8 @@ SET_FILES = {
     "rust/mod.rs",
 }
 SET_FILES |= {f"{r}_params.sage" for r in RELS} | {f"pqz_{r}_params.h" for r in RELS} | {f"rust/{r}.rs" for r in RELS}
+# the pool hash outputs of gen_pool_hash.py (PQP-0010), at every set (a stub where there is no pool hash)
+SET_FILES |= {"rust/pool_hash_mds.rs", "rust/pool_hash_p2.rs", "PqzPoolPermMds.sol", "PqzPoolPermP2.sol"}
 # pqzh_set.rs: written above for a set with pqzh = true (stray() allows it there only). Hand-written research files of
 # n2304-kmax4096 (plan 5h Task 8c part 1b, owner 2026-10-22), kept as they are: pqzh_set_fallback.rs (THE preset,
 # fallback A = pqzh-ligero feature `fallback-retry`, never in production) and pqzh_set_spike_b.rs (the superseded t = 119
@@ -1275,21 +1531,33 @@ def digests(name):
         _, gen, nr, rad, n, k, tq, _ = pqzh_preset(name)
         ph = c | {"radices": rad, "n": n, "k": k, "t": tq, "gen": gen, "nr": nr, "max_input": mi, "max_proof": mp}
         out[i["pqzh"][0]] = hashlib.sha256(json.dumps(ph, sort_keys=True).encode()).hexdigest()
+    for m, (lab, _) in pool_ids(name).items():
+        out[lab] = pool_digest(pool_digest_input(name, m))
     return out
 
 
+def digest_moved(lab, name, have, new):
+    """the refusal when a label's parameters moved under it, None when they did not"""
+    return f"parameters changed under label {lab} ({name}): bump the version" if have != new else None
+
+
 def digest_table(names):
-    """(the table's text with the labels of `names` added, the labels whose parameters moved)"""
+    """(the table's text with the labels of `names` added, the labels whose parameters moved, the pool labels whose
+    row is added or would change: a write of pool rows, controller call 28)"""
     have = json.load(open(DIGESTS, encoding="utf-8")) if os.path.exists(DIGESTS) else {}
-    new, moved = dict(have), []
+    new, moved, touched = dict(have), [], set()
+    pool = {lab for s in names for lab, _ in pool_ids(s).values()}
     for s in names:
         ok = not bind(s)  # a new row only for consistent records: a new label's specs step precedes its codegen
         for lab, dg in digests(s).items():
-            if have.get(lab, dg) != dg:
-                moved.append(f"parameters changed under label {lab} ({s}): bump the version")
-            elif ok:
-                new.setdefault(lab, dg)
-    return json.dumps(new, indent=1, sort_keys=True) + "\n", moved
+            if digest_moved(lab, s, have.get(lab, dg), dg):
+                moved.append(digest_moved(lab, s, have[lab], dg))
+                touched.add(lab)
+            elif ok and lab not in new:
+                new[lab] = dg
+                touched.add(lab)
+    rows = sorted(pool & touched)
+    return json.dumps(new, indent=1, sort_keys=True) + "\n", moved, rows
 
 
 def main(argv):
@@ -1305,7 +1573,26 @@ def main(argv):
         print(f"gen_set.py: no set.toml for {bad}; sets: {sets()}")
         return 2
     check_ids()
-    table, moved = digest_table(names)
+    # the pool ids' digest rows read the hash generator's outputs: its --check first (PQP-0051), under --check and on a
+    # write of pool rows (a pool label's row added or changed, computed from the committed outputs); no other write
+    # runs it (controller call 28). Only the sets processed are checked, --all all four (controller call 29). A refused
+    # check writes nothing.
+    import gen_pool_hash
+
+    def pool_check():
+        if all(gen_pool_hash.main(["--check", "--set", s]) == 0 for s in names):
+            return True
+        print("gen_set.py: gen_pool_hash.py --check failed: the pool hash outputs are not the generator's")
+        return False
+
+    if check and not pool_check():
+        return 1
+    table, moved, pool_rows = digest_table(names)
+    if not check and pool_rows and not pool_check():
+        if moved:  # a refused write names every reason (pqz pool R2: a set.toml edit both stales the hash rows' input
+            # and moves the pool rows, which carry the accept limits)
+            print("gen_set.py: nothing written: " + "; ".join(moved), file=sys.stderr)
+        return 1
     if moved and not check:
         print("gen_set.py: nothing written: " + "; ".join(moved), file=sys.stderr)
         return 1
@@ -1325,6 +1612,7 @@ def main(argv):
             diff.append(os.path.relpath(SOL_EVM, REPO))
         diff += [os.path.relpath(p, REPO) for s in names for p in stray(s)]
         diff += [f"{s} (no vectors, or vectors under another id: zero SELFTEST / PROBE_*)" for s in STALE]
+        diff += [f"{s} (pool self-test stale: zero POOL_SELFTEST)" for s in POOL_STALE]
         diff += moved + [x for s in names for x in bind(s)]
         # T-26: every committed PqzSet.sol carries its own constant block's SET_DIGEST
         for p in [os.path.join(HERE, s, "PqzSet.sol") for s in names] + [SOL_EVM]:
@@ -1337,7 +1625,96 @@ def main(argv):
     return 1 if diff else 0
 
 
+def merged_contract_only():
+    """Task 4a (PQP-0003's clarification, review A-7): POOL_MERGED_WITHDRAW is written with set.toml's value, and the flag
+    flipped in a set's loaded table moves SET_DIGEST and no id-digest row"""
+    global load
+    real = load
+    for s in sets():
+        t = real(s)
+        mw = bool(t.get("pool_merged_withdraw", False))
+        sol, dg = sol_text(s), digests(s)
+        want = f"bool internal constant POOL_MERGED_WITHDRAW = {'true' if mw else 'false'};"
+        assert want in sol, f"pool_merged_withdraw_contract_only: {s}: the constant is not set.toml's"
+        load = lambda n, _s=s, _t=t: {**_t, "pool_merged_withdraw": not mw} if n == _s else real(n)  # noqa: E731
+        try:
+            sol2, dg2 = sol_text(s), digests(s)
+        finally:
+            load = real
+        assert set_digest(sol2) != set_digest(sol), f"pool_merged_withdraw_contract_only: {s}: SET_DIGEST unmoved"
+        assert dg2 == dg, f"pool_merged_withdraw_contract_only: {s}: an id-digest row moved"
+
+
+def pool_selftest_from_vectors():
+    """Task 21: POOL_SELFTEST (and the plugin's PoolSelftest) is selftest.json's digest at each set with a pool, the zero
+    word elsewhere; on a temporary copy, a digest that is not keccak256 of its preimage, a preimage with one byte of
+    a pool id changed and (the Merkle hash plan's Task 5) one byte of a recorded op 13 answer changed are refused, and
+    the untouched copy (the control) reads the same digest"""
+    import tempfile
+
+    for s in sets():
+        d = pool_selftest(s)
+        assert f"bytes32 internal constant POOL_SELFTEST = 0x{d.hex()};" in sol_text(s), (
+            f"pool_selftest_from_vectors: {s}"
+        )
+        if not pool_ids(s):
+            assert d == bytes(32), f"pool_selftest_from_vectors: {s} has no pool, POOL_SELFTEST is not zero"
+            continue
+        assert d != bytes(32) or s in POOL_STALE, f"pool_selftest_from_vectors: {s}: zero with a digest present"
+        if s in POOL_STALE:
+            continue
+        src = pool_selftest_file(s)
+        with open(src, encoding="utf-8") as fh:
+            j = json.load(fh)
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, "selftest.json")
+
+            def put(x, _f=f):
+                with open(_f, "w", encoding="utf-8") as o:
+                    json.dump(x, o)
+
+            put(j)
+            assert pool_selftest(s, f) == d, f"pool_selftest_from_vectors: {s}: the control copy reads another digest"
+            pre = bytearray.fromhex(j["preimage"][2:])
+            pre[72] ^= 1  # a byte of PQZH_POOL_ID_MDS
+            put({**j, "preimage": "0x" + pre.hex(), "digest": "0x" + keccak256(bytes(pre)).hex()})
+            assert pool_selftest(s, f) == bytes(32) and s in POOL_STALE, (
+                f"pool_selftest_from_vectors: {s}: a preimage with another pool id not stale"
+            )
+            POOL_STALE.remove(s)
+            put({**j, "digest": "0x" + bytes(32).hex()})
+            try:
+                pool_selftest(s, f)
+                raise RuntimeError(f"pool_selftest_from_vectors: {s}: a digest not over its preimage accepted")
+            except AssertionError:
+                pass
+            # L0 review V-9: the last result byte 0 -> 1 with the digest recomputed (results left [1,0,1,0]): refused
+            pre = bytearray.fromhex(j["preimage"][2:])
+            pre[131] ^= 1
+            put({**j, "preimage": "0x" + pre.hex(), "digest": "0x" + keccak256(bytes(pre)).hex()})
+            try:
+                pool_selftest(s, f)
+                raise RuntimeError(
+                    f"pool_selftest_from_vectors: {s}: a preimage whose results are not 1,0,1,0 accepted"
+                )
+            except AssertionError:
+                pass
+            # Task 5: one byte of one recorded op 13 answer changed, merkleKat, the preimage and the digest as they are:
+            # refused by the four-answer hash check, by name
+            a = dict(j["merkleAnswers"])
+            x = bytearray.fromhex(a["pathP2"][2:])
+            x[0] ^= 1
+            put({**j, "merkleAnswers": {**a, "pathP2": "0x" + x.hex()}})
+            try:
+                pool_selftest(s, f)
+                raise RuntimeError(f"pool_selftest_from_vectors: {s}: a changed op 13 answer accepted")
+            except AssertionError as e:
+                assert "keccak256 of its four op 13 answers" in str(e), f"pool_selftest_from_vectors: {s}: {e}"
+
+
 def selfcheck():
+    merged_contract_only()
+    pool_selftest_from_vectors()
     # M16 (core L0 review 2026-12-02, Fable A-3): s_aud within the hint study's largest passing s (auditor on; groups of
     # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-0003) is the one set above it
     # the q each set's hint record states (not set.toml's: the self-check tests the matching, not today's set.toml)
@@ -1419,6 +1796,93 @@ def selfcheck():
         assert "m1 = 244\n" in s["txm4"] and "m1 = 328\n" in s["txm8"] and "Bprime = 8\n" in s["dr"]  # s_aud = 3 (R0-1)
         # R_TXS: R_TX + (r_f, e1_f) (72 polys); R_TXS0 one e2 block fewer
         assert "m1 = 235\n" in s["txs"] and "m1 = 234\n" in s["txs0"] and "nbin = 16\n" in s["txs"]
+
+    pool_selfcheck()
+
+
+def pool_selfcheck():
+    """pqz-pool L0 Task 4 (PQP-0051, Codex C-3): the pool ids, their digest rows and HAS_POOL"""
+    import copy
+
+    every = {h for s in sets() for _, h in ids(s).values()} | {bytes.fromhex(h) for h in RETIRED.values() if h}
+    seen = set()
+    for s in sets():
+        t = load(s)
+        sol, rs = sol_text(s), rs_text(s)
+        pool = bool(t.get("pqzh")) and math.gcd(3, t["q"] - 1) == 1
+        ok = f"bool internal constant HAS_POOL = {'true' if pool else 'false'};" in sol
+        ok &= f"pub(crate) const HAS_POOL: bool = {'true' if pool else 'false'};" in rs
+        for m in ("mds", "p2"):
+            lab, h = "", bytes(32)
+            if pool:
+                p = t["pqzh_preset"]
+                lab = (
+                    f"scaas/pqz/pqzh-pool/ligero-fq{(t['q'] - 1).bit_length()}-n{p['n']}k{p['k']}t{p['t']}-{m}"
+                    "-keccak256-zk-proven/v1"
+                )
+                h = keccak256(lab.encode())
+            ok &= f"bytes32 internal constant PQZH_POOL_ID_{m.upper()} = 0x{h.hex()};" in sol
+            ok &= f'pub(crate) const PQZH_POOL_LABEL_{m.upper()}: &str = "{lab}";' in rs
+            ok &= f"pub(crate) const PQZH_POOL_ID_{m.upper()}: [u8; 32] = [{', '.join(f'0x{x:02x}' for x in h)}];" in rs
+            if pool:
+                # pool_ids_not_retired_or_other: no pool id is another id, a retired one or another set's pool id
+                assert h not in every and h not in seen, f"pool_ids_not_retired_or_other: {s} {m}"
+                seen.add(h)
+        assert ok, f"pool_ids_are_labels_keccak: {s}"
+    # the layouts' lengths are core section 7.7's (+64 A1, +32 C1, +72 L1)
+    for n in (2048, 2304, 2560):
+        for pre, fs in pool_layouts(n):
+            f = {x: pre[-10 + 2 * i] == "1" for i, x in enumerate("ACLU")}
+            name = pre[len("SCAAS-PQZ-OP-POOL-") : -len("-A0C0L0U0-V1")]
+            u = f["U"]
+            want = {
+                "NOTE-IN": 560 + 16 * n,
+                "WITHDRAW": 448,
+                "WITHDRAW-COMMIT": 512,
+                "WITHDRAW-HIDDEN": 696 + 24 * n if u else 568 + 16 * n,
+                "NOTE-OUT": 560 + 24 * n if u else 432 + 16 * n,
+                "RAGEQUIT-PUB": 480,
+                "RAGEQUIT-HID": 728 + 24 * n if u else 600 + 16 * n,
+                "LINK": 432 + 16 * n,
+            }[name]
+            if name.startswith("WITHDRAW"):
+                want += 64 * f["A"] + 32 * f["C"] + 72 * f["L"]
+            assert fs[-1][1] + fs[-1][2] == want, f"pool layout length {pre} at n = {n}"
+    assert len(pool_tags()) == 31
+    for s in sets():
+        for m, (lab, _) in pool_ids(s).items():
+            d = pool_digest_input(s, m)
+            base = pool_digest(d)
+            assert digests(s)[lab] == base, f"{s} {m}: the pool label's digest row"
+
+            def moved(edit, what):
+                x = copy.deepcopy(d)
+                edit(x)
+                msg = digest_moved(lab, s, base, pool_digest(x))
+                assert msg and "bump the version" in msg, what
+
+            moved(
+                lambda x: x["hash"]["RC_FULL"][0].__setitem__(0, x["hash"]["RC_FULL"][0][0] ^ 1),
+                "pool_digest_row_moves",
+            )
+            moved(lambda x: x["hash"]["IV"].__setitem__(5, x["hash"]["IV"][5] ^ 1), "pool_digest_row_iv_word")
+            # PQP-0051's clarification of 2026-12-06 (controller call 25): the verifier's accept limits, as PQZL's and PQZH's
+            mp, mi = limits(s)
+            assert (d.get("max_input"), d.get("max_proof")) == (mi, mp), f"pool_digest_row_limits: {s} {m}"
+            moved(lambda x: x.__setitem__("max_input", x["max_input"] + 1), "pool_digest_row_limits (max_input)")
+            moved(lambda x: x.__setitem__("max_proof", x["max_proof"] + 4096), "pool_digest_row_limits (max_proof)")
+            moved(lambda x: x.__setitem__("pqzh_label", x["pqzh_label"] + "-bumped"), "pqzh_bump_moves_pool_row")
+            moved(
+                lambda x: x.__setitem__("transcript", "SCAAS-PQZH-POOL-LIGERO-V2"), "pool_digest_row_moves (transcript)"
+            )
+
+            def swap(x):  # two equal-width fields of one layout swapped (root and nf, 64 bytes each)
+                f = dict(x["layout"])["SCAAS-PQZ-OP-POOL-WITHDRAW-A0C0L0U0-V1"]
+                i, j = [k for k, (nm, _, _) in enumerate(f) if nm in ("root", "nf")]
+                assert f[i][1] == f[j][1]
+                f[i][0], f[j][0] = f[j][0], f[i][0]
+
+            moved(swap, "pool_digest_row_layout_swap")
 
 
 if __name__ == "__main__":

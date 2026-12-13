@@ -1,0 +1,254 @@
+PQ verify fndsa512: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify fndsa1024: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify mldsa44: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa65: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa87: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify rows checked once: 90, wrong 0
+# P6f calibration (2026-12-09-calib-merkle2-n2304-kmax4096-pass2-ops89101112131415) 2026-12-09 08:35:45Z  host bf35b0b427df  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 09f63d785d15a8d309be93bed8f2cb5343bb61dc07b6d473e0e284f2da741b2c; n = 1000 per set; cold self-test 200 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.016 ms (p99 0.019, n 10000) ⇒ 0.373 M gas per ms; min of 5 medians after 2 s warm-up: 0.016 0.016 0.016 0.016 0.016
+# rows 0: 
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+| op | id | stmtLen | valid inputs | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | peak MiB | dispositions per shape (Task 30 Step 2) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 8 | 0217a990 | 37424 | NOTE-IN A0C1L0U0 p2 | 1 | 12.357 | 13.952 | 2.908 | proof bit flips (1000) | 13.952 | 5,200,000 | 713.773 | NOTE-IN A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; NOTE-IN A0C0L0U0 p2 assoc-step-2: unresolved: op 13 APPEND p2, op 13 PATH p2: not passed; NOTE-IN A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; NOTE-IN A0C1L0U0 p2 assoc-step-2: unresolved: op 13 APPEND p2, op 13 PATH p2: not passed |
+| 8 | 1ac4d8e7 | 37424 | NOTE-IN A0C0L0U0 mds + NOTE-IN A0C1L0U0 mds | 2 | 12.093 | 14.605 | 5.460 | pool negatives (32) | 14.605 | 5,443,000 | 747.168 | NOTE-IN A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; NOTE-IN A0C0L0U0 mds assoc-step-2: unresolved: op 13 APPEND mds, op 13 PATH mds: not passed; NOTE-IN A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; NOTE-IN A0C1L0U0 mds assoc-step-2: unresolved: op 13 APPEND mds, op 13 PATH mds: not passed |
+| 9 | 0217a990 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.769 | 28.074 | 8.939 | proof bit flips (1000) | 28.074 | 10,463,000 | 968.609 | WITHDRAW A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.865 | 28.806 | 8.544 | stmt last word (1) | 28.806 | 10,736,000 | 855.535 | WITHDRAW A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW A0C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.981 | 28.926 | 8.617 | proof bit flips (1000) | 28.926 | 10,780,000 | 945.984 | WITHDRAW A1C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 26.096 | 32.078 | 11.657 | stmt last word (1) | 32.078 | 11,955,000 | 825.133 | WITHDRAW A0C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 26.101 | 28.574 | 9.627 | proof bit flips (1000) | 28.574 | 10,649,000 | 946.051 | WITHDRAW A1C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW A1C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A0C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.900 | 28.397 | 10.785 | stmt last word (1) | 28.397 | 10,583,000 | 794.863 | WITHDRAW A0C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW A0C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.896 | 33.269 | 8.740 | proof bit flips (1000) | 33.269 | 12,399,000 | 928.430 | WITHDRAW-COMMIT A1C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.826 | 28.787 | 8.514 | proof bit flips (1000) | 28.787 | 10,729,000 | 777.254 | WITHDRAW A1C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A0C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.797 | 29.205 | 8.564 | proof bit flips (1000) | 29.205 | 10,884,000 | 784.766 | WITHDRAW-COMMIT A1C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A1C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.902 | 28.827 | 8.981 | proof bit flips (1000) | 28.827 | 10,743,000 | 784.793 | WITHDRAW A1C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW A1C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A0C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A0C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.695 | 28.584 | 9.140 | stmt last word (1) | 28.584 | 10,653,000 | 783.434 | WITHDRAW-COMMIT A1C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 9 | 0217a990 | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.702 | 28.237 | 9.580 | proof bit flips (1000) | 28.237 | 10,523,000 | 784.500 | WITHDRAW-COMMIT A1C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-COMMIT A1C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 9 | 1ac4d8e7 | 448 | WITHDRAW A0C0L0U0 mds | 1 | 13.556 | 14.971 | 5.303 | pool negatives (12) | 14.971 | 5,580,000 | 719.352 | WITHDRAW A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 480 | WITHDRAW A0C1L0U0 mds | 1 | 13.898 | 15.224 | 5.669 | pool negatives (26) | 15.224 | 5,674,000 | 719.371 | WITHDRAW A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW A0C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 512 | WITHDRAW A1C0L0U0 mds + WITHDRAW-COMMIT A0C0L0U0 mds | 2 | 19.737 | 21.437 | 6.442 | stmt last word (2) | 21.437 | 7,989,000 | 719.402 | WITHDRAW A1C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 520 | WITHDRAW A0C0L1U0 mds | 1 | 13.848 | 15.344 | 4.283 | proof bit flips (1000) | 15.344 | 5,719,000 | 719.402 | WITHDRAW A0C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 544 | WITHDRAW A1C1L0U0 mds + WITHDRAW-COMMIT A0C1L0U0 mds | 2 | 20.039 | 22.511 | 6.178 | proof bit flips (1000) | 22.511 | 8,390,000 | 719.402 | WITHDRAW A1C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW A1C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A0C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 552 | WITHDRAW A0C1L1U0 mds | 1 | 14.364 | 16.783 | 4.265 | proof bit flips (1000) | 16.783 | 6,255,000 | 719.402 | WITHDRAW A0C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW A0C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 576 | WITHDRAW-COMMIT A1C0L0U0 mds | 1 | 20.503 | 23.673 | 6.827 | proof bit flips (1000) | 23.673 | 8,823,000 | 715.934 | WITHDRAW-COMMIT A1C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 584 | WITHDRAW A1C0L1U0 mds + WITHDRAW-COMMIT A0C0L1U0 mds | 2 | 20.107 | 22.086 | 9.567 | pool negatives (37) | 22.086 | 8,231,000 | 715.957 | WITHDRAW A1C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A0C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 608 | WITHDRAW-COMMIT A1C1L0U0 mds | 1 | 20.988 | 23.192 | 6.645 | proof bit flips (1000) | 23.192 | 8,644,000 | 715.957 | WITHDRAW-COMMIT A1C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A1C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 616 | WITHDRAW A1C1L1U0 mds + WITHDRAW-COMMIT A0C1L1U0 mds | 2 | 20.599 | 22.749 | 6.487 | proof bit flips (1000) | 22.749 | 8,478,000 | 715.957 | WITHDRAW A1C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW A1C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A0C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A0C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 648 | WITHDRAW-COMMIT A1C0L1U0 mds | 1 | 21.000 | 23.606 | 9.478 | pool negatives (19) | 23.606 | 8,798,000 | 715.953 | WITHDRAW-COMMIT A1C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 9 | 1ac4d8e7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.150 | 23.033 | 7.469 | proof bit flips (1000) | 23.033 | 8,584,000 | 715.957 | WITHDRAW-COMMIT A1C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-COMMIT A1C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 10 | 0217a990 | 37432 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 23.409 | 29.055 | 7.969 | proof bit flips (1000) | 29.055 | 10,828,000 | 716.285 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 10 | 0217a990 | 37464 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 23.297 | 25.885 | 6.721 | stmt last word (1) | 25.885 | 9,647,000 | 716.594 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-HIDDEN A0C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 10 | 0217a990 | 55992 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 23.270 | 25.993 | 6.405 | proof bit flips (1000) | 25.993 | 9,688,000 | 716.891 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic: unresolved: op 13 APPEND p2: not passed |
+| 10 | 0217a990 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 23.323 | 28.626 | 6.231 | proof bit flips (1000) | 28.626 | 10,669,000 | 716.891 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic: unresolved: op 13 APPEND p2: not passed; WITHDRAW-HIDDEN A0C1L0U1 p2 pass: unresolved: op 13 APPEND p2: not passed |
+| 10 | 1ac4d8e7 | 37432 | WITHDRAW-HIDDEN A0C0L0U0 mds | 1 | 20.232 | 22.160 | 8.668 | pool negatives (19) | 22.160 | 8,259,000 | 717.477 | WITHDRAW-HIDDEN A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 10 | 1ac4d8e7 | 37464 | WITHDRAW-HIDDEN A0C1L0U0 mds | 1 | 20.753 | 23.026 | 6.071 | stmt last word (1) | 23.026 | 8,582,000 | 717.840 | WITHDRAW-HIDDEN A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-HIDDEN A0C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 10 | 1ac4d8e7 | 55992 | WITHDRAW-HIDDEN A0C0L0U1 mds | 1 | 20.691 | 22.687 | 8.873 | pool negatives (14) | 22.687 | 8,455,000 | 718.590 | WITHDRAW-HIDDEN A0C0L0U1 mds basic: unresolved: op 13 APPEND mds: not passed |
+| 10 | 1ac4d8e7 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 20.970 | 23.503 | 5.292 | proof bit flips (1000) | 23.503 | 8,760,000 | 718.922 | WITHDRAW-HIDDEN A0C1L0U1 mds basic: unresolved: op 13 APPEND mds: not passed; WITHDRAW-HIDDEN A0C1L0U1 mds pass: unresolved: op 13 APPEND mds: not passed |
+| 11 | 0217a990 | 37296 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 12.136 | 13.928 | 2.413 | proof bit flips (1000) | 13.928 | 5,191,000 | 718.922 | NOTE-OUT A0C0L0U0 p2 basic: ok: 6,646,196 under its 7825-margin ceiling |
+| 11 | 0217a990 | 55856 | NOTE-OUT A0C0L0U1 p2 | 1 | 12.127 | 13.575 | 2.238 | proof bit flips (1000) | 13.575 | 5,059,000 | 718.949 | NOTE-OUT A0C0L0U1 p2 basic: ok: 6,773,866 under its 7825-margin ceiling |
+| 11 | 1ac4d8e7 | 37296 | NOTE-OUT A0C0L0U0 mds | 1 | 11.685 | 13.593 | 3.561 | pool negatives (14) | 13.593 | 5,066,000 | 718.953 | NOTE-OUT A0C0L0U0 mds basic: ok: 6,771,196 under its 7825-margin ceiling |
+| 11 | 1ac4d8e7 | 55856 | NOTE-OUT A0C0L0U1 mds | 1 | 11.809 | 12.842 | 3.917 | pool negatives (14) | 12.842 | 4,786,000 | 718.953 | NOTE-OUT A0C0L0U1 mds basic: ok: 7,046,866 under its 7825-margin ceiling |
+| 12 | 0217a990 | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 6.945 | 8.824 | 1.559 | proof bit flips (1000) | 8.824 | 3,289,000 | 719.176 | RAGEQUIT-PUB A0C0L0U0 p2 basic: unresolved: depositor authorization: not passed; RAGEQUIT-PUB A0C1L0U0 p2 basic: unresolved: depositor authorization: not passed |
+| 12 | 0217a990 | 37464 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13.770 | 15.286 | 2.693 | proof bit flips (1000) | 15.286 | 5,697,000 | 720.367 | RAGEQUIT-HID A0C0L0U0 p2 basic: unresolved: depositor authorization: not passed; RAGEQUIT-HID A0C1L0U0 p2 basic: unresolved: depositor authorization: not passed |
+| 12 | 0217a990 | 56024 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13.926 | 17.393 | 2.550 | proof bit flips (1000) | 17.393 | 6,482,000 | 720.367 | RAGEQUIT-HID A0C0L0U1 p2 basic: unresolved: depositor authorization: not passed; RAGEQUIT-HID A0C1L0U1 p2 basic: unresolved: depositor authorization: not passed |
+| 12 | 1ac4d8e7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds + RAGEQUIT-PUB A0C1L0U0 mds | 2 | 6.346 | 6.974 | 1.613 | pool negatives (30) | 6.974 | 2,599,000 | 720.367 | RAGEQUIT-PUB A0C0L0U0 mds basic: unresolved: depositor authorization: not passed; RAGEQUIT-PUB A0C1L0U0 mds basic: unresolved: depositor authorization: not passed |
+| 12 | 1ac4d8e7 | 37464 | RAGEQUIT-HID A0C0L0U0 mds + RAGEQUIT-HID A0C1L0U0 mds | 2 | 13.191 | 17.821 | 4.465 | pool negatives (26) | 17.821 | 6,642,000 | 720.367 | RAGEQUIT-HID A0C0L0U0 mds basic: unresolved: depositor authorization: not passed; RAGEQUIT-HID A0C1L0U0 mds basic: unresolved: depositor authorization: not passed |
+| 12 | 1ac4d8e7 | 56024 | RAGEQUIT-HID A0C0L0U1 mds + RAGEQUIT-HID A0C1L0U1 mds | 2 | 13.295 | 15.154 | 4.666 | pool negatives (27) | 15.154 | 5,648,000 | 720.367 | RAGEQUIT-HID A0C0L0U1 mds basic: unresolved: depositor authorization: not passed; RAGEQUIT-HID A0C1L0U1 mds basic: unresolved: depositor authorization: not passed |
+| 14 | 0217a990 | 37296 | LINK A0C0L0U0 p2 | 1 | 11.660 | 13.078 | 2.073 | proof bit flips (1000) | 13.078 | 4,874,000 | 720.371 | LINK A0C0L0U0 p2 basic: ok: 6,970,876 under its 7825-margin ceiling |
+| 14 | 1ac4d8e7 | 37296 | LINK A0C0L0U0 mds | 1 | 11.499 | 12.896 | 3.691 | pool negatives (16) | 12.896 | 4,807,000 | 720.371 | LINK A0C0L0U0 mds basic: ok: 7,037,876 under its 7825-margin ceiling |
+
+| op 13 | mode | matrix | p99 by shape (ms) | p99 controls (ms) | price p99 ms | gas |
+|---|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 0.136, append-32 0.138 | 0.001 | 0.138 (append-32) | 52,000 |
+| 13 | APPEND | p2 | append-31 0.165, append-32 0.167 | 0.001 | 0.167 (append-32) | 63,000 |
+| 13 | PATH | mds | path 0.138 | 0.001 | 0.138 (path) | 52,000 |
+| 13 | PATH | p2 | path 0.164 | 0.001 | 0.164 (path) | 62,000 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+op 15: the set's digest (8e3a5f4c4ba23a0f…, PqzSetIds.PoolSelftest 8e3a5f4c4ba23a0f…)
+pool rows 46; smallest 2,599,000
+poolSelftestGas = the smallest pool row = 2,599,000 (controller call 39)
+
+OP_SELFTEST cold (first call in a fresh process, 200 processes): p50 796.510 ms, p99 861.902 ms ⇒ cold price would be 321,206,000 gas
+OP_SELFTEST warm (cached): p50 0.000 ms, p99 0.001 ms; selftestGas = the smallest row = 9,223,372,036,854,775,807 (D6, R3)
+| PQ verify row | kind | class | msg B | p50 ms | p99 ms | gas |
+|---|---|---|---|---|---|---|
+| fndsa512-timed-valid-0000 | fndsa512 | timed-valid | 0 | 0.020 | 0.025 | 10,000 |
+| fndsa512-timed-valid-0032 | fndsa512 | timed-valid | 32 | 0.020 | 0.025 | 10,000 |
+| fndsa512-timed-valid-0095 | fndsa512 | timed-valid | 95 | 0.020 | 0.029 | 11,000 |
+| fndsa512-timed-valid-0096 | fndsa512 | timed-valid | 96 | 0.020 | 0.027 | 10,000 |
+| fndsa512-timed-valid-0231 | fndsa512 | timed-valid | 231 | 0.020 | 0.027 | 10,000 |
+| fndsa512-timed-valid-0232 | fndsa512 | timed-valid | 232 | 0.021 | 0.029 | 11,000 |
+| fndsa512-timed-valid-1024 | fndsa512 | timed-valid | 1024 | 0.023 | 0.032 | 12,000 |
+| fndsa512-timed-valid-2048 | fndsa512 | timed-valid | 2048 | 0.026 | 0.038 | 15,000 |
+| fndsa512-timed-valid-4096 | fndsa512 | timed-valid | 4096 | 0.031 | 0.045 | 17,000 |
+| fndsa512-timed-late-0000 | fndsa512 | timed-late | 0 | 0.020 | 0.027 | 11,000 |
+| fndsa512-timed-late-0032 | fndsa512 | timed-late | 32 | 0.020 | 0.025 | 10,000 |
+| fndsa512-timed-late-0095 | fndsa512 | timed-late | 95 | 0.020 | 0.027 | 11,000 |
+| fndsa512-timed-late-0096 | fndsa512 | timed-late | 96 | 0.020 | 0.027 | 11,000 |
+| fndsa512-timed-late-0231 | fndsa512 | timed-late | 231 | 0.020 | 0.026 | 10,000 |
+| fndsa512-timed-late-0232 | fndsa512 | timed-late | 232 | 0.021 | 0.029 | 11,000 |
+| fndsa512-timed-late-1024 | fndsa512 | timed-late | 1024 | 0.022 | 0.030 | 12,000 |
+| fndsa512-timed-late-2048 | fndsa512 | timed-late | 2048 | 0.026 | 0.037 | 14,000 |
+| fndsa512-timed-late-4096 | fndsa512 | timed-late | 4096 | 0.031 | 0.044 | 17,000 |
+| fndsa1024-timed-valid-0000 | fndsa1024 | timed-valid | 0 | 0.040 | 0.055 | 21,000 |
+| fndsa1024-timed-valid-0032 | fndsa1024 | timed-valid | 32 | 0.040 | 0.053 | 20,000 |
+| fndsa1024-timed-valid-0095 | fndsa1024 | timed-valid | 95 | 0.041 | 0.051 | 20,000 |
+| fndsa1024-timed-valid-0096 | fndsa1024 | timed-valid | 96 | 0.041 | 0.049 | 19,000 |
+| fndsa1024-timed-valid-0231 | fndsa1024 | timed-valid | 231 | 0.041 | 0.050 | 19,000 |
+| fndsa1024-timed-valid-0232 | fndsa1024 | timed-valid | 232 | 0.041 | 0.049 | 19,000 |
+| fndsa1024-timed-valid-1024 | fndsa1024 | timed-valid | 1024 | 0.043 | 0.051 | 20,000 |
+| fndsa1024-timed-valid-2048 | fndsa1024 | timed-valid | 2048 | 0.046 | 0.053 | 20,000 |
+| fndsa1024-timed-valid-4096 | fndsa1024 | timed-valid | 4096 | 0.052 | 0.062 | 23,000 |
+| fndsa1024-timed-late-0000 | fndsa1024 | timed-late | 0 | 0.041 | 0.050 | 19,000 |
+| fndsa1024-timed-late-0032 | fndsa1024 | timed-late | 32 | 0.041 | 0.049 | 19,000 |
+| fndsa1024-timed-late-0095 | fndsa1024 | timed-late | 95 | 0.041 | 0.047 | 18,000 |
+| fndsa1024-timed-late-0096 | fndsa1024 | timed-late | 96 | 0.041 | 0.052 | 20,000 |
+| fndsa1024-timed-late-0231 | fndsa1024 | timed-late | 231 | 0.041 | 0.050 | 19,000 |
+| fndsa1024-timed-late-0232 | fndsa1024 | timed-late | 232 | 0.041 | 0.051 | 19,000 |
+| fndsa1024-timed-late-1024 | fndsa1024 | timed-late | 1024 | 0.043 | 0.052 | 20,000 |
+| fndsa1024-timed-late-2048 | fndsa1024 | timed-late | 2048 | 0.046 | 0.057 | 22,000 |
+| fndsa1024-timed-late-4096 | fndsa1024 | timed-late | 4096 | 0.052 | 0.064 | 24,000 |
+| mldsa44-timed-valid-0000 | mldsa44 | timed-valid | 0 | 0.103 | 0.121 | 46,000 |
+| mldsa44-timed-late-0000 | mldsa44 | timed-late | 0 | 0.103 | 0.130 | 49,000 |
+| mldsa44-timed-valid-0032 | mldsa44 | timed-valid | 32 | 0.103 | 0.148 | 56,000 |
+| mldsa44-timed-late-0032 | mldsa44 | timed-late | 32 | 0.103 | 0.125 | 47,000 |
+| mldsa44-timed-valid-0070 | mldsa44 | timed-valid | 70 | 0.103 | 0.120 | 45,000 |
+| mldsa44-timed-late-0070 | mldsa44 | timed-late | 70 | 0.104 | 0.122 | 46,000 |
+| mldsa44-timed-valid-0071 | mldsa44 | timed-valid | 71 | 0.103 | 0.118 | 44,000 |
+| mldsa44-timed-late-0071 | mldsa44 | timed-late | 71 | 0.104 | 0.123 | 46,000 |
+| mldsa44-timed-valid-0206 | mldsa44 | timed-valid | 206 | 0.103 | 0.126 | 47,000 |
+| mldsa44-timed-late-0206 | mldsa44 | timed-late | 206 | 0.104 | 0.145 | 54,000 |
+| mldsa44-timed-valid-0207 | mldsa44 | timed-valid | 207 | 0.103 | 0.126 | 47,000 |
+| mldsa44-timed-late-0207 | mldsa44 | timed-late | 207 | 0.104 | 0.134 | 50,000 |
+| mldsa44-timed-valid-1024 | mldsa44 | timed-valid | 1024 | 0.105 | 0.123 | 46,000 |
+| mldsa44-timed-late-1024 | mldsa44 | timed-late | 1024 | 0.105 | 0.136 | 51,000 |
+| mldsa44-timed-valid-2048 | mldsa44 | timed-valid | 2048 | 0.107 | 0.141 | 53,000 |
+| mldsa44-timed-late-2048 | mldsa44 | timed-late | 2048 | 0.107 | 0.131 | 49,000 |
+| mldsa44-timed-valid-4096 | mldsa44 | timed-valid | 4096 | 0.110 | 0.141 | 53,000 |
+| mldsa44-timed-late-4096 | mldsa44 | timed-late | 4096 | 0.111 | 0.144 | 54,000 |
+| mldsa65-timed-valid-0000 | mldsa65 | timed-valid | 0 | 0.157 | 0.237 | 89,000 |
+| mldsa65-timed-late-0000 | mldsa65 | timed-late | 0 | 0.157 | 0.191 | 72,000 |
+| mldsa65-timed-valid-0032 | mldsa65 | timed-valid | 32 | 0.157 | 0.192 | 72,000 |
+| mldsa65-timed-late-0032 | mldsa65 | timed-late | 32 | 0.157 | 0.180 | 68,000 |
+| mldsa65-timed-valid-0070 | mldsa65 | timed-valid | 70 | 0.157 | 0.192 | 72,000 |
+| mldsa65-timed-late-0070 | mldsa65 | timed-late | 70 | 0.157 | 0.191 | 72,000 |
+| mldsa65-timed-valid-0071 | mldsa65 | timed-valid | 71 | 0.157 | 0.198 | 74,000 |
+| mldsa65-timed-late-0071 | mldsa65 | timed-late | 71 | 0.157 | 0.228 | 86,000 |
+| mldsa65-timed-valid-0206 | mldsa65 | timed-valid | 206 | 0.157 | 0.179 | 67,000 |
+| mldsa65-timed-late-0206 | mldsa65 | timed-late | 206 | 0.158 | 0.219 | 82,000 |
+| mldsa65-timed-valid-0207 | mldsa65 | timed-valid | 207 | 0.157 | 0.181 | 68,000 |
+| mldsa65-timed-late-0207 | mldsa65 | timed-late | 207 | 0.158 | 0.184 | 69,000 |
+| mldsa65-timed-valid-1024 | mldsa65 | timed-valid | 1024 | 0.159 | 0.223 | 84,000 |
+| mldsa65-timed-late-1024 | mldsa65 | timed-late | 1024 | 0.159 | 0.190 | 71,000 |
+| mldsa65-timed-valid-2048 | mldsa65 | timed-valid | 2048 | 0.160 | 0.236 | 89,000 |
+| mldsa65-timed-late-2048 | mldsa65 | timed-late | 2048 | 0.161 | 0.188 | 71,000 |
+| mldsa65-timed-valid-4096 | mldsa65 | timed-valid | 4096 | 0.164 | 0.207 | 78,000 |
+| mldsa65-timed-late-4096 | mldsa65 | timed-late | 4096 | 0.165 | 0.294 | 110,000 |
+| mldsa87-timed-valid-0000 | mldsa87 | timed-valid | 0 | 0.241 | 0.324 | 121,000 |
+| mldsa87-timed-late-0000 | mldsa87 | timed-late | 0 | 0.242 | 0.290 | 109,000 |
+| mldsa87-timed-valid-0032 | mldsa87 | timed-valid | 32 | 0.241 | 0.264 | 99,000 |
+| mldsa87-timed-late-0032 | mldsa87 | timed-late | 32 | 0.242 | 0.266 | 100,000 |
+| mldsa87-timed-valid-0070 | mldsa87 | timed-valid | 70 | 0.242 | 0.306 | 115,000 |
+| mldsa87-timed-late-0070 | mldsa87 | timed-late | 70 | 0.242 | 0.373 | 140,000 |
+| mldsa87-timed-valid-0071 | mldsa87 | timed-valid | 71 | 0.242 | 0.360 | 135,000 |
+| mldsa87-timed-late-0071 | mldsa87 | timed-late | 71 | 0.242 | 0.292 | 109,000 |
+| mldsa87-timed-valid-0206 | mldsa87 | timed-valid | 206 | 0.242 | 0.300 | 112,000 |
+| mldsa87-timed-late-0206 | mldsa87 | timed-late | 206 | 0.242 | 0.292 | 109,000 |
+| mldsa87-timed-valid-0207 | mldsa87 | timed-valid | 207 | 0.242 | 0.283 | 106,000 |
+| mldsa87-timed-late-0207 | mldsa87 | timed-late | 207 | 0.242 | 0.280 | 105,000 |
+| mldsa87-timed-valid-1024 | mldsa87 | timed-valid | 1024 | 0.243 | 0.336 | 126,000 |
+| mldsa87-timed-late-1024 | mldsa87 | timed-late | 1024 | 0.244 | 0.344 | 129,000 |
+| mldsa87-timed-valid-2048 | mldsa87 | timed-valid | 2048 | 0.245 | 0.307 | 115,000 |
+| mldsa87-timed-late-2048 | mldsa87 | timed-late | 2048 | 0.246 | 0.424 | 159,000 |
+| mldsa87-timed-valid-4096 | mldsa87 | timed-valid | 4096 | 0.251 | 0.436 | 163,000 |
+| mldsa87-timed-late-4096 | mldsa87 | timed-late | 4096 | 0.250 | 0.330 | 124,000 |
+ML-DSA-44: the PQ verify rows' largest gas 56,000, EIP-8355 BASE 6,500 ⇒ mldsa44Gas 56,000
+ML-DSA-65: the PQ verify rows' largest gas 110,000, EIP-8355 BASE 9,000 ⇒ mldsa65Gas 110,000
+ML-DSA-87: the PQ verify rows' largest gas 163,000, EIP-8355 BASE 13,500 ⇒ mldsa87Gas 163,000
+
+NOTE pool op 8 0217a990 37424 (gas 5,200,000): NOTE-IN A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 8 0217a990 37424 (gas 5,200,000): NOTE-IN A0C0L0U0 p2 assoc-step-2: unresolved: op 13 APPEND p2, op 13 PATH p2: not passed
+NOTE pool op 8 0217a990 37424 (gas 5,200,000): NOTE-IN A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 8 0217a990 37424 (gas 5,200,000): NOTE-IN A0C1L0U0 p2 assoc-step-2: unresolved: op 13 APPEND p2, op 13 PATH p2: not passed
+NOTE pool op 8 1ac4d8e7 37424 (gas 5,443,000): NOTE-IN A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 8 1ac4d8e7 37424 (gas 5,443,000): NOTE-IN A0C0L0U0 mds assoc-step-2: unresolved: op 13 APPEND mds, op 13 PATH mds: not passed
+NOTE pool op 8 1ac4d8e7 37424 (gas 5,443,000): NOTE-IN A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 8 1ac4d8e7 37424 (gas 5,443,000): NOTE-IN A0C1L0U0 mds assoc-step-2: unresolved: op 13 APPEND mds, op 13 PATH mds: not passed
+NOTE pool op 9 0217a990 448 (gas 10,463,000): WITHDRAW A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 480 (gas 10,736,000): WITHDRAW A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 480 (gas 10,736,000): WITHDRAW A0C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 512 (gas 10,780,000): WITHDRAW A1C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 512 (gas 10,780,000): WITHDRAW-COMMIT A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 520 (gas 11,955,000): WITHDRAW A0C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 544 (gas 10,649,000): WITHDRAW A1C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 544 (gas 10,649,000): WITHDRAW A1C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 544 (gas 10,649,000): WITHDRAW-COMMIT A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 544 (gas 10,649,000): WITHDRAW-COMMIT A0C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 552 (gas 10,583,000): WITHDRAW A0C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 552 (gas 10,583,000): WITHDRAW A0C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 576 (gas 12,399,000): WITHDRAW-COMMIT A1C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 584 (gas 10,729,000): WITHDRAW A1C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 584 (gas 10,729,000): WITHDRAW-COMMIT A0C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 608 (gas 10,884,000): WITHDRAW-COMMIT A1C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 608 (gas 10,884,000): WITHDRAW-COMMIT A1C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 616 (gas 10,743,000): WITHDRAW A1C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 616 (gas 10,743,000): WITHDRAW A1C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 616 (gas 10,743,000): WITHDRAW-COMMIT A0C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 616 (gas 10,743,000): WITHDRAW-COMMIT A0C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 648 (gas 10,653,000): WITHDRAW-COMMIT A1C0L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 680 (gas 10,523,000): WITHDRAW-COMMIT A1C1L1U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 0217a990 680 (gas 10,523,000): WITHDRAW-COMMIT A1C1L1U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 9 1ac4d8e7 448 (gas 5,580,000): WITHDRAW A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 480 (gas 5,674,000): WITHDRAW A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 480 (gas 5,674,000): WITHDRAW A0C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 512 (gas 7,989,000): WITHDRAW A1C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 512 (gas 7,989,000): WITHDRAW-COMMIT A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 520 (gas 5,719,000): WITHDRAW A0C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 544 (gas 8,390,000): WITHDRAW A1C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 544 (gas 8,390,000): WITHDRAW A1C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 544 (gas 8,390,000): WITHDRAW-COMMIT A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 544 (gas 8,390,000): WITHDRAW-COMMIT A0C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 552 (gas 6,255,000): WITHDRAW A0C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 552 (gas 6,255,000): WITHDRAW A0C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 576 (gas 8,823,000): WITHDRAW-COMMIT A1C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 584 (gas 8,231,000): WITHDRAW A1C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 584 (gas 8,231,000): WITHDRAW-COMMIT A0C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 608 (gas 8,644,000): WITHDRAW-COMMIT A1C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 608 (gas 8,644,000): WITHDRAW-COMMIT A1C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 616 (gas 8,478,000): WITHDRAW A1C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 616 (gas 8,478,000): WITHDRAW A1C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 616 (gas 8,478,000): WITHDRAW-COMMIT A0C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 616 (gas 8,478,000): WITHDRAW-COMMIT A0C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 648 (gas 8,798,000): WITHDRAW-COMMIT A1C0L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 680 (gas 8,584,000): WITHDRAW-COMMIT A1C1L1U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 9 1ac4d8e7 680 (gas 8,584,000): WITHDRAW-COMMIT A1C1L1U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 10 0217a990 37432 (gas 10,828,000): WITHDRAW-HIDDEN A0C0L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 10 0217a990 37464 (gas 9,647,000): WITHDRAW-HIDDEN A0C1L0U0 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 10 0217a990 37464 (gas 9,647,000): WITHDRAW-HIDDEN A0C1L0U0 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 10 0217a990 55992 (gas 9,688,000): WITHDRAW-HIDDEN A0C0L0U1 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 10 0217a990 56024 (gas 10,669,000): WITHDRAW-HIDDEN A0C1L0U1 p2 basic: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 10 0217a990 56024 (gas 10,669,000): WITHDRAW-HIDDEN A0C1L0U1 p2 pass: unresolved: op 13 APPEND p2: not passed
+NOTE pool op 10 1ac4d8e7 37432 (gas 8,259,000): WITHDRAW-HIDDEN A0C0L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 10 1ac4d8e7 37464 (gas 8,582,000): WITHDRAW-HIDDEN A0C1L0U0 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 10 1ac4d8e7 37464 (gas 8,582,000): WITHDRAW-HIDDEN A0C1L0U0 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 10 1ac4d8e7 55992 (gas 8,455,000): WITHDRAW-HIDDEN A0C0L0U1 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 10 1ac4d8e7 56024 (gas 8,760,000): WITHDRAW-HIDDEN A0C1L0U1 mds basic: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 10 1ac4d8e7 56024 (gas 8,760,000): WITHDRAW-HIDDEN A0C1L0U1 mds pass: unresolved: op 13 APPEND mds: not passed
+NOTE pool op 12 0217a990 480 (gas 3,289,000): RAGEQUIT-PUB A0C0L0U0 p2 basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 0217a990 480 (gas 3,289,000): RAGEQUIT-PUB A0C1L0U0 p2 basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 0217a990 37464 (gas 5,697,000): RAGEQUIT-HID A0C0L0U0 p2 basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 0217a990 37464 (gas 5,697,000): RAGEQUIT-HID A0C1L0U0 p2 basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 0217a990 56024 (gas 6,482,000): RAGEQUIT-HID A0C0L0U1 p2 basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 0217a990 56024 (gas 6,482,000): RAGEQUIT-HID A0C1L0U1 p2 basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 1ac4d8e7 480 (gas 2,599,000): RAGEQUIT-PUB A0C0L0U0 mds basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 1ac4d8e7 480 (gas 2,599,000): RAGEQUIT-PUB A0C1L0U0 mds basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 1ac4d8e7 37464 (gas 6,642,000): RAGEQUIT-HID A0C0L0U0 mds basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 1ac4d8e7 37464 (gas 6,642,000): RAGEQUIT-HID A0C1L0U0 mds basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 1ac4d8e7 56024 (gas 5,648,000): RAGEQUIT-HID A0C0L0U1 mds basic: unresolved: depositor authorization: not passed
+NOTE pool op 12 1ac4d8e7 56024 (gas 5,648,000): RAGEQUIT-HID A0C1L0U1 mds basic: unresolved: depositor authorization: not passed
+# image scaas/nethermind-pqz:2.2.0-merkle2-n2304-kmax4096-calib sha256:517708e0a2c5ce12b16696eba737ec277668bca3a61f996e3c47eb8111f27de5; host load before: 1.71 1.74 1.59, after: 1.42 1.52 1.52

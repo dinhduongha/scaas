@@ -1,6 +1,15 @@
 # Spec: Falcon (`fndsa512`, `fndsa1024`) on the EVM, precompile or Solidity
 
-2026-12-08, revision 10 of 2026-12-09. Status: **SPECIFIED**. Everything cryptographic is **UNAUDITED**. Revisions
+2026-12-08, revision 10 of 2026-12-09. Status (2026-12-13): **BUILT in part**, on branch `pqz-anonymity-build`, with
+the code and tests [core-l1 §2.3](2026-12-05-core-l1.md#23-falcon-the-precompiles-plugin) names: FP-2, FP-3, FP-4,
+FP-5, FP-7, FP-8, FP-10's inputs and checker, FP-13 (e) and (h), FP-15 and FP-17, and the calibrated prices of the
+owner's run of 2026-12-13 (`fndsa512Gas` 18,000, `fndsa1024Gas` 21,904; ML-DSA 111,712 / 151,712 / 203,712 at
+genesis), installed in `pqz-core/nethermind/chain/engine-pqz.json`
+(`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`). **SPECIFIED, not built:** the contract and deploy side
+(FP-6, FP-9, FP-11, FP-13's deploy fixes, FP-16; the Merkle hash plan's Part C, Tasks 9c to 9g, which left this round
+by the owner's ruling of 2026-12-09 and are the L2 plan's Part U since 2026-12-12), the caps on the precompile path (kept at the Solidity caps, FP-10) and the
+published gas rows (FP-11), neither measured. §0 items 1 to 7 are recorded in
+[ARCH-POS-0044](../../decisions/ARCH-POS-0044.md). Everything cryptographic is **UNAUDITED**. Revisions
 1 to 6 were written by Opus (§0 item 3, the owner's exception to [ARCH-POS-0036](../../decisions/ARCH-POS-0036.md) for this spec);
 revisions 7 to 10 are written by Fable, as ARCH-POS-0036 states. The revisions, all of the same day, apply the Codex
 review rounds 1 to 7 (round 5 in two parts), two Fable rounds and, from revision 8, the owner's ruling on the deploy
@@ -41,11 +50,12 @@ review round (§7).
    same round and in this one spec** ("all of it is signing"), not split into a round or a spec of their own.
 5. **An activated PQ verify precompile's price never rises** (ML-DSA 44, 65, 87 and Falcon, FP-4): a verifier's cap is
    fixed in an immutable registry, so a higher price could strand its holders. A measurement that finds a price too low
-   goes to the owner.
+   raises the calibrated price, the owner informed (owner 2026-12-13,
+   [CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#calibration-raise); before it, such a figure went to the owner).
    Scope (owner 2026-12-09): the rule binds a key that is already active on a running chain. A later schedule of
    that chain never raises it, because the immutable registries deployed there hold the cap. It never blocks
    computing a price: the calibration and its checker produce figures above an active price like any other, and
-   those go to the owner. On a chain reset the genesis schedule carries the calibrated price (FP-4, "Where the
+   those raise the calibrated price ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#calibration-raise)). On a chain reset the genesis schedule carries the calibrated price (FP-4, "Where the
    calibrated prices enter"); every chain is test-only today, so a reset is how a higher figure enters.
 6. The ML-DSA **Draft-candidate probing and the verify-only carry are refused by name in this round** (FP-16); their
    redesign comes later. The reviews of revisions 1 to 4 kept finding gaps in them, and no chain uses them.
@@ -102,7 +112,8 @@ review round (§7).
      different kinds, a file that cannot be read, two passes with the same `pass` id or a pass without one. Per
      kind: a kind without its 65,536-byte row in each class in every pass, or with a non-finite figure, gets no
      price and goes to the owner; every other kind is priced.
-   - (d) ML-DSA keeps 6 per word; its long rows' figures go to the owner (§6 item 5).
+   - (d) ML-DSA keeps 6 per word; its long rows' figures enter its base as any row's (§6 item 5;
+     [CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#calibration-raise)).
 10. **One rule for the five PQ verify precompile kinds** (owner 2026-12-09): `mldsa44`, `mldsa65`, `mldsa87`,
     `fndsa512` and `fndsa1024` are all signatures, deployed alike, of the same shape. The spec states each rule once
     for the five: the schedule key with keep and no rise (FP-4), the gas formula (FP-2), the timed rows and the price
@@ -426,8 +437,9 @@ two or more passes. The checker is given every pass of the calibration, never a 
   new file name must be given (owner 2026-12-10);
 - per kind: a kind without a row of 65,536 B in each class in every pass, or with a non-finite figure, gets no price
   and goes to the owner with its rows; every other kind is priced. The table the checker writes holds the priced
-  kinds only, and `add-schedule.py` refuses a kind the table lacks. The ML-DSA levels' figures go to the owner
-  (§6 item 5): their prices are active from genesis (FP-4);
+  kinds only, and `add-schedule.py` refuses a kind the table lacks. An ML-DSA level's figure above its
+  price raises that price, the owner informed ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#calibration-raise),
+  owner 2026-12-13): its price is active from genesis (FP-4), so the genesis schedule carries it;
 - each Falcon pass has its own output file (a pass id in the name, never overwritten on the same day); a Falcon
   kind's price is written into every set's schedule (FP-4); an ML-DSA level's figure enters no schedule: a new
   schedule copies the installed ML-DSA keys forward, whether or not the level was priced;
@@ -740,7 +752,8 @@ prices enter" says; this directory's README (the row under L1 verification).
    their cost per word: up to 4 KiB it is inside the noise of the p99. The least-squares slopes over all 16 passes
    (rows of at least 1 KiB, unrounded) are, valid and late refusal: `mldsa44` 2.2 and −15.7, `mldsa65` −47.9 and
    104.2, `mldsa87` 88.0 and 124.3 gas per word. Revision 10 adds a 65,536-byte row per level and class (§0 item 9
-   (b)); its figures go to the owner. Open: whether ML-DSA keeps 6. An ML-DSA level never holds back a Falcon price
+   (b)); its figures enter the level's base, which is raised to them
+   ([CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md#calibration-raise), owner 2026-12-13). Open: whether ML-DSA keeps 6. An ML-DSA level never holds back a Falcon price
    (§0 item 9 (c)).
 
 ## 7. Revisions (2026-12-08; revision 10 2026-12-09)

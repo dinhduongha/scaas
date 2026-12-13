@@ -233,6 +233,14 @@ pub async fn check_pins_with(
         hex::encode(got),
         stmt::SET
     );
+    // the pool circuit cache (owner 2026-12-07): the pool verifier's cached circuits, made here at the start (preload: built; file: loaded)
+    // before any request; not made = not started, never a service that refuses every pool proof as a fault
+    pqz_ffi::pool::init().map_err(|_| {
+        anyhow::anyhow!(
+            "PQZ pool cached circuits: a node fault (not built or not loaded at set {}); not started",
+            stmt::SET
+        )
+    })?;
     async fn read<C: SolCall>(
         chain: &dyn Chain,
         node: usize,
@@ -909,7 +917,8 @@ impl Service {
             Ok(Ok(w)) => Ok(w),
             // over MAX_INPUT: the precompile reverts, no …01
             Ok(Err(pqz_ffi::Error::Revert)) => Ok(INVALID),
-            Ok(Err(pqz_ffi::Error::NodeFault)) | Err(_) => {
+            // Capacity: a result longer than a word (op 13, PQP-0054), never an answer of the off-chain entry
+            Ok(Err(pqz_ffi::Error::NodeFault | pqz_ffi::Error::Capacity)) | Err(_) => {
                 Err(refuse("VERIFIER_FAULT", "pqz-ffi gave no result"))
             }
         }

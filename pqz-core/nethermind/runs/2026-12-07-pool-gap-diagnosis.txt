@@ -1,0 +1,75 @@
+# The pool calibration's 2-5x gap: where the time goes (2026-12-07; owner: stop the calibration, find the cause first).
+# Two rows at n2304-kmax4096, as the owner asked: op 8 NOTE-IN p2 (NOTE-IN A0C1L0U0 p2, the row's input in the
+# calibration) and op 9 WITHDRAW-COMMIT p2 (WITHDRAW-COMMIT A1C1L1U0 p2, the dearest input of op 9's p2 rows). Inputs:
+# the calib image's corpus-pool.jsonl at n2304 (bin/calib-n2304-kmax4096/), plus R_REG pqzh (op 3, REGISTER) from the
+# set's corpus.jsonl as the reference. Host: AMD Ryzen 5 7235HS, the machine paused by the controller (load 2.2-4.1 from
+# the desktop and the controller's session; each run scripts/capped, foreground, one at a time). Harness:
+# pqz-core/research/pool-gap (stages through pqz-ffi built as the image's library: no default features, pqzl-rust +
+# set-n2304-kmax4096, no prove, no test-hooks, ffi's release profile: opt 3, debug 1, unwind, no LTO, 16 codegen units,
+# target x86-64). 30 timed calls per stage after 3 warm ones. Research, UNAUDITED. No pin, ceiling or price moved.
+#
+# 1. Host Rust against the image (the same input, the same library build)
+row | host precompile p50 / p99 ms | image (Calibrate, PqzPrecompile.Run) p50 / p99 ms | difference
+op 8 NOTE-IN p2, stmtLen 37,424, proof 205,208 B | 41.6 / 45.0 | 42.5 / 46.7 | +2 % / +4 %
+op 9 WITHDRAW-COMMIT p2, stmtLen 680, proof 218,728 B | 99.5-100.3 / 110.0 | 102.3 / 108.7-111.8 (rows 448-616) | +2 %
+R_REG pqzh, op 3, stmtLen 18,528, proof 204,616 B | 11.6 / 14.3 | (not run) | -
+# => the image, the plugin and docker --cpus 4 add <= 4 %: the gap is in the verifier itself.
+#
+# 2. Stages (host, default build; p50 / p99 ms)
+stage | op 8 NOTE-IN p2 | op 9 WITHDRAW-COMMIT p2
+decode_input + decode_pool | 0.006 | 0.004
+build (rel::build: the verifier's circuit, a zero witness of the statement's shape) | 3.8-6.1 / 4.0-9.4 | 76.1-77.1 / 78.6-82.8
+circuit() | 0.000 | 0.000
+verify_circuit (Ligero) | 37.5-37.7 / 41.8-44.4 | 23.6-23.8 / 26.9-32.3
+  of it comb(rho) (the constraints' random combination) | 25.6-25.9 / 27.3-28.8 | 5.0-5.1 / 5.4-6.4
+  of it the rest (t = 120 opened columns x m rows, Merkle, transcript) | about 11.8 | about 18.7
+precompile (whole) | 41.6 / 45.0 | 99.5 / 110.0
+circuit | m 64 rows (ell 831), 55 product triples, 2,372 linear constraints (34,367 terms), 2 ring blocks, 2 range/norm groups | m 83 rows, 54 product triples, 22,746 linear constraints (1,010,437 terms), no ring block
+# => op 9: 76 % of the time is the verifier REBUILDING the circuit per call (rel::try_verify -> build(&s, None, ell)
+#    runs build_with on a zero witness: every hash gadget's linear forms, 1.01 M terms, allocated and evaluated each
+#    call). The rows' circuits differ only by the statement's flags and matrix, not its values.
+# => op 8: 62 % is comb(rho) over the 2 ring blocks (the lattice rows of the 37 KB statement), then the column checks.
+#
+# 3. The build: release (opt 3) already; LTO and target-cpu measured on the same two rows (p50 / p99 ms, whole precompile)
+build | op 8 | op 9
+default (the image's) | 41.7 / 45.0 | 99.5 / 110.0
+lto = "fat", codegen-units = 1 | 41.4 / 44.3 (-1 %) | 89.2 / 102.9 (-10 %)
+-C target-cpu=x86-64-v3 (AVX2; not portable: a node on an older CPU could not load it) | 40.1 / 47.3 (-4 %) | 95.1 / 111.3 (-4 %)
+# GMP / MPFR / HEXL: none in the library by design (image check: symbols 0). Either flag changes the pinned library.
+#
+# 4. Threads: none. The verifier is single-threaded (no rayon or thread in pqzh/ligero/src or ffi/src's pool path;
+#    the only threads are PQZL's worker and test code), so docker --cpus 4 neither slows nor speeds it.
+# 5. Sizes passed: as the row says (stmtLen 37,424 / 680; proof 205,208 / 218,728 B; input 242,637 / 219,413 B).
+# 6. Plugin overhead: PqzPrecompile.Run passes the span to pqz_precompile (one 32-byte output array, a RowGas lookup);
+#    pqz-ffi `run` adds catch_unwind; no self-test per call (op 6 / op 13 only for their exact inputs). Measured as
+#    the image-host difference above: <= 4 %.
+# 7. Where the "18-22 ms" came from: not a time estimate. The call-14 figures are the gas BUDGET left under
+#    2^24 - 1,000,000 after the calldata (16 / B at max_proof_len) and the spike's execution gas
+#    (pqz-core/nethermind/pool_ceilings.py, PQP-53; e.g. 8,111,188 / 0.373 M gas per ms = 21.7 ms). The design's entry
+#    rows (contract spec section 10) priced every pool proof at the R_REG price: pool_ceilings.py SPIKE_PRICE =
+#    3,322,000 "[estimate]", the spike's pool_calib.rs "R_REG (crate) ... 3322000"; the spike's pool timing run
+#    (pool_calib, its README) was never run, so no pool verify was timed before this calibration. Today R_REG pqzh
+#    verifies in 11.6 ms p50 here: the pool rows cost 3.6x (op 8) and 8.6x (op 9) of R_REG, the design assumed 1x.
+#
+# 8. Options, not chosen (to the owner). Gas = ms x 0.373 M (t_ecMul 0.016 ms); the entry's regular gas = (2^24 -
+#    1,000,000 - ceiling) + price, i.e. op 8: 7,495,228 + price (ceiling 8,281,988), op 9 at 680: 7,666,028 + price
+#    (ceiling 8,111,188); 2^24 = 16,777,216. Prices from p99 as the calibration does. [m] measured on these rows,
+#    [e] estimate.
+option | op 8 price -> entry (vs 2^24) | op 9 price -> entry (vs 2^24)
+as measured (image) [m] | 17.42 M -> 24.91 M (8.13 M over) | 40.5-41.7 M -> 48.2-49.4 M (31.4-32.6 M over)
+A. build: LTO fat + 1 codegen unit [m] | 16.5 M -> 24.0 M (7.2 M over) | 38.4 M -> 46.0 M (29.3 M over)
+B. verifier without the per-call rebuild (the circuit of a (relation, flags, matrix) built once and kept, or a
+   shape-only build without the zero witness's values); floor = verify_circuit alone [m] | 16.6 M -> 24.1 M (7.3 M
+   over) | 10.0 M -> 17.7 M (0.93 M over); with A 9.5 M -> 17.2 M (0.40 M over)
+C. B + a faster ring combination for op 8 (comb's ring part 25.6 / 28.8 ms of its 44.4 p99): fits only if that part
+   falls to <= about 6.6 ms, about 4.4x [e] | <= 8.28 M -> <= 15.78 M (fits with the 1 M margin) | -
+D. threads (a parallel verifier: columns, comb, build over cores) [e]: wall time / about 3 on 4 cores, CPU work the
+   same; the price then assumes every node gives the precompile >= 4 idle cores | about 5.8 M -> 13.3 M (fits) |
+   as is about 13.5 M -> 21.2 M (4.4 M over); with B about 3.3 M -> 11.0 M (fits)
+E. splitting (two proofs over a committed intermediate, or the transaction in two) [e]: each part carries its own
+   Ligero proof (about 200 KB: calldata floor 15,000 + 64 x 205,000 = 13.1 M alone), so each part's verify must fit
+   the same about 8 M (21 ms) budget; helps op 9 only together with B | - | -
+F. parameters [e]: comb and build scale with the constraints (op 9: 1.01 M linear terms from the hash gadgets;
+   op 8: the ring blocks), the column checks with t x m (120 x 83 / 64): a hash with sparser linear layers, or fewer
+   opened columns (t; soundness, the owner's), lowers them; not measured
+# The ceilings stay; POOL_MERGED_WITHDRAW unchanged; no row priced.

@@ -1,0 +1,272 @@
+PQ verify fndsa512: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify fndsa1024: 18 rows (9 with the word 1), lengths 0, 32, 95, 96, 231, 232, 1024, 2048, 4096
+PQ verify mldsa44: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa65: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify mldsa87: 18 rows (9 with the word 1), lengths 0, 32, 70, 71, 206, 207, 1024, 2048, 4096
+PQ verify rows checked once: 90, wrong 0
+# P6f calibration (2026-12-09-calib-merkle2-n2560-kmax16384-pass1-ops89101112131415) 2026-12-09 07:32:32Z  host ad7e76f809b8  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 7e796d06ae58893b6ec8c7519593dd4550b888c4e8671c7e3a44c7e38a435979; n = 1000 per set; cold self-test 200 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.016 ms (p99 0.019, n 10000) ⇒ 0.371 M gas per ms; min of 5 medians after 2 s warm-up: 0.016 0.016 0.016 0.016 0.016
+# rows 0: 
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+| op | id | stmtLen | valid inputs | valid n | p50 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | peak MiB | dispositions per shape (Task 30 Step 2) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 8 | 9c9a267e | 41520 | NOTE-IN A0C1L0U0 p2 | 1 | 11.461 | 14.018 | 2.456 | proof bit flips (1000) | 14.018 | 5,202,000 | 963.156 | NOTE-IN A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; NOTE-IN A0C0L0U0 p2 assoc-step-2: informational (a customer set: bytes and kind only): not passed; NOTE-IN A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; NOTE-IN A0C1L0U0 p2 assoc-step-2: informational (a customer set: bytes and kind only): not passed |
+| 8 | cbd4c9a7 | 41520 | NOTE-IN A0C1L0U0 mds | 1 | 11.103 | 13.281 | 2.037 | proof bit flips (1000) | 13.281 | 4,929,000 | 693.617 | NOTE-IN A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; NOTE-IN A0C0L0U0 mds assoc-step-2: informational (a customer set: bytes and kind only): not passed; NOTE-IN A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; NOTE-IN A0C1L0U0 mds assoc-step-2: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.945 | 29.349 | 8.932 | proof bit flips (1000) | 29.349 | 10,891,000 | 925.754 | WITHDRAW A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.881 | 28.416 | 9.683 | stmt last word (1) | 28.416 | 10,545,000 | 721.055 | WITHDRAW A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A0C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.876 | 28.243 | 9.061 | proof bit flips (1000) | 28.243 | 10,480,000 | 884.375 | WITHDRAW A1C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.961 | 29.158 | 9.138 | proof bit flips (1000) | 29.158 | 10,820,000 | 710.465 | WITHDRAW A0C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.971 | 27.884 | 9.281 | proof bit flips (1000) | 27.884 | 10,347,000 | 884.941 | WITHDRAW A1C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A1C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.857 | 28.271 | 8.865 | proof bit flips (1000) | 28.271 | 10,491,000 | 710.340 | WITHDRAW A0C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A0C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.852 | 28.259 | 8.770 | proof bit flips (1000) | 28.259 | 10,486,000 | 868.762 | WITHDRAW-COMMIT A1C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.906 | 28.703 | 8.442 | proof bit flips (1000) | 28.703 | 10,651,000 | 695.129 | WITHDRAW A1C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.989 | 30.887 | 12.728 | proof bit flips (1000) | 30.887 | 11,461,000 | 697.035 | WITHDRAW-COMMIT A1C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A1C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.854 | 27.740 | 9.335 | proof bit flips (1000) | 27.740 | 10,294,000 | 697.406 | WITHDRAW A1C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A1C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.895 | 28.463 | 8.446 | proof bit flips (1000) | 28.463 | 10,562,000 | 697.156 | WITHDRAW-COMMIT A1C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | 9c9a267e | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 25.856 | 28.444 | 8.748 | pool negatives (12) | 28.444 | 10,555,000 | 697.387 | WITHDRAW-COMMIT A1C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A1C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.296 | 23.743 | 7.272 | proof bit flips (1000) | 23.743 | 8,810,000 | 697.613 | WITHDRAW A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.293 | 23.218 | 7.213 | proof bit flips (1000) | 23.218 | 8,616,000 | 697.625 | WITHDRAW A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A0C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.451 | 24.271 | 7.126 | proof bit flips (1000) | 24.271 | 9,006,000 | 698.336 | WITHDRAW A1C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.409 | 23.664 | 7.243 | proof bit flips (1000) | 23.664 | 8,781,000 | 698.387 | WITHDRAW A0C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.276 | 23.819 | 7.023 | proof bit flips (1000) | 23.819 | 8,839,000 | 698.387 | WITHDRAW A1C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A1C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.299 | 23.149 | 7.648 | proof bit flips (1000) | 23.149 | 8,590,000 | 698.406 | WITHDRAW A0C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A0C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.301 | 22.871 | 7.619 | proof bit flips (1000) | 22.871 | 8,487,000 | 698.410 | WITHDRAW-COMMIT A1C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.270 | 23.378 | 7.066 | proof bit flips (1000) | 23.378 | 8,675,000 | 698.832 | WITHDRAW A1C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.351 | 23.773 | 6.965 | proof bit flips (1000) | 23.773 | 8,822,000 | 699.730 | WITHDRAW-COMMIT A1C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A1C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.281 | 23.417 | 7.075 | proof bit flips (1000) | 23.417 | 8,690,000 | 699.734 | WITHDRAW A1C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW A1C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A0C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.281 | 23.810 | 7.091 | proof bit flips (1000) | 23.810 | 8,835,000 | 698.836 | WITHDRAW-COMMIT A1C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 9 | cbd4c9a7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 21.302 | 23.491 | 6.706 | proof bit flips (1000) | 23.491 | 8,717,000 | 699.730 | WITHDRAW-COMMIT A1C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed; WITHDRAW-COMMIT A1C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed |
+| 10 | 9c9a267e | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 22.987 | 24.534 | 7.054 | proof bit flips (1000) | 24.534 | 9,104,000 | 698.641 | WITHDRAW-HIDDEN A0C0L0U0 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 10 | 9c9a267e | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 22.978 | 25.232 | 6.642 | proof bit flips (1000) | 25.232 | 9,363,000 | 698.641 | WITHDRAW-HIDDEN A0C1L0U0 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018); WITHDRAW-HIDDEN A0C1L0U0 p2 pass: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 10 | 9c9a267e | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 22.999 | 25.517 | 6.855 | proof bit flips (1000) | 25.517 | 9,469,000 | 699.574 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 10 | 9c9a267e | 62168 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 22.932 | 24.974 | 6.270 | proof bit flips (1000) | 24.974 | 9,267,000 | 700.469 | WITHDRAW-HIDDEN A0C1L0U1 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018); WITHDRAW-HIDDEN A0C1L0U1 p2 pass: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 10 | cbd4c9a7 | 41528 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 20.430 | 22.557 | 5.544 | proof bit flips (1000) | 22.557 | 8,370,000 | 700.516 | WITHDRAW-HIDDEN A0C0L0U0 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 10 | cbd4c9a7 | 41560 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 20.292 | 22.576 | 5.499 | proof bit flips (1000) | 22.576 | 8,377,000 | 700.555 | WITHDRAW-HIDDEN A0C1L0U0 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018); WITHDRAW-HIDDEN A0C1L0U0 mds pass: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 10 | cbd4c9a7 | 62136 | via dearest WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 20.236 | 22.935 | 5.638 | proof bit flips (1000) | 22.935 | 8,511,000 | 700.559 | WITHDRAW-HIDDEN A0C0L0U1 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 10 | cbd4c9a7 | 62168 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 20.382 | 22.636 | 5.417 | proof bit flips (1000) | 22.636 | 8,400,000 | 699.680 | WITHDRAW-HIDDEN A0C1L0U1 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018); WITHDRAW-HIDDEN A0C1L0U1 mds pass: over-cap: no price fits, to the owner (ARCH-POS-0018) |
+| 11 | 9c9a267e | 41392 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 11.088 | 12.908 | 2.294 | proof bit flips (1000) | 12.908 | 4,790,000 | 700.781 | NOTE-OUT A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 11 | 9c9a267e | 62000 | NOTE-OUT A0C0L0U1 p2 | 1 | 11.067 | 13.195 | 2.236 | proof bit flips (1000) | 13.195 | 4,897,000 | 700.781 | NOTE-OUT A0C0L0U1 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 11 | cbd4c9a7 | 41392 | via dearest NOTE-OUT A0C0L0U1 mds | 1 | 11.076 | 14.354 | 1.929 | proof bit flips (1000) | 14.354 | 5,327,000 | 699.457 | NOTE-OUT A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 11 | cbd4c9a7 | 62000 | NOTE-OUT A0C0L0U1 mds | 1 | 10.977 | 12.214 | 2.143 | proof bit flips (1000) | 12.214 | 4,533,000 | 699.695 | NOTE-OUT A0C0L0U1 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 12 | 9c9a267e | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 6.389 | 8.368 | 1.802 | proof bit flips (1000) | 8.368 | 3,105,000 | 700.793 | RAGEQUIT-PUB A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; RAGEQUIT-PUB A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 12 | 9c9a267e | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13.044 | 14.576 | 2.667 | proof bit flips (1000) | 14.576 | 5,409,000 | 700.793 | RAGEQUIT-HID A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed; RAGEQUIT-HID A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 12 | 9c9a267e | 62168 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 13.101 | 15.182 | 2.774 | proof bit flips (1000) | 15.182 | 5,634,000 | 699.695 | RAGEQUIT-HID A0C0L0U1 p2 basic: informational (a customer set: bytes and kind only): not passed; RAGEQUIT-HID A0C1L0U1 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 12 | cbd4c9a7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds | 1 | 5.952 | 6.612 | 1.346 | proof bit flips (1000) | 6.612 | 2,454,000 | 700.793 | RAGEQUIT-PUB A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; RAGEQUIT-PUB A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 12 | cbd4c9a7 | 41560 | via dearest RAGEQUIT-HID A0C0L0U1 mds | 1 | 12.561 | 13.811 | 3.093 | proof bit flips (1000) | 13.811 | 5,125,000 | 700.793 | RAGEQUIT-HID A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed; RAGEQUIT-HID A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 12 | cbd4c9a7 | 62168 | RAGEQUIT-HID A0C0L0U1 mds | 1 | 12.607 | 15.043 | 2.835 | proof bit flips (1000) | 15.043 | 5,582,000 | 700.793 | RAGEQUIT-HID A0C0L0U1 mds basic: informational (a customer set: bytes and kind only): not passed; RAGEQUIT-HID A0C1L0U1 mds basic: informational (a customer set: bytes and kind only): not passed |
+| 14 | 9c9a267e | 41392 | LINK A0C0L0U0 p2 | 1 | 10.559 | 12.917 | 1.855 | proof bit flips (1000) | 12.917 | 4,793,000 | 700.793 | LINK A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed |
+| 14 | cbd4c9a7 | 41392 | LINK A0C0L0U0 mds | 1 | 10.541 | 11.638 | 1.855 | proof bit flips (1000) | 11.638 | 4,319,000 | 699.473 | LINK A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed |
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41528 (WITHDRAW-HIDDEN A0C0L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 41560 (WITHDRAW-HIDDEN A0C1L0U0 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62136 (WITHDRAW-HIDDEN A0C0L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 basic)
+over-cap, to owner (ARCH-POS-0018): op 10 9c9a267e 62168 (WITHDRAW-HIDDEN A0C1L0U1 p2 pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41528 (WITHDRAW-HIDDEN A0C0L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 41560 (WITHDRAW-HIDDEN A0C1L0U0 mds pass)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62136 (WITHDRAW-HIDDEN A0C0L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds basic)
+over-cap, to owner (ARCH-POS-0018): op 10 cbd4c9a7 62168 (WITHDRAW-HIDDEN A0C1L0U1 mds pass)
+
+| op 13 | mode | matrix | p99 by shape (ms) | p99 controls (ms) | price p99 ms | gas |
+|---|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 0.171, append-32 0.157 | 0.001 | 0.171 (append-31) | 64,000 |
+| 13 | APPEND | p2 | append-31 0.219, append-32 0.189 | 0.001 | 0.219 (append-31) | 82,000 |
+| 13 | PATH | mds | path 0.163 | 0.001 | 0.163 (path) | 61,000 |
+| 13 | PATH | p2 | path 0.180 | 0.002 | 0.180 (path) | 67,000 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+op 15: the set's digest (f89ec1ab75fae6f7…, PqzSetIds.PoolSelftest f89ec1ab75fae6f7…)
+pool rows 46; smallest 2,454,000
+poolSelftestGas = the smallest pool row = 2,454,000 (controller call 39)
+
+OP_SELFTEST cold (first call in a fresh process, 200 processes): p50 808.278 ms, p99 861.550 ms ⇒ cold price would be 319,685,000 gas
+OP_SELFTEST warm (cached): p50 0.000 ms, p99 0.001 ms; selftestGas = the smallest row = 9,223,372,036,854,775,807 (D6, R3)
+| PQ verify row | kind | class | msg B | p50 ms | p99 ms | gas |
+|---|---|---|---|---|---|---|
+| fndsa512-timed-valid-0000 | fndsa512 | timed-valid | 0 | 0.021 | 0.027 | 10,000 |
+| fndsa512-timed-valid-0032 | fndsa512 | timed-valid | 32 | 0.021 | 0.027 | 11,000 |
+| fndsa512-timed-valid-0095 | fndsa512 | timed-valid | 95 | 0.020 | 0.027 | 10,000 |
+| fndsa512-timed-valid-0096 | fndsa512 | timed-valid | 96 | 0.021 | 0.025 | 10,000 |
+| fndsa512-timed-valid-0231 | fndsa512 | timed-valid | 231 | 0.021 | 0.028 | 11,000 |
+| fndsa512-timed-valid-0232 | fndsa512 | timed-valid | 232 | 0.021 | 0.031 | 12,000 |
+| fndsa512-timed-valid-1024 | fndsa512 | timed-valid | 1024 | 0.023 | 0.035 | 13,000 |
+| fndsa512-timed-valid-2048 | fndsa512 | timed-valid | 2048 | 0.026 | 0.034 | 13,000 |
+| fndsa512-timed-valid-4096 | fndsa512 | timed-valid | 4096 | 0.032 | 0.043 | 17,000 |
+| fndsa512-timed-late-0000 | fndsa512 | timed-late | 0 | 0.021 | 0.028 | 11,000 |
+| fndsa512-timed-late-0032 | fndsa512 | timed-late | 32 | 0.020 | 0.029 | 11,000 |
+| fndsa512-timed-late-0095 | fndsa512 | timed-late | 95 | 0.021 | 0.029 | 11,000 |
+| fndsa512-timed-late-0096 | fndsa512 | timed-late | 96 | 0.021 | 0.027 | 10,000 |
+| fndsa512-timed-late-0231 | fndsa512 | timed-late | 231 | 0.021 | 0.027 | 11,000 |
+| fndsa512-timed-late-0232 | fndsa512 | timed-late | 232 | 0.021 | 0.027 | 11,000 |
+| fndsa512-timed-late-1024 | fndsa512 | timed-late | 1024 | 0.023 | 0.028 | 11,000 |
+| fndsa512-timed-late-2048 | fndsa512 | timed-late | 2048 | 0.026 | 0.035 | 13,000 |
+| fndsa512-timed-late-4096 | fndsa512 | timed-late | 4096 | 0.031 | 0.040 | 16,000 |
+| fndsa1024-timed-valid-0000 | fndsa1024 | timed-valid | 0 | 0.041 | 0.054 | 20,000 |
+| fndsa1024-timed-valid-0032 | fndsa1024 | timed-valid | 32 | 0.041 | 0.051 | 19,000 |
+| fndsa1024-timed-valid-0095 | fndsa1024 | timed-valid | 95 | 0.041 | 0.093 | 35,000 |
+| fndsa1024-timed-valid-0096 | fndsa1024 | timed-valid | 96 | 0.042 | 0.056 | 21,000 |
+| fndsa1024-timed-valid-0231 | fndsa1024 | timed-valid | 231 | 0.042 | 0.053 | 20,000 |
+| fndsa1024-timed-valid-0232 | fndsa1024 | timed-valid | 232 | 0.042 | 0.060 | 23,000 |
+| fndsa1024-timed-valid-1024 | fndsa1024 | timed-valid | 1024 | 0.044 | 0.054 | 20,000 |
+| fndsa1024-timed-valid-2048 | fndsa1024 | timed-valid | 2048 | 0.047 | 0.064 | 24,000 |
+| fndsa1024-timed-valid-4096 | fndsa1024 | timed-valid | 4096 | 0.053 | 0.062 | 24,000 |
+| fndsa1024-timed-late-0000 | fndsa1024 | timed-late | 0 | 0.041 | 0.051 | 19,000 |
+| fndsa1024-timed-late-0032 | fndsa1024 | timed-late | 32 | 0.042 | 0.052 | 20,000 |
+| fndsa1024-timed-late-0095 | fndsa1024 | timed-late | 95 | 0.042 | 0.050 | 19,000 |
+| fndsa1024-timed-late-0096 | fndsa1024 | timed-late | 96 | 0.042 | 0.052 | 20,000 |
+| fndsa1024-timed-late-0231 | fndsa1024 | timed-late | 231 | 0.042 | 0.050 | 19,000 |
+| fndsa1024-timed-late-0232 | fndsa1024 | timed-late | 232 | 0.042 | 0.054 | 20,000 |
+| fndsa1024-timed-late-1024 | fndsa1024 | timed-late | 1024 | 0.044 | 0.056 | 21,000 |
+| fndsa1024-timed-late-2048 | fndsa1024 | timed-late | 2048 | 0.047 | 0.058 | 22,000 |
+| fndsa1024-timed-late-4096 | fndsa1024 | timed-late | 4096 | 0.052 | 0.061 | 23,000 |
+| mldsa44-timed-valid-0000 | mldsa44 | timed-valid | 0 | 0.103 | 0.118 | 44,000 |
+| mldsa44-timed-late-0000 | mldsa44 | timed-late | 0 | 0.103 | 0.118 | 44,000 |
+| mldsa44-timed-valid-0032 | mldsa44 | timed-valid | 32 | 0.103 | 0.133 | 50,000 |
+| mldsa44-timed-late-0032 | mldsa44 | timed-late | 32 | 0.103 | 0.118 | 44,000 |
+| mldsa44-timed-valid-0070 | mldsa44 | timed-valid | 70 | 0.103 | 0.127 | 48,000 |
+| mldsa44-timed-late-0070 | mldsa44 | timed-late | 70 | 0.103 | 0.118 | 44,000 |
+| mldsa44-timed-valid-0071 | mldsa44 | timed-valid | 71 | 0.103 | 0.167 | 63,000 |
+| mldsa44-timed-late-0071 | mldsa44 | timed-late | 71 | 0.103 | 0.124 | 47,000 |
+| mldsa44-timed-valid-0206 | mldsa44 | timed-valid | 206 | 0.103 | 0.122 | 46,000 |
+| mldsa44-timed-late-0206 | mldsa44 | timed-late | 206 | 0.104 | 0.162 | 61,000 |
+| mldsa44-timed-valid-0207 | mldsa44 | timed-valid | 207 | 0.103 | 0.118 | 44,000 |
+| mldsa44-timed-late-0207 | mldsa44 | timed-late | 207 | 0.104 | 0.125 | 47,000 |
+| mldsa44-timed-valid-1024 | mldsa44 | timed-valid | 1024 | 0.105 | 0.129 | 48,000 |
+| mldsa44-timed-late-1024 | mldsa44 | timed-late | 1024 | 0.105 | 0.186 | 69,000 |
+| mldsa44-timed-valid-2048 | mldsa44 | timed-valid | 2048 | 0.106 | 0.127 | 48,000 |
+| mldsa44-timed-late-2048 | mldsa44 | timed-late | 2048 | 0.107 | 0.125 | 47,000 |
+| mldsa44-timed-valid-4096 | mldsa44 | timed-valid | 4096 | 0.110 | 0.127 | 48,000 |
+| mldsa44-timed-late-4096 | mldsa44 | timed-late | 4096 | 0.111 | 0.130 | 49,000 |
+| mldsa65-timed-valid-0000 | mldsa65 | timed-valid | 0 | 0.157 | 0.213 | 79,000 |
+| mldsa65-timed-late-0000 | mldsa65 | timed-late | 0 | 0.157 | 0.192 | 72,000 |
+| mldsa65-timed-valid-0032 | mldsa65 | timed-valid | 32 | 0.157 | 0.272 | 102,000 |
+| mldsa65-timed-late-0032 | mldsa65 | timed-late | 32 | 0.157 | 0.210 | 78,000 |
+| mldsa65-timed-valid-0070 | mldsa65 | timed-valid | 70 | 0.157 | 0.183 | 68,000 |
+| mldsa65-timed-late-0070 | mldsa65 | timed-late | 70 | 0.157 | 0.203 | 76,000 |
+| mldsa65-timed-valid-0071 | mldsa65 | timed-valid | 71 | 0.157 | 0.207 | 77,000 |
+| mldsa65-timed-late-0071 | mldsa65 | timed-late | 71 | 0.157 | 0.215 | 80,000 |
+| mldsa65-timed-valid-0206 | mldsa65 | timed-valid | 206 | 0.157 | 0.175 | 65,000 |
+| mldsa65-timed-late-0206 | mldsa65 | timed-late | 206 | 0.158 | 0.202 | 75,000 |
+| mldsa65-timed-valid-0207 | mldsa65 | timed-valid | 207 | 0.157 | 0.187 | 70,000 |
+| mldsa65-timed-late-0207 | mldsa65 | timed-late | 207 | 0.158 | 0.198 | 74,000 |
+| mldsa65-timed-valid-1024 | mldsa65 | timed-valid | 1024 | 0.159 | 0.181 | 68,000 |
+| mldsa65-timed-late-1024 | mldsa65 | timed-late | 1024 | 0.159 | 0.188 | 70,000 |
+| mldsa65-timed-valid-2048 | mldsa65 | timed-valid | 2048 | 0.160 | 0.243 | 91,000 |
+| mldsa65-timed-late-2048 | mldsa65 | timed-late | 2048 | 0.161 | 0.210 | 79,000 |
+| mldsa65-timed-valid-4096 | mldsa65 | timed-valid | 4096 | 0.164 | 0.199 | 74,000 |
+| mldsa65-timed-late-4096 | mldsa65 | timed-late | 4096 | 0.165 | 0.186 | 70,000 |
+| mldsa87-timed-valid-0000 | mldsa87 | timed-valid | 0 | 0.241 | 0.286 | 107,000 |
+| mldsa87-timed-late-0000 | mldsa87 | timed-late | 0 | 0.242 | 0.354 | 132,000 |
+| mldsa87-timed-valid-0032 | mldsa87 | timed-valid | 32 | 0.241 | 0.309 | 115,000 |
+| mldsa87-timed-late-0032 | mldsa87 | timed-late | 32 | 0.242 | 0.272 | 102,000 |
+| mldsa87-timed-valid-0070 | mldsa87 | timed-valid | 70 | 0.242 | 0.294 | 109,000 |
+| mldsa87-timed-late-0070 | mldsa87 | timed-late | 70 | 0.242 | 0.317 | 118,000 |
+| mldsa87-timed-valid-0071 | mldsa87 | timed-valid | 71 | 0.242 | 0.335 | 125,000 |
+| mldsa87-timed-late-0071 | mldsa87 | timed-late | 71 | 0.242 | 0.296 | 110,000 |
+| mldsa87-timed-valid-0206 | mldsa87 | timed-valid | 206 | 0.242 | 0.287 | 107,000 |
+| mldsa87-timed-late-0206 | mldsa87 | timed-late | 206 | 0.242 | 0.274 | 102,000 |
+| mldsa87-timed-valid-0207 | mldsa87 | timed-valid | 207 | 0.242 | 0.285 | 106,000 |
+| mldsa87-timed-late-0207 | mldsa87 | timed-late | 207 | 0.242 | 0.288 | 107,000 |
+| mldsa87-timed-valid-1024 | mldsa87 | timed-valid | 1024 | 0.243 | 0.299 | 111,000 |
+| mldsa87-timed-late-1024 | mldsa87 | timed-late | 1024 | 0.244 | 0.294 | 110,000 |
+| mldsa87-timed-valid-2048 | mldsa87 | timed-valid | 2048 | 0.245 | 0.320 | 119,000 |
+| mldsa87-timed-late-2048 | mldsa87 | timed-late | 2048 | 0.245 | 0.331 | 123,000 |
+| mldsa87-timed-valid-4096 | mldsa87 | timed-valid | 4096 | 0.249 | 0.381 | 142,000 |
+| mldsa87-timed-late-4096 | mldsa87 | timed-late | 4096 | 0.254 | 0.447 | 166,000 |
+ML-DSA-44: the PQ verify rows' largest gas 69,000, EIP-8355 BASE 6,500 ⇒ mldsa44Gas 69,000
+ML-DSA-65: the PQ verify rows' largest gas 102,000, EIP-8355 BASE 9,000 ⇒ mldsa65Gas 102,000
+ML-DSA-87: the PQ verify rows' largest gas 166,000, EIP-8355 BASE 13,500 ⇒ mldsa87Gas 166,000
+
+NOTE pool op 8 9c9a267e 41520 (gas 5,202,000): NOTE-IN A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 8 9c9a267e 41520 (gas 5,202,000): NOTE-IN A0C0L0U0 p2 assoc-step-2: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 8 9c9a267e 41520 (gas 5,202,000): NOTE-IN A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 8 9c9a267e 41520 (gas 5,202,000): NOTE-IN A0C1L0U0 p2 assoc-step-2: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 8 cbd4c9a7 41520 (gas 4,929,000): NOTE-IN A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 8 cbd4c9a7 41520 (gas 4,929,000): NOTE-IN A0C0L0U0 mds assoc-step-2: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 8 cbd4c9a7 41520 (gas 4,929,000): NOTE-IN A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 8 cbd4c9a7 41520 (gas 4,929,000): NOTE-IN A0C1L0U0 mds assoc-step-2: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 448 (gas 10,891,000): WITHDRAW A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 480 (gas 10,545,000): WITHDRAW A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 480 (gas 10,545,000): WITHDRAW A0C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 512 (gas 10,480,000): WITHDRAW A1C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 512 (gas 10,480,000): WITHDRAW-COMMIT A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 520 (gas 10,820,000): WITHDRAW A0C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 544 (gas 10,347,000): WITHDRAW A1C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 544 (gas 10,347,000): WITHDRAW A1C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 544 (gas 10,347,000): WITHDRAW-COMMIT A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 544 (gas 10,347,000): WITHDRAW-COMMIT A0C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 552 (gas 10,491,000): WITHDRAW A0C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 552 (gas 10,491,000): WITHDRAW A0C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 576 (gas 10,486,000): WITHDRAW-COMMIT A1C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 584 (gas 10,651,000): WITHDRAW A1C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 584 (gas 10,651,000): WITHDRAW-COMMIT A0C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 608 (gas 11,461,000): WITHDRAW-COMMIT A1C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 608 (gas 11,461,000): WITHDRAW-COMMIT A1C1L0U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 616 (gas 10,294,000): WITHDRAW A1C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 616 (gas 10,294,000): WITHDRAW A1C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 616 (gas 10,294,000): WITHDRAW-COMMIT A0C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 616 (gas 10,294,000): WITHDRAW-COMMIT A0C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 648 (gas 10,562,000): WITHDRAW-COMMIT A1C0L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 680 (gas 10,555,000): WITHDRAW-COMMIT A1C1L1U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 9c9a267e 680 (gas 10,555,000): WITHDRAW-COMMIT A1C1L1U0 p2 pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 448 (gas 8,810,000): WITHDRAW A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 480 (gas 8,616,000): WITHDRAW A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 480 (gas 8,616,000): WITHDRAW A0C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 512 (gas 9,006,000): WITHDRAW A1C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 512 (gas 9,006,000): WITHDRAW-COMMIT A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 520 (gas 8,781,000): WITHDRAW A0C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 544 (gas 8,839,000): WITHDRAW A1C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 544 (gas 8,839,000): WITHDRAW A1C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 544 (gas 8,839,000): WITHDRAW-COMMIT A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 544 (gas 8,839,000): WITHDRAW-COMMIT A0C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 552 (gas 8,590,000): WITHDRAW A0C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 552 (gas 8,590,000): WITHDRAW A0C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 576 (gas 8,487,000): WITHDRAW-COMMIT A1C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 584 (gas 8,675,000): WITHDRAW A1C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 584 (gas 8,675,000): WITHDRAW-COMMIT A0C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 608 (gas 8,822,000): WITHDRAW-COMMIT A1C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 608 (gas 8,822,000): WITHDRAW-COMMIT A1C1L0U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 616 (gas 8,690,000): WITHDRAW A1C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 616 (gas 8,690,000): WITHDRAW A1C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 616 (gas 8,690,000): WITHDRAW-COMMIT A0C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 616 (gas 8,690,000): WITHDRAW-COMMIT A0C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 648 (gas 8,835,000): WITHDRAW-COMMIT A1C0L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 680 (gas 8,717,000): WITHDRAW-COMMIT A1C1L1U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 9 cbd4c9a7 680 (gas 8,717,000): WITHDRAW-COMMIT A1C1L1U0 mds pass: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 10 9c9a267e 41528 (gas 9,104,000): WITHDRAW-HIDDEN A0C0L0U0 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 9c9a267e 41560 (gas 9,363,000): WITHDRAW-HIDDEN A0C1L0U0 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 9c9a267e 41560 (gas 9,363,000): WITHDRAW-HIDDEN A0C1L0U0 p2 pass: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 9c9a267e 62136 (gas 9,469,000): WITHDRAW-HIDDEN A0C0L0U1 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 9c9a267e 62168 (gas 9,267,000): WITHDRAW-HIDDEN A0C1L0U1 p2 basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 9c9a267e 62168 (gas 9,267,000): WITHDRAW-HIDDEN A0C1L0U1 p2 pass: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 cbd4c9a7 41528 (gas 8,370,000): WITHDRAW-HIDDEN A0C0L0U0 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 cbd4c9a7 41560 (gas 8,377,000): WITHDRAW-HIDDEN A0C1L0U0 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 cbd4c9a7 41560 (gas 8,377,000): WITHDRAW-HIDDEN A0C1L0U0 mds pass: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 cbd4c9a7 62136 (gas 8,511,000): WITHDRAW-HIDDEN A0C0L0U1 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 cbd4c9a7 62168 (gas 8,400,000): WITHDRAW-HIDDEN A0C1L0U1 mds basic: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 10 cbd4c9a7 62168 (gas 8,400,000): WITHDRAW-HIDDEN A0C1L0U1 mds pass: over-cap: no price fits, to the owner (ARCH-POS-0018)
+NOTE pool op 11 9c9a267e 41392 (gas 4,790,000): NOTE-OUT A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 11 9c9a267e 62000 (gas 4,897,000): NOTE-OUT A0C0L0U1 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 11 cbd4c9a7 41392 (gas 5,327,000): NOTE-OUT A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 11 cbd4c9a7 62000 (gas 4,533,000): NOTE-OUT A0C0L0U1 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 9c9a267e 480 (gas 3,105,000): RAGEQUIT-PUB A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 9c9a267e 480 (gas 3,105,000): RAGEQUIT-PUB A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 9c9a267e 41560 (gas 5,409,000): RAGEQUIT-HID A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 9c9a267e 41560 (gas 5,409,000): RAGEQUIT-HID A0C1L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 9c9a267e 62168 (gas 5,634,000): RAGEQUIT-HID A0C0L0U1 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 9c9a267e 62168 (gas 5,634,000): RAGEQUIT-HID A0C1L0U1 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 cbd4c9a7 480 (gas 2,454,000): RAGEQUIT-PUB A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 cbd4c9a7 480 (gas 2,454,000): RAGEQUIT-PUB A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 cbd4c9a7 41560 (gas 5,125,000): RAGEQUIT-HID A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 cbd4c9a7 41560 (gas 5,125,000): RAGEQUIT-HID A0C1L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 cbd4c9a7 62168 (gas 5,582,000): RAGEQUIT-HID A0C0L0U1 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 12 cbd4c9a7 62168 (gas 5,582,000): RAGEQUIT-HID A0C1L0U1 mds basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 14 9c9a267e 41392 (gas 4,793,000): LINK A0C0L0U0 p2 basic: informational (a customer set: bytes and kind only): not passed
+NOTE pool op 14 cbd4c9a7 41392 (gas 4,319,000): LINK A0C0L0U0 mds basic: informational (a customer set: bytes and kind only): not passed
+# image scaas/nethermind-pqz:2.2.0-merkle2-n2560-kmax16384-calib sha256:73520ab36c46755f443397e2ec6cdf39025a07d286f27306c11f3ff6a9ac48cb; host load before: 1.51 1.59 1.55, after: 1.41 1.38 1.37

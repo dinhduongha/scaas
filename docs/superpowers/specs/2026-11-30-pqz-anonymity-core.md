@@ -1,7 +1,7 @@
 # PQZ anonymity: L0, the core mathematics (`pqz-core`)
 
-**Status:** BUILT where a section's tag says so, with the code and tests it names (as of 2026-12-07; the full gate on
-the final core tree, plan Task 28, has not run); SPECIFIED elsewhere; every relation, hash and statement is
+**Status:** BUILT where a section's tag says so, with the code and tests it names (as of 2026-12-13; the full gate
+ran at the four sets on `98632295c`, `runs/2026-12-13-pqz-gate-all-summary.txt`); SPECIFIED elsewhere; every relation, hash and statement is
 **UNAUDITED**. Layer L0 of the PQZ anonymity
 design (owner 2026-12-01: one file per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings and the vectors (§15). Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
@@ -423,8 +423,13 @@ place of `H_4`.
 `prove`, its wasm32 counterpart `prove_with_host_randomness` (PQP-0052), the length table and its C export
 (`ffi/src/pool.rs`, `ffi/src/lib.rs`; tests `ffi/tests/pool.rs`, `pool_vectors.rs`, `pool_precompile.rs`, `ffi.rs`, and
 `host_tests` in `ffi/src/pool.rs`, which run the wasm32 entry's body natively); the self-test pairs and the pool self-test digest
-(`ffi/src/selftest.rs`; built as op 13, op 15 from the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s Task 0), which `pqz-offchain` exposes (`ffi/offchain/src/lib.rs`; test `offchain/tests/pool.rs`); one
-fuzz target per op 8–12, 14 and the self-test (`pqz-core/fuzz/targets/`; the self-test's `pool_op13` becomes `pool_op15` in that plan's Task 0). **Specified, not built:** the byte witness for C and wasm32
+(`ffi/src/selftest.rs`; op 15 since the [Merkle hash plan](../plans/2026-12-08-pqz-merkle-hash.md)'s Task 0, with `merkle_kat` in its digest), which `pqz-offchain` exposes (`ffi/offchain/src/lib.rs`; test `offchain/tests/pool.rs`); one
+fuzz target per op 8–12, 14 and the self-test (`pqz-core/fuzz/targets/`; the self-test's is `pool_op15`); op 13, the Merkle hash
+(PQP-0054): the optimised compression `compress_opt` and the table `empty_subtrees` in `pqzh/ligero/src/pool/hash.rs`
+(tests `opt_equals_reference_kat`, `opt_equals_reference_random`, `opt_equals_reference_all_q_minus_1` and
+`z_table_matches_recurrence` in `pqzh/ligero/tests/pool_hash.rs`), the op in `ffi/src/merkle.rs` (test
+`ffi/tests/pool_merkle.rs`), its rows `<set>/merkle-op.json` (stage `merkle` of `pqz-pool-vectors`; module `merkle_op` of
+`ffi/tests/pool_vectors.rs`; the wasm32 replay `ffi/vectors/replay_wasm.mjs`) and its fuzz target `pool_merkle`. **Specified, not built:** the byte witness for C and wasm32
 (both `prove` entries are Rust functions that take the typed witness), and a wallet module that calls the wasm32 entry:
 the one in `ffi/wallet-wasm` has no pool call, and only a research harness
 (`pqz-core/research/prove-cost`) calls it. The first layer that ships a wasm32 caller (L3 or later) builds both and
@@ -498,7 +503,7 @@ this rule changes none of them and names their homes.
 | op 10 merged hidden withdraw (§7.4) | `pqz-stmt` | the same, `C U` | the same | the same | the same |
 | op 11 `R_NOTE_OUT`, step B (§7.5) | `pqz-stmt` | the same, `U` | the same | the same | the same |
 | op 12 ragequit, `PUB` and `HID` (§7.6) | `pqz-stmt` | the same, `C U` | the same | the same | the same |
-| op 13 the Merkle hash, modes `APPEND` and `PATH` ([PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054); SPECIFIED, not built; owner 2026-12-07 and 2026-12-08) | none: no statement, no proof, no pool id | none; the optimised compression beside the reference in `pqzh`'s pool hash, equal to it on every vector | `pqz-ffi`'s precompile entry only: `pqz-offchain`'s `verify_offchain` returns a verdict, not bytes, and answers an op 13 input `Ok(false)` as any undecodable input; op 13 is outside the proof-verdict parity of the two entries | the precompile; the Solidity hash libraries are the software path (the contract layer's PQP-0007) | its inputs, outputs and refusals per mode, set and matrix; its known answers in op 15's digest |
+| op 13 the Merkle hash, modes `APPEND` and `PATH` ([PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054); BUILT: `ffi/src/merkle.rs`, `ffi/tests/pool_merkle.rs`; UNAUDITED; owner 2026-12-07 and 2026-12-08) | none: no statement, no proof, no pool id | none; the optimised compression beside the reference in `pqzh`'s pool hash, equal to it on every vector | `pqz-ffi`'s precompile entry only: `pqz-offchain`'s `verify_offchain` returns a verdict, not bytes, and answers an op 13 input `Ok(false)` as any undecodable input; op 13 is outside the proof-verdict parity of the two entries | the precompile; the Solidity hash libraries are the software path (the contract layer's PQP-0007) | its inputs, outputs and refusals per mode, set and matrix; its known answers in op 15's digest |
 | op 14 the link (§7.8) | `pqz-stmt` | the same builder as ops 8 to 12 | as ops 8 to 12 | as ops 8 to 12 | as ops 8 to 12 |
 | op 15 self-test (PQP-0051; op 13 until the owner's ruling of 2026-12-08) | — | compiled-in pairs per pool id | `pqz-ffi` | the precompile | the pairs and their digest |
 | step 1, op 1 to the sink (PQP-0020) | op 1's builders, taking the folded `memoHash` word as a named input (PQP-0052), computed by the typed-data code as the token computes it and checked by `pqz_kat.py` | op 1's relation per class (`R_TX`, `R_TX0`, `R_TXS`, PQZH op 1), unchanged | unchanged | unchanged | op 1's statement rows per class with the fold |
@@ -509,7 +514,7 @@ byte for byte. **Gate:** every change to `pqzh`, `stmt`, `ffi/src` or `ffi/offch
 every step at the four sets, [ARCH-POS-0026](../../decisions/ARCH-POS-0026.md)), the pool's rows at the three sets that
 have a pool, once, on the final core tree (AGENTS.md). The steps it adds beside `kat … fuzz` of `gate.sh`: the hash
 generator's `--check`; the pool rows of the `vectors` step (statements, proofs, `max_proof_len`, the self-test digest)
-and of `pqz_kat.py --check`; one fuzz target per op 8–15 in `fuzz` (op 13's SPECIFIED, not built: in the target list,
+and of `pqz_kat.py --check`; one fuzz target per op 8–15 in `fuzz` (op 13's is `pool_merkle`, BUILT: in the target list,
 the build list and the gate's runner, its harness with room for the 2,048-byte result, checking status, length and
 bytes, over both modes, `APPEND`'s 64-byte last result and refusals within `MAX_INPUT`); the Nethermind plugin's
 start-up id check (`PqzSetIds`); `ffi/offchain` runs the pool rows of the vectors (positives and every negative) as its

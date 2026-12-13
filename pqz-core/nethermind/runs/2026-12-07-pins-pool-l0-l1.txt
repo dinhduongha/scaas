@@ -1,0 +1,42 @@
+# The SelfTest library pins of the pool L0+L1 round (plan 2026-12-02-pqz-anonymity-l0-l1, Task 28 Step 3). Branch
+# pqz-anonymity-build. The library is UNAUDITED. No image was pushed; no testnet container, port or genesis
+# touched. No calibration, no timing run.
+#
+# 1. Tree. The full pqz gate PASSED (four sets) on commit 2174db87f (CI run 47695781208; runs/2026-12-07-pqz-gate-all-summary.txt
+#    at the repository root). The library's inputs (the Dockerfile's rust and ffi stages: pqz-core/ffi but tests,
+#    pqzl, params/sets, stmt, pqzh/ligero, the vectors of the context's allowlist) are equal at 2174db87f and feb0d6770;
+#    the commits between change pqz-core/ffi/tests/pool_oom.rs (test-hooks only), the calibration's inputs
+#    (pqz-core/nethermind: Calibrate, corpus.py, pool_ceilings.py, pool-ceilings.json, the Dockerfile's calib stage)
+#    and runs/ records.
+#
+# 2. The four hashes: NC=1 ffi-hashes.sh <commit>, all four sets, no build cache for the rust and ffi stages, two builds
+#    each (the two commits), equal. The third column is the then-pinned value (core-l0, runs/2026-12-04-pins-core-l0.txt),
+#    moved old -> new in SelfTest.cs here.
+# ffi-hashes commit feb0d67704c37338d7040fdabd9ea2355f83f5e7, no build cache for rust,ffi, 2026-12-06T22:58:39Z
+set | built sha256 | SelfTest.cs at the commit (old) | equal | rustc | toolchain
+n2048-kmax1024 | 073866e42de233c17dfd6283c9a4872590819947184d8ab8789cec3e0fe02394 | 491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2304-kmax4096 | 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea | 85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2560-kmax16384 | ee259c9914050037604057bc245763f659880f8e787e868501330bb592a4f222 | 3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2816-kmax65536 | 41f24eb629c66eba8eee16abf9bac0762cc099d749f6c7f29033fc26d795a24a | d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+# ffi-hashes commit 2174db87f41b93890a0a79e58ba9da6acecf15b9, no build cache for rust,ffi, 2026-12-06T23:01:54Z
+set | built sha256 | SelfTest.cs at the commit (old) | equal | rustc | toolchain
+n2048-kmax1024 | 073866e42de233c17dfd6283c9a4872590819947184d8ab8789cec3e0fe02394 | 491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2304-kmax4096 | 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea | 85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2560-kmax16384 | ee259c9914050037604057bc245763f659880f8e787e868501330bb592a4f222 | 3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2816-kmax65536 | 41f24eb629c66eba8eee16abf9bac0762cc099d749f6c7f29033fc26d795a24a | d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+#    SelfTest.ExpectedHash (OP_SELFTEST) does not move.
+#
+# 3. The plugin suite and the corpus replay against each pinned library (feb0d6770's, OUT of ffi-hashes.sh): run-tests.sh
+#    (SDK image 10.0.404, Ubuntu 26.04.1, OpenSSL 3.5.5, docker --memory 4g) with PQZ_EXPECT_PINNED=1, PQZ_SET=<set>,
+#    PQZ_FFI_DIR = that library, PQZ_CORPUS = corpus.py at the set, PQZ_HOOKS_DIR = fault-hooks built at the set, all three
+#    rebuilt at this tree, the work tree's SelfTest.cs holding the new values. Each run printed "sha256 loaded <the new
+#    pin> ... equal"; Every_corpus_input_gives_its_expected_output passed at each set:
+set | total | passed | skipped | failed | corpus through PqzPrecompile.Run
+n2048-kmax1024 | 89 | 87 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/37c45f 1
+n2304-kmax4096 | 89 | 89 | 0 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 859, negative/revert 4, selftest/d6c01f 1
+n2560-kmax16384 | 89 | 87 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/fb1424 1
+n2816-kmax65536 | 89 | 79 | 10 | 0 | fee0/1 4, flip/0 16, honest/1 24, negative/0 462, negative/revert 2, selftest/1e69e3 1
+# skipped: the two engine-pqz.json tests at the three other sets (the default set's file); at n2816-kmax65536 also the
+# "pqzh rejects" row (no PQZH) and the seven pool tests (no pool at that set: Op13_digest_with_complete_schedule,
+# Pool_selftest_mismatch_refused, Complete_pool_schedule_starts, Later_schedule_dropping_pool_rows_refused,
+# Partial_pool_rows_refused, Pool_row_with_pqzh_id_refused, PoolSelftestGas_without_rows_refused).
