@@ -12,6 +12,11 @@ ADD = "pqz-core/nethermind/chain/add-schedule.py"
 MERGE = "pqz-core/nethermind/runs/2026-12-13-t13-pool.py"
 IDS = "pqz-core/nethermind/chain/check-provisional-ids.py"
 INSTALLED = "Installed_schedule_starts_with_pool"
+# run-tests.sh prints the failed test's name only: its assertion message is read from the run's own log
+T_INSTALLED = (
+    run_tests(INSTALLED)
+    + "; rc=$?; grep -A2 'Error Message' pqz-core/nethermind/runs/$(date +%F)-test-filtered.txt; exit $rc"
+)
 OP8 = (
     '"gas": {}\n        }},\n        {{\n          "op": 8,\n          "id":'
     ' "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",\n          "stmtLen": 37424,\n'
@@ -23,14 +28,14 @@ MUTANTS = [
     (
         "t13-installed-swap",
         [(ENGINE, OP8.format(6981000, 6421000), OP8.format(6421000, 6981000))],
-        run_tests(INSTALLED),
+        T_INSTALLED,
         "the pool proof rows: the saved run's",
     ),
     # a Falcon key one gas off the price table
     (
         "t13-installed-fndsa-off-table",
         [(ENGINE, '"fndsa1024Gas": 21904', '"fndsa1024Gas": 21903')],
-        run_tests(INSTALLED),
+        T_INSTALLED,
         "fndsa1024Gas: 21903 != the table's 21904",
     ),
     # --pool: poolSelftestGas taken without the smallest-row check
