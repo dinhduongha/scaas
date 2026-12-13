@@ -3273,3 +3273,16 @@ is not answered here and names the task it stops. No ruling is reopened by eithe
    head block, on a chain without the precompile after the sink pointer alone (ARCH-POS-0018), and never on a
    failed read of op 6 (PWR-0016)". Stops no task: Task 27 builds PWR-0016 as written; a ruling the other way
    removes `test_publishOrder_noPrecompile_pointerOnly`'s case 2 and PQP-0060's offer on such a chain.
+4. **The sponge's IV has no Solidity output** (Task 4, 2026-12-14; open, the owner's). PQP-0011's `H_tag` and `C_tag`
+   put `IV + dom` in capacity words 10–15; the IV is per set and matrix, written by
+   `pqz-core/params/sets/gen_pool_hash.py` into the Rust outputs (`pool_hash_{mds,p2}.rs`, `IV`) and the vectors
+   (`hash-{mds,p2}.json`, `constants.IV`), but not into the Solidity libraries `PqzPoolPermMds` / `PqzPoolPermP2`
+   (only `Q` and `permute`). Task 4's `sponge` and `tcompress` cannot be written without it: a hand-written copy per
+   set is a reproducer of a generated row (PQP-0119), and the generator is read by the pqz gate (`gate.sh`'s rust
+   step runs `gen_set.py --all --check`, which imports it), outside Task 9's "the only file under `pqz-core/` this
+   plan edits". Options: **(a)** `gen_pool_hash.py` writes `IV` (six `uint256` constants) into both Solidity outputs at
+   every set (zeros in the stub), a contract-only output like `POOL_MERGED_WITHDRAW`: the Rust outputs, the pool ids
+   and every vector byte-identical; the pqz gate re-run once, a post-check, on the tree after Task 9's stage;
+   **(b)** a generator outside `pqz-core/` reads `hash-*.json`'s `constants.IV` and writes a per-set Solidity file that
+   `lanes.sh` installs beside the permutations; **(c)** the hash library reads the IV from storage set at deploy. Stops:
+   Task 4's `sponge` and `tcompress`; with them Tasks 4 → 9 as ordered (Execution notes).
