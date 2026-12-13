@@ -939,6 +939,8 @@ Derived kinds (registered; `d` = key data):
 | `0x0140` | *reserved* (was `zether-bn254`; legacy since UA-6, in `smartcontracts/evm/legacy/ua6/`, [CTR-ZTH-0032](zether.md#CTR-ZTH-0032)) | — | — | — | — | — |
 | `0x0141` | `zether-bls12381` | `Y` (128) | `bls12381-g1` | scaas Schnorr by `x` under the **Zether** Schnorr tag (`SCAAS-ZETHER-SCHNORR-V1`) on `ua_msg` | `ZetherSchnorrBls12381Verifier` (EIP-2537) | EVM (EIP-2537 chains) |
 
+**`fndsa512` and `fndsa1024` are round-3 Falcon, not FIPS 206 FN-DSA** (owner 2026-12-13): the message framing is `HashToPoint(salt ‖ msg)` as EIP-8052 and `FnDsa.sol` define it, and the names stay. A FIPS 206 kind (`HashToPoint(salt ‖ SHAKE256(pk, 64) ‖ mode ‖ ctx ‖ msg)`), if one is added, takes its own number, name (`fndsa512-fips206`, `fndsa1024-fips206`) and tag, and a key registered under one framing is refused under the other: a round-3 signature over `SHAKE256(pk, 64) ‖ 0x00 ‖ 0x00 ‖ msg` is a FIPS 206 signature over `msg`.
+
 **Scheme `0x0142` `pqz-mlwe` is not a kind** ([CTR-PQZ-0013](pq-zero-knowledge.md#CTR-PQZ-0013)): no id is derived from it and
 `UARegistry.uaOf` refuses it. It names the PQZ public key a PQ signer carries as an attribute
 ([CTR-UA-0016](#CTR-UA-0016)), and keeps its tag, keyHash group and registry slot:

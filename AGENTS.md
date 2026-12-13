@@ -190,7 +190,8 @@ pin moved (old → new), and the other sets. The full matrix
 (every forge directory, the set-sensitive tests at the four sets, node and e2e, clients, vectors) runs once at the
 round's end, before the merge, on the final tree. The rules above still decide what that matrix holds. It runs on
 CI, dispatched by hand on the branch (`gh workflow run ci.yml --ref <branch> -f full=ci-full`); the machine runs only
-what CI does not: Docker + Synapse e2e, family localnet e2e, opt-in anvil tests ([ARCH-POS-0032](docs/decisions/ARCH-POS-0032.md)).
+what CI does not: Docker + Synapse e2e, family localnet e2e, opt-in anvil tests. The round's whole-list mutant sweep runs
+on CI too, by its own manual dispatch, sharded by task; a task's own mutants stay local ([ARCH-POS-0032](docs/decisions/ARCH-POS-0032.md)).
 
 ## Git
 
