@@ -577,15 +577,21 @@ the derivations and the delivery in Dart: cryptography in a wrapper, the owner's
 this wrapper alone. Its implementations read the same rows through their own readers, each with a red-first test and
 mutants.
 
-**Change (owner 2026-12-14): `ua-dart` signs nothing.** The Change of 2026-12-09 named no key kinds, and `ua-dart`
-has no signer ([ua-libraries](../../clients/ua-libraries.md): identity only). `ua-dart` builds in Dart each pool
-struct of this rule, both digests of each, and the display check of ZAP-0075 (each shown term against the struct's
-decoded named field; a differing term refused, no digest returned). It holds no signing key and has no signing entry
-point: the signature over such a digest is made by `ua-dart-frb`, in Rust, through `ua-rs`. In the Change of
-2026-12-09, "the signing" reads as these builders, digests and the display check; the derivations and the delivery
-in Dart stay as that Change says. For `ua-dart` alone, the signature of a signing list answers "no entry point" (the
-signature's reader is `ua-dart-frb`'s), the one exception to that Change's second sentence; its builder, digest and
-display rows keep readers of their own. Tests: every typed row's typehash and digests built in Dart, byte-equal to
-`clientkeys`' rows; per row of ZAP-0075's table, the equal terms and one differing term; for each signing row, the
-signature `ua-dart-frb` returns verifies over the digest `ua-dart` built from the same named fields; the package
-exports no signing call and no call taking a signing key; mutants on a builder, a digest and the display check.
+**Change (owner 2026-12-14): `ua-dart` signs every kind in Dart; `ua-dart-frb` is the second way.** The Change of
+2026-12-09 named no key kinds, and `ua-dart` has no signer today. `ua-dart` implements in pure Dart, linking no
+native code: the builders, both digests and the display check of every pool struct; every derivation of ZAP-0053 and ZAP-0087; ZAP-0054's payment KEM key of family 1; the delivery's seal and open and the creator memo (ZAP-0055); and
+the signature of **every kind ZAP-0074's table lets sign a pool struct: the Zether UA's Schnorr on BLS12-381, each SIGNING kind, the PQ kinds, and a group kind's partial signature**. No signing list answers "no entry point" for `ua-dart`.
+`ua-dart-frb` (Rust through `flutter_rust_bridge`, over `ua-rs`) is the second way, an alternative an app may choose:
+it offers the same calls with the same results byte for byte. Every deterministic output (a digest, a derived
+value, an opened delivery, a deterministic signature) is equal on both ways and equal to `clientkeys`' and `ua-rs`' row; an output
+that takes fresh randomness (an encapsulation, a hedged signature) is equal under the test's fixed randomness, and
+in a product build each way's output is accepted by the other's check (the signature verifies, the delivery
+opens). **Build order** (owner 2026-12-14): `ua-dart-frb` first, with every pool call through `ua-rs` and its tests against
+`clientkeys`' and `ua-rs`'s rows; then `ua-dart`, whose cross-check takes the built `ua-dart-frb` path as its oracle.
+Both stay in scope. Dart gives no constant-time guarantee: the package's README states, per scheme, the residual of each
+secret-dependent step, and the Dart signers are **UNAUDITED**. The same rule holds for the PQZ pool (PQP-0115). Tests: per kind, the signature over the typed
+rows byte-equal to the row (under the row's fixed randomness where the scheme is hedged) and verified by `ua-rs`;
+every derivation and delivery row in Dart byte-equal to `clientkeys`' and `ua-rs`'s; the cross-check, every such row
+through `ua-dart-frb` giving the same bytes as `ua-dart`; the display check refusing a differing term in Dart
+before any signature; per kind, mutants on its nonce, its message binding and its encoding, each killed by a named
+row.

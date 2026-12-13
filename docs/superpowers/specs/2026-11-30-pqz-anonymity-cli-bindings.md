@@ -162,6 +162,8 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
 5. **The wrappers without PQZ key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
    `ua-cs` and `ua-dart` hold no PQZ key code today. PQP-0115 says every wrapper adds the pool's builders, digests
    and signing calls. All eight, or only the wrappers that offer PQZ calls today? **Answered** (owner 2026-12-09, Q3;
-   PQP-0115's Change): all eight, `ua-dart` in Dart.
+   PQP-0115's Change): all eight, `ua-dart` in Dart. In Dart it signs every kind PQP-0112's table lets sign a
+   pool struct and makes the derivations and the delivery; `ua-dart-frb` is the second way, with the same results
+   byte for byte (owner 2026-12-14; PQP-0115's Change of that date).
 6. **The browser.** No figure exists for a pool proof on wasm32 without threads. Measure with the L4 build, or leave
    the pool out of the web build until bridge mode?

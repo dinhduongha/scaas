@@ -557,3 +557,22 @@ entry point" for a pool list, so each reads every pool row of PQP-0119, the refu
 the derivations and the delivery in Dart: cryptography in a wrapper, the owner's exception to the clause above for
 this wrapper alone. Its implementations read the same rows through their own readers, each with a red-first test and
 mutants.
+
+**Change (owner 2026-12-14): `ua-dart` signs every kind in Dart; `ua-dart-frb` is the second way.** The Change of
+2026-12-09 named no key kinds, and `ua-dart` has no signer today. `ua-dart` implements in pure Dart, linking no
+native code: the builders, both digests and the display check of every pool struct; PQP-0090's derivations and the key chain, with the pool hash they need; ZAP-0054's payment KEM key of family 2; PQP-0081's seal and open and the creator memo; and
+the signature of **every kind PQP-0112's table lets sign a pool struct, and PQP-0113's verifier request: each SIGNING kind, the PQ kinds, and a group kind's partial signature**. No signing list answers "no entry point" for `ua-dart`.
+`ua-dart-frb` (Rust through `flutter_rust_bridge`, over `ua-rs`) is the second way, an alternative an app may choose:
+it offers the same calls with the same results byte for byte. Every deterministic output (a digest, a derived
+value, an opened delivery, a deterministic signature) is equal on both ways and equal to `clientkeys`' and `ua-rs`' row; an output
+that takes fresh randomness (an encapsulation, a hedged signature) is equal under the test's fixed randomness, and
+in a product build each way's output is accepted by the other's check (the signature verifies, the delivery
+opens). **Build order** (owner 2026-12-14): `ua-dart-frb` first, with every pool call through `ua-rs` and its tests against
+`clientkeys`' and `ua-rs`'s rows; then `ua-dart`, whose cross-check takes the built `ua-dart-frb` path as its oracle.
+Both stay in scope. Dart gives no constant-time guarantee: the package's README states, per scheme, the residual of each
+secret-dependent step, and the Dart signers are **UNAUDITED**. The same rule holds for the Zether pool (ZAP-0076). Tests: per kind, the signature over the typed
+rows byte-equal to the row (under the row's fixed randomness where the scheme is hedged) and verified by `ua-rs`;
+every derivation and delivery row in Dart byte-equal to `clientkeys`' and `ua-rs`'s; the cross-check, every such row
+through `ua-dart-frb` giving the same bytes as `ua-dart`; the display check refusing a differing term in Dart
+before any signature; per kind, mutants on its nonce, its message binding and its encoding, each killed by a named
+row.
