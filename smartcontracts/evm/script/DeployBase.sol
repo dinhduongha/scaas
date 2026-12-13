@@ -2058,26 +2058,38 @@ abstract contract DeployBase is DeployBook {
         }
     }
 
-    /// @notice ZAP-0080's fit check (Codex B-21): each named row of the SDK gas table `table` (`<row>_regular`,
-    ///         `<row>_state`, as `test/vectors/sdk_gas/` holds them) fits this chain: regular <= `txGasCap` (EIP-7825)
-    ///         and regular + state <= the block gas limit; a row that does not fit, or is missing, is refused by name
-    ///         before anything is sent.
+    /// @notice ZAP-0080's fit check (Codex B-21) on the whole transaction (review S-4): each named row of the SDK gas
+    ///         table `table` (`<row>_regular`, `<row>_state`, `<row>_calldata` the call's bytes, as `test/vectors/sdk_gas/`
+    ///         holds them) fits this chain: its transaction gas, regular + the intrinsic 15,000 + the calldata at the floor
+    ///         (64 a byte, never below the standard 4 / 16 a byte), <= `txGasCap` (EIP-7825), and that + state <= the block
+    ///         gas limit (EIP-8037); a row that does not fit, or is missing a part, is refused by name before anything is
+    ///         sent.
     function _checkGasRowsFit(string memory table, string[] memory rows) internal view {
         uint256 block_ = _blockGasLimit();
         for (uint256 i; i < rows.length; ++i) {
             string memory r = string.concat(".", rows[i], "_regular");
             string memory s = string.concat(".", rows[i], "_state");
-            if (!vm.keyExistsJson(table, r) || !vm.keyExistsJson(table, s)) {
+            string memory c = string.concat(".", rows[i], "_calldata");
+            if (!vm.keyExistsJson(table, r) || !vm.keyExistsJson(table, s) || !vm.keyExistsJson(table, c)) {
                 revert(string.concat("gas row ", rows[i], ": missing (sdk_gas)"));
             }
             (uint256 regular, uint256 state) = (vm.parseJsonUint(table, r), vm.parseJsonUint(table, s));
-            if (regular > txGasCap || regular + state > block_) {
+            uint256 overhead = 15_000 + 64 * vm.parseJsonUint(table, c);
+            uint256 txGas = regular + overhead;
+            if (txGas > txGasCap || txGas + state > block_) {
                 revert(
                     string.concat(
-                        "gas row ",
-                        rows[i],
-                        ": regular ",
-                        vm.toString(regular),
+                        string.concat(
+                            "gas row ",
+                            rows[i],
+                            ": transaction ",
+                            vm.toString(txGas),
+                            " (regular ",
+                            vm.toString(regular),
+                            " + intrinsic and calldata ",
+                            vm.toString(overhead),
+                            ")"
+                        ),
                         " + state ",
                         vm.toString(state),
                         " does not fit TX_GAS_CAP ",

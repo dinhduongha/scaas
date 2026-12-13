@@ -397,31 +397,44 @@ contract ZetherDeployTest is Test {
         h.deploy(ZUID, true, ska);
     }
 
-    /// ZAP-0080's fit check (Codex B-21) over a fixture table: a row within 2^24 regular and the block limit passes, one
-    /// over 2^24 regular, one over the block with regular + state, and a missing row are refused by name.
+    /// ZAP-0080's fit check (Codex B-21) over a fixture table, on the whole transaction (review S-4): regular gas plus
+    /// the intrinsic 15,000 and the calldata at its floor (64 a byte, at least the standard cost) against 2^24, and that
+    /// plus state against the block. `fits` (16 M + 44 M with 100 calldata bytes at a 60 M block: the execution alone
+    /// sits on the limit) is refused (old: accepted); `fitsTx`, smaller by the 21,400 of overhead, passes; one over 2^24
+    /// with its overhead, one over the block, a missing row and a row without its calldata count are refused by name.
     function test_gasRowsFit() public {
         DeployHarness h = new DeployHarness();
         h.limitBlockGas(60_000_000);
         string memory table = string.concat(
-            '{"fits_regular": 16000000, "fits_state": 44000000,',
-            ' "overcap_regular": 16777217, "overcap_state": 0,',
-            ' "overblock_regular": 16000000, "overblock_state": 44000001}'
+            '{"fits_regular": 16000000, "fits_state": 44000000, "fits_calldata": 100,',
+            ' "fitsTx_regular": 15978600, "fitsTx_state": 44000000, "fitsTx_calldata": 100,',
+            ' "overcap_regular": 16755817, "overcap_state": 0, "overcap_calldata": 100,',
+            ' "overblock_regular": 15978600, "overblock_state": 44000001, "overblock_calldata": 100,',
+            ' "nocd_regular": 1, "nocd_state": 0}'
         );
         string[] memory r = new string[](1);
+        r[0] = "fitsTx";
+        h.checkGasRowsFit(table, r);
         r[0] = "fits";
+        vm.expectRevert(
+            "gas row fits: transaction 16021400 (regular 16000000 + intrinsic and calldata 21400) + state 44000000 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+        );
         h.checkGasRowsFit(table, r);
         r[0] = "overcap";
         vm.expectRevert(
-            "gas row overcap: regular 16777217 + state 0 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+            "gas row overcap: transaction 16777217 (regular 16755817 + intrinsic and calldata 21400) + state 0 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
         );
         h.checkGasRowsFit(table, r);
         r[0] = "overblock";
         vm.expectRevert(
-            "gas row overblock: regular 16000000 + state 44000001 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+            "gas row overblock: transaction 16000000 (regular 15978600 + intrinsic and calldata 21400) + state 44000001 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
         );
         h.checkGasRowsFit(table, r);
         r[0] = "absent";
         vm.expectRevert("gas row absent: missing (sdk_gas)");
+        h.checkGasRowsFit(table, r);
+        r[0] = "nocd";
+        vm.expectRevert("gas row nocd: missing (sdk_gas)");
         h.checkGasRowsFit(table, r);
     }
 
@@ -437,7 +450,7 @@ contract ZetherDeployTest is Test {
         for (uint256 i; i < keys.length; ++i) {
             bytes memory k = bytes(keys[i]);
             if (k.length < 14 || keccak256(_slice(k, 14)) != keccak256("zether_mtxPool")) continue;
-            if (_endsWith(k, "_regular") || _endsWith(k, "_state")) continue;
+            if (_endsWith(k, "_regular") || _endsWith(k, "_state") || _endsWith(k, "_calldata")) continue;
             ++n;
             assertLe(vm.parseJsonUint(j, string.concat(".", keys[i])), top, keys[i]);
         }

@@ -13,7 +13,7 @@ import {nid} from "../helpers/Ids.sol";
 import {MockWallet} from "../ua/UARegistryBase.sol";
 import {SALTED_DOMAIN} from "../metatx/NamedEntry.t.sol";
 import {PoolExcludeBase} from "../zether/pool/harness/PoolExcludeFixture.t.sol";
-import {poolGasRow} from "./SdkGasConfZetherPool.sol";
+import {poolGasSplit} from "./SdkGasConfZetherPool.sol";
 import {sgReadKey} from "./SdkGasOps.sol";
 
 /// zether-pool L2 Task 32 Step 1 (review R2-2, ZAP-0080's exclusion row, CTR-GOV-0034): the relayed `mtxZetherPoolExclude`
@@ -23,7 +23,7 @@ import {sgReadKey} from "./SdkGasOps.sol";
 /// `RoleNotContract`, the issuer seat too): its holders are a contract or a threshold (`msig`) UA. Measured here: the
 /// granted ERC-1271 wallet whose owner is an ECDSA key (variant `zetherpool1271`), a fresh lane and a used one; the `msig`
 /// holder is not measured (no `msig` kind in the pool fixture's registry). Each row excludes label 0 with the tree's current
-/// siblings at fee 0, its own transaction (`poolGasRow`: regular and state apart, pinned in
+/// siblings at fee 0, its own transaction (`poolGasSplit`: regular and state apart, pinned in
 /// `test/vectors/sdk_gas/GovernanceRouter.json`). UNAUDITED.
 contract SdkGasRouterZetherPoolTest is PoolExcludeBase {
     uint8 constant FREEZE = GovernanceBits.FREEZE;
@@ -102,7 +102,7 @@ contract SdkGasRouterZetherPoolTest is PoolExcludeBase {
         vm.prank(SENDER);
         (bool ok,) = address(router).call(cd);
         assertTrue(ok, "the relayed exclusion");
-        (uint256 regular, uint256 state) = poolGasRow(key, cd);
+        (uint256 regular, uint256 state) = poolGasSplit(key, cd);
         assertTrue(IZetherPool(xtok).poolDeposit(_labelOf(xtok, 0)).excluded, "the label excluded");
         (,, uint32 e1) = IZetherPool(xtok).poolAssocRoots();
         assertEq(e1, e0 + 1, "assocEpoch + 1");
