@@ -207,7 +207,16 @@ pub fn check_transition(from: State, to: State, f: &Fields) -> Result<()> {
     if !matches!(to, Signed | Broadcast) && f.tx_hash.is_some() {
         return refuse("tx_hash is journaled only on signed or broadcast");
     }
+    if f.uncounted && (from, to) != (Leased, Queued) {
+        return refuse("only a put-back (leased -> queued) counts no attempt");
+    }
     Ok(())
+}
+
+/// PWR-0014 step 4: the `client_ref` of the send rows (namespace `~node`) the lane journals for store job `uid`, the tie a
+/// cancel of `uid` reads ([`Backend::cancel`]: `TooLate` while one of them is live).
+pub fn sends_ref(uid: i64) -> String {
+    format!("sends-of:{uid}")
 }
 
 // ------------------------------------------------------------------ jobs
@@ -307,6 +316,9 @@ pub struct Fields {
     pub outer_nonce: Option<i64>,
     pub tx_hash: Option<String>,
     pub error: Option<String>,
+    /// PWR-0014 step 4 (as NODE-JOB-0022's verdict put-back): a `leased -> queued` put-back that counts no attempt, writing
+    /// `attempt_count - 1` in its own state write (the lease counted one).
+    pub uncounted: bool,
 }
 
 /// Ba trạng thái của `transition` (§9.1, review H3).
@@ -724,7 +736,8 @@ pub trait Backend: Send + Sync {
         now_ms: i64,
     ) -> Result<Transition>;
 
-    /// R98: `queued`/`leased` chưa publish ⇒ `cancelled`; `queued` đã publish ⇒ `hold = 1` + `TooLate`.
+    /// R98: `queued`/`leased` chưa publish ⇒ `cancelled`; `queued` đã publish ⇒ `hold = 1` + `TooLate`. PWR-0014 step 4: a job
+    /// with a send row ([`sends_ref`]) still `queued`, `leased`, `signed` or `broadcast` is `TooLate`, unchanged.
     async fn cancel(&self, uid: i64, now_ms: i64) -> Result<Cancel>;
 
     /// Huỷ theo origin; không có job ⇒ ghi tombstone `cancelled` hết hạn ở `valid_until` (unix s).
@@ -766,6 +779,22 @@ pub trait Backend: Send + Sync {
 
     /// Plan T28 (`GET /v1/intents/{id}`): the newest row of an origin, if any.
     async fn job_by_origin(&self, namespace: &str, origin: &Origin) -> Result<Option<JobRow>>;
+    /// PWR-0014 step 4: the lane's send row `job` (namespace `~node`, `client_ref` its job's tie) created and moved `queued ->
+    /// leased -> signed` at `nonce` / `hash` on `lane` (`lane.journal_max` bumped) in one transaction, only while store job
+    /// `parent` is `leased` in that transaction (`None`: a pull-path job, whose state this store does not hold). `Ok(None)`:
+    /// the parent is not `leased`; nothing written.
+    async fn journal_send(
+        &self,
+        job: &NewJob,
+        parent: Option<i64>,
+        lane: &str,
+        nonce: i64,
+        hash: &str,
+        now_ms: i64,
+    ) -> Result<Option<i64>>;
+    /// PWR-0014 step 4: the send rows (namespace `~node`) of `client_ref` on `chain_key`, oldest first: the send count is their
+    /// number, read here and never held in memory.
+    async fn sends(&self, chain_key: &str, client_ref: &str) -> Result<Vec<JobRow>>;
 
     /// `max(journal_max, n)` có fencing — cho báo cáo `signed` của đường legacy (R104).
     async fn bump_journal_max(&self, chain_key: &str, lane: &str, nonce: i64) -> Result<()>;

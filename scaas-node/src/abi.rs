@@ -755,6 +755,22 @@ sol! {
             bytes4 interfaceId;
         }
         function classReleaseOf(ReleaseId calldata id) external view returns (ClassRelease memory);
+        /// PWR-0007: the public wraps of `underlying` that exist (Zether d = 0, 2, 6, then PQZ); decoded by `scaas_ua::factory`.
+        function publicWraps(address underlying) external view returns (address[6] memory wraps);
+    }
+
+    /// `OpenFactory.createPublicWraps`'s refusals the lane reads by name (PWR-0005, PWR-0014 step 2; `TokenKind` is a `uint8`).
+    #[derive(Debug)]
+    interface IOpenFactoryPublicWraps {
+        error PublicWrapUnsupported(uint8 kind, uint64 version);
+        error PublicWrapConfigFailed(uint8 kind, uint64 version, uint8 decimals);
+        error PublicWrapGasLow(uint256 reserve);
+        error PublicWrapsComplete();
+        error ProbeGasLow(uint256 gasLeft);
+        error VersionUnknown(uint8 kind, uint64 version);
+        error VersionDeprecated(uint8 kind, uint64 version);
+        error VersionNotYetUsable(uint8 kind, uint64 version, uint64 usableFrom);
+        error KindDisabled(uint8 kind);
     }
 
     /// The chain's `GovernanceRouter` under G1 (CTR-GOV-0033): a derived subject's nonce for an op on `target` is keyed by the
@@ -1052,6 +1068,9 @@ pub fn decode_revert(data: &[u8]) -> String {
         return format!("{e:?}");
     }
     if let Ok(e) = IPqChatErrors::IPqChatErrorsErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
+    if let Ok(e) = IOpenFactoryPublicWraps::IOpenFactoryPublicWrapsErrors::abi_decode(data) {
         return format!("{e:?}");
     }
     format!("revert 0x{}", alloy::hex::encode(data))

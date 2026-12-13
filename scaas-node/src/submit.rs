@@ -286,6 +286,48 @@ pub const OWN_NAMESPACE: &str = "~node";
 /// in a row is taken as the chain's limit (Nethermind answers EIP-7825's cap with the RPC cap's words): the registration is `dead`.
 pub const PART_CAP_WAITS: u32 = 3;
 
+/// PWR-0014 step 4: the waiting reason of a direct public-wraps job `queued` between its sends or while one is unsettled; such
+/// a put-back counts no attempt (`store::Fields::uncounted`).
+pub const PUBLIC_WRAPS_PENDING: &str = "PUBLIC_WRAPS_PENDING";
+/// PWR-0014 step 1: a `publicWraps` answer whose non-zero place is not PWR-0004's address: nothing sent, the job `queued`.
+pub const PUBLIC_WRAP_ADDRESS_MISMATCH: &str = "PUBLIC_WRAP_ADDRESS_MISMATCH";
+/// PWR-0014 step 3: the sends of one direct public-wraps job, at most.
+const PUBLIC_WRAPS_SENDS: usize = 3;
+
+/// PWR-0014: a direct `createPublicWraps(underlying, wrapKind)` job's named fields, when `w` is exactly that call (the bytes
+/// `ua-rs` builds from them); a relay fee's inner call is an ordinary relay job, never this.
+fn public_wraps_call(w: &Work) -> Option<([u8; 20], scaas_ua::factory::WrapKind)> {
+    use scaas_ua::factory::{create_public_wraps_calldata, WrapKind};
+    let u: [u8; 20] = w.data.get(16..36)?.try_into().ok()?;
+    [WrapKind::Zether, WrapKind::Pqz]
+        .into_iter()
+        .find(|k| w.meta.is_none() && create_public_wraps_calldata(&u, *k) == w.data[..])
+        .map(|k| (u, k))
+}
+
+/// PWR-0014 step 1: `publicWraps(underlying)`'s answer of `factory`, decoded by `ua-rs` (exactly six address words), every
+/// non-zero place PWR-0004's address the lane computes itself; else `PUBLIC_WRAP_ADDRESS_MISMATCH`.
+fn public_wraps_checked(
+    factory: Address,
+    underlying: &[u8; 20],
+    ret: &[u8],
+) -> Result<scaas_ua::factory::PublicWraps, String> {
+    use scaas_ua::factory::{decode_public_wraps, public_wrap_address, WrapKind};
+    let pw = decode_public_wraps(ret)
+        .map_err(|e| format!("{PUBLIC_WRAP_ADDRESS_MISMATCH}: publicWraps answered {e:?}"))?;
+    for (kind, p) in [(WrapKind::Zether, pw.zether), (WrapKind::Pqz, pw.pqz)] {
+        for (d, a) in [(0, p.d0), (2, p.d2), (6, p.d6)] {
+            if a != [0; 20] && public_wrap_address(&factory.0 .0, underlying, kind, d) != Ok(a) {
+                return Err(format!(
+                    "{PUBLIC_WRAP_ADDRESS_MISMATCH}: {kind:?} d {d} answered {}, not PWR-0004's address",
+                    Address::from(a)
+                ));
+            }
+        }
+    }
+    Ok(pw)
+}
+
 /// T21 L81: why a `call`-share send waits ([`Submitter::calls_stopped`]).
 const CALL_SHARE_SPENT: &str = "the call share of this hour's gas budget is spent (breaker.call_budget_pct; the parts in flight count at \
     their gas limit x max fee)";
@@ -1014,6 +1056,10 @@ impl Submitter {
             Err(Refusal::Policy(reason)) => return self.fail(&w, reason).await,
             Err(Refusal::Transport(reason)) => return self.requeue(&w, reason).await,
         }
+        // PWR-0014: a direct public-wraps job runs the lane's own steps (its sends are the lane's rows; its deadline waits for them)
+        if let Some(call) = public_wraps_call(&w) {
+            return self.public_wraps(w, call).await;
+        }
         let mut w = w;
         // Fable recheck S-2: past the op's own deadline nothing can land: `dead` before the fill, whose refusals would requeue
         // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`.
@@ -1178,7 +1224,7 @@ impl Submitter {
             Step::Whole => {
                 match guard::gas(&self.chain, &w, self.cfg.max_gas_per_tx).await {
                     Ok(g) => {
-                        self.dispatch(w, guard, g, None).await;
+                        self.dispatch(w, guard, g, None, None).await;
                     }
                     Err(SimError::Revert(r)) if tree_over(&r) => {
                         // D-12: before the record goes alone, the record with its list simulated: a list whose targets the
@@ -1246,7 +1292,7 @@ impl Submitter {
                 // the held piece: estimated on the state now, so it carries the completion's gas
                 match guard::gas(&self.chain, &last, self.cfg.max_gas_per_tx).await {
                     Ok(g) => {
-                        self.dispatch(last, guard, g, None).await;
+                        self.dispatch(last, guard, g, None, None).await;
                     }
                     Err(SimError::Revert(r)) if tree_race(&r) => {
                         self.requeue(&last, sending(format!("the held piece: {r}")))
@@ -1450,7 +1496,7 @@ impl Submitter {
             };
             match guard::gas(&self.chain, &p, self.cfg.max_gas_per_tx).await {
                 Ok(gas) => {
-                    self.dispatch(p, Some(g), gas, Some(&op)).await;
+                    self.dispatch(p, Some(g), gas, Some(&op), None).await;
                 }
                 Err(SimError::Revert(r)) if tree_over(&r) => {
                     match crate::tree_set::halve(entry, &a) {
@@ -1538,7 +1584,7 @@ impl Submitter {
                 return self.requeue(&w, format!("simulate: {reason}")).await
             }
         };
-        self.dispatch(w, guard, gas, None).await;
+        self.dispatch(w, guard, gas, None, None).await;
     }
 
     /// NODE-JOB-0029 (CTR-UA-0065): the generation whose cache a `UAKeyNotCached(ua)` waits for: `holderOf(ua)` through the line's
@@ -1726,7 +1772,7 @@ impl Submitter {
                 }
             };
             // T21 batch G: listed only when sent (a job-less part's give-up is only logged)
-            if self.dispatch(p, Some(g), gas, Some(&op)).await {
+            if self.dispatch(p, Some(g), gas, Some(&op), None).await {
                 sent.push(part);
             }
         }
@@ -1734,15 +1780,199 @@ impl Submitter {
             guard::UA_KEY_NOT_CACHED)).await
     }
 
+    /// PWR-0014 steps 1-4, one pass of a direct `createPublicWraps` job (the guard passed: the configured `token_factory`, the
+    /// flag on). Its sends are the lane's own journaled rows tied to the job (NODE-JOB-0029's form), counted from the store; the job
+    /// itself is never `signed`, `broadcast`, `mined` or `reverted`. While a send is unsettled the job waits `queued` under
+    /// `PUBLIC_WRAPS_PENDING` (also past its deadline). Then: (1) `publicWraps` read through the node list, address-checked;
+    /// (2) one `eth_call` at the direct-send limit, and on `PublicWrapsComplete` a second, address-checked `publicWraps` read on
+    /// the simulation's endpoint and block: `consumed` with that read's places; another revert: `dead`; (3) otherwise `dead` if a
+    /// send reverted, three were made or the deadline passed, else one more send at that limit, the job back under
+    /// `PUBLIC_WRAPS_PENDING`. One send in flight per `(chain, underlying, wrapKind)` (the call's key).
+    async fn public_wraps(
+        &mut self,
+        w: Work,
+        (underlying, kind): ([u8; 20], scaas_ua::factory::WrapKind),
+    ) {
+        use crate::abi::IOpenFactory::publicWrapsCall;
+        use alloy::sol_types::SolCall;
+        let Some(id) = w.job_id else {
+            return warn!(
+                "a public-wraps call without a job: not sent (door A takes no factory job)"
+            );
+        };
+        let Some((st, _)) = self.journal.clone() else {
+            return self
+                .fail(
+                    &w,
+                    "public wraps: the lane has no node store (no send row, no send); nothing sent"
+                        .into(),
+                )
+                .await;
+        };
+        // the tie: a store job's uid (its cancel reads it), else the pull path's id
+        let (tie, parent) = match id {
+            i if i < 0 => (crate::store::sends_ref(-i), Some(-i)),
+            i => (format!("sends-of-pull:{i}"), None),
+        };
+        let wait = |sends: &[String], why: String| {
+            format!("{PUBLIC_WRAPS_PENDING}: {why}; sends made {sends:?}")
+        };
+        let rows = match st.sends(&self.cfg.chain_key(), &tie).await {
+            Ok(r) => r,
+            Err(e) => return self.requeue(&w, format!("send rows unread: {e}")).await,
+        };
+        let sends: Vec<String> = rows.iter().filter_map(|r| r.tx_hash.clone()).collect();
+        if let Some(r) = rows.iter().find(|r| r.state.is_live()) {
+            let h = r.tx_hash.clone().unwrap_or_default();
+            return self
+                .requeue(&w, wait(&sends, format!("send {h} in flight")))
+                .await;
+        }
+        let (factory, view) = (
+            w.to,
+            Bytes::from(
+                publicWrapsCall {
+                    underlying: underlying.into(),
+                }
+                .abi_encode(),
+            ),
+        );
+        // step 1: the node list's answer, checked; its places are never the result
+        let first = match self.chain.call_raw(factory, view.clone()).await {
+            Ok(b) => b,
+            Err(SimError::Revert(r) | SimError::Transport(r)) => {
+                return self.requeue(&w, format!("publicWraps: {r}")).await
+            }
+        };
+        if let Err(why) = public_wraps_checked(factory, &underlying, &first) {
+            return self.requeue(&w, why).await;
+        }
+        // step 2 at the direct-send limit of PWR-0013: 2^24, the chain's tx_gas_cap (the registry line's `txGasCap()`), the lane's
+        // `max_gas_per_tx` and the block gas limit, the lowest; no estimate, no step-down
+        let limit = match self.chain.block_gas().await {
+            Ok(b) => guard::total_cap(self.cfg.max_gas_per_tx, b)
+                .min(guard::MAX_TX_GAS)
+                .min(self.cfg.ua_tx_gas_cap.unwrap_or(guard::MAX_TX_GAS)),
+            Err(e) => return self.requeue(&w, format!("block gas limit: {e:#}")).await,
+        };
+        let complete = |r: &str| r.starts_with("PublicWrapsComplete");
+        let read = self
+            .chain
+            .call_then_view(factory, w.data.clone(), limit, view, complete)
+            .await;
+        let ret = match read {
+            Err(SimError::Revert(r) | SimError::Transport(r)) => {
+                return self.requeue(&w, format!("simulate: {r}")).await
+            }
+            Ok((Err(_), Some(second))) => {
+                return match public_wraps_checked(factory, &underlying, &second) {
+                    Ok(pw) => {
+                        let p = match kind {
+                            scaas_ua::factory::WrapKind::Zether => pw.zether,
+                            scaas_ua::factory::WrapKind::Pqz => pw.pqz,
+                        };
+                        let why = format!(
+                            "public wraps complete ({kind:?}): d0 {}, d2 {}, d6 {}; sends made {sends:?}",
+                            Address::from(p.d0),
+                            Address::from(p.d2),
+                            Address::from(p.d6)
+                        );
+                        _ = self.report(id, "consumed", None, None, Some(why)).await;
+                    }
+                    Err(why) => self.requeue(&w, why).await,
+                };
+            }
+            Ok((Err(r), None)) => return self.fail(&w, format!("{r}; sends made {sends:?}")).await,
+            Ok((Ok(ret), _)) => ret,
+        };
+        // step 3: something is left to create
+        if let Err(e) = scaas_ua::factory::decode_created_public_wraps(&ret) {
+            return self
+                .fail(
+                    &w,
+                    format!("createPublicWraps returned {e:?}; sends made {sends:?}"),
+                )
+                .await;
+        }
+        if let Some(r) = rows.iter().find(|r| r.state == State::Reverted) {
+            let h = r.tx_hash.clone().unwrap_or_default();
+            return self
+                .fail(
+                    &w,
+                    format!(
+                        "send {h} reverted and the wraps are not complete; sends made {sends:?}"
+                    ),
+                )
+                .await;
+        }
+        if rows.len() >= PUBLIC_WRAPS_SENDS {
+            return self
+                .fail(&w, format!("{PUBLIC_WRAPS_SENDS} sends made and something is still to create; sends made {sends:?}"))
+                .await;
+        }
+        if w.envelope_until < now() {
+            return self
+                .fail(&w, format!("expired before submit; sends made {sends:?}"))
+                .await;
+        }
+        let Some(g) = self.digests.try_acquire(w.call_key()) else {
+            return self
+                .requeue(
+                    &w,
+                    wait(
+                        &sends,
+                        "a send of this underlying and kind is in flight on another job".into(),
+                    ),
+                )
+                .await;
+        };
+        let op = match crate::typed::call_op(
+            "open_factory",
+            factory,
+            &w.data,
+            &w.valid_until.to_string(),
+        ) {
+            Ok(op) => op,
+            Err(e) => return self.fail(&w, format!("public wraps: {e:#}")).await,
+        };
+        let send = Work {
+            job_id: None,
+            ..w.clone()
+        };
+        let gas = limit;
+        if !self
+            .dispatch(send, Some(g), gas, Some(&op), Some((tie, parent)))
+            .await
+        {
+            return self
+                .requeue(
+                    &w,
+                    wait(&sends, "the send was not made (see the lane log)".into()),
+                )
+                .await;
+        }
+        let h = self
+            .inflight
+            .get(&(self.next - 1))
+            .map(|s| format!("{:#x}", s.hashes[0]));
+        self.requeue(
+            &w,
+            wait(&sends, format!("send {} in flight", h.unwrap_or_default())),
+        )
+        .await
+    }
+
     /// Sign and send `w` at `gas` (sized by [`guard::gas`]); `guard` follows it into `Sent`. `true` once the transaction is
     /// journaled and handed to the RPC (tracked from then on); every other exit reported (a job) or only logged (job-less work).
-    /// `own`: the lane's own job's named op, journaled in the node store first (T21 L63b).
+    /// `own`: the lane's own job's named op, journaled in the node store first (T21 L63b); `tie`: a public-wraps send's
+    /// ([`Submitter::journal_own`]).
     async fn dispatch(
         &mut self,
         w: Work,
         guard: Option<InflightGuard>,
         gas: u64,
         own: Option<&serde_json::Value>,
+        tie: Option<(String, Option<i64>)>,
     ) -> bool {
         // T21 L81: every `call`-share send is admitted here (the lane's own parts and a producer's named job), against the settled
         // spend plus the exposure of those in flight; replacements of a signed one never come here
@@ -1822,7 +2052,7 @@ impl Submitter {
         // T21 L63b: the lane's own job journals its row first; no row, no send (its register sends it again)
         let own = match own {
             None => None,
-            Some(op) => match self.journal_own(op, &w, nonce, hash).await {
+            Some(op) => match self.journal_own(op, &w, nonce, hash, tie).await {
                 Ok(uid) => uid,
                 Err(e) => {
                     warn!(nonce, "own journal: {e:#}; not sent");
@@ -1882,13 +2112,16 @@ impl Submitter {
     }
 
     /// T21 L63b: the journal row of the lane's own job `op` (`~node`, a `call`), `signed` at `nonce` / `hash` on this lane; `None`
-    /// without a journal. A row left behind by a failed step is closed `dead`.
+    /// without a journal. A row left behind by a failed step is closed `dead`. PWR-0014 step 4: with `tie` (the job's
+    /// `client_ref` and its store uid, if any), a public-wraps send row, written in one store transaction only while that job is
+    /// `leased`; else an error, and nothing is sent.
     async fn journal_own(
         &self,
         op: &serde_json::Value,
         w: &Work,
         nonce: u64,
         hash: B256,
+        tie: Option<(String, Option<i64>)>,
     ) -> Result<Option<i64>> {
         use crate::store::{Accept, Fields, NewJob, Origin, Transition};
         let Some((st, label)) = &self.journal else {
@@ -1915,6 +2148,20 @@ impl Submitter {
             private_window_secs: 0,
         };
         let now = crate::store::now_ms();
+        if let Some((client_ref, parent)) = tie {
+            let job = NewJob {
+                client_ref: Some(client_ref),
+                ..job
+            };
+            let n = i64::try_from(nonce)?;
+            return match st
+                .journal_send(&job, parent, label, n, &format!("{hash:#x}"), now)
+                .await?
+            {
+                Some(uid) => Ok(Some(uid)),
+                None => anyhow::bail!("the job is no longer leased"),
+            };
+        }
         let uid = match st.accept(&job, now).await? {
             Accept::Created(r) => r.uid,
             a => anyhow::bail!("accept: {a:?}"),
@@ -2742,6 +2989,147 @@ pub(crate) mod tests {
         /// Plan T8 (C37 at the submit level): a `PqChat` tree commit's state, as each sent transaction lands it at once
         /// (`None`: no tree views).
         tree: Option<FakeTree>,
+        /// PWR-0014: an `OpenFactory` with one underlying's public wraps (`None`: no such factory).
+        pw: Option<FakePw>,
+    }
+
+    /// PWR-0014 (public wraps plan A7): `OpenFactory`'s public wraps of one underlying and kind at `factory`, as the lane reads,
+    /// simulates and sends them: a call makes one wrap per `reserve` gas of its limit, in the order d = 0, 2, 6.
+    struct FakePw {
+        factory: Address,
+        underlying: [u8; 20],
+        kind: scaas_ua::factory::WrapKind,
+        reserve: u64,
+        /// The places that can exist (2 decimals: d = 6 cannot).
+        possible: [bool; 3],
+        made: [bool; 3],
+        /// `publicWraps` answers another address at the kind's first place.
+        wrong: bool,
+        /// A read at `latest` (not pinned to a block) answers the state before any creation: a node one block behind.
+        behind: bool,
+        /// After this many `publicWraps` reads another sender makes every possible place.
+        another_after: Option<usize>,
+        reads: usize,
+        /// Once this many sends were made, the simulation reverts with these bytes.
+        refuse: Option<(usize, Vec<u8>)>,
+        /// The next send makes nothing (it reverts: the test's receipt says so); `race`: another sender makes every place first.
+        dud: bool,
+        race: bool,
+        sends: usize,
+        /// The gas limit of each simulation.
+        sims: Vec<u64>,
+    }
+
+    impl FakePw {
+        fn new(reserve: u64) -> Self {
+            Self {
+                factory: PW_FACTORY,
+                underlying: PW_UNDERLYING,
+                kind: scaas_ua::factory::WrapKind::Zether,
+                reserve,
+                possible: [true; 3],
+                made: [false; 3],
+                wrong: false,
+                behind: false,
+                another_after: None,
+                reads: 0,
+                refuse: None,
+                dud: false,
+                race: false,
+                sends: 0,
+                sims: vec![],
+            }
+        }
+
+        /// PWR-0004's address of place `i` (d = 0, 2, 6).
+        fn at(&self, i: usize) -> Address {
+            let a = scaas_ua::factory::public_wrap_address(
+                &self.factory.0 .0,
+                &self.underlying,
+                self.kind,
+                [0, 2, 6][i],
+            );
+            Address::from(a.unwrap())
+        }
+
+        fn places(&self, made: [bool; 3]) -> [Address; 3] {
+            [0, 1, 2].map(|i| if made[i] { self.at(i) } else { Address::ZERO })
+        }
+
+        fn missing(&self) -> Vec<usize> {
+            (0..3)
+                .filter(|i| self.possible[*i] && !self.made[*i])
+                .collect()
+        }
+
+        /// A `createPublicWraps` at `gas` (a send, or what a simulation would make).
+        fn make(&self, gas: u64) -> [bool; 3] {
+            let mut made = self.made;
+            for i in self
+                .missing()
+                .into_iter()
+                .take((gas / self.reserve) as usize)
+            {
+                made[i] = true;
+            }
+            made
+        }
+    }
+
+    /// The fake factory's answer to an `eth_call` (`publicWraps`, or the simulated `createPublicWraps`).
+    fn pw_call(f: &mut FakePw, p: &Value) -> Result<Value, Value> {
+        use crate::abi::IOpenFactoryPublicWraps as E;
+        use alloy::sol_types::{SolCall, SolError};
+        let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+        let input = alloy::hex::decode(&input[2..]).unwrap();
+        let hex = |b: Vec<u8>| json!(format!("0x{}", alloy::hex::encode(b)));
+        let revert = |b: Vec<u8>| {
+            Err(err(
+                3,
+                "execution reverted",
+                Some(format!("0x{}", alloy::hex::encode(b))),
+            ))
+        };
+        if input[..4] == crate::abi::IOpenFactory::publicWrapsCall::SELECTOR {
+            f.reads += 1;
+            let made = if f.behind && !p[1].is_object() {
+                [false; 3]
+            } else {
+                f.made
+            };
+            let mut words = [Address::ZERO; 6];
+            let base = if f.kind == scaas_ua::factory::WrapKind::Zether {
+                0
+            } else {
+                3
+            };
+            words[base..base + 3].copy_from_slice(&f.places(made));
+            if f.wrong {
+                words[base] = Address::repeat_byte(0xbd);
+            }
+            if f.another_after.is_some_and(|n| f.reads >= n) {
+                f.made = f.possible;
+            }
+            return Ok(hex(words.abi_encode()));
+        }
+        let gas = u64::from_str_radix(p[0]["gas"].as_str().unwrap().trim_start_matches("0x"), 16)
+            .unwrap();
+        f.sims.push(gas);
+        if let Some((_, b)) = f.refuse.clone().filter(|(n, _)| f.sends >= *n) {
+            return revert(b);
+        }
+        if f.missing().is_empty() {
+            return revert(E::PublicWrapsComplete {}.abi_encode());
+        }
+        if gas < f.reserve {
+            return revert(
+                E::PublicWrapGasLow {
+                    reserve: U256::from(f.reserve),
+                }
+                .abi_encode(),
+            );
+        }
+        Ok(hex(f.places(f.make(gas)).abi_encode()))
     }
 
     /// What of one tree commit is in the fake's state (every block the same: `latest` = final), and every tree transaction
@@ -3028,8 +3416,9 @@ pub(crate) mod tests {
                 "eth_getBlockByNumber" if e.genesis => {
                     Ok(serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone())
                 }
-                // plan T8: the tree test's reads at the final block name it, then read its header (one block, `latest` = final)
-                "eth_getBlockByNumber" if e.tree.is_some() => {
+                // plan T8: the tree test's reads at the final block name it, then read its header (one block, `latest` = final);
+                // PWR-0014: the public-wraps simulation's pinned read likewise
+                "eth_getBlockByNumber" if e.tree.is_some() || e.pw.is_some() => {
                     let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
                     b["number"] = json!("0x10");
                     Ok(b)
@@ -3041,6 +3430,9 @@ pub(crate) mod tests {
                     Ok(json!(if a == PQZ_KEY0 || a == PQZ_KEY1 { format!("0x00{}", "42".repeat(4 + usize::from(e.pqz_other_len && a == PQZ_KEY1))) }
                              else if e.designator == Some(a) { format!("0xef0100{}", "55".repeat(20)) }
                              else if e.contract_signer || e.code_only == Some(a) { "0x6001".into() } else { "0x".into() }))
+                }
+                "eth_call" if e.pw.as_ref().is_some_and(|f| p[0]["to"].as_str().and_then(|t| t.parse::<Address>().ok()) == Some(f.factory)) => {
+                    pw_call(e.pw.as_mut().unwrap(), p)
                 }
                 "eth_call" if e.tree.as_ref().is_some_and(|t| {
                     let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
@@ -3258,6 +3650,14 @@ pub(crate) mod tests {
                     e.sent.push((h, tx.to().unwrap(), tx.input().clone()));
                     if let Some(t) = e.tree.as_mut() {
                         tree_land(t, tx.input());
+                    }
+                    if let Some(f) = e.pw.as_mut().filter(|f| tx.to() == Some(f.factory)) {
+                        f.sends += 1;
+                        if std::mem::take(&mut f.race) {
+                            f.made = f.possible;
+                        } else if !std::mem::take(&mut f.dud) {
+                            f.made = f.make(tx.gas_limit());
+                        }
                     }
                     e.gas.push(tx.gas_limit());
                     e.fees.push(tx.max_fee_per_gas());
@@ -11510,5 +11910,531 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             "{r:?}"
         );
         assert!(rpc.lock().unwrap().sent.is_empty());
+    }
+
+    const PW_FACTORY: Address = Address::repeat_byte(0xfa);
+    const PW_UNDERLYING: [u8; 20] = [0x11; 20];
+    /// One public wrap's stub reserve `R` (PWR-0013): the fake factory makes one wrap per `R` gas of a call's limit.
+    const PW_R: u64 = 4_000_000;
+    /// A lane cap that holds one creation, and one that holds the three under 2^24.
+    const ONE: u64 = PW_R + PW_R / 2;
+    const AMPLE: u64 = 64_000_000;
+
+    /// A direct `createPublicWraps(PW_UNDERLYING, ZETHER)` job of the pull path, its op as PWR-0014 documents it.
+    fn pw_job(id: i64) -> Value {
+        let data = scaas_ua::factory::create_public_wraps_calldata(
+            &PW_UNDERLYING,
+            scaas_ua::factory::WrapKind::Zether,
+        );
+        call_job(id, PW_FACTORY, data)
+    }
+
+    /// PWR-0014's lane harness: a node store with the lane, a fake chain with `OpenFactory` at `PW_FACTORY`, and lanes started
+    /// over them (`token_factory` the fake's factory, `relay_unsigned_public_wraps` on), each poll handing the jobs out again.
+    struct PwLane {
+        st: Store,
+        rpc: Rpc,
+        cfg: ChainCfg,
+        signer: PrivateKeySigner,
+        dir: std::path::PathBuf,
+    }
+
+    impl PwLane {
+        async fn new(pw: FakePw, cap: u64, tweak: impl FnOnce(&mut ChainCfg, &mut Evm)) -> Self {
+            use crate::store::{ConfigSet, LaneRow};
+            let dir = std::env::temp_dir().join(format!(
+                "scaas-pw-{}-{:016x}",
+                std::process::id(),
+                rand::random::<u64>()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            let st = crate::store::create(
+                &format!("sqlite://{}", dir.join("node.db").display()),
+                "test",
+            )
+            .await
+            .unwrap();
+            let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
+            let mut e = Evm {
+                pw: Some(pw),
+                ..Default::default()
+            };
+            let mut cfg = test_cfg("http://unused");
+            tweak(&mut cfg, &mut e);
+            let (url, rpc) = fake_evm(e).await;
+            cfg.rpc_urls = vec![url];
+            (cfg.max_gas_per_tx, cfg.token_factory) = (cap, Some(PW_FACTORY));
+            cfg.params.insert(
+                "relay_unsigned_public_wraps".into(),
+                toml::Value::Boolean(true),
+            );
+            let lanes = vec![LaneRow {
+                chain_key: cfg.chain_key(),
+                label: format!("{:#x}", signer.address()),
+                account_index: 0,
+                journal_max: None,
+            }];
+            let set = ConfigSet {
+                chains: vec![cfg.chain_row()],
+                lanes,
+                ..Default::default()
+            };
+            crate::store::bootstrap(st.as_ref(), &set, 1).await.unwrap();
+            Self {
+                st,
+                rpc,
+                cfg,
+                signer,
+                dir,
+            }
+        }
+
+        /// A lane (a start, or a restart over the same store and chain) and its pull path handing out `jobs`.
+        async fn start(&self, jobs: Vec<Value>) -> (Submitter, Shared) {
+            let (external_pull, o) = fake_external_pull(Fake {
+                jobs,
+                tokens: toks(),
+                repeat: true,
+                ..Default::default()
+            })
+            .await;
+            let s = Submitter::start_with(
+                crate::chain::tests::pinned_chain(&self.cfg, self.signer.clone()).unwrap(),
+                external_pull,
+                self.cfg.clone(),
+                "t#1".into(),
+                InflightSet::default(),
+                Some((self.st.clone(), format!("{:#x}", self.signer.address()))),
+            )
+            .await
+            .unwrap();
+            (s, o)
+        }
+
+        fn pw<T>(&self, f: impl FnOnce(&mut FakePw) -> T) -> T {
+            f(self.rpc.lock().unwrap().pw.as_mut().unwrap())
+        }
+
+        /// The last send lands (`ok`: its status), the lane's count past its nonce; its hash.
+        fn land(&self, ok: bool) -> B256 {
+            let mut e = self.rpc.lock().unwrap();
+            let h = e.sent.last().unwrap().0;
+            e.receipts.insert(h, ok);
+            e.count += 1;
+            h
+        }
+
+        /// The fake's three addresses of the kind, as a result names them.
+        fn three(&self) -> String {
+            self.pw(|f| format!("d0 {}, d2 {}, d6 {}", f.at(0), f.at(1), f.at(2)))
+        }
+    }
+
+    impl Drop for PwLane {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    /// Every report of a public-wraps job: `(state, error)`, each an edge from `leased` of the node's table
+    /// (`tests/api/transitions.json`; the job is claimed for each pass) and never a send's state (`signed`, `broadcast`, `mined`,
+    /// `reverted`): those are its send rows'.
+    fn pw_reports(o: &Shared) -> Vec<(String, String)> {
+        let r: Vec<(String, String)> = o
+            .lock()
+            .unwrap()
+            .reports
+            .iter()
+            .map(|r| {
+                let e = r["error"].as_str().unwrap_or_default();
+                (
+                    r["chain_state"].as_str().unwrap().to_string(),
+                    e.to_string(),
+                )
+            })
+            .collect();
+        for (st, e) in &r {
+            let to = State::try_from(st.clone()).unwrap();
+            assert!(
+                crate::store::allowed(State::Leased, to)
+                    && matches!(to, State::Queued | State::Consumed | State::Dead),
+                "{st}: {e}"
+            );
+        }
+        r
+    }
+
+    /// The last report of a public-wraps job.
+    fn pw_last(o: &Shared) -> (String, String) {
+        pw_reports(o).pop().unwrap()
+    }
+
+    /// PWR-0014 (public wraps plan A7, Codex review A-1): `publicWraps`' answer decodes as the vector's `answer` column through the
+    /// lane's address check and the simulated return as its `returned` column (both by `ua-rs`), and each decoder refuses the
+    /// other's length; the same answer read against another factory is `PUBLIC_WRAP_ADDRESS_MISMATCH`.
+    #[test]
+    fn public_wraps_answers_decode_by_their_vector_columns() {
+        let v: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/factory/public_wraps.json"
+        ))
+        .unwrap();
+        let bytes = |c: &Value| alloy::hex::decode(&c["bytes"].as_str().unwrap()[2..]).unwrap();
+        let addr = |c: &Value| c.as_str().unwrap().parse::<Address>().unwrap();
+        let (a, r) = (&v["answer"], &v["returned"]);
+        let (f, u) = (addr(&a["factory"]), addr(&a["underlying"]).0 .0);
+        let pw = public_wraps_checked(f, &u, &bytes(a)).unwrap();
+        for (k, got) in [
+            ("zether_d0", pw.zether.d0),
+            ("zether_d2", pw.zether.d2),
+            ("zether_d6", pw.zether.d6),
+            ("pqz_d0", pw.pqz.d0),
+            ("pqz_d2", pw.pqz.d2),
+            ("pqz_d6", pw.pqz.d6),
+        ] {
+            assert_eq!(Address::from(got), addr(&a["places"][k]), "{k}");
+        }
+        let c = scaas_ua::factory::decode_created_public_wraps(&bytes(r)).unwrap();
+        for (k, got) in [("d0", c.d0), ("d2", c.d2), ("d6", c.d6)] {
+            assert_eq!(Address::from(got), addr(&r["places"][k]), "{k}");
+        }
+        assert!(
+            public_wraps_checked(f, &u, &bytes(r)).is_err(),
+            "three words are no answer"
+        );
+        assert!(
+            scaas_ua::factory::decode_created_public_wraps(&bytes(a)).is_err(),
+            "six words are no return"
+        );
+        let e = public_wraps_checked(Address::repeat_byte(1), &u, &bytes(a)).unwrap_err();
+        assert!(e.starts_with(PUBLIC_WRAP_ADDRESS_MISMATCH), "{e}");
+    }
+
+    /// PWR-0014 steps 1 and 2, nothing sent: a pre-read answering an address that is not PWR-0004's leaves the job `queued`
+    /// `PUBLIC_WRAP_ADDRESS_MISMATCH`, nothing simulated; an underlying of 2 decimals whose two wraps exist ends `consumed`
+    /// (the simulation reverts `PublicWrapsComplete`); two heads (the first read three zeros, another sender completes the wraps
+    /// before the simulation): `consumed` with the second read's three addresses, not zeros; a second read answered one block
+    /// behind is not taken (it is on the simulation's endpoint and block); a lane cap under one reserve: `dead`
+    /// `PublicWrapGasLow`, simulated once at that cap.
+    #[tokio::test]
+    async fn a_public_wraps_job_reads_checks_and_simulates_before_any_send() {
+        let l = PwLane::new(
+            FakePw {
+                wrong: true,
+                ..FakePw::new(PW_R)
+            },
+            AMPLE,
+            |_, _| {},
+        )
+        .await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "queued" && e.starts_with(PUBLIC_WRAP_ADDRESS_MISMATCH),
+            "{st}: {e}"
+        );
+        assert_eq!(
+            l.pw(|f| (f.sims.len(), f.sends)),
+            (0, 0),
+            "nothing simulated or sent"
+        );
+        let decimals2 = FakePw {
+            possible: [true, true, false],
+            made: [true, true, false],
+            ..FakePw::new(PW_R)
+        };
+        let l = PwLane::new(decimals2, AMPLE, |_, _| {}).await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let two = l.pw(|f| format!("d0 {}, d2 {}, d6 {}", f.at(0), f.at(1), Address::ZERO));
+        let (st, e) = pw_last(&o);
+        assert!(st == "consumed" && e.contains(&two), "{st}: {e}");
+        assert_eq!(l.pw(|f| f.sends), 0);
+        for (name, pw) in [
+            (
+                "two heads",
+                FakePw {
+                    another_after: Some(1),
+                    ..FakePw::new(PW_R)
+                },
+            ),
+            (
+                "a node behind",
+                FakePw {
+                    behind: true,
+                    made: [true; 3],
+                    ..FakePw::new(PW_R)
+                },
+            ),
+        ] {
+            let l = PwLane::new(pw, AMPLE, |_, _| {}).await;
+            let (mut s, o) = l.start(vec![pw_job(7)]).await;
+            s.poll_outbox().await;
+            let (st, e) = pw_last(&o);
+            assert!(
+                st == "consumed" && e.contains(&l.three()),
+                "{name}: {st}: {e}"
+            );
+            assert_eq!(l.pw(|f| f.sends), 0, "{name}");
+        }
+        let l = PwLane::new(FakePw::new(PW_R), PW_R - 1, |_, _| {}).await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "dead" && e.starts_with("PublicWrapGasLow"),
+            "{st}: {e}"
+        );
+        assert_eq!(l.pw(|f| (f.sims.clone(), f.sends)), (vec![PW_R - 1], 0));
+    }
+
+    /// PWR-0013 / PWR-0014 step 2 (M40): with an ample cap and the stub reserve `R`, the job makes the three in one send, simulated
+    /// and sent at the direct-send limit, 2^24 (an `eth_estimateGas` limit makes one per send: the estimate here is one
+    /// creation); `queued` under `PUBLIC_WRAPS_PENDING` while the send is in flight, then `consumed` with the three and its hash.
+    /// The chain's `tx_gas_cap` (the registry line's `txGasCap()`) below 2^24 is the limit: two in one send at `2R + 1`.
+    #[tokio::test]
+    async fn a_public_wraps_job_makes_the_three_in_one_send_at_the_direct_send_limit() {
+        let one = |_: &mut ChainCfg, e: &mut Evm| e.estimate = Some(PW_R + 1);
+        let l = PwLane::new(FakePw::new(PW_R), AMPLE, one).await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        assert_eq!(
+            l.pw(|f| (f.sims.clone(), f.sends, f.made)),
+            (vec![guard::MAX_TX_GAS], 1, [true; 3])
+        );
+        assert_eq!(
+            l.rpc.lock().unwrap().gas,
+            [guard::MAX_TX_GAS],
+            "sent at the direct-send limit"
+        );
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "queued" && e.starts_with(PUBLIC_WRAPS_PENDING),
+            "{st}: {e}"
+        );
+        s.poll_outbox().await;
+        assert_eq!(
+            l.pw(|f| f.sends),
+            1,
+            "nothing more while the send is in flight"
+        );
+        let h = l.land(true);
+        s.track().await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "consumed" && e.contains(&l.three()) && e.contains(&format!("{h:#x}")),
+            "{st}: {e}"
+        );
+        let capped = |c: &mut ChainCfg, e: &mut Evm| {
+            c.ua_tx_gas_cap = Some(2 * PW_R + 1);
+            e.estimate = Some(PW_R + 1);
+        };
+        let l = PwLane::new(FakePw::new(PW_R), AMPLE, capped).await;
+        let (mut s, _) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        assert_eq!(
+            l.pw(|f| (f.sims.clone(), f.made)),
+            (vec![2 * PW_R + 1], [true, true, false])
+        );
+    }
+
+    /// PWR-0014 steps 3 and 4: a lane cap that holds one creation makes three sends, the job `queued` under
+    /// `PUBLIC_WRAPS_PENDING` between them and never `mined` at a receipt (its reports are edges from `leased` of the table), then
+    /// `consumed` with the three. A restart after the first receipt reads one send from the store and makes two more; a restart
+    /// with the third send in flight leaves the job `queued` under `PUBLIC_WRAPS_PENDING`, not `dead`, until its receipt. A job
+    /// whose three sends left something to create (one made nothing) ends `dead` after a restart, with no fourth send.
+    #[tokio::test]
+    async fn a_public_wraps_job_makes_three_sends_across_restarts() {
+        let l = PwLane::new(FakePw::new(PW_R), ONE, |_, _| {}).await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| (f.sends, f.made)), (1, [true, false, false]));
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| f.sends), 1, "the send in flight");
+        let h1 = l.land(true);
+        s.track().await;
+        drop(s);
+        let (mut s, o2) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        assert_eq!(
+            l.pw(|f| f.sends),
+            2,
+            "one send read from the store, a second made"
+        );
+        let h2 = l.land(true);
+        s.track().await;
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| (f.sends, f.made)), (3, [true; 3]));
+        drop(s);
+        // the third in the mempool at the restart (pending 3, latest 2)
+        let h3 = l.rpc.lock().unwrap().sent.last().unwrap().0;
+        (l.rpc.lock().unwrap().count, l.rpc.lock().unwrap().latest) = (3, Some(2));
+        let (mut s, o3) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o3);
+        assert!(
+            st == "queued"
+                && e.starts_with(PUBLIC_WRAPS_PENDING)
+                && e.contains(&format!("{h3:#x} in flight")),
+            "{st}: {e}"
+        );
+        assert_eq!(l.pw(|f| f.sends), 3);
+        l.rpc.lock().unwrap().receipts.insert(h3, true);
+        s.track().await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o3);
+        assert!(st == "consumed" && e.contains(&l.three()), "{st}: {e}");
+        for h in [h1, h2, h3] {
+            assert!(e.contains(&format!("{h:#x}")), "{e}");
+        }
+        for o in [&o, &o2] {
+            assert!(pw_reports(o)
+                .iter()
+                .all(|(st, e)| st == "queued" && e.starts_with(PUBLIC_WRAPS_PENDING)));
+        }
+        // three sends, one of them made nothing: a restart makes no fourth
+        let l = PwLane::new(FakePw::new(PW_R), ONE, |_, _| {}).await;
+        let (mut s, _) = l.start(vec![pw_job(7)]).await;
+        for dud in [false, true, false] {
+            l.pw(|f| f.dud = dud);
+            s.poll_outbox().await;
+            l.land(true);
+            s.track().await;
+        }
+        assert_eq!(l.pw(|f| (f.sends, f.made)), (3, [true, true, false]));
+        drop(s);
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(st == "dead" && e.starts_with("3 sends made"), "{st}: {e}");
+        assert_eq!(l.pw(|f| f.sends), 3, "no fourth send");
+    }
+
+    /// PWR-0014 step 4: a job whose `validUntil` passes with a send in flight is `queued` under `PUBLIC_WRAPS_PENDING`, not
+    /// `dead`, until that send's receipt; then `consumed` if the send completed the wraps, else `dead` "expired before submit"
+    /// with the send's hash.
+    #[tokio::test]
+    async fn a_public_wraps_job_past_its_deadline_waits_for_its_send() {
+        for (cap, done) in [(AMPLE, true), (ONE, false)] {
+            let l = PwLane::new(FakePw::new(PW_R), cap, |_, _| {}).await;
+            let (mut s, o) = l.start(vec![pw_job(7)]).await;
+            s.poll_outbox().await;
+            assert_eq!(l.pw(|f| f.sends), 1);
+            CLOCK.with(|c| c.set(Some(now() + 3_600)));
+            s.poll_outbox().await;
+            let (st, e) = pw_last(&o);
+            assert!(
+                st == "queued" && e.starts_with(PUBLIC_WRAPS_PENDING),
+                "{cap}: {st}: {e}"
+            );
+            let h = l.land(true);
+            s.track().await;
+            s.poll_outbox().await;
+            CLOCK.with(|c| c.set(None));
+            let (st, e) = pw_last(&o);
+            match done {
+                true => assert!(st == "consumed" && e.contains(&l.three()), "{st}: {e}"),
+                false => assert!(
+                    st == "dead"
+                        && e.starts_with("expired before submit")
+                        && e.contains(&format!("{h:#x}")),
+                    "{st}: {e}"
+                ),
+            }
+            assert_eq!(l.pw(|f| f.sends), 1);
+        }
+    }
+
+    /// PWR-0014 steps 2 and 3 after a send: a simulated `VersionNotYetUsable` (a newer release's notice opening) ends the job
+    /// `dead` with that error and the send's hash; a send that lost a race (another sender made the wraps first, the receipt
+    /// reverted) ends `consumed`; a send that reverted for another reason is not sent again: `dead` by name, one send.
+    #[tokio::test]
+    async fn a_public_wraps_job_ends_by_the_simulation_after_its_send() {
+        use alloy::sol_types::SolError;
+        let later = crate::abi::IOpenFactoryPublicWraps::VersionNotYetUsable {
+            kind: 3,
+            version: 2,
+            usableFrom: 99,
+        }
+        .abi_encode();
+        let l = PwLane::new(
+            FakePw {
+                refuse: Some((1, later)),
+                ..FakePw::new(PW_R)
+            },
+            ONE,
+            |_, _| {},
+        )
+        .await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let h = l.land(true);
+        s.track().await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "dead" && e.starts_with("VersionNotYetUsable") && e.contains(&format!("{h:#x}")),
+            "{st}: {e}"
+        );
+        let l = PwLane::new(
+            FakePw {
+                race: true,
+                ..FakePw::new(PW_R)
+            },
+            ONE,
+            |_, _| {},
+        )
+        .await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        l.land(false);
+        s.track().await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "consumed" && e.contains(&l.three()),
+            "the race lost: {st}: {e}"
+        );
+        let l = PwLane::new(
+            FakePw {
+                dud: true,
+                ..FakePw::new(PW_R)
+            },
+            ONE,
+            |_, _| {},
+        )
+        .await;
+        let (mut s, o) = l.start(vec![pw_job(7)]).await;
+        s.poll_outbox().await;
+        let h = l.land(false);
+        s.track().await;
+        s.poll_outbox().await;
+        let (st, e) = pw_last(&o);
+        assert!(
+            st == "dead" && e.starts_with(&format!("send {h:#x} reverted")),
+            "{st}: {e}"
+        );
+        assert_eq!(l.pw(|f| f.sends), 1, "not sent again");
+    }
+
+    /// PWR-0014 step 3: one send in flight per `(chain, underlying, wrapKind)`: a second job of the same underlying and kind waits
+    /// `queued` under `PUBLIC_WRAPS_PENDING` while the first job's send is in flight; one send.
+    #[tokio::test]
+    async fn one_public_wraps_send_in_flight_per_underlying_and_kind() {
+        let l = PwLane::new(FakePw::new(PW_R), ONE, |_, _| {}).await;
+        let (mut s, o) = l.start(vec![pw_job(7), pw_job(8)]).await;
+        s.poll_outbox().await;
+        assert_eq!(l.pw(|f| f.sends), 1);
+        let r = o.lock().unwrap().reports.clone();
+        let second = r.iter().find(|r| r["job_id"] == 8).unwrap();
+        let e = second["error"].as_str().unwrap();
+        assert!(
+            second["chain_state"] == "queued"
+                && e.starts_with(PUBLIC_WRAPS_PENDING)
+                && e.contains("another job"),
+            "{e}"
+        );
+        pw_reports(&o);
     }
 }

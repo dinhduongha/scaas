@@ -435,6 +435,7 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `CONTRACT_KIND_MISMATCH` | `contract` names a token kind (`token`, `zether`, `pqz`) whose domain is not the token's `eip712Domain().name` |
 | `CALL_TARGET_REFUSED` / `TOKEN_NOT_SERVED` | the target does not meet the kind's rule ([call table](#call-table)); `TOKEN_NOT_SERVED` also a Soroban mandate job's `token` ([NET-SOR-0029](../networks/soroban.md#NET-SOR-0029)) |
 | `UNSIGNED_WRITE_NOT_PAID` | an unsigned `PqChat` write, neither a relay fee's call nor under `relay_unsigned_pqchat` ([call table](#pqchat-calls)); a `PqChatStore` write not under `relay_unsigned_pqchat`; `PqVault`'s `addVaultWraps` under `relay_unsigned_pqvault` ([PqVault calls](#pqvault-calls)); `OpenFactory`'s `createPublicWraps` not under `relay_unsigned_public_wraps` ([public wraps](#public-wraps-calls)) |
+| `PUBLIC_WRAP_ADDRESS_MISMATCH` | lane, not an intake code: a direct `createPublicWraps` job whose `publicWraps` answer holds a non-zero place that is not PWR-0004's address (or is not six address words); nothing simulated or sent, the job stays `queued` ([public wraps](#public-wraps-calls)) |
 | `CHATSTORE_CODE_HASH` | a `pqchatstore` job whose target's runtime code hash at the final block is not `PqChatStore`'s release ([call table](#pqchatstore-calls)) |
 | `CHATSTORE_ADDRESS` | a `pqchatstore` job (or a relay fee's `storeMessage`) whose target is not `PqChatStore`'s release address |
 | `CHATSTORE_NOT_FINAL` | transport class, retried: no code at the store's address at the lane's final block yet |
@@ -1983,9 +1984,35 @@ a token kind 3 / 5 is in no job field); `args` as hex is `422 HEX_ARGS_REFUSED`.
 inner target of `RelayFeeRouter.relay`. Direct, the lane pays, only under `params.relay_unsigned_public_wraps = true` (default `false`:
 `UNSIGNED_WRITE_NOT_PAID`, before any read; the PqChat and PqVault flags do not open it); as a relay fee's inner call it needs no flag,
 under the generic relay-fee rules. `selector_audit/OpenFactory.json` holds it as `PERMISSIONLESS(unsigned …)`, the allow-list equal both
-directions ([NODE-JOB-0019](#NODE-JOB-0019)); `publicWraps` is a view, no row. The lane's steps for a direct job (the address pre-read,
-`PUBLIC_WRAP_ADDRESS_MISMATCH`, the one `eth_call` at the direct-send limit, `PUBLIC_WRAPS_PENDING`, the job's states) are SPECIFIED
-in PWR-0014, not built yet.
+directions ([NODE-JOB-0019](#NODE-JOB-0019)); `publicWraps` is a view, no row.
+
+<a id="public-wraps-lane"></a>**The lane's steps for a direct job** (PWR-0014 steps 1–4; BUILT, `submit::Submitter::public_wraps`,
+tests `submit::tests::a_public_wraps_job_*`, `one_public_wraps_send_in_flight_per_underlying_and_kind`,
+`store::tests::public_wraps_sends_hold_a_cancel_and_put_backs_count_no_attempt`; UNAUDITED). Each pass, after the guard:
+
+1. The job's sends are counted from the node store: each send is the lane's own journaled row (namespace `~node`, NODE-JOB-0029's
+   form) tied to the job by its `client_ref`, never a counter in memory. A send still `signed` or `broadcast` leaves the job
+   `queued` under `PUBLIC_WRAPS_PENDING`, also past its `validUntil`: never `dead` while a send may land.
+2. `publicWraps(underlying)` through the node list; every non-zero place must be PWR-0004's address the lane computes itself
+   (`ua-rs` `public_wrap_address`, decoded by `decode_public_wraps`), else `PUBLIC_WRAP_ADDRESS_MISMATCH`, the job `queued`, nothing
+   sent. This answer is never the job's result.
+3. One `eth_call` of the job's calldata from the lane at the direct-send limit ([submit lanes](submit-lanes.md#public-wraps-limit)),
+   no `eth_estimateGas`. A revert `PublicWrapsComplete` is no refusal: a second `publicWraps` read on the simulation's endpoint at
+   its block hash (one logical read, EIP-1898), address-checked, gives the result: `consumed`, `error` naming the kind's three
+   places (a zero where the decimals cannot exist) and the sends' hashes. Any other revert (`PublicWrapGasLow`,
+   `VersionNotYetUsable`, `PublicWrapUnsupported`, …) ends the job `dead` under its decoded name with the sends' hashes; a
+   transport failure leaves it `queued`.
+4. Something is left to create (the three-word return, `decode_created_public_wraps`): `dead` if one of its sends reverted (a send
+   is not repeated; a lost race ends at step 3 as `consumed`), if three sends were made, or if `validUntil` passed ("expired before
+   submit"); else one send at exactly that limit, one in flight per `(chain, underlying, wrapKind)` (another job of the same pair
+   waits `queued` under `PUBLIC_WRAPS_PENDING`), and the job back under `PUBLIC_WRAPS_PENDING`.
+
+The job's own states are `queued`, `leased`, `consumed`, `dead`: never `signed`, `broadcast`, `mined` or `reverted` (those are its
+send rows'). A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt (the transition writes `attempt_count − 1` in its own state
+write) and a cancel while a send row is unsettled answers `409 TOO_LATE` ([NODE-JOB-0007](#NODE-JOB-0007)); both are store rules,
+built and tested in the store and the own queue. The legacy pull path, the only path that brings a job to an EVM lane today, keeps
+its job's state, attempts and cancel at the remote side: there the send rows are tied by the pull id and those two rules are the
+remote side's.
 
 <a id="holder-chain-word"></a>**Build 3zb + 3zc: the router ops of role holders sign the chain word; two cap setters** (owner
 2026-11-13, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, [CTR-GOV-0030](../decisions/CTR-GOV-0030.md); SPECIFIED, branch
@@ -2148,9 +2175,9 @@ stateDiagram-v2
 | `queued` (`hold = 0`, past `lease_hold_after_start_secs` = 15 s) | `leased` (`lane_label`, `claim_block`, `attempt_count + 1` = `attempt_count+1`) | lane scheduler (replaces the legacy `relay_claim`) |
 | `queued`, `leased` (never published) | `cancelled` | cancel |
 | `queued` (published) | `queued` + `hold = 1` | cancel ⇒ `409 TOO_LATE, published: true` |
-| `queued`, `leased` | `dead` | expiry before submit; `bad payload`; `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
+| `queued`, `leased` | `dead` | expiry before submit (a direct public-wraps job only with no send of it unsettled, [PWR-0014](#public-wraps-lane)); `bad payload`; `attempt_count > chain.max_attempts` (default 5) ⇒ `ATTEMPTS_EXHAUSTED` ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)); at lease `SUBJECT_DENIED`, `SPONSOR_TX_CAP` (`SPONSOR_RATE` is an accept-time `429`, never a lease-time death) |
 | `queued`, `leased` | `dead` (never published) or `hold = 1` (published) | deny entry added ([NODE-OPS-0014](ops.md#NODE-OPS-0014)) |
-| `leased` | `queued` | transient simulate/fee/RPC error; restart before signing; in flight on another path; outcome **not included** (precheck/CheckTx/mempool reject, `BUSY`, dropped: nothing billed); a regulated token's refusal at simulation (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of another party, a list edit lifts them), after the consumption check, `error = REGULATED_REFUSED: <named error>` (group 3s: the job's own subject off the allow list or on the deny list is refused by name, `DENIED` / `NOT_ALLOWED`, zero sends, not queued; a list edit of the router's `mtxSetAllowed` / `mtxSetDenied` above the block gas limit names `LIST_BATCH_TOO_LARGE`; BUILT, UNAUDITED): never `dead` while the payload may still land (an unfreeze, an unpause, an attestation, another relayer; BUILT, ua-mtx-merge T35, [NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a wrapped hybrid's wrap-limit refusal, `error = WRAP_LIMIT_REFUSED: <named error>` (a window ends, a member is added, a redeemer is granted; BUILT, group 3l): a wrapped token's job can now wait for a window (note for operators); any contract revert of the registry's `setPaymentKemKey` or `setPaymentRequest`, under the decoded error ([NODE-LANE-0023](submit-lanes.md#payment-write-refusals)) |
+| `leased` | `queued` | transient simulate/fee/RPC error; restart before signing; in flight on another path; outcome **not included** (precheck/CheckTx/mempool reject, `BUSY`, dropped: nothing billed); a regulated token's refusal at simulation (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of another party, a list edit lifts them), after the consumption check, `error = REGULATED_REFUSED: <named error>` (group 3s: the job's own subject off the allow list or on the deny list is refused by name, `DENIED` / `NOT_ALLOWED`, zero sends, not queued; a list edit of the router's `mtxSetAllowed` / `mtxSetDenied` above the block gas limit names `LIST_BATCH_TOO_LARGE`; BUILT, UNAUDITED): never `dead` while the payload may still land (an unfreeze, an unpause, an attestation, another relayer; BUILT, ua-mtx-merge T35, [NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a wrapped hybrid's wrap-limit refusal, `error = WRAP_LIMIT_REFUSED: <named error>` (a window ends, a member is added, a redeemer is granted; BUILT, group 3l): a wrapped token's job can now wait for a window (note for operators); any contract revert of the registry's `setPaymentKemKey` or `setPaymentRequest`, under the decoded error ([NODE-LANE-0023](submit-lanes.md#payment-write-refusals)); a direct public-wraps job between its sends or while one is unsettled, `error = PUBLIC_WRAPS_PENDING: …`, no attempt counted (`attempt_count − 1` written in the same state write; BUILT in the store, [public wraps](#public-wraps-lane)) |
 | `broadcast` | `queued` once, then `reverted` | outcome **included and billed** ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)): at most one requeue per job, only where the family doc names the parameter the retry raises (gas or CU limit to its cap: Hedera, Aptos, Solana); otherwise, or the second time, `reverted` with the decoded reason (consumption checked first) |
 | `leased` | `signed` (`outer_nonce`, `tx_hash`, signer; `lane.journal_max` bumped) | **journal, before send** |
 | `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)); a pool job from `signed` / `broadcast` only at its nonce's settlement ([NODE-JOB-0030](#pool-settlement)) |
@@ -2187,6 +2214,7 @@ outage a kill waits for the node; the window is ≤ the job's `valid_until` (e.g
 | no job yet for the origin | tombstone written; a late push of that key returns `created: false, state: cancelled` |
 | `queued` but published on the bus | `409 TOO_LATE {state, published: true}`; job held (never leased by us) but a peer may still land it |
 | `signed` or later | `409 TOO_LATE {state}` |
+| a direct public-wraps job, `queued` or `leased`, with a send row `signed` or `broadcast` ([public wraps](#public-wraps-lane)) | `409 TOO_LATE {state, published}`; the send may land (BUILT in the store) |
 
 A pool job's cancel, a dependent group's included, is answered by [NODE-JOB-0030](#pool-answers)'s table.
 
