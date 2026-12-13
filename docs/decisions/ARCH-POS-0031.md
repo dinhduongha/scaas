@@ -989,8 +989,9 @@ L2 plan". Those that move a rule's text:
   succeeds with exactly one non-zero word, else 2, `UAStore.noPrecompile` not reused (old: "the registry's own
   test"); `POOL_MERGED_WITHDRAW` is contract-only, in `SET_DIGEST` and outside the id-digest rows, so a later flip
   needs no pqz gate (old: unstated).
-- **Zether.** ZAP-0002: `depositProofSystem = 1` on a release without circuit 19 is `PoolConfigInvalid(7)` (old: no
-  error named). ZAP-0015: the transfer's cheap checks run directly before (6). ZAP-0009: the key libraries are linked into
+- **Zether.** ZAP-0002: `depositProofSystem = 1` on a release without circuit 19 reverts `DepositProofSystemNotBuilt()`
+  (old: no error named; this clarification first wrote `PoolConfigInvalid(7)`, replaced by the owner's
+  [Change of 2026-12-06](#zether-deposit-lego-planned)). ZAP-0015: the transfer's cheap checks run directly before (6). ZAP-0009: the key libraries are linked into
   the pool verifier set, which serves the key words. ZAP-0080: its chains sentence follows ZAP-0002 as changed by
   [ARCH-POS-0038](ARCH-POS-0038.md) and NET-EVM-0006's Changes (old: "refused at creation").
 - **Both.** PQP-0124, ZAP-0084: the commit that moves `selector_audit.json` or `typed_ops.json` adds the node rows the
@@ -1183,3 +1184,28 @@ ops 8–12 and 14), and neither the self-test's preimage nor the pool id rule ho
 and its dispatch move; the earlier Change entries above keep the numbers of their day (op 15 there is the Merkle hash, op 13 the self-test).
 The move is Task 0 of the [Merkle hash plan](../superpowers/plans/2026-12-08-pqz-merkle-hash.md); nothing is deployed
 with value, so no compatibility step is needed.
+
+Change (owner 2026-12-13; owner: yes; status: SPECIFIED in ZAP-0054, CTR-UA-0075, PQP-0080 and both designs' `ua-rs` and
+SDK layers; not built; the Codex review of both pools' L3 and L4, row D-2 on the Zether design and row D-1 on the PQZ
+design): **a published payment request may name its key.** `UAPaymentRequestRecord` gains `bytes32 kemPkHash` after
+`kemVersion`, optional.
+- **Non-zero:** it is `keccak256(kemPk)` of the payment KEM key the request was issued for; a payer by UA accepts only
+  the payment KEM record of that UA, family and version whose key hashes to it (`KemHashMismatch`, zero sends), so a
+  node cannot pair one holder's request with another holder's key of the same version.
+- **Zero (absent):** the behaviour before the field. The remaining limit concerns only a UA whose holders can publish
+  two payment KEM keys under one version (the group UAs: MuSig2, FROST, `bls12381-multi`): a node can serve the
+  request beside the other key's genuine record, and the note is undeliverable (stuck, not stolen). The specs state
+  this limit.
+- **No other condition:** no UA, a group UA included, is required to fill the field. The wallet fills it by default
+  with the hash of its own key.
+- **What moves:** the record's typehash (`0xa02d6f3b…e629` → `0xb0a40e7b…2f8a`), `setPaymentRequest`'s selector
+  (`0x55904983` → `0xd25ec809`), the request views, one storage word per request that sets it, the node's `typed.rs`
+  row and the vectors in `smartcontracts/vectors/ua/payment_request.json` with every reader. No circuit, statement or
+  delivery record moves; an off-chain request is unchanged (it already names `kemPkHash` and carries the key).
+- **Controller call beside it (owner: no; the owner may override):** the registry refuses a non-zero `kemPkHash` that
+  is not the hash it stores for that version (`UAPaymentRequestKey`), from the word the version check already reads.
+- **Landing:** the registry source of the release every chain is reset to (Task 25d of the plan
+  2026-12-05-pqz-anonymity-l2, the pieces both pools share); nothing deployed is upgraded.
+
+The one definition is [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash); the
+payer's check is in each design's own text (Zether: ZAP-0076, ZAP-0056, ZAP-0077; PQZ: PQP-0115, PQP-0092, PQP-0116).

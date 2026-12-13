@@ -417,8 +417,9 @@ in [Multi-recipient transfer](#multi-recipient).
 
 `fee = confidentialFee()` if `beneficiary ≠ 0`, else `0` (a fixed fee per token, never a function of `v`). Since plan 5h the beneficiary
 fee is **not** a confidential credit (before, the effect was `pend_ben.C += [fee]G`, `pendingSeq_ben++`): the library returns the `fee` it debited from `totalShielded` and the token pays exactly that
-from `SHIELD_POOL` to the beneficiary's public UA-ledger balance (spendable at once, visible on `UATransfer`); a fee needs a
-registered, UA-ledger-enabled beneficiary. The relation is unchanged (`fee` was already public in the statement). This is the
+from `SHIELD_POOL` to the beneficiary's public balance (spendable at once, visible on `UATransfer` for a derived UA); the
+beneficiary is any UA under an unshield's recipient rule ([CTR-ZTH-0005](#CTR-ZTH-0005)'s Change of 2026-12-08, built
+`45ace4a1b`). The relation is unchanged (`fee` was already public in the statement). This is the
 `txFee` of [CTR-PQZ-0006](pq-zero-knowledge.md#CTR-PQZ-0006). The multi-recipient format adds the sender's per-leg
 **`decoyFee`** `d` (owner 2026-10-20, as PQZ op 7; built in the 5h final fix wave): there `fee = txFee + M · d` (§ CTR-ZTH-0037);
 the single format never pays one.
@@ -909,10 +910,22 @@ guarantees `amount + fee < 2^65 < r`, no alias mod `r`.
 <a id="fees"></a>
 <a id="CTR-ZTH-0005"></a>**CTR-ZTH-0005** — **Two fee layers.** The **inner** fee is a public scalar `fee` in the statement,
 subtracted homomorphically `C_acc − [fee]G` and paid, since plan 5h, from `SHIELD_POOL` to the public UA-ledger balance of the
-`beneficiary` UA (a registered account; before 5h it was credited as `[fee]G` to its `pending`); it is fixed per token (`confidentialFee`), independent of `v`. The
+`beneficiary` UA (any UA under an unshield's recipient rule, the Change below; before 5h it was credited as `[fee]G` to its `pending`); it is fixed per token (`confidentialFee`), independent of `v`. The
 **outer** fee is paid from the token's **public** ERC-20 balance (`wrap`/`unwrap` the underlying 1:1). Three
 combinations serve different cases: inner only (a relayer that holds a confidential account), outer only (a relayer
 paid in the public balance), or a direct call with neither.
+
+**Change (owner 2026-12-08; BUILT, the Zether pool L2 plan's Task 35, `45ace4a1b`).** The beneficiary of the inner fee
+takes **any UA, the native id of an address included**, under the recipient rule of an unshield
+([CTR-ZTH-0051](#CTR-ZTH-0051); controller call 2026-12-08, the owner may override: the existing rule, no new one). A
+zero beneficiary pays no fee. A padded address that is neither pool, or a registered SIGNING derived UA, is paid
+`fee · shieldScale` from `SHIELD_POOL` on its public balance; a registered Zether UA is such a UA, so it is paid as
+before. Anything else is refused with the unshield's own errors: `SHIELD_POOL` `ShieldPoolNotPayable`, `UA_POOL`
+`UAPoolNotPayable`, the token itself by the move, a derived UA that is not a registered SIGNING UA by the ledger's
+one receiver rule. The check that the beneficiary is registered as `zether-bls12381` (`AccountNotRegistered`)
+guarded the confidential credit of before plan 5h, which no longer exists, and leaves. Nothing else moves: `fee`
+stays `confidentialFee()` and public in the statement; the relation, the statement bytes and the `proofSystemId`s
+are unchanged. Tests: `test/zether/ZetherFeeBeneficiary.t.sol`, and the unshield-unwrap's in `ZetherWrapped.t.sol`.
 
 <a id="fixed-fee"></a>
 <a id="CTR-ZTH-0007"></a>**CTR-ZTH-0007** — **Fees are flexible for public tokens and fixed for confidential ones** (owner).

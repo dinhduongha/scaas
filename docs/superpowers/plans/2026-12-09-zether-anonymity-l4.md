@@ -1,0 +1,1549 @@
+# Zether anonymity, L4 (`scaas-sdk`) Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built. Every call, read, record
+and check this plan builds is **UNAUDITED** until an AI audit round covers it at its commit
+([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool on BLS12-381; no
+PQZ rule, set, verdict or gate applies, and the PQZ pool's SDK layer has its own plan.
+
+**Goal:** build layer L4 of the Zether anonymity design: in `clients/scaas-sdk`, under a new feature `zether-anon`,
+the calls of ZAP-0077 with their named refusals, the reads of ZAP-0056 through `clients/scaas-rpc`, the sealed
+records and note states of ZAP-0078, the quotes over the pool's gas rows, the wallet rules of ZAP-0052, ZAP-0059 and
+ZAP-0060, the payment KEM entries at UA registration, and the events; with them, for the pool's operation classes,
+what the three cross-layer specs ask of the SDK: the operation machine (S3), what may leave before the confirmation
+(S4) and the SDK's readers of refusal rows (S6).
+
+**What it does not build:** no derivation, sealing, proof, signature, digest, root or path (L3: the SDK calls `ua-rs`
+and computes none of these); no contract file (L2); no node file (the node's own plan, from
+[its spec](../specs/2026-12-08-zether-anonymity-node.md)); no app core, CLI command, binding row or client screen, but Task 10's for the account module's registration
+(L5–L7, [§ What belongs to L5–L7](#what-belongs-to-l5l7)); nothing of the PQZ pool; nothing of a verdict
+(controller call 6); LegoGroth16 (PLANNED).
+
+**Architecture:** the pool calls live in the SDK's `confidential` module
+([CLI-SDK-0001](../../clients/scaas-sdk.md#CLI-SDK-0001)), beside `src/confidential/zether.rs`, and use what is there:
+the reading layer (`src/confidential/read.rs`, `words.rs`: storage words at one final block,
+`Purpose::FeedsDecryption`), the operation pipeline (`src/op/`: `prepared.rs`, `quote.rs`, `gas.rs`, `submit.rs`,
+`follow.rs`, `state.rs`), `Sdk::heavy` for a prove call, the gateway client of `clients/scaas-rpc` (`src/node.rs`),
+the registration of `src/account/register.rs`, the admin table of `src/admin.rs`, the events of `src/events.rs`. A
+pool operation is a row of `sdk.state` in a state of S3's machine; what is private (notes, requests, dedications)
+rests sealed (ZAP-0078). Secrets stay in `ua-rs` behind handles; a refusal that depends on a handle's tier is the
+handle's type's (L3), which the SDK reports as `AnonTierRefused`.
+
+**Tech stack:** Rust 1.100.1 (`scaas-sdk`, `scaas-rpc`), alloy 2.6; Python 3 stdlib (the gas generator, the mutant
+runner); Foundry 1.9.0 and anvil only for the round end's local e2e.
+
+**Spec (the authority):** [L4 SDK](../specs/2026-11-30-zether-anonymity-sdk.md) (ZAP-0052, ZAP-0056, ZAP-0059,
+ZAP-0060, ZAP-0077, ZAP-0078). Read with it: the [overview](../specs/2026-11-30-zether-anonymity.md) (ZAP-0071 build
+order (b), ZAP-0079, ZAP-0080), the [`ua-rs` layer](../specs/2026-11-30-zether-anonymity-ua-rs.md) (ZAP-0053,
+ZAP-0074 … ZAP-0076, ZAP-0087) and the [contract](../specs/2026-11-30-zether-anonymity-contract.md) (§5, ZAP-0054,
+ZAP-0066, ZAP-0084, ZAP-0048) for what this layer consumes, the
+[node spec](../specs/2026-12-08-zether-anonymity-node.md) only for the door a wallet uses (ZAP-0089 … ZAP-0091), the
+component doc [scaas-sdk.md](../../clients/scaas-sdk.md) (CLI-SDK-0008, -0009, -0010, -0011, -0013, -0018, -0019),
+the [L3 plan](2026-12-09-zether-anonymity-l3.md), the L2 plan `2026-12-05-zether-anonymity-l2.md` (on branch
+`zether-pool-l2` until it merges), and three cross-layer specs, final and not reviewed again:
+[the operation lifecycle](../specs/2026-12-08-confidential-op-lifecycle.md) (S3, OPL-0001 … OPL-0009),
+[before the confirmation](../specs/2026-12-08-before-confirmation.md) (S4, BCF-0001 … BCF-0007, with the draft
+[CLI-SDK-0038](../../decisions/CLI-SDK-0038.md)) and [refusal parity](../specs/2026-12-08-refusal-parity.md) (S6).
+The verdict wire fixture (S5) is PQZ's and is not read: the Zether spec points to it nowhere. The specs are not
+reopened here: a task cites a rule by id and does not restate it. Where a spec is silent or contradicts code the
+plan lists the point ([§ Open points for the owner](#open-points-for-the-owner)) and decides nothing. The owner's
+rulings of 2026-12-09 on the first list are applied ([§ Rulings applied](#rulings-applied-owner-2026-12-09)).
+
+**Spec revisions it follows:** the L4 spec and the overview as on branch `specs-l2-l7` at `11fbe1b27` (with the
+Changes of 2026-12-09 to ZAP-0052, ZAP-0077 and ZAP-0078); S3 revision 5 with its Changes of 2026-12-09 (OPL-0001,
+OPL-0007), S4 revision 5 with the owner rulings of 2026-12-08 and BCF-0001's Change of 2026-12-09, S6 revision 4; `docs/contracts/zether.md` CTR-ZTH-0005's Change
+of 2026-12-08 as on `zether-pool-l2` at `e5723d018`.
+
+**Branch:** `zether-pool-l4`, its own worktree from `dev` once L3 is in it (`scripts/vendor.sh link <main checkout>
+core kat research`, then `check`). Commits local, staged by explicit path, `git commit --only -- <paths>` after
+`git diff --cached --name-only`, the session's attribution lines, no `Signed-off-by`. No push, no merge: the owner
+says so.
+
+## Prerequisites: what L4 waits for
+
+ZAP-0071's build order (b) and the spec's "Build when": this layer is built once the `ua-rs` layer is merged and
+reviewed clean. State on 2026-12-09: the L3 plan is written (29 tasks, none started); L2 Tasks 1–11 and 13–17 are done
+on `zether-pool-l2`, Tasks 18–35 pending; the node's round has not started. **No task starts before L3 is
+merged into `dev` and reviewed clean** (owner 2026-12-09, ruling 1); the last column says what each task reads, for
+the entry check.
+
+### From L3 (the [L3 plan](2026-12-09-zether-anonymity-l3.md), by its task numbers)
+
+| L3 output | L3 task | Read here by |
+|---|---|---|
+| feature `zether` of `ua-rs` linking the pool crate, the measured cost | 1 | 1 |
+| the public tree calls (note tree, association tree, an exclusion's `ref`, an ASP list's root) | 2 | 6, 7, 8, 22, 23, 26 |
+| `poolVerifyRagequit` | 3 | 24 |
+| the builders and both digests of every pool struct (a withdraw's context digest among them) | 4 | 18, 20–24, 26 |
+| `smartcontracts/vectors/zether-pool/derivations.json`, the delivery, request and resend rows of `delivery.json`, the custody, payment-request and payer's-check rows | 5, 6, 7 | 3, 11–16 |
+| the seed derivations and the spend handle | 8 | every call that takes a handle |
+| the family-1 payment KEM key, its record's signature, `registration_args` building `attrs.paymentKems` | 9 | 10, 11 |
+| the delivery's seal and open, the creator memo, the kept `ρ`; the sealed openings keyed `(pool, leafIndex)` | 10 | 5, 7, 9, 20, 21 |
+| the wire forms, the payer's request checks, the published-request check | 11 | 14, 20, 21 |
+| the issuance check, a payment request, a published request's signature | 12 | 13, 14 |
+| the custody attestation | 13 | 15 |
+| the view keys: tiers, export, import, handles | 14 | 16 |
+| the proving keys from the release's transcript, checked against `POOL_TRANSCRIPT_SHA256` | 15 | 19 |
+| the deposits (both), the withdraws (both), the ragequit and the cooperative exit's owner proof | 16, 17, 18 | 20–24 |
+| the remaining signatures and the display check (ZAP-0075's terms refused when a shown term differs) | 19 | 11, 14, 20–24, 26 |
+| `smartcontracts/vectors/zether-pool/state.json` (the pool's storage-word rows; L3's controller call 6) | 20 | 4, 6, 7, 9, 25 |
+| `poolScan`, `poolImport`, `poolRecover`, `zetherPoolLinkRead` | 21, 22, 23 | 7, 9, 27 |
+| the commands and the closed surface; the facade makes no request | 24 | every task; 30 |
+| L3's lines of the refusal table | 26 | 32 |
+| L3 merged into `dev` and reviewed clean | 28 | every task (build order (b)) |
+
+### From L2 (the L2 plan's task numbers) and from `dev`
+
+| Output | L2 task | State | Read here by |
+|---|---|---|---|
+| the layout pin of `scaas.zether.pool` (`test/v2/layout/namespaces.json`) | 4 | done | 4 |
+| the delivery record's form; the typed structs and their pins | 15, 16 | done | through L3 |
+| the entries `mtxPoolDepositPublic`, `mtxPoolDepositHidden`, `mtxPoolWithdraw`, `mtxPoolRagequit`, the auditor link, `mtxPoolWithdrawHidden`, `mtxPoolSetAspRoot`, `poolExclude`, each with its errors by name | 17–24 | 17 done, the rest pending | 20–26 |
+| the ordered pages (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings), `poolConfig()`, the relay table and the ABI | 26 | pending | 4, 6, 7, 17, 25 |
+| the token against the merged router (`mtxZetherPoolExclude`) | 25 | pending | 26 |
+| the deploy and link scripts (the local e2e's token) | 31 | pending | 34 |
+| the measured gas rows in `clients/scaas-sdk/gas/reference/` and `smartcontracts/evm/test/vectors/sdk_gas/` | 32 | pending | 17 |
+| the inner fee's beneficiary under CTR-ZTH-0051's rule | 35 | in progress | 21 |
+| component docs with BUILT tags; L2 merged into `dev` | 33, 34 | pending | 33; every task |
+
+Already in `dev`, read and not rebuilt: the registry's payment KEM record and published request (`setPaymentKemKey`,
+`setPaymentRequest`, `paymentKemAt`, `paymentKemCount`, `paymentRequestLatest`, `paymentKemFamilies()`,
+`UAPaymentKemSet`; Part S of the PQZ pool's L2 plan) with their gas rows (`src/op/gas.rs`,
+`reference_has_the_payment_kem_rows`); the router's `UAZetherPoolExclude` op, which `src/surface.rs` lists under
+`PLANNED` for this layer; the SDK's Zether calls (`src/confidential/zether.rs`), the paired request-trace tests
+(`tests/confidential.rs`) and the fake chain (`tests/common/fake_chain.rs`).
+
+### From the node
+
+The door a wallet uses (ZAP-0089 the announce's `pool_tokens`, ZAP-0090 the `intent_id`, ZAP-0091 the status's
+`reason`) is SPECIFIED and built in the node's own round. This plan builds its client side against the fake gateway,
+serving the spec's fields; a run against a built node belongs to the round that lands second (controller call 7).
+
+**Entry.** Task 1's first step records the merge SHAs of L2 and L3 in `dev` and their clean reviews; without them
+the plan does not start.
+
+## Global Constraints
+
+- AGENTS.md in full; "Security", "Cryptography", "Node", "Clients and vectors", "Machine" and "Verify" above all.
+- Heavy commands (`cargo`, `forge`, `anvil`, `npm`) through `scripts/capped`, foreground, never inside `timeout`; no
+  background shell, no `sleep` loop, no `anvil` left running. `cargo tree`, `deny`, `audit`, `metadata` may run in
+  `systemd-run --user --scope -p MemoryMax=1G`.
+- **No timing by an agent.** Prover time, the window's ceiling per prover target (ZAP-0060) and scan throughput are
+  the owner's runs. A test that proves runs under the cap as it is; one that does not fit goes to the owner with the
+  numbers.
+- **No decryption oracle** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md),
+  [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)): every read that feeds a decryption, an acceptance, a
+  recovery or a shown balance is storage words at one final block under the decryption-read rule
+  ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); a failure of a scan, an open or an import is dropped on the
+  device and causes no request, no log line off the device and no event that differs in time or count from the
+  silent case.
+- **No read keyed by a value of the wallet's notes** (ZAP-0056): pool reads are whole ordered pages from position 0
+  or the reader's last position, the root rings, and reads keyed by the reader's own UA. Each task that adds a read
+  adds it to the request-trace test of Task 4 in the same commit.
+- **The SDK pre-checks nothing the contract enforces** (ZAP-0077; owner 2026-12-01): a contract error reaches the
+  caller under its own name (CLI-SDK-0013). The SDK refuses on its own, with zero sends, only what ZAP-0077's last
+  column names. **The beneficiary of a confidential fee takes any UA** (CTR-ZTH-0005's Change of 2026-12-08): no code
+  of this layer checks its kind; CTR-ZTH-0051's unshield recipient rule is the contract's to enforce.
+- **Zero sends is counted:** every "zero sends" of a task is asserted on the fake chain's gateway counters and its
+  RPC list's write counters, beside a positive control that sends.
+- **Explicit parameters:** named, typed fields in every call, record and gateway body; the only `bytes` are a proof,
+  a ciphertext, a key, a signature. Every untrusted decode (an ASP list, a handoff, a request, a gateway answer, a
+  pointer list's length word) is bounded by length **and depth**, the length checked before any parse.
+- **Every RPC consumer takes a list of nodes** (ARCH-POS-0015): reads fail over and never mix nodes; the majority
+  option where the spec asks for it; a write sends the same signed bytes to every gateway chosen, **except** a
+  relayer-bound entry, which goes to its relayer only (ZAP-0059, ZAP-0078).
+- **Nothing private in clear:** `sdk.state` holds public data only; notes, lines, requests, dedications, kept
+  attestations and checkpoints rest sealed (ZAP-0078). No secret crosses from `ua-rs`.
+- **No figure in SDK code** (CLI-SDK-0009's gas-table rule): a quote takes a measured row or the estimate rule and
+  names its source. A gas pin moves only with old → new figures in the commit.
+- **Byte formats move everywhere at once:** this layer generates no vector file. If a task finds it needs a row no
+  list holds, the row is added by that list's generator (`clientkeys`, `zether-pool-vectors`, L3's forge state
+  writer) with every reader of ZAP-0079's table in one commit; no vector file is edited by hand.
+- **Refusal rows** (S6): where the SDK reads a refusal list it runs every row, asserts the count and the exact code
+  through its one code table (`src/error.rs`) and that nothing was produced (RFP-0004), and infers nothing (RFP-0005).
+- **No test feature in a product build:** fixed randomness and raw forms only under `vectors` / `test-hooks` /
+  `test-fixtures`; `python3 scripts/check_test_features.py` stays green.
+- Zether ≠ PQZ in code, tests and prose. No consumer or client-specific name in the SDK or in `scaas-rpc`.
+- New source files carry `SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0`. No machine or temp path in a
+  committed file. Full output in git-ignored `.log`; committed summaries are `step | commit | rc | counts`.
+- **Red first:** each test is written and run before its code and must fail with the failure the task names; each
+  negative has a positive control beside it and changes one thing.
+- **Mutants:** one runner, `runs/2026-12-09-zether-pool-l4-mutants.py`, on `runs/mutants_lib.py` (so
+  `scripts/mutant_guard.py`, [ARCH-POS-0023](../../decisions/ARCH-POS-0023.md)), a list per task chosen by
+  `ZPL4_TASK=<n>`, record `runs/2026-12-09-zether-pool-l4-<n>-mutants.txt`. Each mutant names its killing test and
+  that test's failure text; "killed elsewhere" is a survivor.
+- **Order of Steps 5 and 6 in every task** (the guard refuses a target that differs from `HEAD`): Step 6's commit
+  (the code, its passing tests, the task's mutant list) is made first; Step 5's mutants run against that SHA; a
+  survivor's fix is committed, then the mutants run again; the last commit, `<title>: mutants`, holds the record only.
+- **Plans state properties, not signatures** ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)): a task gives what a
+  call must do and the tests that show it; names of types, fields, files and tests are the build's unless a spec
+  fixes them (the call names of ZAP-0077's table, the refusal codes, the `ua-rs` calls).
+- Every report on this code says **UNAUDITED**.
+
+### Gate recipes
+
+Sized per AGENTS.md "Verify" and the round rule (owner 2026-11-18): a task runs its own suites, its mutants and every
+pin it moves; the full matrix runs once, at the round's end. No PQZ gate applies.
+
+- **G-sdk** (every SDK task), from `clients/scaas-sdk`, in two cells: **the pool cell**, CI's feature list of the
+  `scaas-sdk` job with `zether-anon` added, and **the cell without it** (CI's list as it is, where no pool call
+  exists): `../../scripts/capped cargo clippy --locked --all-targets --features <cell> -- -D warnings`, then
+  `../../scripts/capped cargo test --locked --features <cell> --lib --test <the task's tests>`. A task that edits a
+  file outside the feature (`src/op/`, `src/account/register.rs`, `src/admin.rs`, `src/events.rs`, `src/watch.rs`,
+  `src/error.rs`) adds the suites that file's tests live in (`--lib`, `--test account_ops`, `--test confidential`,
+  `--test confidential_pqz`, `--test history`, `--test completeness`, `--test feature_tree`) and CI's cell without
+  `evm`.
+- **G-rpc** (a task that edits `clients/scaas-rpc/`): its `cargo test --locked --all-features` and clippy, capped.
+- **G-trace** (Tasks 4, 6–9, 14, 20–27): the request-trace test of Task 4 and, for a decrypting class, the paired
+  traces of Task 29.
+- **G-gas** (Task 17): `python3 gas/generate.py --check`, `python3 gas/test_generate.py`, and the forge reader of
+  `sdk_gas/` if a row moved.
+- **G-wasm** (Tasks 1, 30): CI's `scaas-sdk-wasm` line (`cargo check --locked --target wasm32-unknown-unknown` with
+  its feature list) and the JS binding's clippy line.
+- **G-bind** (a task that moves a type the bindings export, `SdkError` and `RegisterAttrs` above all): for every
+  language of `clients/scaas-sdk/bindings/langs`, `SCAAS_GEN=<lang> bash
+  clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check`; a surface that moved is regenerated in the same
+  commit; `cargo test --test binding` in its CI cells.
+- **G-deps** (Task 1, and any task that moves a lock): `cargo deny --locked check` and `cargo audit` for
+  `scaas-sdk` and `scaas-rpc`; `python3 scripts/deps_current.py`; `python3 scripts/check_test_features.py`.
+- **G-docs:** `python3 scripts/docs_check.py check`, `python3 scripts/docs_check.py paths`. **G-fmt:**
+  `scripts/format.sh --check` over every language. **G-refusals:** `python3 scripts/vector_refusals.py --check` once
+  that script exists (the L3 plan's controller call 8).
+- **G-round:** Task 35.
+
+## Review Focus
+
+1. **A read that names a note.** One `poolNullifier`, `poolDeposit`, `poolCredit` or `poolAuditorLink` call with a
+   value of the wallet's own, or a page chosen around its own position, tells the node which note is whose (ZAP-0056).
+   The review reads every request the layer can make, building an entry and following it included (Tasks 4, 25).
+2. **A decryption result that leaves.** A scan's drop, an import's refusal, a hidden deposit's refused preview: no
+   request, event or stored record may differ by it before the holder confirms (Tasks 7, 9, 21, 29).
+3. **A payment made to a key the payee does not hold.** By UA alone the payer trusts what it verified itself: both
+   records' signatures under key data hashed to the UA, the chain word and the token, the stored `kemPk` against its
+   hash, the `msig` rule's node count (Task 14).
+4. **Shown, then changed.** A rebuilt entry for another relayer, a rebuilt `ref`, a re-proved withdraw: each new fee
+   or term is shown and confirmed again unless the first confirmation covered it (Tasks 22, 26, 28).
+5. **An operation shown as failed or cancelled while it may land** (ZAP-0077 "No pool operation has a cancel";
+   OPL-0008): two attempts of one nullifier, one lands (Tasks 25, 28).
+6. **A refusal that is only a runtime flag.** `AnonTierRefused` must follow from the handle's type in `ua-rs`; the
+   SDK adds no flag a caller could set (Task 16).
+
+## File Structure
+
+Roles are the spec's; names and homes are controller call 1.
+
+| Path | Responsibility | Task |
+|---|---|---|
+| `clients/scaas-sdk/Cargo.toml`, `Cargo.lock`, `src/lib.rs` (the feature bit), `src/error.rs`, `tests/feature_tree.rs` | feature `zether-anon` (it takes `zether`), its bit in `Sdk::features`, the refusal codes, the `[[test]]` rows | 1 |
+| `clients/scaas-sdk/src/confidential/` (new files beside `zether.rs`, under the feature) | the pool's reads, checkpoints, scan, notes, requests, dedications, custody, view keys, the entries' prepares | 4–16, 19–24, 27 |
+| `clients/scaas-sdk/src/confidential/read.rs`, `words.rs` | the reading layer reused; the pool's word sets | 4 |
+| `clients/scaas-sdk/src/op/{prepared.rs,quote.rs,gas.rs,submit.rs,follow.rs,state.rs,handoff.rs}` | the pool classes in the pipeline: their prepared values, quotes, rows, terminal facts, attempts | 17, 18, 25, 28, 29 |
+| `clients/scaas-sdk/src/account/{register.rs,sponsor.rs}`, `src/account/register_tests.rs` | `RegisterAttrs`' payment KEM field, the auto-split's entry steps, the repair | 10 |
+| `clients/scaas-sdk/src/admin.rs`, `src/surface.rs`, `tests/completeness.rs` | the issuer's and the ASP's calls; `UAZetherPoolExclude` out of `PLANNED` | 26 |
+| `clients/scaas-sdk/src/events.rs`, `src/watch.rs`, `src/lib.rs` (`heavy`) | the pool's events; the watch pause on wasm32 | 30, 31 |
+| `clients/scaas-sdk/gas/{inputs.json,generate.py,test_generate.py,reference/}` | the row key's `variant` field, only where L2 Task 32 left it out | 17 |
+| `clients/scaas-rpc/src/node.rs` (and `src/http.rs`, the transcript's fetch) | the announce's `pool_tokens`, the status's `reason`, a post to one named gateway; the transcript's fetch through the node list | 18, 19 |
+| `clients/scaas-sdk/tests/` (new files), `tests/common/fake_chain.rs`, `tests/confidential.rs`, `tests/e2e.rs` | the tests; the fake chain's pool token built from `state.json`, its request record, its lying modes | every task |
+| `docs/superpowers/specs/2026-12-08-confidential-op-lifecycle.md` | the pool's rows in the machine (OPL-0001) | 2 |
+| `docs/clients/scaas-sdk.md`, `docs/decisions/`, `docs/superpowers/specs/README.md` | the rules written in, status tags | 33 |
+| `scripts/vector_refusals.py` (its table lines, when it exists) | RFP-0008's lines for the SDK's readers | 32 |
+| `runs/2026-12-09-zether-pool-l4-*` | the mutant runner, its records, the baseline, the summary | every task |
+
+## Controller calls (the owner may override each)
+
+1. **Names and homes.** The files under `src/confidential/`, the record and field names, the test file names, the
+   branch `zether-pool-l4`. The spec names the calls, the refusals and the roles.
+2. **Rules of the SDK that are not the pool's are built once.** Some rules this plan reaches bind every confidential
+   class or both pools: the payment KEM entries at registration (ZAP-0054: one row for both families), the cells and
+   interruption tests of S3 for classes without a verdict, the paired traces and the wasm32 pause of S4. The first L4
+   round that reaches one builds it; a task here starts by reading the tree and, where the rule is there, adds only
+   the Zether pool's rows and tests. Nothing of the PQZ pool is built or tested here.
+3. **The pool's slot constants come from where `scaas.zether`'s come from.** The SDK takes the layout of
+   `scaas.zether` from `zether-prover` (`state::ROOT`, `state::LAYOUT`, no cryptography called). The pool's namespace
+   constants are taken the same way from the crate that holds them after L3 (the pool crate or the facade), and Task
+   4 pins them against `test/v2/layout/namespaces.json` and `state.json`. The SDK writes no slot arithmetic of its
+   own beside that table.
+4. **The fake chain is extended, not replaced.** The pool token of the tests is `tests/common/fake_chain.rs` loaded
+   with the words of L3's `state.json`, with a record of every request (method, parameters, endpoint) and the lying
+   modes of ZAP-0077's tests. A real token runs only in the local e2e (Task 34).
+5. **This layer generates no vector row.** The SDK is a reader in ZAP-0079's table. Its own refusals (ZAP-0077's last
+   column) are pinned by its tests and mutants, as ZAP-0077's "Tests" paragraph asks, not by a new list.
+6. **The rules of S3 that exist only for a verdict are not built here** (OPL-0003's verdict clock, OPL-0004's and
+   OPL-0006's attach rows, OPL-0005, OPL-0008's Pending and expired-verdict sentences, OPL-0009): no Zether class
+   has a verdict. They belong to the PQZ pool's L4 plan. This plan only pins that a pool row answers `Argument` to
+   `drop_unsent` (Task 28) (2026-12-09).
+7. **The node's door: L4 builds against the fake gateway** serving ZAP-0089 … ZAP-0091's fields (Tasks 18, 34);
+   the run against a built node is done by the round that lands second (2026-12-09).
+8. **The named call is the prepare.** `zether_anon_withdraw` and its siblings are the prepare of their class and
+   answer the prepared value, which is reviewed, quoted and submitted as every operation (2026-12-09).
+9. **The fee's beneficiary gets no display line of its own** (the L3 plan's controller call 9): the SDK shows what
+   `ua-rs` checks, every decoded named field (CLI-TUI-0002); Task 21 adds no check (2026-12-09).
+10. **The registration carries both KEM families by default** (ZAP-0076's and PQP-0115's "both by default"), the
+    row built once (controller call 2) (2026-12-09).
+11. **The dummy record's input on a deposit with a payee** is refused `Argument`, zero sends: ZAP-0052's Change
+    gives the input to a self-deposit, and a deposit with a payee writes its real record (fail closed).
+12. **The group id's name** (OPL-0001's Change of 2026-12-09) is this plan's, with the other names of call 1.
+
+---
+
+## Part A — the frame
+
+### Task 1: Baseline: feature `zether-anon`, the refusal codes (ZAP-0077 first paragraph)
+
+**Files:** Modify `clients/scaas-sdk/Cargo.toml`, `Cargo.lock`, `src/lib.rs`, `src/error.rs`,
+`tests/feature_tree.rs`; Create `runs/2026-12-09-zether-pool-l4-baseline.txt`
+
+**Waits for:** L3 and L2 merged into `dev` and reviewed clean, their merge SHAs recorded in this task's record
+(ruling 1); L3 Task 1.
+
+**Required properties:** feature `zether-anon` takes the SDK's `zether` and adds no dependency of its own; a build
+without it has none of ZAP-0077's calls (review Z-11) and one with it has its bit in `Sdk::features`, the next free
+one; every refusal of ZAP-0077's last column that the SDK owns has one stable code in the SDK's one code table,
+spelled as the spec spells it (`KemKeyNotOwn`, `KemVersionDedicated`, `KemDedicationsUnconfirmed`,
+`AnonRequestForeign`, `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `HandoffMismatch`,
+`AspListRefused`, `OpeningRefused`, `CustodyAttestationRefused`, `AnonTierRefused`, `RegistryReleaseUnsupported`);
+`GasAboveTxCap`, `GasAboveBlockShare`, `GasFieldUnknown` and `Argument` are the existing codes, reused; a code of
+`ua-rs` or of the contract keeps its own name (CLI-SDK-0013).
+
+**Restated from the spec (round 2):** ZAP-0077's refusal list gains `ViewKeyCheckUnconfirmed` (an imported view handle whose `check` is not yet confirmed; verdict Z-1) and `AnonRecipientKeyMismatch` (`Y_rcpt` not the recipient UA's key, the prover's refusal, ZAP-0065; round-2 review Z-13); both join the refusal codes and Task 32's table.
+
+- [ ] **Step 1:** record, before the change, for the pool cell's base (CI's list): the release size of the SDK's
+  size probe (the method of `clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t42-evm-size.sh`) with and without `zether`, so ZAP-0077's stated
+  cost (the pool crate and its second arkworks major reach every build with plain Zether) is a number.
+- [ ] **Step 2: tests:** `feature_tree.rs` gains the feature (its bit, what it takes, no call of the pool's without
+  it); `every_pool_refusal_has_one_code` (each name above answers from the code table, once). Red: the feature and
+  the codes do not exist.
+- [ ] **Steps 3–4:** add them; G-sdk (both cells, `--lib --test feature_tree`), G-wasm, G-deps, G-bind (the error
+  type is exported: regenerate what moves, in this commit).
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=1`): `feat-anon-without-zether` (the feature no longer takes `zether`) and
+  `code-two-spellings` (one code answered under a second spelling), each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T1: feature zether-anon, refusal codes, baseline`.
+
+**Closes:** ZAP-0077's feature sentence and its stated cost, measured.
+
+### Task 2: The pool's operation classes in the machine (S3, OPL-0001)
+
+**Files:** Modify `docs/superpowers/specs/2026-12-08-confidential-op-lifecycle.md` (§2's table, §4's columns, §5's
+cells). A spec edit: written by a fresh Fable agent ([ARCH-POS-0036](../../decisions/ARCH-POS-0036.md)), not by the
+agent that builds Tasks 18–28. No code.
+
+**Rulings it writes in** (5, 6, 7; OPL-0001's and OPL-0007's Changes of 2026-12-09 state them, this task writes
+the rows). OPL-0001: a class "names its states from §3 and adds its columns to §4 and its row to §2 before it is
+built", so Tasks 18 and 20–28 wait for this task.
+
+**Required properties of the page after the edit:** one row of §2 per Zether pool class (the signed entries: both
+deposits, the ragequit and its cooperative form, the ASP root, the exclusion direct and relayed; the proved entries
+without a holder signature: both withdraws; the registry writes of ZAP-0077: a KEM version, a published request),
+each saying whether its `prepare` decrypts (ruling 7: both withdraws, the ragequit, the cooperative exit's proof
+and the hidden deposit do; the public deposit, the ASP root, the exclusion and the registry writes do not) and that
+it has no verdict; for each class the states of
+§3 it can be in (no class has Pending or Committed: no verdict exists) and which §4 steps it has; in §5, each call's
+cell for those classes, with ZAP-0077's facts: no pool operation has a cancel (the row "cancel of the lane's nonce"
+is "—" for an entry with no lane nonce of the user's), `hand_off` and `drop_unsent` answer `Argument`, an operation
+ends on ZAP-0077's terminal facts; what a lane is for each class (OPL-0005: "what the nonce view is read with"; a
+withdraw has none). ZAP-0059's attempts are one row each, sharing the group id (ruling 5): the page gains that
+field and no state. No row is signed and held for a chain fact (ruling 6): a second step is its own row, created
+when it is signed.
+
+- [ ] **Step 1:** write the rows from ZAP-0077, ZAP-0059, ZAP-0060 and ZAP-0084, each cell pointing at its rule.
+- [ ] **Step 2:** G-docs; commit `specs S3: the Zether pool's operation classes (OPL-0001)`. A review of the edit
+  follows the skill `scaas-review` before Task 18 starts; the reviewer is not the writer.
+
+**Closes:** OPL-0001 for the Zether pool's classes (the page; the cells' tests are Task 28's).
+
+### Task 3: The SDK as a reader of L3's rows (ZAP-0079's "the SDK" column; S6)
+
+**Files:** Test new files under `clients/scaas-sdk/tests/` reading `smartcontracts/vectors/zether-pool/`
+(`derivations.json`, `delivery.json`, `typed.json`, `keys-release.json`, `proofs-release.json`,
+`srs/eip4844-2p15.json`) and `smartcontracts/vectors/ua/` (`portable.json`, `nested.json`, `payment_request.json`)
+
+**Waits for:** L3 Tasks 4–7, 9, 11, 15, 24.
+
+**Required properties:** each list ZAP-0079 gives "the SDK" as a reader is read by an SDK test through the same
+`ua-rs` call the SDK's product path uses, never through a second implementation in the SDK: the derivation rows (the
+view-key wire form by tier and scope with its malformed forms), the typed rows (both digests), the delivery, request
+and resend rows with their malformed forms, the registration calldata rows with zero, one and two
+`UAPaymentKemAttr` entries, the release rows (the transcript's sha256, one proof per circuit verified under the
+release keys). A refusal list is read by RFP-0004 and RFP-0005: every row, the count asserted, the exact code,
+nothing produced, no outcome inferred.
+
+- [ ] **Step 1: tests,** one per list; the count of each list asserted. Red: the reader finds no call path (compile
+  error) or, for a list L3 has not written, no file.
+- [ ] **Steps 2–4:** the thin call paths the readers need and nothing more; green; G-sdk (the pool cell, with
+  `vectors` where a row needs fixed randomness, as CI's `vectors` line).
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=3`), S6 §6's rows on a scratch copy of one list per file: one outcome
+  replaced by another valid code, one row of an unknown shape appended; the SDK's reader goes red on each (the code,
+  the count).
+- [ ] **Step 6: Commit** `zether-pool L4 T3: the SDK reads the pool's rows`.
+
+**Closes:** ZAP-0079's SDK column; RFP-0004 and RFP-0005 for the SDK's readers.
+
+## Part B — reads, records, scanning
+
+### Task 4: The pool's reads and their request trace (ZAP-0056 "Integrity", "Which block", "Privacy"; ZAP-0078 "Reads")
+
+**Files:** Modify `src/confidential/read.rs`, `words.rs`, new pool read code; `tests/common/fake_chain.rs`; Test a
+new `tests/` file
+
+**Waits for:** L3 Tasks 2, 20; L2 Tasks 4, 26.
+
+**Required properties:** every pool read that feeds a scan, an acceptance, a recovery or a shown value is storage
+words (and SSTORE2 code) at the pinned layout, at one **final** block, under the decryption-read rule (named or
+default nodes; discovered nodes only under the majority option with at least three). Reads are whole ordered pages
+from position 0 or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the
+root rings) and reads keyed by the reader's own UA (its Zether account and its transfer records, `poolNonce(ua)`,
+its payment KEM versions). The root of a page run is rebuilt by `ua-rs`'s tree call and accepted only against a
+root of the ring read the same way. One read is made at the **head**: the leaf pages from the last final
+checkpoint to the head and the newest ring root there, for a proof's root only, the root recomputed and checked,
+never fed to a decapsulation and never shown. The fake chain records every request.
+
+- [ ] **Step 1: tests:** `pool_reads_are_whole_pages` (over a scripted wallet history, no recorded request carries a
+  nullifier, label, leaf index or change index of the wallet's notes outside a whole page; a keyed view call in the
+  trace fails it; the trace grows with each later task); `pool_reads_at_one_final_block` (a page run spans one
+  block hash); `head_root_is_not_shown` (a note in a non-final block is in no shown state); the lying-node fixture:
+  a leaf page altered (refused: it rebuilds no ring root), a root withheld, two nodes that disagree under the
+  majority option, the honest node as positive control; `slots_equal_the_layout_pin` (controller call 3).
+- [ ] **Steps 2–4:** red, implement over the reading layer, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=4`): `read-views-not-words`; `read-latest-not-final`;
+  `read-root-unchecked` (a page run accepted without the ring check); `read-keyed-nullifier` (one `poolNullifier`
+  call added); `read-plain-purpose` (the purpose no longer the decryption-read one); each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T4: pool reads and the request trace`.
+
+**Closes:** ZAP-0056's integrity, block and privacy paragraphs (the reads); ZAP-0078's reads sentence.
+
+### Task 5: The sealed records (ZAP-0078 "Kept"; ZAP-0059's cache rule)
+
+**Files:** new pool store code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** L3 Task 10 (the box).
+
+**Required properties:** the records ZAP-0078 lists (each note with its line; each outgoing deposit for another
+owner; the labels and deposit records held; the checkpoints; each paid payment request with the payee's `kemPk`;
+unrequested notes, apart; each signed `setPaymentRequest` until it lands or is dead; a cosigner's approved role-2
+attestations; the dedications with their display data) rest sealed, never in clear and never in `sdk.state`.
+**The container** (ruling 2; ZAP-0078's Change of 2026-12-09): `ua-rs` seals them into a box under a key of the
+handle and the SDK stores the box as an item of the `SecureStore` it was opened over, whichever it is; the SDK
+holds no sealing key of its own; feature `zether-anon` does not take `user-profile`, and every pool call works on
+an `Sdk` opened without a profile. The items are keyed `chainUid:ua:token` plus the pool, so two chains sharing a chain id do not collide; an
+opening rests in `ua-rs`'s box of L3 Task 10, stored the same way and handed back to the facade on each call that
+needs it, never opened by the SDK; the balance cache follows CTR-ZTH-0019 and
+CTR-ZTH-0024 as the Zether module's does; a write is a compare-and-swap on the item's revision, as `sdk.state`'s; a
+profile export carries what [CLI-UPR-0018](../../clients/scaas-sdk.md#CLI-UPR-0018) rules and nothing of a preview
+never confirmed.
+
+**Restated from the spec (round 2):** ZAP-0078 keeps an imported view handle's `check` confirmation with the handle in the sealed store, absent until `zether_anon_view_key_check_confirm` (verdict Z-1); test: the confirmation still there after the profile is closed and reopened, dropped at lock in a hidden set.
+
+- [ ] **Step 1: tests:** each record kind written, the SDK reopened over the same store, read back equal; the raw
+  stored bytes hold no label, value, UA of a payee or `kemPk` in clear (a byte search, with a clear-store positive
+  control); two tokens of one chain and two chains of one chain id kept apart; a conflicting write refused and
+  retried; `pool_records_without_user_profile` (an `Sdk` over a plain `SecureStore`, built without `user-profile`:
+  every record kind and the openings' box written, reopened, read back; the same over a profile's store);
+  `openings_box_survives_reopen` (a note scanned, the `Sdk` reopened, the record withheld by the fake chain: a
+  proving call still finds the entry).
+- [ ] **Steps 2–4:** red, implement over the existing store interfaces, green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=5`): `store-key-without-chain-uid`; `store-record-in-sdk-state`;
+  `store-box-not-written-back` (the box `ua-rs` returns is dropped: `openings_box_survives_reopen` red);
+  `store-needs-profile` (`pool_records_without_user_profile` red); each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T5: sealed pool records`.
+
+**Closes:** ZAP-0078's "Kept" (the container); ZAP-0059's store sentence.
+
+### Task 6: Checkpoints (ZAP-0056 "Checkpoints")
+
+**Files:** the pool read and store code; Test a new `tests/` file
+
+**Waits for:** Tasks 4, 5.
+
+**Required properties:** a checkpoint (the last position per list) is bound to the final block it was read at
+(number and hash) and to `assocEpoch`; every incremental read runs at one final block; when `assocEpoch` moved the
+`poolDeposits` pages are reread from position 0 at one block and accepted only when the association tree they give
+(the facade's tree call) equals that block's association root; a checkpoint whose block is no longer canonical is
+discarded and the reader resumes from its last canonical one.
+
+- [ ] **Step 1: tests** (ZAP-0056's checkpoint vectors): an exclusion behind the cursor with no deposit after it,
+  the note shown excluded on the next scan; a checkpoint on a block reorganised away discarded; a rereading whose
+  pages do not give the block's association root refused.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=6`): `ckpt-epoch-ignored`; `ckpt-hash-unchecked`;
+  `ckpt-assoc-root-unchecked`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T6: checkpoints`.
+
+**Closes:** ZAP-0056's checkpoint paragraph.
+
+### Task 7: `zether_anon_scan`, `zether_anon_notes`, recovery, the note states (ZAP-0056, ZAP-0077, ZAP-0078)
+
+**Files:** new scan code under `src/confidential/`; Test new `tests/` files
+
+**Waits for:** Tasks 4–6; L3 Tasks 14, 21, 22.
+
+**Required properties:** the scan hands each delivery record from the last position to `poolScan` with the words
+read, for each own family-1 version; an accepted note is kept; a failure drops silently (no request, event or
+record). On a handle that returns the nullifier a note found spent is followed to its change leaf (ZAP-0053 (2))
+and dropped only when no leaf matches; on an incoming handle it stays receipt-only. A fresh install recovers with
+`poolRecover` from whole pages alone, against a node that serves no logs. Before a received note is shown its label
+is checked in the pages held (`CHAIN_DERIVED`: not `excluded`; `NAMED_ASP`: ZAP-0026's spendability against the ASP
+window; `CREATOR`: revocable by the named depositor until withdrawn, and while the token is paused the two
+sentences ZAP-0059 asks). `zether_anon_notes` answers the states of ZAP-0078 and nothing else: spendable;
+spendable using an older root, at risk; excluded, or no verified witness, with its exit; revocable; locked for
+another owner under an exclusion, with the cooperative exit; outgoing; unpassed. By tier: the full tier's notes are
+"watched", never spendable, with ZAP-0078's `unknown` and `unverified` values; the incoming tier's are "received;
+this handle does not report spend status", never a balance. A note is shown as received only from final blocks. A
+scan and an import of one note merge to one by `(pool, leafIndex)`.
+
+**Restated from the spec (round 2):** ZAP-0077's round-2 control (review Z-14): a received `LINEAGE` note from a public deposit at a full tree shown with the cooperative exit (ZAP-0069), the same note below a full tree shown spendable as control.
+
+- [ ] **Step 1: tests:** ZAP-0053's recovery list over `state.json` on a fresh spend wallet and a fresh auditor
+  (Task 27) against the log-less recording node, the trace held to Task 4's rule; each note state reached by one
+  fixture and shown under its name; the tier rows (a full handle: an own hidden deposit's value `unknown`, a `wMemo`
+  amount on that line `unverified`, a public withdraw's amount as recorded; an incoming handle: no balance, no spend
+  status); an unpassed delivery shown "unpassed" on every tier; a record for another UA: the request trace and the
+  event stream equal to a scan without it; a note in a non-final block not shown.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=7`): `scan-drop-emits-event`; `scan-label-unchecked-before-show`;
+  `notes-incoming-as-balance`; `notes-full-tier-spendable`; `scan-shows-head-note`; `scan-change-index-from-deposit`;
+  each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T7: scan, notes, recovery`.
+
+**Closes:** ZAP-0056's per-delivery and before-showing paragraphs and its recovery test; ZAP-0077's scanning row;
+ZAP-0078's note states, scans by tier and display states; ZAP-0053's recovery as a wallet's.
+
+### Task 8: `NAMED_ASP` lists (ZAP-0056 last paragraph; `AspListRefused`)
+
+**Files:** the scan code; Test a new `tests/` file
+
+**Waits for:** Task 7; L3 Task 2; L2 Task 23.
+
+**Required properties:** the SDK fetches no list; the caller hands each posted root's leaf list as bytes with its
+size limit; the SDK reads within the limit before parsing, parses by ZAP-0026's bounds, rebuilds the root through
+the facade's tree call and uses the list only when that root is one of `poolAspRoots()` read at the scan's final
+block; any other list is dropped, `AspListRefused`, local, nothing sent, its notes shown "no verified witness".
+
+**Restated from the spec (round 2):** ZAP-0056 (round-2 review Z-7): a list whose root is in the ring at the head only is kept for proving alone (at most 30 such lists, each within the caller's size limit), never for a note's state, and dropped once its root leaves the head ring; test: under `NAMED_ASP`, more than 30 ASP posts between the final block and the head, the label in a held list whose root is in the head ring only: proved from that list and landed, the note's state still the final scan's.
+
+- [ ] **Step 1: tests:** a list that rebuilds no posted root, one a byte over the caller's limit (and one at the
+  limit, used: the accept twin), one with a duplicate position: each `AspListRefused` with zero requests after the
+  refusal; a matching list used.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=8`): `asp-limit-after-parse`; `asp-root-not-in-window-accepted`;
+  `asp-duplicate-accepted`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T8: NAMED_ASP lists`.
+
+**Closes:** ZAP-0056's `NAMED_ASP` paragraph; ZAP-0077's `AspListRefused`.
+
+### Task 9: `zether_anon_import_opening`, `zether_anon_resend_opening` (ZAP-0077; ZAP-0054; `OpeningRefused`)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Tasks 5, 7; L3 Tasks 10, 11, 21.
+
+**Required properties:** the import hands a resend in ZAP-0076's wire form to `poolImport` with the leaf words read
+by Task 4's rule; a failure is `OpeningRefused`, local only: no request follows it, nothing that depends on the
+opening is returned or stored; an accepted opening is merged with the scan's note by `(pool, leafIndex)`. The
+resend is built for a deposit this wallet made for another owner, sealed under the payee's `kemPk` taken from the
+paid request kept with the deposit's record, never read again (controller call 64 of the spec); its output is bytes
+for any channel, and the SDK sends them nowhere. A view handle keeps the import and is refused the resend.
+
+- [ ] **Step 1: tests:** ZAP-0054's import tests (a valid, a wrong-amount, a wrong-position, a spent and a
+  duplicate opening); the request trace of a refused import equal to that of an accepted one; a resend made with
+  the kept key and no read keyed by the payee in its trace; a resend on a view handle `AnonTierRefused`.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=9`): `imp-refusal-triggers-rescan`; `resend-rereads-payee-key`; each killed
+  by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T9: replacement openings`.
+
+**Closes:** ZAP-0077's replacement-opening row.
+
+## Part C — receiving: the KEM record, requests, dedications, custody, view keys
+
+### Task 10: The payment KEM entries at UA registration (ZAP-0077's registration row; ZAP-0054)
+
+**Files:** Modify `src/account/register.rs`, `sponsor.rs`, `register_tests.rs`, `src/op/quote.rs`, `src/op/follow.rs`, `src/op/state.rs` (what a split keeps, by chain uid and UA); Test `tests/account_ops.rs` or a
+new file
+
+**Waits for:** L3 Task 9. Controller calls 2 and 10: one row for both families, built by whichever L4 round comes
+first (ruling 8); if the PQZ pool's round built it, this task adds only the family-1 tests.
+
+**Required properties:** the registration's attributes gain the payment KEM switches of ZAP-0077, both on by
+default; the registration carries one `UAPaymentKemAttr` per family left on that `paymentKemFamilies()` lists
+(version 1, the shared version, signed by `ua-rs`), a family the registry does not list left out; a family left on
+whose pool signer the build lacks is refused `FeatureMissing`, zero sends, never left out silently (ruling 8); a
+registry without
+the view is `RegistryReleaseUnsupported`, zero sends; a `PaymentKemFamily` refusal at simulation registers without
+the entries; an `msig` and the group-key kinds carry none by default; the quote is ZAP-0054's auto-split, each step
+held to both caps (`GasAboveTxCap`, `GasAboveBlockShare`, nothing sent); the entries kept in `sdk.state` until their write lands and resumed after a restart, the hedged `pqzPop` kept with them (ZAP-0054 as ruled), by chain uid and UA (CLI-SDK-0030's Change of 2026-12-13 on the fee sources, (5); round-12 reread P12-3): after a stop or a restart the registration resumes from what is kept, never from a second proof, each write quoted and confirmed again and none sent on its own (round-10 reread P10-5; round-11 rereads P11-1, P11-2, Z11-1); after `register`, or on `UAAlreadyRegistered`, a carried entry
+missing from `paymentKemAt` is sent as `setPaymentKemKey` with its signature; a registration from a blob carries
+none (`v: 1` omits `paymentKems`).
+
+
+**Added (owner 2026-12-13; round-3 rereads P3-1, Z3-1; round-5 rereads P5-1, P5-2, P5-3, P5-5, Z5-1, Z5-2, Z5-6):** the
+registration built unsigned, reviewed, then signed (ZAP-0077's row after the registration's; built once, by
+whichever L4 round comes first). `review_register` takes the registration's inputs and returns the unsigned
+registration: an opaque value, in memory only, holding the exact payload of every write in order (each missing
+`cacheExpandedKey` part, `register`, `storePqzPop`, the `setKemKey` fill, each `setPaymentKemKey`; for a registered
+UA what it misses), its fields from `ua-rs`'s `registration_build` (L3 Task 9), the hedged proof made once, here,
+each write with its review rows and its quote from the gas table; zero signatures and zero sends; a write without
+a gas table row is `GasUnquoted`. `prepare_register` takes that value alone and returns its writes signed by
+`registration_sign`: it reads no chain state, builds no payload, makes no proof and compares nothing; a value
+signed already, or not this SDK's, is `PreparedUnknown`. Round 3's `Register.plan`, `RegisterPlanMismatch` and
+their comparison are not built. A chain that moved after the review is caught by the affected write's simulation
+at its quote before its send, and a new review gives what the UA still misses.
+
+**Added (owner 2026-12-13, CLI-SDK-0030's Change of that date; round-6 rereads Z6-1, Z6-3, Z6-4, Z6-5, Z6-7, P6-2,
+P6-3, P6-4; round-7 rereads Z7-1 to Z7-4, P7-1 to P7-5; round-9 rereads Z9-1 to Z9-5, P9-1 to P9-6; round-10 rereads Z10-1 to Z10-4, P10-1 to P10-5; round-11 rereads Z11-1 to Z11-4, P11-1 to P11-5; round-12 rereads Z12-1 to Z12-3, P12-1 to P12-3), ZAP-0077's row as it reads now; where it differs from the
+paragraph above, this one holds.**
+Required properties: (1) **the split:** with a cache part pending the proof goes in `storePqzPop` (CLI-SDK-0030 T1),
+otherwise the split is from the table figures and the chain's limits. (2) **Only what the writes carry is signed:**
+the PoP only when `register` is among the value's writes, one record signature per `setPaymentKemKey` or entry (a
+value without `register`, a registered UA missing a payment KEM record, signs each record by the record's own
+signature, L3 Task 9's, with no `registration_sign` call and no PoP), none for `cacheExpandedKey`, `storePqzPop` and the version-0 `setKemKey`. After a restart the payment KEM entries kept signed in `sdk.state` and the kept hedged `pqzPop` are the value's, taken by `review_register` as they are: `prepare_register` places a kept entry's signature unchanged and signs only what is missing and was never signed (round-12 rereads Z12-2, P12-2). The stop detail lists the signatures made, "nothing was signed" when there were none. (3)
+**Stored meanwhile is landed, not refused:** a cache part or a proof stored after the review is found by the write's
+own landed read, made again at its send quote: no transaction, shown as landed, the next write quoted. (4) **Nothing
+signed leaves before the user confirms sending that write** (CLI-SDK-0030's Changes of 2026-12-13, the last a wording
+fix; round-8 rereads Z8-1, P8-1): no request made for a write before its confirmation carries a signature. Each
+carries the unsigned payload, `pop` and every `sig` holding a placeholder: fresh random bytes, drawn for each field
+of each request and never fixed, repeated or shared between two fields (round-8 rereads Z8-2, P8-2), of the
+signature's length in the signer's own format (the raw `pop`, the `signature` member of a record's `UASig`): the longest the signer can produce for the kind, the same at the review and at every send quote, taken from the signer's own cap in code and from no vector and no gas table row (a WebAuthn assertion: 1,248 bytes, the canonical encoding at `WEBAUTHN_MAX_ASSERTION`, `authData` and `clientDataJSON` 1,024 bytes together, `clients/ua-rs/src/wallet/webauthn.rs:19`, encoded at `:75-82` as four head words, then each of the two fields with its length word and its padding to a word; the cap is checked on the authenticator's answer, after it signed: a longer answer is refused, `WebAuthnTooLong` in `ua-rs` and `AuthenticatorRefused` from the SDK's external signer, no write built from it and nothing sent; round-10 rereads Z10-2, P10-2; round-11 rereads Z11-2, P11-4). It is never the gas table's
+`sig_bytes`, which is the ABI-padded size of a whole `UASig` (P-256: 128 against a 64-byte signature; round-9
+rereads Z9-2, P9-2). The placeholder only lets the refusal check run, and no L1 data fee the chain charges beside the signed gas limit and fee fields (a fee on the compressed transaction: an `OpStack` chain profile's) is derived from its bytes. A chain's own estimate over the unsigned bytes that ends inside the signed gas limit or fee fields (an `InEstimate` gas component) stays as its chain profile states it, and a `Linea` chain profile makes no fee request of its own for the registration (round-12 rereads Z12-1, P12-1); the one table of where each chain profile's quote comes from is in [CLI-SDK-0030](../../decisions/CLI-SDK-0030.md)'s Change of 2026-12-13 on the fee sources (round-10 rereads Z10-3, P10-1). Property (9) is the `OpStack` fee.
+For `cacheExpandedKey`, `storePqzPop` and the `setKemKey`
+fill, which carry no signature, the unsigned call is the real call (refusals and estimate, the quote max(estimate, table) as
+built). For `register`, a passkey's `registerWebAuthn` and `setPaymentKemKey` it is a refusal check (the expected
+signature revert passes; any other error is the refusal shown) and the quote is the gas table's figure. A stored
+key row (a passkey's, a secure element's) carries no PQZ key and no chat KEM key (CLI-SDK-0030 T2) and carries its
+payment KEM entries like any other kind, so its `Authenticator` is asked only after the approval, once for the PoP
+and once per entry (round-8 reread Z8-4). **After the confirmation** the shared sender works as built for every
+operation (CLI-SDK-0009; `src/op/submit.rs`, not edited by this task: the signed row written ahead, simulated, then
+broadcast, the same at a restart and at `resend`), with the gas limit and fee fields of the confirmed quote and no
+second quote. A simulation refused there (`SimRefused`: a revert, that of a check the contract makes after the
+signature's among them, or more gas than the confirmed limit) sends nothing from this device. The stop detail names
+the refused operation by its id and `InFlight { SimRefused }`: the sender keeps its signed row and only the user's
+`resend` sends it again, while the later writes, never handed to the sender, are not sent: their pending payment KEM entries, with their signatures, and the hedged `pqzPop` stay in `sdk.state` until their write lands (ZAP-0054's row, as ruled; signed calldata kept on the device and not sent is not what the ruling of 2026-12-13 forbids), and after the stop, a restart or that `resend` the registration resumes from them, `storePqzPop` with the kept proof and never a second one, each write quoted and confirmed again and none sent on its own (round-9 reread P9-6; round-10 reread P10-5; round-11 rereads P11-1, P11-2, Z11-1). It
+says that the endpoint has seen the signed write only when the write carries a signature (`register`,
+`registerWebAuthn`, `setPaymentKemKey`); a `cacheExpandedKey` part, `storePqzPop` and the `setKemKey` fill carry
+none and get no such line (round-9 reread Z9-5). The state shown after a send is the SDK's (`src/op/follow.rs`, added to this task's files): the record present at the final block on a decisive read (the first endpoint when it is not a discovered one, or the strict majority, as for every operation) is `Landed` whoever sent it, also when the payer's own transaction reverted because another sender landed the same write first (`UAAlreadyRegistered`), and only `Landed` lets the next write be quoted: a record that only a later endpoint of the list reports leaves the write in flight, asked again (round-10 reread Z10-4). `Reverted` is shown, as sent and reverted and by the operation id, only when the record is absent on a decisive read from the source that gave the payer's failed receipt, at a final block at or after the receipt's; a record read at an earlier final block decides nothing, since another sender's write may have landed between the two reads, and the write stays in flight until that read is made (ARCH-POS-0015; CLI-SDK-0030's Change of 2026-12-13 on the fee sources, (4)). `Consumed` is reported exactly as built, with no block condition: the payer's transaction replaced, its nonce spent by another one (`TxState::Replaced`, which carries no block), and the record absent on the decisive read (round-11 reread Z11-4; round-12 reread Z12-3). `op/follow.rs` reads the record and the receipt apart today, each at its own final block, and is edited for this (round-10 reread P10-4; round-8 reread P8-5; round-9 rereads Z9-4, P9-5). Round 5's estimate after the confirmation, its second quote,
+its test and its mutant are not built. (5) **The expected revert is pinned on the contract:** a forge test under
+`smartcontracts/evm/test/ua/` (a test file only, nothing under `src/`; run by `forge test --match-path` on it under
+`scripts/capped`): for every kind `register` and `registerWebAuthn` take, the entry with a placeholder drawn at random as `pop` (a fuzz test at the kind's longest length in the signer's format, as in (4))
+reverts with the error the SDK expects for that kind (the same arguments with the PoP register, the control), and
+`setPaymentKemKey` with such a placeholder as `sig` reverts `UAUnauthorized(ua)` (signed: stored, the control). A kind
+whose verifier reverts with its own error has that error pinned as its expected one. `registerMsig` is not a write
+of this value and not in this test (a classical-dominant `msig` registers with no signature). (6) **The callers that
+break (round-6 reread Z6-7):** `clients/pqvault-core/tests/e2e.rs` and `clients/pqchat-core/tests/common/chain.rs`
+call `prepare_register(Register { .. })`; this task's commit, part of its one exception, moves both to
+`review_register` then `prepare_register`, with `cargo test --no-run` of both crates under `scripts/capped` in this
+task's gate. (7) **`setPaymentKemKey` goes to the holder:** it is a key write, its target the holder `holderOf(ua)`
+answers on the line (CTR-UA-0065; added to the key-write arm of `line::write_target`, which sends it to the bound
+registry today), for a UA this value registers the registration's target; its `UAUnauthorized(ua)` passes the
+refusal check only when the write's target is that holder (`isRegistered` also answers for a predecessor's record,
+and a generation that does not hold the record refuses with the same error). (8) **A `Linea` chain profile makes no fee request of its own** (CLI-SDK-0033 (170), the one place of this rule; round-12 rereads Z12-1, P12-1: the probe of rounds 8 to 11, its read of the payer's code and its one failover are not built): every write of the registration is quoted as on a chain profile without an L1 fee, and no `linea_estimateGas` request is made for it. Its fee fields are a bid: one below what the sequencer asks for the signed bytes leaves the send rejected or not included, never a charge above the confirmed quote. The chain profile stays `draft` until a registration quoted so is seen included on Linea Sepolia. (9) **On an `OpStack` chain profile the L1 data fee of every write of the registration is a bound computed from its length** (CLI-SDK-0030's Change of 2026-12-13 on the fee bound and its Change on the fee sources after it; round-9 rereads Z9-1, P9-1; it
+withdraws round 7's claim that a random placeholder bounds the fee): where the oracle is on Fjord no `getL1Fee` read is made for a write, with a UA signature field or without one: the payer's own signature also changes what the envelope compresses to, so a fee read over the unsigned envelope can be below the signed transaction's; an oracle not on Fjord keeps its `getL1Fee` over N bytes of `0xff`, which carries no byte of the write (CLI-SDK-0030's Change of 2026-12-13 on the fee sources, (1) and its table; round-10 reread Z10-1; round-11 rereads Z11-3, P11-3). The fee is the bound of (2) of the Change on the fee bound, which holds the formula: the oracle's own cost for the largest FastLZ output of any signed transaction of the envelope's length N, the signature fields at the lengths above (an oracle not on Fjord: for N non-zero bytes), so it is at or above the signed transaction's fee whatever its bytes; the oracle's `getL1FeeUpperBound` at the plain length N is not such a bound (`src/op/quote.rs`).
+
+Tests, added to the list below: `prepare_register_signs_only_what_the_writes_carry` (a value of the KEM fill alone
+and one of `storePqzPop` alone: signature count zero, the detail "nothing was signed"; one `register` as the
+control); `a_part_stored_meanwhile_is_landed`, for a cache part and for a proof, on the fake chain with the
+contract's own no-op (zero sends of that write, the next write quoted);
+`a_pending_cache_part_puts_the_proof_in_store_pqz_pop` (a registration that fits by the table with one cache part
+missing: `cacheExpandedKey`, `register` without the proof, `storePqzPop`; fully cached, one `register`, the
+control); `no_signature_leaves_before_the_confirmation` (the fake chain records every request: none made before a
+write's confirmation carries a signature byte, for a write that lands, one answered `n` and one refused, at the
+first send, at a restart from a signed row and at `resend`, each signature field of those requests holding a
+placeholder of the kind's longest length; the sender's simulation and the broadcast after the confirmation carry
+the signatures, the transaction at the confirmed gas limit, the control);
+`a_refused_simulation_says_the_endpoint_saw_the_write` (refused after the confirmation, once by a revert and once
+by gas above the confirmed limit: zero broadcasts, `SimRefused`, the line in the stop detail; a write refused
+before its confirmation, no such line, the control; a `setKemKey` fill refused the same way: `SimRefused`, no such
+line, "nothing was signed"; the refused operation named by its id with `InFlight { SimRefused }`, its row kept and the user's `resend` broadcasting it, the later writes not sent; after that refusal a restart, then `resend` landing the write: the pending entries and the proof still in `sdk.state` (a store emptied at the stop: the red case), zero sends of a later write until it is confirmed, then the same state as the unsplit registration (a later write sent after the restart without a confirmation: the red case); after `register` landed and a restart, `storePqzPop` carrying the kept proof's bytes when the call brings a second, different proof (the second proof sent: the red case; nothing kept and a second proof, `RegistrationPopInvalid`: the control); a kept signed entry sent as `setPaymentKemKey` with its kept signature's bytes, the signer's call count unchanged across `prepare_register` (the signer asked again for it: the red case; an entry never signed, one call: the control); the same UA split on two chain profiles of one chain id and two chain uids (the vectors' `chainuid/chain_uid.json` rows) and each restarted: each `storePqzPop` carries its own chain's proof and both registrations complete (the proofs kept by the UA alone or by the chain id, the first chain's `RegistrationPopInvalid`: the red case; one chain alone: the control); a restart before `register` lands with one entry kept signed and one never signed: `prepare_register` makes the PoP and one record signature, counted apart, none for the kept entry, placed with its kept bytes (the kept entry signed again: the red case; no entry kept, the PoP and both record signatures: the control; round-13 reread Z13-2)); `a_record_landed_by_another_sender_is_landed` (the
+payer's transaction final and failed with the record present: `Landed`, the next write quoted; the record absent: `Reverted`, no later write quoted, the control; the record absent at the first read's final block, then landed by another sender before the block of the payer's failed receipt, finality advancing between the two reads: never `Reverted`, and `Landed` at the next decisive read (the record absent at a final block at or after the receipt's: `Reverted`, the control); the record reported only by a later endpoint of the list: in flight, no next write quoted (reported by the first endpoint: `Landed`, the control); the payer's transaction replaced with the record absent: `Consumed`, no later write quoted (the record present: `Landed`, the control)); `placeholders_are_fresh_random_bytes` (a registration with two
+signature fields of one length: no bytes repeated between the two placeholders nor between two quotes of it, one
+placeholder in both fields the red case); `placeholder_lengths_are_the_signers` (P-256: `pop` and a record's
+`signature` 64 bytes each, the gas table's 128-byte `sig_bytes` row the red case; ML-DSA-65: 3,309; a WebAuthn assertion: 1,248 at the review and at the send quote of a shorter assertion, N equal at both, a length read from a vector shorter than the cap or from a gas table row the red case; an authenticator's answer above the signer's cap: refused, zero sends, one at the cap sent as the control);
+`the_l1_fee_bound_holds_for_any_signature_bytes` (an `OpStack` chain profile whose fake oracle runs
+op-geth's `FlzCompressLen` and the Fjord cost: for an ML-DSA `register` the quoted L1 fee is at or above the fake's
+fee of the signed transaction with the real signature, with the signature field all zero bytes and with it fresh
+random bytes, and no `getL1Fee` request carries the placeholders, the control; the oracle's bound at the plain
+length N, exceeded by the real and the random signature, the red case; an oracle not on Fjord: the fee of N bytes
+of `0xff` at or above the three, a read over an envelope holding zero bytes below, the red case; a `cacheExpandedKey` part, which carries no UA signature: the quoted L1 fee at or above the fake's fee of the payer-signed transaction and no `getL1Fee` request made for it (the fake's `getL1Fee` over its unsigned envelope, below that fee, with a cost cap between the two: the red case); one `register` on each of an `OpStack`, an `InEstimate` and a `Linea` chain profile: and one `cacheExpandedKey` part whose estimate is above the table's figure: the fee requests recorded are that chain profile's cell in CLI-SDK-0030's table and no other (on Fjord a `getL1Fee` request, not on Fjord a `getL1Fee` request carrying a byte other than `0xff`, an `InEstimate` `register` quoted without its read, an `InEstimate` L1 component added to the part's estimate, a `linea_estimateGas` request made for a write of the registration: the red cases; an operation outside the registration asking it on that chain profile, CLI-SDK-0033 (140): the control));
+`register_unsigned_call_is_a_refusal_check` (the expected revert quoted at the table's figure; any other
+revert the refusal, zero sends; a passkey reviewed as `registerWebAuthn`, zero `Authenticator` calls at the review
+and at the quote, after the approval one for the PoP and one per payment KEM entry: three with both families
+listed, one with both switched off, the control; a secure-element row's `register` with the same counts); `set_payment_kem_key_goes_to_the_holder` (a line of two generations, a
+generation-1 UA through the bound generation 2: the write built for generation 1 and its `UAUnauthorized(ua)`
+passed, the control; a target other than the holder: the refusal, zero sends);
+`a_payment_only_value_signs_one_record_and_no_pop` (a registered UA missing only a payment KEM record; an
+unregistered UA, the PoP and the entry, the control); `a_refusal_past_the_signature_is_refused_by_the_sender` (a family
+unlisted after the review and carried in `register`: refused by the sender's simulation after the confirmation,
+zero broadcasts, no later write quoted; the same family as a split's `setPaymentKemKey`: refused at its quote,
+before any signature leaves, the control; a family unlisted after that simulation: one send, shown as sent and
+reverted by its operation id, no later write quoted);
+the forge test of (5), red case and control per kind, and a signed `setPaymentKemKey` for a UA a predecessor holds
+sent to the later generation, `UAUnauthorized(ua)` (to the holder: stored, the control). Mutants:
+`register-signs-unneeded-pop` (a PoP made for a value without `register`), `register-stored-part-resent`,
+`register-split-ignores-pending-cache`, `register-quote-sends-signature` (the signed calldata in a request before
+the confirmation), `register-any-revert-passes` (the refusal check passing every error), `register-empty-signature-quoted`
+(a signature field left empty in the unsigned call), `register-placeholder-repeated` (one placeholder's bytes in two
+fields), `sim-refusal-omits-the-endpoint-line`, `reverted-shown-as-not-sent`,
+`linea-fee-request-in-the-registration`,  `l1-fee-read-on-the-placeholders`,
+`l1-bound-at-the-plain-length`, `placeholder-at-the-padded-length`, `endpoint-line-on-an-unsigned-write`,
+`sim-refused-operation-shown-as-dropped`, `l1-fee-read-on-an-unsigned-write`, `placeholder-length-from-a-vector`,  `reverted-from-an-earlier-record-read`, `landed-from-a-fallback-record`, `later-write-sent-after-restart`, `pending-entries-dropped-at-the-stop`, `second-proof-sent-at-resume`, `kept-entry-signed-again`, `pop-kept-by-ua-alone`,  `l1-component-added-to-an-estimate`, `consumed-left-in-flight`, `payment-kem-write-to-the-bound-registry`, `payment-kem-unauthorized-passes-off-holder`,
+`passkey-asserts-at-review`, each killed by its test.
+
+**The one exception to this plan's rule on binding files and commands (round-5 reread P5-3).** `Account` is in both
+source scans and `prepare_register` is bound today, so this task's commit, and no other of this plan, edits
+`clients/scaas-sdk/src/binding_list.rs`, `tests/binding.rs`, `clients/scaas-cli/src/calls.rs` and `tests/cli.rs`
+and regenerates every language's surface under G-bind: `review_register`'s row with its blocking twin, the
+unsigned registration as a bound object beside `RegistryWrite`, `prepare_register`'s changed input, and the two
+commands (`account review-register` prints the review and asks nothing; `account prepare-register` reviews, asks,
+signs and sends, its texts L6 Task 5's), the tests' floor counts moved old → new. L6 Task 13 asserts these rows
+and adds none.
+
+Tests, on the fake chain with a counting signer and a prover whose two runs give two proofs:
+`review_register_signs_and_sends_nothing` (both counters zero; `prepare_register` after it as the control);
+`prepare_register_signs_the_reviewed_bytes` (each write equal to its reviewed payload outside the signature
+bytes, `pqzPopHash` and the proof byte-equal, the prover's run count and the request record unchanged across the
+call); `review_register_lists_every_write`, one case each: a missing cache part, a hash-committed KEM key, a
+split, a registered UA missing its KEM fill, with one `register` as the control;
+`review_register_quotes_every_write` (a missing gas table row is `GasUnquoted`, zero signatures);
+`review_register_names_an_unlisted_family_left_out` (a listed family as the control; no family listed: no entry,
+one signature); `prepare_register_signs_once` (a second call, and a value of another SDK instance,
+`PreparedUnknown`, the signature count unchanged); `a_moved_chain_is_refused_at_the_write`, one case each (a
+family no longer listed, its entry a split's `setPaymentKemKey`; the UA registered by another sender): the
+affected write refused before its send,
+zero sends of it, the unchanged chain as the control; the binding test and the CLI's
+both-ways test red without the row, the twin or a command. Mutants: `review-register-signs` (a signature made in
+the review), `register-reproves-at-sign` (the proof made again in `prepare_register`), `register-rebuilds-at-sign`
+(the payloads built again from a chain read), `review-register-unquoted` (a write's quote left out),
+`review-register-omits-cache`, `review-register-omits-kem-fill`, `register-signs-twice`, each killed by its test.
+
+- [ ] **Step 1: tests** (ZAP-0077's registration vectors, each on the fake chain): the default registration
+  carrying both families' version 1, in one transaction where it fits and as `register`, `storePqzPop`, then the
+  `setPaymentKemKey` steps where it does not, both forms leaving the same state; a restart between the steps
+  resumed; on the cached path an `mldsa65` registration with both families splitting by the regular cap on a 200 M
+  block; `RegistryReleaseUnsupported` with zero sends; a `PaymentKemFamily` simulation refusal registered with zero
+  entries sent; a FROST registration carrying none; one family switched off; a blob registration read back with no
+  entry; a front-run registration repaired by `setPaymentKemKey`; in a build without the PQZ pool's signer, the
+  default registration refused `FeatureMissing` with zero sends on a counting gateway and RPC list, and the same
+  registration with `pqz_pool` off sent with family 1 alone (the control).
+- [ ] **Steps 2–4:** red, implement in the existing split (`registration_gas` and its steps), green; G-sdk with
+  `--lib --test account_ops`, G-bind (the attributes' record is exported).
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=10`): `reg-unlisted-family-sent`; `reg-release-check-dropped`;
+  `reg-entry-step-uncapped`; `reg-repair-skipped-on-already-registered`; `reg-msig-carries-entry`;
+  `reg-missing-signer-family-dropped` (the family silently left out instead of refused); each killed by
+  its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T10: payment KEM entries at registration`.
+
+**Closes:** ZAP-0077's registration row for family 1; ZAP-0054's wallet rule at registration.
+
+### Task 11: `zether_anon_publish_kem` and the first receive (ZAP-0077; ZAP-0054; ZAP-0087)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Task 10; L3 Tasks 9, 19.
+
+**Required properties:** a KEM version is published as the registry's `setPaymentKemKey`, relayed by the gateway's
+registry writes, fee 0 allowed, its ZAP-0075 row confirmed; on the user's choice it is dedicated to a token
+(Task 12). A request, publish-request or publish-KEM call on a UA whose family-1 version 1 is not registered (absent from
+`paymentKemAt` for `(ua, 1, 1)`, a dedicated version published first not counting; ZAP-0077's first-receive row,
+restated after round-2 review Z-4) first publishes version 1, then, for a call that names or publishes a dedicated
+version, that version once version 1's record has landed, then only the request the call names once its version's
+record has landed, each final by the chain's rule. **Nothing signed waits** (ruling 6; ZAP-0077's Change of
+2026-12-09): each later step is prepared and signed only after the record it waits for is final, as a row of its own
+in the same group (Task 2); between the steps the store holds no signed later step and the display shows it pending; if the key is locked when the record lands, it stays pending until the next unlock. For
+an `msig` or a group-key UA
+only on the group's explicit choice, ZAP-0053's custody terms shown before any participant signs; on a view handle
+`AnonTierRefused`, zero sends. The operation ends on CLI-SDK-0018's registry record.
+
+- [ ] **Step 1: tests:** a version published and landed; the first receive: the record sent, the request refused
+  to issue while the record is not final, issued after; `first_receive_holds_nothing_signed` (between the steps
+  the store and `sdk.state` searched: no signature and no row for the second step; after the record is final, one
+  new row of the same group); the record final while the key is locked: pending, then sent after the unlock; a
+  family switched off at registration registered at its
+  first request; a view handle's first receive refused with zero sends; a FROST UA's first receive showing the
+  custody terms before the group signs; ZAP-0077's Z-4 tests (a first `zether_anon_request` and a first
+  `zether_anon_publish_request` each under a dedicated version on a UA with no version: version 1 registered first,
+  then the dedicated one, and only the dedicated request issued; the same on a UA that already has version 1: no
+  second version-1 send; a UA whose only version is a dedicated one published first: version 1 still registered
+  first).
+- [ ] **Steps 2–4:** red, implement, green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=11`): `first-receive-request-before-final`; `first-receive-signs-at-confirm`
+  (the second step signed and written with the first); `first-receive-on-view-handle`;
+  `group-first-receive-without-terms`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T11: KEM versions and the first receive`.
+
+**Closes:** ZAP-0077's payment-KEM-version and first-receive rows.
+
+### Task 12: Dedications (ZAP-0087; ZAP-0077's dedication row; ZAP-0078)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Tasks 5, 11; L3 Task 14.
+
+**Required properties:** the sealed list of dedications (chain, token, version; as display data the dedication
+point and the earlier versions that still cover the token's history) is the SDK's, outside seed-only recovery;
+`zether_anon_dedications_confirm` takes at most 1,024 entries, an empty list a valid answer, shows them, then adds
+those for versions not yet confirmed, the listed versions no entry names being shared; its `Argument` cases are
+ZAP-0077's (an unlisted version; on a per-version handle another version; a contradiction with a held entry; two
+versions for one `(chainUid, token)`; one version for two tokens of one chain; 1,025 entries);
+`KemDedicationsUnconfirmed` holds for a wallet restored from the seed before the confirmation and for any handle
+under a version first seen outside the versions its store knows; `KemVersionDedicated` holds in both directions.
+The late dedication: when a token with a published or a pending request moves to a version, its republication
+(one `setPaymentRequest`, confirmed by the user) is signed and sent only once the version's record has landed
+(ruling 6, as Task 11: no signed republication is held) and shown as pending until it lands; declined or failed, the display keeps saying that payers by UA pay under the earlier version. The
+dedication point is re-read from `UAPaymentKemSet` as display data and is absent when logs are not served.
+
+**Restated from the spec (round 2):** ZAP-0077's dedication test reads "issues with no dedication confirm (its `check` confirmed)": a shared view handle issues only once its `check` is confirmed (Task 16), the dedication rule unchanged.
+
+- [ ] **Step 1: tests** (ZAP-0077's): a restored wallet with two versions issuing zero requests before the
+  confirm and one after, an empty list accepted; a shared view handle whose export names no dedication issuing at
+  once; a version published after an import refused on that handle until confirmed there, and the same on the
+  original spend handle for a version another device published; each `Argument` case beside an accepted list;
+  `KemVersionDedicated` both ways for a request and for a publication, the dedicated pair as control; the late
+  dedication (version 1 → 2: the republication signed and sent only after version 2's record landed, no signature
+  for it in the store before; a payer by UA paying
+  under 1 before and 2 after; a token with a signed request never landed: the republication sent, the pending
+  record dead once it lands); a node serving no logs: the point absent, nothing refused.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=12`): `ded-unconfirmed-issues`; `ded-contradiction-accepted`;
+  `ded-1025-accepted`; `ded-other-token-under-dedicated-version`; `ded-republish-before-record-lands`; each killed
+  by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T12: dedications`.
+
+**Closes:** ZAP-0087's SDK side; ZAP-0077's dedication row and the three dedication refusals; ZAP-0078's dedication
+records.
+
+### Task 13: `zether_anon_request` (ZAP-0077; ZAP-0053's issuance; `KemKeyNotOwn`)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Tasks 5, 11, 12; L3 Task 12.
+
+**Required properties:** the request's named fields (ZAP-0055), `kemPk` among them, issued on the spend handle or
+either view handle through `ua-rs`'s issuance call; `KemKeyNotOwn` when the registry's record for the version is
+not the same seed's (ZAP-0053's same-seed check, read under Task 4's rule); the next unused `k` per payment KEM
+version kept in the sealed store, a fresh `k` per request (ZAP-0052: a payee gives each payer a fresh index), the
+gap limit binding issuance only; the chain word is the registry's and the token the one asked.
+
+**Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-3): the default `k` is one above every `k` of that version issued and every `k` of that version a scanned note used, so a restore never issues a paid `k` again; an explicit `k` is the caller's, used as given. Tests: a restore after a paid request: the default `k` above the paid one; after an unpaid request only: that `k` may be issued again (the stated limit). A request on a UA without version 1 takes version 1 first (Task 11). The request record's `kemPkHash` (ZAP-0054, owner 2026-12-13) is L2 Task 25d's prerequisite, restated before this task starts.
+
+- [ ] **Step 1: tests:** a `kemPkHash` of another seed refused, the own one issued; two requests with two `k`;
+  the gap limit reached refused as `ua-rs` names it and a `k` freed by a received note issued; a request on each
+  view handle issued (the positive control of Task 16's refusals).
+- [ ] **Steps 2–4:** red, implement, green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=13`): `req-same-seed-check-dropped`; `req-k-reused`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T13: payment requests`.
+
+**Closes:** ZAP-0077's payment-request row.
+
+### Task 14: The published request: publish, read, verify (ZAP-0077; ZAP-0054's payer rule; ZAP-0056 "Paying by UA alone")
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Tasks 4, 5, 12, 13; L3 Tasks 11, 12.
+
+**Required properties:** `zether_anon_publish_request` (the spend handle) signs and sends the registry's
+`setPaymentRequest`, `seq` from the token's current count, fee 0 allowed; the signed record is kept pending in the
+sealed store until it lands or is dead (the token's count passed its `seq`), its display saying anyone may land a
+pending one; a token's dedication covers its published request. `zether_anon_published_request` (anyone) reads
+what `paymentRequestLatest(payee, 1, token)` and `paymentKemAt(payee, 1, kemVersion)` return as storage words and
+SSTORE2 code at the pinned layout, under the decryption-read rule, the pointer list's length word bounded before
+any piece is read; `AnonRequestNone` with none published; both records verified by `ua-rs`'s check (both digests
+rebuilt from the words read, both signatures under the registration's whole key data whose hash is the payee's UA,
+a quorum needing an ERC-1271 member refused; an `msig` payee, and a payee whose quorum uses an `msig` member, only
+under the majority option with at least three nodes; with three or more nodes every such read under the majority
+option): any failure `AnonRequestUnverified`; then the off-chain request's checks (`KemHashMismatch`,
+`AnonRequestForeign`). Zero sends on every refusal. No read of a secret of the destination.
+
+- [ ] **Step 1: tests** (ZAP-0077's `AnonRequestUnverified` vectors, each on the fake chain's lying modes): a
+  substituted `aK`; a substituted `kemPk` with its matching hash; a record signed by a key not hashing to the UA; a
+  version-0-tagged record of an `msig` whose current version is 1 served by one node; an `msig` never updated read
+  from fewer than three nodes, and paid with three that agree; a MuSig2 payee read with only `Q`; a quorum needing
+  an ERC-1271 member; a pointer-list length word above the kind's bound, refused with no piece read (the request
+  count pins it); a genuine version-0 record that landed before an `updateMsig`, read with three agreeing nodes,
+  paid; one of three nodes serving a record signed by retired slots, outvoted; an older genuine request served as
+  the latest, paid to the payee's own address (the residue). `AnonRequestNone`; a request for token A refused when
+  paying token B; a stored `kemPk` one byte off its hash refused, the matching record used; the pending record's
+  life (landed; dead).
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=14`): `pub-signature-unchecked`; `pub-msig-single-node-accepted`;
+  `pub-pointer-length-unbounded`; `pub-token-word-unchecked`; `pub-read-plain-purpose`;
+  `pub-pending-never-dead`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T14: published requests`.
+
+**Closes:** ZAP-0077's published-request row; ZAP-0056's "Paying by UA alone" and "Nothing secret of the
+destination"; `AnonRequestNone`, `AnonRequestUnverified`, `KemHashMismatch`, `AnonRequestForeign` (the read's).
+
+### Task 15: Group custody (ZAP-0077; ZAP-0053; `CustodyAttestationRefused`)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Task 5; L3 Task 13.
+
+**Required properties:** `zether_anon_custody_attest` (the building member) answers the `ZetherPoolCustody`
+attestation for the `msig`, the role (1, 2, 3) and the record's digest; `zether_anon_custody_check` (each cosigner,
+before it approves) verifies it under the member's registered key, as a member of that `msig`, for the digest
+asked, and for role 3 against the member of the role-2 attestation this cosigner kept for the version; any failure
+is `CustodyAttestationRefused` and the cosigner approves nothing; with no kept role-2 attestation the member is
+shown "not verified" and nothing is approved by default; an approved role-2 attestation is kept sealed; the
+attesting member is shown with who can spend, recover and ragequit.
+
+**Restated from the spec (round 2):** ZAP-0053 (round-2 review Z-5): role 1 attests the prepared deposit: its signed struct, the payee's request or none, and its delivery; `ua-rs` rebuilds `rightPair` and `deliveryHash` from them and attests only a record this seed built (L3 Task 13). The call's inputs for role 1 are those three.
+
+- [ ] **Step 1: tests** (ZAP-0053's vectors through the SDK): an attestation naming another member; one bound to
+  another digest; a role-3 attestation by a member other than the version's; one handed with that member's own
+  role-2 attestation while the cosigner kept another's; no kept role-2 attestation; the honest attestation shown
+  and kept.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=15`): `cust-digest-unbound`; `cust-role3-member-unchecked`;
+  `cust-unverified-approves`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T15: group custody`.
+
+**Closes:** ZAP-0077's group-custody row; ZAP-0078's kept attestations.
+
+### Task 16: View keys and the tier refusals (ZAP-0077's last two rows; ZAP-0087; `AnonTierRefused`)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Tasks 7, 12, 13; L3 Task 14. The tier rows of the entries are asserted again by Tasks 20–24 as each
+call lands.
+
+**Required properties:** `zether_anon_view_key_export` (the spend handle; a full handle for either incoming key; a
+shared incoming handle for a per-version one) returns the bytes only after ZAP-0075's row is confirmed, with the
+dedication entries of the export's scope from the sealed store; `zether_anon_view_key_import` gives a view handle of
+that tier, its display listing every registered version with its status; `AnonTierRefused` for a tier or scope
+above the handle's; `Argument` from `ua-rs` keeps its name. A view handle keeps the calls ZAP-0077 lists and is
+refused, with zero sends, every call that proves, signs or seals for another party. The refusal follows from the
+handle's type: the SDK holds no flag that grants a right.
+
+**Restated from the spec (round 2):** ZAP-0077 and ZAP-0087 (verdict Z-1): `zether_anon_view_key_import` shows the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits) and returns it; the export's ZAP-0075 row shows the export's `check`; `zether_anon_view_key_check_confirm` (the imported handle, once, after the user compared; its inputs the handle and the `check` its display showed; another value refused `Argument`, nothing kept); without the confirmation the handle scans and reads but issues no request and makes no export (`ViewKeyCheckUnconfirmed`). Tests: ZAP-0077's `ViewKeyCheckUnconfirmed` row (the substituted `seed`/`key` export and the other-token branch, each with `check` recomputed: the display's value differs, zero requests and no export while its scan runs; the genuine export: zero requests before the confirm, one after; another value refused `Argument`); the tier refusals' positive control "a request on each view handle" runs with its `check` confirmed; a mutant that drops the gate killed by the zero-requests case.
+
+- [ ] **Step 1: tests:** a full export from an incoming handle and a shared or another version's export from a
+  per-version handle refused; a per-version export from a shared handle and the spend handle's exports as controls;
+  the import display; `view_handle_call_table` (a table in the test, one row per call of ZAP-0077's last row and per
+  tier: refused with zero sends, or kept), each call's row added by its own task.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=16`): `tier-export-above-scope`; `tier-refusal-after-send` (the check moved
+  behind the gateway post); each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T16: view keys and tier refusals`.
+
+**Closes:** ZAP-0077's view-key row and its view-handle row (the table; filled by Tasks 20–24).
+
+## Part D — operations
+
+### Task 17: Quotes over the pool's gas rows (ZAP-0078 "Quotes", "The row's key"; ZAP-0077's caps)
+
+**Files:** Modify `src/op/gas.rs`, `src/op/quote.rs`; `gas/{generate.py,test_generate.py,inputs.json}` and
+`gas/reference/` only where L2 Task 32 left the key out; Test `src/op/gas.rs`'s tests and a new `tests/` file
+
+**Waits for:** L2 Tasks 26, 32.
+
+**Required properties:** a pool row is keyed by the entry and its `variant`, the string of ZAP-0080's columns for
+that entry in that table's order, each named by its value, beside CLI-SDK-0009's key (a direct pool call takes its
+domain kind from the token and has no fresh-lane part); a key outside the format is `GasFieldUnknown`; the SDK
+picks the variant from `poolConfig()` and the operation's own fields; a column it may not read without a read keyed
+by the destination (a first credit, a `pendC`-only `pending` of the recipient) takes the dearest row of the entry
+over that column; with no measured row, CLI-SDK-0009's estimate rule, the quote naming its source; every row is held
+to both caps: regular gas over the per-transaction cap or regular + state over the block is `GasAboveTxCap`,
+nothing sent. A token fee has no cap of the SDK's (ZAP-0077): no code adds one.
+
+**Restated from the spec (round 2):** ZAP-0078 (round-2 review Z-9): test: a first `CHAIN_DERIVED` public deposit (`poolDepositCount() = 0`) quoted at its first-insert row, the next one at the steady row.
+
+- [ ] **Step 1: tests:** each entry quoted with the row of its variant on a fixture table; the dearest-row rule
+  with no recipient read in the trace; an unknown key field refused; a depositor kind whose verify is over 2^24 and
+  a deposit over the block `GasAboveTxCap`, one under both caps quoted; no row: the estimate, its source named.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-gas, G-trace. A pin that moves: old → new in the commit.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=17`): `gas-variant-ignored`; `gas-cheapest-on-unreadable-column`;
+  `gas-state-left-out-of-block-cap`; `gas-recipient-read-for-first-credit`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T17: pool quotes`.
+
+**Closes:** ZAP-0078's quotes and row key; ZAP-0077's cap sentence.
+
+### Task 18: The wallet's door: the announce, the id, the status, one relayer (ZAP-0059; ZAP-0089 … ZAP-0091)
+
+**Files:** Modify `clients/scaas-rpc/src/node.rs`, the SDK's gateway choice (`src/wallet/families/mod.rs`'s
+announce reader or its EVM twin), `src/op/submit.rs`; `tests/common/fake_chain.rs`; Test new tests in both crates
+
+**Waits for:** Task 2; L3 Task 4. The node's side is the node's round (controller call 7).
+
+**Required properties:** the SDK reads, per gateway of its list, the announce's `pool_tokens` object for the token
+(`relayer`, `fee_min.withdraw`, `fee_min.deposit_hidden`, `fee0_entries`), bounded and with unknown fields refused
+as the client refuses them today; these are the relayer and fee schedule the withdraws and the hidden deposit take
+(ZAP-0052: the relayers' public schedule, never an odd fee); a pool entry is posted at `POST /v1/op` as named
+fields; a relayer-bound entry (either withdraw, a hidden deposit) is posted to its relayer only, never as the same
+bytes to another gateway; a fee-0 signed entry goes to every gateway chosen that lists it; the `intent_id` is
+computed locally from L3's digests as ZAP-0090's table says and sent with the post; the status's `reason` is read
+as a hint that changes what is shown and never ends an operation (ZAP-0091).
+
+**Restated from the spec (round 2):** ZAP-0077 (ZAP-0089, ZAP-0120): a public deposit, a ragequit or an ASP root (fee 0) goes only to a gateway whose announce lists it in `fee0_entries`; with none of the wallet's gateways listing it, `SubmitPathNone`, zero sends (round-2 reread Z2-5); its signature is checked at door A before any proof work (ZAP-0120: the node's, no SDK check). Test: a ragequit with no listing gateway refused `SubmitPathNone` with zero sends, the same with one listing gateway sent there as control.
+
+- [ ] **Step 1: tests:** the announce parsed, a missing field and an oversized body refused; a withdraw posted to
+  one gateway only while a public deposit fans out (the fake chain's per-gateway counters); the `intent_id` equal
+  to the vectors' digest for the same fields; a `POOL_REPROVE` status with the nullifier unspent: the row is not
+  Ended.
+- [ ] **Steps 2–4:** red, implement, green; G-rpc, G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=18`): `door-relayer-bound-fans-out`; `door-status-ends-row`;
+  `door-intent-id-from-gateway` (the id taken from the answer); each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T18: the wallet's door`.
+
+**Closes:** ZAP-0078's write rule and its exception; the client side of ZAP-0089 … ZAP-0091.
+
+### Task 19: The reference string (ZAP-0078 "The reference string")
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file reading
+`smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`
+
+**Waits for:** L3 Task 15.
+
+**Required properties:** the release's final transcript (the extracted file of 3,552,323 bytes, never the
+published 254 MB one) reaches the facade once per release. **The download** (ruling 12; ZAP-0078's Change of
+2026-12-09): the chain profile names where the file is; the SDK fetches it through `scaas-rpc`'s node list
+([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md): failover by default, never two sources mixed into one file),
+bounded in length before the bytes are kept, then compares its sha256 with the release's row
+(`POOL_TRANSCRIPT_SHA256` as the release data carries it; the SDK's source holds no hash constant of its own) and
+only then hands it to the facade, which checks again. A file that fails either check is discarded, never cached
+and never handed on; with no source left the proving calls answer the refusal by name, zero sends. No truncated
+file is accepted. The fetch is a public read fixed by the configuration alone, made outside any preview (it joins
+Task 4's trace and is never started between a `prepare` and its confirmation).
+
+- [ ] **Step 1: tests:** the vector file served by the fake source the profile names, fetched once and reused by
+  a second proving call with no second fetch; negatives, each beside that control: a file one byte off (refused at
+  the SDK's hash check, the facade not called, nothing cached); a file a byte short; an oversized answer cut off
+  at the bound; the first source serving a wrong file and the second the right one (the right one used, the wrong
+  one's bytes nowhere); every source wrong (the named refusal, zero sends of the operation); a profile naming no
+  source (the named refusal, no request); a release row changed by one byte (the genuine file refused: the check
+  reads the row); the fetch absent from the request trace of a `prepare`.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=19`): `srs-cached-before-check`, killed by the one-byte-off test (nothing
+  cached); `srs-hash-check-skipped` (the SDK hands the bytes on unchecked: the facade-not-called assertion red);
+  `srs-url-from-caller-not-profile`; `srs-fetch-outside-node-list` (no failover: the second-source test red);
+  `srs-two-sources-mixed`. A hash constant in the SDK's source is a review item, not a mutant.
+- [ ] **Step 6: Commit** `zether-pool L4 T19: the reference string`.
+
+**Closes:** ZAP-0078's reference-string sentence with its Change of 2026-12-09.
+
+### Task 20: `zether_anon_deposit_public` (ZAP-0077; ZAP-0056; ZAP-0059)
+
+**Files:** new code under `src/confidential/`, `src/op/prepared.rs`; Test a new `tests/` file
+
+**Waits for:** Tasks 2, 5, 14, 17, 18; L3 Tasks 10, 11, 16, 19; L2 Task 17.
+
+**Required properties:** inputs token, denomination, payee (a request, a payee UA alone whose published request the
+SDK reads and verifies by Task 14, or none for self); the SDK's own refusals are `AnonRequestForeign`,
+`KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`, each with zero sends, and nothing the contract
+enforces; on an off-chain request the trace holds no read keyed by the payee; the review shows what the step
+reveals (ZAP-0059, §12's row) and ZAP-0075's terms, which `ua-rs` checks against the struct before it signs; under
+`CREATOR` for another owner `passed = 1` and the creator memo; under `NAMED_ASP` for another owner the warning of
+ZAP-0046; the outgoing deposit and the paid request with the payee's `kemPk` are kept sealed; the output is the
+label and the leaf index; a group's deposit carries the custody check of Task 15. A view handle is refused.
+**The dummy delivery record** (ruling 11; ZAP-0052's Change of 2026-12-09): a named input the caller sets, off
+unless set; set on a self-deposit, the SDK has `ua-rs` build a dummy record of a real record's lengths and the
+deposit carries it, so its delivery slot is written as a payment's is; the quote prices it (its state gas is in
+the gas row's variant) and the review names it; set with a payee, `Argument`, zero sends (controller call 11).
+
+- [ ] **Step 1: tests:** a self-deposit, a deposit on a request and one by UA alone, each landed on the fake chain
+  and found by the payee's scan; each refusal with zero sends beside its control (another token, another
+  `chainUid`; a `kemPk` one byte off; none published; an unverified record); the trace rule on an off-chain
+  request; the kept records; the view-handle row; `self_deposit_dummy_record` (the input set: the delivery record
+  present on the fake chain with a payment's lengths, the own scan still finding the note once, the quote above
+  the unset one by the row's state gas; unset: no record, the control); the input set with a payee refused, zero
+  sends.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=20`): `dp-dummy-input-ignored`; `dp-dummy-written-unasked`;
+  `dp-chain-word-unchecked`; `dp-kem-hash-unchecked`;
+  `dp-payee-key-read-on-request`; `dp-creator-passed-zero-for-other-owner`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T20: public deposit`.
+
+**Closes:** ZAP-0077's public-deposit row.
+
+### Task 21: `zether_anon_deposit_hidden` (ZAP-0077; ZAP-0059; CTR-ZTH-0005's Change of 2026-12-08)
+
+**Files:** new code under `src/confidential/`, `src/op/prepared.rs`; Test a new `tests/` file and
+`tests/confidential.rs`'s paired traces
+
+**Waits for:** Tasks 2, 5, 14, 17, 18, 19; L3 Tasks 10, 11, 16, 19; L2 Tasks 18, 35.
+
+**Required properties:** inputs token, amount, payee (as the public deposit's), the dummy delivery record's input
+as Task 20's (ruling 11; its tests and its two mutants repeated for this entry), relayer and fee schedule from the
+announce, the fee paid as `t.beneficiaryUA`; the beneficiary is the announced `relayer` word as it is, of any UA
+kind: no check of its kind or registration in the SDK; the same four refusals with zero sends. The entry's
+transfer debits the depositor's Zether account, so its `prepare` follows CLI-SDK-0010's order of a decrypting
+operation: every request before the facade's prove call, none after, on success or refusal; the review quote makes
+no request; `submit` checks freshness, the gateways and the payer after the confirmation. The entry is
+relayer-bound (Task 18). A rebuild for another relayer re-signs at the same `sendCounter` with a fresh `t.salt`
+(ZAP-0053's `ρ` rule: the two builds share no `ρ`), Task 28's.
+
+- [ ] **Step 1: tests:** the three payee forms landed and scanned; the refusals with zero sends; a beneficiary of
+  each UA kind the fake gateway can announce built and sent unchanged; the paired request traces at `prepare`
+  and at the review quote, beside `zether_prepare_requests_equal_for_every_outcome` (a covered and an uncovered deposit, and each refusal of the facade,
+  make the same multiset of requests; BCF-0003, OPL-0007); the source-order scan of `confidential/mod.rs` covering
+  the new function.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=21`): `dh-read-after-prove` (one request added after a successful proof);
+  `dh-quote-reads-head`; `dh-beneficiary-kind-check` (a pre-check added: the any-kind test goes red);
+  `dh-fee-off-schedule`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T21: hidden deposit`.
+
+**Closes:** ZAP-0077's hidden-deposit row; CTR-ZTH-0005's Change at this layer; BCF-0001 and BCF-0003 for the
+class.
+
+### Task 22: `zether_anon_withdraw` (ZAP-0077; ZAP-0052; ZAP-0059)
+
+**Files:** new code under `src/confidential/`, `src/op/prepared.rs`; Test a new `tests/` file
+
+**Waits for:** Tasks 2, 4, 7, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21; **the owner's default for the set of
+offsets, before this task is built** (ruling 9; open point 1).
+
+**Required properties:** inputs token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee
+schedule, under `CREATOR` an in-pool payee's request (checked as a deposit's: `AnonRequestForeign`,
+`KemHashMismatch`); the proof is built against the newest root, read at the head by Task 4's rule, the path from
+the leaf pages; `validUntilBlock` comes from a fixed set of offsets from the current block, never a free value: the set is a
+`Limits` value (ruling 9; ZAP-0052's Change of 2026-12-09), its default a placeholder (`<owner's default>`) until
+the owner gives it, and no figure for it is written in this plan or in SDK code before that; the
+`ctx` binds the relayer and the fee; the review shows the fee in token units (the only guard, ZAP-0077) and warns
+before a full public withdraw of a hidden deposit and on a recipient linked to the depositor (ZAP-0052); the SDK
+only warns and takes the amount the caller gives: it neither rounds nor splits (ruling 10). The class decrypts in
+`prepare` (ruling 7): its `prepare` follows CLI-SDK-0010's order as Task 21's does (every request before the
+facade's prove call, none after; a request-free review quote), tested by Task 29. The
+withdraw is approved, not signed: the confirmation is CLI-SDK-0009's; by default it goes through a relayer's door;
+a self-relay only on the user's explicit choice after the display names the link, without it zero sends. A view
+handle is refused.
+
+**Restated from the spec (round 2):** ZAP-0077's stated limit (owner 2026-12-13, review B-1): a plain public-amount withdraw whose note another device of the same seed spends with the same amount and fee leaves no record of who was paid; no event read or record field is added to decide it (`payout: unproven` as before).
+
+- [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
+  impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
+  own, so the test names no default); the two warnings present as review items; a full public withdraw sent at
+  exactly the caller's amount after the warning (no rounding, no split: one operation, one amount);
+  the self-relay sent only after the confirmation that names the link, zero sends without it; the trace: no read
+  keyed by the note, the root from the head, nothing of the head shown.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=22`): `wd-old-root` (a root other than the newest); `wd-free-expiry`;
+  `wd-self-relay-without-confirmation`; `wd-full-withdraw-warning-dropped`; `wd-amount-rounded-by-sdk`;
+  `wd-offsets-constant-in-code` (the set read from a constant, not `Limits`); `wd-path-from-keyed-read`; each killed
+  by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T22: withdraw`.
+
+**Closes:** ZAP-0077's withdraw row; ZAP-0052's root, fee, expiry and recipient rules; ZAP-0059's self-relay rule.
+
+### Task 23: `zether_anon_withdraw_hidden` (ZAP-0077; ZAP-0056)
+
+**Files:** as Task 22; Test a new `tests/` file
+
+**Waits for:** Task 22; L2 Task 22.
+
+**Required properties:** inputs token, note, the recipient Zether UA with its key `Y_rcpt` (an input from the
+recipient; the SDK checks nothing more and reads nothing keyed by the recipient: a wrong key is the contract's
+`BadCreditSigma`), amount, relayer and fee schedule, `auditorCopy` (read under `OPTIONAL` only, included by default;
+always built under `FULL`, never under `NONE`), under `CREATOR` an optional change payee's request, which may name
+another UA than the credit's recipient; the gas row takes the dearest variant over the recipient's unreadable
+columns (Task 17).
+
+**Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-13): the prover's input refusal for a mismatched recipient pair reaches the caller as `AnonRecipientKeyMismatch`, zero sends; the SDK checks nothing more. Test (round-2 reread Z2-4): a `Y_rcpt` of another UA refused under that name, zero sends; the recipient's own key proved as control.
+
+- [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
+  the three modes; a wrong `Y_rcpt` reaching the caller as `BadCreditSigma` from the simulation, with no SDK
+  refusal before it; the change payee's request refusals; the trace holding no read keyed by the recipient.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=23`): `wh-recipient-key-read`; `wh-copy-dropped-under-full`;
+  `wh-copy-built-under-none`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T23: hidden-amount withdraw`.
+
+**Closes:** ZAP-0077's hidden-amount row; ZAP-0056's `Y_rcpt` sentence.
+
+### Task 24: The ragequit and the cooperative exit (ZAP-0077; ZAP-0022; `HandoffMismatch`)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Tasks 2, 4, 7, 17, 18; L3 Tasks 3, 18, 19; L2 Task 20.
+
+**Required properties:** `zether_anon_ragequit` takes token and note or label and builds the entry with no keyed
+read: the depositor and the payout source from the label's deposit record in the scanned pages, the leaf index, the
+opening and the stored leaf from the selected live note of the locally rebuilt line (a change note at the preceding
+spend's `changeIndex`, never at the record's `leafIndex`). `zether_anon_ragequit_prove` (the owner) takes the two
+shown terms and returns the handoff: the public fields it proved over and the proof, its fixed length checked.
+`zether_anon_ragequit_sign` (the depositor) answers `HandoffMismatch` before it signs for each case ZAP-0077 lists,
+the proof checked by `poolVerifyRagequit` against the statement rebuilt from the handoff's fields and the stored
+leaf; a wallet sharing no private state with the owner's builds the entry from the handoff alone. View handles are
+refused all three.
+
+- [ ] **Step 1: tests:** a ragequit of a deposit's note and of a change note built from the live note's index and
+  opening, landed, paying its remaining value (R2-2); preparing and cancelling each with the trace held to Task 4's
+  rule (RR-3); the cooperative exit across two SDK instances over separate stores; `HandoffMismatch` for another
+  label, a `leafIndex ≥ nextIndex`, a spent nullifier, one `≥ r`, another amount, a passed `validUntilBlock`, a
+  proof a byte short and one failing locally, each with zero sends beside the matching handoff.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=24`): `rq-index-from-deposit-record`; `rq-keyed-deposit-read`;
+  `hand-proof-unverified`; `hand-depositor-unchecked`; `hand-amount-unconfirmed`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T24: ragequit and the cooperative exit`.
+
+**Closes:** ZAP-0077's ragequit row; ZAP-0056's "Building an entry reads nothing keyed".
+
+### Task 25: When a pool operation ends (ZAP-0077 "When an operation ends"; CLI-SDK-0018)
+
+**Files:** Modify `src/op/follow.rs`, `src/op/state.rs`; Test a new `tests/` file
+
+**Waits for:** Tasks 2, 4, 20–24.
+
+**Required properties:** a pool row ends only on a chain fact read from the ordered pages at a final block, never
+by a read keyed by the note: **landed** when the record the operation writes is there with its own values (a
+withdraw: its nullifier with kind 1 or 3 and `leaves[changeIndex]` equal to the change leaf it proved; a ragequit:
+kind 2; a deposit: its label with the leaf it built; an ASP root: `aspSeq` at its `seq` with its root; a KEM
+version: the registry record); **consumed** when another operation wrote that record (the depositor's ragequit
+ahead of the payee's withdraw: shown revoked, never paid; a deposit's counter used by another build's label);
+**expired** when `validUntilBlock` is below a final block's number with the record absent. No pool operation has a
+cancel; a row is shown live until one of the three. The relayed exclusion keeps CLI-SDK-0018's facts (the router's
+event and nonce). A gateway's status never ends a row (Task 18).
+
+**Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-8): an ASP root's ring slot is its `seq`'s while `seq ≤ aspSeq < seq + 30`, compared without subtraction; with `aspSeq < seq` the post has not landed and is pending whatever the slot holds; consumed only when the slot holds another root inside that range. Test: an ASP root of `seq` 42 read at `aspSeq` 41, its slot holding `seq` 12's root: pending, neither landed nor consumed.
+
+- [ ] **Step 1: tests:** one per fact and class; a `CREATOR` withdraw consumed by the depositor's ragequit shown
+  revoked, never landed; a withdraw past its block bound shown expired, never cancelled, and not expired while the
+  bound is only below the head; a landed nullifier with another change leaf not "landed" for this row; the follow's
+  trace under Task 4's rule.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=25`): `end-kind-unchecked`; `end-change-leaf-unchecked`;
+  `end-expired-at-head`; `end-follow-keyed-nullifier`; `end-cancel-offered`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T25: terminal facts`.
+
+**Closes:** ZAP-0077's terminal facts; OPL-0003's sentence on a row's block deadline for the pool's rows.
+
+### Task 26: The issuer's and the ASP's calls (ZAP-0077's "issuer and ASP" row)
+
+**Files:** Modify `src/admin.rs`, `src/surface.rs`, `tests/completeness.rs`; Test `src/admin_tests.rs` and a new
+`tests/` file
+
+**Waits for:** Tasks 2, 4, 17, 18; L3 Tasks 2, 19; L2 Tasks 23, 24, 25.
+
+**Required properties:** `admin::zether_anon_exclude` (direct `poolExclude`, or the router's `mtxZetherPoolExclude`)
+takes token, label and builds `ref`, the siblings from state by the facade's tree call;
+`admin::zether_anon_set_asp_root` takes root and `seq`; each takes its own key, never a pool handle; a `ref` staled
+by a deposit (`AssociationPathStale`) is rebuilt and its ZAP-0075 row shown again before it is signed again, never
+re-signed unseen; `UAZetherPoolExclude` leaves `PLANNED` in `src/surface.rs` and has exactly one entry point.
+
+- [ ] **Step 1: tests:** an exclusion direct and relayed, landed, the label `excluded`; an ASP root landed at its
+  `seq`; `AssociationPathStale` from the simulation: no second signature before a second confirmation (the facade's
+  sign counter), then the rebuilt entry landing; `completeness.rs` green with the pair as an entry point.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk with `--test completeness`.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=26`): `excl-resign-unseen`; `excl-ref-from-caller` (the siblings taken as an
+  input); each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T26: exclusion and ASP root calls`.
+
+**Closes:** ZAP-0077's issuer and ASP row.
+
+### Task 27: `zether_anon_audit_scan` (ZAP-0077's auditor row; ZAP-0040; ZAP-0013)
+
+**Files:** new code under `src/confidential/`; Test a new `tests/` file
+
+**Waits for:** Tasks 4, 6; L3 Task 23; L2 Tasks 21, 22.
+
+**Required properties:** the auditor's own key, never a pool handle; the reads are Task 4's whole pages (the labels
+from `poolDeposits`, each withdraw's link words and `keyEpoch` from `poolSpends`); each record is read by
+`zetherPoolLinkRead` with its location and words; the output is the deposit and payout amounts, each withdraw's
+label under the link, the hidden credits' copies; a record of another `keyEpoch` and an absent copy are reported as
+`ua-rs` answers them, with no request, event or timing that differs.
+
+**Restated from the spec (round 2):** ZAP-0077's round-2 control (review Z-14): the auditor's scan of an unspent hidden deposit whose copy was omitted: `absent`, no amount, and one with the copy read as control.
+
+- [ ] **Step 1: tests:** a fresh auditor recovering `state.json`'s history against the log-less recording node,
+  the trace under Task 4's rule; a key replacement between two spends: each record read under its epoch's key; an
+  absent copy shown `absent`, a genuine zero shown 0.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=27`): `aud-keyed-link-read`; `aud-absent-as-zero`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T27: auditor scan`.
+
+**Closes:** ZAP-0077's auditor row; ZAP-0056's auditor sentences.
+
+### Task 28: Another relayer, the window, the cells (ZAP-0059 "Another relayer"; ZAP-0060; OPL-0002, OPL-0006, OPL-0008)
+
+**Files:** Modify `src/op/submit.rs`, `follow.rs`, `state.rs`, `handoff.rs`; Test new `tests/` files and
+`src/op/tests.rs`
+
+**Waits for:** Tasks 2, 18, 21–25.
+
+**Required properties:** on a relayer's refusal or a timeout the SDK builds again for the next relayer of its list
+(a withdraw: `ctx` bound to that relayer and its fee, a new proof; a hidden deposit: Task 21's re-sign), each new
+fee shown and confirmed again unless the first confirmation covered the whole list at one fee; each attempt is a
+row of its own in a state of S3's §3, the rows of one operation sharing a group id (ruling 5; OPL-0001's Change of
+2026-12-09), with no state added and no row holding two builds; the operation's public state is read over its
+group: live until one row lands or each expires at its block bound, the earlier shown as still live, the others
+`consumed` once one landed. On
+`POOL_ROOT_STALE` or `UnknownRoot` the SDK re-proves only when its own read of the whole ring at the head no longer
+holds the proof's root; otherwise the answer is that relayer's refusal and the next relayer is taken. After
+`UnknownAspRoot` it rescans first and, when the label is no longer in the set, ends the operation with the note's
+state instead of proving again. For the pool's classes every cell of S3 §5 that Task 2 wrote has a test asserting
+its outcome and its request count, zero for a refusal (OPL-0002): `hand_off` and `drop_unsent` `Argument`, a second
+`submit` `PreparedUnknown`, `resend` on an Ended row `Argument`, an imported row passed by until
+`follow_imported`; each row of §5's crash table that the classes can reach has its interruption test (OPL-0006: a
+store that fails the next write, or a fresh `Sdk` over the same store, then `resume`); a self-relayed withdraw's
+payer nonce follows OPL-0004's row for a decrypting or a non-decrypting operation as Task 2 placed the class; the
+operation's public state says, for a sent pool row, that it may still land until its block bound or until its
+record is written, whatever a relayer answered, and never "failed" or "cancelled" (OPL-0008, ZAP-0077).
+
+**Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: the re-proved attempt held until that job reads `dead`.
+
+- [ ] **Step 1: tests:** the first relayer refusing, a second build bound to the second relayer, both attempts
+  shown live until one lands, the other then `consumed`; `attempts_are_rows_of_one_group` (two rows, one group id,
+  each with its own relayer, fee and block bound; an unrelated operation in another group; the group id public
+  and holding nothing of the note); a restart between the attempts: both rows resumed; a new fee shown again, and not shown when the first
+  confirmation covered the list at that fee; `POOL_ROOT_STALE` while the own ring read still holds the root: no
+  proof, the next relayer; the root gone: one re-prove; `UnknownAspRoot` with the label excluded: no proof, the
+  note's state; the cell tests; the interruption tests (before the write ahead; after the write, before the send;
+  after a send, before the row is written `sent`).
+- [ ] **Steps 2–4:** red, implement, green; G-sdk with `--lib`, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=28`): `fo-same-bytes-to-second-relayer`; `fo-new-fee-unconfirmed`;
+  `fo-earlier-attempt-shown-dead`; `fo-second-attempt-overwrites-row`; `fo-attempts-in-two-groups`;
+  `win-reprove-on-any-stale`; `win-reprove-after-excluded-label`;
+  `cell-drop-unsent-accepts-pool-row`; `crash-resume-skips-sent-write`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T28: failover, the window, the machine's cells`.
+
+**Closes:** ZAP-0059's relayer paragraph; ZAP-0060's SDK rules; OPL-0002, OPL-0006 and OPL-0008 for the pool's
+classes.
+
+## Part E — before the confirmation, events
+
+### Task 29: One request trace for every outcome, and nothing kept of a preview (S4; OPL-0007)
+
+**Files:** Test `tests/confidential.rs` and a new `tests/` file; code only where a test goes red
+
+**Waits for:** Tasks 20–24. Controller call 2. Rulings 7 and 13.
+
+**Required properties:** the decrypting classes are ruling 7's (OPL-0007's Change of 2026-12-09): both withdraws,
+the ragequit, the cooperative exit's proof and the hidden deposit. What is built is ruling 13's: what binds today,
+plus BCF-0005's SDK test as a test of today's behaviour; the wider outcome set of BCF-0003 and BCF-0002, BCF-0004
+wait for the owner's ruling of CLI-SDK-0038. For each of those classes, both paired comparisons exist, at
+`prepare` and at the review quote, over the outcomes BCF-0003 names as far as they bind (CLI-SDK-0010 today: a
+refused preview and a successful preview cancelled at confirm; each refusal of the facade once CLI-SDK-0038 is
+ruled); for every pool class, a prepared value that is never submitted leaves no row in `sdk.state`, no sealed
+record and nothing in a profile export (the SDK writes an operation's row only in `submit`; BCF-0005 binds the
+layers above once ruled); nothing built from a preview (a statement, a proof, a calldata, their sizes or hashes, an
+L1 price asked of an endpoint) reaches any endpoint before `submit`.
+
+- [ ] **Step 1: tests:** the paired traces per class, five classes at both steps (a note that proves and one the
+  facade refuses make the same multiset of requests); the source-order scan covering the five prepare functions;
+  `cancelled_pool_preview_leaves_nothing` (stores and an export
+  searched after a cancelled preview, beside a submitted one as control); a chain profile with an L1 fee: the quote
+  of a pool operation computed locally.
+- [ ] **Steps 2–4:** red where a class misses the order, fix, green; G-sdk, G-trace.
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=29`), S4 §6's: one request added after a successful preview of each class;
+  a draft written to the sealed store at `prepare`; each killed by its test.
+- [ ] **Step 6: Commit** `zether-pool L4 T29: pool previews leave nothing`.
+
+**Closes:** BCF-0001, BCF-0003 and OPL-0007 for the pool's classes at the SDK; BCF-0005's SDK row.
+
+### Task 30: The watch during a preview (BCF-0006; owner 2026-12-08)
+
+**Files:** Modify `src/watch.rs`, `src/lib.rs` (`heavy`), the wasm32 surface; Test `src/op/tests.rs` or a new file
+
+**Waits for:** Task 21. Controller call 2: if the tree has the pause, this task adds the pool's prepare to its
+tests and nothing else.
+
+**Required properties:** natively a watch read that falls due inside a preview is issued at its scheduled time,
+whatever the preview's outcome (the prove call runs off the executor). On wasm32 the watch issues no read from the
+start of a preview of a decrypting operation until the application's call on the holder's act: `submit`, or one
+call that ends a preview without sending, which also acknowledges a refused preview and does nothing when none is
+paused; the pause never ends at `prepare`'s return, at the prepared value's expiry or on a timer. No worker is
+required.
+
+- [ ] **Step 1: tests** (S4 §6): on a fake clock, native: a read due inside a successful preview issued on time, as
+  inside a refused one; wasm32's three cases: a refused preview not acknowledged and a successful one not answered
+  issue no read past the prepared value's expiry; each acknowledged, the reads resume.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk with `--lib`, G-wasm, G-bind (a new call on an exported object).
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=30`), S4 §6's: the pause removed; the pause ended at `prepare`'s return for
+  a refused preview; each killed by the wasm32 row.
+- [ ] **Step 6: Commit** `zether-pool L4 T30: the watch during a preview`.
+
+**Closes:** BCF-0006 at the SDK.
+
+### Task 31: Events by subscription (ZAP-0078's last sentence; CLI-SDK-0011)
+
+**Files:** Modify `src/events.rs` and the emit points; Test `tests/history.rs` or a new file
+
+**Waits for:** Tasks 7, 25, 28.
+
+**Required properties:** events for a deposit landed, a note received, revoked or excluded, a withdraw landed,
+consumed, expired or re-proved after `POOL_ROOT_STALE`; an event carries public data and ids only; a note-received
+event is emitted only from a final block; a dropped delivery emits none.
+
+**Restated from the spec (round 2):** ZAP-0078 (round-2 review Z-2): no event is emitted and no watch cursor kept for a hidden set's pool activity (CLI-SDK-0004). Test: a listener subscribed to the SDK's events while a hidden-set account receives and spends in the pool: no event reaches it, an ordinary account's activity does as the positive control.
+
+- [ ] **Step 1: tests:** one per event on the fake chain; the event stream of a scan over records that are not
+  the wallet's equal to an empty scan's.
+- [ ] **Steps 2–4:** red, implement, green; G-sdk, G-bind (the event type is exported).
+- [ ] **Step 5: Mutants** (`ZPL4_TASK=31`): `ev-received-at-head`; `ev-on-dropped-delivery`; each killed by its
+  test.
+- [ ] **Step 6: Commit** `zether-pool L4 T31: pool events`.
+
+**Closes:** ZAP-0078's events.
+
+## Part F — parity, docs, the round
+
+### Task 32: Refusal parity for the SDK's readers, and the refusal table of ZAP-0077 (S6; ZAP-0077 "Tests")
+
+**Files:** Modify `scripts/vector_refusals.py` (its table) when it exists; Create
+`runs/2026-12-09-zether-pool-l4-refusals.txt`
+
+**Required properties:** every refusal list the SDK reads (Task 3) has the SDK's reader in its table line, or "no
+entry point" (RFP-0008); and, from the tree, not from this plan's text, one record line per refusal of ZAP-0077's
+last column: the code, its negative test, its positive control, its killed mutant, and for each "zero sends" the
+counters asserted.
+
+- [ ] **Step 1:** build the record from the tests and the mutant records; a refusal with a missing cell is a
+  finding, fixed in the task that owns it.
+- [ ] **Step 2:** G-refusals; commit `zether-pool L4 T32: refusal parity and the refusal record`.
+
+**Closes:** ZAP-0077's "Tests" paragraph as one checked table; RFP-0008's lines for the SDK.
+
+### Task 33: Component docs and status tags
+
+**Files:** Modify `docs/clients/scaas-sdk.md` (the pool's rules at new `CLI-SDK` anchors; the OPL rules this plan
+built, under `CLI-SDK` ids as S3 asks, with the two sentences of CLI-SDK-0010 S3 found behind the code corrected),
+`docs/decisions/<ID>.md` for each (`scripts/decisions_split.py` keeps the index), the L4 spec's status line, the
+overview's layer table, `docs/superpowers/specs/README.md`'s row; `docs/decisions/CLI-SDK-0038.md` only if the
+owner ruled it.
+
+- [ ] **Step 1:** write each built rule at its anchor, BUILT only where code and tests exist, with the commit;
+  SPECIFIED stays on what waits (an open point's answer, CLI-SDK-0038's ruling, the node's door).
+- [ ] **Step 2:** G-docs, `python3 scripts/test_docs_check.py`; commit `zether-pool L4 T33: docs`.
+
+### Task 34: The local end-to-end (what CI does not run)
+
+**Files:** Modify `clients/scaas-sdk/tests/e2e.rs` (ignored tests, as today's)
+
+**Waits for:** every task above; L2 Task 31 merged; the node's round for the gateway path (controller call 7).
+
+**Required properties:** on anvil with the pool token deployed by L2's scripts: a public and a hidden deposit, a
+scan by the payee, a withdraw on each leg, a hidden-amount withdraw, a ragequit, an exclusion, a fresh-wallet
+recovery, each ended on its chain fact. The gateway path runs only where a built node serves ZAP-0089 … ZAP-0091;
+without it the test self-relays and says so in its summary line.
+
+- [ ] **Step 1:** write the ignored tests; run them alone, as the SDK's gate runner runs `sdk-e2e`
+  (`clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gates.sh`: 6 GB, no other heavy job beside it; ask the owner before
+  the run if other sessions are busy). No timing is read from the run.
+- [ ] **Step 2:** record `step | commit | rc | counts`; commit `zether-pool L4 T34: local e2e`.
+
+### Task 35: The round end ([ARCH-POS-0032](../../decisions/ARCH-POS-0032.md))
+
+- [ ] **Step 1:** on the final tree: G-fmt over every language; G-deps; G-gas; G-bind for every language;
+  G-refusals; the whole mutant list once more (`ZPL4_TASK=all`), the summary committed.
+- [ ] **Step 2:** the full matrix on CI, dispatched by hand on the branch after the owner's word to push (secret
+  scan of the outgoing diff first, `runs/` and JSON included, read the hits, then push by explicit SHA): `gh
+  workflow run ci.yml --ref zether-pool-l4 -f full=ci-full` (`scaas-sdk` in every cell, `scaas-sdk-wasm`,
+  `scaas-sdk-bindings`, `scaas-rpc`, `scaas-cli`, the app cores over the SDK, `ua-rs`, the forge directories, the
+  node, the docs job). The pool cell is added to the `scaas-sdk` job's list in this round, with its header line.
+- [ ] **Step 3:** what CI does not run, on the machine: Task 34.
+- [ ] **Step 4:** record `runs/2026-12-09-zether-pool-l4-summary.txt` (`step | commit | rc | counts`, the CI run's
+  URL). Any edit after it restarts it.
+- [ ] **Step 5:** a `scaas-review` round (skill `scaas-review`; every dimension of `docs/review.md`; one area for
+  the SDK layer, a cross-layer area (L3 ↔ L4, L4 ↔ the node's door, L4 ↔ what L5 will call), a cryptography area,
+  an adversarial area: the lying node, the colluding relayer, the payer who chose the delivery), looped until no
+  P0, P1 or P2 is open; each P0–P2 verified before it is fixed
+  ([ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)). Until an AI audit round covers it: **UNAUDITED**.
+- [ ] **Step 6:** report and hand-off, **only if** `gh run view <run id> --json headSha,conclusion` shows
+  `conclusion = success` and `headSha` equal to `git rev-parse HEAD` of the branch; otherwise back to Step 2. No
+  merge by an agent: the owner merges into `dev`. L5 starts once this layer is merged and reviewed clean (ZAP-0071).
+
+---
+
+## Execution notes
+
+- **Order.** Nothing starts before L3 is merged and reviewed clean (ruling 1). Then 1, then 2 (a spec edit, reviewed) and 3 side by side. Part B: 4 → 5 → 6 → 7; 8 and 9 after 7. Part C
+  beside Part B once 5 is in: 10 → 11 → 12 → 13 → 14; 15 after 5; 16 after 13. Part D after 2: 17, 18 and 19 side
+  by side; 20 → 21; 22 → 23; 24; 26 and 27 beside them; 25 after 20–24; 28 after 25. Part E: 29 after 24; 30 after
+  21; 31 after 28. Part F last: 32, 33, 34, 35.
+- **Gate once on the final tree:** the full matrix runs at Task 35 only; each task runs the gates its Step 4 names,
+  its mutants and every pin it moves, in its own commit.
+- **No full PQZ gate, no `pqz-gate.yml` run, no `proofSystemId` move:** nothing under `pqz-core/` and no transcript
+  or relation moves. A task that finds it needs a change below `ua-rs`'s surface stops and reports: that is L3's or
+  L0's.
+- **A call the SDK needs and `ua-rs` lacks** is an L3 finding: it goes back to that layer with its property and
+  test; the SDK grows no cryptography to bridge it (CLI-SDK-0001).
+- **Counts in existing tests** (`tests/feature_tree.rs`, `tests/completeness.rs`, the gas reference's row counts,
+  the bindings' generated surfaces) move with the commit that moves them, old → new in the commit body.
+- **The trace test is the layer's spine.** Task 4's recorder is extended by every task that adds a read; a task
+  that adds a request and does not add it to the trace's expected set is not done.
+- **Gas rows:** this plan measures nothing. A row Task 17 needs and L2 Task 32 did not write is reported to that
+  task; the quote uses the estimate rule and says so until the row exists.
+
+## What belongs to L5–L7
+
+Named so that no task above grows into it; none of it is built here.
+
+- **L5, the app cores:** fetching an ASP's posted list and handing it over with its size limit (ZAP-0056), any
+  channel for a payment request or a resend, what is shown at the review beyond the SDK's items (a price, a name),
+  BCF-0004's own trace test at the app core's boundary, timers of its own on the wasm32 thread.
+- **L6, the CLI and the bindings:** every command; ZAP-0086's rows (each call of ZAP-0077 bound, or named in
+  `tests/binding.rs`'s Rust-only list); S4's trace test through the CLI's commands; the view key's import file.
+  `tests/binding.rs` leaves the calls of a feature outside the SDK's default ones out, so this layer adds no pool list
+  row; Task 10 alone adds the account module's (`review_register`, its twin and the two commands), under G-bind,
+  which otherwise covers only the exported types this plan moves.
+- **L7, the clients:** the signing screens (ZAP-0083), the wording of each note state and warning, the choice of a
+  rounded or split amount.
+- **The node:** the announce's values, the intake's checks, `POOL_*` reasons, the pool read route for server-side
+  clients.
+- **S6's own round:** the script `scripts/vector_refusals.py` and the retrofit of today's lists.
+
+## Rulings applied (owner 2026-12-09)
+
+The open points this plan listed, as ruled; each is applied in the tasks named. The numbers are the rulings'.
+
+- **Ruling 1, build order (was open point 1).** No early start: no task starts before L3 is merged and reviewed
+  clean (ZAP-0071 as written). Applied: § Prerequisites, Task 1, Execution notes.
+- **Ruling 2, the sealed store (was open point 6).** `ua-rs` returns a sealed box; the SDK stores it in any
+  `SecureStore`; no user profile is required. Applied: Task 5.
+- **Ruling 5, the attempts in S3 (was open point 2).** One S3 row per attempt (each signed build); the rows of one
+  operation share a group id; S3 gains only that field. Applied: Tasks 2, 28.
+- **Ruling 6, a second step that waits for a chain fact (was open point 3).** It is signed only after the record
+  has landed; no signed transaction is held; no new S3 state. Applied: Tasks 2, 11, 12.
+- **Ruling 7, which classes decrypt in `prepare` (was open point 4).** Every `prepare` that proves over a received
+  note, and the hidden deposit. Applied: Tasks 2, 22, 29 (Tasks 23 and 24 through Task 29's scan and traces).
+- **Ruling 8, registration without the other pool's signer (was open point 9).** Refused `FeatureMissing`; the
+  shared row is built once, by whichever L4 round comes first. Applied: Task 10.
+- **Ruling 9, the `validUntilBlock` offsets (was open point 10).** A `Limits` value; the plan keeps a placeholder;
+  the owner gives the default before Task 22 is built. Applied: Task 22; the default is open point 1 below.
+- **Ruling 10, public amounts (was open point 11).** The SDK warns only; the caller chooses. Applied: Task 22.
+- **Ruling 11, the dummy delivery record (was open point 14).** A named input the caller sets; the SDK writes the
+  dummy record. Applied: Tasks 20, 21.
+- **Ruling 12, the transcript (was open point 8).** The SDK downloads it, its source named in the chain profile,
+  through `scaas-rpc`'s node list, then checks the hash against the release's row. Applied: Task 19.
+- **Ruling 13, CLI-SDK-0038 (was open point 7).** Build only what binds today plus BCF-0005's SDK test; the rest
+  waits for the owner's ruling of that entry. Applied: Task 29.
+
+Answered by controller calls (grounded in existing rules; the owner may override each): the verdict-only rules of
+S3 (was open point 5; controller call 6), the node's door (was 12; call 7), the call names (was 13; call 8), the
+beneficiary's line (was 15; call 9).
+
+## Open points for the owner
+
+1. **The default set of `validUntilBlock` offsets** (ZAP-0052's Change of 2026-12-09; ruling 9). The owner gives it
+   before Task 22 is built; until then the plan and the code hold a placeholder and Task 22 does not start.
+
+## Appendix — rule → task
+
+| Rule | Covered by | Note |
+|---|---|---|
+| ZAP-0052 | 13, 18, 21, 22 | the fresh index, the schedule, the root, expiry, the warnings (the SDK only warns, ruling 10); the dummy record: 20, 21; the offsets' default: open point 1 |
+| ZAP-0056 integrity, block, privacy | 4, 7, 24, 25 | every later read joins Task 4's trace |
+| ZAP-0056 nothing secret of the destination, paying by UA | 14, 20, 21, 23 | |
+| ZAP-0056 checkpoints, per delivery, before showing, ASP lists | 6, 7, 8 | fetching a list: L5 |
+| ZAP-0059 | 5, 7, 18, 20, 22, 28 | screens: L7 |
+| ZAP-0060 | 22, 28 | the ceiling per prover target: the owner's run |
+| ZAP-0077 feature, caps, own refusals | 1, 17, 32 | |
+| ZAP-0077 table | 7–16, 20–24, 26, 27 | one task per row or pair of rows |
+| ZAP-0077 terminal facts | 25 | |
+| ZAP-0077 tests | each task; 32 | the record |
+| ZAP-0078 kept, states, tiers | 5, 7, 12, 14, 15 | |
+| ZAP-0078 reads, writes, reference string, quotes, events | 4, 18, 19, 17, 31 | |
+| ZAP-0079 (the SDK as reader) | 3 | no row generated here |
+| ZAP-0080 gas rows | 17 | measured by L2 Task 32 |
+| ZAP-0054 wallet rule, ZAP-0087 SDK side | 10, 11, 12, 16 | |
+| ZAP-0089 … ZAP-0091 (client side) | 18 | the node: its own plan |
+| CTR-ZTH-0005's Change of 2026-12-08 | 21 | no pre-check |
+| S3 OPL-0001 | 2, 28 | one row per attempt, a group id (ruling 5) |
+| S3 OPL-0002, -0006, -0008 (pool classes) | 28 | |
+| S3 OPL-0007 | 21, 22, 29 | five decrypting classes (ruling 7) |
+| S3 OPL-0003, -0004, -0005, -0009 (verdict rows) | — | controller call 6 (the PQZ pool's L4 plan); the block deadline: 25; the self-relay nonce: 28 |
+| S4 BCF-0001, -0003, -0005 (SDK) | 21, 29 | CLI-SDK-0038 open: what binds today only (ruling 13) |
+| S4 BCF-0006 | 30 | |
+| S4 BCF-0002, -0004, -0007 | — | -0002, -0004 PROPOSED, layers above; -0007 adds nothing |
+| S5 | — | PQZ's; not read |
+| S6 RFP-0004, -0005, -0008 (SDK readers) | 3, 32 | the script: S6's round |

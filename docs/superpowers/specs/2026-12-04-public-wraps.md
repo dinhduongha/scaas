@@ -312,8 +312,8 @@ reverts `SelfTestFailed` before the pool is looked at, PWR-0011). And an eligibl
 so a broken environment still fails closed: `PoolSinkKeyMismatch()` when the env's sink pointer has no code or other
 bytes (PQP-0005), a key digest that does not match (ZAP-0009). **The silent case** is a precompile that passes op 6 and
 answers op 15 with `…00` because the schedule in force has no pool rows yet: every `DEFAULT` token created then has no
-pool for ever, with no error. The pool release of kinds 4 / 5 is therefore published on a chain only after that chain's
-pool schedule is in force (PWR-0016).
+pool for ever, with no error. The publish order of the kind 4 / 5 pool release keeps it out: PWR-0016's, the one rule,
+stated there only.
 
 The answer is stored and served by the view `poolOn()` of each pool design (beside `poolConfig()`, PQP-0042 and ZAP-0066);
 nothing changes it later. One rule on every chain: the same config is accepted everywhere, and what differs by chain is
@@ -1091,14 +1091,41 @@ node).
   deploys the factory, the community creates the wraps ([CTR-TOK-0015](../../contracts/token-wrappers.md#CTR-TOK-0015)). A
   deploy script's self-check may call `publicWraps` and expect six zeros. Kinds 3 and 5 start disabled on a fresh
   factory (`_enabled` holds kinds 0 and 1): the deploy enables them (`setTokenKindEnabled`), else the entry reverts
-  `KindDisabled`. **Publish order for the pool release of kinds 4 / 5:** on a chain only after that chain's pool
-  schedule is in force, meaning active at the head block and not merely present in the chainspec (every pool row and
-  `poolSelftestGas`, PQP-0051), and its sink pointer is stored (PQP-0005); before that every `DEFAULT` token would be created
-  without a pool, silently and for ever (PWR-0002). **The order is bound to the approval, not to a script:** anyone with a
-  live approval publishes (PWR-0017), so the approval of a kind 4 / 5 pool release is created on a chain only after op 15
-  has answered `POOL_SELFTEST` there in a mined block and the sink pointer's data equals PQP-0005's expansion. The deploy
-  script makes the same two checks, op 15's answer and the sink pointer, as the second guard, and refuses to publish
-  otherwise.
+  `KindDisabled`. **Publish order for the pool release of kinds 4 / 5** (the one statement of it: PWR-0002, PQP-0002,
+  PQP-0120 and the plans refer here). It follows the chain's answer to op 6, the call `06 00000000` to the
+  precompile's address at the head block, which has three cases:
+  1. **The precompile answers:** the call succeeds and returns the one word `PqzSet.SELFTEST`. The release is
+     published only after that chain's pool schedule is in force, meaning active at the head block and not merely
+     present in the chainspec (every pool row and `poolSelftestGas`, PQP-0051), and its sink pointer is stored
+     (PQP-0005); before that every `DEFAULT` token would be created without a pool, silently and for ever (PWR-0002).
+  2. **No precompile of this set:** the call succeeds and returns anything else (no data, as an address without code
+     gives; another set's word). The release is published after the sink pointer alone: no `DEFAULT` token is
+     eligible there and a `PRECOMPILE` creation reverts `SelfTestFailed`, so nothing is silent, and `CUSTOM` on an
+     `OFFCHAIN` token needs the release (ARCH-POS-0018: a missing precompile disables nothing; pool review of
+     2026-12-13, S-7). The residue, an operating rule: a chain that later gains the precompile activates it with the
+     pool rows in the same schedule, else case 1's silent case returns.
+  3. **No answer:** the call fails, or the read does not complete (ARCH-POS-0015). That is not an absence: nothing is
+     approved or published, and the script refuses by name (`PUBLISH_OP6_UNREAD`). A probe's answer is the chain's,
+     never the caller's gas (ARCH-POS-0038, PWR-0002): our precompile fails on this input only when out of gas, so a
+     starved read on a chain of case 1 whose schedule has no pool rows yet, taken for case 2, would publish after
+     the pointer alone and bring the silent case back (pool re-review of 2026-12-13, R-2). `PqzSafety.selfTest`'s
+     one boolean folds cases 2 and 3 together; the check reads the call's success and its return data apart.
+
+  **The order is bound to the approval, not to a script:** anyone with a live approval publishes (PWR-0017), so the
+  approval of a kind 4 / 5 pool release is created only after op 6 was read as case 1 or case 2 at a mined block; in
+  case 1 only after op 15 has answered `POOL_SELFTEST` there in a mined block; in both only after the sink pointer's
+  data equals PQP-0005's expansion. The deploy script makes the same checks, op 6's case, then op 15's answer in
+  case 1, and the sink pointer, as the second guard, and refuses to publish otherwise. Tests (the pool L2 plan's
+  Task 27): case 1 refused before the schedule and published after it; case 2 published after the pointer and refused
+  without it; case 3 on the stand-in with the pre-pool schedule, op 6 starved below its price: refused
+  `PUBLISH_OP6_UNREAD`, never case 2, the same stand-in read at its whole price being case 1 (the control); mutant: a
+  failed op 6 call read as case 2. What a chain of case 2 does once the precompile is active is the creation's own
+  rule, tested there (PQP-0002's rows: op 15 answering `…00` gives `poolOn() = false` with no error, `POOL_SELFTEST`
+  gives the pool). **[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)'s sentence on the silent case** states the order
+  without case 2 ("approved and published on a chain only after its pool schedule is active at the head block");
+  read alone it leaves a chain
+  without the precompile no pool release, against ARCH-POS-0018 and PQP-0060. This rule follows ARCH-POS-0018; the
+  entry's text is the owner's to change, an open item (the pool L2 plan's open question 3 of 2026-12-13).
 - **Catalogue:** nothing new is published. Which release makes the next public wrap is the catalogue's own state
   (`latestVersion` of kinds 3 and 5); a release's hook and reserve are its code, pinned by the release's approval hash
   like the rest of it. Deprecating the latest release of a kind stops new public wraps of the kind until a newer one is

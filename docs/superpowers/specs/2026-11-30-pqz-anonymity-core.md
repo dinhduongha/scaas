@@ -453,6 +453,11 @@ from the statement alone (the spike's `Rel` / `build`; depth fixed at 32), layou
 stay measurement options behind a feature), the transcript `keccak256("SCAAS-PQZH-POOL-LIGERO-V1" ‖ u8(op) ‖ be32(len)
 ‖ stmt)` then the Fiat–Shamir chain of the set's `PQZH_ID` named by its label in the pool id's digest row (reviews X-11, R2-X-2), prover randomness from fresh OS
 randomness hedged as PQZH's (a fixed seed only under `test-hooks`), fallible buffers as `pqzh_ligero::try_verify`.
+**The prover's witness check** (L0+L1 review Fable R-1 / C-5; final review F-1): before any proving, one branch-free
+check that every field word of the typed witness (digests, key words, digits, `β`) is `< q`, else no proof
+(`witness`). The amounts are not field words: `v`, `change_v`, step A's `w` and the ragequit's `v` are 64-bit
+integers that enter `F_q` only through their two 32-bit limbs, so they are never compared with `q`, and a note worth
+`q` or more (up to `2^64 − 1`) proves.
 **On wasm32**, where the library draws no OS randomness, the prover takes the host's: a fallible source, called once per
 proof and before any proving, writes 32 bytes of the host's CSPRNG, hedged the same way. A source that reports an error
 and a buffer still all zero after a reported success are each a named error and no proof. A fixed, reused or

@@ -130,11 +130,11 @@ flowchart BT
 | L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-0001 … PQP-0009, PQP-0020 … PQP-0042, PQP-0060, PQP-0061, PQP-0070, PQP-0071, PQP-0080, PQP-0081, PQP-0108 … PQP-0110, PQP-0124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-0034](../../decisions/CTR-GOV-0034.md) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-0108](2026-11-30-pqz-anonymity-contract.md#PQP-0108) | PQP-0108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-0040](../../decisions/ARCH-POS-0040.md)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-0064, PQP-0090, PQP-0112 … PQP-0115, PQP-0126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
-| L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-0091 … PQP-0093, PQP-0096 … PQP-0105, PQP-0116 … PQP-0118 | SPECIFIED; §20 OPEN | L3, L2 (views), node, verifier service | L3 merged | not reviewed |
-| L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121 | FRAME | L4 | L4 merged | not reviewed |
-| L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-0122, PQP-0125 | FRAME | L4 | L4 merged | not reviewed |
-| L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-0123 | FRAME | L6, L3 (display) | L6 merged | not reviewed |
-| node (side service) | §19 here; [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) … NODE-JOB-0036, [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | PQP-0094, PQP-0095 (D-N rows), PQP-0106 | SPECIFIED in the node spec; PQP-0106 OPEN | L2 | its own round | reviewed in its own round; PQP-0106 not reviewed |
+| L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-0091 … PQP-0093, PQP-0096 … PQP-0105, PQP-0116 … PQP-0118 | SPECIFIED | L3, L2 (views), node, verifier service | L3 merged | Codex review 2026-12-12 (areas A to E): fixed, three owner questions open |
+| L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-0121, PQP-0138, PQP-0139, PQP-0141 | SPECIFIED (2026-12-08); a carried payment request PLANNED (a later spec) | L4 | L4 merged | not reviewed |
+| L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-0122, PQP-0125 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L4 | L4 merged | not reviewed |
+| L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-0123 | SPECIFIED (2026-12-08; the frame's rules, open points listed) | L6, L3 (display) | L6 merged | not reviewed |
+| node (side service) | [node](2026-12-08-pqz-anonymity-node.md) (PQP-0127 … PQP-0137, 2026-12-08, not reviewed; PQP-0169, owner 2026-12-13; PQP-0170, controller call 2026-12-13); §19 here; [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) … NODE-JOB-0036, [NODE-STO-0011](../../node/store.md#NODE-STO-0011) | PQP-0094, PQP-0095 (D-N rows), PQP-0106 | SPECIFIED in the node spec; PQP-0106 OPEN | L2 | its own round | reviewed in its own round; PQP-0106 not reviewed |
 | cross-layer: vectors + `clientkeys` | §15 here | PQP-0119 | BUILT for L0 and L1: the rows of `smartcontracts/vectors/pqz-pool/<set>/` at the three sets with a pool (the hash; `π`, `pk_pool` and the labels; the typehashes, every `ctx`, the folded `memoHash`, step 1; the note words and ciphertexts; statements, proofs, `max_proof_len`, the self-test pairs and digest; their negatives), their generators and the readers `pqzh`, `pqz-stmt`, `pqz-ffi`, `pqz-offchain`, the plugin, forge (the hash), `clientkeys`, `pqz_kat.py`. SPECIFIED: every other row (PQP-0090's seed derivations, the view-key wire forms, the registration calldata, deliveries, creator memos, payment requests) and every reader from L2 up (`ua-rs`, every `ua-*`, the SDK, the node, the verifier service) | every layer | with each layer | not reviewed |
 | cross-layer: operations (deploy, catalogue, gas rows) | §22 here | PQP-0120 | SPECIFIED | every layer | with each layer | not reviewed |
 
@@ -260,7 +260,11 @@ From ARCH-POS-0031 (2026-11-29), its Change (2026-11-30) and the coordinator's r
     `setPaymentRequest`, PQP-0080); off-chain requests (QR, website, message) stay as they are: one request serves many
     payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
     published request falls under its version; a separate receiving channel uses its own dedicated version. No
-    circuit or delivery-record change.
+    circuit or delivery-record change. **The published request may name its key** (owner 2026-12-13; owner: yes;
+    both designs; Codex L3L4 review): `UAPaymentRequestRecord` gains an optional `kemPkHash`; non-zero, the payer by
+    UA accepts only the key record whose key hashes to it; zero keeps the earlier behaviour with a stated limit for
+    group UAs only; nothing obliges a UA to fill it. One definition:
+    [ZAP-0054](2026-11-30-zether-anonymity-contract.md#request-kem-hash).
     **Payment KEM at UA registration** (owner 2026-12-02; owner: yes; both designs; with the owner's correction of
     the same day): the shared payment KEM version (version 1 of family 1, the Zether pool, and of family 2, the PQZ
     pool) is registered with the UA, as the confidential-balance key is: an optional attribute of `register`'s `attrs`
@@ -435,7 +439,7 @@ material plus public chain data and the deliveries and openings it can decrypt i
 | Ragequit | depositor, the deposit, the leaf, its nullifier, the payout; it can link the withdraw that created its change (public data: its `leafIndex` equals that withdraw's `changeIndex`); earlier hops may be inferable | — |
 | Auditor link (option) | to the auditor only: which deposit each withdraw spends | — |
 | View key (ruling 17, off chain) | to its holder only, what follows from its tier's material (PQP-0011) with public chain data and the deliveries it can decrypt (controller call 118; owner 2026-12-02, option a): as §12's list states (calls 141, 154): incoming, every note delivered to or opened for the UA's addresses of its scope (value, `k`, deposit number, so the depositor UA) and, under `CREATOR`, the received notes' spends and the other steps of their lines, the line's deposit amount included (`seedLeg`, PQP-0081) (ruling 17); full, all an incoming key may and the spends, changes and hidden amounts of every note its seed built or received and of their lines, in every pool, past and future; the spec claims nothing further | to everyone else as without it |
-| `OFFCHAIN` verifier | to the verifier only: every verdict request (statement, proof, the requester's signature), including requests that never land, and who asked; a recipient that signs a `poolNoteOut` request links itself to the withdraw before it lands | nothing the chain hides from it beyond what the statement shows |
+| `OFFCHAIN` verifier | to the verifier asked, its RPC nodes, a TLS terminator and, for a request row, the stores it is put on, public ones included (VS-0062); a disclosure request to the verifier asked, its RPC nodes and a TLS terminator only, on no store (VS-0030, VS-0062; round-2 review P-14): every verdict request (statement, proof, the requester's signature), including requests that never land, and who asked; a recipient that signs a `poolNoteOut` request links itself to the withdraw before it lands | nothing the chain hides from it beyond what the statement shows |
 
 The anonymity set of a hidden withdraw is every admitted deposit; timing, counts, the fee and the root remain
 fingerprints (the SDK uses one fee schedule and the newest root). A non-empty delivery marks a payment to another owner,
@@ -512,7 +516,8 @@ left of a received 10 after a withdraw of 3 (ALL-8); the final slots with pendin
 refused once the reserved slots fill the tree, a reserved step 2 landing at a full tree, a withdraw there refused
 `TreeFull()` and a ragequit landing (ALL-9; the terminal spend dropped, owner 2026-12-01); node retries after each receipt of every continuation (ALL-10); two
 adjacent deposits completing out of order, a pending exclusion and a full recomputation of the stored-node association
-tree (ALL-11); checkpoint vectors: an exclusion behind the cursor shown on the next scan, a checkpoint on a reorganised
+tree (ALL-11); checkpoint vectors: an exclusion behind the cursor shown on the next scan (a pending record's, where
+`poolAssocStep() = 2`: at its completion or the next daily sweep, PQP-0092, call 292), a checkpoint on a reorganised
 block discarded (ALL-12); the ASP list cases of PQP-0038's four states, a list that does not rebuild its root and one with a
 duplicate position refused (ALL-13); an auditor replacement between step A and step B (the recipient named auditor)
 and a key rotation before the link, both completing (ALL-14); a service request through its verdict per pool class
@@ -665,10 +670,10 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 | Rows (under `smartcontracts/vectors/pqz-pool/`) | Generator | Readers |
 |---|---|---|
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-0010 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs` (its public tree calls among them, controller call 68), the SDK's tests (through those calls) |
-| derivations: `π`, `pk_pool`, labels, PQP-0090's field elements (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the note-word rows' hash, `ivkSeed_v`, ZAP-0054's payment KEM root and per-version seed, the view-key wire forms of PQP-0126 by tier and scope (with their dedication entries) and their malformed forms, `a_k` of one `k` under two versions (review R2-X-1), the creator memo key, PQP-0064's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
-| typed data: every type string, typehash and digest of PQP-0109 and of ZAP-0054's `UAPaymentRequestRecord` with family 2 (owner 2026-12-02) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-0112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
+| derivations: `π`, `pk_pool`, labels, PQP-0090's field elements (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the note-word rows' hash, `ivkSeed_v`, ZAP-0054's payment KEM root and per-version seed, the view-key wire forms of PQP-0126 by tier and scope (with their dedication entries) and their malformed forms, one with a dedication count and a version above 255 (the big-endian order; Codex C-13), `a_k` of one `k` under two versions (review R2-X-1), the creator memo key, PQP-0064's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
+| typed data: every type string, typehash and digest of PQP-0109 and of ZAP-0054's `UAPaymentRequestRecord` with family 2 (owner 2026-12-02; with its optional `kemPkHash`, owner 2026-12-13: a row with the word zero and one with it set) (the router op's rows are CTR-GOV-0034's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-0112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | ABI calldata, no typehash (ZAP-0054, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that carries `args.attrs`, regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest` and `popMessage` unchanged; the SDK's registration blob `v: 1` omits `paymentKems`, so `registration_blobs.json` is unchanged; review R6-X-2) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for both files) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table, `PLAIN` (`REG`) rows and `guard.rs`'s registry rule; review R6-N-1), forge |
-| the note words (the key chain's `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d_k`, which the derivations row's seed → chain rows reuse; review X-5, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-0051) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
+| the note words (the key chain's `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d_k`, which the derivations row's seed → chain rows reuse; review X-5, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); a pair of salts equal modulo `q` in both 64-bit halves, one first-pass `H_8` input (Codex D-7); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-0051) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | op 13 `OP_POOL_MERKLE_HASH` (source (1) BUILT with its generator, the Python check, `pqz-ffi`'s and the plugin's tests, the fuzz seeds and the wasm32 replay; source (2) and the forge readers SPECIFIED, L2), **two sources, one rule**. (1) The fixture-independent rows: `<set>/merkle-op.json`, per set and matrix, every row of [PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054)'s list (the sequences, the boundaries, the synthetic tree scenarios of PQP-0007 and PQP-0037 over chosen leaves and siblings, the all-`q − 1` compressions, the refusals), each with its full input, status, returned length and bytes; an L0 row, final before the full gate. (2) The entry-bound rows: every op 13 call a scripted entry of `entries.json` makes (the note leaf is the row's `cm`, the association leaf `H_5(H_6(π; n))` takes the fixture token's `π`), recorded in that entry's row in call order, each with its full input, native status, returned length and bytes; they exist only after the forge fixture, so they are never rows of `merkle-op.json` | (1) `pqz-core`'s vector generator (`pqz-pool-vectors`), recomputed independently by `pqz_kat.py --check` in Python from the hash generator's reference permutation and the tree rules of PQP-0007 and PQP-0054; (2) the same binary's stage `entries` (below), whose `--check` regenerates those answers from the fixture; outside the L0 Python check | (1) `pqz-ffi`'s test, the plugin's test, the fuzz target's seed corpus (PQP-0111), the gate's wasm32 precompile replay (`ffi/vectors/replay_wasm.mjs`: status, returned length and bytes, the 32-byte refusals and the 64-, 128- and 2,048-byte results); (1) and (2): forge, where the stand-in at the precompile's address matches a call's whole input against a row of either source and replays that row's status and bytes; an input found in neither fails the test, outside a negative the test configures. The Solidity path's storage differential and the deploy e2e's root comparison through the real plugin stay as PQP-0007 states them |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request, its payout-key bundle and the off-chain resend in PQP-0115's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
@@ -676,6 +681,13 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
+
+**Change (owner 2026-12-09).** (a) `PqzVerifyRequest`'s rows per pool class are written at L3, the layer that signs
+them, by `clientkeys` under `pqz-pool/`; they do not wait for the verifier-service round. `requestId`'s encoding
+(VS-0002, VS-0007) has its first implementation there, in `clientkeys` and `ua-rs`. VS-0080's file stays the
+verifier-service round's. (b) Every signer wrapper reads every row above, `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and
+`ua-dart` included ([PQP-0115](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)'s Change of the same day).
+
 **The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
 statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
 layouts, the lengths, the verifier. L0 is not required to make that state reachable through the token's entries, and
@@ -1967,6 +1979,12 @@ next audit round). The owner closed the L0 review loop after this round:
      omission mutant is applied to both encoders (Fable F14-5; owner: no; SPECIFIED).
 291. PQZ only: PQP-0021's "a relayer of step 2 can refuse or delay it, never change it" points at A6 (Fable lead;
      owner: no; SPECIFIED).
+292. PQZ only: a reader rereads a `poolDeposits` page behind its cursor in two cases: the page of a record a
+     completion entry of the read names (all the association tree needs), and every page holding a pending record
+     once per 86,400 s (the display of a pending deposit excluded before its step 2). Before, every pending record
+     cost every reader a page at every incremental read, for good, since a credit never expires. An excluded pending
+     deposit is shown up to a day late; ALL-12's vector follows (Codex L3L4 round 2, P-12; PQP-0092; owner: no;
+     SPECIFIED).
 
 ## 18. Open questions for the owner
 
@@ -2121,7 +2139,8 @@ review X-6): serve a pool token only if its release is configured and its pool i
 the token's view at the pinned block and require it equal, the header, the context word and the fee word inside that
 rebuild ([VS-0018](2026-11-30-pqz-verifier-service.md#VS-0018) step 6; for ops 8–12 and 14 the header is PQP-0040's, the chain word
 `chainUid` at 128 and no registry word; the subject by class, PQP-0063); check every key the statement names on its scoped
-record by CTR-PQZ-0030 (VS-0018 step 7) and recompute `pk_pool` from the chain's sink seed (PQP-0005) for op 1's sink leg and
+record by CTR-PQZ-0030 (VS-0018 step 7), and for step A also the keys its step B will name, the recipient's and the
+epoch auditor's (op 9 names neither; review of 2026-12-13, S-4) and recompute `pk_pool` from the chain's sink seed (PQP-0005) for op 1's sink leg and
 op 8, refusing a statement whose `pk_t` differs (the sink is no UA and has no record); verify with `pqz-offchain` over
 L0's one pool dispatch (VS-0018 step 8, PQP-0052). Freshness, consumed state and the fee amount are the contract's and the
 service does not read them (D-V2, D-V3). For `poolNoteOut` it takes `relayer` and `recipient` from the rebuilt `ctx`, or
@@ -2140,7 +2159,8 @@ CTR-PQZ-0012 holder) — a change the verifier-service spec takes up (review A-2
 of PQP-0028 and the link transaction (PQP-0029), its `requestSig` by the context word's `relayer` or the recipient, never the
 note's owner; for step B and the link, whose structs name no recipient, the recipient is read from the step-A or
 nullifier record at the pinned block (Codex ALL-16). The struct names above are the ones PQP-0103 refers to. Who signs a renewed request, by
-class, is PQP-0104 (moved from the verifier-service spec, OPEN; Codex R4-7, R5-3); the pool's consequence: a step 2's
+class, is PQP-0104 (moved from the verifier-service spec, SPECIFIED (L4 §20); Codex R4-7, R5-3); the pool's consequence:
+a step 2's
 renewal comes only from the depositor's signer on the wallet side, never from a node key
 ([NODE-GEN-0001](../../node/README.md#NODE-GEN-0001)), and reaches the waiting job through the submitter handoff and the
 node's job API (PQP-0094).
@@ -2267,14 +2287,15 @@ matching `PoolDeposited` event, which the feed delivers only when final (NODE-GE
 books nothing and leaves the credit pending for PQP-0091's recovery, and `dead` comes only by G6's existing supersession
 and expiry rule. The node accepts only when the job is `waiting` with `POOL_REQUEST_AUTH` and the request passes the verifier service's
 carrier checks over the job's **retained** statement, proof and class, the deposit record's depositor as subject
-(PQP-0104, OPEN); its answers are [NODE-JOB-0035](../../node/job-api.md#NODE-JOB-0035)'s
+(PQP-0104, SPECIFIED (L4 §20)); its answers are [NODE-JOB-0035](../../node/job-api.md#NODE-JOB-0035)'s
 (a refusal `422` with the reason named, a check that cannot conclude `503`, the same attachment posted again), each
 leaving the job as it was. The call is idempotent on `(uid,
 payload_hash)` (`NODE-JOB-0004`'s hash over the parsed fields): the same fields again return `200` with the current
 snapshot and cause no second verdict dispatch; other fields while the accepted authorization is still **usable** are
 `409 IDEMPOTENCY_MISMATCH`. Its usability and what ends it (the request's
 expiry with no verdict held, a held verdict's expiry, a change of the token's verifier or epoch), with delivery, the
-fetch of delayed results and what is kept, are the client's request lifetime (PQP-0105, OPEN; D-V9, D-V11, D-V12); the
+fetch of delayed results and what is kept, are the client's request lifetime (PQP-0105, SPECIFIED (L4 §20); D-V9, D-V11,
+D-V12); the
 node's own rules are ([NODE-JOB-0036](../../node/job-api.md#NODE-JOB-0036), [NODE-STO-0011](../../node/store.md#NODE-STO-0011)):
 when it stops being usable the job returns to `POOL_REQUEST_AUTH` with its proof retained and accepts new fields at
 once (or waits as `POOL_QUORUM_UNFIT` first when the new quorum does not fit), except a step 2 still journaled
@@ -2341,7 +2362,8 @@ node spec (2026-11-30, branch `node-pool-deps`; the Status column names the rule
 in the verifier-service spec (2026-12-01, branch `verifier-service`; its Status column names the rule). Owner 2026-12-01
 ([ARCH-POS-0035](../../decisions/ARCH-POS-0035.md)): the node and the verifier service are specified separately, neither
 spec defining the other's behaviour; the verifier-service spec holds the service only, and the client behaviour rows
-D-V6, D-V9, D-V10, D-V12 and D-V14 rely on is this spec's PQP-0096 … PQP-0105 (OPEN, not reviewed there); a target
+D-V6, D-V9, D-V10, D-V12 and D-V14 rely on is this spec's PQP-0096 … PQP-0105 (SPECIFIED (L4 §20), not reviewed there);
+a target
 written `PQP-n` names that section. The
 node spec is `docs/node/` (here `job-api.md`, `store.md`, `submit-lanes.md`, `README.md`); the verifier-service spec is
 [2026-11-30-pqz-verifier-service.md](2026-11-30-pqz-verifier-service.md) (rule ids `VS-n`). Owner 2026-11-30: after the
@@ -2455,10 +2477,10 @@ Codex review unless marked) it came from.
   whose start-up id check knows the pool ids (PQP-0051). A `PRECOMPILE` token has a pool only where op 15's self-test
   passes: `CUSTOM` is refused elsewhere, `DEFAULT` resolves to off (PQP-0002). An `OFFCHAIN` token makes no op 15 call:
   `DEFAULT` resolves to off, and `CUSTOM` may turn the pool on with the Solidity tree hash and the verifier's verdicts
-  (PQP-0002, PQP-0060). **Publish order** (public-wraps spec, PWR-0016): the pool release
-  of kinds 4 / 5 is approved and published on a chain only after that chain's pool schedule is active at the head
-  block (op 15 answers `POOL_SELFTEST` in a mined block) and the sink pointer of PQP-0005 is stored; anyone with a live
-  approval publishes, so the order is bound to the approval, and the deploy script repeats both checks.
+  (PQP-0002, PQP-0060). **Publish order:** the public-wraps spec's
+  [PWR-0016](2026-12-04-public-wraps.md#PWR-0016), the one statement of it (by op 6's three answers: the precompile
+  answers, no precompile of this set, no answer; reviews of 2026-12-13, S-7 and R-2); the order is bound to the
+  approval, and the deploy script repeats the checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.
 - **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–12, 14 and 15 (PQP-0062).
