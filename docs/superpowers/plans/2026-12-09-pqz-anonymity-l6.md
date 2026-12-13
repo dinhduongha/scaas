@@ -117,7 +117,7 @@ each pool's L6 removes its own pool's exception.
 |---|---|---|
 | the display rows: PQP-0114's row per signature, the terms checked before each | 11, 20 | 5–10 (the review's lines are the SDK's) |
 | the view key's wire form by tier and scope, the carried dedications; the export only after PQP-0114's row is confirmed | 3 | 9 |
-| every signer wrapper's pool builders, digests and signing calls, each with its readers of PQP-0119's rows (owner 2026-12-09, Q3: all eight; `ua-dart` in Dart, every signing kind, `ua-dart-frb` the second way: owner 2026-12-14) | 23, 23b | 14 |
+| every signer wrapper's pool builders, digests and signing calls, each with its readers of PQP-0119's rows (owner 2026-12-09, Q3: all eight; `ua-dart` builders, digests and display check only, owner 2026-12-14) | 23, 23b | 14 |
 | L3's lines of the refusal table | 25 | 15 |
 
 ### Already in `dev`, read and not rebuilt
@@ -708,23 +708,19 @@ removed), killed by `every_async_call_has_a_blocking_twin`.
 **Waits for:** L3 Task 23 and, for `ua-dart`, its Task 23b (added by the L3 plan's revision of 2026-12-09), merged.
 
 **Required properties:** the wrappers' pool code is L3 Task 23's, not rebuilt here. §28.12's question 5 is
-answered (owner 2026-12-09, Q3; PQP-0115's Change): every wrapper carries the full pool surface, and `ua-dart`
-implements the signing, the derivations and the delivery in Dart: the signature of every kind PQP-0112's table
-lets sign a pool struct (owner 2026-12-14; PQP-0115's Change of that date), with `ua-dart-frb` as the second way an
-app may choose, giving the same results byte for byte. They are built in that order (same ruling): `ua-dart-frb`
-first (L3 Task 23's commit for it: every pool call through `ua-rs`, its tests against `clientkeys`' and `ua-rs`'s
-rows), then `ua-dart` (L3 Task 23b), which uses the frb path as its cross-check oracle; this task's record is
-taken in the same order, the `ua-dart-frb` lines first and `ua-dart`'s cross-check lines against them. This task holds §28.11's row from the tree: for
+answered (owner 2026-12-09, Q3; PQP-0115's Change): every wrapper carries the full pool surface. `ua-dart` holds
+no secret (owner 2026-12-14; PQP-0115's Change of that date): it builds the pool structs, their digests and the
+display check in Dart and has no call that derives, seals, opens, signs or proves; those are `ua-dart-frb`'s. This task holds §28.11's row from the tree: for
 each of `clients/ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`, every pool entry
 point of PQP-0115's list is offered and has a test that reads the rows of PQP-0119 for it (the typed, derivation
 and delivery rows, each refusal list read as RFP-0004 states); a wrapper that lacks an entry point is a finding,
-no longer an allowed answer; the record is one line per wrapper and entry point (`wrapper | entry point | reader
+no longer an allowed answer, except `ua-dart`'s for a derivation, delivery, signature, proving or reading list,
+whose line names `ua-dart-frb`'s reader (the Change of 2026-12-14); the record is one line per wrapper and entry point (`wrapper | entry point | reader
 test | list`); an entry point with no reader is a finding fixed under L3 Task 23's properties, and its mutant
 there (one row's code replaced in a scratch copy: the wrapper's reader red) is run once more for the row; for
-`ua-dart` the record names, per Dart implementation, its red-first test and its mutants as PQP-0115's Change asks,
-and, per signing kind, its signing rows' reader, its mutants, the README's constant-time residual for the scheme
-(the Dart signers are UNAUDITED) and the cross-check (the same row through `ua-dart-frb`, the same bytes); a kind
-of the table with no Dart signer, or a row whose two ways differ, is a finding returned to L3 Task 23b.
+`ua-dart` the record names, per Dart implementation (a builder, a digest, the display check), its red-first test
+and its mutants, the test that its package exports no call taking, returning or deriving a secret, and
+`ua-dart-frb`'s test that its signature verifies over the digest `ua-dart` built.
 An app reaches the pool through the SDK's bindings, never through a wrapper (§28.10): no generated surface of
 Task 13 names a wrapper's call.
 
@@ -888,8 +884,8 @@ points the plan found.
   Task 4. For the handoffs, the dedications and the auditor's import: Task 3's `EXCLUDED` rows until answered.
 - **Q4 the view key's file:** PQP-0122 now refuses an existing path and a symlink (review P-1), built by Task 9;
   the question left is whether an explicit option may allow overwriting.
-- **Q5 the wrappers without PQZ key code:** **answered** (owner 2026-12-09, Q3): all eight, `ua-dart` in Dart: every signing kind, the
-  derivations and the delivery, `ua-dart-frb` the second way with the same bytes (owner 2026-12-14).
+- **Q5 the wrappers without PQZ key code:** **answered** (owner 2026-12-09, Q3): all eight; `ua-dart` with no secret in Dart, its
+  derivations, delivery and signatures through `ua-dart-frb` (owner 2026-12-14).
   Task 14 records it.
 - **Q6 the browser:** measure with the L4 build, or leave the pool out of the web build until bridge mode. Open
   point 5 below.

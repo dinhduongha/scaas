@@ -651,7 +651,7 @@ Change; review Z-9).
 from the tree: for each of `clients/ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`,
 every pool entry point of ZAP-0076's list is offered and has a test that reads the rows of ZAP-0079 for it, each
 refusal list read as RFP-0004 states; a wrapper that lacks an entry point is a finding, not an allowed answer; for
-`ua-dart` the record names, per Dart implementation, its red-first test and its mutants, and per signing kind of ZAP-0074's table (owner 2026-12-14, ZAP-0076's Change of that date) its signing rows' reader, the README's constant-time residual and the cross-check against `ua-dart-frb` (the same row, the same bytes); the record is one line per wrapper and entry point (`wrapper | entry point | reader test | list`); an
+`ua-dart` (no secret in Dart, owner 2026-12-14, ZAP-0076's Change of that date: a derivation, delivery, signature, proving or reading list names `ua-dart-frb`'s reader and is no finding) the record names, per Dart implementation (a builder, a digest, the display check), its red-first test and its mutants; the record is one line per wrapper and entry point (`wrapper | entry point | reader test | list`); an
 entry point with no reader is a finding fixed under L3 Task 25's properties, and its mutant there (one row's
 outcome replaced in a scratch copy: the wrapper's reader red) is run once more for the row. An app reaches the pool
 through the SDK's bindings, never through a wrapper (§23.10): no generated surface of Task 13 names a wrapper's
@@ -786,8 +786,8 @@ back, then the points the plan found.
 - **Q6 the reference string without a network:** from a file for an air-gapped machine. Until answered: nothing
   built (the L4 plan's open point 8 names the source).
 - **Q7 the wrappers without Zether key code:** **answered** (owner 2026-12-09; ZAP-0076's Change): all eight,
-  `ua-dart` in Dart: every signing kind, the derivations and the delivery, `ua-dart-frb` the second way with the
-  same bytes (owner 2026-12-14). Task 14 records it (review Z-9).
+  `ua-dart` with its builders, digests and display check in Dart and no secret there, the rest through
+  `ua-dart-frb` (owner 2026-12-14). Task 14 records it (review Z-9).
 - **Q8 the browser:** measure, or leave the pool out of the web build. Open point 3 below.
 
 **Points this plan found:**

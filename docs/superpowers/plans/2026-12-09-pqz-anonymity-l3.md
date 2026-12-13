@@ -996,10 +996,16 @@ Closes: PQP-0113; PQP-0099's function; PQP-0119's `PqzVerifyRequest` rows per po
 
 **Files:** Modify `clients/ua-dart` (its library and tests); no native code is linked.
 
+**Superseded in part (owner 2026-12-14; PQP-0115's Change of that date): no secret in Dart.** `ua-dart` builds the
+pool structs, their digests and the display check in Dart and nothing else: the signing calls, the derivations, the
+payment KEM key, the seal and open and the wire forms below are not built in Dart (they are `ua-dart-frb`'s, Task
+23), and open point 1 is settled the same way (no proving or decrypting call in Dart). The text below, the file
+table's row, ruling 3's line and open point 1 are not yet rewritten: this task is restated from the spec before it
+starts, as the Zether pool's L3 plan Task 25b is.
+
 **Interfaces:**
 - Produces, in Dart: the builders and digests of every struct of PQP-0109, of `UAPqzPoolExclude` and of
-  `PqzPoolCustody`; the signing calls of PQP-0112 and PQP-0113 for every kind their tables let sign (owner
-  2026-12-14, PQP-0115's Change of that date; the text read "the kinds `ua-dart` signs today", an empty set); PQP-0090's
+  `PqzPoolCustody`; the signing calls of PQP-0112 and PQP-0113 for the kinds `ua-dart` signs today; PQP-0090's
   derivations and the key chain (with the pool hash they need, per set and matrix, held to the hash rows);
   ZAP-0054's family-2 payment KEM key; PQP-0081's seal and open and the creator memo; the wire forms' length
   checks; the tier refusals at its own door. Each is held to the same rows as `ua-rs` through a reader of its own
@@ -1009,28 +1015,17 @@ Closes: PQP-0113; PQP-0099's function; PQP-0119's `PqzVerifyRequest` rows per po
   at each pool set. A secret-dependent step keeps the constant-time rules the package already states for its
   signers; where Dart gives none, the residual is written in the package's README, not hidden. The proving and
   reading calls are open point 1.
-- **Added (owner 2026-12-14; PQP-0115's Change of that date):** per signing kind (each SIGNING kind, the PQ kinds,
-  a group kind's partial), the Dart signature over the typed rows is byte-equal to the row (under the row's fixed
-  randomness where the scheme is hedged) and verified by `ua-rs`; `ua-dart-frb` (Task 23) is the second way: the
-  cross-check runs every derivation, delivery and signing row through both and requires the same bytes; the
-  package's README states the constant-time residual per scheme, and the Dart signers are UNAUDITED. **Build
-  order** (same ruling): `ua-dart-frb` first: Task 23's `ua-dart-frb` commit (every pool call through `ua-rs`, its
-  tests against `clientkeys`' and `ua-rs`'s rows) is made before this task starts, and this task uses that path as
-  its cross-check oracle; the execution notes' "23 and 23b after 22" reads with that edge. This task is
-  restated from the spec before it starts.
 
 - [ ] **Step 1: red first.** One reader test per list, written before any implementation and shown failing on
   the missing call (the failing output kept in the task's record): the typed rows; every derivation row; every
-  seal and open row; the wire forms' malformed rows; the refusal lists; per signing kind, its signing rows; the
-  cross-check against `ua-dart-frb`.
+  seal and open row; the wire forms' malformed rows; the refusal lists.
 - [ ] **Step 2:** implement, one primitive per commit (the pool hash, the derivations, the KEM, the seal and open,
   the signing calls), each turning its rows green and no other.
 - [ ] **Step 3:** green; G-wrappers' `ua-dart` commands, at each pool set's rows; G-fmt for Dart.
 - [ ] **Step 4: Mutants** (`POOL_TASK=23b`, through `scripts/mutant_guard.py`), in the Dart source: one `info`
   string of a derivation changed; one output width of `W_s` shortened; the leaf rebuild of the open skipped; the
   AEAD's associated data without the leaf; a length check of one wire form widened by one; one typehash's field
-  order swapped; the hash's matrix taken from the other instance; per signing kind, one mutant on its nonce, one
-  on its message binding (the purpose or the digest) and one on its encoding; each killed by a named row; and one row's
+  order swapped; the hash's matrix taken from the other instance; each killed by a named row; and one row's
   outcome replaced in a scratch copy of a list (the reader red).
 - [ ] **Step 5: Commit** per primitive `pqz-pool L3 T23b: ua-dart <primitive>`.
 
