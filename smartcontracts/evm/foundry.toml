@@ -91,6 +91,20 @@ fail_on_revert = true
 bytecode_hash = "none"
 evm_version = "amsterdam"
 
+# The release build (controller call 21, owner ruling 2026-12-13): the faces of kinds 5 and 13 compile with via-IR, every
+# other contract (their body modules and libraries included) with legacy codegen, as the default build. Every deploy and
+# verify path builds and reads it, through script/release.sh only (its own out/ and cache/ directories, cleaned when this
+# block changes); the forge suites, local and CI, stay on the default build. Dropping this block (and release.sh's use)
+# is the switch back to legacy codegen everywhere.
+[profile.release]
+bytecode_hash = "none"
+evm_version = "amsterdam"
+additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
+compilation_restrictions = [
+  { paths = "src/pqz/WrappedPqzToken.sol", via_ir = true },
+  { paths = "src/regulated/WrappedPqzRegulatedToken.sol", via_ir = true },
+]
+
 # Zether (S2): BLS12-381 cần EIP-2537 (Prague trở lên); profile ghim Amsterdam như default.
 #   FOUNDRY_PROFILE=zether forge test --match-path 'test/zether/*'
 [profile.zether]
