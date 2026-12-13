@@ -241,7 +241,7 @@ Roles are the spec's; names and homes are controller call 1.
 | `smartcontracts/vectors/zether-pool/derivations.json` (new; not `derive.json`, which is L0's `H_pool` / `poolId` / label file), `delivery.json` and `typed.json` (new lists appended, L2's lists byte-identical) | ZAP-0079's derivation, delivery and typed rows of this layer | 4, 5, 6, 7 |
 | `smartcontracts/vectors/zether-pool/state.json` (new) and its writer under `smartcontracts/evm/test/zether/pool/` | the pool's storage-word rows the reading calls are held to (controller call 6) | 20 |
 | `clients/{ua-c,ua-cxx,ua-qt,ua-cs,ua-py,ua-go,ua-dart-frb}/` | ZAP-0076's last paragraph: every pool call and every row | 25 |
-| `clients/ua-dart/` | the pool's builders, digests, display check, derivations and delivery in Dart, their row readers; no signing entry point (ZAP-0076's Changes of 2026-12-09 and 2026-12-14) | 25b |
+| `clients/ua-dart/` | the pool's signing (every kind of ZAP-0074's table), derivations and delivery in Dart, their row readers, the README's constant-time residuals (ZAP-0076's Changes of 2026-12-09 and 2026-12-14) | 25b |
 | `scripts/vector_refusals.py` (its table lines, when it exists) | RFP-0008 | 26 |
 | `docs/clients/{ua-libraries,signers-clientkeys}.md`, `docs/contracts/accounts.md`, `docs/decisions/` | the rules written in, status tags | 27 |
 | `runs/2026-12-09-zether-pool-l3-*` | the mutant runner, its records, the baseline, the summary | every task |
@@ -1306,6 +1306,11 @@ row, the count, the exact code through the language's one code table, nothing pr
 binding's codec (the existing rule of `ua-dart-frb`'s own Rust tests); a binding refuses to load a library built
 with `vectors`.
 
+**`ua-dart-frb` first** (owner 2026-12-14; ZAP-0076's Change of that date): this task's `ua-dart-frb` commit holds
+every pool call through `ua-rs` and its tests against `clientkeys`' and `ua-rs`'s rows (the lists of Step 1), and
+is made before Task 25b starts: Task 25b's cross-check uses that built path as its oracle. The other six wrappers'
+commits do not hold Task 25b back.
+
 **Added (plan review U-13, U-18, U-21):**
 - *The transcript through every ABI.* Each wrapper offers Task 15's transcript input as a byte input of its own
   ABI, not as a command field; its test hands the release file (`srs/eip4844-2p15.json`'s extracted bytes) through
@@ -1335,57 +1340,74 @@ with `vectors`.
 
 **Closes:** ZAP-0076's wrapper paragraph for seven wrappers. The SDK's generated bindings are L6's (ZAP-0086).
 
-### Task 25b: `ua-dart`: the pool's builders, digests, display check, derivations and delivery in Dart (ZAP-0076's Changes of 2026-12-09 and 2026-12-14)
+### Task 25b: `ua-dart`: the pool's signing, derivations and delivery in Dart (ZAP-0076's Changes of 2026-12-09 and 2026-12-14)
 
-**Files:** Modify `clients/ua-dart/` (its library and tests); no native code is linked; `clients/ua-dart-frb/` (the
-test of the signing path only); `.github/workflows/ci.yml` (a `ua-dart` job, if none runs the header's commands)
+**Files:** Modify `clients/ua-dart/` (its library, its tests, its README, created here if absent); no native code
+is linked; `clients/ua-dart-frb/` (the cross-check's test only); `clients/clientkeys/` and the typed vector file
+(the per-kind signing rows, only where the tree holds none); `.github/workflows/ci.yml` (a `ua-dart` job, if none
+runs the header's commands)
 
-**`ua-dart` signs nothing** (owner 2026-12-14, ZAP-0076's Change of that date; plan review U-15): it builds each
-pool struct, both digests and the display check in Dart, holds no signing key and has **no signing entry point**;
-the signature over a digest it built is made by `ua-dart-frb` (Rust, Task 25). "Signing" thereby leaves ruling 3
-for `ua-dart`, as proving does under open point 1's reading B.
+**`ua-dart` signs every kind, in pure Dart; `ua-dart-frb` is the second way** (owner 2026-12-14, ZAP-0076's Change
+of that date; plan review U-15: the text read "the kinds `ua-dart` signs today", an empty set, since `ua-dart` has
+no signer on `dev`). An app chooses either; both give the same results byte for byte.
 
-**Required properties:** `ua-dart` implements in Dart, and offers under its pool calls: the builders and both
-digests of every pool struct, of `UAZetherPoolExclude` and of `ZetherPoolCustody`, from named fields, byte-equal to
-`clientkeys`' rows (the typehash, the statement digest and `ctx`, the signed digest, the `uaMessage` digest, an
-unbound `relayer` and `feeRecipient` zeroed, the nested hashes built from the bytes and never taken from the
-caller); the display check of ZAP-0075 for every row of its table (each shown term against the struct's decoded
-named field, the nested transfer included; a differing term refused with no digest returned); no call that takes
-or returns a signing key or makes a signature; every derivation
-of ZAP-0053 and ZAP-0087 (with the Poseidon `hash2` they need, held to L0's rows); ZAP-0054's payment KEM key of
-family 1; the delivery's seal and open and the creator memo (ZAP-0055); the wire forms' length checks. Each is held
-to the same rows as `ua-rs` through a reader of its own (it is cryptography in a wrapper, the owner's exception for
-this wrapper alone, so nothing is taken on trust from another reader): every row of `derivations.json`,
-`delivery.json` and the typed lists, every refusal row with its exact code and nothing produced, each list's count
-asserted. A secret-dependent step keeps the constant-time rules the package already states for its signers; where
-Dart gives none, the residual is written in the package's README, not hidden. The proving and reading calls are
-open point 1. **The signing path:** for every signing row, the digest `ua-dart` builds from the row's named fields
-is the digest `ua-dart-frb`'s signing call signs for the same fields: the signature that call returns verifies
-under the row's key over `ua-dart`'s digest. `ua-dart`'s line for a signature list in RFP-0008's table says the
-signature is `ua-dart-frb`'s (the one "no entry point" ZAP-0076's Change of 2026-12-14 allows); its builder, digest
-and display rows have its own readers.
+**Waits for:** Task 25's `ua-dart-frb` commit (the build order of the same ruling: `ua-dart-frb` first, then
+`ua-dart`). The frb path, already held to the rows there, is this task's cross-check oracle: a Dart primitive is
+green only when its rows pass and its output equals the frb path's for the same inputs.
+
+**Required properties:** `ua-dart` implements in Dart, and offers under its pool calls:
+- the builders and both digests of every pool struct, of `UAZetherPoolExclude` and of `ZetherPoolCustody`, and the
+  display check of ZAP-0075 (a differing shown term refused before any signature is made);
+- **the signing calls of ZAP-0074 for every kind its table lets sign a pool struct**: the Zether UA's Schnorr on
+  BLS12-381, each SIGNING kind, the PQ kinds, and a group kind's partial signature (MuSig2, FROST,
+  `bls12381-multi`). The list of kinds is read from the tree's kinds table at Step 1, not written from memory; a
+  kind of the table with no Dart signer fails `dart_signs_every_kind`;
+- every derivation of ZAP-0053 and ZAP-0087 (with the Poseidon `hash2` they need, held to L0's rows); ZAP-0054's
+  payment KEM key of family 1; the delivery's seal and open and the creator memo (ZAP-0055); the wire forms'
+  length checks.
+
+Each is held to the same rows as `ua-rs` through a reader of its own (it is cryptography in a wrapper, the owner's
+exception for this wrapper alone, so nothing is taken on trust from another reader): every row of
+`derivations.json`, `delivery.json` and the typed lists, every refusal row with its exact code and nothing
+produced, each list's count asserted. **Byte equality:** a deterministic output (a digest, a derived value, an
+opened delivery, a deterministic signature) equals the row `clientkeys` generated and `ua-rs` reads; an output
+that takes fresh randomness (an encapsulation, a hedged signature) equals the row under the row's fixed
+randomness, which exists only in the package's test entry, and in the product call is fresh and accepted by
+`ua-rs`'s check. **The cross-check with `ua-dart-frb`:** every derivation, delivery and signing row run through
+both ways gives the same bytes (under the fixed randomness where one is taken), and each way accepts what the
+other made with fresh randomness (the signature verifies, the delivery opens). **Constant time:** Dart gives no
+constant-time guarantee; the README states, per scheme (each signature scheme, the KEM, the AEAD, the field and
+curve arithmetic under a secret), which secret-dependent steps it could not make constant-time and why; nothing is
+hidden, and every Dart signer is marked **UNAUDITED** there. No secret is logged or returned beyond what `ua-rs`'s
+call of the same name returns. The proving and reading calls are open point 1.
 
 - [ ] **Step 1: red first.** One reader test per list, written before any implementation and shown failing on the
-  missing call (the failing output kept in the task's record): the typed rows (every struct's typehash and every
-  row's digests, the non-zero unbound `relayer` row among them, each list's count asserted); the display rows
-  (per row of ZAP-0075's table the equal terms giving the digest and one differing term refused); every derivation
-  row; every seal and open row; the wire forms' malformed rows; the refusal lists; `dart_has_no_signing_entry`
-  (the package's exported names, listed by the test from the library, hold no signing call and no call with a
-  signing-key parameter; a scratch export of one is the positive control); in `ua-dart-frb`'s test, the signing
-  path: per signing row, the frb signature verified over the digest `ua-dart` built, and a field changed on the
-  Dart side only giving a digest the signature does not verify over.
+  missing call (the failing output kept in the task's record): the typed rows; the display rows (per row of
+  ZAP-0075's table the equal terms signed and one differing term refused, nothing signed); every derivation row;
+  every seal and open row; the wire forms' malformed rows; the refusal lists; per signing kind, the signing rows
+  (the signature over each typed row that kind may sign: byte-equal, and verified by `ua-rs`'s verifier; a
+  signature over another purpose or another struct's digest refused by it); `dart_signs_every_kind`; the
+  cross-check in `ua-dart-frb`'s test, per list. Where the tree holds no signing row for a kind over a pool
+  struct, the list is added by `clientkeys`' generator in the kind's commit and read by `ua-rs` in the same commit
+  (a one-language row is a defect).
 - [ ] **Step 2:** implement, one primitive per commit (the hash, the derivations, the KEM, the seal and open, the
-  builders and digests, the display check), each turning its rows green and no other.
-- [ ] **Step 3:** green; G-wrap's `ua-dart` commands; G-fmt for Dart.
+  builders and the display check, then one signature scheme per commit, the group partials last), each turning
+  its rows green and no other, each with its README lines.
+- [ ] **Step 3:** green; G-wrap's `ua-dart` and `ua-dart-frb` commands; G-ck and G-ua where a signing list was
+  added; G-fmt for Dart.
 - [ ] **Step 4: Mutants** (`ZPL3_TASK=25b`, through `scripts/mutant_guard.py`), in the Dart source: one domain tag
   of a derivation changed; the re-draw of `F_s` dropped; the leaf rebuild of the open skipped; the AEAD's
   associated data without the leaf; a length check of one wire form widened by one; one typehash's field order
-  swapped; the builders and digests: an unbound `relayer` kept (the canonicalisation dropped), `ctx` left
-  unreduced, a nested hash taken from the caller in place of the bytes, the custody digest under the token's
-  domain; the display check: one `disp-<row>-unchecked` per row of ZAP-0075's table and one that returns the
-  digest beside the refusal; each killed by a named row, and one row's outcome replaced in a scratch copy of a
-  list (the reader red).
+  swapped; one `disp-<row>-unchecked` per row of ZAP-0075's table; **per signing kind**, at least: its nonce made
+  constant or taken from the message alone (where the scheme has one), its message binding changed (the purpose
+  dropped, or the statement digest signed in place of the signed one), and its encoding loosened (a non-canonical
+  scalar or a wrong-length signature emitted); for a group partial, the partial made without the session's
+  binding; each killed by a named row, and one row's outcome replaced in a scratch copy of a list (the reader
+  red). A mutant in one way that the cross-check alone kills is recorded as killed by the cross-check, named.
 - [ ] **Step 5: Commits** `zether-pool L3 T25b: ua-dart <primitive>`.
+
+**Stop:** a scheme whose Dart implementation cannot reproduce its rows, or cannot run under the package's test
+limits, goes to the owner with the numbers; no kind is dropped by an agent.
 
 **Closes:** ZAP-0076's Changes of 2026-12-09 and 2026-12-14 for `ua-dart`.
 
@@ -1397,9 +1419,8 @@ and display rows have its own readers.
 `typed.json`'s custody list, `ua/payment_request.json`'s published-request list, `state.json` if it holds one) has
 its line: the file, the list's path, its class, its outcome field and vocabulary, and per signer its reader test
 (RFP-0008; for a pool list no signer is "no entry point", ZAP-0076's Change of 2026-12-09, but `ua-dart` on the
-signature of a signing list, which is `ua-dart-frb`'s (ZAP-0076's Change of 2026-12-14; its builder, digest and
-display readers have their lines), and on the lists of calls open point 1 leaves it without); every boundary row
-has its twin (RFP-0006).
+lists of calls open point 1 leaves it without; its signing lists have its own readers, ZAP-0076's Change of
+2026-12-14); every boundary row has its twin (RFP-0006).
 
 - [ ] **Step 1:** list this plan's lists with their readers from the tree (not from this plan's text).
 - [ ] **Step 2:** S6 §6's rows for one list of each file, through the mutant runner: one outcome replaced (every
@@ -1459,7 +1480,8 @@ row; a `docs/decisions/<ID>.md` entry for each rule that moves from the spec int
   after 6; 10 after 9 and 11a; 14 after 8, 9 and 10; 11b after 11a, 7 and 25d; 12 after 9, 11b, 14 and 25d; 13 after
   7 (so after 25d). Part D: 15 after 1; 16 after 4, 10, 11a, 15; 17 after 16; 18 after 17 and 3; 19 after 13, 14,
   16, 18 and 25d. Part E: 20 after 5, 16, 17 and 18; 21 after 10, 14, 20; 22 after 17, 21; 23 after 20. Part F: 24
-  after 19, 22 and 23; 25 and 25b after 24, side by side; 26 after both; 27; 28 last. **What Task 25d holds back:**
+  after 19, 22 and 23; 25 after 24; 25b after Task 25's `ua-dart-frb` commit (owner 2026-12-14), beside the other
+  wrappers' commits; 26 after both; 27; 28 last. **What Task 25d holds back:**
   7, 11b, 12, 13 and 19, and through 19 the tasks from 24 on; Parts A, the rest of B and C, 15–18 and 20–23 do not
   wait for it.
 - **Gates** (ARCH-POS-0043): each task runs red first, its own tests, its mutants and the build, in its own commit;
@@ -1515,10 +1537,13 @@ The open points this plan listed, as ruled; each is applied in the tasks named. 
 - **Ruling of 2026-12-14, what `ua-dart` signs (plan review U-15).** Ruling 3 named no key kinds and `ua-dart`
   has no signer. Of the three options put to the owner ((a) every kind ZAP-0074's table lets sign a pool struct,
   implemented in Dart; (b) a named subset in Dart, the other kinds' signing lists answering "no entry point";
-  (c) builders, digests and the display check in Dart, the signature by `ua-dart-frb`), the owner chose **(c)**:
-  `ua-dart` builds the pool structs, their digests and the display check in Dart, holds no signing key and has no
-  signing entry point; the signature is made by `ua-dart-frb`. The derivations and the delivery in Dart stay as
-  ruling 3 says. Recorded as ZAP-0076's Change of 2026-12-14. Applied: Task 25b, Task 26.
+  (c) builders, digests and the display check in Dart, the signature by `ua-dart-frb`), the owner chose **(a)**:
+  `ua-dart` does the derivations, the delivery and the signing of every such kind (the Zether UA's Schnorr on
+  BLS12-381, each SIGNING kind, the PQ kinds, group partials) in pure Dart; `ua-dart-frb` is the second way, an
+  alternative an app may choose, with the same results byte for byte. Build order: `ua-dart-frb` first (Task 25's
+  commit for it), then `ua-dart` (Task 25b), which uses the frb path as its cross-check oracle. The same rule holds for the PQZ pool
+  (PQP-0115). Recorded as ZAP-0076's Change of 2026-12-14. Applied: Task 25b. The proving and reading calls stay
+  open point 1.
 
 Answered by controller calls (grounded in existing rules; the owner may override each): the storage-word rows'
 writer (was open point 2; controller call 6), `clientkeys`' Poseidon `hash2` (was 3; call 7), S6's retrofit (was 5;
@@ -1548,7 +1573,7 @@ call 8), the beneficiary's display (was 8; call 9), ZAP-0074's citation (was 7; 
 | ZAP-0074 reading calls | 3, 21, 22, 23 | |
 | ZAP-0075 | 14, 16, 18, 19 | the withdraw confirmation: L4 |
 | ZAP-0076 surface, wire forms, tree calls, tests | 2, 4, 9, 11, 24 | |
-| ZAP-0076 wasm32, wrappers | 24, 25, 25b | `ua-dart` signs nothing (owner 2026-12-14): the signature is `ua-dart-frb`'s; its proving and reading calls: open point 1 |
+| ZAP-0076 wasm32, wrappers | 24, 25, 25b | `ua-dart` signs every kind in Dart, `ua-dart-frb` the second way (owner 2026-12-14); `ua-dart`'s proving and reading calls: open point 1 |
 | ZAP-0054 (signer's side) | 5, 9, 11 | the registry: Part S, in `dev`; the wallet rule: L4 |
 | ZAP-0054's request `kemPkHash` (owner 2026-12-13) | 7, 11, 12, 13, 19 | the registry's field: the PQZ pool's L2 plan Task 25d, not built |
 | ZAP-0074 the box's key, scope and bound; the canonical leaf; the dummy delivery | 10, 21 | controller call 12 |
