@@ -954,7 +954,7 @@ before anything else is moved.
 5. **Deploy.** The library is deployed and linked before the factory as today (`open_factory_lib` in the books), and
    verified with it; the factory's address moves with this build in any case (a reset).
 
-## 7. The node (SPECIFIED)
+## 7. The node (SPECIFIED; Part A BUILT where marked)
 
 <a id="PWR-0014"></a>**PWR-0014 — `createPublicWraps` is relayable, as a plain permissionless row, off by default.** It
 is not an `mtx*` entry: it reads no subject, takes no signature and no fee, and gives the same result whoever sends it
@@ -1036,7 +1036,7 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      when three sends have been made and something is still to create; never `dead` while a transaction may still
      land. One job in flight per `(chain, underlying, wrapKind)`.
      <a id="public-wraps-reverted-send"></a>**What the job names for a send that reverted** (2026-12-14, on Part
-     A's build; BUILT, plan A7). A receipt carries no revert reason, and the lane recovers none: it makes no replay
+     A's build, §11 item 22; BUILT, plan A7). A receipt carries no revert reason, and the lane recovers none: it makes no replay
      of the call at the receipt's block and asks no trace of the chain's nodes. A replay runs on that block's
      state, not at the transaction's place in it, and an underlying can answer a call otherwise than it ran at
      inclusion (the operators' note), so a replayed reason would be a guess stated as a fact. The reason is what
@@ -1086,7 +1086,7 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
        a send for every other job, so this property takes its place: a cancel that races a send's journal ends
        either `cancelled` with zero sends from then on, or the row journaled and the cancel `409 TOO_LATE`, never
        `cancelled` with a send that lands.
-     - <a id="public-wraps-where"></a>**Where these rules hold** (2026-12-14, on Part A's build). They are of two
+     - <a id="public-wraps-where"></a>**Where these rules hold** (2026-12-14, on Part A's build, §11 item 22). They are of two
        kinds, by who holds the job's row.
        - **The lane's, on every path that brings a job to it** (BUILT, plan A7, the legacy pull path included): each
          send is a row of the node store, journaled before the send; the send count is the number of those rows;
@@ -1132,7 +1132,7 @@ refused. A cap between one and three creations makes more sends per job. The poo
 is a named field, and a job without it is refused `BAD_PAYLOAD: … mode: missing` (NODE-JOB-0026; no default in the
 node).
 
-## 8. `ua-rs`, the SDK and the clients (SPECIFIED)
+## 8. `ua-rs`, the SDK and the clients (SPECIFIED; Part A BUILT where marked)
 
 <a id="PWR-0015"></a>**PWR-0015 — How a wallet uses it.**
 - **`ua-rs` (L3):** nothing to sign. Three helpers beside the factory's others (`factory.rs`, where CREATE3 lives): the
@@ -1160,7 +1160,7 @@ node).
   read, as the lane's step 2). **Under the majority option the action's result still rests on the simulation's
   endpoint,** as the simulation does: the read is tied to it and is not an agreed read. It moves no value;
   existence, for a wallet, is the agreed `public_wraps` read and the facts read below; with the three places set, return; else send; read again; three sends at most.
-  <a id="public-wraps-sends"></a>**The SDK's sends are two** (2026-12-14, on Part A's build):
+  <a id="public-wraps-sends"></a>**The SDK's sends are two** (2026-12-14, on Part A's build, §11 item 22):
   - **the transaction itself,** with a native account and the caller's word (BUILT, plan A8; UNAUDITED);
   - **a relay-fee job,** for a subject with no native account (SPECIFIED; built with the SDK's generic relay-fee
     flow, in the SDK relay plan, which is not written yet: no task of the public-wraps plan builds it).
@@ -1680,6 +1680,17 @@ the owner.
     second read are one logical read (PWR-0005, PWR-0014, PWR-0015).
     Rejected: a check of the schedule's op 1 row (the chain's PQZ schedule breaks every `PRECOMPILE` PQZ token
     alike, and a later schedule cures it at the same address).
+22. **On Part A's build, 2026-12-14** (controller calls by the spec writer on four points of the builder, reviewed
+    by a fresh Fable agent and its rows verified, [ARCH-POS-0037](../../decisions/ARCH-POS-0037.md); owner: no, the
+    owner may override each). [Where the store's rules hold](#public-wraps-where): the cancel `409 TOO_LATE`, the
+    uncounted put-back and the leased-only journal are the node store's and are not claimed for a job of the
+    legacy pull path (PWR-0014). [A reverted send](#public-wraps-reverted-send): the job names the send's hash,
+    and no reason is replayed at the receipt's block (PWR-0014). [The SDK's sends](#public-wraps-sends) are two,
+    its own transaction and a relay-fee job; the node's plain job is a namespace's, and an SDK send of it is not
+    specified (PWR-0015; the plan's open point 3). [The fee-on-top record](#public-wraps-fee-on-top) refuses the
+    wrap and, as built, the creation (PWR-0015); **widened on the review:** with the record set every deposit
+    entry of the SDK is refused into any wrap, public or not, with no read of the chain, which is CTR-TOK-0011's
+    "the UI refuses them" made the SDK's rule and goes beyond the public wrap this spec is about.
 
 
 
