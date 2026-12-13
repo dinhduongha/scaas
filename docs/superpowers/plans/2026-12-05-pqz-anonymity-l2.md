@@ -27,6 +27,12 @@
 > Merkle hash op is op 13 and the pool self-test op 15 (it was op 13; the Merkle hash was specified as op 15). The tasks below use these numbers.
 > The [Merkle hash plan](2026-12-08-pqz-merkle-hash.md)'s Task 0 moves the built self-test.
 
+> **Addition 2026-12-13 (owner): Task 30, the ragequit's fit on a real chain.** L1's exit check resolves the ragequit
+> (op 12) per depositor kind from bounds (PQP-0053, "After the owner's run"; record
+> `pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`), and forge and anvil do not enforce EIP-7825's 2^24 cap.
+> Once Task 17 has built `mtxPoolRagequit`, the unfit cases, the public ragequit of every admitted depositor kind and
+> the real gas of each are checked on a local Nethermind chain, in two configurations. No task number moved.
+
 **Goal:** build layer L2 of the PQZ anonymity design on EVM: the pool property of the PQZ token kinds 4, 5, 12 and 13,
 its state, its entries (§6), its views, its typed structs, the router op that relays the exclusion, the payment KEM
 record space with family 2, and the release, gas rows and deploy that ship them. Part U (owner 2026-12-12) builds first
@@ -256,7 +262,7 @@ its task.
 - **G-signers** (Tasks 2, 3, 10, 25): the `ua-rs`, every `ua-*` and the SDK job's commands as the header of
   `.github/workflows/ci.yml` lists them, each through `scripts/capped` (`dotnet build-server shutdown` after the
   `dotnet` one).
-- **G-round:** Task 28 (Task 29 between its Steps 2 and 3); Part S has its own (Task S-end).
+- **G-round:** Task 28 (Task 29, then Task 30, between its Steps 2 and 3); Part S has its own (Task S-end).
 
 **What every task that adds an entry or links a library also moves** (controller call 10; a task leaves its gates
 green): (a) the entry's `entries.json` rows on the kinds its row names, group `O` (controller call 9), and the
@@ -2793,7 +2799,7 @@ the report names.
   view <run id> --json headSha,conclusion` shows `conclusion = success` and `headSha` equal to `git rev-parse HEAD`
   of the branch, and the e2e summary's `commit` has no diff to the head under `smartcontracts/evm/src`,
   `smartcontracts/evm/script`, `smartcontracts/evm/foundry.toml`, `smartcontracts/vectors/pqz-pool`, `scaas-node`
-  and `pqz-core`, `smartcontracts/evm/script/onchain` excepted (Task 29's files, which the e2e does not read)
+  and `pqz-core`, `smartcontracts/evm/script/onchain` excepted (Task 29's and Task 30's files, which the e2e does not read)
   (otherwise Steps 1–2 run again); otherwise back to Step 5.
   No merge and no pull request without the owner's word.
 
@@ -2931,13 +2937,111 @@ reason.
 
 **Closes:** the on-chain run's coverage of the pool entries and views (owner 2026-12-09); no PQP row.
 
+### Task 30: The ragequit's fit on a real chain, per depositor kind (owner 2026-12-13)
+
+Listed last, **run after Task 29 and before Task 28 Step 3**, so the review of Task 28 Step 3 and the full CI run
+(`ci-full`) of Step 5 cover its commits. It needs Task 17 (`mtxPoolRagequit`), Task 24 (the `OFFCHAIN` entry), Part
+U (the deploy sets `mldsa-off` and `mldsa-on`), Task 27's release and Task 29's driver. Like Task 29 it edits nothing
+under `src/`, no vector, gas pin, size row or `selector_audit/` row.
+
+**Why.** L1's exit check ([PQP-0053](../specs/2026-11-30-pqz-anonymity-verify.md#PQP-0053), "After the owner's run")
+resolves the ragequit (op 12, [PQP-0030](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0030)) per depositor kind
+from bounds: the depositor's authorization enters at the kind's verifier cap, and the typed digest, the key read and
+the registry's call around the verifier are counted 0. By that check a hidden-payout ragequit that does not fit for a
+depositor kind is refused by the SDK (`AnonExitUnfit`, zero sends) and that depositor exits by the public ragequit,
+which fits for every admitted kind; at `n2304-kmax4096` an `msig` with `w` from 10,119,901 to 10,195,070 is over its
+`7825-margin` figure and under 2^24, accepted by the owner. None of it has met a chain: forge and anvil do not enforce
+EIP-7825's 2^24 transaction cap by default, Nethermind does (`eth_call` included). The owner's ruling: after
+`mtxPoolRagequit` is built, the unfit cases are checked on a real chain. The SDK side is the L4 plan's Task 32.
+
+**Where.** A local Nethermind chain, started and brought down by the run (Docker with `--memory`; no container left,
+also after a failure); **never the live SCaaS testnet**. Two configurations, each its own deploy and its own record:
+
+| Configuration | UA kinds | Node |
+|---|---|---|
+| `soft` | the deploy set `mldsa-off` (Part U): ML-DSA on the expanded-key cache, Falcon in Solidity | Nethermind without the plugin's precompiles for the kinds |
+| `precompile` | the deploy set `mldsa-on`: the five kinds on their precompiles | the local `scaas/nethermind-pqz` copy (`pqz-core/nethermind/chain/copy.sh`), the plugin with ops 8–15 and the installed pool schedule |
+
+The record's rows of a `PRECOMPILE` token price op 12, and a `PRECOMPILE` token has no pool on a node without the
+pool rows (PQP-0002). So in `soft` those rows run on the copy with the pool ops and their schedule kept and both
+kind flags off (the registry Task 28 Step 1 uses for `poolAssocStep() = 2`), and the node with no plugin at all
+runs the `OFFCHAIN` tokens. Each figure set that has ragequit rows (`n2048-kmax1024`, `n2304-kmax4096`) runs on a
+copy built at that set with that set's schedule of the record (`2026-12-13-t13-pool-<set>-engine-pqz.json`).
+
+**Files** (under `smartcontracts/evm/`): Create a driver under `script/onchain/` beside Task 29's `pqzpool.py`, using
+its deploy, proof source and record writer unchanged (the pool proofs from Task 9's `entries` stage on a fixture
+written from the deployed tokens' views, into a `mktemp -d` directory); its self-test; Create
+`runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt` (the runs note, one table per configuration and set). The rows it
+checks are read from `pqz-core/nethermind/pool-ceilings.json` (its per-kind ragequit rows) and the per-kind bounds
+from `pqz-core/nethermind/pool_ceilings.py`; no list of shapes or kinds is kept by hand in the driver.
+
+**Required properties:**
+- **The unfit hidden ragequits are refused by the chain.** For every hidden-payout ragequit shape the record lists
+  as unfit for a depositor kind (`mldsa87` on the cache in every hidden shape; `mldsa65` on the cache and `fndsa1024`
+  in the shapes listed; an `msig` above the shape's limit), a depositor of that kind deposits, a valid proof is
+  built at the verifier's maximum proof length for the shape, and the signed `mtxPoolRagequit` is offered to the
+  node. The record names, per row, how the chain refused it: the estimate, the `eth_call`, or the send (not
+  included), with the node's error, and that the nullifier is unspent after. A row whose transaction is over 2^24
+  must be refused for the cap. A row the record lists as unfit that the chain accepts (a shape over its figure and
+  under 2^24, whose real gas is below its bound) is recorded with its real gas and reported to the controller; the
+  driver does not relabel it.
+- **The public ragequit lands for each admitted depositor kind at its worst case:** `mldsa44`, `mldsa65` and
+  `mldsa87` on the cache; `fndsa512` and `fndsa1024`; an `msig` at the largest `w` registration admits at the set
+  (the `n2304-kmax4096` band 10,119,901 to 10,195,070 included, its upper end landing); in `precompile`, the five
+  kinds on their precompiles. Each at the dearest public shape of its hash matrix, in a block of its own.
+- **Real gas beside the bound.** For each landed ragequit the receipt's regular and state gas, and the gas of the
+  depositor's authorization alone (the registry's capped verify call, read from the transaction's trace), are
+  recorded beside the per-kind bound and the shape's figure. A real figure above its bound is a finding for the
+  controller; the bound is then replaced by the measured figure (`pool_ceilings.py`'s per-kind figure and the
+  regenerated `pool-ceilings.json`, old → new in the commit, `test_pool_ceilings.py`), and every row that moves from
+  fit to unfit is named. The overhead counted 0 by the bound (the digest, the key read, the registry's call around
+  the verifier) is recorded as measured. A kind the record holds no bound for (Falcon on its precompile) is recorded
+  as measured and named as a new row.
+- **Positive controls; a negative counts only after its positive answered.** In each configuration and set a fitting
+  hidden ragequit lands first (`mldsa44` on the cache and `fndsa512` in `soft`; an ML-DSA kind on its precompile in
+  `precompile`), on the same token and shape family as the refused rows. A refusal counts for the cap only when the
+  same call, by a depositor of a fitting kind, landed; a refusal for another reason (`ProofRejected()`,
+  `AuthRejected()`, an unfunded sender) fails the row by name.
+- **Coverage is counted, not assumed:** the number of rows checked per configuration and set equals the number of
+  per-kind ragequit rows of `pool-ceilings.json` for that set (unfit hidden, fitting hidden controls, public); a row
+  not run is listed with what stopped it.
+
+Gates per ARCH-POS-0043 as Task 29 (red first, its own tests, its mutants, the build; no `src/` change, so G-size is
+unchanged); G-fmt; G-docs. The run is the machine's (ARCH-POS-0032): compiled under `scripts/capped`, foreground,
+progress lines per row (`ok N/M`, `FAIL`), addresses and transaction hashes only, full output in a git-ignored log.
+Every run records the node image's identity (`docker image inspect`).
+
+- [ ] **Step 1: Write the failing tests** (the driver's self-test, no node): the row list read from a fixture
+  `pool-ceilings.json` equals its per-kind ragequit rows (a row added to the fixture appears; none kept by hand); a
+  refusal classified for the cap only on the node's cap error (fixture answers: the cap error, `ProofRejected()`, an
+  accepted call); an unfit row whose call lands classified `ACCEPTED_UNDER_BOUND`, never `ok`; a refused row
+  without its landed control refused `NO_CONTROL`; the gas columns taken from the receipt and the trace, never the
+  estimate.
+- [ ] **Step 2: Run**; expected red: the driver does not exist.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Green:** the self-test; then the run in `soft` and in `precompile`, at each figure set: every unfit
+  row refused and named, every public ragequit landed, every control landed, the gas table complete. The runs note
+  committed (`config | set | kind | shape | payout | expected | chain's answer | regular | state | authorization |
+  bound | figure`; `step | commit | rc | counts`; no machine path).
+- [ ] **Step 5: Mutants** (`POOL_TASK=30`, through `scripts/mutant_guard.py`): `fit-any-revert-is-cap` (every
+  refusal counted as the cap) killed by the `ProofRejected()` fixture row; `fit-accepted-unfit-ok` killed by the
+  `ACCEPTED_UNDER_BOUND` row; `fit-control-not-required` killed by `NO_CONTROL`; `fit-gas-from-estimate` killed by
+  the gas-column test; `fit-row-list-by-hand` (the list no longer read from `pool-ceilings.json`) killed by the
+  added-row test.
+- [ ] **Step 6: Commit** `pqz-pool L2 T30: the ragequit's fit per depositor kind on a real chain`; the record in
+  `pqz-pool L2 T30: mutants`. A finding (a real figure above its bound, an unfit row accepted, a public ragequit not
+  landing) stops before Task 28 Step 3 and goes to the controller with the table.
+
+**Closes:** the owner's ruling of 2026-12-13 on the ragequit's unfit cases; PQP-0053's "L2's build replaces the
+bound by its own measurement" for the depositor's authorization. No PQP row moves.
+
 ---
 
 ## Execution notes
 
 - Order: **Part S** first and apart (2 and 3 in either order, then 25, S-end; merged
   into `dev`). Then Task 0, then **Part U** (U1 → U6), then 1 (a stop, and controller call 9's grouping), 4 → 9, 10 → 22 in order (11 needs 10;
-  13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 26 after 24, 27 after 26, 28 last; 29 after Task 28 Step 2 and before Task 28 Step 3.
+  13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 26 after 24, 27 after 26, 28 last; 29 after Task 28 Step 2, 30 after 29, both before Task 28 Step 3.
 - A task that finds a spec rule it cannot follow as stated stops and adds it to the open questions; it does not
   choose.
 - Hand-offs to the public-wraps branch (its branch strategy item 3): B2 takes Task 3's commit (in `dev` with Part
