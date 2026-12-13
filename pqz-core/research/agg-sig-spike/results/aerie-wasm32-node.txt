@@ -1,0 +1,5 @@
+RESULT {"impl": "aerie", "arch": "wasm32", "n": 64, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 1.211, "t_setup_s": 0.113, "t_prove_s": 1.225, "t_verify_s": 0.0516, "proof_bytes": 63321}
+RESULT {"impl": "aerie", "arch": "wasm32", "n": 512, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 9.330, "t_setup_s": 0.171, "t_prove_s": 2.324, "t_verify_s": 0.0733, "proof_bytes": 83612}
+RESULT {"impl": "aerie", "arch": "wasm32", "n": 1024, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 18.284, "t_setup_s": 0.229, "t_prove_s": 2.941, "t_verify_s": 0.0960, "proof_bytes": 104280}
+RESULT {"impl": "aerie", "arch": "wasm32", "n": 10000, "verify_ok": true, "other_batch_rejected": true, "t_fixture_s": 179.343, "t_setup_s": 2.470, "t_prove_s": 17.924, "t_verify_s": 0.3665, "proof_bytes": 466378}
+MAXRSS_KIB 914012

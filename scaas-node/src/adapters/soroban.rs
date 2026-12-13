@@ -6530,7 +6530,17 @@ mod tests {
     /// copy may narrow it, never pass it (`BAD_PAYLOAD`). A root with no such argument (`transfer`) has `op.valid_until` alone.
     #[test]
     fn signed_op_valid_until_never_past_the_signed_arg() {
+        // the clock pinned to `now` for the whole test: a second that ticks between this read and the code's own read moved the bound
+        // by one, and `now + 3_601` was accepted (CI, panic "1797133880")
         let now = crate::submit::now();
+        crate::submit::CLOCK.with(|c| c.set(Some(now)));
+        struct Unpin;
+        impl Drop for Unpin {
+            fn drop(&mut self) {
+                crate::submit::CLOCK.with(|c| c.set(None));
+            }
+        }
+        let _unpin = Unpin;
         let p = RelayFeePolicy {
             mandates: vec![sc(WALLET)],
             ..policy()

@@ -182,7 +182,7 @@ Each **finding** has:
   - P0: loss of a key or plaintext, a forgery, an oracle;
   - P1: a broken rule with security impact;
   - P2: a correctness or design defect;
-  - P3: docs or tests;
+  - P3: docs or tests; a test-tooling finding (harness files, fixtures, mutant scripts) is at most P3;
 - the location, `file:line`;
 - the rule id it breaks;
 - the dimension number;
@@ -191,19 +191,23 @@ Each **finding** has:
 
 Only verified findings count; a doubtful one is marked `UNSURE`, with what would settle it.
 
-Each report ends with:
+Each report is at most about one page and ends with:
 - what was read and what was not;
 - a verdict: approve, approve with fixes, or rework.
 
-**Verification before a fix** ([ARCH-POS-0037](decisions/ARCH-POS-0037.md)). No finding is fixed on the reporter's word.
-A fresh Fable agent, neither the writer of the work nor the reporter, challenges every P0–P2 (and every P3 that would
-add a mechanism, a test or a byte) against the tree: it reproduces the failure scenario from the text and gives one
-verdict per row: **confirmed** (a real defect, severity set by the verifier), **wording** (the design is right and only
-the text says more or less than it; fixed in the words, with no new mechanism, test or byte), or **rejected** (with the
-evidence). Only confirmed and wording rows go to the writer; the verdicts and evidence go into `STATUS.md`.
+**Verification, then the fix** ([ARCH-POS-0037](decisions/ARCH-POS-0037.md)). No P0–P2 finding is fixed on the
+reporter's word. One fresh agent, of any model, neither the writer of the work nor the reporter, verifies and then
+fixes. Before any fix it writes one `STATUS.md` row per P0–P2 finding, with no prose beyond the row: the ruling
+(**confirmed**, a real defect, severity set by the verifier; **wording**, the design is right and only the text says
+more or less than it, fixed in the words, with no new mechanism, test or byte; or **rejected**), the evidence as
+`file:line`, the fix. P3 rows, findings that name only the text and test-tooling findings are not verified: they go
+straight to the fixer.
 
 **Fixes** go task by task. Every check gets its test red first, then a mutant. `STATUS.md` holds one row per finding
 with its commit.
+
+**Re-review.** It reads only the fix diff, in one report covering every area. The loop stops when no P0–P2 remains;
+the P3 rows are fixed with no further round.
 
 ## 4. Scale
 
@@ -231,7 +235,8 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 ## Setup
 - **Tree:** branch `<branch>` at `<commit>`, checked out read-only at `<worktree>`. Edit, commit, stash or push nothing there.
 - **Reports:** `<dir>/<reviewer>-<area>.md`. The directory is git-ignored and never pushed.
-- **Who fixes:** the controller fixes the findings later, task by task, in `<dir>/STATUS.md`. Reviewers only report.
+- **Who fixes:** one fresh agent, neither writer nor reviewer, verifies the P0–P2 rows, then fixes, task by task, in
+  `<dir>/STATUS.md`. Reviewers only report.
 
 ## What this is
 <one paragraph: what changed, its spec / plan / decisions by path and id, its size>
@@ -299,8 +304,9 @@ reason.
 - concrete failure scenario;
 - fix in one or two lines.
 
-Only verified findings count. Mark a doubtful one `UNSURE`, with what would settle it. At the top of the report, list
-what you read and what you did not get to. End with a verdict: approve, approve with fixes, or rework.
+A test-tooling finding (harness files, fixtures, mutant scripts) is at most P3. Only verified findings count. Mark a
+doubtful one `UNSURE`, with what would settle it. Keep the report to about one page. At the top, list what you read and
+what you did not get to. End with a verdict: approve, approve with fixes, or rework.
 
 ## Machine rules
 - Prefer reading code.
@@ -314,5 +320,5 @@ what you read and what you did not get to. End with a verdict: approve, approve 
 **`STATUS.md`** has one row per finding:
 
 ```text
-| id | sev | dim | verdict (fix / reject: reason / owner) | commit | test (red line) | mutant |
+| id | sev | dim | ruling (confirmed / wording / rejected / P3 unverified / owner) | evidence file:line | fix | commit | test (red line) | mutant |
 ```
