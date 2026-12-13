@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Offline checks of pq_verifiers.py, the chain step as a sender (fndsa-precompile FP-9, FP-13), against a counting RPC
 stub (no chain; the forge artifacts of out/ are read, so build src first):
-  python3 -I script/test_pq_verifiers.py      (from smartcontracts/evm)
+  python3 -I script/test_pq_verifiers.py [case ...]      (from smartcontracts/evm; default every case)
 The sender's address against DeployBase's and its test-chain list against `_isTestChain` are compared in
 test/ua/UADeploy.t.sol (forge test --ffi). The cases that pinned the moved probe, candidates and cap check are in
 legacy/fndsa-precompile/u4/script/, the differential and Draft probes' cases in legacy/fndsa-precompile/script/."""
@@ -246,6 +246,8 @@ for t in (
     sender_runtime_profile_confined,
     no_probe_of_its_own,
 ):
+    if sys.argv[1:] and t.__name__ not in sys.argv[1:]:  # named cases only (the mutant runner's)
+        continue
     t()
     print("ok", t.__name__)
 print("test_pq_verifiers: ok")
