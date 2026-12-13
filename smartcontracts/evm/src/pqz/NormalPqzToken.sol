@@ -228,6 +228,8 @@ interface INormalPqzTokenAbi {
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
     error PoolConfigInvalid(uint8 field);
+    error PoolUnsupportedOnThisChain();
+    error PoolUnsupportedSet();
     error PqzVerdictMismatch(uint8 field);
     error PqzVerdictRejected();
     error PqzVerdictRequired();
@@ -244,6 +246,7 @@ interface INormalPqzTokenAbi {
     error PqzhHolderKind(bytes32 ua, uint16 kind);
     error PqzhValueUnsupported();
     error PriceLimit(bytes32 orderHash);
+    error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
     error ProofStoreInvalid(uint8 proofStore);
     error RefreshRecipient(bytes32 recipient);
@@ -280,21 +283,23 @@ interface INormalPqzTokenAbi {
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
 ///        ledger and the identity views (`NormalPqzTokenCore`); every other entry forwards its calldata to the module of its group by
-///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, Q PQZ). UNAUDITED.
+///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, Q PQZ, O the PQZ pool). UNAUDITED.
 contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     address private immutable _MP;
     address private immutable _MT;
     address private immutable _MA;
     address private immutable _MQ;
+    address private immutable _MO;
 
-    /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, Q (`modules()`).
+    /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, Q, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) NormalPqzTokenCore(factory_, _coreArgs(implArgs)) {
         ImplArgs memory a = abi.decode(implArgs, (ImplArgs));
-        if (a.modules.length != 4) revert ModuleMissing(a.modules.length);
+        if (a.modules.length != 5) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
         _MA = _module(a.modules, 2, 3);
         _MQ = _module(a.modules, 3, 6);
+        _MO = _module(a.modules, 4, 13);
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
@@ -321,7 +326,8 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         if (g == 1) return _MP;
         if (g == 2) return _MT;
         if (g == 3) return _MA;
-        return _MQ;
+        if (g == 6) return _MQ;
+        return _MO;
     }
 
     function _modulePure(uint8 g) private pure returns (address m) {
@@ -334,8 +340,8 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     }
 
     function modules() external view returns (address[] memory m) {
-        m = new address[](4);
-        (m[0], m[1], m[2], m[3]) = (_MP, _MT, _MA, _MQ);
+        m = new address[](5);
+        (m[0], m[1], m[2], m[3], m[4]) = (_MP, _MT, _MA, _MQ, _MO);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -1027,5 +1033,13 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function version() external view returns (uint64 _p0) {
         _forwardView(_MA);
+    }
+
+    function poolOn() external view returns (bool _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolConfig() external view returns (IFactoryToken.PqzPoolConfig memory _p0) {
+        _forwardView(_MO);
     }
 }

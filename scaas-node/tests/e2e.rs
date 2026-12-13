@@ -5697,7 +5697,7 @@ impl PqHolder {
 }
 
 /// An `OFFCHAIN` NORMAL_PQZ token on anvil, from the artifacts (no PQZ precompile here, so only a zero-dep release works): the
-/// base stack by the deploy script; the four PQZ libraries and the release (kind 4, `deps = [0]`) on the base factory (notice 0
+/// base stack by the deploy script; the five PQZ libraries and the release (kind 4, `deps = [0]`) on the base factory (notice 0
 /// on an e2e chain); the token's verifier the test EOA `verifier` (transferable), owner the deployer; two `fndsa512` holders.
 struct OffchainStack {
     _anvil: Anvil,
@@ -5732,10 +5732,17 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     };
     let (factory, registry) = (at("token_factory"), at("ua_registry"));
     let mut extra = BTreeMap::new();
-    for lib in ["PqzBurnLib", "PqzStateLib", "PqzTransferLib", "PqzViewLib"] {
-        let (code, _) = linked_closure(chain_id, lib, &BTreeMap::new());
+    // pqz-pool L2 Task 6: `PqzStateLib` links `PqzPoolInitLib` (the pool's resolution), so that one first
+    for (dir, lib) in [
+        ("pqz/pool", "PqzPoolInitLib"),
+        ("pqz", "PqzBurnLib"),
+        ("pqz", "PqzStateLib"),
+        ("pqz", "PqzTransferLib"),
+        ("pqz", "PqzViewLib"),
+    ] {
+        let (code, _) = linked_closure(chain_id, lib, &extra);
         extra.insert(
-            format!("src/pqz/{lib}.sol:{lib}"),
+            format!("src/{dir}/{lib}.sol:{lib}"),
             deploy_code(&rpc, &deployer, code).await,
         );
     }

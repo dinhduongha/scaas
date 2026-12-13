@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {PqzSet} from "../PqzSet.sol";
+import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {PqzPoolDigest} from "./PqzPoolTypes.sol";
 
 /// @notice The PQZ pool's state (PQP-0004, PQP-0009): one ERC-7201 namespace `scaas.pqz.pool` in the token, its layout
@@ -78,7 +79,7 @@ library PqzPoolStore {
         uint64 keyVersion; // the auditor's key version the blob is encrypted to
     }
 
-    /// the fields a later task needs (the creation's mode and settings: Task 6) are appended, never inserted
+    /// the fields a later task needs are appended, never inserted
     struct Layout {
         // the note tree (PQP-0007)
         Tree notes;
@@ -103,6 +104,9 @@ library PqzPoolStore {
         PqzPoolDigest[30] aspRoots;
         // the pool constant π (PQP-0006), fixed at creation
         uint64[6] pi;
+        // PQP-0001, PQP-0002: the pool field as created and the resolved answer, fixed at `initialize` (Task 6)
+        IFactoryToken.PqzPoolConfig config;
+        bool on;
     }
 
     /// PQP-0006's pool constant `π`: six words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token(20) ‖ be64(ctr))`,

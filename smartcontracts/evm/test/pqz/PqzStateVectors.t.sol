@@ -13,6 +13,7 @@ import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
+import {kindModuleNames} from "../../script/KindModules.sol";
 import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
@@ -134,6 +135,22 @@ contract PqzStateVectorsTest is PqzSlots {
         if (!vm.exists(f)) return address(0);
         string[] memory p = vm.split(vm.readFile(f), "\"underlying\": \"");
         return p.length < 2 ? address(0) : vm.parseAddress(vm.split(p[1], "\"")[0]);
+    }
+
+    /// `_releaseWrapped` with no module at the rows' leg: the rows' leg sat at the first CREATE after the release's modules
+    /// when they were written, so a release with more modules (pqz-pool L2 Task 6: module O) would put one there; this
+    /// test's nonce then skips past the leg's address first. A set without state vectors: as `_releaseWrapped`.
+    function _releaseClearOfRows() internal {
+        address u =
+            rowsU != address(0) ? rowsU : (rowsFresh ? address(0) : _rowsLeg(string.concat(_vecDir(), "state.json")));
+        uint64 n = vm.getNonce(address(this));
+        for (uint64 i; u != address(0) && i < kindModuleNames(5).length + 8; ++i) {
+            if (vm.computeCreateAddress(address(this), n + i) == u) {
+                vm.setNonce(address(this), n + i + 1);
+                break;
+            }
+        }
+        _releaseWrapped();
     }
 
     function _newWrappedAtRows(bytes32 s) internal returns (WrappedPqzToken) {
@@ -811,7 +828,7 @@ contract PqzStateVectorsTest is PqzSlots {
             _uEnv(tok, 9, 0, address(0xBEE4), 0, address(0xFEE4)),
             "refresh relayed carol; relayer and fee recipient unbound, both non-zero"
         );
-        _releaseWrapped();
+        _releaseClearOfRows();
         wt = _newWrappedAtRows("t62a");
         MockERC20 usd = MockERC20(wt.underlyings()[0]);
         usd.mint(address(this), 100 * SCALE);

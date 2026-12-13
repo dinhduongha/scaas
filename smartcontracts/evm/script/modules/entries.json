@@ -15251,6 +15251,38 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzToken": [
@@ -19707,6 +19739,38 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "NormalRegulatedToken": [
@@ -37795,6 +37859,38 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -42818,6 +42914,38 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "363add85",
+    "sig": "poolOn()",
+    "name": "poolOn",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bool _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "9695e195",
+    "sig": "poolConfig()",
+    "name": "poolConfig",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IFactoryToken.PqzPoolConfig memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ]
  },

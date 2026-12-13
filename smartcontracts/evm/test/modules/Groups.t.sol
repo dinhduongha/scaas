@@ -222,6 +222,43 @@ contract GroupsTest is Test {
         }
     }
 
+    /// pqz-pool L2 Task 6 (controller call 9, property 1): the pool's rows of each PQZ kind (4, 5, 12, 13) are exactly its
+    /// `<Kind>O` module's entries, O is the kind's last module, and no other module of the kind holds one (the face only
+    /// forwards: `test_g_everyStubForwardsToItsModule`); the other kinds have no O.
+    /// Each entry task extends `oNames` with its rows (`oExclude` on 12, 13 drops the rows those kinds do not take).
+    string[2] internal oNames = ["poolOn", "poolConfig"];
+
+    function _oExclude(uint8, string memory) internal pure returns (bool) {
+        return false;
+    }
+
+    function test_g_poolEntriesRunInO() public view {
+        for (uint256 x; x < kinds.length; ++x) {
+            uint8 k = kinds[x];
+            uint256 o = _find(k, "O");
+            bool pqz = k == 4 || k == 5 || k == 12 || k == 13;
+            if (!pqz) {
+                assertEq(o, type(uint256).max, string.concat(faces[k], ": no O"));
+                continue;
+            }
+            assertTrue(o != type(uint256).max, string.concat(faces[k], ": O"));
+            string[] memory names = kindModuleNames(k);
+            assertEq(o, names.length - 1, string.concat(faces[k], ": O is the last module"));
+            string[] memory os = _entries(names[o]);
+            uint256 want;
+            for (uint256 i; i < oNames.length; ++i) {
+                if (_oExclude(k, oNames[i])) continue;
+                ++want;
+                assertTrue(_has(os, oNames[i]), string.concat(faces[k], "O: ", oNames[i]));
+                for (uint256 m; m < names.length; ++m) {
+                    if (m == o) continue;
+                    assertFalse(_has(_entries(names[m]), oNames[i]), string.concat(names[m], ": ", oNames[i]));
+                }
+            }
+            assertEq(os.length, want, string.concat(faces[k], "O: the pool rows and no other"));
+        }
+    }
+
     /// Every entry of every module of every kind, called on the kind's implementation with zero arguments, reaches that
     /// module: each module's code is swapped (after the constructor's checks) for one that answers `index + 1`.
     function test_g_everyStubForwardsToItsModule() public {

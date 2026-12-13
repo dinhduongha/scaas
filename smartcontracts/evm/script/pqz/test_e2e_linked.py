@@ -58,6 +58,16 @@ with tempfile.TemporaryDirectory() as root:
     D.deploy("Reg", b"\xaa")
     assert s.order[-2:] == ["library RegLib", "deploy Reg"], s.order
     assert s.data == bytes(1) + bytes.fromhex(D.libs["RegLib"][2:]) + bytes(0) + b"\xaa", s.data
+    # pqz-pool L2 Task 6: a PQZ release's closure has `PqzPoolInitLib`, linked by `PqzStateLib` only (not by the face):
+    # it is deployed first and listed before `PqzStateLib`, with the face's other libraries after
+    art(root, "PqzPoolInitLib", [])
+    art(root, "PqzStateLib", [("PqzPoolInitLib", 3)])
+    art(root, "PqzViewLib", [])
+    art(root, "NormalPqzToken", [("PqzStateLib", 0), ("PqzViewLib", 25)])
+    code, libs = D.linked("NormalPqzToken")
+    pil, psl, pvl = D.libs["PqzPoolInitLib"], D.libs["PqzStateLib"], D.libs["PqzViewLib"]
+    assert libs == [pil, psl, pvl], libs
+    assert s.order[-3:] == ["library PqzPoolInitLib", "library PqzStateLib", "library PqzViewLib"], s.order
 
 
 # `Signed`: what is signed is the digest of the entry's own struct; the relayer submits `named_cd`. ua-mtx-merge T10, meaning:

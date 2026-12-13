@@ -26,7 +26,8 @@ import {MockERC20} from "../helpers/Mocks.sol";
 /// 8-13 created through the factory with the fields as the case sets them. A kind with no pool design (0, 1, 8, 9) refuses
 /// either field non-empty; a design's kinds (D_PQZ 4, 5, 12, 13; Zether 2, 3, 10, 11) refuse the other design's field
 /// non-empty (`OFF` there included) with `ConfigFieldForOtherKind(4)`, and read their own: `mode > 2` `PoolConfigInvalid(1)`,
-/// `CUSTOM` `ConfigFieldForOtherKind(4)` (the pool is not built), `DEFAULT` and `OFF` with every other field zero accepted
+/// `CUSTOM` `ConfigFieldForOtherKind(4)` on the Zether kinds (that pool is not built; the PQZ kinds' `CUSTOM` since
+/// pqz-pool L2 Task 6: `test/pqz/pool/PqzPoolCreate.t.sol`), `DEFAULT` and `OFF` with every other field zero accepted
 /// (off), any other field set `PoolConfigInvalid(<its 1-based position>)`. Each negative beside the all-zero positive.
 /// **UNAUDITED.**
 abstract contract PoolCases is Test {
@@ -145,8 +146,10 @@ abstract contract PoolCases is Test {
         }
     }
 
+    /// The Zether kinds only: the PQZ kinds build their pool since pqz-pool L2 Task 6, whose `CUSTOM` vectors replace this
+    /// row for them (`test/pqz/pool/PqzPoolCreate.t.sol`).
     function test_ownField_custom_refusedBeforePoolRelease() public {
-        if (_design() == D_NONE) return;
+        if (_design() != D_ZETHER) return;
         for (uint256 i; i < _n(); ++i) {
             IFactoryToken.TokenConfig memory c = _cfgAt(i);
             _setOwn(c, 1, 1);

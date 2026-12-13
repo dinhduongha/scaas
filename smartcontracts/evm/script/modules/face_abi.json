@@ -1279,6 +1279,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -1409,6 +1419,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {
@@ -4599,6 +4620,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -4729,6 +4760,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {
@@ -17709,6 +17751,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -17839,6 +17891,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {
@@ -21701,6 +21764,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -21831,6 +21904,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {

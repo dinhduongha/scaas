@@ -19,6 +19,7 @@ import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
+import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
@@ -51,6 +52,7 @@ contract LinkClosureTest is Test {
         "PqzBurnLib",
         "PqzViewLib",
         "PqzWrappedLib",
+        "PqzPoolInitLib",
         "UARegistryCoreLib",
         "UARegistryAuxLib",
         "UARegistryRegLib",
@@ -72,6 +74,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("PqzBurnLib")) return address(PqzBurnLib);
         if (h == keccak256("PqzViewLib")) return address(PqzViewLib);
         if (h == keccak256("PqzWrappedLib")) return address(PqzWrappedLib);
+        if (h == keccak256("PqzPoolInitLib")) return address(PqzPoolInitLib);
         if (h == keccak256("UARegistryCoreLib")) return address(UARegistryCoreLib);
         if (h == keccak256("UARegistryAuxLib")) return address(UARegistryAuxLib);
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);
@@ -350,7 +353,8 @@ contract LinkClosureTest is Test {
     /// `GovernanceLib.useLimited`, plan T28) and in `UARegistryAuxLib` (exactly 1, -> `UARegistryCoreLib`'s shared helpers,
     /// T66b 3.1c, owner 2026-11-09, and since owner 2026-11-19 `UARegistryRegLib`'s, the same site) and in `UARegistryRegLib`
     /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19) and in `UARegistryPayLib` (exactly 1, -> the same,
-    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1).
+    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the
+    /// pool's resolution at `initialize`, its link reference; the same plan's Task 6: 0 -> 1).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -367,7 +371,7 @@ contract LinkClosureTest is Test {
                 || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
                 ? 2
                 : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
-                    || h == keccak256("UARegistryPayLib")
+                    || h == keccak256("UARegistryPayLib") || h == keccak256("PqzStateLib")
                     ? 1
                     : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));

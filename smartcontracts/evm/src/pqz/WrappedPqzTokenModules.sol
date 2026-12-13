@@ -1336,3 +1336,23 @@ contract WrappedPqzTokenS is WrappedPqzTokenCore {
         return _verifierBody();
     }
 }
+
+/// @title WrappedPqzTokenO: the body module O of WrappedPqzToken (the PQZ pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
+///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
+///        storage only its core's (M6). UNAUDITED.
+contract WrappedPqzTokenO is WrappedPqzTokenCore {
+    /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
+    constructor(address factory_, bytes memory args) WrappedPqzTokenCore(factory_, args) {}
+
+    function moduleGroup() external pure returns (uint8) {
+        return 13;
+    }
+
+    function poolOn() external view onlyDelegated returns (bool _p0) {
+        return _poolOnBody();
+    }
+
+    function poolConfig() external view onlyDelegated returns (IFactoryToken.PqzPoolConfig memory _p0) {
+        return _poolConfigBody();
+    }
+}

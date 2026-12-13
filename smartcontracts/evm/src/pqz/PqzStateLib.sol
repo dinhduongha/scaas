@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IFactoryToken, ENV_PQZ_VERIFIER, requirePoolsUnbuilt} from "../factory/IFactoryToken.sol";
+import {IFactoryToken, ENV_PQZ_VERIFIER, zetherPoolFirstSet} from "../factory/IFactoryToken.sol";
+import {PqzPoolInitLib} from "./pool/PqzPoolInitLib.sol";
+import {TokenStore} from "../metatx/TokenStore.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
@@ -56,8 +58,11 @@ library PqzStateLib {
     function init(IFactoryToken.ConfidentialConfig memory c, address registry, address verifier, address factory)
         public
     {
-        // PQP-0001, ZAP-0001: the Zether design's pool field empty, the PQZ design's own field off (no pool is built yet)
-        requirePoolsUnbuilt(c, true);
+        // PQP-0001, ZAP-0001: the Zether design's pool field empty (`OFF` there is a set field); the PQZ field is resolved
+        // last, after the token's own self-test (PQP-0002, `PqzPoolInitLib.resolve`)
+        if (c.zetherPool.mode != 0 || zetherPoolFirstSet(c.zetherPool) != 0) {
+            revert IFactoryToken.ConfigFieldForOtherKind(4);
+        }
         bytes memory aud = c.auditorKey;
         if (
             c.shieldScale == 0 || c.maxShielded == 0 || c.maxShielded > PqzCore.MAX_TOTAL_SHIELDED
@@ -136,6 +141,7 @@ library PqzStateLib {
         s.confidentialFee = c.confidentialFee;
         s.minDecoyFee = c.minDecoyFee;
         s.auditorUA = a;
+        PqzPoolInitLib.resolve(c.pqzPool, TokenStore.$().kind, c, registry);
     }
 
     // ------------------------------------------------------------------ the verifier UA (group 3f, spec §4.2, §4.3)

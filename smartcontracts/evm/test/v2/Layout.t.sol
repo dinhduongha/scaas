@@ -249,6 +249,14 @@ contract PqzPoolProbe {
         l.aspRoots[29].w1 = 0xb7;
         l.pi[0] = 0xc1;
         l.pi[5] = 0xc2;
+        l.config.mode = 1;
+        l.config.associationMode = 2;
+        l.config.aspUA = U;
+        l.config.auditorLink = true;
+        l.config.denominations.push(0xd1);
+        l.config.denominations.push(0xd2);
+        l.config.maxFee = 0xd3;
+        l.on = true;
     }
 }
 
@@ -696,7 +704,7 @@ contract LayoutTest is V2Fixture {
         PqzPoolProbe p = new PqzPoolProbe();
         p.poke();
         uint256 u = uint256(NamespaceProbeIds.U);
-        F[] memory f = new F[](65);
+        F[] memory f = new F[](72);
         f[0] = F("notes.nextIndex", 0, 0, 0x51, 8);
         f[1] = F("notes.reservedLeaves", 0, 0, 0x52, 8);
         f[2] = F("notes.rootCount", 0, 0, 0x53, 8);
@@ -762,6 +770,14 @@ contract LayoutTest is V2Fixture {
         f[62] = F("aspRoots[29].w1", 0, 0, 0xb7, 32);
         f[63] = F("pi[0]", 0, 0, 0xc1, 8);
         f[64] = F("pi[5]", 0, 0, 0xc2, 8);
+        // pqz-pool L2 Task 6 (PQP-0001, PQP-0002): the field as created and the resolved answer, appended
+        f[65] = F("config.mode", 0, 0, 0x1, 1);
+        f[66] = F("config.associationMode", 0, 0, 0x2, 1);
+        f[67] = F("config.aspUA", 0, 0, u, 32);
+        f[68] = F("config.auditorLink", 0, 0, 0x1, 1);
+        f[69] = F("config.denominations.length", 0, 0, 0x2, 32);
+        f[70] = F("config.maxFee", 0, 0, 0xd3, 8);
+        f[71] = F("on", 0, 0, 0x1, 1);
         _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
     }
 

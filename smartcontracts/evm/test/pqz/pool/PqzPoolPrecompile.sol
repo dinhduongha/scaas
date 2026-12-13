@@ -11,8 +11,8 @@ import {PqzSafety} from "../../../src/pqz/PqzSafety.sol";
 ///         word, or a result of another length. **A miss fails the test**, twice over: it sets forge's `failed` flag,
 ///         and it answers with a poison result of the call position's own length (every byte `0xff`, never a field
 ///         word), so the token cannot read it as its refusal (`PoolMerkleHashFailed()`) and a test expecting that revert
-///         is not met even where the flag is rolled back with a reverted frame. The chain's price is Task 26's; Task 6
-///         adds op 15, Task 9 the proof ops. UNAUDITED.
+///         is not met even where the flag is rolled back with a reverted frame. The chain's price is Task 26's; op 15 answers
+///         `setPoolSelftest`'s word after burning its price (Task 6); Task 9 adds the proof ops. UNAUDITED.
 contract PqzPoolPrecompile {
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
@@ -34,9 +34,30 @@ contract PqzPoolPrecompile {
         (negKind[keccak256(input)], negLen[keccak256(input)]) = (kind, len);
     }
 
+    /// op 15 (PQP-0051): the word it answers and the gas it burns first (the chain's price, Task 26's; any figure here).
+    /// Until set, an op 15 call is a miss: the failed flag, then a failed call.
+    bytes32 internal poolWord;
+    uint256 internal poolPrice;
+    bool internal poolSet;
+
+    function setPoolSelftest(bytes32 word, uint256 price) external {
+        (poolWord, poolPrice, poolSet) = (word, price, true);
+    }
+
     fallback(bytes calldata input) external returns (bytes memory) {
+        if (input.length > 0 && uint8(input[0]) == 15) return _op15(input);
         require(input.length > 0 && uint8(input[0]) == 13, "PqzPoolPrecompile: no such op here");
         return _op13(input);
+    }
+
+    function _op15(bytes calldata input) internal returns (bytes memory) {
+        if (!poolSet || keccak256(input) != keccak256(hex"0f00000000")) {
+            VM.store(address(VM), bytes32("failed"), bytes32(uint256(1)));
+            revert("PqzPoolPrecompile: op 15 not configured or not its input");
+        }
+        uint256 g = gasleft();
+        while (g - gasleft() < poolPrice) {}
+        return abi.encode(poolWord);
     }
 
     function _op13(bytes calldata input) internal returns (bytes memory) {

@@ -86,6 +86,7 @@ import {PqzStateLib} from "../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../src/pqz/PqzViewLib.sol";
+import {PqzPoolInitLib} from "../src/pqz/pool/PqzPoolInitLib.sol";
 import {PqzWrappedLib} from "../src/pqz/PqzWrappedLib.sol";
 import {PqPrecompileProbe} from "./PqPrecompileProbe.sol";
 import {DeployGas} from "./DeployGas.sol";
@@ -2090,15 +2091,16 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice The link closure of a PQZ token (`test/helpers/Catalogue.sol` `closureLibs`, the order of e2e.py's link
-    ///         references as a set): `WrappedLib` and `PqzWrappedLib` only in `WRAPPED_PQZ`.
+    ///         references as a set): `WrappedLib` and `PqzWrappedLib` only in `WRAPPED_PQZ`; `PqzPoolInitLib` in every PQZ kind (pqz-pool L2 Task 6).
     function _pqzLibs(bool underlying) internal pure returns (address[] memory l) {
-        l = new address[](underlying ? 9 : 7);
+        l = new address[](underlying ? 10 : 8);
         (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
         uint256 n = 3;
         if (underlying) l[n++] = address(WrappedLib);
         (l[n], l[n + 1], l[n + 2], l[n + 3]) =
         (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));
-        if (underlying) l[n + 4] = address(PqzWrappedLib);
+        l[n + 4] = address(PqzPoolInitLib); // PqzStateLib's link reference (PQP-0002's resolution)
+        if (underlying) l[n + 5] = address(PqzWrappedLib);
     }
 
     /// @notice `libs` and `RegulatedLib` last: a regulated kind's closure (it links only `GovernanceLib`, already in `libs`).

@@ -16,6 +16,7 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {PqzLayer} from "./PqzLayer.sol";
+import {PqzPoolLayer} from "./pool/PqzPoolLayer.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
 import {IPqzToken} from "./IPqzToken.sol";
@@ -25,7 +26,7 @@ import {IPqzToken} from "./IPqzToken.sol";
 ///         `MINTABLE` mints public units
 ///         only; shielded value exists only through `mtxShield`, which moves public units to `SHIELD_POOL` (D19). Flags: `PAYABLE`,
 ///         `MINTABLE`, `BURNABLE`. Built by `OpenFactory.createToken` with `conf` set and `legs`, `rate` empty.
-abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer {
+abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer, PqzPoolLayer {
     /// @dev The factory's append (`OpenFactory.deployTokenImplementation`, chain-neutral spec §2.1): its address; no
     ///      `implArgs`. The env (`deps[ENV_PQZ_VERIFIER]` the release's `PqzKeyVerifier`, CTR-ZTH-0020 / CTR-PQZ-0010; a
     ///      registry) is checked by `validateEnv` (`PqzStateLib`).

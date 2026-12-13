@@ -26,8 +26,20 @@ abstract contract PqzMock is Test {
     uint256 internal constant ST_DISC = PqzSet.STMT_DISCLOSE;
     uint256 internal constant ST_REG = PqzSet.STMT_REGISTER;
 
+    /// op 6's frozen hash, and op 15 (the pool self-test, PQP-0051) the zero word: a chain whose schedule has no pool rows,
+    /// so a `DEFAULT` PQZ token resolves its pool off (PQP-0002; pqz-pool L2 Task 6, controller call 11)
     function _mockSelfTest() internal {
         vm.mockCall(PQZ, hex"0600000000", abi.encode(PqzSafety.SELFTEST));
+        if (!noOp15Mock) _mockPoolSelftest(bytes32(0));
+    }
+
+    /// set before the stack is built: op 15 left unmocked (a test that etches the pool stand-in, whose op 15 burns the
+    /// chain's price, or the control that the mock is what turns the existing suites' pools off)
+    bool internal noOp15Mock;
+
+    /// op 15's answer: `PqzSet.POOL_SELFTEST` turns a `DEFAULT` kind 4 / 5 `PRECOMPILE` token's pool on
+    function _mockPoolSelftest(bytes32 word) internal {
+        vm.mockCall(PQZ, hex"0f00000000", abi.encode(word));
     }
 
     /// `op` 1–5 ⇒ `word` for every input of that op.
