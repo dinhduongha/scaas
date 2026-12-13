@@ -460,3 +460,7 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   dev EOA; keccak `0xb1b6e85f…3fc663c6`, CREATE2 address `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`), before the owner's
   rebuild of 2026-12-03 with the first admin `0xc2c7d325ab26063a7e6b0385a829b97f92902788` (CTR-GOV-25's Change of
   2026-12-03; owner: backup, not delete). The SCaaS testnet genesis still carries this vault until its next reset. Not built.
+- `fndsa-precompile/`: the Draft ML-DSA probe and the verify-only carry of a later generation (`DeployBase`'s Draft probe
+  and `gen_verify_only` carry, `pq_verifiers.py`'s `verify-only` and `differential`, the `deploy.sh evm` chain step under
+  `UA_GEN_BOOK`, their tests) as they stood at `291d72d6c`, refused by name this round by the Falcon precompile spec
+  (`docs/superpowers/specs/2026-12-08-fndsa-precompile.md`, FP-16; pool L2 plan Task U2). Not built.

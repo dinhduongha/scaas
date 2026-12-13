@@ -37,17 +37,20 @@ contract DeployHarness is DeployBase {
         return newerBook;
     }
 
-    bool internal draftFlag;
-    bool internal draftOwner;
+    string internal runtimeProfile;
 
-    /// Stands in for the chain row's `probe_draft_precompiles` and the book's `probe_draft_precompiles_owner` (CTR-UA-0069).
-    function setDraft(bool flag, bool owner) external {
-        (draftFlag, draftOwner) = (flag, owner);
+    /// Stands in for the run-time test profile (`PQ_TEST_PROFILE_JSON`; the process env is shared by parallel tests): a JSON
+    /// row keyed by `chainId` and `genesisHash`, taken by `DeployBase._chainProfile` under its key rule only.
+    function setRuntimeProfile(string calldata j) external {
+        runtimeProfile = j;
     }
 
-    /// `_voInit`: the init code `pq_verifiers.py verify-only` builds (Task 21 review P2-3).
-    function voInit(uint16 kind, uint8 form, uint256 callGas) external view returns (bytes memory) {
-        return _voInit(kind, form, callGas);
+    function _runtimeProfile() internal view override returns (string memory) {
+        return runtimeProfile;
+    }
+
+    function isTestChain(uint256 c) external pure returns (bool) {
+        return _isTestChain(c);
     }
 
     function mldsaCandidates(uint256 i) external view returns (address[] memory) {
@@ -56,14 +59,6 @@ contract DeployHarness is DeployBase {
 
     function mldsaPrecompileOf(uint256 i) external view returns (address p) {
         (p,,) = _mldsaPrecompile(i);
-    }
-
-    function _draftFlag() internal view override returns (bool) {
-        return draftFlag;
-    }
-
-    function _draftConfirmed() internal view override returns (bool) {
-        return draftOwner;
     }
 
     /// Stands in for `TX_GAS_CAP` (the process env is shared by parallel tests).

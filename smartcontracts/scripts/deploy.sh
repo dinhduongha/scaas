@@ -5,7 +5,10 @@
 #                            gas cap, the registry's txGasCap, owner X1: probed first by script/tx_gas_cap.py through TX_CAP_NODES?
 #                            (default the RPC); TX_GAS_CAP is the book's owner-set value, used only where no cap is found, else
 #                            it must equal the probe's), UA_GEN_BOOK? (a later UARegistry generation over that book's
-#                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL), REGISTRAR?, DEMO_SUPPLY?,
+#                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL; no pq-verifiers step then, and a
+#                            book with gen_verify_only entries is refused, VERIFY_ONLY_UNAVAILABLE, fndsa-precompile FP-16),
+#                            PQ_TEST_PROFILE? (a run-time test profile file, one chain-uids.json row keyed by chainId and
+#                            genesisHash, read only on a test chain the table does not list, FP-9), REGISTRAR?, DEMO_SUPPLY?,
 #                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-0022; it must equal
 #                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
 #                            FOUNDRY_PROFILE=scaas-testnet|gnosis|celo|bsc|polygon|base (all osaka). Needs the deterministic
@@ -226,16 +229,29 @@ case "$FAMILY" in
         # MldsaVerifiers 0x0130 / 0x0131 / 0x0134 with MLDSA_PRECOMPILE=on), on the real chain before the simulation (forge's EVM has no such precompile),
         # by CREATE2 with DEPLOY_SALT (script/pq_verifiers.py, e2e.py's builders); their addresses reach Deploy.s.sol by
         # env. A precompile the chain lacks: that verifier is skipped by name (DeployBase's gate then requires nothing).
-        feegate pq-verifiers
-        say "pq-verifiers start"
-        forge build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
-        PV="$(python3 -I script/pq_verifiers.py "$NET" 2>>"$DL")" || {
+        # fndsa-precompile FP-9, FP-16: with UA_GEN_BOOK (a later generation) no chain step runs: the later generation sends no
+        # wrapper, forwards every Falcon and ML-DSA kind a predecessor holds and takes its 0x0142 verifier from the home
+        if [ -z "${UA_GEN_BOOK:-}" ]; then
+            feegate pq-verifiers
+            say "pq-verifiers start"
+            forge build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
+            PV="$(python3 -I script/pq_verifiers.py "$NET" 2>>"$DL")" || {
+                printf '%s\n' "$PV" | grep '^\[deploy\]' || true
+                tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
+                fail pq-verifiers 1
+            }
             printf '%s\n' "$PV" | grep '^\[deploy\]' || true
-            tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
-            fail pq-verifiers 1
-        }
-        printf '%s\n' "$PV" | grep '^\[deploy\]' || true
-        for kv in $(printf '%s\n' "$PV" | grep -E '^(PQZ_KEY_VERIFIER|MLDSA44_VERIFIER|MLDSA65_VERIFIER|MLDSA87_VERIFIER)=0x[0-9a-fA-F]{40}$'); do export "${kv?}"; done
+            for kv in $(printf '%s\n' "$PV" | grep -E '^(PQZ_KEY_VERIFIER|MLDSA44_VERIFIER|MLDSA65_VERIFIER|MLDSA87_VERIFIER)=0x[0-9a-fA-F]{40}$'); do export "${kv?}"; done
+        else
+            say "pq-verifiers skipped: UA_GEN_BOOK (a later generation sends no wrapper, FP-9)"
+        fi
+        # the run-time test profile (fndsa-precompile FP-9; DeployBase._chainProfile takes it only on a test chain the table does
+        # not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches forge as
+        # PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths)
+        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
+            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail profile 1
+            export PQ_TEST_PROFILE_JSON
+        fi
         say "simulate start chain $C $K"
         forge script "script/$DSCRIPT" --rpc-url "$NET" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
         follow $! || fail simulate $?
