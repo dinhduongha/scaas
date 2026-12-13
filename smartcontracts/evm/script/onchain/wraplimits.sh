@@ -110,9 +110,10 @@ for p in $PHASES; do
     [ "$p" != setup ] || tc=WrapLimitsSetup
     rm -f "$B/$p-latest.json"
     remote_fee "$RPC" # a remote target: a fee with headroom (fee.sh)
-    ONCHAIN_NET=$NET WRAPLIMITS_PROFILE=$PROFILE forge script script/onchain/WrapLimits.s.sol --tc "$tc" --sig "$p()" \
-        --rpc-url "$RPC" --broadcast $SLOW --sender "$SENDER" --disable-code-size-limit --out out/onchain-wraplimits \
-        --cache-path cache/onchain-wraplimits >"$T/$p.log" 2>&1 || rc=$?
+    # the release build (controller call 21: WrapLimits.s.sol deploys the releases of kinds 5 and 13 from its artefacts)
+    ONCHAIN_NET=$NET WRAPLIMITS_PROFILE=$PROFILE FOUNDRY_OUT=out/onchain-wraplimits FOUNDRY_CACHE_PATH=cache/onchain-wraplimits \
+        script/release.sh forge script script/onchain/WrapLimits.s.sol --tc "$tc" --sig "$p()" \
+        --rpc-url "$RPC" --broadcast $SLOW --sender "$SENDER" --disable-code-size-limit >"$T/$p.log" 2>&1 || rc=$?
     cat "$T/$p.log" >>"$L"
     if [ "$REMOTE" = 1 ] && ! grep -q 'No files changed, compilation skipped' "$T/$p.log"; then
         say "FAIL $p: forge did not skip compilation (a remote run compiles under scripts/capped first)"

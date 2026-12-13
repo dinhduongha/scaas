@@ -296,7 +296,7 @@ if [ "${MATRIX_DEPLOY:-0}" = 1 ] && { [ "$tgt" = local ] || [ ! -f "$DEPLOY_JSON
     if [ -n "$SCOPE" ]; then
         say "" "deploy: compile (scripts/capped) …"
         sc=$SCOPE SCOPE=
-        step "" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-deploy FOUNDRY_CACHE_PATH=cache/onchain-deploy forge build \
+        step "" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-deploy FOUNDRY_CACHE_PATH=cache/onchain-deploy script/release.sh forge build \
             script/Deploy.s.sol script/DeploySend.s.sol || fail "forge build of the deploy scripts"
         SCOPE=$sc
     fi
@@ -341,15 +341,15 @@ if [ -n "$SCOPE" ]; then
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pqzkeys)
-                step "/$g" "" "" ../../scripts/capped forge build src script/onchain/PqzKeys.s.sol --out out/onchain-pqzkeys \
-                    --cache-path cache/onchain-pqzkeys || fail "forge build PqzKeys.s.sol"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-pqzkeys FOUNDRY_CACHE_PATH=cache/onchain-pqzkeys \
+                    script/release.sh forge build src script/onchain/PqzKeys.s.sol || fail "forge build PqzKeys.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pqzwallet) # the wallet tool (ua-rs's key handle over pqz-ffi) and the script
                 step "/$g" "" "" ../../scripts/capped sh -c "cd script/pqz/wallet && cargo build --release -j 2" ||
                     fail "cargo build script/pqz/wallet"
-                step "/$g" "" "" ../../scripts/capped forge build src script/onchain/PqzWallet.s.sol --out out/onchain-pqzkeys \
-                    --cache-path cache/onchain-pqzkeys || fail "forge build PqzWallet.s.sol"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-pqzkeys FOUNDRY_CACHE_PATH=cache/onchain-pqzkeys \
+                    script/release.sh forge build src script/onchain/PqzWallet.s.sol || fail "forge build PqzWallet.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pq | pqoff) # e2e.py's prover, pqz-ffi's example pqz_prove (feature prove; cargo does nothing when it is current)
@@ -357,7 +357,7 @@ if [ -n "$SCOPE" ]; then
                     fail "cargo build pqz_prove"
                 # e2e.py's artifacts at the default set in EVM_OUT (README "Before any target"; the forwarder is pqoff's kind-13 issuer)
                 step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT="${EVM_OUT:-out/t66b-e2e}" FOUNDRY_CACHE_PATH=cache/t66b-e2e \
-                    forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol || fail "forge build of e2e.py's artifacts"
+                    script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol || fail "forge build of e2e.py's artifacts"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             mldsaalt) # round 3zh (MD-8): the throwaway registry of the opposite MLDSA_PRECOMPILE mode (MldsaVerifier for pq_verifiers.py too)
@@ -371,8 +371,8 @@ if [ -n "$SCOPE" ]; then
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             wraplimits)
-                step "/$g" "" "" ../../scripts/capped forge build src script/onchain/WrapLimits.s.sol --out out/onchain-wraplimits \
-                    --cache-path cache/onchain-wraplimits || fail "forge build WrapLimits.s.sol"
+                step "/$g" "" "" ../../scripts/capped env FOUNDRY_OUT=out/onchain-wraplimits FOUNDRY_CACHE_PATH=cache/onchain-wraplimits \
+                    script/release.sh forge build src script/onchain/WrapLimits.s.sol || fail "forge build WrapLimits.s.sol"
                 say "/$g" "compiled (${SECS}s)"
                 ;;
             pqchat)

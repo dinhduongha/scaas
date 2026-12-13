@@ -8,8 +8,10 @@
 # runs (its stamp, <cache>/release.stamp, differs or is missing): forge nests a second profile's artefact beside a stale
 # one and `File.sol:Name` then reads the stale one (Task 1's run file), so a switch always starts clean. After CMD, each
 # of the two faces' artefacts that exists must be a via-IR build at its flat path, else rc 1 by name.
-# Every deploy and verify path runs under it (deploy.sh evm, verify-blockscout.sh, script/onchain/verify.sh, matrix.sh's
-# PQ groups, the CI job contract-evm-release); the forge suites stay on the default build.
+# Every forge run that deploys goes through it (deploy.sh evm, matrix.sh's deploy, PQ, wraplimits and pqzkeys / pqzwallet
+# builds, wraplimits.sh, pqzkeys.sh, the CI job contract-evm-release); script/pqz/e2e.py refuses an EVM_OUT whose faces are
+# not via-IR; the verify paths read its build and name each contract's compilation profile (verify-blockscout.sh,
+# script/onchain/verify.sh, vcheck.py). The forge suites stay on the default build.
 #   script/release.sh CMD [ARG...]        from smartcontracts/evm, e.g. script/release.sh forge build src --sizes --json
 #   script/release.sh --self-test         the stamp and the artefact check on a temporary project
 set -eu
@@ -21,11 +23,12 @@ stamp() { sed -n '/^\[profile\.release\]/,/^\[/{/^\[profile\.release\]/p;/^\[/!p
 
 # prepare <root>: the release directories under <root>, cleaned on a stamp mismatch; prints nothing
 prepare() {
-    case "$FOUNDRY_OUT" in out | out/ | ./out | ./out/) echo "[release] FOUNDRY_OUT=$FOUNDRY_OUT is the default build's: refused" >&2 && return 2 ;; esac
-    case "$FOUNDRY_CACHE_PATH" in cache | cache/ | ./cache | ./cache/) echo "[release] FOUNDRY_CACHE_PATH=$FOUNDRY_CACHE_PATH is the default build's: refused" >&2 && return 2 ;; esac
-    o=$FOUNDRY_OUT c=$FOUNDRY_CACHE_PATH
-    case "$o" in /*) ;; *) o=$1/$o ;; esac
-    case "$c" in /*) ;; *) c=$1/$c ;; esac
+    # removed on a stamp mismatch, so only a directory below out/ and cache/ (relative, no ..): never the default
+    # build's out/ and cache/ themselves, never a path elsewhere
+    case "$FOUNDRY_OUT" in out/?* | ./out/?*) ;; *) echo "[release] FOUNDRY_OUT=$FOUNDRY_OUT refused: a directory below out/" >&2 && return 2 ;; esac
+    case "$FOUNDRY_CACHE_PATH" in cache/?* | ./cache/?*) ;; *) echo "[release] FOUNDRY_CACHE_PATH=$FOUNDRY_CACHE_PATH refused: a directory below cache/" >&2 && return 2 ;; esac
+    case "/$FOUNDRY_OUT/$FOUNDRY_CACHE_PATH/" in */../* | */./*/* | *//*) echo "[release] FOUNDRY_OUT / FOUNDRY_CACHE_PATH with . or .. or // refused" >&2 && return 2 ;; esac
+    o=$1/$FOUNDRY_OUT c=$1/$FOUNDRY_CACHE_PATH
     want="release $(stamp "$1/foundry.toml")"
     if [ "$(cat "$c/release.stamp" 2>/dev/null || true)" != "$want" ]; then
         [ ! -e "$o" ] && [ ! -e "$c" ] || echo "[release] $FOUNDRY_OUT and $FOUNDRY_CACHE_PATH: another build's (stamp), removed" >&2
@@ -55,6 +58,17 @@ faces() {
     done
 }
 
+# dirflags <arg>...: rc 2 on a forge --out / -o / --cache-path flag (the stamp guards FOUNDRY_OUT / FOUNDRY_CACHE_PATH only)
+dirflags() {
+    for a in "$@"; do
+        case $a in --out | --out=* | -o | --cache-path | --cache-path=*)
+            echo "[release] $a refused: the release build's directories are FOUNDRY_OUT and FOUNDRY_CACHE_PATH" >&2
+            return 2
+            ;;
+        esac
+    done
+}
+
 if [ "${1:-}" = --self-test ]; then
     T=$(mktemp -d)
     trap 'rm -rf "$T"' EXIT
@@ -80,8 +94,16 @@ if [ "${1:-}" = --self-test ]; then
     echo '{"metadata":{"settings":{"viaIR":true}}}' >"$T/out/release/WrappedPqzToken.sol/WrappedPqzToken.json"
     mkdir -p "$T/out/release/pqz/WrappedPqzToken.sol"
     ! faces "$T" 2>/dev/null || { echo "self-test: a nested twin passed" && exit 1; }
-    FOUNDRY_OUT=out
-    ! prepare "$T" 2>/dev/null || { echo "self-test: the default out/ was accepted" && exit 1; }
+    for bad in out out/ . / /tmp/x out/.. out/../src cache/x; do
+        FOUNDRY_OUT=$bad
+        ! prepare "$T" 2>/dev/null || { echo "self-test: FOUNDRY_OUT=$bad was accepted" && exit 1; }
+    done
+    FOUNDRY_OUT=out/release FOUNDRY_CACHE_PATH=cache
+    ! prepare "$T" 2>/dev/null || { echo "self-test: FOUNDRY_CACHE_PATH=cache was accepted" && exit 1; }
+    FOUNDRY_CACHE_PATH=cache/release
+    dirflags forge build src
+    ! dirflags forge build --out x 2>/dev/null || { echo "self-test: --out passed" && exit 1; }
+    ! dirflags forge script s --cache-path=c 2>/dev/null || { echo "self-test: --cache-path passed" && exit 1; }
     echo "release.sh self-test ok"
     exit 0
 fi
@@ -90,10 +112,16 @@ fi
     echo "usage: script/release.sh CMD [ARG...] | --self-test" >&2
     exit 2
 }
+dirflags "$@" || exit 2
 export FOUNDRY_PROFILE=release
 export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
 prepare "$EVM"
+# the command in the background, a signal to this script passed on to it (deploy.sh stops a batch's forge by its pid)
+"$@" &
+pid=$!
+trap 'kill "$pid" 2>/dev/null' INT TERM HUP
 rc=0
-"$@" || rc=$?
+wait "$pid" || rc=$?
+while kill -0 "$pid" 2>/dev/null; do wait "$pid" || rc=$?; done # a trapped signal ends the first wait early
 faces "$EVM" || [ "$rc" != 0 ] || rc=1
 exit "$rc"

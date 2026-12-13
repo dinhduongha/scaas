@@ -47,6 +47,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 import urllib.error
@@ -427,6 +428,27 @@ OWN_TAG = bytes(32)
 # group 3h T65, another set (spec §11.4): the contracts as built by `at-set.sh <set> build` (EVM_OUT=out/at-set-<set>), the
 # prover built at that set (PQZ_PROVE=<path>), PQZ_SET for pqz_kat
 OUT_DIR = os.environ.get("EVM_OUT", "out")
+# controller call 21 (owner 2026-12-13): a run deploys the release build (script/release.sh: `EVM_OUT=out/release`, or
+# matrix.sh's out/t66b-e2e), whose faces of kinds 5 and 13 are via-IR; the default build's are refused before anything
+# is sent (the self-test reads either)
+RELEASE_FACES = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
+
+
+def release_faces(out):
+    """The faces of `out` that are not a via-IR build at their flat path (missing included), by name: empty = a release
+    build."""
+    bad = []
+    for n in RELEASE_FACES:
+        try:
+            ok = (
+                json.load(open(os.path.join(out, n + ".sol", n + ".json")))["metadata"]["settings"].get("viaIR") is True
+            )
+        except (OSError, ValueError, KeyError):
+            ok = False
+        bad += [] if ok else [n]
+    return bad
+
+
 PROVEN = []  # group 3h T65: (op, statement, proof) of every proof this run made, in order
 
 
@@ -1471,6 +1493,30 @@ def self_test():
     portable.json's rows at pqz_kat's set — R_REG / PoP / KEM / PQZ-key messages from clientkeys, `registrationArgs`
     (full and hash-commit forms), the `register` / `registerMsig` / `setKemKey` / `setPqzKey` calldata (selector pins, length =
     clientkeys `registryCalldataLength`), the `kemKeyOf` decoder; `named_rows`; `abi_check`."""
+    # controller call 21: a run deploys the release build only (the faces of kinds 5 and 13 via-IR at the flat path)
+    with tempfile.TemporaryDirectory() as t:
+        for n in RELEASE_FACES:
+            os.makedirs(os.path.join(t, n + ".sol"))
+            json.dump({"metadata": {"settings": {"viaIR": True}}}, open(os.path.join(t, n + ".sol", n + ".json"), "w"))
+        check(release_faces(t) == [], "release_faces: a release build passes (control)")
+        json.dump(
+            {"metadata": {"settings": {}}},
+            open(os.path.join(t, RELEASE_FACES[1] + ".sol", RELEASE_FACES[1] + ".json"), "w"),
+        )
+        check(len(release_faces(t)) == 1, "release_faces: a legacy face refused")
+        os.remove(os.path.join(t, RELEASE_FACES[0] + ".sol", RELEASE_FACES[0] + ".json"))
+        check(len(release_faces(t)) == 2, "release_faces: a missing face refused")
+        out0, msg = OUT_DIR, ""
+        globals()["OUT_DIR"] = t  # run() refuses before its first RPC call
+        try:
+            run(1, 2, 3)
+        except SystemExit as e:
+            msg = str(e)
+        finally:
+            globals()["OUT_DIR"] = out0
+        check(
+            "not a via-IR build" in msg, "run(): an EVM_OUT without the release faces refused before anything is sent"
+        )
     for dep, want in (
         (bytes(20).hex(), "4d1a2e2bb4f88f0250f26ffff098b0b30b26bf38"),
         ("deadbeef" + "00" * 16, "b928f69bb1d91cd65274e3c79d8986362984fda3"),
@@ -1686,6 +1732,13 @@ def main():
 
 def run(kd, kr, ke):
     t0 = time.time()
+    bad = release_faces(os.path.join(EVM, OUT_DIR))
+    if bad:
+        raise SystemExit(
+            f"EVM_OUT={OUT_DIR}: {', '.join(bad)} not a via-IR build: a run deploys the release build "
+            "(FOUNDRY_OUT=<dir> script/release.sh forge build src test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol, "
+            "then EVM_OUT=<dir>; controller call 21)"
+        )
     chain = int(rpc("eth_chainId"), 16)
     g = rpc("eth_getBlockByNumber", ["0x0", False])
     uid = set_ctx(chain, g and g["hash"])

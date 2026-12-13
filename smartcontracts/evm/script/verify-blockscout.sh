@@ -6,7 +6,9 @@
 #   broadcast/ZetherE2E.s.sol/22779/run-latest.json)
 #   env BLOCKSCOUT_API (default http://127.0.0.1:8548/api: the SCaaS testnet's Blockscout API, host port 8548 since owner 2026-11-20), RPC (default http://127.0.0.1:8545; loopback: the host's LAN
 #   address is not fixed),
-#   FOUNDRY_PROFILE (default scaas-testnet)
+#   FOUNDRY_PROFILE (default release), FOUNDRY_OUT (default out/release), FOUNDRY_CACHE_PATH (default cache/release): the
+#   release build deploy.sh sends (controller call 21, owner 2026-12-13; script/release.sh builds it); each contract is
+#   verified under the compilation profile its artefact names (via-ir for a face of kinds 5 and 13, default for the rest)
 # Run after every SCaaS testnet reset or deploy. Broadcast: the CREATE / CREATE2 rows and the contracts they create
 # (additionalContracts: RelayFeeExecutor, the SmartKeyAccount implementation, the token / DEX implementations); the
 # constructor arguments are the tail of each init code after the artifact's creation bytecode. A child forge cannot
@@ -54,7 +56,11 @@ for B in "${bs[@]}"; do [ -f "$B" ] || {
 B="${bs[0]}"
 API="${BLOCKSCOUT_API:-http://127.0.0.1:8548/api}"
 RPC="${RPC:-http://127.0.0.1:8545}"
-export FOUNDRY_PROFILE="${FOUNDRY_PROFILE:-scaas-testnet}"
+export FOUNDRY_PROFILE="${FOUNDRY_PROFILE:-release}"
+export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
+O=$FOUNDRY_OUT
+# cprof <artefact>: the compilation profile that built it (forge refuses a contract both profiles compiled, unnamed)
+cprof() { [ "$(jq -r '.metadata.settings.viaIR // false' "$1")" = true ] && echo via-ir || echo default; }
 CAPPED="$(git rev-parse --show-toplevel)/scripts/capped"
 CHAIN="$(jq -r .chain "$B")"
 ENV_T='(address,bytes32,address,address,bool,address[],address[],bytes32[])'
@@ -90,7 +96,7 @@ libs_of() {
 # verify <name> <address> <constructor args hex without 0x> [label]
 verify() {
     local name=$1 addr=$2 args=$3 label=${4:-$1} arts art src out opt=()
-    arts=(out/*/"$name".json)
+    arts=("$O"/*/"$name".json)
     if [ ${#arts[@]} -ne 1 ] || [ ! -f "${arts[0]}" ]; then
         table+=("fail  $label  $addr  artifact: ${arts[*]}")
         fails=$((fails + 1))
@@ -107,7 +113,7 @@ verify() {
     [ -n "$args" ] && opt=(--constructor-args "0x$args")
     case " ${VERIFY_LIBRARIES:-PqChat} " in *" $name "*) while read -r l; do opt+=(--libraries "$l"); done < <(libs_of "$art") ;; esac
     out="$("$CAPPED" timeout "${VERIFY_TIMEOUT:-600}" forge verify-contract "$addr" "$src:$name" --verifier blockscout --verifier-url "$API/" \
-        --chain-id "$CHAIN" "${opt[@]}" --watch --delay 10 --skip-is-verified-check 2>&1)"
+        --chain-id "$CHAIN" --compilation-profile "$(cprof "$art")" "${opt[@]}" --watch --delay 10 --skip-is-verified-check 2>&1)"
     if [ "$(addr_field "$addr" is_verified)" = true ]; then
         table+=("ok    $label  $addr")
     else
@@ -141,10 +147,11 @@ clone() {
         # implementation's source, makes it fetch the code; the request itself fails (a 45-byte proxy), as expected
         local in art
         in="$(api "smart-contracts/$impl" | jq -r '.name // empty')"
-        art="$(ls out/*/"$in".json 2>/dev/null | head -1)"
+        art="$(ls "$O"/*/"$in".json 2>/dev/null | head -1)"
         if [ -n "$in" ] && [ -n "$art" ]; then
             "$CAPPED" timeout "${VERIFY_TIMEOUT:-600}" forge verify-contract "$addr" "$(jq -r '.metadata.settings.compilationTarget | keys[0]' "$art"):$in" \
-                --verifier blockscout --verifier-url "$API/" --chain-id "$CHAIN" --skip-is-verified-check >/dev/null 2>&1
+                --verifier blockscout --verifier-url "$API/" --chain-id "$CHAIN" --compilation-profile "$(cprof "$art")" \
+                --skip-is-verified-check >/dev/null 2>&1
             known "$addr"
         fi
     fi
@@ -163,7 +170,7 @@ clone() {
 # init code minus the artifact's creation bytecode (linked library addresses have the placeholders' length)
 ctor_tail() {
     local code
-    code="$(jq -r .bytecode.object out/*/"$1".json)"
+    code="$(jq -r .bytecode.object "$O"/*/"$1".json)"
     echo "${2:${#code}}"
 }
 
@@ -213,7 +220,7 @@ for log in "${logs[@]}"; do
             args="$(cast abi-encode "f(uint16,$ENV_T,bytes)" "$ev" "$env" 0x)"
             verify "$name" "$addr" "${args#0x}" "$name (release kind $kind v$v)"
             progress
-        elif ls out/*/"$name".json >/dev/null 2>&1; then # a direct CREATE from the e2e deployer
+        elif ls "$O"/*/"$name".json >/dev/null 2>&1; then # a direct CREATE from the e2e deployer
             verify "$name" "$addr" "$(ctor_tail "$name" "$(cast tx -r "$RPC" "$tx" input)")"
             progress
         else # a token: EIP-1167 clone of a release

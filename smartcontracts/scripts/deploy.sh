@@ -8,7 +8,10 @@
 #                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL), REGISTRAR?, DEMO_SUPPLY?,
 #                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-0022; it must equal
 #                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
-#                            FOUNDRY_PROFILE=scaas-testnet|gnosis|celo|bsc|polygon|base (all osaka). Needs the deterministic
+#                            Every forge run is the release build (controller call 21, owner 2026-12-13): script/release.sh,
+#                            FOUNDRY_PROFILE=release (the faces of kinds 5 and 13 on via-IR; the chain profiles equal the
+#                            default's settings), FOUNDRY_OUT / FOUNDRY_CACHE_PATH default out/release / cache/release, a
+#                            pair another build made removed first (release.sh's stamp). Needs the deterministic
 #                            CREATE2 deployer on the chain (NET-EVM-0005). Writes evm/deployments/<key>.json (NET-EVM-0013:
 #                            the key from evm/chain-uids.json by the derived word of the RPC's chain id and block 0 hash; a chain not in it needs
 #                            DEPLOY_NAME=<name>-testnet | <name>-mainnet, else DEPLOY_NAME_REQUIRED before anything is
@@ -126,6 +129,10 @@ shift 2
 case "$FAMILY" in
     evm)
         cd "$SC/evm"
+        # controller call 21 (owner 2026-12-13): every forge run below is the release build (script/release.sh), and
+        # pq_verifiers.py reads its artefacts (FOUNDRY_OUT)
+        export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
+        RF=(script/release.sh forge)
         # owner X1, P18 (spec 2026-11-19-registry-verify-only-kinds §9): the chain's per-transaction gas cap probed through the node
         # list (TX_CAP_NODES, comma-separated, default the RPC) under strict majority, before anything else; TX_GAS_CAP, when
         # set, is the book's owner-set value: taken where no cap is found, else it must equal the probe's (GEN_TX_CAP_MISMATCH)
@@ -228,7 +235,7 @@ case "$FAMILY" in
         # env. A precompile the chain lacks: that verifier is skipped by name (DeployBase's gate then requires nothing).
         feegate pq-verifiers
         say "pq-verifiers start"
-        forge build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
+        "${RF[@]}" build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
         PV="$(python3 -I script/pq_verifiers.py "$NET" 2>>"$DL")" || {
             printf '%s\n' "$PV" | grep '^\[deploy\]' || true
             tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
@@ -237,7 +244,7 @@ case "$FAMILY" in
         printf '%s\n' "$PV" | grep '^\[deploy\]' || true
         for kv in $(printf '%s\n' "$PV" | grep -E '^(PQZ_KEY_VERIFIER|MLDSA44_VERIFIER|MLDSA65_VERIFIER|MLDSA87_VERIFIER)=0x[0-9a-fA-F]{40}$'); do export "${kv?}"; done
         say "simulate start chain $C $K"
-        forge script "script/$DSCRIPT" --rpc-url "$NET" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
+        "${RF[@]}" script "script/$DSCRIPT" --rpc-url "$NET" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
         follow $! || fail simulate $?
         [ -f "$P" ] || fail simulate "1 (no plan $P)"
         say "simulate ok $(python3 -I -c 'import json,sys; t=json.load(open(sys.argv[1]))["transactions"]; print(len(t), "txs, est gas", format(sum(int(x["transaction"].get("gas") or "0x0", 16) for x in t), ","))' "$P")"
@@ -261,7 +268,7 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
             rm -f "$B"
             N0="$(cast nonce --rpc-url "$NET" "$S")"
             tb=$SECONDS
-            forge script script/DeploySend.s.sol --sig 'run(string,uint256,uint256)' "$Q" "$lo" "$hi" \
+            "${RF[@]}" script script/DeploySend.s.sol --sig 'run(string,uint256,uint256)' "$Q" "$lo" "$hi" \
                 --rpc-url "$NET" --broadcast --timeout "${DEPLOY_TX_TIMEOUT:-600}" "${Z[@]}" --sender "$S" "$@" >>"$DL" 2>&1 &
             rc=0
             follow $! "batch $k/$NB" || rc=$?
@@ -308,7 +315,7 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
         ;;
     hedera)
         : "${TX_GAS_CAP:?TX_GAS_CAP: the per-transaction gas cap of the chain, from the deploy book (owner X1)}"
-        cd "$SC/evm" && exec forge script script/hedera/DeployHedera.s.sol --rpc-url "$NET" --broadcast --slow --disable-code-size-limit \
+        cd "$SC/evm" && exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url "$NET" --broadcast --slow --disable-code-size-limit \
             --sender "$(cast wallet address --private-key "$PRIVATE_KEY")" "$@"
         ;;
     aptos) exec aptos move deploy-object --package-dir "$SC/move/aptos" --address-name scaas --profile "$NET" "$@" ;;

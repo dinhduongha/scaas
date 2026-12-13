@@ -74,9 +74,10 @@ for p in $PH; do
     remote_fee "$RPC" # a remote target: a fee with headroom (fee.sh)
     # the simulation runs the whole script as one call: its ML-DSA verifications and ~600 ops pass foundry.toml's 2^33 budget
     # (a late CREATE starved); the transactions sent still ask each its own estimate
-    FOUNDRY_GAS_LIMIT=${PQZKEYS_SIM_GAS:-40000000000} ONCHAIN_NET=$NET forge script script/onchain/$SCR.s.sol --tc "$tc" --sig "$sig" --rpc-url "$RPC" --broadcast $SLOW \
-        --ffi --sender "$SENDER" --disable-code-size-limit --gas-estimate-multiplier "${ONCHAIN_GAS_MULTIPLIER:-200}" \
-        --out out/onchain-pqzkeys --cache-path cache/onchain-pqzkeys >"$T/$p.log" 2>&1 &
+    # the release build (controller call 21: the script deploys the PQZ releases, kinds 5 and 13 among them, from its artefacts)
+    FOUNDRY_GAS_LIMIT=${PQZKEYS_SIM_GAS:-40000000000} ONCHAIN_NET=$NET FOUNDRY_OUT=out/onchain-pqzkeys FOUNDRY_CACHE_PATH=cache/onchain-pqzkeys \
+        script/release.sh forge script script/onchain/$SCR.s.sol --tc "$tc" --sig "$sig" --rpc-url "$RPC" --broadcast $SLOW \
+        --ffi --sender "$SENDER" --disable-code-size-limit --gas-estimate-multiplier "${ONCHAIN_GAS_MULTIPLIER:-200}" >"$T/$p.log" 2>&1 &
     F=$!
     i=0
     while kill -0 "$F" 2>/dev/null; do
