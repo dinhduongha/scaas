@@ -1,0 +1,80 @@
+# PQZ pool L2 Task 1: the two levers measured (controller, owner delegated 2026-12-13): via-IR on the failing faces
+# and Yul forwarders under legacy codegen. Neither applied on pqz-pool-l2; the owner chooses. Sketch branch
+# pqz-pool-l2-sketch (c117c6ce3 + this commit, never merged). Default set n2304-kmax4096; forge 1.9.0, solc 0.8.38,
+# scripts/capped (3 GB; 4 GB only to rerun a command oomd killed at 3 GB). UNAUDITED.
+# Lines: release T-1 35,386 (60 M deploy); Task 1's rule: >= 1,024 B under it on each face.
+
+## Today (the sketch, legacy codegen, the `_forward*` stubs)
+face | runtime | room
+NormalPqzToken (kind 4) | 26,681 | 8,705
+WrappedPqzToken (kind 5) | 34,791 | 595 (fails the 1 KB rule)
+NormalPqzRegulatedToken (kind 12) | 31,219 | 4,167
+WrappedPqzRegulatedToken (kind 13) | 39,077 | -3,691 (over)
+
+## Lever 1: via-IR on the failing faces only (foundry additional_compiler_profiles + compilation_restrictions)
+face sizes (runtime / init), identical at n2304-kmax4096 and n2816-kmax65536 (lane build):
+WrappedPqzToken 22,103 / 28,102 (room 13,283); WrappedPqzRegulatedToken 24,869 / 32,250 (room 10,517).
+(a) kind 13 alone: kind 13 room 10,517, kind 5 stays legacy at 595: fails the rule. (b) kinds 5 + 13: the minimal
+set that passes. Kinds 4 and 12 stay legacy (8,705 / 4,167).
+forge build src --force: (b) 110 s, peak 1.56 GB (cgroup memory.peak); four faces 141 s, 1.51 GB.
+Test suites at n2304: NOT RUN. Every test compile with a via-IR face was killed by oomd: test/modules (3 GB, then
+4 GB), test/modules/DiffPqz.t.sol alone (3 GB, then 4 GB), and a test that imports no face (vm.getCode) with (b)
+(3 GB, then 4 GB), and the same face-free test with kind 13 alone under via-IR (3 GB at its cap, then
+4 GB, killed): forge compiles the face closure under via-IR with the test outputs beside the legacy job. The same
+test compile on legacy peaks at 2.07 GB (test/modules: 2.32 GB). So the gas-pin count and any non-pin failure are
+unknown; CI (larger runners) or tests that stop importing the faces would be needed.
+Gas, kind 5 (forge isolate, vm.lastCallGas; a WRAPPED_PQZ clone through a face-free copy of PqzFixture whose
+implementation is read by vm.getCode from the face artifact; legacy -> via-IR):
+transfer 46,522 -> 49,078 (+2,556); approve 37,977 -> 37,436 (-541); transferFrom (through a spender contract)
+64,814 -> 64,572 (-242); balanceOf 5,755 -> 7,759 (+2,004); wrap (a forwarded entry) 127,971 -> 131,464 (+3,493);
+confidentialFee (a forwarded view) 24,184 -> 24,068 (-116). Kind 13 not measured (no face-free regulated fixture).
+Deploy / size gate / verify:
+- DeployBase reads vm.getCode("WrappedPqzToken.sol:WrappedPqzToken"): on a clean build the face has one artifact at
+  the flat path (via-IR), so it resolves. With a stale cache holding both a legacy and a via-IR build of the face
+  (seen after switching the setting), forge nests the via-IR artifact at out/pqz/WrappedPqzToken.sol/... and the flat
+  path keeps the stale legacy one: a variant switch needs forge clean.
+- size_gate.py on the (b) build: the faces pass their lines, but it errors on two never-deployed duplicates the
+  via-IR profile writes, PqzViewLib.via-ir (26,666) and WrappedLib.via-ir (29,733) > 24,576 (51 `<name>.via-ir` rows in
+  all): the gate needs to skip or name them (a script change). (Its other two errors are the sketch's Normal face
+  ratchet rows.)
+- Blockscout: forge verify-contract --show-standard-json-input for WrappedPqzRegulatedToken gives settings.viaIR =
+  true (optimizer 200, amsterdam, bytecodeHash none) with no flag; the module artifacts stay viaIR null. The
+  scaas-testnet profile (verify-blockscout.sh, verify.sh) inherits the default profile's restrictions (forge config).
+Variant: the restriction block in the default profile is the switch (remove it, forge clean: the legacy form, byte
+for byte today's). As a separate profile only (the sketch's [profile.faces-via-ir] / [profile.face13-via-ir]) it
+does not reach scaas-testnet's deploy and verify without a twin profile.
+
+## Lever 2: Yul forwarders under legacy codegen (gen_faces.py; every face keeps its declared stubs)
+Each entry stub keeps its declaration; its body copies the calldata to the free memory, DELEGATECALLs the module and
+returns or reverts with the return data verbatim, in the function itself (guarded: _enter before, _exit after a
+success, as _forward); a view / pure stub calls a Yul helper through the R2 cast (solc refuses DELEGATECALL in a
+view's assembly).
+form | kind 4 | kind 5 | kind 12 | kind 13
+today | 26,681 | 34,791 | 31,219 | 39,077
+Yul, inline entries (views by a Yul helper) | 25,196 | 32,747 (room 2,639) | 29,479 | 36,747 (-1,361, over)
+Yul, one shared helper per form | 26,514 | 34,624 | 31,052 | 38,910
+both forms, FACE_FWD_YUL = true | 25,211 | 32,767 (room 2,619) | 29,494 | 36,767 (-1,381, over)
+both forms, FACE_FWD_YUL = false | 26,192 | 34,302 | 30,694 | 38,553
+stubs without their params (ABI-breaking, measure only) | 15,060 | 19,417 | 18,442 | 22,395
+Per row: an inline entry saves about 20 B (the dead return encoding after the forward), a view about 1 B; an entry
+stub stays about 210 B, a view about 136 B. What remains is the dispatcher's ABI decode of the declared params
+(about 14.4 KB on kind 13, about 61 B a row): the compiler decodes and checks every declared param before the body,
+whatever the body is, so no Yul body removes it while the ABI is declared (ARCH-POS-0029).
+Kind 13 stays over its line (36,747): Yul alone does not pass; kind 5 passes with 2,619-2,639 B.
+Gas (kind 5, same test, legacy): wrap 127,971 -> 127,743 (-228); confidentialFee 24,184 -> 23,962 (-222); the ERC-20
+rows (kept on the face) unchanged.
+ABI: the four faces' abi and methodIdentifiers are byte-identical between today's stubs and the Yul stubs (188 / 234
+/ 212 / 258 selectors; jq -S of the artifacts compared).
+Variant: both bodies in the generated stub under `bool private constant FACE_FWD_YUL`; the optimizer drops the
+other. gen_faces.py --check covers both bodies (one file), but the constant line differs by setting (12 files differ
+under the other value): the constant belongs in a hand-kept file the faces import, then one --check covers both.
+FACE_FWD_YUL = false is not byte-identical to today's faces (524 B smaller on kind 13); two generated face sets
+selected by a remapping would keep today's bytes exactly.
+Correctness: msg.value rides the DELEGATECALL as today (5 payable stubs on each wrapped kind; nonpayable stubs keep
+the compiler's callvalue check); the modules' onlyDelegated is untouched (still a DELEGATECALL from the face); return
+data and revert data verbatim, as today, so an on-chain reader of a view gets the same bytes; the guard order is
+_forward's (enter, call, revert undoes the enter, exit, return) with the return after _exit in the body, never a
+modifier (Fable P1-1); memory from the free pointer, never past it into Solidity's use (the stub ends there).
+LinkClosure: the faces link nothing, before and after; the module opcode scan is unchanged. The release pins move:
+every face's code (all twelve kinds: gen_faces.py is shared), so the size baseline rows, the face code hashes and
+any CREATE2 / KAT pin over a face's init code.

@@ -376,6 +376,8 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     address private immutable _MQ;
     address private immutable _MS;
     address private immutable _MO;
+    /// The forwarder form (compile-time): true, the Yul bodies; false, the `_forward` calls. Both are in this file.
+    bool private constant FACE_FWD_YUL = true;
 
     /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, W, Q, S, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) WrappedPqzTokenCore(factory_, _coreArgs(implArgs)) {
@@ -429,29 +431,127 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         m = p(g);
     }
 
+    /// Lever 2 sketch: the Yul forwarders (no `bytes memory` copy; returndata straight to memory 0).
+    function _fwdR(address m) private {
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            calldatacopy(p, 0, calldatasize())
+            let ok := delegatecall(gas(), m, p, calldatasize(), 0, 0)
+            returndatacopy(p, 0, returndatasize())
+            if iszero(ok) { revert(p, returndatasize()) }
+            return(p, returndatasize())
+        }
+    }
+
+    function _fwdG(address m) private {
+        bool o = _enter();
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            calldatacopy(p, 0, calldatasize())
+            if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                returndatacopy(p, 0, returndatasize())
+                revert(p, returndatasize())
+            }
+        }
+        _exit(o);
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            returndatacopy(p, 0, returndatasize())
+            return(p, returndatasize())
+        }
+    }
+
+    function _fwdV(address m) private view {
+        function(address) f = _fwdR;
+        function(address) view v;
+        assembly ("memory-safe") {
+            v := f
+        }
+        v(m);
+    }
+
+    function _fwdP(address m) private pure {
+        function(address) f = _fwdR;
+        function(address) pure v;
+        assembly ("memory-safe") {
+            v := f
+        }
+        v(m);
+    }
+
     function modules() external view returns (address[] memory m) {
         m = new address[](7);
         (m[0], m[1], m[2], m[3], m[4], m[5], m[6]) = (_MP, _MT, _MA, _MW, _MQ, _MS, _MO);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function acceptAdmin() external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function addReserve(address, uint256) external payable {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function admin() external view returns (bytes32 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function auditorMode() external view returns (ZetherTypes.AuditorMode _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function auditorState()
@@ -459,19 +559,35 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
     {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function auditorUA() external view returns (bytes32 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function auditorUAOf(bytes32) external view returns (bytes32 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function bitLabel(uint8) external view returns (IGovernance.BitType _p0, bytes4 _p1, string memory _p2) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function burnStatement(IPqzToken.PqzBurnArgs calldata, uint256, bytes32, bytes32)
@@ -479,55 +595,182 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function cancelGrant(uint8, bytes32, bytes32) external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function cancelNonce(uint256) external {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function cancelOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
-        _forwardView(_MT);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MT);
+        } else {
+            _forwardView(_MT);
+        }
     }
 
     function cancelRate(bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function chainEnv() external view returns (IFactoryToken.ChainEnv memory _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function collateralValue() external view returns (uint256 _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function confidentialFee() external view returns (uint256 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function creator() external view returns (address _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function disableFeature(uint8, bytes32) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function disableWrap(address, bytes32, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function disclosureMode() external view returns (ZetherTypes.DisclosureMode _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function disclosureStatement(bytes32, uint256, uint256, uint8, uint64) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function eip712Domain()
@@ -543,55 +786,160 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
             uint256[] memory _p6
         )
     {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function envelopeBinding(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function executeMetaTransaction(MetaTxLib.MetaTransaction calldata, bytes calldata) external returns (bool _p0) {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function executeRate(bytes32) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function features() external view returns (uint256 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function grantDelay() external view returns (uint64 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function grantOf(uint8, bytes32) external view returns (IGovernance.Grant memory _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function grantRole(uint8, bytes32, bytes32) external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function hasRole(uint8, bytes32) external view returns (bool _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function holderCount(uint8) external view returns (uint256 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function initialize(bytes32, uint64, bytes calldata) external {
-        _forwardRaw(_MA);
+        if (FACE_FWD_YUL) {
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                let ok := delegatecall(gas(), m, p, calldatasize(), 0, 0)
+                returndatacopy(p, 0, returndatasize())
+                if iszero(ok) { revert(p, returndatasize()) }
+                return(p, returndatasize())
+            }
+        } else {
+            _forwardRaw(_MA);
+        }
     }
 
     function invalidateNoncesDigest(bytes32, uint256, uint256) external view returns (bytes32 _p0) {
-        _forwardView(_MT);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MT);
+        } else {
+            _forwardView(_MT);
+        }
     }
 
     function lastProposedAt() external view returns (uint64 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function legOf(address)
@@ -599,79 +947,248 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
     {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function lockedFeatures() external view returns (uint256 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function maxRateStepBps() external view returns (uint16 _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function maxShielded() external view returns (uint256 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function maxSupply() external view returns (uint256 _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function maxWrapSupply() external view returns (uint256 _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
-        _forwardPure(_modulePure(1));
+        if (FACE_FWD_YUL) {
+            _fwdP(_modulePure(1));
+        } else {
+            _forwardPure(_modulePure(1));
+        }
     }
 
     function minDecoyFee() external view returns (uint256 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function minNonce(bytes32, uint256) external view returns (uint256 _p0) {
-        _forwardView(_MT);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MT);
+        } else {
+            _forwardView(_MT);
+        }
     }
 
     function mint(address, uint256, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mintToUA(bytes32, uint256, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxAddReserve(MetaTxLib.Envelope calldata, address, uint256, bytes calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxBatch(MetaTxLib.UAMetaTransaction[] calldata, IUARegistry.UASig[] calldata)
         external
         returns (bool _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxBatchTransfer(MetaTxLib.UAMetaTransfer[] calldata, IUARegistry.UASig[] calldata)
         external
         returns (bool _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxCancelNonce(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxCancelOrder(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata) external {
-        _forward(_MT);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MT;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MT);
+        }
     }
 
     function mtxConfidentialTransfer(
@@ -683,7 +1200,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxConfidentialTransfer(
@@ -693,7 +1229,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxConfidentialTransferCompact(
@@ -705,7 +1260,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxConfidentialTransferCompact(
@@ -715,7 +1289,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxConfidentialTransferSingle(
@@ -727,7 +1320,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxConfidentialTransferSingle(
@@ -737,7 +1349,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxConfidentialTransferSingleCompact(
@@ -749,7 +1380,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxConfidentialTransferSingleCompact(
@@ -759,46 +1409,168 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxDigest(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
-        _forwardView(_MP);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MP);
+        } else {
+            _forwardView(_MP);
+        }
     }
 
     function mtxExecute(MetaTxLib.UAMetaTransaction calldata, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxExecuteTransfer(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata)
         external
         returns (bool _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxInvalidateNonces(bytes32, uint256, uint256, IUARegistry.UASig calldata) external {
-        _forward(_MT);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MT;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MT);
+        }
     }
 
     function mtxLiquidityPull(ITradeToken.LiquidityOrder calldata, IUARegistry.UASig calldata, uint256, address)
         external
     {
-        _forward(_MT);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MT;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MT);
+        }
     }
 
     function mtxNonce(bytes32, uint256) external view returns (uint256 _p0) {
-        _forwardView(_MP);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MP);
+        } else {
+            _forwardView(_MP);
+        }
     }
 
     function mtxPay(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata, MetaTxLib.PayMeta calldata)
         external
         returns (bool _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxPayWithPayeeFee(
@@ -810,18 +1582,75 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         MetaTxLib.PayMeta calldata
     ) external returns (bool _p0) {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxPrepareAcc(MetaTxLib.UAEnvelope calldata, bytes32, uint64, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxPrepareAcc(bytes32, uint64, uint256) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxRelayFee(
@@ -835,45 +1664,182 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         uint256,
         IUARegistry.UASig calldata
     ) external {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxRollOver(MetaTxLib.UAEnvelope calldata, bytes32, uint64, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxRollOver(bytes32, uint64, uint256) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxRollOverSigned(bytes32, uint64, uint64, uint64[] calldata, uint64, IUARegistry.UASig calldata)
         external
     {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        _forwardPure(_modulePure(3));
+        if (FACE_FWD_YUL) {
+            _fwdP(_modulePure(3));
+        } else {
+            _forwardPure(_modulePure(3));
+        }
     }
 
     function mtxShield(MetaTxLib.UAEnvelope calldata, bytes32, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxShield(bytes32, uint256) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxTrade(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata, ITradeToken.TradeFill calldata)
         external
     {
-        _forward(_MT);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MT;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MT);
+        }
     }
 
     function mtxTransfer(
@@ -887,11 +1853,34 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         address,
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxTransferDigest(MetaTxLib.UAMetaTransfer calldata) external view returns (bytes32 _p0) {
-        _forwardView(_MP);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MP);
+        } else {
+            _forwardView(_MP);
+        }
     }
 
     function mtxTransferWithFee(
@@ -907,7 +1896,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         address,
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function mtxUnshield(
@@ -920,7 +1928,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes memory _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxUnshield(
@@ -932,7 +1959,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxUnshieldUnwrap(
@@ -945,7 +1991,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes memory _p0) {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxUnshieldUnwrap(
@@ -956,21 +2021,78 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxUnwrap(MetaTxLib.UAEnvelope calldata, uint256, address, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxUnwrapLeg(MetaTxLib.UAEnvelope calldata, address, uint256, address, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxUnwrapToUA(
@@ -981,61 +2103,236 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         uint256,
         IUARegistry.UASig calldata
     ) external returns (bytes memory _p0) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxWrap(MetaTxLib.Envelope calldata, uint256, bytes calldata) external returns (bytes memory _p0) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxWrapLeg(MetaTxLib.Envelope calldata, address, uint256, bytes calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxWrapOrder(address, ITradeToken.UAWrapOrder calldata, IUARegistry.UASig calldata)
         external
         returns (uint256 minted)
     {
-        _forward(_MT);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MT;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MT);
+        }
     }
 
     function mtxWrapShield(MetaTxLib.Envelope calldata, address, uint256, bytes32, bytes calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxWrapShield(address, uint256, bytes32) external payable {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function mtxWrapToUA(MetaTxLib.Envelope calldata, address, uint256, bytes32, bytes calldata)
         external
         returns (bytes memory _p0)
     {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(1));
+        if (FACE_FWD_YUL) {
+            _fwdP(_modulePure(1));
+        } else {
+            _forwardPure(_modulePure(1));
+        }
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
         external
         returns (bool _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function payWithFeeToUA(bytes32, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
         external
         returns (bool _p0)
     {
-        _forward(_MP);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MP;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MP);
+        }
     }
 
     function payeeFeeDigest(MetaTxLib.UAMetaTransfer calldata, uint256, address, uint256)
@@ -1043,27 +2340,51 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes32 _p0)
     {
-        _forwardView(_MP);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MP);
+        } else {
+            _forwardView(_MP);
+        }
     }
 
     function paymentCount(bytes32) external view returns (uint256 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function paymentsOf(bytes32, uint256, uint256) external view returns (MetaTxLib.PayRecord[] memory _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function pendingAdmin() external view returns (bytes32 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function pendingGrant(uint8, bytes32) external view returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function pendingRate() external view returns (address u, uint96 num, uint96 den, uint64 eta) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function pendingSupplyCaps()
@@ -1078,183 +2399,633 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
             bool maxWrapSupplyLive
         )
     {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function pqzAcc(bytes32, uint64) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function pqzAccount(bytes32, uint64) external view returns (IPqzToken.AccountState memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function pqzCancelVerifier(bytes32) external {
-        _forward(_MS);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MS;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MS);
+        }
     }
 
     function pqzDebitRecord(bytes32, uint64) external view returns (IPqzToken.DebitRecordView memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function pqzEntryBlob(bytes32) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function pqzPending(bytes32, uint64, uint64) external view returns (uint256 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function pqzPendingCt(bytes32, uint64, uint64) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function pqzRevokeVerifier(bytes32) external {
-        _forward(_MS);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MS;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MS);
+        }
     }
 
     function pqzSetVerifier(bytes32, bytes32) external {
-        _forward(_MS);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MS;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MS);
+        }
     }
 
     function pqzSkipped(bytes32, uint64, uint64) external view returns (bool _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function pqzVerifyConfig() external view returns (IPqzToken.PqzVerifyConfig memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function precompile() external view returns (address _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function previewUnwrap(address, uint256) external view returns (uint256 out, uint256 burned) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function previewWrap(address, uint256) external view returns (uint256 minted, uint256 used) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function proofStore() external view returns (uint8 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function proofSystemId() external view returns (bytes32 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function proposeRate(address, uint96, uint96, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function pulled(bytes32) external view returns (uint256 _p0) {
-        _forwardView(_MT);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MT);
+        } else {
+            _forwardView(_MT);
+        }
     }
 
     function rateAdjustable() external view returns (bool _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function rateDelay() external view returns (uint32 _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function renounceAdmin(bytes32) external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function renounceRole(uint8, bytes32) external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function rescue(address) external {
-        _forward(_MQ);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MQ;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MQ);
+        }
     }
 
     function rescueTo() external view returns (address _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function reserveValue() external view returns (uint256 _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function restorePulled(ITradeToken.UATradeOrder calldata, uint256) external {
-        _forward(_MT);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MT;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MT);
+        }
     }
 
     function revokeRole(uint8, bytes32, bytes32) external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function setAuditorUA(bytes32, uint32, IUARegistry.UASig calldata, bytes32) external {
-        _forward(_MS);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MS;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MS);
+        }
     }
 
     function setGrant(uint8, bytes32, IGovernance.GrantTerms calldata, bytes32) external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function setMaxSupply(uint256, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function setMaxWrapSupply(uint256, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function setProofStore(uint8, bytes32) external {
-        _forward(_MS);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MS;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MS);
+        }
     }
 
     function setVerifierFee(uint64, bytes32) external {
-        _forward(_MS);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MS;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MS);
+        }
     }
 
     function setWrapLimits(IWrappedToken.WrapLegLimits[] calldata, bool, bool, bool, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function setWrapMember(bytes32, bool, bool, bytes32) external {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function shieldScale() external view returns (uint256 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function supportedModes() external pure returns (uint32 _p0) {
-        _forwardPure(_modulePure(1));
+        if (FACE_FWD_YUL) {
+            _fwdP(_modulePure(1));
+        } else {
+            _forwardPure(_modulePure(1));
+        }
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function totalShielded() external view returns (uint256 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function totalWrapped() external view returns (uint256 _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function tradeOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
-        _forwardView(_MT);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MT);
+        } else {
+            _forwardView(_MT);
+        }
     }
 
     function transferAdmin(bytes32, bytes32) external {
-        _forward(_MA);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MA;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MA);
+        }
     }
 
     function transferCiphertextHash(bytes32) external view returns (bytes32 _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function transferEntry(bytes32) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function transferSingleStatement(IPqzToken.PqzTransferArgs calldata, bytes32)
@@ -1262,19 +3033,35 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function transferStatement(IPqzToken.PqzMultiArgs calldata, bytes32) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function underlying() external view returns (address _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function underlyings() external view returns (address[] memory _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function unshieldUnwrapStatement(IPqzToken.PqzBurnArgs calldata, IConfidentialWrappedToken.Unwrap calldata, bytes32)
@@ -1282,39 +3069,135 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function unwrap(address, uint256, address, uint256) external returns (uint256 out, uint256 burned) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function unwrap(uint256, address) external returns (uint256 out) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function unwrap(uint256, address, uint256) external returns (uint256 out) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function unwrapBinding(address, uint256) external pure returns (bytes32 _p0) {
-        _forwardPure(_modulePure(8));
+        if (FACE_FWD_YUL) {
+            _fwdP(_modulePure(8));
+        } else {
+            _forwardPure(_modulePure(8));
+        }
     }
 
     function unwrapToUA(address, uint256, bytes32, uint256) external returns (uint256 out, uint256 burned) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function validBits() external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(3));
+        if (FACE_FWD_YUL) {
+            _fwdP(_modulePure(3));
+        } else {
+            _forwardPure(_modulePure(3));
+        }
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function verifier() external view returns (address _p0) {
-        _forwardView(_MS);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MS);
+        } else {
+            _forwardView(_MS);
+        }
     }
 
     function verifyTransferAmount(bytes32, uint256, uint256, uint8, uint64, bytes calldata)
@@ -1322,7 +3205,11 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bool _p0)
     {
-        _forwardView(_MQ);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MQ);
+        } else {
+            _forwardView(_MQ);
+        }
     }
 
     function verifyTransferAmount(
@@ -1334,19 +3221,65 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external view returns (bool _p0) {
-        _forwardView(_MQ);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MQ);
+        } else {
+            _forwardView(_MQ);
+        }
     }
 
     function version() external view returns (uint64 _p0) {
-        _forwardView(_MA);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MA);
+        } else {
+            _forwardView(_MA);
+        }
     }
 
     function wrap(address, uint256) external payable returns (uint256 _p0) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function wrap(uint256) external payable returns (uint256 _p0) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function wrapLimits()
@@ -1363,19 +3296,50 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
             uint64 delay
         )
     {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function wrapQuotaOf(bytes32, address) external view returns (IWrappedToken.WrapQuota memory _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function wrapQuotaTotal(address) external view returns (IWrappedToken.WrapQuotaTotal memory _p0) {
-        _forwardView(_MW);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MW);
+        } else {
+            _forwardView(_MW);
+        }
     }
 
     function wrapToUA(address, uint256, bytes32) external payable returns (uint256 _p0) {
-        _forward(_MW);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MW;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MW);
+        }
     }
 
     function mtxPoolDepositHidden(
@@ -1387,7 +3351,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolDepositHidden(
@@ -1401,21 +3384,97 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolDepositComplete(PqzPoolNoteIn calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
         external
     {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata, IUARegistry.UASig calldata) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolWithdraw(PqzPoolWithdraw calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolWithdrawHidden(
@@ -1424,13 +3483,51 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolWithdrawStepA(PqzPoolWithdrawStepA calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
         external
     {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolWithdrawStepB(
@@ -1439,7 +3536,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolLink(
@@ -1448,7 +3564,26 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolRagequit(
@@ -1458,107 +3593,241 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function mtxPoolPostAspRoot(PqzPoolAspRoot calldata, IUARegistry.UASig calldata) external {
-        _forward(_MO);
+        if (FACE_FWD_YUL) {
+            bool o = _enter();
+            address m = _MO;
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                calldatacopy(p, 0, calldatasize())
+                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
+                    returndatacopy(p, 0, returndatasize())
+                    revert(p, returndatasize())
+                }
+            }
+            _exit(o);
+            assembly ("memory-safe") {
+                let p := mload(0x40)
+                returndatacopy(p, 0, returndatasize())
+                return(p, returndatasize())
+            }
+        } else {
+            _forward(_MO);
+        }
     }
 
     function poolOn() external view returns (bool _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolConfig() external view returns (IFactoryToken.PqzPoolConfig memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolConstant() external view returns (uint256[6] memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolSink() external view returns (bytes32 _p0, address _p1, bytes32 _p2) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolPsid() external view returns (bytes32 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolWithdrawForm() external view returns (uint8 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolAssocStep() external view returns (uint8 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolRoots() external view returns (PqzPoolDigest[] memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolLeaves(uint32, uint32) external view returns (PqzPoolDigest[] memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolNextIndex() external view returns (uint32 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolReservedLeaves() external view returns (uint32 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolNullifier(PqzPoolDigest calldata) external view returns (PqzPoolNullifierRecord memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolStepA(PqzPoolDigest calldata) external view returns (PqzPoolStepARecord memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolLink(PqzPoolDigest calldata) external view returns (PqzPoolLinkRecord memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolDeposit(uint64) external view returns (PqzPoolDepositRecord memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolDepositCount() external view returns (uint64 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolDepositCount(bytes32) external view returns (uint64 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolDepositAt(bytes32, uint256) external view returns (uint64 _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolDeliveries(uint64, uint256) external view returns (PqzPoolDeliveryRecord[] memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolAssocRoots() external view returns (PqzPoolDigest[] memory _p0, uint64 _p1) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolAspRoots() external view returns (PqzPoolDigest[] memory _p0, uint64 _p1) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolDeposits(uint64, uint256) external view returns (PqzPoolDepositRecord[] memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolCompletions(uint64, uint256) external view returns (uint64[] memory _p0, uint64 _p1) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolSpends(uint64, uint256) external view returns (PqzPoolSpend[] memory _p0, uint64 _p1) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolDepositHiddenStatement(
@@ -1567,15 +3836,27 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         PqzPoolDelivery calldata,
         bytes32
     ) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolNoteInStatement(PqzPoolNoteIn calldata) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolWithdrawStatement(PqzPoolWithdraw calldata) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)
@@ -1583,11 +3864,19 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolStepAStatement(PqzPoolWithdrawStepA calldata) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolStepBStatement(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)
@@ -1595,7 +3884,11 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolLinkStatement(PqzPoolLinkOpen calldata, PqzPoolLink calldata)
@@ -1603,7 +3896,11 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 
     function poolRagequitStatement(PqzPoolRagequit calldata, PqzPoolOutput calldata)
@@ -1611,6 +3908,10 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        if (FACE_FWD_YUL) {
+            _fwdV(_MO);
+        } else {
+            _forwardView(_MO);
+        }
     }
 }

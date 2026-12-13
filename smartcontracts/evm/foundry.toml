@@ -120,3 +120,20 @@ evm_version = "amsterdam"
 [profile.base]
 bytecode_hash = "none"
 evm_version = "amsterdam"
+
+# Sketch (Task 1 levers, never merged): via-IR on the failing PQZ faces only (kinds 5 and 13), as a profile:
+#   FOUNDRY_PROFILE=faces-via-ir forge build src --sizes
+[profile.face13-via-ir]
+bytecode_hash = "none"
+evm_version = "amsterdam"
+additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
+compilation_restrictions = [{ paths = "src/regulated/WrappedPqzRegulatedToken.sol", via_ir = true }]
+
+[profile.faces-via-ir]
+bytecode_hash = "none"
+evm_version = "amsterdam"
+additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
+compilation_restrictions = [
+  { paths = "src/pqz/WrappedPqzToken.sol", via_ir = true },
+  { paths = "src/regulated/WrappedPqzRegulatedToken.sol", via_ir = true },
+]
