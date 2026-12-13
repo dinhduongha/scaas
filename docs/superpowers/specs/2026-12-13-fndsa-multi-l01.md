@@ -116,12 +116,18 @@ does not add this. The key left out of the hash is not the gap: App. C.6 writes 
 
 `Pr[aggregate forgery] ≤ Pr[EUF-CMA of the registry's fndsa512 signer] + ε_ext + δ`,
 
-with `ε_ext` Aerie's extraction error (Theorem 5.9) and `δ ≤ (Q_S²/2 + Q_S·Q_G)·2^-320` for `Q_S` signing queries
-and `Q_G` signature-hash streams. Unforgeability of that signer is an assumption (Aerie's Assumption C.8, read
+with `ε_ext` Aerie's extraction error (Theorem 5.9) and `δ ≤ (Q_S² + Q_S·Q_G)·2^-320`. `Q_S` bounds the signing
+queries. `Q_G` bounds the distinct signature-hash streams exposed other than by a signing answer: hash queries,
+partial ones included, the streams that verify the final list, and the targets assigned before a records digest
+returns (Definition 5.10). Unforgeability of that signer is an assumption (Aerie's Assumption C.8, read
 without the key prefix; no attack known), not a theorem. **The sketch below is the project's own argument: it is
 not in the paper, and it is `UNAUDITED` until a cryptography review checks it** (CTR-PQZ-0055). It re-runs App. C.6
 for a signer that draws one uniform salt, unknown to the adversary before the signature is returned, and retries
-the sampler at that salt's target:
+the sampler at that salt's target. **Scope:** the claim covers signatures made by a signer that draws the salt
+uniformly from a trusted random source and keeps it hidden until the signature returns, as the release signer of
+`ua-rs` does (`clients/ua-rs/src/wallet/pqsign.rs:100-105`, `OsRng`, refused on failure); a signature that an
+external device returns is under that device's own signer assumption, and the fixed-randomness entry points of the
+test-only feature `vectors` are outside the claim.
 
 1. **Model.** As Theorem 5.11: the classical random-oracle model, separate oracles for the signature hash and the
    key hash, the records digest an observed random oracle. Distinct hash inputs `r ‖ m` give independent uniform
@@ -131,9 +137,12 @@ the sampler at that salt's target:
    the challenger's presampled pairs have this same law.
 3. **Simulation** (Lemma C.6 for this signer). A signing query draws a uniform salt and programs the next presampled
    target at `r ‖ m`; hash queries on other inputs take the presampled targets of the message never signed. A
-   rejected attempt uses no new salt and exposes no new hash input, so the terms of `δ_salt` that count rejected
-   attempts (the factors `1/ā` of eq. 8) do not arise. The bad events are two salts that collide and a salt hashed
-   before its signature is returned: the `δ` above.
+   rejected attempt uses no new salt and exposes no new hash input, so every signature is one attempt and the
+   attempt counts of Lemma C.6 are `N_I = N_E = Q_S`: the factors `1/ā` of eq. 8 and the lemma's third event (a
+   rejected attempt's input exposed later) do not arise. Figure 6 draws two salt populations independently, and
+   both are charged, as the lemma charges them: two of the `Q_S` external preparation salts collide (`badsig`), at
+   most `Q_S²·2^-321`; two of the `Q_S` internal simulation salts collide, at most `Q_S²·2^-321`; an internal salt
+   falls on an input already exposed (`badprog`), at most `Q_S·Q_G·2^-320`. Their sum is the `δ` above.
 4. **Extraction.** Unchanged: Theorem 5.9 with Lemmas C.5 and C.7. Neither needs uniform targets nor the key
    inside the hash; `hpk_i` in the records digest binds the keys (adaptation item 2).
 5. **Conversion.** Unchanged: with one honest key and a 40-byte salt, `r ‖ m` fixes the message, so a fresh record
@@ -181,7 +190,8 @@ with the existing `scripts/vendor.sh` and no new tool:
   the crates by path, and cargo refuses a missing path even behind a feature that is off.
 - **Our changes are patch files** in `vendor/aerie-49b6c21.local/` (the round-3 adaptation, CTR-PQZ-0046) and
   `vendor/akita-e023b6a.local/` (one constant made 64-bit so the crates compile for a 32-bit target:
-  `crates/akita-params/src/sis/honest_fold_policy.rs`, `1usize << 52`). `install` applies them as recorded steps, as
+  `crates/akita-params/src/sis/honest_fold_policy.rs`, `1usize << 52`; and the clock reads of CTR-PQZ-0050, which
+  change no value and no proof byte). `install` applies them as recorded steps, as
   it already does for `falcon-rs-0.4.0`; the tree pin is of the patched tree, and `VENDORED.md` also records the
   pristine tree id. Each patch keeps the upstream licence notice. Nothing is edited in place.
 - **The Aerie patch also joins the two trees.** Aerie's workspace names every Akita crate by git URL and rev
@@ -194,7 +204,11 @@ with the existing `scripts/vendor.sh` and no new tool:
   [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) takes at once for a RustSec advisory (today `serde_json` 1.0.154 →
   1.0.157, RUSTSEC-2026-0649 and 0650), each listed in `aerie-49b6c21.VENDORED.md`. The owner's rule wins over the
   upstream lock. What the upstream lock still holds below the 14-day line of ARCH-POS-0030 is an exception written
-  there, reason "upstream constraint: the pinned Aerie lock", ending with the next pin.
+  there, reason "upstream constraint: the pinned Aerie lock", ending with the next pin. The comparison is over the
+  packages of the upstream lock. A package that only our lock holds below an Aerie or Akita crate is a second list
+  in the same file, each row with its version and the feature that brings it: today what `getrandom`'s `js` feature
+  adds (CTR-PQZ-0050: `wasm-bindgen`, `js-sys` and what they need; the upstream lock has neither). A package on
+  neither list fails the comparison.
 - A new pin is a new directory and a full rerun of §8 and §9.
 
 <a id="CTR-PQZ-0050"></a>**CTR-PQZ-0050 — The prover, native and wasm32 (SPECIFIED).** One Rust crate,
@@ -210,8 +224,15 @@ with the existing `scripts/vendor.sh` and no new tool:
   - Randomness: Akita's `akita-algebra/Cargo.toml:19` turns on `rand_core/getrandom`, and `getrandom` 0.2.17 of
     Aerie's lock refuses the target without its `js` feature. The crate's own `Cargo.toml` turns that feature on for
     wasm32 in one target-specific line, as `clients/ua-rs/Cargo.toml` does [repo]; features unify, so no patch file.
-  - The clock, which the target lacks: both entry points read it (`crates/aerie-falcon/src/protocol/transport.rs:151`,
-    `crates/aerie-prover/src/protocol/transport.rs:141`), and so does `crates/aerie-falcon-statement/src/timing.rs`.
+  - The clock, which the target lacks (a read compiles and panics when reached). It is read for metrics on both
+    paths and in both trees [pin]: in Aerie the two entry points (`crates/aerie-falcon/src/protocol/transport.rs:151`,
+    `crates/aerie-prover/src/protocol/transport.rs:141`), the `staged!` macro
+    (`crates/aerie-falcon-statement/src/timing.rs:22`) and the prover's `protocol/pcs.rs:87`,
+    `protocol/pcs/prover.rs:53,156` and `protocol/pcs/commit.rs:63`; in Akita, under the prover,
+    `crates/akita-pcs/src/scheme/mod.rs:149` and `crates/akita-cpu-backend/src/opaque/compression.rs:186,219,355`.
+    This list is what a search found, not the rule: the plan's inventory searches both trees, and every read that
+    `prove` or `verify` reaches is patched (CTR-PQZ-0049) so that on wasm32 none is reached and on other targets
+    the timing stays a metric. The proof is the run: both entry points complete on `wasm32-unknown-unknown`.
 - Functional figures at N = 64 / 512, one thread: native prove 0.23 / 0.47 s; wasm32 prove 1.23 / 2.32 s and verify
   52 / 73 ms. Peak memory per N is measured by the plan and stated in the crate's README.
 - No node, SDK or wallet integration here: that is L3 and above.
@@ -226,7 +247,7 @@ precompile's input bytes and writes 32 bytes. Its properties are those of `pqz_p
 | Status | Meaning |
 |---|---|
 | 0 | the 32-byte word is written |
-| 1 | input longer than the limit below: the precompile reverts |
+| 1 | input longer than the limit below: the call fails (all gas, no output), CTR-PQZ-0052 |
 | 2 | bad arguments, nothing written |
 | 3 | a caught panic in decode or verify: input-caused, the word is `…00`, logged |
 | 4 | a fault of this node, never a verdict |
@@ -266,15 +287,19 @@ Input, fixed offsets, every field named:
 | `proof` | the rest | the frame of CTR-PQZ-0047 |
 
 - **Output:** 32 bytes, `…01` when the proof verifies for the N records `(keys[i], message)`, `…00` otherwise.
-  Never a revert on a cryptographic or format failure. A failed call (all gas) only for an input longer than
-  `FNDSA_MULTI_MAX_INPUT`.
+  Never a failed call on a cryptographic or format failure.
+- **An input longer than `FNDSA_MULTI_MAX_INPUT` is a failed call:** it consumes the call's gas and returns no
+  output, as the `PQZ` precompile's over-limit input does (CTR-PQZ-0010, status 1). This rule comes first, for every
+  `op` and `count`, and it is the only failed call; the plugin applies it from the length alone, with no library
+  call. Every rule below is about an input within the limit. So at `count = 512`, where
+  `hi(512) = FNDSA_MULTI_MAX_INPUT`, an input of `hi(512) + 1` bytes is a failed call and never a miss.
 - **Length bounds of the whole input,** for a `count`: `lo(count) = 35 + 897·count + 27 + 40·count + 1` and
   `hi(count) = 35 + 897·count + 27 + 40·count + MAX_BODY`, that is the prefix and the keys, then a proof inside the
   bound of CTR-PQZ-0047. `hi(count) = FNDSA_MULTI_MAX_INPUT − 937·(512 − count)`: the plugin needs the one exported
   limit.
 - **Checked by the plugin before the charge:** `op`, `1 ≤ count ≤ 512` and `lo(count) ≤ len(input) ≤ hi(count)`.
-  It reads the three header bytes and the length, and no other byte; it parses no key and no frame. An input that
-  fails here is a miss (CTR-PQZ-0053).
+  It reads the three header bytes and the length, and no other byte; it parses no key and no frame. An input
+  within the limit that fails here is a miss (CTR-PQZ-0053).
 - **Checked in `pqz-ffi` after the charge, before any cryptography:** the same three again, each key's header `0x09`
   and every coefficient `< q`, the frame's magic, version, degree byte and record count `= count`.
 - **`OP_SELFTEST`:** the input is exactly the byte `0x02`. Output `keccak256("scaas/fndsa-multi/selftest/v1" ‖
@@ -293,7 +318,7 @@ larger of the p99 over valid inputs and the p99 over adversarial inputs, frozen 
 gas(op 1) = row[k] + 3·⌈len(input)/32⌉        k = max(3, ⌈log2 count⌉)
             when 1 ≤ count ≤ 512 and lo(count) ≤ len(input) ≤ hi(count)
 gas(op 2) = fndsaMultiSelftestGas
-gas(miss) = min(row) + 3·⌈len(input)/32⌉      every other input
+gas(miss) = min(row) + 3·⌈len(input)/32⌉      every other input within the limit
 row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
 ```
 
@@ -301,7 +326,8 @@ row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
   same, valid or not ("gas never depends on validity", CTR-PQZ-0011). A bad key, a bad frame and a false proof pay
   their row and are refused inside `pqz-ffi`, after the charge: no caller makes a node scan up to 512 keys
   (262,144 coefficients) before it has paid for the call.
-- A miss returns `…00` and never reaches `pqz-ffi`.
+- A miss returns `…00` and never reaches `pqz-ffi`. An input over `FNDSA_MULTI_MAX_INPUT` is not a miss and has no
+  price: the call fails with all its gas (CTR-PQZ-0052).
 - The schedule gains `fndsaMulti: [{k, gas}]` and `fndsaMultiSelftestGas`, parsed strictly. A schedule holds all
   seven rows and the self-test price, or none.
 - One price per padded size, measured with every row live, so a batch just above a power of two pays the next size.
@@ -346,7 +372,14 @@ run and the plugin's tests. Editing one reader alone is a defect.
   decoding and fail only at the last check". For each `k` = 3 to 9 the generator makes, at N = 2^k, one valid input
   and one that decodes and fails only at the opening, made under a test hook as upstream makes its own
   (`crates/aerie-prover/tests/adversarial.rs:475-494`); the hook is off in the node's build. A test asserts that the
-  refusal stage of each such input is `PcsOpening`; its control is the valid input of the same `k`.
+  refusal stage of each such input is `PcsOpening`; its control is the valid input of the same `k`. The stage alone
+  does not show where the opening failed: it also covers an opening that does not decode
+  (`crates/aerie-falcon/src/error.rs:38-39`), and Aerie drops Akita's error at one place
+  (`protocol/pcs/verifier.rs:91-101`) although Akita can refuse before its root, in a fold or at its final check
+  (`crates/akita-verifier/src/fold/verify.rs:109-148`). So, under the same test hook, that place keeps Akita's
+  error, and the test names where each failing input stopped: it must be Akita's final check. Negative control: an
+  input whose opening is cut by one byte has the stage `PcsOpening` too and must fail this test. If the input made
+  as upstream makes its own stops earlier, the plan stops and reports the place: the corpus is not priced on it.
 
 ## 6. Gates
 
@@ -368,7 +401,8 @@ run and the plugin's tests. Editing one reader alone is a defect.
   open; then Codex on the cryptography. **Focus of that round:** the security statement of CTR-PQZ-0046, step by
   step against App. C.6: the law of a fixed-salt signature, the simulation and its bound `δ`, that extraction and
   conversion use neither a fresh salt per attempt nor the key inside the hash, and that the premise on the salt
-  (uniform, one per signature, unknown before the signature is returned) holds for every caller of `ua-rs`.
+  (uniform, one per signature, unknown before the signature is returned) holds for the release signer of `ua-rs`,
+  the scope the statement gives itself.
 
 ## 7. What L2 needs from L1, and what L2 must do itself
 

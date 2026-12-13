@@ -38,6 +38,7 @@ stdlib (vectors check, mutant runner), Node (the wasm32 run), one forge test.
 | `pqz-core/ffi/` | the export (feature), the header, `tests/`, `run.sh` |
 | `pqz-core/nethermind/Nethermind.Pqz/`, `Nethermind.Pqz.Test/`, `Calibrate/` | the precompile, the schedule keys, the start-up check, tests, calibration rows |
 | `pqz-core/nethermind/Dockerfile`, `Dockerfile.dockerignore`, `ffi-hashes.sh`, `Nethermind.Pqz/SelfTest.cs` | the image's inputs and feature, the four reviewed library hashes (Task 13b) |
+| `pqz-core/nethermind/build-image.sh`, `calibrate.sh`, `chain/add-schedule.py` | the corpus in the calib image, the selector for the new rows, their schedule (Task 14) |
 | `smartcontracts/vectors/fndsa-multi/` | known answers and negatives |
 | `smartcontracts/evm/test/ua/` | one forge test: the vector signatures through `Falcon.verify` |
 | `pqz-core/gate.sh`, `.github/workflows/ci.yml`, `.github/workflows/pqz-gate.yml`, `pqz-core/fuzz/` | the step `fndsa-multi`, the `pqz` job, the vendor group `core` on the runners, one fuzz target |
@@ -54,6 +55,9 @@ stdlib (vectors check, mutant runner), Node (the wasm32 run), one forge test.
   pin, version for version, except the security releases that
   [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) takes at once (today `serde_json` 1.0.157), each listed in
   `aerie-49b6c21.VENDORED.md`. The comparison reads that list, prints the allowed differences and fails on any other.
+  It is over the packages of the upstream lock; a package only our lock holds below an Aerie or Akita crate (today
+  what `getrandom`'s `js` feature adds) is on a second list there, with its version and the feature that brings it,
+  and one on neither list fails.
 - Every licence in that graph passes the repository's `cargo deny` policy, and `cargo audit` passes on the lock.
 - **The two trees are joined** (spec CTR-PQZ-0049): the Aerie patch points the workspace's Akita entries at the
   vendored Akita, and Aerie's own suite still runs `--locked`. `cargo metadata` shows no `akita-*` package with a git
@@ -67,7 +71,8 @@ stdlib (vectors check, mutant runner), Node (the wasm32 run), one forge test.
 - [ ] **Step 3: Tests.** `install` then `check`; flip one byte in a copy and expect `check` to fail (control: the
   untouched copy passes); the `cargo metadata` check passes on the joined tree; the lock comparison passes with the
   list and fails with the `serde_json` row taken out of it; `cargo deny check licenses`; `cargo audit` (both outside
-  `capped`, under the 1 GB scope).
+  `capped`, under the 1 GB scope). The second list is tested where the first added package appears, on the crate's
+  own lock (Task 10's rerun): green with the list, red with the `wasm-bindgen` row taken out of it.
 - [ ] **Step 4: Commit.**
 
 ### Task 2: Inventory of the verify path
@@ -80,8 +85,10 @@ path" (and why), or "on the verdict path".
 - [ ] **Step 1:** build the verifier of the Task 1 tree for the host and for `wasm32-unknown-unknown`. Expected red
   on wasm32, in this order: `getrandom` 0.2.17 refuses the target (`akita-algebra` turns it on); then, with its `js`
   feature turned on for wasm32 by the building crate (spec CTR-PQZ-0050; control: the host build needs no such
-  line), the 32-bit overflow in `akita-params`. Record both errors. The clock reads to inventory are three:
-  the two entry points and `aerie-falcon-statement/src/timing.rs`.
+  line), the 32-bit overflow in `akita-params`. Record both errors. The clock reads are inventoried by a search of
+  the non-test source of both trees for `std::time`, for the prover as for the verifier (spec CTR-PQZ-0050 lists
+  what the search finds at the pins: Aerie's entry points, `staged!` and prover, and Akita under the prover); each
+  row says which of `prove` and `verify` reaches it.
 - [ ] **Step 2:** write the inventory. Floating point: build with `clippy::float_arithmetic` denied on the verifier
   crates and list what it reports.
 - [ ] **Step 3: Decide.** Floating point or the clock on the verdict path: **stop**, report. Otherwise continue.
@@ -101,7 +108,9 @@ path" (and why), or "on the verdict path".
 - At each of the three framing sites the absorbed bytes are exactly `salt ‖ message`.
 - The public-record digest is byte-identical to upstream's for the same keys, salts and messages.
 - The transcript root and the per-record magic are the spec's; the degree byte and wire version are unchanged.
-- The Akita patch changes one constant's type and no value.
+- The Akita patch changes one constant's type and no value, and, with the Aerie patch, the clock reads that `prove`
+  or `verify` reaches (Task 2's inventory): none is reached on wasm32, and the proof bytes and verdicts of every
+  other target are unchanged (Task 5's suite and Task 8's `--check` are the control).
 
 - [ ] **Step 1: Write the failing tests** in `pqz-core/fndsa-multi`: the target of each site equals the target
   `falcon-rs` round-3 computes for the same salt and message, on random rows and on the existing `fndsa512` vector
@@ -183,7 +192,9 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
 - **The calibration corpus** (spec CTR-PQZ-0054; generated, never committed): for each `k` = 3 to 9, at N = 2^k, a
   valid input and one that decodes and fails only at the opening, made under a test hook that the node's build
   leaves off. Test: the refusal stage of each such input is `PcsOpening`; its control, the valid input of that `k`,
-  verifies.
+  verifies. Under the hook the Akita error is kept where Aerie drops it, and the test shows that each failing input
+  stopped at Akita's final check; the same input with its opening cut by one byte (stage `PcsOpening` too) must fail
+  that test. An input that stops earlier: **stop** and report where.
 
 - [ ] **Step 1:** prove the same input twice; record whether the bytes are equal.
 - [ ] **Step 2: Write the readers first** (crate test; the forge test `test/ua/` reading each row's signatures
@@ -192,7 +203,7 @@ round-3 one. The count of edited tests is recorded. No adversarial test is weake
 - [ ] **Step 4: Run** the crate tests, `--check`, and the one forge directory at the default set.
 - [ ] **Step 5: Mutants:** each negative's change removed from the generator (the row becomes its control: the
   reader must fail); one expected word flipped; the corpus hook changing a public input instead (the stage test must
-  fail).
+  fail); the final-check assertion reduced to the stage (the cut-opening control must then pass it: killed).
 - [ ] **Step 6: Commit.**
 
 ### Task 9: One verdict on every back-end and target
@@ -202,7 +213,9 @@ scalar, AVX2 and (under qemu-user) NEON back-ends, and in `wasm32-unknown-unknow
 wasm32 prover's proof of the N = 8 row verifies natively. Peak memory of verify and prove at N = 1, 64 and 512 is
 recorded (not a timing).
 
-- [ ] **Step 1: Red:** the wasm32 run fails at the clock read if Task 2 found it reachable; fix by patch file.
+- [ ] **Step 1: Red:** before the clock patch of Task 4, `verify` and then `prove` panic on wasm32 at the first
+  clock read reached (record each); with it, both entry points complete. A read the inventory missed shows here as
+  a panic: add it to the inventory and the patch.
 - [ ] **Step 2: Implement** the runner (progress lines, full output to a git-ignored log).
 - [ ] **Step 3: Run;** record the summary in `runs/`.
 - [ ] **Step 4: Commit.**
@@ -222,7 +235,8 @@ recorded (not a timing).
 
 **Required properties** (CTR-PQZ-0051).
 - The statuses of the spec's table, the same numbers as `pqz_precompile`'s; never unwinds; a caught panic is
-  status 3 with the word `…00`; an input over the exported limit is status 1.
+  status 3 with the word `…00`; an input over the exported limit is status 1, before any other check: the
+  `count = 512` input of `hi(512) + 1` bytes is status 1 and writes nothing (control: `hi(512)` bytes is status 0).
 - The limit is exported by the library; the header's constants equal the crate's (the existing `header_matches`
   style of test).
 - The four sets' libraries give the same word on the self-test vector.
@@ -249,9 +263,13 @@ other than the single byte gives `…00`; flipping either compiled-in verdict ch
 - Gas reads `op`, `count` and the input length, and no other byte, and equals the spec's formula. Two inputs equal
   in those three cost the same, valid or not: every `BAD_KEY`, `BAD_FRAME` and `REJECTED` row that keeps them costs
   what its control costs and reaches the library. The plugin parses no key and no frame.
-- A miss (`op`, `count`, or a length outside `lo(count)` to `hi(count)`) costs the smallest row plus the length term
-  and makes no library call (counted, as `PqzPrecompile.FfiCalls`); `lo(count)` and `hi(count)` themselves are not
-  misses (the controls).
+- **An input over `FNDSA_MULTI_MAX_INPUT` is a failed call** (spec CTR-PQZ-0052): no output, all the call's gas, no
+  library call, whatever `op` and `count` say; the rule is applied before the miss rule. At `count = 512`:
+  `hi(512)` bytes (the limit itself) is priced at `row[9]` and reaches the library; `hi(512) + 1` bytes is a failed
+  call. At `count = 511`: `hi(511) + 1` bytes, within the limit, is a miss with the word `…00`.
+- A miss (an input within the limit with a bad `op`, a bad `count`, or a length outside `lo(count)` to `hi(count)`)
+  costs the smallest row plus the length term and makes no library call (counted, as `PqzPrecompile.FfiCalls`);
+  `lo(count)` and `hi(count)` themselves are not misses (the controls).
 - The schedule keys are parsed strictly: seven rows and the self-test price, or none; an unknown key, a missing row,
   a duplicate `k` refuse the start.
 - At start-up the plugin compares the self-test word with its constant: `PQZ-REFUSE` on a mismatch.
@@ -259,16 +277,18 @@ other than the single byte gives `…00`; flipping either compiled-in verdict ch
 
 - [ ] **Step 1: Write the failing tests** in `Nethermind.Pqz.Test` (vectors, every negative row's word, the gas
   formula at each `k`, equal gas for each negative row and its control, the miss on each side of both length
-  bounds, the strict parsing cases, the start-up refusal); **Step 2: red;** **Step 3:
+  bounds, the three over-limit cases above, the strict parsing cases, the start-up refusal); **Step 2: red;** **Step 3:
   implement;** **Step 4:** `run-tests.sh` at the four sets; `dotnet build-server shutdown` after each capped run.
 - [ ] **Step 5: Mutants:** the miss reaching the library; `k` computed from the proof instead of `count`; a missing
-  row accepted; the start-up compare skipped; a bad key priced as a miss; the upper length bound without the keys.
+  row accepted; the start-up compare skipped; a bad key priced as a miss; the upper length bound without the keys;
+  the miss rule applied before the limit (`hi(512) + 1` returns `…00`).
 - [ ] **Step 6: Commit.**
 
 ### Task 13b: The node image and the runners carry the new inputs
 
-The image build is an allowlist and the library's hash is reviewed: without this task the calibration image cannot
-be built. It comes after the last change to the crate and to `pqz-ffi` (Tasks 8 and 12), so the hashes are final.
+The image build is an allowlist and the library's hash is reviewed: without this task no image can be built. It
+comes after the last change to the crate and to `pqz-ffi` (Tasks 8 and 12), so the hashes are final. It builds the
+node image only; the calibration image holds `Calibrate` and the corpus, so Task 14 builds it.
 
 **Required properties.**
 - `Dockerfile.dockerignore` and the `COPY` lines of `Dockerfile` carry `pqz-core/fndsa-multi`, the two vendored
@@ -283,8 +303,8 @@ be built. It comes after the last change to the crate and to `pqz-ffi` (Tasks 8 
 - [ ] **Step 1: Red.** `build-image.sh` at the default set on the Task 13 tree: the build fails on the missing path
   dependency. Record the error.
 - [ ] **Step 2: Implement** the allowlist rows, the `COPY` lines, the feature, the two workflow lines.
-- [ ] **Step 3: Run** `ffi-hashes.sh` at the four sets, then `build-image.sh` with `CALIB=1` at the default set
-  (Docker bypasses `capped`: the script's own memory cap). Set the four hashes.
+- [ ] **Step 3: Run** `ffi-hashes.sh` at the four sets, then `build-image.sh` at the default set (Docker bypasses
+  `capped`: the script's own memory cap). Set the four hashes.
 - [ ] **Step 4: Control and negative.** One allowlist row taken out: the build is red; restored: green. A library
   built without the feature is refused by `build-image.sh` (its hash is not the reviewed one).
 - [ ] **Step 5: Commit** with the four hashes old → new.
@@ -296,9 +316,20 @@ precompile's own `Run`, on the calibration corpus of Task 8: for each `k` the va
 that fails only at the opening, the larger p99 of the two deciding `t_k`; plus the cold setup per `k` and the peak
 memory. It writes the seven rows and the self-test price in the schedule's form and leaves the live rows alone. It
 refuses a corpus that lacks a `k` or one of its two inputs (control: the full corpus runs).
+- **The calibration image is built here, after `Calibrate` changes, and holds the corpus.** `build-image.sh` with
+  `CALIB=1` runs the crate's generator into the git-ignored `pqz-core/nethermind/bin/`, beside `corpus.jsonl`, and
+  the allowlist and the `calib` stage carry the file. An image built before this task's commit, or without the
+  corpus, is refused by `Calibrate` (the incomplete-corpus refusal above), not measured.
+- **A run of the new rows alone, and their schedule.** `calibrate.sh` has a selector for the `fndsaMulti` rows, as
+  `--ops` is for one PQZ op: with it, `chain/engine-pqz.json` is left alone (today a run with no selector copies its
+  result over that file, `calibrate.sh:16`). `chain/add-schedule.py`, which today carries PQZ rows and ML-DSA prices
+  only, carries the seven rows and the self-test price into a new last schedule. Tests: every earlier schedule and
+  every price the new schedule inherits are byte-identical before and after; the new schedule holds exactly the
+  seven rows and the self-test price; a calibration output that lacks a row or the self-test price is refused
+  (control: the full output); `chain/engine-pqz.json` has the same sha256 after a selected run.
 
-- [ ] Implement and test with a short functional run in the calib image of Task 13b (labelled functional; its
-  numbers install no price). Commit.
+- [ ] Implement and test with a short functional run in the calib image this task builds, on its corpus (labelled
+  functional; its numbers install no price), then the schedule path on that run's output. Commit.
 - [ ] **After this task the core tree is final:** request the `pqz-gate.yml` run; record its table and URL in `runs/`.
 
 ### Task 15: Reviews
@@ -317,9 +348,11 @@ refuses a corpus that lacks a `k` or one of its two inputs (control: the full co
 
 L1's exit gate (CTR-PQZ-0053). L2 is not built before it.
 
-- [ ] **Step 1 (owner):** on a quiet host, `scripts/capped pqz-core/nethermind/calibrate.sh <label>` for the new
-  rows only, in the calib image that `CALIB=1 build-image.sh <label>` built (Task 13b).
-- [ ] **Step 2 (controller):** add the rows as a new schedule; a `t_k` over the row limit goes to the owner.
+- [ ] **Step 1 (owner):** on a quiet host, `scripts/capped pqz-core/nethermind/calibrate.sh <label>` with Task 14's
+  selector for the new rows, in the calib image that `CALIB=1 build-image.sh <label>` built at Task 14's commit or
+  later, on the corpus inside it.
+- [ ] **Step 2 (controller):** add the rows as a new schedule by Task 14's path; a `t_k` over the row limit goes to
+  the owner.
 - [ ] **Step 3:** `run-tests.sh` at the four sets with the new schedule; commit the summary.
 
 ## Execution notes
