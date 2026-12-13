@@ -560,6 +560,10 @@ never a literal.
   `ops.md` the operators' note of PWR-0014 (flag, cap sizing, the relay-fee note); `node.example.toml` the flag (no secret).
   Each section BUILT only where code and tests exist. Commit.
 
+**As built (2026-12-14):** the lane rows ran on the lane harness, whose jobs arrive by the legacy pull path; the
+cancel rows, the put-back row and the journal race ran on the node store and the own queue, where those rules live
+(spec PWR-0014 step 4, "Where these rules hold": not claimed for a pull-path job). Follow-up F1 below.
+
 ### Task A8: the SDK, bindings and CLI (PWR-0015)
 
 **Starts from:** A5. **Waits for:** nothing for what is listed; `AUDITOR_BLIND_TO_POOL`, the `pool` request field and
@@ -627,6 +631,18 @@ so the owner's reset runs from a tree that holds the cap at 5.
 - [ ] Each A task has run its own suites at the default set, its mutants and every pin it moves. Record
   `runs/2026-12-04-public-wraps-a-summary.txt` (`step | commit | rc | counts`). An early Fable review of Part A is
   optional (controller call: none; the round's review is B7). The full matrix waits for B7 (branch strategy item 4).
+
+### Follow-ups of Part A (spec text of 2026-12-14; none blocks Part B)
+
+- [ ] **F1, the store's rules through an EVM lane (PWR-0014 step 4).** **Waits for:** an EVM chain served by the
+  node's own queue ([NODE-JOB-0010](../../node/job-api.md#NODE-JOB-0010); the node plan's, no task of this plan).
+  **Required properties:** for a direct job whose row the node store holds, run by the EVM lane: a cancel while a
+  send row is unsettled answers `409 TOO_LATE` and the job is unchanged, and is accepted once every send row is
+  settled; six put-backs under `PUBLIC_WRAPS_PENDING` at the default `max_attempts` leave it `queued`; a cancel
+  racing the send's journal ends `cancelled` with zero sends or `409 TOO_LATE` with the row journaled; the attempt
+  cap and a deny entry do not end it while a send row is unsettled. **Tests:** those four rows on the lane harness
+  with a store-backed job, each with its control (the same cancel with no send row is `cancelled`; a put-back
+  under another reason counts); the M35 forms of A7 for them re-run against the lane.
 
 ---
 

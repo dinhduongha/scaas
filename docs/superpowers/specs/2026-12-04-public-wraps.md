@@ -1,6 +1,8 @@
 # Public wraps and the pool on by default: design
 
-**Status:** SPECIFIED; nothing built. Owner rulings of 2026-12-02 and 2026-12-04 (owner: yes), recorded in
+**Status:** SPECIFIED. Part A of the [build plan](../plans/2026-12-04-public-wraps.md) is built on branch
+`public-wraps-build` (the factory entry and view, the helpers, the node row and lane, the SDK's read and action;
+UNAUDITED, not in `dev`); §7 and §8 say which of their rules are built and where the others are. Owner rulings of 2026-12-02 and 2026-12-04 (owner: yes), recorded in
 `decisions.md` as [CTR-TOK-0032](../../decisions/CTR-TOK-0032.md) (the public wraps), a Change of
 [CTR-TOK-0016](../../decisions/CTR-TOK-0016.md) (the read) and
 [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md) (the pool on by default). Background and the field-by-field reasons:
@@ -1067,6 +1069,26 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
        a send for every other job, so this property takes its place: a cancel that races a send's journal ends
        either `cancelled` with zero sends from then on, or the row journaled and the cancel `409 TOO_LATE`, never
        `cancelled` with a send that lands.
+     - <a id="public-wraps-where"></a>**Where these rules hold** (2026-12-14, on Part A's build). They are of two
+       kinds, by who holds the job's row.
+       - **The lane's, on every path that brings a job to it** (BUILT, plan A7, the legacy pull path included): each
+         send is a row of the node store, journaled before the send; the send count is the number of those rows;
+         while one of them is unsettled the lane puts the job back under `PUBLIC_WRAPS_PENDING` and reports no end,
+         past `validUntil` too; the lane reports the job `queued`, `consumed` or `dead`, never `signed`,
+         `broadcast`, `mined` or `reverted`.
+       - **The node store's, for a job whose row the node holds** (the node's own queue,
+         [NODE-JOB-0021](../../node/job-api.md#NODE-JOB-0021)): the cancel `409 TOO_LATE`, the put-back that counts no
+         attempt, and the send row journaled only for a job `leased` in the same transaction. BUILT and tested in
+         the store and the own queue (plan A7); no EVM chain is served by the own queue yet, so no EVM job reaches
+         them today (plan follow-up F1). The wait of the edges the store makes by itself, the attempt cap and a
+         deny entry, is SPECIFIED: those edges are built with the own queue's scheduler and take the wait with them.
+       - **This spec claims none of the store's rules for a job of the legacy pull path**
+         ([NODE-JOB-0010](../../node/job-api.md#NODE-JOB-0010)). There the job's row, state, attempt count, deadline
+         and cancel are the producer's, the path is transitional, and no rule is written here for a producer. What
+         the node guarantees there is the lane's part above. So on that path a producer that ends its own row
+         while a send is unsettled ends that row only: the send row is the lane's, stays tracked in the node store
+         and may land; and the send is journaled without the `leased` check, since the store holds no state of
+         that job.
   5. **The relay-fee form is an ordinary relay job,** one send per job: steps 2 to 4 are the direct row's alone.
      `relay` returns nothing, so the places created come from the receipt's `TokenCreated` logs; the repeat is the
      client's, with a new signature.
@@ -1078,8 +1100,11 @@ Also new, written into `job-api.md` with the build: the refusal code `PUBLIC_WRA
 `queued`) and the waiting reason `PUBLIC_WRAPS_PENDING` (a direct job `queued` between its sends). A direct job ends
 `consumed`, never `mined`: its sends are the lane's own journaled rows (PWR-0014 step 4). Two things a consumer sees
 that differ from another never-published job: a cancel while one of its sends is unsettled answers `409 TOO_LATE`
-where NODE-JOB-0007's table answers `cancelled`; and the job can stay `queued` under `PUBLIC_WRAPS_PENDING` past its
-`validUntil` until its sends are settled.
+where NODE-JOB-0007's table answers `cancelled` (a job of the node's own queue; on the legacy pull path the cancel
+is the producer's, [step 4](#public-wraps-where)); and the job can stay `queued` under `PUBLIC_WRAPS_PENDING` past its
+`validUntil` until its sends are settled. **A producer on the legacy pull path:** a put-back under
+`PUBLIC_WRAPS_PENDING` is no failed attempt, and a row ended while the reason names a send in flight does not stop
+that send.
 **The flag closes the direct row only:** an operator that serves relay fees also serves `createPublicWraps` as a
 relay fee's inner call, under its relay-fee settings. That inner call runs the code of an underlying the client
 names, at the lane's gas, so a send can end at its limit with no fee; the bounds are the namespace's grant, the gas
@@ -1437,7 +1462,9 @@ send's hash; a lane cap under
 one reserve is refused with the simulated `PublicWrapGasLow`, nothing sent; a wrap created by another sender between the simulation and the send
 ends `consumed` although that send reverted; a send that reverted for another reason is not resent and the job ends
 `dead` with that error; every state the job passes through is an edge of the shared transition vector, which is unchanged; one send in flight under concurrency; an `mtxCreateToken` job whose
-`config` has no `mode` is refused `BAD_PAYLOAD` by name.
+`config` has no `mode` is refused `BAD_PAYLOAD` by name. The cancel rows, the put-back row and the journal race are
+the node store's and run on the store and the own queue; the other rows run on the lane
+([where the rules hold](#public-wraps-where)).
 
 **SDK and clients:** the SDK refuses an RPC answer that is not PWR-0004's address; `public_wraps` returns the named
 places; `create_public_wraps` sends nothing when the simulation reverts `PublicWrapsComplete` (the three exist; 2

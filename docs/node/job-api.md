@@ -2011,8 +2011,9 @@ The job's own states are `queued`, `leased`, `consumed`, `dead`: never `signed`,
 send rows'). A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt (the transition writes `attempt_count − 1` in its own state
 write) and a cancel while a send row is unsettled answers `409 TOO_LATE` ([NODE-JOB-0007](#NODE-JOB-0007)); both are store rules,
 built and tested in the store and the own queue. The legacy pull path, the only path that brings a job to an EVM lane today, keeps
-its job's state, attempts and cancel at the remote side: there the send rows are tied by the pull id and those two rules are the
-remote side's.
+its job's state, attempts and cancel at the remote side: there the send rows are tied by the pull id, journaled without the
+`leased` check, and those rules are not claimed ([PWR-0014 step 4](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-where):
+a producer that ends its row while a send is unsettled ends that row only, the send may land).
 
 <a id="holder-chain-word"></a>**Build 3zb + 3zc: the router ops of role holders sign the chain word; two cap setters** (owner
 2026-11-13, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, [CTR-GOV-0030](../decisions/CTR-GOV-0030.md); SPECIFIED, branch
