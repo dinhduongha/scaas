@@ -11,7 +11,7 @@
 #                                          whose pin differs (a branch that moves it) is installed here as a real copy.
 #                                          check reads through a link exactly as through a directory; install never
 #                                          writes through one (SYMLINK_FAILS_CHECK when the linked copy is not the pin)
-# Groups: core (what CI builds: ua-rs's Falcon sources (falcon-rs 0.4.0 and the 0.3.1 its `round3` re-exports), the forge libraries of smartcontracts/evm), kat (upstream LaZer
+# Groups: core (what CI builds: Aerie and Akita (pqz-core/fndsa-multi; aerie-49b6c21 carries patch files, PATCHED below), ua-rs's Falcon sources (falcon-rs 0.4.0 and the 0.3.1 its `round3` re-exports), the forge libraries of smartcontracts/evm), kat (upstream LaZer
 # for the pqz-core KAT and cross-check scripts), research (the lattice estimators of pqz-core/pqzl/params).
 # The pin of a directory is its git tree id (`git write-tree` over every file under it, ignore rules off): what `git
 # rev-parse <commit>:<dir>` names for a committed tree, so a pin reproduces from the package alone.
@@ -29,9 +29,17 @@ core|falcon-rs-0.3.1|crate|falcon-rs|0.3.1|97afa6b3e692aa0c332b883f18e3f999e99df
 core|falcon-rs-0.4.0|crate|falcon-rs|0.4.0|7efd548cc428112069ef69eb36713d1e9a7bd577aa2b500742777bcb9d3a1d26|ce1881a943e0072ba67d67e697b23d5ee08daa40
 core|openzeppelin-contracts-5.7.0|git|https://github.com/OpenZeppelin/openzeppelin-contracts|cab19933c33c2ad1d4c7a84864a3601dddfd16f3|6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9|81034bc575199aa38658327f1c7643cbb94bd541
 core|forge-std-1.17.0|git|https://github.com/foundry-rs/forge-std|f3dae6e6ee381f25eb6a246f7da9b85c91a68219|4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a|1b681a9fd4f2eb68670e529082b158903abde81e
+core|aerie-49b6c21|git|https://github.com/a16z/aerie|49b6c212c209286c536196f53618823ffdf0e899|484cf497a8803a9097fda472cdc57119d89ef41025cde0f6ff18749cc128a30d|948a04cb2d032669f0b31b1e8e0234e172cc0eaa
+core|akita-e023b6a|git|https://github.com/LayerZero-Labs/akita|e023b6a46143f7b23199ccecb2684192baf7b640|fbfb5727cb4df902f4443ed3c2a66702303bd13bd64f83805e4aa947bbad5463|9a54609977469a8d0e45ff2bb400545761ea9d17
 kat|lazer-3330e48|git|https://github.com/lazer-crypto/lazer|3330e487228f633eceb322807b13a596b516770f|d84efa27e9da25602dc844e561582c37e79c8c25405350fc3842e8a5dff02d4a|930143bfdf00172100a2c6ca8a0df4f6e7e7d2d2
 research|leaky-LWE-Estimator-0a9caf8|git|https://github.com/lducas/leaky-LWE-Estimator|0a9caf8bf0f80097724e0c6147194c52c6b90f86|200aa5fd0f441e120cf31cd6926789b2ac4b9ff03136709048259f8512fafcf0|ff8f143c948362d60c6c49f8b3be7bc9dfb62bee
 research|lattice-estimator-53da598|git|https://github.com/malb/lattice-estimator|53da5982597709ba0fdf94ea37a84d822310fd84|6e44b984b1d0470f73087ed62da650ad12d8f867871cce61feb5aa61fe263fd9|7cb765baf3bb401580c08f678dcee8c6f35e66d1
+'
+# Git packages with our patch files (spec CTR-PQZ-0049): directory | sha256 | tree id of the pristine commit as fetched.
+# install checks the pristine pins, applies vendor/<directory>.local/*.patch in file order (`git apply`), then requires
+# the row's pins above, which are of the patched tree; check reads only those. A package with no row here takes no patch.
+PATCHED='
+aerie-49b6c21|04dbf212d4408bc5c6d18ff0e2748189224ef2afb3731a6e2a878c4c5d671b50|72b9d45dba2c5a43a008c338dd734fa202f56a5f
 '
 # Links into vendor/ (path from the root | the vendor directory): forge reads smartcontracts/evm/lib/<name> as before, so its
 # remappings, every source unit name (lib/openzeppelin-contracts/...) and the metadata stay as they were (TODO 8b-9
@@ -207,8 +215,21 @@ ROW
             ;;
         git)
             gitpkg "$pkg" "$ver" "$t/out"
+            p=$(echo "$PATCHED" | grep "^$dir|" || true)
+            if [ -n "$p" ]; then
+                f=$(filesum "$t/out")
+                [ "$f" = "$(echo "$p" | cut -d'|' -f2)" ] || die "PRISTINE_SHA256_MISMATCH: $dir as fetched: $f"
+                got=$(treeid "$t/out")
+                [ "$got" = "$(echo "$p" | cut -d'|' -f3)" ] || die "PRISTINE_TREE_MISMATCH: $dir as fetched: $got"
+                say "$dir: pristine as fetched (sha256 $f, tree $got)"
+                for pf in "$V/$dir.local"/*.patch; do
+                    [ -f "$pf" ] || die "PATCH_MISSING: $V/$dir.local/*.patch"
+                    git -C "$t/out" apply --whitespace=nowarn "$pf" || die "PATCH_FAILED: $pf"
+                    say "$dir: applied $(basename "$pf")"
+                done
+            fi
             f=$(filesum "$t/out")
-            [ "$f" = "$sha" ] || die "SHA256_MISMATCH: $dir as fetched: $f, pin $sha"
+            [ "$f" = "$sha" ] || die "SHA256_MISMATCH: $dir as installed: $f, pin $sha"
             ;;
         *) die "UNKNOWN_KIND: $kind" ;;
     esac

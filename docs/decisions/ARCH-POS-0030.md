@@ -330,3 +330,14 @@ exception of 2026-11-29 above (the `rust:1.100.0-trixie` image plus a rustup-ins
 toolchain, and the `rust` stage still refuses any `rustc --version` other than `rustc 1.100.1 (20ddd0171 2026-11-25)`
 before it compiles anything, with `RUSTUP_AUTO_INSTALL=0` so that rustup cannot fetch an unpinned 1.100.1 into another
 image (a control on the 1.100.0 image: refused, "toolchain '1.100.1-x86_64-unknown-linux-gnu' is not installed"). The `SelfTest.ExpectedLibrarySha256` pins are rebuilt on it (`ffi-hashes.sh`).
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`; spec
+[2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), its vendoring rule): **the pinned Aerie lock.**
+`vendor/aerie-49b6c21` and `vendor/akita-e023b6a` stay at the commits the spec pins, and every crates.io and git package
+that an Aerie or Akita crate reaches stays at the version of Aerie's own `Cargo.lock` at that commit, in that tree's
+lock and in every lock that builds `pqz-core/fndsa-multi`, whatever the 14-day line says. Reason: upstream constraint,
+the pinned Aerie lock. It ends with the next Aerie pin (a new directory and a full rerun of the spec's §8 and §9);
+review 2027-03-14 (rows `aerie-49b6c21`, `akita-e023b6a` of `scripts/deps_exceptions.toml`). The releases this
+decision takes at once still move: `serde_json` 1.0.157 and `ctutils` 0.4.8 (RUSTSEC-2026-0649, -0650, -0385) and
+`serde` 1.0.228 (the yanked 1.0.229), listed in `vendor/aerie-49b6c21.VENDORED.md` and checked by
+`scripts/aerie_lock_check.py`.

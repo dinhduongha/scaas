@@ -249,3 +249,19 @@ path = "pqz-core/artifact/"
 reason = "the measured toolchain of the artifact image: node v26.8.1 is what expected-results.json was made with"
 ends = "an owner re-measure on the newest Node 26 LTS patch that rewrites expected-results.json"
 review = "2027-01-31"
+
+[[exception]]
+name = "aerie-49b6c21"
+ecosystem = "vendor"
+line = "49b6c21"
+reason = "ARCH-POS-0030 Change (controller 2026-12-14): spec CTR-PQZ-0049 pins Aerie for fndsa512-multi L0/L1; upstream constraint, the pinned Aerie lock"
+ends = "the next Aerie pin (a new directory and a full rerun of the spec's section 8 and 9)"
+review = "2027-03-14"
+
+[[exception]]
+name = "akita-e023b6a"
+ecosystem = "vendor"
+line = "e023b6a"
+reason = "ARCH-POS-0030 Change (controller 2026-12-14): the Akita commit that Aerie 49b6c21 pins (spec CTR-PQZ-0049)"
+ends = "the next Aerie pin"
+review = "2027-03-14"
