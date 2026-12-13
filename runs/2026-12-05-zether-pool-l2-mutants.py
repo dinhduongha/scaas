@@ -2,7 +2,7 @@
 """The Zether pool L2 plan's mutants (docs/superpowers/plans/2026-12-05-zether-anonymity-l2.md, Global Constraints):
 one list per task, chosen by ZPL2_TASK=<n>; record runs/2026-12-05-zether-pool-l2-<n>-mutants.txt.
 Usage: ZPL2_TASK=2 python3 runs/2026-12-05-zether-pool-l2-mutants.py check | run [name...]
-ZPL2_TASK=all (Task 34 Step 1, the round's end): every task's list in turn, each into its own record; the last line counts
+ZPL2_TASK=all (Task 34 Step 1, the round's end): every task's list in turn (but ZPL2_SKIP's), each into its own record; the last line counts
 the tasks whose run failed (a red baseline writes nothing for that task).
 (`forge` on PATH; each command runs through scripts/capped from smartcontracts/evm). UNAUDITED tooling."""
 
@@ -920,7 +920,12 @@ def _all(mode):
         print("\n".join(bad) or f"{sum(map(len, TASKS.values()))} mutants load in {len(TASKS)} tasks")
         return 1 if bad else 0
     failed = []
+    # ZPL2_SKIP: tasks whose records were run on this same commit already (named in the sweep's summary)
+    skip = os.environ.get("ZPL2_SKIP", "").split()
     for t, ms in TASKS.items():
+        if t in skip:
+            print(f"[mutants] all: task {t} skipped (ZPL2_SKIP: its record is of this commit)", flush=True)
+            continue
         print(f"[mutants] all: task {t} ({len(ms)} mutants)", flush=True)
         if L.run(t, ms, None, "2026-12-05-zether-pool-l2") != 0:
             failed.append(t)
