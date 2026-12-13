@@ -650,14 +650,24 @@ so the owner's reset runs from a tree that holds the cap at 5.
 ### Follow-ups of Part A (spec text of 2026-12-14; none blocks Part B)
 
 - [ ] **F1, the store's rules through an EVM lane (PWR-0014 step 4).** **Waits for:** an EVM chain served by the
-  node's own queue ([NODE-JOB-0010](../../node/job-api.md#NODE-JOB-0010); the node plan's, no task of this plan).
+  node's own queue ([NODE-JOB-0010](../../node/job-api.md#NODE-JOB-0010)) and, for its last row, the own queue
+  scheduler's attempt-cap and deny edges (not built); both the node plan's, no task of this plan.
   **Required properties:** for a direct job whose row the node store holds, run by the EVM lane: a cancel while a
   send row is unsettled answers `409 TOO_LATE` and the job is unchanged, and is accepted once every send row is
   settled; six put-backs under `PUBLIC_WRAPS_PENDING` at the default `max_attempts` leave it `queued`; a cancel
   racing the send's journal ends `cancelled` with zero sends or `409 TOO_LATE` with the row journaled; the attempt
   cap and a deny entry do not end it while a send row is unsettled. **Tests:** those four rows on the lane harness
   with a store-backed job, each with its control (the same cancel with no send row is `cancelled`; a put-back
-  under another reason counts); the M35 forms of A7 for them re-run against the lane.
+  under another reason counts; the race run in both orders, the cancel first leaving no row and no send, the
+  journal first leaving the cancel `409 TOO_LATE`; the same job with no send row is ended by the cap and by the
+  deny entry); the M35 forms of A7 for them re-run against the lane.
+- [ ] **F2, the reason of a reverted send (PWR-0014 step 3; spec review R-8).** **Waits for:** nothing; tests and
+  a mutant only, no change of the lane. **Required properties:** after a send that reverted, a head simulation
+  that reverts ends the job `dead` with that decoded error and the send's hash; one that succeeds ends it `dead`
+  naming the send's hash with no decoded error; no call is made at the receipt's block. **Tests:** the first case
+  as a new row beside `a_public_wraps_job_ends_by_the_simulation_after_its_send` (which holds the second), the
+  mocked RPC failing any `eth_call` pinned to the receipt's block. G-node. Mutant **M35**, a new form: the lane
+  replays the call at the receipt's block and names its answer as the job's error.
 
 ---
 

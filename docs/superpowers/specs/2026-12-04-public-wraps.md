@@ -1041,7 +1041,8 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      state, not at the transaction's place in it, and an underlying can answer a call otherwise than it ran at
      inclusion (the operators' note), so a replayed reason would be a guess stated as a fact. The reason is what
      steps 1 and 2 find after the receipt, at the head: complete, the job is `consumed`; a simulated revert, the
-     job is `dead` with that decoded error; a simulation that succeeds (something is still to create and the same
+     job is `dead` with that decoded error, which is the head simulation's and is not stated as the send's; a
+     simulation that succeeds (something is still to create and the same
      call would now pass), the job is `dead` with **the reverted send's hash** and the statement that the wraps
      are not complete, and no decoded error. The receipt is settled by then, so no transaction of the job may
      still land. Whoever needs the reason reads the transaction by its hash.
@@ -1118,9 +1119,9 @@ Also new, written into `job-api.md` with the build: the refusal code `PUBLIC_WRA
 that differ from another never-published job: a cancel while one of its sends is unsettled answers `409 TOO_LATE`
 where NODE-JOB-0007's table answers `cancelled` (a job of the node's own queue; on the legacy pull path the cancel
 is the producer's, [step 4](#public-wraps-where)); and the job can stay `queued` under `PUBLIC_WRAPS_PENDING` past its
-`validUntil` until its sends are settled. **A producer on the legacy pull path:** a put-back under
-`PUBLIC_WRAPS_PENDING` is no failed attempt, and a row ended while the reason names a send in flight does not stop
-that send.
+`validUntil` until its sends are settled. A note, not a rule of this spec, for a producer on the legacy pull
+path (`ops.md` carries it): a put-back under `PUBLIC_WRAPS_PENDING` reports no failed attempt, and ending a row
+whose reason names a send in flight does not stop that send.
 **The flag closes the direct row only:** an operator that serves relay fees also serves `createPublicWraps` as a
 relay fee's inner call, under its relay-fee settings. That inner call runs the code of an underlying the client
 names, at the lane's gas, so a send can end at its limit with no fee; the bounds are the namespace's grant, the gas
