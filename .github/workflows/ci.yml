@@ -1072,8 +1072,9 @@ jobs:
           (cd pqzh/ligero && cargo check --locked --release --target wasm32-unknown-unknown --features "set-$PQZ_SET")
           # a production file-mode build exports no load against a caller's pin (compile_fail doctest, re-review X-6)
           (cd pqzh/ligero && cargo test --locked --release --doc --features "set-$PQZ_SET,circuit-cache-file")
-          # every test target, tests/fndsa.rs and tests/fndsa_vectors.rs (the Falcon export, FP-3, FP-7) among them
-          (cd ffi && cargo test --locked --release --features prove,test-hooks -- --test-threads 2)
+          # every test target, tests/fndsa.rs and tests/fndsa_vectors.rs (the Falcon export, FP-3, FP-7) among them;
+          # falcon_rs_features_pinned runs `cargo tree --offline --all-features`, so every locked package is fetched first
+          (cd ffi && cargo fetch --locked && cargo test --locked --release --features prove,test-hooks -- --test-threads 2)
           # the off-chain entry over the pool's vector rows (PQP-0111: the same answers as the precompile)
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)
