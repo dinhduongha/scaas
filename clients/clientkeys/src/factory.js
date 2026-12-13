@@ -279,3 +279,56 @@ export function instanceInitCall(contractClass, kind, config) {
   w[31] = v;
   return hex(concatBytes(keccak_256(utf8ToBytes("initialize(bytes32,uint8)")).subarray(0, 4), owner, w));
 }
+
+// Public wraps (PWR-0004, PWR-0015; ua-rs `factory.rs`): `wrapKind` is "zether" or "pqz" (the ABI's `PublicWrapKind` 0 / 1),
+// the token kind 3 / 5 lives only inside the address formula. Against public_wraps.json (PWR-0016).
+const WRAP_KINDS = { zether: { abi: 0, tokenKind: 3 }, pqz: { abi: 1, tokenKind: 5 } };
+const wrapKindOf = (k) => {
+  if (!Object.hasOwn(WRAP_KINDS, k)) throw new Error(`PublicWrapKind: "zether" or "pqz", not ${String(k)}`);
+  return WRAP_KINDS[k];
+};
+
+/** The public creation's salt `keccak256(abi.encode(underlying, uint8(d)))`, `d` 0, 2 or 6 (else `PublicWrapD`). */
+export function publicWrapSalt({ underlying, d }) {
+  if (![0, 2, 6].includes(d)) throw new Error(`PublicWrapD: 0, 2 or 6, not ${d}`);
+  return hex(keccak_256(abiEncode(["address", "uint8"], [hex(addr(underlying)), BigInt(d)])));
+}
+
+/** The public wrap of `(underlying, wrapKind, d)` made by `factory`: the CREATE3 instance under the public creator id
+ *  `bytes32(uint256(uint160(factory)))`, class `CLASS_TOKEN`, the token kind 3 / 5. It proves the arithmetic, not that the
+ *  wrap exists. */
+export function publicWrapAddress({ factory, underlying, wrapKind, d }) {
+  const { tokenKind } = wrapKindOf(wrapKind);
+  const salt = publicWrapSalt({ underlying, d });
+  const creatorId = "0x" + "00".repeat(12) + hex(addr(factory)).slice(2);
+  return create3Address({ factory, creatorId, contractClass: CLASS_TOKEN, kind: tokenKind, salt }).instance;
+}
+
+/** `createPublicWraps(address underlying, uint8 kind)`'s calldata, from its named fields. */
+export function createPublicWrapsCalldata({ underlying, wrapKind }) {
+  const { abi } = wrapKindOf(wrapKind);
+  const sel = keccak_256(utf8ToBytes("createPublicWraps(address,uint8)")).slice(0, 4);
+  return hex(concatBytes(sel, abiEncode(["address", "uint8"], [hex(addr(underlying)), BigInt(abi)])));
+}
+
+const addressWords = (ret, n) => {
+  const b = fromHex(ret);
+  if (b.length !== 32 * n) throw new Error(`PublicWrapLength: ${32 * n} bytes, not ${b.length}`);
+  return Array.from({ length: n }, (_, i) => {
+    const w = b.subarray(32 * i, 32 * i + 32);
+    if (w.subarray(0, 12).some((x) => x !== 0)) throw new Error(`PublicWrapNotAnAddress: word ${i}`);
+    return hex(w.subarray(12));
+  });
+};
+
+/** `publicWraps(underlying)`'s return: exactly six address words (192 bytes), into `{zether: {d0, d2, d6}, pqz: {…}}`. */
+export function decodePublicWraps(ret) {
+  const [z0, z2, z6, p0, p2, p6] = addressWords(ret, 6);
+  return { zether: { d0: z0, d2: z2, d6: z6 }, pqz: { d0: p0, d2: p2, d6: p6 } };
+}
+
+/** `createPublicWraps`'s own return (a simulation's): exactly three address words (96 bytes), into `{d0, d2, d6}`. */
+export function decodeCreatedPublicWraps(ret) {
+  const [d0, d2, d6] = addressWords(ret, 3);
+  return { d0, d2, d6 };
+}
