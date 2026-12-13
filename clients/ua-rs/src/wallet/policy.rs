@@ -684,8 +684,12 @@ pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result
 /// owner statements `ZetherRollOver` and `ZetherSetRollOverMode` (`ZetherLib`, owner 2026-11-19 C3; the outer `UA*` forms carry
 /// that signature as `ownerSig`), `zether-auth` for `PqzRollOver` (`PqzStateLib`, CTR-PQZ-0041) and a debit's `PqzAuth`
 /// (`PqzCore.requireHolder`, P-T16-1), `auditor-consent` for
-/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `zether-pool` for the pool's four statements (`ZetherPoolLib`; a native key is `Argument` for them, as for
-/// `AuditorConsent`: no Zether UA signed them), `metatx` for every other envelope. `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
+/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `zether-pool` for the pool's four statements (`ZetherPoolLib`), `metatx` for
+/// every other envelope. A native key is `Argument` for `AuditorConsent` and the pool's four statements: their contracts check
+/// them through the registry (`requireAuthorized`), so a native id would sign the registry-domain `UAAuth(id, purpose, digest)`
+/// digest, which this function cannot build (it takes no registry domain; [`sign_auditor_consent_native`] does for a consent).
+/// Of the four, only a hidden deposit's depositor must be a Zether UA (`AccountNotRegistered`); a public deposit's depositor,
+/// a ragequit's recorded depositor and the pool's `aspUA` are any identity the registry authorizes (review S-6, R1-4). `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
 pub fn sign_scaas(
     key: &dyn Signer,
     td: &TypedData,
@@ -696,8 +700,8 @@ pub fn sign_scaas(
         return Err(Error::Argument);
     }
     if let super::signer::KeyRef::Native { .. } = key.key_ref() {
-        // the token checks a consent through the registry, never the digest itself: [`sign_auditor_consent_native`];
-        // the pool's four statements are signed by a Zether UA only (`zether-pool`, ZetherPoolLib; review S-6)
+        // checked through the registry, never the digest itself: a native id signs the registry-domain `UAAuth` digest
+        // ([`sign_auditor_consent_native`] for a consent; the pool's four statements, review S-6, R1-4)
         if matches!(
             td.primary_type(),
             "AuditorConsent"
