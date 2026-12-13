@@ -568,8 +568,18 @@ cancel rows, the put-back row and the journal race ran on the node store and the
 ### Task A8: the SDK, bindings and CLI (PWR-0015)
 
 **Starts from:** A5. **Waits for:** nothing for what is listed; `AUDITOR_BLIND_TO_POOL`, the `pool` request field and
-the read of `poolOn()` are B2; the `mode` bytes of the create-token builder are Part S's (PQZ L2 Task 3); the relay
-flow beyond `not_now(relay_limit)` is the SDK relay plan's.
+the read of `poolOn()` are B2; the `mode` bytes of the create-token builder are Part S's (PQZ L2 Task 3); the whole
+relay-fee send, `not_now(relay_limit)` included, is the SDK relay plan's (spec PWR-0015, "The SDK's sends are two").
+
+**As built (2026-12-14), and where the rest is built.** A8 built the read, the action with the payer's own
+transactions, the results, the defaults, the facts, the warnings, the label, the bindings and the CLI. Three parts of
+the list below were not built, and the spec now places each:
+
+| Part | Status | Built where |
+|---|---|---|
+| the node's plain job as an SDK send | PLANNED, no task | not an SDK send: the direct row is posted by a namespace's client through the job API (BUILT at the node, A7); an SDK send needs a door that takes the job, the owner's ruling (open point 3) |
+| the relay-fee send | SPECIFIED | the SDK relay plan (not written; open point 2), with the node's exact-`gas_limit` rule and fee quote |
+| `not_now(relay_limit)` | SPECIFIED; the result type names it (BUILT, A8), no path returns it | the SDK relay plan, with the send it belongs to; M36's two relay forms (a relay job handed over although its simulation failed; the step-down applied to a relay) run there |
 
 **Required properties:** PWR-0015 as written for: `public_wraps(chain, underlying) -> PublicWraps` (named places; node list
 per ARCH-POS-0015; every non-zero answer checked against `public_wrap_address`, a mismatch refused);
@@ -891,7 +901,7 @@ test the remote's older head, and every step that edits comes before it.
 | A4 | M41 (relay replay) |
 | A5, A6 | PW-A5-1 … PW-A5-5 (and their JS twins) |
 | A7 | M17 (direct and relay inner target), M35, M40 (estimate) |
-| A8 | M36, M37 (less `AUDITOR_BLIND_TO_POOL`), M40 (SDK), M45 |
+| A8 | M36 (less its two relay forms: the SDK relay plan's), M37 (less `AUDITOR_BLIND_TO_POOL`), M40 (SDK), M45 |
 | B1 | M15, M32, M33, M44 (on the pool sources the L2 plans built; M44's PQZ pre-pool form read from Part S's record) |
 | B2 | M37 (`AUDITOR_BLIND_TO_POOL`) |
 | Part S (PQZ L2 Task 3) | M40 (`mode`), as `node-mode-defaults-to-zero`; read from its record by B2 |
@@ -970,4 +980,11 @@ the split merge and the kind 5 hook rows (owner rulings 2026-12-06, at the top).
    lower ceiling, the sizes or numbers go to the owner (by the spec's rules). Zether L2 Task 13 also moves
    `OpenFactory`'s bytecode: the margin is read again on the tree that holds it.
 2. **The node's generic exact-`gas_limit` relay rule and the SDK's fee-quote read** (spec PWR-0014, PWR-0015) have no plan
-   yet; the relay-fee form of a public wrap is complete only when those relay plans are built.
+   yet; the relay-fee form of a public wrap is complete only when those relay plans are built. The SDK relay plan
+   also holds what A8 left of PWR-0015: the relay-fee send of `create_public_wraps`, its result
+   `not_now(relay_limit)`, and M36's two relay forms.
+3. **An SDK send of the node's plain `createPublicWraps` job** (spec PWR-0015, "The SDK's sends are two"). The direct
+   row needs a namespace's grant and door A takes no factory job (PWR-0014), so a wallet cannot post it; it is
+   PLANNED with no task. If a wallet is to use the lane-paid row, the owner rules on a door that takes the job
+   (which namespace it is booked to, its bucket and switch, as door A's fee-0 records have); until then a wallet
+   without a native account waits for the relay-fee send, and a sponsor's service posts the plain job.

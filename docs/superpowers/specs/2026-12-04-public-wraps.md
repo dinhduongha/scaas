@@ -991,7 +991,12 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
     account.
 
   It is a namespace job with the
-  grant, as every factory job; door A (`POST /v1/op`) takes no factory job, and this spec adds none. Sponsorship
+  grant, as every factory job; door A (`POST /v1/op`) takes no factory job, and this spec adds none. **So the direct
+  row is posted through the job API by a client that holds a granted namespace's key** (an operator's or a sponsor's
+  service); a wallet's SDK holds no such key and posts no plain job (PWR-0015, the action's sends). **Built state**
+  (2026-12-14, plan A7; UNAUDITED): the row, the kind `open_factory` and its guard on the direct path and on a
+  relay's inner target, the flag, and the lane's steps 1 to 4 are BUILT; the generic exact-`gas_limit` rule and the
+  fee quote of the relay-fee form are not, and have no plan yet (the node relay plan's). Sponsorship
   ([NODE-SPN-0001](../../node/sponsorship.md#NODE-SPN-0001)) is SPECIFIED, not built: once built, its rules apply to this
   row as the booking of who paid, and a policy for it names its underlyings; it is not this row's gate. **What the
   flag costs the operator, stated:** up to one transaction at the lane's cap per send, for any contract address a
@@ -1153,14 +1158,23 @@ node).
   read, the simulation and that read being one logical read (one endpoint pinned to one block hash, or the sticky
   read, as the lane's step 2). **Under the majority option the action's result still rests on the simulation's
   endpoint,** as the simulation does: the read is tied to it and is not an agreed read. It moves no value;
-  existence, for a wallet, is the agreed `public_wraps` read and the facts read below; with the three places set, return; else send; read again; three sends at most. A
-  send is one of: the plain job to the node (the direct row, PWR-0014); the transaction itself, with a native account
-  and the caller's word; or a relay-fee job. The gas rules are PWR-0013's and are not repeated here. **With a relay
-  fee** the SDK follows its generic relay-fee flow (§1 item 11): it names a `gas_limit`, takes the fee from the node
+  existence, for a wallet, is the agreed `public_wraps` read and the facts read below; with the three places set, return; else send; read again; three sends at most.
+  <a id="public-wraps-sends"></a>**The SDK's sends are two** (2026-12-14, on Part A's build):
+  - **the transaction itself,** with a native account and the caller's word (BUILT, plan A8; UNAUDITED);
+  - **a relay-fee job,** for a subject with no native account (SPECIFIED; built with the SDK's generic relay-fee
+    flow, in the SDK relay plan, which is not written yet: no task of the public-wraps plan builds it).
+
+  **The node's plain job is not a send of the SDK.** PWR-0014's direct row is a namespace job with the grant and no
+  door takes it, so it is posted by a client that holds a namespace key, through the job API, and the lane runs the
+  loop itself; a wallet then sees the wraps by `public_wraps`. An SDK send of it would need a door that takes the
+  job, which this spec does not add: PLANNED, with no task, until the owner rules on such a door. The gas rules
+  are PWR-0013's and are not repeated here. **With a relay
+  fee** (SPECIFIED, as the second send above) the SDK follows its generic relay-fee flow (§1 item 11): it names a `gas_limit`, takes the fee from the node
   and computes none, signs, and simulates the signed `relay` at exactly that limit. If the simulation reverts, runs
   out of gas or reverts with no data, it hands nothing over and returns `not_now(relay_limit)`: the caller sends
-  directly or waits. After a send lands it signs again for what is still missing. The details are the SDK plan's
-  (PLANNED).
+  directly or waits. After a send lands it signs again for what is still missing. The details are the SDK relay
+  plan's (PLANNED). `not_now(relay_limit)` is that send's result and is built with it: the result type names it
+  today (BUILT, plan A8) and no path of the SDK returns it.
   The relayer chooses the gas, so a
   signature may buy more than one creation, never less than one: a transaction that creates none reverts and takes no
   fee. The places come from the receipt's `TokenCreated` logs and the read after it. It returns one named result per
@@ -1171,7 +1185,7 @@ node).
   | `exists(address)` | the record was there before the call, or is there after it without this call's `TokenCreated` (another sender made it meanwhile); also a place the read made after a simulated `PublicWrapsComplete` shows set |
   | `created(address)` | made by this call: the receipt's `TokenCreated` and the read after it agree |
   | `not_possible(reason)` | no public wrap at this place: `decimals` (an empty config, PWR-0010; a place still zero in the read made after the simulation reverted `PublicWrapsComplete`), `no_release` (`VersionUnknown(kind, 0)`), `no_hook` (`PublicWrapUnsupported`), `no_precompile` (`SelfTestFailed(address(0))`; `SelfTestFailed(PQZ)` and `NotPqz` once confirmed, below), `no_pool` (`PublicWrapNeedsPool`), `no_key_kind` (`PublicWrapNeedsKeyKind`, kind 5's `0x0142` or kind 3's `0x0141`), `not_pqzl` (`PublicWrapNeedsPqzl`, `PqzhValueUnsupported`), `underlying_refused` (a bubbled refusal of PWR-0010, its error named) |
-  | `not_now(reason)` | `relay_limit` (the simulation of the signed `relay` at the job's `gas_limit` did not succeed: send directly or wait); `not_yet(public_from)` from `VersionNotYetUsable(kind, version, publicFrom)`; `deprecated` from `VersionDeprecated`; `kind_disabled` from `KindDisabled` |
+  | `not_now(reason)` | `relay_limit` (the simulation of the signed `relay` at the job's `gas_limit` did not succeed: send directly or wait; SPECIFIED, with the [relay-fee send](#public-wraps-sends)); `not_yet(public_from)` from `VersionNotYetUsable(kind, version, publicFrom)`; `deprecated` from `VersionDeprecated`; `kind_disabled` from `KindDisabled` |
   | an error | everything else, verbatim: `PublicWrapConfigFailed`, `ProbeGasLow`, `PublicWrapGasLow` at the chain's limit, a transport failure, `EndpointNoMajority` under the majority option |
 
   so a wallet tells "not on this chain as it stands" from "after `public_from`" without a mapping of its own. **No
@@ -1484,7 +1498,7 @@ zeros read first and the wraps completed by another sender before the simulation
 `not_possible(decimals)`; a second read answered one block behind the simulation is not returned as zeros; a direct send goes out at the direct-send limit of PWR-0013, a balance that covers less lowers it, and its step-down (an out-of-gas
 simulation lowers the limit by one reserve, at most 3 tries, a named revert returned without a step) is never applied to a relay; an empty revert in that simulation counts as out of gas; with a relay fee, a signed
 `relay` whose simulation at its `gas_limit` does not succeed is not handed over and gives `not_now(relay_limit)`
-(the rest of the relay flow is the SDK plan's); `no_key_kind` is not reported from a starved read; `SelfTestFailed(address(0))`
+(a row of the SDK relay plan, with the rest of the relay flow: the send is built there, PWR-0015); `no_key_kind` is not reported from a starved read; `SelfTestFailed(address(0))`
 is `no_precompile` with no confirmation and `PqzhValueUnsupported` is `not_pqzl`; the default kind is `zether` on
 `kind_disabled`, `deprecated`, `not_yet` and a named revert returned as an error, and `pqz` only where the PQZ wrap of
 the default `d` exists or a creation is possible now; **the pair:** with only the PQZ `d = 0` wrap made and a newer
