@@ -11,7 +11,8 @@ The rule, per row: a pass is noisy when its p99 (t_row) > 1.12 x the median p99 
 least two clean passes, else the row is measured again (no figure); the figure = the max gas over the clean passes.
 The noisy passes stay in the record. The old figure is the run record's (§4): the max gas over passes 1 and 2. Passes:
 1, 2 (calib-l1final-n2304-kmax4096-pass<N>-ops89101112131415.txt) and the l1p95 --pool-rows passes from 3 on, less
-DISCARDED (owner 2026-12-13: op 10's passes 5 and 6, the host not quiet), which stay in the record and the report.
+DISCARDED (owner 2026-12-13: op 10's passes 5 and 6, the host not quiet) and every pass whose output carries a
+"# DISCARDED:" line (2026-12-13-t30-step.sh: a capped slot held at the pass end); they stay in the record and the report.
 Each pass's p50 is printed and recorded as information only (owner 2026-12-13: no p50-based flag or discard)."""
 
 import glob
@@ -62,10 +63,14 @@ def gather(here=HERE, discarded=DISCARDED):
     files = sorted(glob.glob(os.path.join(here, f"{DAY}-calib-l1final-{SET}-pass[12]-ops89101112131415.txt")))
     files += sorted(f for f in glob.glob(os.path.join(here, f"{DAY}-calib-l1p95-{SET}-pass*-ops*.txt")) if pass_of(f) > 0)
     for f in files:
-        for r in table(open(f).read(), "| op | id | stmtLen | valid inputs | valid n | p50"):
+        text = open(f).read()
+        mark = re.search(r"^# DISCARDED: (.*)$", text, re.M)
+        for r in table(text, "| op | id | stmtLen | valid inputs | valid n | p50"):
             k = f"op {r['op']} {r['id']} {r['stmtLen']}"
             if k in ROWS:
                 p50.setdefault(k, {})[pass_of(f)] = num(r["p50 valid ms"])
+                if mark:
+                    discarded.setdefault((k, pass_of(f)), mark.group(1))  # the default DISCARDED: compute reports it
                 if (k, pass_of(f)) not in discarded:
                     rows.setdefault(k, []).append((pass_of(f), num(r["t_row ms"]), int(num(r["gas"]))))
     return rows, p50
@@ -104,7 +109,17 @@ def self_test():
     bad = json.loads(json.dumps(good))
     bad["x"]["figure"] = 3_900  # the max over every pass, the noisy one included: a wrong figure
     assert check(bad, rows) == ["x"], "a wrong recorded figure must fail"
-    print("self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check)")
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:  # a pass marked "# DISCARDED:" by step.sh is left out of the rule
+        head = "| op | id | stmtLen | valid inputs | valid n | p50 valid ms | t_row ms | gas |\n|---|---|---|---|---|---|---|---|\n"
+        for n, tail in ((3, ""), (4, "\n# DISCARDED: capped slot held at the pass end: heavy.2\n")):
+            with open(os.path.join(d, f"{DAY}-calib-l1p95-{SET}-pass{n}-ops1.txt"), "w") as f:
+                f.write(head + "| 9 | 0217a990 | 648 | x | 1000 | 20.0 | 25.0 | 10,000,000 |\n" + tail)
+        disc = {}
+        rows, _ = gather(d, disc)
+        assert rows == {"op 9 0217a990 648": [(3, 25.0, 10_000_000)]}, rows
+        assert disc == {("op 9 0217a990 648", 4): "capped slot held at the pass end: heavy.2"}, disc
+    print("self-test: ok (the rule on fixed passes; a wrong recorded figure fails the check; a marked pass is discarded)")
 
 
 def check(recorded, rows, p50=None):
