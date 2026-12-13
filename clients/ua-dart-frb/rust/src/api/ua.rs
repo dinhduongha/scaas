@@ -579,3 +579,85 @@ pub fn encode_msig(threshold: i64, members: Vec<(i64, [u8; 32], i64)>) -> R<Vec<
         .collect::<R<Vec<_>>>()?;
     Ok(scaas_ua::encode_msig(n(threshold)?, &ms))
 }
+
+/// PWR-0015: the places `d` = 0, 2, 6 of one public wrap kind, each a 20-byte address, all zero where no public wrap is there.
+pub struct PublicWrapPlaces {
+    pub d0: [u8; 20],
+    pub d2: [u8; 20],
+    pub d6: [u8; 20],
+}
+/// `publicWraps(underlying)`'s six places (PWR-0007's order: Zether d = 0, 2, 6, then PQZ d = 0, 2, 6).
+pub struct PublicWraps {
+    pub zether: PublicWrapPlaces,
+    pub pqz: PublicWrapPlaces,
+}
+fn wrap_kind(k: i64) -> R<scaas_ua::factory::WrapKind> {
+    match k {
+        0 => Ok(scaas_ua::factory::WrapKind::Zether),
+        1 => Ok(scaas_ua::factory::WrapKind::Pqz),
+        _ => Err(arg()),
+    }
+}
+/// A public-wrap helper's refusal: `UAArgument`, its name as the reason.
+fn pw_err(e: scaas_ua::factory::PublicWrapError) -> UAError {
+    use scaas_ua::factory::PublicWrapError as E;
+    UAError {
+        code: "UAArgument".into(),
+        reason: match e {
+            E::D(_) => "PublicWrapD",
+            E::Length(_) => "PublicWrapLength",
+            E::NotAnAddress(_) => "PublicWrapNotAnAddress",
+        }
+        .into(),
+    }
+}
+fn places(p: scaas_ua::factory::PublicWrapPlaces) -> PublicWrapPlaces {
+    PublicWrapPlaces {
+        d0: p.d0,
+        d2: p.d2,
+        d6: p.d6,
+    }
+}
+/// The public wrap of `(underlying, wrap_kind, d)` made by the factory at `factory_address` (PWR-0004): `wrap_kind` 0 Zether, 1 PQZ (the ABI's
+/// `PublicWrapKind`, never the token kind 3 / 5), `d` 0, 2 or 6, else `UAArgument`. It proves the arithmetic, not that the
+/// wrap exists.
+#[frb(sync)]
+pub fn public_wrap_address(
+    factory_address: [u8; 20],
+    underlying: [u8; 20],
+    wrap_kind: i64,
+    d: i64,
+) -> R<[u8; 20]> {
+    let d = u8::try_from(d).map_err(|_| arg())?;
+    scaas_ua::factory::public_wrap_address(
+        &factory_address,
+        &underlying,
+        self::wrap_kind(wrap_kind)?,
+        d,
+    )
+    .map_err(pw_err)
+}
+/// `createPublicWraps(underlying, wrap_kind)`'s calldata, 68 bytes.
+#[frb(sync)]
+pub fn create_public_wraps_calldata(underlying: [u8; 20], wrap_kind: i64) -> R<Vec<u8>> {
+    Ok(scaas_ua::factory::create_public_wraps_calldata(
+        &underlying,
+        self::wrap_kind(wrap_kind)?,
+    ))
+}
+/// `publicWraps(underlying)`'s return data: exactly six address words (192 bytes), else `UAArgument`.
+#[frb(sync)]
+pub fn decode_public_wraps(ret: Vec<u8>) -> R<PublicWraps> {
+    let w = scaas_ua::factory::decode_public_wraps(&ret).map_err(pw_err)?;
+    Ok(PublicWraps {
+        zether: places(w.zether),
+        pqz: places(w.pqz),
+    })
+}
+/// `createPublicWraps`'s own return data (a simulation's): exactly three address words (96 bytes), else `UAArgument`.
+#[frb(sync)]
+pub fn decode_created_public_wraps(ret: Vec<u8>) -> R<PublicWrapPlaces> {
+    Ok(places(
+        scaas_ua::factory::decode_created_public_wraps(&ret).map_err(pw_err)?,
+    ))
+}

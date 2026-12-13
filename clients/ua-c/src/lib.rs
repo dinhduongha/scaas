@@ -735,6 +735,116 @@ pub extern "C" fn scaas_ua_chain_key_hash(chain_id: u64, out32: *mut u8) -> Scaa
     run(|| put(out32.cast(), ua::chain_key_hash(chain_id)))
 }
 
+/// The places `d` = 0, 2, 6 of one public wrap kind (PWR-0015); a zero address where no public wrap is there.
+#[repr(C)]
+pub struct ScaasUaPublicWrapPlaces {
+    pub d0: [u8; 20],
+    pub d2: [u8; 20],
+    pub d6: [u8; 20],
+}
+
+/// `publicWraps(underlying)`'s six places (PWR-0007's order: Zether d = 0, 2, 6, then PQZ d = 0, 2, 6).
+#[repr(C)]
+pub struct ScaasUaPublicWraps {
+    pub zether: ScaasUaPublicWrapPlaces,
+    pub pqz: ScaasUaPublicWrapPlaces,
+}
+
+fn wrap_kind(k: u8) -> R<ua::factory::WrapKind> {
+    match k {
+        0 => Ok(ua::factory::WrapKind::Zether),
+        1 => Ok(ua::factory::WrapKind::Pqz),
+        _ => Err(argument("wrap_kind")),
+    }
+}
+/// A public-wrap helper's refusal: `SCAAS_UA_ERR_ARGUMENT`, its name in the detail.
+fn public_wrap_fail(e: ua::factory::PublicWrapError) -> Fail {
+    use ua::factory::PublicWrapError as E;
+    argument(match e {
+        E::D(_) => "PublicWrapD",
+        E::Length(_) => "PublicWrapLength",
+        E::NotAnAddress(_) => "PublicWrapNotAnAddress",
+    })
+}
+fn public_wrap_places(p: ua::factory::PublicWrapPlaces) -> ScaasUaPublicWrapPlaces {
+    ScaasUaPublicWrapPlaces {
+        d0: p.d0,
+        d2: p.d2,
+        d6: p.d6,
+    }
+}
+
+/// The public wrap of `(underlying, wrap_kind, d)` made by `factory` (PWR-0004): `wrap_kind` 0 Zether, 1 PQZ (the ABI's
+/// `PublicWrapKind`, never the token kind 3 / 5); `d` 0, 2 or 6. Another `wrap_kind` or `d`: `SCAAS_UA_ERR_ARGUMENT`.
+#[no_mangle]
+pub extern "C" fn scaas_ua_public_wrap_address(
+    factory20: *const u8,
+    underlying20: *const u8,
+    wrap_kind_: u8,
+    d: u8,
+    out20: *mut u8,
+) -> ScaasUaStatus {
+    run(|| {
+        let a = ua::factory::public_wrap_address(
+            arr(factory20)?,
+            arr(underlying20)?,
+            wrap_kind(wrap_kind_)?,
+            d,
+        )
+        .map_err(public_wrap_fail)?;
+        put(out20.cast(), a)
+    })
+}
+
+/// The 68 bytes of `createPublicWraps(underlying, wrap_kind)`'s calldata.
+#[no_mangle]
+pub extern "C" fn scaas_ua_create_public_wraps_calldata(
+    underlying20: *const u8,
+    wrap_kind_: u8,
+    out68: *mut u8,
+) -> ScaasUaStatus {
+    run(|| {
+        let c =
+            ua::factory::create_public_wraps_calldata(arr(underlying20)?, wrap_kind(wrap_kind_)?);
+        let c: [u8; 68] = c.try_into().map_err(|_| fail(SCAAS_UA_ERR_INTERNAL))?;
+        put(out68.cast(), c)
+    })
+}
+
+/// `publicWraps(underlying)`'s return data, exactly 192 bytes of six address words; any other shape `SCAAS_UA_ERR_ARGUMENT`.
+#[no_mangle]
+pub extern "C" fn scaas_ua_decode_public_wraps(
+    ret: *const u8,
+    ret_len: usize,
+    out: *mut ScaasUaPublicWraps,
+) -> ScaasUaStatus {
+    run(|| {
+        let w = ua::factory::decode_public_wraps(bytes(ret, ret_len)?).map_err(public_wrap_fail)?;
+        put(
+            out,
+            ScaasUaPublicWraps {
+                zether: public_wrap_places(w.zether),
+                pqz: public_wrap_places(w.pqz),
+            },
+        )
+    })
+}
+
+/// `createPublicWraps`'s own return data (a simulation's), exactly 96 bytes of three address words; any other shape
+/// `SCAAS_UA_ERR_ARGUMENT` (the 192 bytes of `publicWraps` included).
+#[no_mangle]
+pub extern "C" fn scaas_ua_decode_created_public_wraps(
+    ret: *const u8,
+    ret_len: usize,
+    out: *mut ScaasUaPublicWrapPlaces,
+) -> ScaasUaStatus {
+    run(|| {
+        let p = ua::factory::decode_created_public_wraps(bytes(ret, ret_len)?)
+            .map_err(public_wrap_fail)?;
+        put(out, public_wrap_places(p))
+    })
+}
+
 /// `keccak256(data)`: what a member checks its own signature bytes against (`memberSigHashOf`, an `msig`'s `popOf`).
 #[no_mangle]
 pub extern "C" fn scaas_ua_keccak256(

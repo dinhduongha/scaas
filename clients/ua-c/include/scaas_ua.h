@@ -238,6 +238,23 @@ typedef struct {
 } ScaasUaKind;
 
 /**
+ * The places `d` = 0, 2, 6 of one public wrap kind (PWR-0015); a zero address where no public wrap is there.
+ */
+typedef struct {
+  uint8_t d0[20];
+  uint8_t d2[20];
+  uint8_t d6[20];
+} ScaasUaPublicWrapPlaces;
+
+/**
+ * `publicWraps(underlying)`'s six places (PWR-0007's order: Zether d = 0, 2, 6, then PQZ d = 0, 2, 6).
+ */
+typedef struct {
+  ScaasUaPublicWrapPlaces zether;
+  ScaasUaPublicWrapPlaces pqz;
+} ScaasUaPublicWraps;
+
+/**
  * The portable PoP of a registration, as `scaas_ua_holder_pop_message` writes it (all hashes 32 bytes). `message` is
  * `ua_message(kind, POP_V2, registration_digest)`: what the signer's `pop` signs. `has_member_digest` (an `msig` only) says
  * `member_digest` is set: what each derived member signs under `member`; a native member signs `registration_digest` itself
@@ -719,6 +736,38 @@ ScaasUaStatus scaas_ua_ua_message(uint16_t kind,
  * The 32-byte chain keyHash.
  */
 ScaasUaStatus scaas_ua_chain_key_hash(uint64_t chain_id, uint8_t *out32);
+
+/**
+ * The public wrap of `(underlying, wrap_kind, d)` made by `factory` (PWR-0004): `wrap_kind` 0 Zether, 1 PQZ (the ABI's
+ * `PublicWrapKind`, never the token kind 3 / 5); `d` 0, 2 or 6. Another `wrap_kind` or `d`: `SCAAS_UA_ERR_ARGUMENT`.
+ */
+ScaasUaStatus scaas_ua_public_wrap_address(const uint8_t *factory20,
+                                           const uint8_t *underlying20,
+                                           uint8_t wrap_kind_,
+                                           uint8_t d,
+                                           uint8_t *out20);
+
+/**
+ * The 68 bytes of `createPublicWraps(underlying, wrap_kind)`'s calldata.
+ */
+ScaasUaStatus scaas_ua_create_public_wraps_calldata(const uint8_t *underlying20,
+                                                    uint8_t wrap_kind_,
+                                                    uint8_t *out68);
+
+/**
+ * `publicWraps(underlying)`'s return data, exactly 192 bytes of six address words; any other shape `SCAAS_UA_ERR_ARGUMENT`.
+ */
+ScaasUaStatus scaas_ua_decode_public_wraps(const uint8_t *ret,
+                                           size_t ret_len,
+                                           ScaasUaPublicWraps *out);
+
+/**
+ * `createPublicWraps`'s own return data (a simulation's), exactly 96 bytes of three address words; any other shape
+ * `SCAAS_UA_ERR_ARGUMENT` (the 192 bytes of `publicWraps` included).
+ */
+ScaasUaStatus scaas_ua_decode_created_public_wraps(const uint8_t *ret,
+                                                   size_t ret_len,
+                                                   ScaasUaPublicWrapPlaces *out);
 
 /**
  * `keccak256(data)`: what a member checks its own signature bytes against (`memberSigHashOf`, an `msig`'s `popOf`).

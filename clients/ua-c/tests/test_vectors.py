@@ -1266,6 +1266,68 @@ class Abi(unittest.TestCase):
         self.assertEqual(L.last_error().decode(), "")
 
 
+class Places(C.Structure):  # ScaasUaPublicWrapPlaces
+    _fields_ = [(n, C.c_uint8 * 20) for n in ("d0", "d2", "d6")]
+
+
+class PublicWrapsOut(C.Structure):  # ScaasUaPublicWraps
+    _fields_ = [("zether", Places), ("pqz", Places)]
+
+
+class PublicWraps(unittest.TestCase):
+    """PWR-0015 (public wraps plan A5): the factory helpers against smartcontracts/vectors/factory/public_wraps.json."""
+
+    PW = json.loads((VEC.parent / "factory" / "public_wraps.json").read_text())
+
+    def setUp(self):
+        for name, args in [
+            ("public_wrap_address", [u8, u8, C.c_uint8, C.c_uint8, P]),
+            ("create_public_wraps_calldata", [u8, C.c_uint8, P]),
+            ("decode_public_wraps", [u8, sz, P]),
+            ("decode_created_public_wraps", [u8, sz, P]),
+        ]:
+            f = getattr(LIB, "scaas_ua_" + name)
+            f.restype, f.argtypes = st, args
+            setattr(L, name, f)
+
+    def test_rows(self):
+        """Two rows of each kind's address (one per underlying), the calldata column, the answer and returned columns."""
+        fac = b(self.PW["factory"])
+        rows = self.PW["rows"]
+        for r in (rows[2], rows[9]):
+            out = C.create_string_buffer(20)
+            ok(L.public_wrap_address(fac, b(r["underlying"]), r["wrap_kind"], r["d"], out))
+            self.assertEqual(hx(out.raw).lower(), r["address"].lower(), r)
+        for c in self.PW["calls"][:2]:
+            out = C.create_string_buffer(68)
+            ok(L.create_public_wraps_calldata(b(c["underlying"]), c["wrap_kind"], out))
+            self.assertEqual(hx(out.raw), c["calldata"])
+        a, rt = self.PW["answer"], self.PW["returned"]
+        ab, rb = b(a["bytes"]), b(rt["bytes"])
+        w = PublicWrapsOut()
+        ok(L.decode_public_wraps(ab, len(ab), C.byref(w)))
+        got = {f"{k}_{d}": hx(bytes(getattr(getattr(w, k), d))) for k in ("zether", "pqz") for d in ("d0", "d2", "d6")}
+        self.assertEqual(got, {k: v.lower() for k, v in a["places"].items()})
+        p = Places()
+        ok(L.decode_created_public_wraps(rb, len(rb), C.byref(p)))
+        self.assertEqual(
+            {d: hx(bytes(getattr(p, d))) for d in ("d0", "d2", "d6")}, {k: v.lower() for k, v in rt["places"].items()}
+        )
+
+    def test_refusals(self):
+        """d = 1, wrap_kind 2, each decoder given the other's bytes: UAArgument with the refusal's name."""
+        fac, r = b(self.PW["factory"]), self.PW["rows"][0]
+        out = C.create_string_buffer(20)
+        self.assertEqual(L.public_wrap_address(fac, b(r["underlying"]), 0, 1, out), ERR_ARGUMENT)
+        self.assertIn("PublicWrapD", L.last_error().decode())
+        self.assertEqual(L.public_wrap_address(fac, b(r["underlying"]), 2, 0, out), ERR_ARGUMENT)
+        ab, rb = b(self.PW["answer"]["bytes"]), b(self.PW["returned"]["bytes"])
+        self.assertEqual(L.decode_public_wraps(rb, len(rb), C.byref(PublicWrapsOut())), ERR_ARGUMENT)
+        self.assertIn("PublicWrapLength", L.last_error().decode())
+        self.assertEqual(L.decode_created_public_wraps(ab, len(ab), C.byref(Places())), ERR_ARGUMENT)
+        ok(L.decode_created_public_wraps(rb, len(rb), C.byref(Places())))  # the control
+
+
 class GovernanceBits(unittest.TestCase):
     def test_governance_bits_rows(self):
         """governance T14: scaas_ua_governance_bit against governance_bits.json on disk, every row; past bit 32 UAArgument (round 3s; CTR-DEX-0032; round 3zb + 3zc)

@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 855238720;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2015605631;
 
 // Section: executor
 
@@ -3243,6 +3243,98 @@ fn wire__crate__api__ua__chain_key_hash_impl(
         },
     )
 }
+fn wire__crate__api__ua__create_public_wraps_calldata_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "create_public_wraps_calldata",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_underlying = <[u8; 20]>::sse_decode(&mut deserializer);
+            let api_wrap_kind = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                let output_ok =
+                    crate::api::ua::create_public_wraps_calldata(api_underlying, api_wrap_kind)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__ua__decode_created_public_wraps_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "decode_created_public_wraps",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_ret = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                let output_ok = crate::api::ua::decode_created_public_wraps(api_ret)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__ua__decode_public_wraps_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "decode_public_wraps",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_ret = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                let output_ok = crate::api::ua::decode_public_wraps(api_ret)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__ua__derive_ua_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -5003,6 +5095,44 @@ fn wire__crate__api__wallet__pqz_set_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__ua__public_wrap_address_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "public_wrap_address",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_factory_address = <[u8; 20]>::sse_decode(&mut deserializer);
+            let api_underlying = <[u8; 20]>::sse_decode(&mut deserializer);
+            let api_wrap_kind = <i64>::sse_decode(&mut deserializer);
+            let api_d = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                let output_ok = crate::api::ua::public_wrap_address(
+                    api_factory_address,
+                    api_underlying,
+                    api_wrap_kind,
+                    api_d,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -7422,6 +7552,32 @@ impl SseDecode for crate::api::ua::PqzKeyRecord {
     }
 }
 
+impl SseDecode for crate::api::ua::PublicWrapPlaces {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_d0 = <[u8; 20]>::sse_decode(deserializer);
+        let mut var_d2 = <[u8; 20]>::sse_decode(deserializer);
+        let mut var_d6 = <[u8; 20]>::sse_decode(deserializer);
+        return crate::api::ua::PublicWrapPlaces {
+            d0: var_d0,
+            d2: var_d2,
+            d6: var_d6,
+        };
+    }
+}
+
+impl SseDecode for crate::api::ua::PublicWraps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_zether = <crate::api::ua::PublicWrapPlaces>::sse_decode(deserializer);
+        let mut var_pqz = <crate::api::ua::PublicWrapPlaces>::sse_decode(deserializer);
+        return crate::api::ua::PublicWraps {
+            zether: var_zether,
+            pqz: var_pqz,
+        };
+    }
+}
+
 impl SseDecode for (UaWallet, UaSeedBackup) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -7725,77 +7881,77 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         59 => wire__crate__api__wallet__aead_open_impl(port, ptr, rust_vec_len, data_len),
         60 => wire__crate__api__wallet__aead_seal_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__wallet__hkdf_sha256_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__wallet__hmac_sha256_impl(port, ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__wallet__kem_encaps_impl(port, ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__wallet__kem_ephemeral_impl(port, ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__wallet__key_kem_key_impl(port, ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__wallet__key_list_new_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__wallet__link_session_new_impl(port, ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__wallet__pqz_check_impl(port, ptr, rust_vec_len, data_len),
-        107 => wire__crate__api__wallet__pqz_check_set_impl(port, ptr, rust_vec_len, data_len),
-        112 => wire__crate__api__wallet__pqz_open_leaf_impl(port, ptr, rust_vec_len, data_len),
-        114 => wire__crate__api__wallet__pqz_set_impl(port, ptr, rust_vec_len, data_len),
-        120 => wire__crate__api__wallet__seal_impl(port, ptr, rust_vec_len, data_len),
-        122 => wire__crate__api__wallet__seed_backup_verify_impl(port, ptr, rust_vec_len, data_len),
-        131 => wire__crate__api__wallet__uasig_impl(port, ptr, rust_vec_len, data_len),
-        133 => wire__crate__api__wallet__vault_enable_prf_impl(port, ptr, rust_vec_len, data_len),
-        134 => wire__crate__api__wallet__vault_needs_rewrap_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__wallet__vault_rewrap_pin_impl(port, ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__wallet__wallet_backup_seal_impl(port, ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__wallet__wallet_export_pqz_leaf_raw_version_impl(
+        72 => wire__crate__api__wallet__hkdf_sha256_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__wallet__hmac_sha256_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__wallet__kem_encaps_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__wallet__kem_ephemeral_impl(port, ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__wallet__key_kem_key_impl(port, ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__wallet__key_list_new_impl(port, ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__wallet__link_session_new_impl(port, ptr, rust_vec_len, data_len),
+        109 => wire__crate__api__wallet__pqz_check_impl(port, ptr, rust_vec_len, data_len),
+        110 => wire__crate__api__wallet__pqz_check_set_impl(port, ptr, rust_vec_len, data_len),
+        115 => wire__crate__api__wallet__pqz_open_leaf_impl(port, ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__wallet__pqz_set_impl(port, ptr, rust_vec_len, data_len),
+        124 => wire__crate__api__wallet__seal_impl(port, ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__wallet__seed_backup_verify_impl(port, ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__wallet__uasig_impl(port, ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__wallet__vault_enable_prf_impl(port, ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__wallet__vault_needs_rewrap_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__wallet__vault_rewrap_pin_impl(port, ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__wallet__wallet_backup_seal_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__wallet__wallet_export_pqz_leaf_raw_version_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        138 => wire__crate__api__wallet__wallet_from_link_impl(port, ptr, rust_vec_len, data_len),
-        139 => {
+        142 => wire__crate__api__wallet__wallet_from_link_impl(port, ptr, rust_vec_len, data_len),
+        143 => {
             wire__crate__api__wallet__wallet_from_mnemonic_impl(port, ptr, rust_vec_len, data_len)
         }
-        140 => wire__crate__api__wallet__wallet_generate_impl(port, ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__wallet__wallet_import_native_key_impl(
+        144 => wire__crate__api__wallet__wallet_generate_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__crate__api__wallet__wallet_import_native_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        142 => wire__crate__api__wallet__wallet_open_label_vault_impl(
+        146 => wire__crate__api__wallet__wallet_open_label_vault_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__wallet__wallet_open_vault_impl(port, ptr, rust_vec_len, data_len),
-        144 => {
+        147 => wire__crate__api__wallet__wallet_open_vault_impl(port, ptr, rust_vec_len, data_len),
+        148 => {
             wire__crate__api__wallet__wallet_pqz_key_version_impl(port, ptr, rust_vec_len, data_len)
         }
-        145 => {
+        149 => {
             wire__crate__api__wallet__wallet_restore_backup_impl(port, ptr, rust_vec_len, data_len)
         }
-        146 => wire__crate__api__wallet__wallet_restore_backup_over_impl(
+        150 => wire__crate__api__wallet__wallet_restore_backup_over_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        147 => wire__crate__api__wallet__wallet_restore_backup_rollback_impl(
+        151 => wire__crate__api__wallet__wallet_restore_backup_rollback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        148 => wire__crate__api__wallet__wallet_seal_label_vault_impl(
+        152 => wire__crate__api__wallet__wallet_seal_label_vault_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        149 => wire__crate__api__wallet__wallet_seal_pq_key_impl(port, ptr, rust_vec_len, data_len),
-        150 => wire__crate__api__wallet__wallet_seal_vault_impl(port, ptr, rust_vec_len, data_len),
-        151 => wire__crate__api__wallet__wallet_unlock_impl(port, ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__wallet__webauthn_assertion_impl(port, ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__wallet__webauthn_challenge_impl(port, ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__wallet__wallet_seal_pq_key_impl(port, ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__wallet__wallet_seal_vault_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__wallet__wallet_unlock_impl(port, ptr, rust_vec_len, data_len),
+        156 => wire__crate__api__wallet__webauthn_assertion_impl(port, ptr, rust_vec_len, data_len),
+        157 => wire__crate__api__wallet__webauthn_challenge_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -7833,62 +7989,66 @@ fn pde_ffi_dispatcher_sync_impl(
         58 => wire__crate__api__wallet__abi_version_impl(ptr, rust_vec_len, data_len),
         61 => wire__crate__api__ua__canonical_id_impl(ptr, rust_vec_len, data_len),
         62 => wire__crate__api__ua__chain_key_hash_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__ua__derive_ua_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__ua__encode_msig_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__wallet__features_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__ua__governance_bit_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__ua__group_tag_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__ua__group_tag_string_impl(ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__ua__holder_pop_message_impl(ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__ua__holder_pop_message_with_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__ua__id_display_impl(ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__ua__in_native_space_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__ua__is_member_impl(ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__ua__is_native_impl(ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__ua__is_portable_purpose_impl(ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__ua__is_pqz_holder_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__ua__is_signing_impl(ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__ua__is_zether_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__ua__keccak256_impl(ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__ua__kem_record_digest_impl(ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__ua__kem_record_hash_impl(ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__ua__kem_record_message_impl(ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__ua__key_hash_of_impl(ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__ua__kind_info_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__ua__kind_tag_string_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__wallet__live_handles_impl(ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__ua__member_digest_impl(ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__ua__membership_digest_impl(ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__ua__meta_pay_id_impl(ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__ua__msg_tag_impl(ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__ua__msig_pqz_eligible_impl(ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__ua__msig_pqz_eligible_with_impl(ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__ua__msig_update_impl(ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__ua__native_id_impl(ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__wallet__native_networks_impl(ptr, rust_vec_len, data_len),
-        103 => wire__crate__api__ua__pay_digest_impl(ptr, rust_vec_len, data_len),
-        104 => wire__crate__api__ua__portable_domain_separator_impl(ptr, rust_vec_len, data_len),
-        105 => wire__crate__api__ua__portable_record_digest_impl(ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__ua__pqz_key_digest_impl(ptr, rust_vec_len, data_len),
-        109 => wire__crate__api__ua__pqz_key_record_digest_impl(ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__ua__pqz_key_record_message_impl(ptr, rust_vec_len, data_len),
-        111 => wire__crate__api__ua__pqz_key_record_message_with_impl(ptr, rust_vec_len, data_len),
-        113 => wire__crate__api__ua__pqz_reg_message_impl(ptr, rust_vec_len, data_len),
-        115 => wire__crate__api__ua__purpose_tag_impl(ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__ua__purpose_tag_v_impl(ptr, rust_vec_len, data_len),
-        117 => wire__crate__api__ua__registration_args_impl(ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__ua__registration_digest_impl(ptr, rust_vec_len, data_len),
-        119 => wire__crate__api__ua__replayed_member_sig_impl(ptr, rust_vec_len, data_len),
-        121 => wire__crate__api__wallet__secret_alloc_impl(ptr, rust_vec_len, data_len),
-        123 => wire__crate__api__ua__service_pull_impl(ptr, rust_vec_len, data_len),
-        124 => wire__crate__api__ua__set_kem_key_args_impl(ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__ua__set_pqz_key_args_impl(ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__ua__tag_impl(ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__ua__ua_auth_digest_impl(ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__ua__ua_auth_domain_separator_impl(ptr, rust_vec_len, data_len),
-        129 => wire__crate__api__ua__ua_message_impl(ptr, rust_vec_len, data_len),
-        130 => wire__crate__api__ua__ua_of_impl(ptr, rust_vec_len, data_len),
-        132 => wire__crate__api__ua__validate_key_data_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__ua__create_public_wraps_calldata_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__ua__decode_created_public_wraps_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__ua__decode_public_wraps_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__ua__derive_ua_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__ua__encode_msig_impl(ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__wallet__features_impl(ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__ua__governance_bit_impl(ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__ua__group_tag_impl(ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__ua__group_tag_string_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__ua__holder_pop_message_impl(ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__ua__holder_pop_message_with_impl(ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__ua__id_display_impl(ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__ua__in_native_space_impl(ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__ua__is_member_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__ua__is_native_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__ua__is_portable_purpose_impl(ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__ua__is_pqz_holder_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__ua__is_signing_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__ua__is_zether_impl(ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__ua__keccak256_impl(ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__ua__kem_record_digest_impl(ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__ua__kem_record_hash_impl(ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__ua__kem_record_message_impl(ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__ua__key_hash_of_impl(ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__ua__kind_info_impl(ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__ua__kind_tag_string_impl(ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__wallet__live_handles_impl(ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__ua__member_digest_impl(ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__ua__membership_digest_impl(ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__ua__meta_pay_id_impl(ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__ua__msg_tag_impl(ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__ua__msig_pqz_eligible_impl(ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__ua__msig_pqz_eligible_with_impl(ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__ua__msig_update_impl(ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__ua__native_id_impl(ptr, rust_vec_len, data_len),
+        105 => wire__crate__api__wallet__native_networks_impl(ptr, rust_vec_len, data_len),
+        106 => wire__crate__api__ua__pay_digest_impl(ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__ua__portable_domain_separator_impl(ptr, rust_vec_len, data_len),
+        108 => wire__crate__api__ua__portable_record_digest_impl(ptr, rust_vec_len, data_len),
+        111 => wire__crate__api__ua__pqz_key_digest_impl(ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__ua__pqz_key_record_digest_impl(ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__ua__pqz_key_record_message_impl(ptr, rust_vec_len, data_len),
+        114 => wire__crate__api__ua__pqz_key_record_message_with_impl(ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__ua__pqz_reg_message_impl(ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__ua__public_wrap_address_impl(ptr, rust_vec_len, data_len),
+        119 => wire__crate__api__ua__purpose_tag_impl(ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__ua__purpose_tag_v_impl(ptr, rust_vec_len, data_len),
+        121 => wire__crate__api__ua__registration_args_impl(ptr, rust_vec_len, data_len),
+        122 => wire__crate__api__ua__registration_digest_impl(ptr, rust_vec_len, data_len),
+        123 => wire__crate__api__ua__replayed_member_sig_impl(ptr, rust_vec_len, data_len),
+        125 => wire__crate__api__wallet__secret_alloc_impl(ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__ua__service_pull_impl(ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__ua__set_kem_key_args_impl(ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__ua__set_pqz_key_args_impl(ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__ua__tag_impl(ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__ua__ua_auth_digest_impl(ptr, rust_vec_len, data_len),
+        132 => wire__crate__api__ua__ua_auth_domain_separator_impl(ptr, rust_vec_len, data_len),
+        133 => wire__crate__api__ua__ua_message_impl(ptr, rust_vec_len, data_len),
+        134 => wire__crate__api__ua__ua_of_impl(ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__ua__validate_key_data_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -8090,6 +8250,46 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ua::PqzKeyRecord>
     for crate::api::ua::PqzKeyRecord
 {
     fn into_into_dart(self) -> crate::api::ua::PqzKeyRecord {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ua::PublicWrapPlaces {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.d0.into_into_dart().into_dart(),
+            self.d2.into_into_dart().into_dart(),
+            self.d6.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::ua::PublicWrapPlaces
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ua::PublicWrapPlaces>
+    for crate::api::ua::PublicWrapPlaces
+{
+    fn into_into_dart(self) -> crate::api::ua::PublicWrapPlaces {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::ua::PublicWraps {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.zether.into_into_dart().into_dart(),
+            self.pqz.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ua::PublicWraps {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::ua::PublicWraps>
+    for crate::api::ua::PublicWraps
+{
+    fn into_into_dart(self) -> crate::api::ua::PublicWraps {
         self
     }
 }
@@ -8570,6 +8770,23 @@ impl SseEncode for crate::api::ua::PqzKeyRecord {
         <[u8; 32]>::sse_encode(self.message, serializer);
         <[u8; 32]>::sse_encode(self.pqz_reg_message, serializer);
         <Option<[u8; 32]>>::sse_encode(self.member_digest, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ua::PublicWrapPlaces {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <[u8; 20]>::sse_encode(self.d0, serializer);
+        <[u8; 20]>::sse_encode(self.d2, serializer);
+        <[u8; 20]>::sse_encode(self.d6, serializer);
+    }
+}
+
+impl SseEncode for crate::api::ua::PublicWraps {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::ua::PublicWrapPlaces>::sse_encode(self.zether, serializer);
+        <crate::api::ua::PublicWrapPlaces>::sse_encode(self.pqz, serializer);
     }
 }
 

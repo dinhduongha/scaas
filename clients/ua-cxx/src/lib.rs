@@ -205,6 +205,17 @@ mod ffi {
         fn pay_digest(input: &str) -> Result<String>;
         fn meta_pay_id(input: &str) -> Result<String>;
         fn service_pull(input: &str) -> Result<String>;
+        // PWR-0015: the public wraps' helpers; `wrap_kind` 0 Zether / 1 PQZ, `d` 0, 2, 6. The decoders answer the places as
+        // 20-byte addresses back to back (six, or three).
+        fn public_wrap_address(
+            factory: &[u8],
+            underlying: &[u8],
+            wrap_kind: u8,
+            d: u8,
+        ) -> Result<Vec<u8>>;
+        fn create_public_wraps_calldata(underlying: &[u8], wrap_kind: u8) -> Result<Vec<u8>>;
+        fn decode_public_wraps(ret: &[u8]) -> Result<Vec<u8>>;
+        fn decode_created_public_wraps(ret: &[u8]) -> Result<Vec<u8>>;
     }
 }
 use ffi::{HolderPop, KindInfo, Member, PqzKeyRecord};
@@ -573,6 +584,64 @@ fn meta_pay_id(input: &str) -> R<String> {
 }
 fn service_pull(input: &str) -> R<String> {
     guard(|| Ok(ua::json::service_pull_json(input)?))
+}
+fn wrap_kind(k: u8) -> R<ua::factory::WrapKind> {
+    match k {
+        0 => Ok(ua::factory::WrapKind::Zether),
+        1 => Ok(ua::factory::WrapKind::Pqz),
+        _ => Err(UaErr("UAArgument: wrap_kind".into())),
+    }
+}
+/// A public-wrap helper's refusal: `UAArgument`, its name as the reason.
+fn pw_err(e: ua::factory::PublicWrapError) -> UaErr {
+    use ua::factory::PublicWrapError as E;
+    UaErr(
+        match e {
+            E::D(_) => "UAArgument: PublicWrapD",
+            E::Length(_) => "UAArgument: PublicWrapLength",
+            E::NotAnAddress(_) => "UAArgument: PublicWrapNotAnAddress",
+        }
+        .into(),
+    )
+}
+fn places(p: &[ua::factory::PublicWrapPlaces]) -> Vec<u8> {
+    p.iter()
+        .flat_map(|p| [p.d0, p.d2, p.d6])
+        .flatten()
+        .collect()
+}
+fn public_wrap_address(factory: &[u8], underlying: &[u8], wrap_kind_: u8, d: u8) -> R<Vec<u8>> {
+    guard(|| {
+        let a = ua::factory::public_wrap_address(
+            &a(factory)?,
+            &a(underlying)?,
+            wrap_kind(wrap_kind_)?,
+            d,
+        )
+        .map_err(pw_err)?;
+        Ok(a.to_vec())
+    })
+}
+fn create_public_wraps_calldata(underlying: &[u8], wrap_kind_: u8) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(ua::factory::create_public_wraps_calldata(
+            &a(underlying)?,
+            wrap_kind(wrap_kind_)?,
+        ))
+    })
+}
+fn decode_public_wraps(ret: &[u8]) -> R<Vec<u8>> {
+    guard(|| {
+        let w = ua::factory::decode_public_wraps(ret).map_err(pw_err)?;
+        Ok(places(&[w.zether, w.pqz]))
+    })
+}
+fn decode_created_public_wraps(ret: &[u8]) -> R<Vec<u8>> {
+    guard(|| {
+        Ok(places(&[
+            ua::factory::decode_created_public_wraps(ret).map_err(pw_err)?
+        ]))
+    })
 }
 fn encode_msig(threshold: u16, members: &[Member]) -> R<Vec<u8>> {
     guard(|| {

@@ -8,9 +8,12 @@
 
 import 'api/ua.dart';
 import 'api/wallet.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
@@ -329,6 +332,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
 
   @protected
   PqzKeyRecord dco_decode_pqz_key_record(dynamic raw);
+
+  @protected
+  PublicWrapPlaces dco_decode_public_wrap_places(dynamic raw);
+
+  @protected
+  PublicWraps dco_decode_public_wraps(dynamic raw);
 
   @protected
   (UaWallet, UaSeedBackup)
@@ -655,6 +664,12 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
 
   @protected
   PqzKeyRecord sse_decode_pqz_key_record(SseDeserializer deserializer);
+
+  @protected
+  PublicWrapPlaces sse_decode_public_wrap_places(SseDeserializer deserializer);
+
+  @protected
+  PublicWraps sse_decode_public_wraps(SseDeserializer deserializer);
 
   @protected
   (UaWallet, UaSeedBackup)
@@ -1048,6 +1063,15 @@ abstract class ScaasUaApiImplPlatform extends BaseApiImpl<ScaasUaWire> {
 
   @protected
   void sse_encode_pqz_key_record(PqzKeyRecord self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_public_wrap_places(
+    PublicWrapPlaces self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_public_wraps(PublicWraps self, SseSerializer serializer);
 
   @protected
   void

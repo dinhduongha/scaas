@@ -4,8 +4,10 @@
 //! `smartcontracts/vectors/factory/create3_kat.json` (written by forge, `test/v2/Create3Kat.t.sol`; clientkeys `factory.js` reads
 //! the same rows). UNAUDITED.
 use scaas_ua::factory::{
-    clone_env, clone_runtime, create3_address, create3_salt, env_bytes, Create3, PROXY_INITCODE,
-    PROXY_INITCODE_HASH,
+    clone_env, clone_runtime, create3_address, create3_salt, create_public_wraps_calldata,
+    decode_created_public_wraps, decode_public_wraps, env_bytes, public_wrap_address,
+    public_wrap_salt, Create3, PublicWrapError, PublicWrapPlaces, PublicWraps, WrapKind,
+    PROXY_INITCODE, PROXY_INITCODE_HASH,
 };
 use scaas_ua::keccak256;
 use serde_json::Value;
@@ -169,4 +171,142 @@ fn chain_env_kat_rows() {
         .is_none(),
         "five deps"
     );
+}
+
+fn pw() -> Value {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/factory/public_wraps.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+fn wrap_kind(v: &Value) -> WrapKind {
+    match v.as_u64().unwrap() {
+        0 => WrapKind::Zether,
+        1 => WrapKind::Pqz,
+        k => panic!("wrap_kind {k}"),
+    }
+}
+
+/// Public wraps (PWR-0004, PWR-0015, PWR-0016): every row of `public_wraps.json` gives its salt and address, the token kind
+/// 3 / 5 only inside the formula; `d` outside {0, 2, 6} is refused.
+#[test]
+fn public_wraps_address_rows() {
+    let k = pw();
+    let factory: [u8; 20] = fixed(&k["factory"]);
+    let rows = k["rows"].as_array().unwrap();
+    for r in rows {
+        let (u, wk, d) = (
+            fixed::<20>(&r["underlying"]),
+            wrap_kind(&r["wrap_kind"]),
+            r["d"].as_u64().unwrap() as u8,
+        );
+        assert_eq!(wk.token_kind(), small(&r["token_kind"]), "{r}");
+        assert_eq!(
+            public_wrap_salt(&u, d).unwrap(),
+            fixed::<32>(&r["salt"]),
+            "{r}"
+        );
+        assert_eq!(
+            public_wrap_address(&factory, &u, wk, d).unwrap(),
+            fixed::<20>(&r["address"]),
+            "{r}"
+        );
+    }
+    assert_eq!(rows.len(), 12);
+    let u = fixed::<20>(&rows[0]["underlying"]);
+    for d in [1u8, 3, 7, 255] {
+        assert_eq!(
+            public_wrap_address(&factory, &u, WrapKind::Zether, d),
+            Err(PublicWrapError::D(d)),
+            "d = {d}"
+        );
+    }
+    assert!(
+        public_wrap_address(&factory, &u, WrapKind::Zether, 6).is_ok(),
+        "control"
+    );
+}
+
+/// The entry's calldata from named fields equals the vector's `calldata` column byte for byte.
+#[test]
+fn public_wraps_calldata_rows() {
+    let k = pw();
+    let calls = k["calls"].as_array().unwrap();
+    for c in calls {
+        assert_eq!(
+            create_public_wraps_calldata(&fixed(&c["underlying"]), wrap_kind(&c["wrap_kind"])),
+            bytes(&c["calldata"]),
+            "{c}"
+        );
+    }
+    assert_eq!(calls.len(), 4);
+}
+
+/// `publicWraps`'s six words decode into the `answer` column's six named places; the entry's three words into the
+/// `returned` column's three; neither decoder takes the other's length, a length one off, or a word with a high byte.
+#[test]
+fn public_wraps_decoders() {
+    let k = pw();
+    let (a, r) = (&k["answer"], &k["returned"]);
+    let (ab, rb) = (bytes(&a["bytes"]), bytes(&r["bytes"]));
+    let p = |v: &Value, n: &str| fixed::<20>(&v["places"][n]);
+    let w = decode_public_wraps(&ab).unwrap();
+    assert_eq!(
+        w,
+        PublicWraps {
+            zether: PublicWrapPlaces {
+                d0: p(a, "zether_d0"),
+                d2: p(a, "zether_d2"),
+                d6: p(a, "zether_d6"),
+            },
+            pqz: PublicWrapPlaces {
+                d0: p(a, "pqz_d0"),
+                d2: p(a, "pqz_d2"),
+                d6: p(a, "pqz_d6"),
+            },
+        }
+    );
+    assert_eq!(
+        decode_created_public_wraps(&rb).unwrap(),
+        PublicWrapPlaces {
+            d0: p(r, "d0"),
+            d2: p(r, "d2"),
+            d6: p(r, "d6"),
+        }
+    );
+    assert_eq!(ab.len(), 192);
+    assert_eq!(rb.len(), 96);
+    for n in [191, 193] {
+        let mut b = ab.clone();
+        b.resize(n, 0);
+        assert_eq!(decode_public_wraps(&b), Err(PublicWrapError::Length(n)));
+    }
+    assert_eq!(decode_public_wraps(&rb), Err(PublicWrapError::Length(96)));
+    for n in [95, 97] {
+        let mut b = rb.clone();
+        b.resize(n, 0);
+        assert_eq!(
+            decode_created_public_wraps(&b),
+            Err(PublicWrapError::Length(n))
+        );
+    }
+    assert_eq!(
+        decode_created_public_wraps(&ab),
+        Err(PublicWrapError::Length(192))
+    );
+    for i in [0, 11] {
+        let mut b = ab.clone();
+        b[32 * 2 + i] = 1;
+        assert_eq!(
+            decode_public_wraps(&b),
+            Err(PublicWrapError::NotAnAddress(2))
+        );
+        let mut b = rb.clone();
+        b[32 + i] = 1;
+        assert_eq!(
+            decode_created_public_wraps(&b),
+            Err(PublicWrapError::NotAnAddress(1))
+        );
+    }
 }

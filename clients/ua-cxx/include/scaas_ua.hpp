@@ -195,6 +195,23 @@ std::string metaPayId(const std::string &input);
 // `relayFee` its `{relayRef, callDataHash, typedData, digest}` and, with `feeAuth`, `relayCalldata`. A refusal is `UAArgument`.
 std::string servicePull(const std::string &input);
 
+// PWR-0015, the public wraps (no signature): wrapKind 0 Zether, 1 PQZ (the ABI's PublicWrapKind, never the token kind 3 / 5);
+// d 0, 2 or 6; another wrapKind or d is UAArgument. A place is a 20-byte address, all zero where no public wrap is there.
+struct PublicWrapPlaces {
+    Bytes d0, d2, d6;
+};
+struct PublicWraps {
+    PublicWrapPlaces zether, pqz;
+};
+// The public wrap of (underlying, wrapKind, d) made by factory (PWR-0004): it proves the arithmetic, not that the wrap exists.
+Bytes publicWrapAddress(const Bytes &factory, const Bytes &underlying, uint8_t wrapKind, uint8_t d);
+// createPublicWraps(underlying, wrapKind)'s calldata, 68 bytes.
+Bytes createPublicWrapsCalldata(const Bytes &underlying, uint8_t wrapKind);
+// publicWraps(underlying)'s return data: exactly six address words (192 bytes), else UAArgument.
+PublicWraps decodePublicWraps(const Bytes &ret);
+// createPublicWraps's own return data (a simulation's): exactly three address words (96 bytes), else UAArgument.
+PublicWrapPlaces decodeCreatedPublicWraps(const Bytes &ret);
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // The wallet (ua-rs-sign T13a, spec §9.1, §9.2, §10): the Rust API of scaas_ua::wallet and the Zether and PQZ facades, through
 // cxx. Handles are move-only classes; each frees its Rust handle exactly once (a moved-from handle throws UAArgument on use). A

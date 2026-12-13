@@ -1146,6 +1146,42 @@ static void pay_rows() {
     }
 }
 
+// PWR-0015 (public wraps plan A5): two rows of smartcontracts/vectors/factory/public_wraps.json, the calldata, answer and
+// returned columns, and the refusals.
+static void public_wraps() {
+    std::ifstream f(std::string(SCAAS_UA_VECTORS_DIR) + "/../factory/public_wraps.json");
+    CHECK(bool(f), "public_wraps.json");
+    json v = json::parse(f);
+    Bytes fac = bytes(v["factory"]);
+    for (int i : {2, 9}) {
+        auto &r = v["rows"][i];
+        CHECK(hx(publicWrapAddress(fac, bytes(r["underlying"]), r["wrap_kind"].get<uint8_t>(),
+                                   r["d"].get<uint8_t>())) == hx(bytes(r["address"])),
+              r.dump());
+    }
+    for (int i : {0, 1}) {
+        auto &c = v["calls"][i];
+        CHECK(hx(createPublicWrapsCalldata(bytes(c["underlying"]), c["wrap_kind"].get<uint8_t>())) == c["calldata"],
+              c.dump());
+    }
+    auto &a = v["answer"];
+    auto &rt = v["returned"];
+    Bytes ab = bytes(a["bytes"]), rb = bytes(rt["bytes"]);
+    PublicWraps w = decodePublicWraps(ab);
+    auto pl = [&](const json &o, const char *n) { return hx(bytes(o["places"][n])); };
+    CHECK(hx(w.zether.d0) == pl(a, "zether_d0") && hx(w.zether.d2) == pl(a, "zether_d2") &&
+              hx(w.zether.d6) == pl(a, "zether_d6") && hx(w.pqz.d0) == pl(a, "pqz_d0") &&
+              hx(w.pqz.d2) == pl(a, "pqz_d2") && hx(w.pqz.d6) == pl(a, "pqz_d6"),
+          "answer");
+    PublicWrapPlaces p = decodeCreatedPublicWraps(rb);
+    CHECK(hx(p.d0) == pl(rt, "d0") && hx(p.d2) == pl(rt, "d2") && hx(p.d6) == pl(rt, "d6"), "returned");
+    Bytes u = bytes(v["rows"][0]["underlying"]);
+    CHECK(code_of([&] { publicWrapAddress(fac, u, 0, 1); }) == "UAArgument", "d = 1");
+    CHECK(code_of([&] { publicWrapAddress(fac, u, 2, 0); }) == "UAArgument", "wrap_kind 2");
+    CHECK(code_of([&] { decodePublicWraps(rb); }) == "UAArgument", "the six-word decoder given 96 bytes");
+    CHECK(code_of([&] { decodeCreatedPublicWraps(ab); }) == "UAArgument", "the three-word decoder given 192 bytes");
+}
+
 int main(int argc, char **argv) {
     std::map<std::string, void (*)()> tests{{"table_groups_purposes_constants", table_groups_purposes_constants},
                                             {"valid_rows", valid_rows},
@@ -1168,7 +1204,8 @@ int main(int argc, char **argv) {
                                             {"member_sig_hashes", member_sig_hashes},
                                             {"governance_bits_rows", governance_bits_rows},
                                             {"id_display_rows", id_display_rows},
-                                            {"bls_multi", bls_multi}};
+                                            {"bls_multi", bls_multi},
+                                            {"public_wraps", public_wraps}};
     if (argc != 2 || !tests.count(argv[1])) {
         std::fprintf(stderr, "usage: vectors_test <name>\n");
         return 2;

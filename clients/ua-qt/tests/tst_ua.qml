@@ -477,6 +477,30 @@ TestCase {
         compare(UaKinds.lastError, "UAArgument")
     }
 
+    // PWR-0015 (public wraps plan A5): two rows of the factory's public_wraps.json, the calldata, answer and returned columns
+    property var pw: vectors.load("../factory/public_wraps.json")
+
+    function test_public_wraps_vectors() {
+        for (const r of [pw.rows[2], pw.rows[9]]) {
+            compare(UaKinds.publicWrapAddress(pw.factory, r.underlying, r.wrap_kind, r.d), r.address.toLowerCase(), r.address)
+            compare(UaKinds.lastError, "")
+        }
+        for (const c of [pw.calls[0], pw.calls[1]])
+            compare(UaKinds.createPublicWrapsCalldata(c.underlying, c.wrap_kind), c.calldata)
+        const lower = o => { const r = {}; for (const k in o) r[k] = o[k].toLowerCase(); return r }
+        compare(JSON.parse(UaKinds.decodePublicWraps(pw.answer.bytes)), lower(pw.answer.places))
+        compare(JSON.parse(UaKinds.decodeCreatedPublicWraps(pw.returned.bytes)), lower(pw.returned.places))
+        // refusals: d = 1, wrap_kind 2, each decoder given the other's bytes
+        compare(UaKinds.publicWrapAddress(pw.factory, pw.rows[0].underlying, 0, 1), "")
+        compare(UaKinds.lastError, "UAArgument")
+        compare(UaKinds.publicWrapAddress(pw.factory, pw.rows[0].underlying, 2, 0), "")
+        compare(UaKinds.lastError, "UAArgument")
+        compare(UaKinds.decodePublicWraps(pw.returned.bytes), "")
+        compare(UaKinds.lastError, "UAArgument")
+        compare(UaKinds.decodeCreatedPublicWraps(pw.answer.bytes), "")
+        compare(UaKinds.lastError, "UAArgument")
+    }
+
     // near-algorand T18: NEAR / Algorand MetaOp digest + relay-fee ref against the family vector files
     property var nv: vectors.load("../../near/vectors/near-vectors.json")
     property var av: vectors.load("../../algorand/vectors/algorand-vectors.json")

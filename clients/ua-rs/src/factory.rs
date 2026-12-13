@@ -3,7 +3,8 @@
 //! `factory.js`): the CREATE3 address of a creation depends only on the factory, the creator's UA id, the class, the kind and
 //! the salt, so a signer shows it before a `UACreateToken` / `UACreateDex` / `UACreateInstance` (ua-mtx-merge T76). Pinned by
 //! `smartcontracts/vectors/factory/create3_kat.json` (forge, `test/v2/Create3Kat.t.sol`). The address says nothing about the
-//! version, the code or the configuration on a chain: those are read per chain (`infoOf(addr)`, spec §4.3). UNAUDITED.
+//! version, the code or the configuration on a chain: those are read per chain (`infoOf(addr)`, spec §4.3). The public wraps
+//! (PWR-0004, PWR-0015): their address, the entry's calldata and the two decoders, pinned by `public_wraps.json`. UNAUDITED.
 use crate::{keccak, word};
 
 /// `PUSH8 363d3d37363d34f0 RETURNDATASIZE MSTORE PUSH1 8 PUSH1 24 RETURN`: deposits the proxy's runtime.
@@ -179,4 +180,137 @@ pub fn account_address(factory: &[u8; 20], implementation: &[u8; 20], salt: &[u8
     let mut a = [0u8; 20];
     a.copy_from_slice(&h[12..]);
     a
+}
+
+/// The public wrap kinds of `createPublicWraps` (PWR-0003): `Zether` (ABI 0) makes kind 3 `WRAPPED_ZETHER`, `Pqz` (ABI 1) kind
+/// 5 `WRAPPED_PQZ`. Two numberings, never one name: `wrap_kind` is this enum, the token kind 3 / 5 lives only inside
+/// [`public_wrap_address`]'s formula.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WrapKind {
+    Zether = 0,
+    Pqz = 1,
+}
+
+impl WrapKind {
+    /// The `TokenKind` the factory creates for this public wrap kind: 3 or 5.
+    pub fn token_kind(self) -> u16 {
+        match self {
+            WrapKind::Zether => 3,
+            WrapKind::Pqz => 5,
+        }
+    }
+}
+
+/// A public-wrap helper's refusal, by name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PublicWrapError {
+    /// `d` is not one of 0, 2, 6.
+    D(u8),
+    /// The return data is not the decoder's exact length (192 bytes for `publicWraps`, 96 for `createPublicWraps`).
+    Length(usize),
+    /// The word at this index has a non-zero byte above its 20 address bytes.
+    NotAnAddress(usize),
+}
+
+/// The three places of one wrap kind, `d` = 0, 2, 6; a zero address where no public wrap is there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PublicWrapPlaces {
+    pub d0: [u8; 20],
+    pub d2: [u8; 20],
+    pub d6: [u8; 20],
+}
+
+/// `publicWraps(underlying)`'s answer in its named places (PWR-0007's fixed order: Zether d = 0, 2, 6, then PQZ d = 0, 2, 6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PublicWraps {
+    pub zether: PublicWrapPlaces,
+    pub pqz: PublicWrapPlaces,
+}
+
+/// The public creation's salt `keccak256(abi.encode(underlying, uint8(d)))` (PWR-0004), `d` ∈ {0, 2, 6}.
+pub fn public_wrap_salt(underlying: &[u8; 20], d: u8) -> Result<[u8; 32], PublicWrapError> {
+    if !matches!(d, 0 | 2 | 6) {
+        return Err(PublicWrapError::D(d));
+    }
+    let mut u = [0u8; 32];
+    u[12..].copy_from_slice(underlying);
+    Ok(keccak(&[&u, &word(u64::from(d))]))
+}
+
+/// The public wrap of `(underlying, wrap_kind, d)` made by `factory` (PWR-0004): the CREATE3 instance under the public creator
+/// id `bytes32(uint256(uint160(factory)))`, class `CLASS_TOKEN`, the token kind 3 / 5 and [`public_wrap_salt`]. The address
+/// proves the arithmetic, not that the wrap exists.
+pub fn public_wrap_address(
+    factory: &[u8; 20],
+    underlying: &[u8; 20],
+    wrap_kind: WrapKind,
+    d: u8,
+) -> Result<[u8; 20], PublicWrapError> {
+    let salt = public_wrap_salt(underlying, d)?;
+    let mut creator = [0u8; 32];
+    creator[12..].copy_from_slice(factory);
+    Ok(create3_address(
+        factory,
+        &creator,
+        CLASS_TOKEN,
+        wrap_kind.token_kind(),
+        &salt,
+    )
+    .instance)
+}
+
+/// The calldata of `createPublicWraps(address underlying, uint8 kind)` from its named fields.
+pub fn create_public_wraps_calldata(underlying: &[u8; 20], wrap_kind: WrapKind) -> Vec<u8> {
+    let mut u = [0u8; 32];
+    u[12..].copy_from_slice(underlying);
+    [
+        &keccak(&[b"createPublicWraps(address,uint8)"])[..4],
+        &u,
+        &word(wrap_kind as u64),
+    ]
+    .concat()
+}
+
+fn address_words<const N: usize>(ret: &[u8]) -> Result<[[u8; 20]; N], PublicWrapError> {
+    if ret.len() != 32 * N {
+        return Err(PublicWrapError::Length(ret.len()));
+    }
+    let mut out = [[0u8; 20]; N];
+    for (i, (w, a)) in ret
+        .as_chunks::<32>()
+        .0
+        .iter()
+        .zip(out.iter_mut())
+        .enumerate()
+    {
+        if w[..12].iter().any(|b| *b != 0) {
+            return Err(PublicWrapError::NotAnAddress(i));
+        }
+        a.copy_from_slice(&w[12..]);
+    }
+    Ok(out)
+}
+
+/// `publicWraps(underlying)`'s return, exactly six address words (192 bytes), into its six named places.
+pub fn decode_public_wraps(ret: &[u8]) -> Result<PublicWraps, PublicWrapError> {
+    let [z0, z2, z6, p0, p2, p6] = address_words::<6>(ret)?;
+    Ok(PublicWraps {
+        zether: PublicWrapPlaces {
+            d0: z0,
+            d2: z2,
+            d6: z6,
+        },
+        pqz: PublicWrapPlaces {
+            d0: p0,
+            d2: p2,
+            d6: p6,
+        },
+    })
+}
+
+/// `createPublicWraps`'s own return (read from a simulation), exactly three address words (96 bytes), into the places
+/// `d` = 0, 2, 6 of the kind called.
+pub fn decode_created_public_wraps(ret: &[u8]) -> Result<PublicWrapPlaces, PublicWrapError> {
+    let [d0, d2, d6] = address_words::<3>(ret)?;
+    Ok(PublicWrapPlaces { d0, d2, d6 })
 }
