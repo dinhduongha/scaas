@@ -15,7 +15,6 @@ import "./IWrappedToken.sol";
 import "./MtxPipelineLib.sol";
 import "./WrappedTokenCore.sol";
 import "../pqz/IPqzToken.sol";
-import "../pqz/pool/PqzPoolTypes.sol";
 import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";

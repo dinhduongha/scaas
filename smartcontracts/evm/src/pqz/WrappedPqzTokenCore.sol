@@ -16,7 +16,6 @@ import {WrappedLib} from "../metatx/WrappedLib.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {PqzLayer} from "./PqzLayer.sol";
-import {PqzPoolLayer} from "./pool/PqzPoolLayer.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzBurnLib} from "./PqzBurnLib.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
@@ -34,7 +33,7 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 ///         `mtxUnshieldUnwrap` (a burn: `amount · shieldScale` burnt from `SHIELD_POOL`, then paid out of a leg's
 ///         reserve to an address or, through a SCaaS ledger leg, to a UA), as on `WRAPPED_ZETHER`. Reserve invariant
 ///         `Σ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply()` (the shielded value is the pool's public units).
-abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzPoolLayer {
+abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer {
     bytes32 private constant WRAP_SHIELD_TYPEHASH = keccak256(
         "WrapShield(address from,address underlying,uint256 amountIn,bytes32 toUA,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );

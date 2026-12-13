@@ -25,6 +25,13 @@ dynamic_test_linking = false
 optimizer = true
 optimizer_runs = 200
 via_ir = false
+# CI probe (Task 1, owner ruling 2026-12-13; throwaway branch pqz-pool-l2-sketch, never merged): the kind 5 and kind 13
+# faces compile with via-IR, every other contract stays legacy, so the full CI run shows what the release profile moves.
+additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
+compilation_restrictions = [
+  { paths = "src/pqz/WrappedPqzToken.sol", via_ir = true },
+  { paths = "src/regulated/WrappedPqzRegulatedToken.sol", via_ir = true },
+]
 # No metadata hash in the bytecode (owner 2026-11-17, code-format plan F2): a comment, NatSpec or format edit moves no
 # code hash, initcode hash or CREATE2 / CREATE3 address; each contract is smaller; builds reproduce across hosts.
 # The CBOR tail keeps the solc version. Every profile below states it again.
@@ -120,20 +127,3 @@ evm_version = "amsterdam"
 [profile.base]
 bytecode_hash = "none"
 evm_version = "amsterdam"
-
-# Sketch (Task 1 levers, never merged): via-IR on the failing PQZ faces only (kinds 5 and 13), as a profile:
-#   FOUNDRY_PROFILE=faces-via-ir forge build src --sizes
-[profile.face13-via-ir]
-bytecode_hash = "none"
-evm_version = "amsterdam"
-additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
-compilation_restrictions = [{ paths = "src/regulated/WrappedPqzRegulatedToken.sol", via_ir = true }]
-
-[profile.faces-via-ir]
-bytecode_hash = "none"
-evm_version = "amsterdam"
-additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
-compilation_restrictions = [
-  { paths = "src/pqz/WrappedPqzToken.sol", via_ir = true },
-  { paths = "src/regulated/WrappedPqzRegulatedToken.sol", via_ir = true },
-]

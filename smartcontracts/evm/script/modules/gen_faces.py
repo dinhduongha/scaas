@@ -84,7 +84,7 @@ KFILE = {
     "WrappedPqzRegulatedToken": "src/regulated",
 }
 # D, L: the DEX's (src/dex/SCaaSDexAdmin.sol, SCaaSDexLiquidityModule.sol); S was Q2 (id 8 kept), R new (owner 2026-11-10)
-GROUP_ID = {"P": 1, "T": 2, "A": 3, "W": 4, "Z": 5, "Q": 6, "P2": 7, "S": 8, "G": 9, "D": 10, "L": 11, "R": 12, "O": 13}
+GROUP_ID = {"P": 1, "T": 2, "A": 3, "W": 4, "Z": 5, "Q": 6, "P2": 7, "S": 8, "G": 9, "D": 10, "L": 11, "R": 12}
 GROUP_DOC = {
     "P": "the signed pipeline, named transfers and pay",
     "T": "trade",
@@ -98,7 +98,6 @@ GROUP_DOC = {
     "G": "governance",
     "D": "the DEX's governance",
     "L": "the DEX's liquidity",
-    "O": "the anonymity pool",
 }
 TOKEN_KIND = {
     "NormalToken": "NORMAL",
@@ -287,48 +286,15 @@ def face(k):
         if e["kept"]:
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
-        YM = os.environ.get("YUL_MODE", "both")  # sketch: inline | helper | noparams (ABI-breaking, measure only) | both
-        CALL = (
-            'assembly ("memory-safe") {\n            let p := mload(0x40)\n            calldatacopy(p, 0, calldatasize())\n'
-            "            let ok := delegatecall(gas(), m, p, calldatasize(), 0, 0)\n"
-            "            returndatacopy(p, 0, returndatasize())\n"
-            "            if iszero(ok) { revert(p, returndatasize()) }\n"
-        )
-        GCALL = (
-            'assembly ("memory-safe") {\n            let p := mload(0x40)\n            calldatacopy(p, 0, calldatasize())\n'
-            "            if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {\n"
-            "                returndatacopy(p, 0, returndatasize())\n                revert(p, returndatasize())\n            }\n"
-        )
-        if YM == "noparams":
-            p = ""
-        if e["guard"] and YM in ("inline", "noparams"):
-            body = (f"bool o = _enter();\n        address m = _M{e['group']};\n        " + GCALL + "        }\n"
-                    '        _exit(o);\n        assembly ("memory-safe") {\n            let p := mload(0x40)\n            returndatacopy(p, 0, returndatasize())\n            return(p, returndatasize())\n        }')
-        elif e["guard"]:
-            body = f"_fwdG(_M{e['group']});"
+        if e["guard"]:
+            body = f"_forward(_M{e['group']});"
         elif e["mut"] == "view":
-            body = f"_fwdV(_M{e['group']});"
+            body = f"_forwardView(_M{e['group']});"
         elif e["mut"] == "pure":
-            body = f"_fwdP(_modulePure({GROUP_ID[e['group']]}));"
-        elif YM in ("inline", "noparams"):
-            body = f"address m = _M{e['group']};\n        " + CALL + "            return(p, returndatasize())\n        }"
+            body = f"_forwardPure(_modulePure({GROUP_ID[e['group']]}));"
         else:
-            body = f"_fwdR(_M{e['group']});"
-        if YM == "both":  # the compile-time variant: both forms, `FACE_FWD_YUL` picks one, the optimizer drops the other
-            old_body = (
-                f"_forward(_M{e['group']});" if e["guard"] else f"_forwardView(_M{e['group']});" if e["mut"] == "view"
-                else f"_forwardPure(_modulePure({GROUP_ID[e['group']]}));" if e["mut"] == "pure" else f"_forwardRaw(_M{e['group']});"
-            )
-            if e["guard"] or e["mut"] == "nonpayable" or e["mut"] == "payable":
-                yb = (f"bool o = _enter();\n            address m = _M{e['group']};\n            " + GCALL.replace("\n", "\n    ") + "            }\n"
-                      '            _exit(o);\n            assembly ("memory-safe") {\n                let p := mload(0x40)\n                returndatacopy(p, 0, returndatasize())\n                return(p, returndatasize())\n            }') if e["guard"] else (
-                      f"address m = _M{e['group']};\n            " + CALL.replace("\n", "\n    ") + "                return(p, returndatasize())\n            }")
-                body = f"if (FACE_FWD_YUL) {{\n            {yb}\n        }} else {{\n            {old_body}\n        }}"
-            else:
-                yv = f"_fwdV(_M{e['group']});" if e["mut"] == "view" else f"_fwdP(_modulePure({GROUP_ID[e['group']]}));"
-                body = f"if (FACE_FWD_YUL) {{\n            {yv}\n        }} else {{\n            {old_body}\n        }}"
-        nm = e["name"] + (f"_{len(stubs)}" if YM == "noparams" else "")
-        stubs.append(f"    function {nm}({p}) external{mut(e)}{ret(e)} {{\n        {body}\n    }}")
+            body = f"_forwardRaw(_M{e['group']});"
+        stubs.append(f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}\n    }}")
     n = len(gs)
     chain = (
         "\n".join(f"        if (g == {GROUP_ID[g]}) return _M{g};" for g in gs[:-1]) + f"\n        return _M{gs[-1]};"
@@ -345,8 +311,6 @@ def face(k):
 ///        DELEGATECALL ({", ".join(f"{g} {GROUP_DOC[g]}" for g in gs)}). UNAUDITED.
 contract {k} is {k}Core, I{k}Abi {{
 {imm}
-    /// The forwarder form (compile-time): true, the Yul bodies; false, the `_forward` calls. Both are in this file.
-    bool private constant FACE_FWD_YUL = {"true" if os.environ.get("FACE_FWD_YUL", "1") == "1" else "false"};
 
     /// @param implArgs `abi.encode({args}(...))`: the modules in the order {", ".join(gs)} (`modules()`).
     constructor(address factory_, bytes memory implArgs) {k}Core(factory_, _coreArgs(implArgs)) {{
@@ -382,54 +346,6 @@ contract {k} is {k}Core, I{k}Abi {{
             p := f
         }}
         m = p(g);
-    }}
-
-    /// Lever 2 sketch: the Yul forwarders (no `bytes memory` copy; returndata straight to memory 0).
-    function _fwdR(address m) private {{
-        assembly ("memory-safe") {{
-            let p := mload(0x40)
-            calldatacopy(p, 0, calldatasize())
-            let ok := delegatecall(gas(), m, p, calldatasize(), 0, 0)
-            returndatacopy(p, 0, returndatasize())
-            if iszero(ok) {{ revert(p, returndatasize()) }}
-            return(p, returndatasize())
-        }}
-    }}
-
-    function _fwdG(address m) private {{
-        bool o = _enter();
-        assembly ("memory-safe") {{
-            let p := mload(0x40)
-            calldatacopy(p, 0, calldatasize())
-            if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {{
-                returndatacopy(p, 0, returndatasize())
-                revert(p, returndatasize())
-            }}
-        }}
-        _exit(o);
-        assembly ("memory-safe") {{
-            let p := mload(0x40)
-            returndatacopy(p, 0, returndatasize())
-            return(p, returndatasize())
-        }}
-    }}
-
-    function _fwdV(address m) private view {{
-        function(address) f = _fwdR;
-        function(address) view v;
-        assembly ("memory-safe") {{
-            v := f
-        }}
-        v(m);
-    }}
-
-    function _fwdP(address m) private pure {{
-        function(address) f = _fwdR;
-        function(address) pure v;
-        assembly ("memory-safe") {{
-            v := f
-        }}
-        v(m);
     }}
 
     function modules() external view returns (address[] memory m) {{

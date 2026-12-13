@@ -13,7 +13,6 @@ import "../governance/IGovernance.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/MtxPipelineLib.sol";
 import "../pqz/IPqzToken.sol";
-import "../pqz/pool/PqzPoolTypes.sol";
 import "./IRegulatedToken.sol";
 import "./NormalZetherRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";

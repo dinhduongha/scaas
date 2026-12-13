@@ -14,7 +14,6 @@ import "./ITokenModule.sol";
 import "./IWrappedToken.sol";
 import "./WrappedTokenCore.sol";
 import "../pqz/IPqzToken.sol";
-import "../pqz/pool/PqzPoolTypes.sol";
 import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
@@ -279,8 +278,6 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
     address private immutable _MT;
     address private immutable _MA;
     address private immutable _MW;
-    /// The forwarder form (compile-time): true, the Yul bodies; false, the `_forward` calls. Both are in this file.
-    bool private constant FACE_FWD_YUL = true;
 
     /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, W (`modules()`).
     constructor(address factory_, bytes memory implArgs) WrappedTokenCore(factory_, _coreArgs(implArgs)) {
@@ -327,274 +324,65 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         m = p(g);
     }
 
-    /// Lever 2 sketch: the Yul forwarders (no `bytes memory` copy; returndata straight to memory 0).
-    function _fwdR(address m) private {
-        assembly ("memory-safe") {
-            let p := mload(0x40)
-            calldatacopy(p, 0, calldatasize())
-            let ok := delegatecall(gas(), m, p, calldatasize(), 0, 0)
-            returndatacopy(p, 0, returndatasize())
-            if iszero(ok) { revert(p, returndatasize()) }
-            return(p, returndatasize())
-        }
-    }
-
-    function _fwdG(address m) private {
-        bool o = _enter();
-        assembly ("memory-safe") {
-            let p := mload(0x40)
-            calldatacopy(p, 0, calldatasize())
-            if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                returndatacopy(p, 0, returndatasize())
-                revert(p, returndatasize())
-            }
-        }
-        _exit(o);
-        assembly ("memory-safe") {
-            let p := mload(0x40)
-            returndatacopy(p, 0, returndatasize())
-            return(p, returndatasize())
-        }
-    }
-
-    function _fwdV(address m) private view {
-        function(address) f = _fwdR;
-        function(address) view v;
-        assembly ("memory-safe") {
-            v := f
-        }
-        v(m);
-    }
-
-    function _fwdP(address m) private pure {
-        function(address) f = _fwdR;
-        function(address) pure v;
-        assembly ("memory-safe") {
-            v := f
-        }
-        v(m);
-    }
-
     function modules() external view returns (address[] memory m) {
         m = new address[](4);
         (m[0], m[1], m[2], m[3]) = (_MP, _MT, _MA, _MW);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function acceptAdmin() external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function addReserve(address, uint256) external payable {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function admin() external view returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function bitLabel(uint8) external view returns (IGovernance.BitType _p0, bytes4 _p1, string memory _p2) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function cancelGrant(uint8, bytes32, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function cancelNonce(uint256) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function cancelOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MT);
-        } else {
-            _forwardView(_MT);
-        }
+        _forwardView(_MT);
     }
 
     function cancelRate(bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function chainEnv() external view returns (IFactoryToken.ChainEnv memory _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function collateralValue() external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function creator() external view returns (address _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function disableFeature(uint8, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function disableWrap(address, bytes32, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function eip712Domain()
@@ -610,152 +398,51 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
             uint256[] memory _p6
         )
     {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function executeMetaTransaction(MetaTxLib.MetaTransaction calldata, bytes calldata) external returns (bool _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function executeRate(bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function features() external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function grantDelay() external view returns (uint64 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function grantOf(uint8, bytes32) external view returns (IGovernance.Grant memory _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function grantRole(uint8, bytes32, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function hasRole(uint8, bytes32) external view returns (bool _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function holderCount(uint8) external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function initialize(bytes32, uint64, bytes calldata) external {
-        if (FACE_FWD_YUL) {
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                let ok := delegatecall(gas(), m, p, calldatasize(), 0, 0)
-                returndatacopy(p, 0, returndatasize())
-                if iszero(ok) { revert(p, returndatasize()) }
-                return(p, returndatasize())
-            }
-        } else {
-            _forwardRaw(_MA);
-        }
+        _forwardRaw(_MA);
     }
 
     function invalidateNoncesDigest(bytes32, uint256, uint256) external view returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MT);
-        } else {
-            _forwardView(_MT);
-        }
+        _forwardView(_MT);
     }
 
     function lastProposedAt() external view returns (uint64 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function legOf(address)
@@ -763,374 +450,110 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         view
         returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
     {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function lockedFeatures() external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function maxRateStepBps() external view returns (uint16 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function maxSupply() external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function maxWrapSupply() external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdP(_modulePure(1));
-        } else {
-            _forwardPure(_modulePure(1));
-        }
+        _forwardPure(_modulePure(1));
     }
 
     function minNonce(bytes32, uint256) external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MT);
-        } else {
-            _forwardView(_MT);
-        }
+        _forwardView(_MT);
     }
 
     function mint(address, uint256, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mintToUA(bytes32, uint256, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mtxAddReserve(MetaTxLib.Envelope calldata, address, uint256, bytes calldata)
         external
         returns (bytes memory _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mtxBatch(MetaTxLib.UAMetaTransaction[] calldata, IUARegistry.UASig[] calldata)
         external
         returns (bool _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxBatchTransfer(MetaTxLib.UAMetaTransfer[] calldata, IUARegistry.UASig[] calldata)
         external
         returns (bool _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxCancelNonce(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxCancelOrder(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MT;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MT);
-        }
+        _forward(_MT);
     }
 
     function mtxDigest(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MP);
-        } else {
-            _forwardView(_MP);
-        }
+        _forwardView(_MP);
     }
 
     function mtxExecute(MetaTxLib.UAMetaTransaction calldata, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxExecuteTransfer(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata)
         external
         returns (bool _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxInvalidateNonces(bytes32, uint256, uint256, IUARegistry.UASig calldata) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MT;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MT);
-        }
+        _forward(_MT);
     }
 
     function mtxLiquidityPull(ITradeToken.LiquidityOrder calldata, IUARegistry.UASig calldata, uint256, address)
         external
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MT;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MT);
-        }
+        _forward(_MT);
     }
 
     function mtxNonce(bytes32, uint256) external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MP);
-        } else {
-            _forwardView(_MP);
-        }
+        _forwardView(_MP);
     }
 
     function mtxPay(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata, MetaTxLib.PayMeta calldata)
         external
         returns (bool _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxPayWithPayeeFee(
@@ -1142,26 +565,7 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         IUARegistry.UASig calldata,
         MetaTxLib.PayMeta calldata
     ) external returns (bool _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxRelayFee(
@@ -1175,59 +579,17 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         uint256,
         IUARegistry.UASig calldata
     ) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        if (FACE_FWD_YUL) {
-            _fwdP(_modulePure(3));
-        } else {
-            _forwardPure(_modulePure(3));
-        }
+        _forwardPure(_modulePure(3));
     }
 
     function mtxTrade(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata, ITradeToken.TradeFill calldata)
         external
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MT;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MT);
-        }
+        _forward(_MT);
     }
 
     function mtxTransfer(
@@ -1241,34 +603,11 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         address,
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxTransferDigest(MetaTxLib.UAMetaTransfer calldata) external view returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MP);
-        } else {
-            _forwardView(_MP);
-        }
+        _forwardView(_MP);
     }
 
     function mtxTransferWithFee(
@@ -1284,78 +623,21 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         address,
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function mtxUnwrap(MetaTxLib.UAEnvelope calldata, uint256, address, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mtxUnwrapLeg(MetaTxLib.UAEnvelope calldata, address, uint256, address, uint256, IUARegistry.UASig calldata)
         external
         returns (bytes memory _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mtxUnwrapToUA(
@@ -1366,187 +648,50 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         uint256,
         IUARegistry.UASig calldata
     ) external returns (bytes memory _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mtxWrap(MetaTxLib.Envelope calldata, uint256, bytes calldata) external returns (bytes memory _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mtxWrapLeg(MetaTxLib.Envelope calldata, address, uint256, bytes calldata)
         external
         returns (bytes memory _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function mtxWrapOrder(address, ITradeToken.UAWrapOrder calldata, IUARegistry.UASig calldata)
         external
         returns (uint256 minted)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MT;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MT);
-        }
+        _forward(_MT);
     }
 
     function mtxWrapToUA(MetaTxLib.Envelope calldata, address, uint256, bytes32, bytes calldata)
         external
         returns (bytes memory _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdP(_modulePure(1));
-        } else {
-            _forwardPure(_modulePure(1));
-        }
+        _forwardPure(_modulePure(1));
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
         external
         returns (bool _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function payWithFeeToUA(bytes32, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
         external
         returns (bool _p0)
     {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MP;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MP);
-        }
+        _forward(_MP);
     }
 
     function payeeFeeDigest(MetaTxLib.UAMetaTransfer calldata, uint256, address, uint256)
@@ -1554,51 +699,27 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
         view
         returns (bytes32 _p0)
     {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MP);
-        } else {
-            _forwardView(_MP);
-        }
+        _forwardView(_MP);
     }
 
     function paymentCount(bytes32) external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function paymentsOf(bytes32, uint256, uint256) external view returns (MetaTxLib.PayRecord[] memory _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function pendingAdmin() external view returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function pendingGrant(uint8, bytes32) external view returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function pendingRate() external view returns (address u, uint96 num, uint96 den, uint64 eta) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function pendingSupplyCaps()
@@ -1613,553 +734,143 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
             bool maxWrapSupplyLive
         )
     {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function previewUnwrap(address, uint256) external view returns (uint256 out, uint256 burned) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function previewWrap(address, uint256) external view returns (uint256 minted, uint256 used) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function proposeRate(address, uint96, uint96, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function pulled(bytes32) external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MT);
-        } else {
-            _forwardView(_MT);
-        }
+        _forwardView(_MT);
     }
 
     function rateAdjustable() external view returns (bool _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function rateDelay() external view returns (uint32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function renounceAdmin(bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function renounceRole(uint8, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function rescue(address) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function rescueTo() external view returns (address _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function reserveValue() external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function restorePulled(ITradeToken.UATradeOrder calldata, uint256) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MT;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MT);
-        }
+        _forward(_MT);
     }
 
     function revokeRole(uint8, bytes32, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function setGrant(uint8, bytes32, IGovernance.GrantTerms calldata, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function setMaxSupply(uint256, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function setMaxWrapSupply(uint256, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function setWrapLimits(IWrappedToken.WrapLegLimits[] calldata, bool, bool, bool, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function setWrapMember(bytes32, bool, bool, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function supportedModes() external pure returns (uint32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdP(_modulePure(1));
-        } else {
-            _forwardPure(_modulePure(1));
-        }
+        _forwardPure(_modulePure(1));
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function totalWrapped() external view returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function tradeOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MT);
-        } else {
-            _forwardView(_MT);
-        }
+        _forwardView(_MT);
     }
 
     function transferAdmin(bytes32, bytes32) external {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MA;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MA);
-        }
+        _forward(_MA);
     }
 
     function underlying() external view returns (address _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function underlyings() external view returns (address[] memory us) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function unwrap(address, uint256, address, uint256) external returns (uint256 out, uint256 burned) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function unwrap(uint256, address) external returns (uint256 out) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function unwrap(uint256, address, uint256) external returns (uint256 out) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function unwrapToUA(address, uint256, bytes32, uint256) external returns (uint256 out, uint256 burned) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function validBits() external pure returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdP(_modulePure(3));
-        } else {
-            _forwardPure(_modulePure(3));
-        }
+        _forwardPure(_modulePure(3));
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function version() external view returns (uint64 _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MA);
-        } else {
-            _forwardView(_MA);
-        }
+        _forwardView(_MA);
     }
 
     function wrap(address, uint256) external payable returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function wrap(uint256) external payable returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 
     function wrapLimits()
@@ -2176,49 +887,18 @@ contract WrappedToken is WrappedTokenCore, IWrappedTokenAbi {
             uint64 delay
         )
     {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function wrapQuotaOf(bytes32, address) external view returns (IWrappedToken.WrapQuota memory _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function wrapQuotaTotal(address) external view returns (IWrappedToken.WrapQuotaTotal memory _p0) {
-        if (FACE_FWD_YUL) {
-            _fwdV(_MW);
-        } else {
-            _forwardView(_MW);
-        }
+        _forwardView(_MW);
     }
 
     function wrapToUA(address, uint256, bytes32) external payable returns (uint256 _p0) {
-        if (FACE_FWD_YUL) {
-            bool o = _enter();
-            address m = _MW;
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                calldatacopy(p, 0, calldatasize())
-                if iszero(delegatecall(gas(), m, p, calldatasize(), 0, 0)) {
-                    returndatacopy(p, 0, returndatasize())
-                    revert(p, returndatasize())
-                }
-            }
-            _exit(o);
-            assembly ("memory-safe") {
-                let p := mload(0x40)
-                returndatacopy(p, 0, returndatasize())
-                return(p, returndatasize())
-            }
-        } else {
-            _forward(_MW);
-        }
+        _forward(_MW);
     }
 }
