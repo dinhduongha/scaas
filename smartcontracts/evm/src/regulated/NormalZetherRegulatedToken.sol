@@ -803,7 +803,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
     }
 
     function mtxPoolSetAspRoot(bytes32, uint64, uint64, IUARegistry.UASig calldata) external {
-        _forwardRaw(_MO);
+        _forward(_MO);
     }
 
     function mtxPoolWithdraw(

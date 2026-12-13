@@ -6663,7 +6663,7 @@
     "decl": "ZetherLayer",
     "kept": false,
     "mut": "nonpayable",
-    "guard": "",
+    "guard": "nonReentrant",
     "params": [
      "bytes32 root",
      "uint64 seq",
@@ -10334,7 +10334,7 @@
     "decl": "ZetherLayer",
     "kept": false,
     "mut": "nonpayable",
-    "guard": "",
+    "guard": "nonReentrant",
     "params": [
      "bytes32 root",
      "uint64 seq",
@@ -28841,7 +28841,7 @@
     "decl": "ZetherLayer",
     "kept": false,
     "mut": "nonpayable",
-    "guard": "",
+    "guard": "nonReentrant",
     "params": [
      "bytes32 root",
      "uint64 seq",
@@ -33125,7 +33125,7 @@
     "decl": "ZetherLayer",
     "kept": false,
     "mut": "nonpayable",
-    "guard": "",
+    "guard": "nonReentrant",
     "params": [
      "bytes32 root",
      "uint64 seq",

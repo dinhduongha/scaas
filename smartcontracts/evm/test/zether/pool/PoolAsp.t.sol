@@ -13,6 +13,10 @@ import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
 import {ZetherKeys} from "../helpers/ZetherKeys.sol";
 import {PoolAspBase} from "./harness/PoolAspFixture.t.sol";
+import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
+import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
+import {WrappedToken} from "../../../src/metatx/WrappedToken.sol";
+import {HookLeg} from "../ZetherWrapped.t.sol";
 
 /// @notice zether-pool L2 Task 23 (anonymity contract spec §5.6, ZAP-0026, ZAP-0012's ASP ring, ZAP-0044's `NAMED_ASP`):
 ///         `mtxPoolSetAspRoot` signed by the pool's `aspUA` (bob), each check of ZAP-0026, the ring read back by
@@ -24,7 +28,7 @@ contract PoolAspTest is PoolAspBase {
     uint256 constant R = ZetherPoolTypes.R;
     /// The first post's whole call (`gasTotalUsed`; bob's Zether Schnorr signature), measured. §10's estimate beside it:
     /// ≈ 0.05 M + the signature regular, ≈ 0.1 M state for the first ring slot, ≈ 0.15 M + the signature.
-    uint256 constant GAS_ASP_ROOT = 123_962;
+    uint256 constant GAS_ASP_ROOT = 124_448;
     /// a root of an ASP tree without the note's label
     bytes32 constant OTHER_ROOT = bytes32(uint256(0xA5A5));
 
@@ -38,7 +42,15 @@ contract PoolAspTest is PoolAspBase {
     // ------------------------------------------------------------------ helpers
 
     function _sig(uint256 x, bytes32 root, uint64 seq, uint64 vub) internal view returns (IUARegistry.UASig memory s) {
-        (bytes32 sep, bytes32 uid) = _separator(atok);
+        s = _sigOn(atok, x, root, seq, vub);
+    }
+
+    function _sigOn(address t, uint256 x, bytes32 root, uint64 seq, uint64 vub)
+        internal
+        view
+        returns (IUARegistry.UASig memory s)
+    {
+        (bytes32 sep, bytes32 uid) = _separator(t);
         bytes32 d = th.aspRoot(ZetherPoolLib.Typed(sep, uid), root, seq, vub);
         s.signature = ZetherKeys.schnorr(x, reg.uaMessage(_zkind(), UAKinds.PURPOSE_ZETHER_POOL, d), bls);
     }
@@ -156,6 +168,32 @@ contract PoolAspTest is PoolAspBase {
         _postExpect(root, 1, VUB, bob.x, _sel(IZetherPool.AspSeq.selector));
         (, uint64 seq) = IZetherPool(atok).poolAspRoots();
         assertEq(seq, 1);
+    }
+
+    /// Review S-1 (contract spec §5: every entry is `nonReentrant`): a kind-3 `NAMED_ASP` token whose leg calls
+    /// `mtxPoolSetAspRoot` with `aspUA`'s valid update from inside `wrap` is refused `Reentrancy`, the ring unchanged;
+    /// the same update sent on its own is accepted (the control).
+    function test_setAspRootReentryRefused() public {
+        HookLeg hook = new HookLeg();
+        leg = hook;
+        IFactoryToken.ZetherPoolConfig memory z = _zp(1);
+        (z.associationMode, z.aspUA) = (2, aspUA);
+        address t = _wtokenWith(3, z);
+        bytes32 root = bytes32(uint256(0x11));
+        IUARegistry.UASig memory s = _sigOn(t, bob.x, root, 1, VUB);
+        hook.mint(address(this), SCALE);
+        hook.approve(t, SCALE);
+        hook.arm(t, abi.encodeCall(IZetherPool.mtxPoolSetAspRoot, (root, 1, VUB, s)));
+        vm.expectRevert(IMetaTx.Reentrancy.selector);
+        WrappedToken(payable(t)).wrap(address(hook), SCALE);
+        (bytes32[30] memory ring, uint64 seq) = IZetherPool(t).poolAspRoots();
+        assertEq(seq, 0, "nothing pushed");
+        assertEq(ring[0], 0);
+        hook.arm(address(0), "");
+        IZetherPool(t).mtxPoolSetAspRoot(root, 1, VUB, s);
+        (ring, seq) = IZetherPool(t).poolAspRoots();
+        assertEq(seq, 1, "the same update on its own");
+        assertEq(ring[0], root);
     }
 
     // ------------------------------------------------------------------ the withdraw under NAMED_ASP

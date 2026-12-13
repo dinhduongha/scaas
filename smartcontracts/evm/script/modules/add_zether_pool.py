@@ -151,7 +151,7 @@ ROWS = [
         "18d24710",
         "mtxPoolSetAspRoot",
         "nonpayable",
-        "",
+        "nonReentrant",
         ["bytes32 root", "uint64 seq", "uint64 validUntilBlock", "IUARegistry.UASig calldata auth"],
         "",
     ),
