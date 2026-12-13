@@ -184,6 +184,12 @@ ONCHAIN36 = (
     "rm -rf $M; exit $r"
 )
 
+WZT = "smartcontracts/evm/src/zether/WrappedZetherToken.sol"
+DBS = "smartcontracts/evm/script/DeployBase.sol"
+POL = "clients/ua-rs/src/wallet/policy.rs"
+ZJS = "clients/clientkeys/src/zether.js"
+API = "clients/zether-prover/src/api.rs"
+
 TASKS = {
     "2": [
         (
@@ -879,7 +885,58 @@ TASKS = {
             "BAD negative negative hidden withdraw: a replay",
         ),
     ],
+    # review fix round 1 (scratchpad FIX-BRIEF): one mutant per P2 fix, each killed by its own red test
+    "r1": [
+        (
+            "s1-set-asp-root-raw-forward",
+            [(WZT, "    function mtxPoolSetAspRoot(bytes32, uint64, uint64, IUARegistry.UASig calldata) external {\n        _forward(_MO);\n",
+              "    function mtxPoolSetAspRoot(bytes32, uint64, uint64, IUARegistry.UASig calldata) external {\n        _forwardRaw(_MO);\n")],
+            forge(T23, "^test_setAspRootReentryRefused\\("),
+            "next call did not revert as expected",
+        ),
+        (
+            "s4-fit-without-overhead",
+            [(DBS, "            uint256 txGas = regular + overhead;\n", "            uint256 txGas = regular;\n")],
+            forge("test/zether/ZetherDeploy.t.sol", "^test_gasRowsFit\\("),
+            "next call did not revert as expected",
+        ),
+        (
+            "s8-order3-143-bytes",
+            [(PV, 'hex"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002";', 'hex"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002";')],
+            forge(T11, "^test_probeRefusesAMsmWithoutTheSubgroupCheck\\("),
+            "a G1MSM refusal call taken",
+        ),
+        (
+            "e2-no-nested-bound",
+            [(PLIB, "        if (\n            (t.sealedMemo.length | delivery.kemCt.length | delivery.sealedNote.length | delivery.creatorMemo.length)\n"
+                    "                    >> 64 != 0\n        ) {\n            revert IZetherPool.DeliveryMalformed();\n        }\n", "")],
+            forge(T18, "^test_reLaidDeliveryFieldIntoTheTailRefused\\("),
+            "the calldata bound, before any digest or signature check",
+        ),
+        (
+            "s6-native-signs-pool-structs",
+            [(POL, '            "AuditorConsent"\n                | "ZetherPoolDepositPublic"\n                | "ZetherPoolDepositHidden"\n'
+                   '                | "ZetherPoolRagequit"\n                | "ZetherPoolAspRoot"\n        ) {\n',
+              '            "AuditorConsent"\n        ) {\n')],
+            "cd clients/ua-rs && ../../scripts/capped cargo test --locked --offline -j2 --test sign_scaas native_key_refuses_the_pool_structs",
+            "on an `Ok` value",
+        ),
+        (
+            "s7-clientkeys-purpose-missing",
+            [(ZJS, '  "zether-pool",\n', '  "zether-pool-x",\n')],
+            "cd clients/clientkeys && ../../scripts/capped node --test --test-name-pattern 'zether-pool' test/zether.test.js",
+            "a Zether UA does not sign purpose zether-pool",
+        ),
+        (
+            "s7-prover-purpose-missing",
+            [(API, '                "zether-pool",\n', '                "zether-pool-x",\n')],
+            "cd clients/zether-prover && ../../scripts/capped cargo test --locked --offline -j2 --features hazmat --test vectors "
+            "api_roundtrip_mnemonic_keygen_prove_decrypt",
+            "`purpose` must be one of",
+        ),
+    ],
 }
+
 
 _SHARED = (
     "_tailWord _ctx _withdrawCtxDigest _keyBases _set _withdrawId _withdrawHiddenCtxDigest _isO _verifyCreditSigma "
