@@ -102,11 +102,43 @@ patch files (§4):
 Not changed: the relation, the encoding rule, the norm bound, the commitments, the PIOP, the projections, the Akita
 catalog, the wire grammar, the public-record digest's layout and customization strings.
 
-**For the cryptography review** [inference, to be confirmed there]: with the key out of the hash, two records with
-the same salt and message share a target; each still needs its own short preimage under its own `h_i`, as a single
-`fndsa512` check does today. Upstream's argument that a per-record-salt signer is unforgeable cites the FN-DSA signer
-(ePrint 2024/1769); the review confirms it holds for the round-3 signer and that no step of Aerie's proof uses the key
-inside the hash.
+**Security statement** (owner 2026-12-13, §9 item 11). Aerie's unforgeability theorem does not cover the registry's
+signer as published. Theorem 5.11 (Definition 5.10, App. C.6, Lemma C.6) assumes FN-DSA's retry policy: every signing
+attempt draws a fresh uniform salt, and a failed attempt is thrown away with its salt. The registry's round-3 signer
+draws one salt and retries at the same target: `clients/ua-rs/src/falcon/soft.rs:55-71` injects one nonce,
+`falcon-rs` 0.3.1 `src/falcon.rs:561-567` restores the same hash state on an encoding retry, and `src/sign.rs:1150-1159`
+retries the sampler on that target. This is the fixed-target signer of Falcon v1.2, for which Fouque et al.
+(ePrint 2024/1769) give no proof. The single-signature kind `fndsa512` rests on the same signer today; the aggregate
+does not add this. The key left out of the hash is not the gap: App. C.6 writes the hash input as an abstract
+`Frame(pk, r, m)`, and key-prefixing is a premise only of the common-salt theorem (App. C.7), a mode refused here.
+
+**The claim made:** forging an aggregate is as hard as forging one `fndsa512` signature under the same signer,
+
+`Pr[aggregate forgery] ≤ Pr[EUF-CMA of the registry's fndsa512 signer] + ε_ext + δ`,
+
+with `ε_ext` Aerie's extraction error (Theorem 5.9) and `δ ≤ (Q_S²/2 + Q_S·Q_G)·2^-320` for `Q_S` signing queries
+and `Q_G` signature-hash streams. Unforgeability of that signer is an assumption (Aerie's Assumption C.8, read
+without the key prefix; no attack known), not a theorem. **The sketch below is the project's own argument: it is
+not in the paper, and it is `UNAUDITED` until a cryptography review checks it** (CTR-PQZ-0055). It re-runs App. C.6
+for a signer that draws one uniform salt, unknown to the adversary before the signature is returned, and retries
+the sampler at that salt's target:
+
+1. **Model.** As Theorem 5.11: the classical random-oracle model, separate oracles for the signature hash and the
+   key hash, the records digest an observed random oracle. Distinct hash inputs `r ‖ m` give independent uniform
+   targets; a signature's law depends only on the key and the target.
+2. **Law of a signature.** A fresh salt gives a uniform target `y`; independent retries at `y` return coefficients
+   with the conditional law `D_y` (Lemma C.4, eq. 20). The honest signer and the challenger run the same signer, so
+   the challenger's presampled pairs have this same law.
+3. **Simulation** (Lemma C.6 for this signer). A signing query draws a uniform salt and programs the next presampled
+   target at `r ‖ m`; hash queries on other inputs take the presampled targets of the message never signed. A
+   rejected attempt uses no new salt and exposes no new hash input, so the terms of `δ_salt` that count rejected
+   attempts (the factors `1/ā` of eq. 8) do not arise. The bad events are two salts that collide and a salt hashed
+   before its signature is returned: the `δ` above.
+4. **Extraction.** Unchanged: Theorem 5.9 with Lemmas C.5 and C.7. Neither needs uniform targets nor the key
+   inside the hash; `hpk_i` in the records digest binds the keys (adaptation item 2).
+5. **Conversion.** Unchanged: with one honest key and a 40-byte salt, `r ‖ m` fixes the message, so a fresh record
+   under that key has a presampled target of the unsigned message, and its extracted preimage is a forgery against
+   the challenger. A target shared by two keys helps an adversary only on keys it chose itself.
 
 ## 3. L0: proof format, parameters, prover
 
@@ -135,6 +167,8 @@ the classical random-oracle model for every admitted padded batch (`specs/falcon
   extraction and the concrete MSIS, setup and sampler assumptions, an unpublished formalization, the release decision.
 - **No quantum random-oracle claim** (`specs/falcon.md:1357`, `specs/falcon-pcs-extraction.md:247`).
 - It keeps Falcon-512's level and not more; a Falcon-1024 proof is argued at 128 bits too.
+- Its unforgeability theorem assumes a signer that draws a fresh salt on every retry; the registry's signer does not.
+  The claim made here and its argument, the project's own and `UNAUDITED`, are in CTR-PQZ-0046.
 
 So the code is built and gated on test chains under these parameters, and it stays `UNAUDITED`. Using it where value
 is at stake needs the owner's acceptance of the list above and an AI audit round (§10, item 2).
@@ -331,7 +365,10 @@ run and the plugin's tests. Editing one reader alone is a defect.
 - **Fuzzing:** one target through the new export, over edited valid inputs, beside the existing ones in
   `pqz-core/fuzz/`.
 - **Review:** a `scaas-review` round per layer with a cryptography area on CTR-PQZ-0046, looped until no P0 to P2 is
-  open; then Codex on the cryptography.
+  open; then Codex on the cryptography. **Focus of that round:** the security statement of CTR-PQZ-0046, step by
+  step against App. C.6: the law of a fixed-salt signature, the simulation and its bound `δ`, that extraction and
+  conversion use neither a fresh salt per attempt nor the key inside the hash, and that the premise on the salt
+  (uniform, one per signature, unknown before the signature is returned) holds for every caller of `ua-rs`.
 
 ## 7. What L2 needs from L1, and what L2 must do itself
 
@@ -371,6 +408,11 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
 9. Gas from `op`, `count` and the input length only; the keys and the frame are checked after the charge
    (CTR-PQZ-0052, CTR-PQZ-0053).
 10. The Akita setup is kept per `k`; the wrapper bound to the live count is built on every call (CTR-PQZ-0051).
+11. **Owner ruling 2026-12-13, not a controller call** (review row F-1 / A-2, the signer reduction): round-3 stays
+    and no signer, framing or wire changes. The spec states the argument instead of citing upstream's: the claim is
+    that an aggregate is as unforgeable as one `fndsa512` signature under the same signer, with App. C.6 re-run for
+    the fixed-salt signer in CTR-PQZ-0046, marked as the project's own and `UNAUDITED` until a cryptography review
+    checks it. Not taken: FIPS 206 framing as a new kind, and a key-bound message under round-3.
 
 ## 10. Open owner items
 
