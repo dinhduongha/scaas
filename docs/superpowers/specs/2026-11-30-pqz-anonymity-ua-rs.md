@@ -221,8 +221,7 @@ PQP-0116); a view-key export carries the dedication entries of its scope (every 
 those of its version for a per-version key), so a view handle refuses a request that breaks them; a per-version handle
 issues only for a pool that one of its carried entries dedicates to its version (the Change of 2026-12-14 below). A handle whose
 dedications are not confirmed exports no view key (`KemDedicationsUnconfirmed`, PQP-0116; Codex re-read of
-2026-12-14, B-1, C-2): its list, empty after a restore from the seed, would be read as complete, every version it
-does not name taken as shared. **The export reads first** (Codex fix re-read of 2026-12-14, P-1): before a shared or a
+2026-12-14, B-1, C-2): its list, empty after a restore from the seed, would be read as complete, every version its `knownVersions` alone names taken as shared. **The export reads first** (Codex fix re-read of 2026-12-14, P-1): before a shared or a
 full export the exporting handle makes the issuance's read of its UA's `paymentKemVersions` (below; one final block,
 the same read rule) and applies the issuance's rule to it: a listed version outside those its sealed store knows
 refuses the export (`KemDedicationsUnconfirmed`) until the user confirms it there (on a view handle, where the confirm call keeps nothing, until a new import: below), and a read that fails exports nothing. So a device that has not scanned since another device of the same seed published and dedicated a version

@@ -572,7 +572,7 @@ count and the form only: the refusal (`KemDedicationsUnconfirmed`) is the SDK's 
 with more than 255 versions, one above 2^32, beside entries; the malformed rows (out of order, a duplicate, 2,049
 versions, a scope-1 form with the field, a `check` taken under `-V1`, one version of the list changed, still ascending, under the original `check`), each `error: "Argument"` beside its accept twin (2,048 ascending among them). Tests: `known_versions_rows`, `known_versions_refusals`,
 `import_returns_the_known_versions`, `scope_1_export_carries_no_known_versions`; mutants
-`known-versions-order-unchecked`, `known-versions-outside-check` (the list left out of `check`'s input), each killed by its row (the second by the changed-version row; fix re-read 4, the class of Z-12).
+`known-versions-order-unchecked`, `known-versions-outside-check` (the list left out of `check`'s input), each killed by its row: the second by the genuine rows of `known_versions_rows`, which must import and whose export must equal the row's bytes; the changed-version row is a refusal test and does not kill it (fix re-read 5, P-17).
 
 **One export in every pool build (Codex re-read 4, F-4):** an export's bytes do not depend on the set a build is
 compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries and, for a scope-0 form, `knownVersions`; fix re-read 4, P-12) every pool build exports the same bytes, with every instance PQP-0126 lists in the order PQP-0126 states (never

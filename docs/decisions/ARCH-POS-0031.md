@@ -448,8 +448,7 @@ ZAP-0077, ZAP-0078, both §12 texts):
 - **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
   and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
   list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
-  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the
-  1,024-entry cap at export and import.
+  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the 1,024-entry cap at export and import. Amended by the Change of 2026-12-14 below; the confirm call adds entries on the spend handle and keeps nothing on a view handle (PQP-0126, ZAP-0087).
 - **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
   approved the version; with none kept it shows the member as not verified and approves nothing by default.
 - **Republication order and the dedication point** (call 84; review R4-S-2): the republication is sent once the
