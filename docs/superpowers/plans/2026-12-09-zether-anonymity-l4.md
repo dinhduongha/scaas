@@ -492,6 +492,8 @@ another owner under an exclusion, with the cooperative exit; outgoing; unpassed.
 this handle does not report spend status", never a balance. A note is shown as received only from final blocks. A
 scan and an import of one note merge to one by `(pool, leafIndex)`.
 
+**Added (L3 plan review U-10, 2026-12-14; ZAP-0053's recovery on `dev`):** `poolRecover` (L3 Task 22) also returns a deposit as `unattributed`, as `own or outgoing, undetermined`, and a line's successor as `not followed`; the scan keeps each as returned, shows an `unattributed` deposit as such and outside the history and the balance, and turns it into an outgoing or an own one only from a record of the sealed store (Task 5), never by inference.
+
 **Restated from the spec (round 2):** ZAP-0077's round-2 control (review Z-14): a received `LINEAGE` note from a public deposit at a full tree shown with the cooperative exit (ZAP-0069), the same note below a full tree shown spendable as control.
 
 - [ ] **Step 1: tests:** ZAP-0053's recovery list over `state.json` on a fresh spend wallet and a fresh auditor

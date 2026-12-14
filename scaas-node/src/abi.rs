@@ -383,7 +383,7 @@ sol! {
         function registerBlsMulti(BlsMultiKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function setKemKey(bytes32 ua, uint64 version, KemKey kem, UASig sig) external;
         function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey kem, UASig sig) external;
-        function setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, uint32 k, bytes aK, UASig sig) external;
+        function setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, bytes32 kemPkHash, uint32 k, bytes aK, UASig sig) external;
         // group 3g (KV-1): the record of a key version; version 0 the key registered later, v >= 1 a rotation
         function storePqzPop(bytes32 ua, uint64 version, bytes pqzPop) external;
         function setPqzKey(bytes32 ua, uint64 version, bytes pqzKey, bytes32 pqzPopHash, UASig sig) external;
@@ -420,6 +420,7 @@ sol! {
         error PaymentKemFamily(uint8 family);
         error UAPaymentRequestChain(bytes32 chainUid);
         error UAPaymentRequestToken();
+        error UAPaymentRequestKey(bytes32 kemPkHash);
         error UAPaymentRequestLength(uint256 length);
         /// The holding generation refuses the cache of `kind` (not ML-DSA, disabled, a part past the last, or its verifier
         /// has a precompile): NODE-JOB-0029's `UA_KEY_NOT_CACHEABLE`.
@@ -1099,6 +1100,12 @@ mod tests {
                 vec![],
                 "UAPaymentRequestToken",
                 "",
+            ),
+            (
+                "UAPaymentRequestKey(bytes32)",
+                vec![B256::repeat_byte(0x33)],
+                "UAPaymentRequestKey(",
+                "0x3333",
             ),
         ] {
             let got = decode_revert(&enc(sig, &args));

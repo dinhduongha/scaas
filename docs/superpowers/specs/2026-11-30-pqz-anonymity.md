@@ -1055,7 +1055,8 @@ needed, remove a mechanism rather than grow it; each for both designs, the Zethe
 73. A published request binds its order: `UAPaymentRequestRecord` gains `uint32 seq` and `setPaymentRequest` requires
     `seq == paymentRequestCount(ua, family, token)` (`UAPaymentRequestSeq`), the order per `(ua, family, chainUid,
     token)`, so a record signed and never landed dies once another lands; the used-key slot and `UAPaymentRequestUsed`
-    are dropped (two to four new slots per request; selector `0x55904983`) (ZAP-0054, PQP-0080; review R3-C-1).
+    are dropped (two to four new slots per request; selector `0x55904983` → `0xd25ec809`, one more word when
+    `kemPkHash` is set (Task 25d)) (ZAP-0054, PQP-0080; review R3-C-1).
 74. No `channel` byte (wire form, store, tests): a dedication is token → version, and the same rule covers every
     request for that token, off-chain or published; a separate receiving channel is a token-dedicated version the
     user publishes under, with no second dimension (PQP-0126, PQP-0116; ZAP-0087, ZAP-0077, ZAP-0054; review R3-X-1).

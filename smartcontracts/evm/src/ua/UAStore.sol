@@ -105,12 +105,14 @@ library UAStore {
 
     /// A published payment request: one word `sig << 96 | k << 64 | kemVersion` (Solidity's packing: `kemVersion` the low
     /// 8 bytes, `k` the next 4, `sig` the signature's `SSTORE2.write` pointer the high 20; as a big-endian word, `sig` comes
-    /// first), `aK` in two (family 1 the first only). `seq` is the index.
+    /// first), `aK` in two (family 1 the first only), then `kemPkHash` (Task 25d; a zero one is never written). `seq` is the
+    /// index.
     struct PayReq {
         uint64 kemVersion;
         uint32 k;
         address sig;
         bytes32[2] aK;
+        bytes32 kemPkHash;
     }
 
     uint256 internal constant SMART_KEY_1271_GAS = 400_000;

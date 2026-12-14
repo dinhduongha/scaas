@@ -685,8 +685,12 @@ abstract contract DeployBase is DeployBook {
         // when there), the UA registry, the router naming the factory, the compliance registry and ZetherStatements; this
         // chain's values are the factory's one-time `configureChain`, then the directory (`setChainEntries`). The admin
         // deploys the releases itself: its own deploy is its own approval (spec §5.6).
+        // Each step below keeps nothing in memory for a later one (its results are values, the JSON lives in forge): the free
+        // pointer goes back to `fmp` after each, so the frame's memory peaks at the largest step instead of their sum.
+        uint256 fmp = _freePointer();
         f = new OpenFactory{salt: salt}(MetaTxLib.pad(registrar));
         UARegistry reg = _deployShared(address(f), smartKeyAccountImpl, isHedera);
+        _restoreFreePointer(fmp);
         if (register) _configureChain(f, registrar);
         if (register && !configureOnly) _writeDirectory(f, reg);
         vm.serializeAddress("deploy", "token_factory", address(f));
@@ -720,16 +724,23 @@ abstract contract DeployBase is DeployBook {
             _publishDexEnv(f, smartKeyAccountImpl, isHedera, dexLibs, dexModules);
             vm.serializeAddress("deploy", "dex_implementation", _dexRelease(f, dexArgs));
         }
+        _restoreFreePointer(fmp);
         if (deployWrapped && register && !configureOnly) {
             _deployWrapped(f, address(reg), smartKeyAccountImpl, isHedera);
+            _restoreFreePointer(fmp);
         }
         if (deployRegulated && register && !configureOnly) {
             _deployRegulated(f, address(reg), smartKeyAccountImpl, isHedera);
+            _restoreFreePointer(fmp);
         }
         if (deployPqChat && register && !configureOnly) _deployPqChat(f, address(reg));
+        _restoreFreePointer(fmp);
         if (deployPqVault && register && !configureOnly) _deployPqVault(f, address(reg));
+        _restoreFreePointer(fmp);
         if (deployPqz && register && !configureOnly) _deployPqz(f, address(reg), smartKeyAccountImpl, isHedera);
+        _restoreFreePointer(fmp);
         if (deployZether && !configureOnly) _deployZether(f, register, smartKeyAccountImpl, address(reg));
+        _restoreFreePointer(fmp);
         if (register && !configureOnly && factoryAdminNext != bytes32(0)) {
             f.transferAdmin(factoryAdminNext, f.chainUid());
         }
@@ -1881,15 +1892,24 @@ abstract contract DeployBase is DeployBook {
     ///         Zether stack is sent; the table's text is dropped after (the free pointer restored: the deploy's frame is
     ///         near forge's memory limit).
     function _checkPoolGasFit() internal view {
-        uint256 fmp;
-        assembly ("memory-safe") {
-            fmp := mload(0x40)
-        }
+        uint256 fmp = _freePointer();
         _checkGasRowsFit(
             vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json")), _poolGasFitRows()
         );
+        _restoreFreePointer(fmp);
+    }
+
+    /// @notice The free memory pointer, for `_restoreFreePointer` after a step whose allocations nothing later reads.
+    function _freePointer() internal pure returns (uint256 p) {
         assembly ("memory-safe") {
-            mstore(0x40, fmp)
+            p := mload(0x40)
+        }
+    }
+
+    /// @notice Drops every allocation since `_freePointer` returned `p`: the caller holds no reference into them.
+    function _restoreFreePointer(uint256 p) internal pure {
+        assembly ("memory-safe") {
+            mstore(0x40, p)
         }
     }
 

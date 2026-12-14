@@ -110,6 +110,12 @@ pub enum UAError {
     MemberUnknown,
     /// A part nothing off chain can check: an `evm-contract` slot (no ERC-1271 here, C14).
     NotVerifiable,
+    /// ZAP-0054: a payment family the registry does not list (1 and 2 are).
+    PaymentKemFamily(u8),
+    /// ZAP-0054: a payment request for the zero token.
+    PaymentRequestToken,
+    /// ZAP-0054: a payment request's `aK` not of its family's length (32 B family 1, 64 B family 2).
+    PaymentRequestLength(usize),
 }
 
 impl UAError {
@@ -135,6 +141,9 @@ impl UAError {
             UAError::Unauthorized => "UAUnauthorized",
             UAError::MemberUnknown => "UAMemberUnknown",
             UAError::NotVerifiable => "UANotVerifiable",
+            UAError::PaymentKemFamily(_) => "PaymentKemFamily",
+            UAError::PaymentRequestToken => "UAPaymentRequestToken",
+            UAError::PaymentRequestLength(_) => "UAPaymentRequestLength",
         }
     }
 }

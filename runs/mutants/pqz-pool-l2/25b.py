@@ -8,12 +8,15 @@ UAPK = "smartcontracts/evm/src/ua/UAPayKem.sol"  # as in 25a.py
 
 KINDS = "smartcontracts/evm/src/ua/UAKinds.sol"
 PR = "test/ua/PaymentRequest.t.sol"
-PRH = "                UA_PAYMENT_REQUEST_RECORD_TYPEHASH, ua, family, chainUid, token, seq, kemVersion, k, keccak256(aK)\n"
+# Task 25d (review X-1): `abi.encode` holds one field a line since `kemPkHash` joined it; the two digest mutants anchor on
+# the typehash line and on the block that holds `kemPkHash` (both unique in UAKinds.sol)
+PRH = "                UA_PAYMENT_REQUEST_RECORD_TYPEHASH,\n                ua,\n                family,\n                chainUid,\n"
+PRF = "                token,\n                seq,\n                kemVersion,\n                kemPkHash,\n                k,\n"
 
 MUTANTS = [
     (
         "pr-seq-unchecked",
-        [(UAPK, "        if (seq != s.payReq[ua][f][token].length) revert IUARegistry.UAPaymentRequestSeq(seq);\n", "")],
+        [(UAPK, "        if (q.seq != s.payReq[q.ua][q.f][q.token].length) revert IUARegistry.UAPaymentRequestSeq(q.seq);\n", "")],
         forge(PR, "test_requestChecks_inOrder", "ua"),
         "test_requestChecks_inOrder",
     ),
@@ -22,7 +25,7 @@ MUTANTS = [
         [
             (
                 UAPK,
-                "        if (chainUid != IUARegistry(address(this)).chainUid()) revert IUARegistry.UAPaymentRequestChain(chainUid);\n",
+                "        if (q.chainUid != IUARegistry(address(this)).chainUid()) revert IUARegistry.UAPaymentRequestChain(q.chainUid);\n",
                 "",
             )
         ],
@@ -31,19 +34,19 @@ MUTANTS = [
     ),
     (
         "pr-length-any",
-        [(UAPK, "if (aK.length != (f == 1 ? 32 : 64))", "if (aK.length != 32 && aK.length != 64)")],
+        [(UAPK, "if (aK.length != (q.f == 1 ? 32 : 64))", "if (aK.length != 32 && aK.length != 64)")],
         forge(PR, "test_aK_32BytesFamily1_64BytesFamily2", "ua"),
         "test_aK_32BytesFamily1_64BytesFamily2",
     ),
     (
         "pr-digest-field-swapped",
-        [(KINDS, PRH, PRH.replace("token, seq, kemVersion, k,", "token, k, kemVersion, seq,"))],
+        [(KINDS, PRF, "                token,\n                k,\n                kemVersion,\n                kemPkHash,\n                seq,\n")],
         forge(PR, "test_requestDigest_rows", "ua"),
         "test_requestDigest_rows",
     ),
     (
         "pr-digest-omits-family",
-        [(KINDS, PRH, PRH.replace("ua, family, chainUid", "ua, chainUid"))],
+        [(KINDS, PRH, PRH.replace("                family,\n", ""))],
         forge(PR, "test_requestDigest_rows", "ua"),
         "test_requestDigest_rows",
     ),

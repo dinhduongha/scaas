@@ -127,7 +127,7 @@ library UAKinds {
         keccak256("UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)");
     /// ZAP-0054: a published payment request (`setPaymentRequest`); `aK` the address `a_k`, 32 B family 1, 64 B family 2.
     bytes32 internal constant UA_PAYMENT_REQUEST_RECORD_TYPEHASH = keccak256(
-        "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,uint32 k,bytes aK)"
+        "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)"
     );
     bytes32 internal constant UA_PQZ_KEY_RECORD_TYPEHASH =
         keccak256("UAPqzKeyRecord(UAPqzKey key,bytes32 pqzPopHash)UAPqzKey(bytes32 ua,bytes32 pqzKeyHash)");
@@ -437,7 +437,8 @@ library UAKinds {
         return portableDigest(kemRecordHash(ua, version, kemPk));
     }
 
-    /// `hashStruct(UAPaymentRequestRecord)` of ZAP-0054's published request (`aK` hashed, as EIP-712's `bytes`).
+    /// `hashStruct(UAPaymentRequestRecord)` of ZAP-0054's published request (`aK` hashed, as EIP-712's `bytes`; `kemPkHash`
+    /// signed as given, zero included).
     function paymentRequestHash(
         bytes32 ua,
         uint8 family,
@@ -445,12 +446,22 @@ library UAKinds {
         address token,
         uint32 seq,
         uint64 kemVersion,
+        bytes32 kemPkHash,
         uint32 k,
         bytes memory aK
     ) internal pure returns (bytes32) {
         return keccak256(
             abi.encode(
-                UA_PAYMENT_REQUEST_RECORD_TYPEHASH, ua, family, chainUid, token, seq, kemVersion, k, keccak256(aK)
+                UA_PAYMENT_REQUEST_RECORD_TYPEHASH,
+                ua,
+                family,
+                chainUid,
+                token,
+                seq,
+                kemVersion,
+                kemPkHash,
+                k,
+                keccak256(aK)
             )
         );
     }
@@ -463,10 +474,11 @@ library UAKinds {
         address token,
         uint32 seq,
         uint64 kemVersion,
+        bytes32 kemPkHash,
         uint32 k,
         bytes memory aK
     ) internal pure returns (bytes32) {
-        return portableDigest(paymentRequestHash(ua, family, chainUid, token, seq, kemVersion, k, aK));
+        return portableDigest(paymentRequestHash(ua, family, chainUid, token, seq, kemVersion, kemPkHash, k, aK));
     }
 
     /// typed(`UAPaymentKemRecord{ua, family, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}`) (ZAP-0054), signed as
