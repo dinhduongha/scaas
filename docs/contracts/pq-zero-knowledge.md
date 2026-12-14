@@ -3271,10 +3271,8 @@ execution. The setter decrypts nothing and reacts to no ciphertext. Threat and r
 
 ### <a id="fndsa-multi"></a>9.8 Precompile `FNDSA_MULTI` and its core (`fndsa512-multi`)
 
-**Status: BUILT on branch `fndsa-multi-build` (not merged), `UNAUDITED`, with three exceptions:** the prices of
-[CTR-PQZ-0053](#CTR-PQZ-0053) are SPECIFIED placeholders until the calibration, which is the owner's run and is not
-done; the full gate, CI's arm64 job and the runs at the other three sets are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its
-last item); and the registry kind itself (L2: the contract, the member list, the bitmap, the threshold) is not built.
+**Status: BUILT on branch `fndsa-multi-build` (not merged), `UNAUDITED`, with two exceptions:** the full gate,
+CI's arm64 job and the runs at the other three sets are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its last item); and the registry kind itself (L2: the contract, the member list, the bitmap, the threshold) is not built.
 Ruling: [CTR-UA-0076](../decisions/CTR-UA-0076.md). These rules moved here from "the spec",
 [2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), on 2026-12-14; the spec keeps the
 fact about `HashToPoint` (its §0), the tests the plan holds (§8), the controller calls (§9) and the owner items (§10),
@@ -3601,9 +3599,8 @@ Input, fixed offsets, every field named:
 - **Statuses, faults and the exit watchdog** are the `PQZ` precompile's, unchanged (CTR-PQZ-0010, D4).
 - Reserved: `op = 3` for Falcon-1024 when `fndsa1024-multi` is built; refused until then.
 
-<a id="CTR-PQZ-0053"></a>**CTR-PQZ-0053 — Gas (BUILT: the formula, the schedule keys, keep and no rise, the calibration tool; SPECIFIED: the prices, which wait
-for the calibration; UNAUDITED).** By
-[CTR-PQZ-0011](#CTR-PQZ-0011): a deterministic function of the input,
+<a id="CTR-PQZ-0053"></a>**CTR-PQZ-0053 — Gas (BUILT: the formula, the schedule keys, keep and no rise, the calibration
+tool, the prices; UNAUDITED).** By [CTR-PQZ-0011](#CTR-PQZ-0011): a deterministic function of the input,
 here of `op`, `count` and `len(input)` only, calibrated by `Calibrate` on the chain host against `ecMul`, on the
 p99 over all runs of all inputs of the calibration corpus (CTR-PQZ-0054), frozen in the chainspec. One difference
 from CTR-PQZ-0011: no adversarial input is timed (CTR-PQZ-0054, spec §9 item 12). The length term
@@ -3639,11 +3636,12 @@ row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
   blocks computing a price. The calibrated rows enter with the first schedule that carries the key; a higher
   figure after that enters by a chain reset, as ARCH-POS-0044 item 5 says.
 - One price per padded size, measured with every row live, so a batch just above a power of two pays the next size.
-- Placeholders until the calibration, from the functional runs at 375,000 gas per ms [estimate]: `k` = 6 / 7 / 8 / 9
-  → 2,438,000 / 2,513,000 / 3,263,000 / 3,788,000. `k` = 3 to 5 were not measured.
-  **No row is calibrated and no schedule of the tree carries the key:** the seven rows and `fndsaMultiSelftestGas`
-  wait for the calibration.
-- **The calibration is L1's exit gate, and it is not run** (the plan's Task 17). The owner schedules it; no agent runs a timing. Its inputs are the
+- **The calibrated prices** (the owner's three passes of 2026-12-15, per row the highest gas over the passes, spec
+  §9 item 15): `k` = 3 / 4 / 5 / 6 / 7 / 8 / 9 → 2,854,000 / 2,347,000 / 2,545,000 / 3,548,000 / 3,032,000 /
+  3,603,000 / 4,553,000; `fndsaMultiSelftestGas` 2,347,000, the smallest row. They enter at schedule 2 of
+  `pqz-core/nethermind/chain/engine-pqz.json` (`0x6b202ea0`), the first schedule that carries the key. Every `t_k`
+  p99 is at most 12.22 ms. Inputs: `pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-*`.
+- **The calibration is L1's exit gate; it ran on 2026-12-15** (the plan's Task 17). The owner schedules it; no agent runs a timing. Its inputs are the
   calibration corpus of CTR-PQZ-0054, not the committed vectors. It also records the cold
   cost of the verifier setup per `k` and the verifier's peak memory. A `t_k` above the 60 ms row limit of CTR-PQZ-0011
   stops the build and goes to the owner with the numbers.
@@ -3734,9 +3732,11 @@ run and the plugin's tests. Editing one reader alone is a defect.
      dispatched on the branch before the merge ([ARCH-POS-0043](../decisions/ARCH-POS-0043.md)), as does the
      plugin suite at the other three sets (CI's job `nethermind-plugin`). Locally only the build check for
      `aarch64-unknown-linux-gnu` passed.
-  3. **The calibration** (CTR-PQZ-0053, the plan's Task 17; the owner's run): the seven rows, the self-test price,
-     the cold cost of the verifier setup per `k`, the peak memory in the node, then the plugin suite at the four
-     sets under the new schedule. Whether start-up builds the setups of `k` = 4 to 9 is decided from its cold column.
+  3. **The calibration** (CTR-PQZ-0053, the plan's Task 17; the owner's run): done 2026-12-15. The seven rows and
+     the self-test price are installed; the cold cost of the verifier setup per `k` (first-call p99 71.5 to 85.9 ms)
+     and the peak memory (175.3 to 185.2 MiB) are in the pass files; the plugin suite at the four sets under the new
+     schedule is `runs/2026-12-15-fndsa-multi-t17-summary.txt`. Open: whether start-up builds the setups of `k` = 4
+     to 9, decided from the cold column.
   4. **One longer run of the fuzz target** before the merge; the recorded run is 120 s (5,087 inputs, no finding).
 
 #### Build record and measured figures

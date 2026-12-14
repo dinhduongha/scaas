@@ -390,12 +390,12 @@ refuses a corpus that lacks a `k` or holds fewer than 33 inputs for one (control
 
 L1's exit gate (CTR-PQZ-0053). L2 is not built before it.
 
-- [ ] **Step 1 (owner):** on a quiet host, `scripts/capped pqz-core/nethermind/calibrate.sh <label>` with Task 14's
+- [x] **Step 1 (owner):** on a quiet host, `scripts/capped pqz-core/nethermind/calibrate.sh <label>` with Task 14's
   selector for the new rows, in the calib image that `CALIB=1 build-image.sh <label>` built at Task 14's commit or
   later, on the corpus inside it.
-- [ ] **Step 2 (controller):** add the rows as a new schedule by Task 14's path; a `t_k` over the row limit goes to
+- [x] **Step 2 (controller):** add the rows as a new schedule by Task 14's path; a `t_k` over the row limit goes to
   the owner.
-- [ ] **Step 3:** `run-tests.sh` at the four sets with the new schedule; commit the summary.
+- [x] **Step 3:** `run-tests.sh` at the four sets with the new schedule; commit the summary.
 
 ## Execution notes
 
