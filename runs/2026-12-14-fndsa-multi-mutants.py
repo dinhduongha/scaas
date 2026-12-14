@@ -689,7 +689,7 @@ TASKS = {
         ),
         (
             "add-schedule.py accepting a calibration output without a row",
-            [(ADD_SCHED, "            or len(m) != len(MULTI_K)\n", ""),  # Task 15 item 8's length check, too
+            [(ADD_SCHED, "        or len(m) != len(MULTI_K)\n", ""),  # Task 15 item 8's length check, too (R1-1: in multi_refusal)
              (ADD_SCHED, "!= list(MULTI_K)", "!= list(MULTI_K)[: len(m)]")],
             "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
             "AssertionError: --fndsa-multi a missing row",
@@ -787,6 +787,16 @@ TASKS = {
             [(SOURCE, "        if sign & (magnitude.wrapping_sub(1) >> 31) != 0 {", "        if false {")],
             crate(PROVE_TEST, "the_two_signature_decoders_agree"),
             "minus zero at coefficient",
+        ),
+    ],
+    # Task 15 re-review (R1-1, R1-6 / D-R1): one commit per row
+    "t15-rereview": [
+        # R1-1 (CTR-PQZ-0053, B-3 on the source list): each schedule's own fndsaMulti rows checked as the plugin's Validate
+        (
+            "schedule_rules: the source list's fndsaMulti rows read unchecked",
+            [(ADD_SCHED, "        why = (m, mst) != (None, None) and multi_refusal(m, mst)\n", "        why = None\n")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "TypeError: string indices must be integers",
         ),
     ],
 }

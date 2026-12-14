@@ -71,6 +71,26 @@ _pc.loader.exec_module(_pcm)
 RESERVED = _pcm.ADDR  # one list: patch-chainspec.py's, the plugin's PqzAddresses.Reserved
 
 
+def multi_refusal(m, mst):
+    """review B-3: fndsaMulti / fndsaMultiSelftestGas as the plugin's Validate takes them, the shape first (a list of
+    seven objects of exactly k and gas, each an int, never a bool or a float), then the values (k 3 .. 9 each once, gas
+    positive, the self-test price a positive int): the refusal's text, or None"""
+    if (
+        type(m) is not list
+        or len(m) != len(MULTI_K)
+        or any(
+            type(r) is not dict or set(r) != {"k", "gas"} or type(r["k"]) is not int or type(r["gas"]) is not int
+            for r in m
+        )
+        or sorted(r["k"] for r in m) != list(MULTI_K)
+        or any(r["gas"] <= 0 for r in m)
+        or type(mst) is not int
+        or mst <= 0
+    ):
+        return f"fndsaMulti {m!r} / fndsaMultiSelftestGas {mst!r}: not seven rows k 3 .. 9 each once with a positive gas and a positive self-test price"
+    return None
+
+
 def kept_prices(s):
     """every price under keep and no rise, in the plugin's PqzSchedule.KeptPrices order: (the key a drop names, the figure
     a rise names, the price or None) for the five VERIFY keys, then fndsaMulti's seven rows and fndsaMultiSelftestGas
@@ -85,7 +105,13 @@ def kept_prices(s):
 
 def schedule_rules(sch):
     """fndsa-precompile FP-4 and CTR-PQZ-0052 / 0053, as the plugin's CheckKeys: the first broken rule over the whole list
-    (each schedule against the one before it), or None."""
+    (each schedule against the one before it), or None. Each schedule's own fndsaMulti and fndsaMultiSelftestGas, when it
+    carries either, pass B-3's test first, as the plugin's Validate (re-review R1-1)."""
+    for s in sch:
+        m, mst = s.get("fndsaMulti"), s.get("fndsaMultiSelftestGas")
+        why = (m, mst) != (None, None) and multi_refusal(m, mst)
+        if why:
+            return f"engine.Pqz schedule {s.get('timestamp')}: {why}"
     for a, b in zip(sch, sch[1:]):
         at = hex(int(str(b["timestamp"]), 0))
         for (key, name, old), (_, _, new) in zip(kept_prices(a), kept_prices(b)):
@@ -139,23 +165,9 @@ def main(src, cal, ts, out, *flags):
     multi = "--fndsa-multi" in flags
     if multi:
         m, mst = cs.get("fndsaMulti"), cs.get("fndsaMultiSelftestGas")
-        # review B-3: the shape first (a list of seven objects of exactly k and gas, each an int, never a bool or a
-        # float), then the values (k 3 .. 9 each once, gas positive): a named refusal, never a trace
-        if (
-            type(m) is not list
-            or len(m) != len(MULTI_K)
-            or any(
-                type(r) is not dict or set(r) != {"k", "gas"} or type(r["k"]) is not int or type(r["gas"]) is not int
-                for r in m
-            )
-            or sorted(r["k"] for r in m) != list(MULTI_K)
-            or any(r["gas"] <= 0 for r in m)
-            or type(mst) is not int
-            or mst <= 0
-        ):
-            sys.exit(
-                f"{cal}: fndsaMulti {m!r} / fndsaMultiSelftestGas {mst!r}: not seven rows k 3 .. 9 each once with a positive gas and a positive self-test price"
-            )
+        why = multi_refusal(m, mst)
+        if why:
+            sys.exit(f"{cal}: {why}")
     s = copy.deepcopy(sch[-1])
     s["timestamp"] = hex(t)
     old = {KEY(r): r["gas"] for r in s["pqz"]}
@@ -464,6 +476,22 @@ def check():
             "the third dropped", "PQ_KEY_DROPPED fndsaMulti 0x2:", ms("0x0"), ms("0x1"), dict(sched, timestamp="0x2")
         )
         broken("the third raised", "PQ_PRICE_RAISED fndsaMulti[k=9] 0x2 ", ms("0x0"), ms("0x1"), ms("0x2", 9, 1))
+        # re-review R1-1: the source list's own fndsaMulti rows pass B-3's test (as the plugin's Validate refuses them),
+        # a named refusal, never a trace or a verdict on the last of two rows of one k
+        rows = ms("0x0")["fndsaMulti"]
+        for name, bad in (
+            ("a row 'x'", dict(fndsaMulti=rows[1:] + ["x"])),
+            ("gas '1'", dict(fndsaMulti=[dict(rows[0], gas="1")] + rows[1:])),
+            ("a duplicate k, the first row higher", dict(fndsaMulti=[dict(rows[0], gas=2000)] + rows)),
+            ("rows without a self-test price", dict(fndsaMultiSelftestGas=None)),
+            ("a self-test price without rows", dict(fndsaMulti=None)),
+        ):
+            for at in (0, 1):
+                lst = [ms("0x0"), ms("0x1")]
+                lst[at] |= bad
+                broken(f"{name} in schedule {at}", f"engine.Pqz schedule 0x{at}: fndsaMulti ", *lst)
+        chainspec([ms("0x0") | dict(fndsaMulti=rows[1:] + ["x"])])
+        refused("a hand-edited row 'x'", "engine.Pqz schedule 0x0: fndsaMulti ", "--fndsa-multi")
         # the same verdict before anything is written: a hand-edited chain spec, and a calibration output one above
         chainspec([ms("0x0"), dict(sched, timestamp="0x1")])
         json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
