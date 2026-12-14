@@ -72,20 +72,20 @@ contract FnDsaTest is PqVectors {
     }
 
     function test_kat_fndsa512() public {
-        _uaVector("fndsa512", address(new FndsaVerifier(PqUA.FNDSA512)), PqUA.FNDSA512);
+        _uaVector("fndsa512", address(new FndsaVerifier(PqUA.FNDSA512, address(0), "", "", 0)), PqUA.FNDSA512);
     }
 
     /// CTR-UA-0040: the `fndsa1024` row of pq_kat.json (clientkeys, noble 0.7.1) and its mutations through the verifier.
     function test_kat_fndsa1024() public {
-        _uaVector("fndsa1024", address(new FndsaVerifier(PqUA.FNDSA1024)), PqUA.FNDSA1024);
+        _uaVector("fndsa1024", address(new FndsaVerifier(PqUA.FNDSA1024, address(0), "", "", 0)), PqUA.FNDSA1024);
     }
 
     /// The verifier's kind picks its parameters: one deployment per Falcon kind; any other kind is refused at construction, and
     /// neither size accepts the other's key or signature.
     function test_fndsaVerifier_kind() public {
         string memory kat = _kat();
-        FndsaVerifier v512 = new FndsaVerifier(PqUA.FNDSA512);
-        FndsaVerifier v1024 = new FndsaVerifier(PqUA.FNDSA1024);
+        FndsaVerifier v512 = new FndsaVerifier(PqUA.FNDSA512, address(0), "", "", 0);
+        FndsaVerifier v1024 = new FndsaVerifier(PqUA.FNDSA1024, address(0), "", "", 0);
         assertEq(v512.KIND(), PqUA.FNDSA512);
         assertEq(v1024.KIND(), PqUA.FNDSA1024);
         uint16[4] memory others = [uint16(0x0131), 0x0133, 0x0134, 0x0136];
@@ -130,7 +130,7 @@ contract FnDsaTest is PqVectors {
     }
 
     function deployVerifier(uint16 kind) external returns (address) {
-        return address(new FndsaVerifier(kind));
+        return address(new FndsaVerifier(kind, address(0), "", "", 0));
     }
 
     /// CTR-UA-0040: the NIST round-3 Falcon-1024 KATs (falcon1024-KAT.rsp of Falcon-Round3.zip, both SHA-256 pinned by
@@ -175,7 +175,7 @@ contract FnDsaTest is PqVectors {
     /// a 898-byte pk, "−0", a set unused bit, the unpadded form.
     function test_malformed_fndsa() public {
         string memory kat = _kat();
-        FndsaVerifier v = new FndsaVerifier(PqUA.FNDSA512);
+        FndsaVerifier v = new FndsaVerifier(PqUA.FNDSA512, address(0), "", "", 0);
         bytes memory pk = _k(kat, "fndsa512", "pk");
         bytes memory sig = _k(kat, "fndsa512", "sig");
         bytes32 m = bytes32(_k(kat, "fndsa512", "ua_msg"));
@@ -197,7 +197,7 @@ contract FnDsaTest is PqVectors {
     /// The same for `fndsa1024` (pq_kat.json's row): headers `0x0A` / `0x3A`, 1,793 / 1,280 B, every pinned check.
     function test_malformed_fndsa1024() public {
         string memory kat = _kat();
-        FndsaVerifier v = new FndsaVerifier(PqUA.FNDSA1024);
+        FndsaVerifier v = new FndsaVerifier(PqUA.FNDSA1024, address(0), "", "", 0);
         bytes memory pk = _k(kat, "fndsa1024", "pk");
         bytes memory sig = _k(kat, "fndsa1024", "sig");
         bytes32 m = bytes32(_k(kat, "fndsa1024", "ua_msg"));

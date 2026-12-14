@@ -99,8 +99,8 @@ contract PqGasTest is Test {
         uint256 g1 = gasleft();
         p.run(11);
         uint256 perm = ((g1 - gasleft()) - (g0 - g1)) / 10;
-        uint256 fn = _one(_kat(), "fndsa512", address(new FndsaVerifier(PqUA.FNDSA512)));
-        uint256 fn1024 = _one(_kat(), "fndsa1024", address(new FndsaVerifier(PqUA.FNDSA1024)));
+        uint256 fn = _one(_kat(), "fndsa512", address(new FndsaVerifier(PqUA.FNDSA512, address(0), "", "", 0)));
+        uint256 fn1024 = _one(_kat(), "fndsa1024", address(new FndsaVerifier(PqUA.FNDSA1024, address(0), "", "", 0)));
         console2.log("keccak-f[1600] permutation", perm);
         console2.log("fndsa512 verify (valid)", fn);
         console2.log("fndsa1024 verify (valid)", fn1024);
@@ -237,7 +237,7 @@ contract PqGasTest is Test {
         uint16[3] memory kinds = [PqUA.MLDSA44, PqUA.MLDSA65, PqUA.MLDSA87];
         uint256[3] memory bound = [uint256(4_250_000), 5_950_000, 8_850_000];
         for (uint256 i; i < 3; ++i) {
-            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "");
+            MldsaVerifier v = new MldsaVerifier(kinds[i], address(0), "", "", 0);
             bytes memory pk = vm.parseJsonBytes(_kat(), string.concat(".kinds.", names[i], ".pk"));
             for (uint256 p; p < v.expandedKeyParts(); ++p) {
                 vm.resumeGasMetering();
@@ -282,8 +282,8 @@ contract PqGasTest is Test {
 
     function test_gas_mldsa() public {
         string memory kat = _kat();
-        uint256 c44 = _one(kat, "mldsa44", address(new MldsaVerifier(PqUA.MLDSA44, address(0), "", "")));
-        uint256 c65 = _one(kat, "mldsa65", address(new MldsaVerifier(PqUA.MLDSA65, address(0), "", "")));
+        uint256 c44 = _one(kat, "mldsa44", address(new MldsaVerifier(PqUA.MLDSA44, address(0), "", "", 0)));
+        uint256 c65 = _one(kat, "mldsa65", address(new MldsaVerifier(PqUA.MLDSA65, address(0), "", "", 0)));
         uint256 e44 = _expanded(kat, "mldsa44", 44);
         uint256 e65 = _expanded(kat, "mldsa65", 65);
         console2.log("mldsa44 verify (valid, FIPS 204 key)", c44);

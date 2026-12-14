@@ -1,0 +1,10 @@
+# U5 mutants at commit 8d338a6ad (name | outcome | test)
+mx-by-position | killed | python3 -I script/onchain/verifiers.py --self-check
+sc-one-flag | killed | python3 -I script/test_deploybook.py
+alt-one-flag | killed | python3 -I script/onchain/test_mldsa_on.py
+gr-no-verifierof | killed | python3 -I script/onchain/test_mldsa_on.py
+e2e-profile-any-genesis | killed | python3 -I script/pqz/e2e.py --self-test
+e2e-profile-overrides-listed | killed | python3 -I script/pqz/e2e.py --self-test
+e2e-fixed-addresses | killed | python3 -I script/pqz/e2e.py --self-test
+e2e-wrapper-ignored | killed | python3 -I script/pqz/e2e.py --self-test
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
