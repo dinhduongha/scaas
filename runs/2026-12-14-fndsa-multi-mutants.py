@@ -134,6 +134,8 @@ NETH = "pqz-core/nethermind/Nethermind.Pqz/"
 MULTI_CS = NETH + "FnDsaMultiPrecompile.cs"
 SCHED_CS = NETH + "PqzChainSpecEngineParameters.cs"
 PLUGIN_CS = NETH + "PqzPlugin.cs"
+CAL_MULTI = "pqz-core/nethermind/Calibrate/FnDsaMulti.cs"
+ADD_SCHED = "pqz-core/nethermind/chain/add-schedule.py"
 
 
 def plugin_test(name):
@@ -663,6 +665,39 @@ TASKS = {
               '        if (input.Length > PqzNative.FnDsaMultiMaxInput) return Result<byte[]>.Fail("FNDSA_MULTI: input over FNDSA_MULTI_MAX_INPUT");\n')],
             plugin_test("FnDsaMulti_length_bounds_and_the_limit"),
             "  Failed FnDsaMulti_length_bounds_and_the_limit",
+        ),
+    ],
+    # Task 14: Calibrate's FNDSA_MULTI corpus check and output, add-schedule.py --fndsa-multi
+    "t14": [
+        (
+            "a corpus with 32 inputs at a k accepted",
+            [(CAL_MULTI, "            if (x.Count < PerK) throw", "            if (x.Count < PerK - 1) throw")],
+            plugin_test("FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k"),
+            "  Failed FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k",
+        ),
+        (
+            "an input of another count accepted at a k",
+            [(CAL_MULTI, " || (i[1] << 8 | i[2]) != 1 << k) is { } bad)", ") is { } bad)")],
+            plugin_test("FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k"),
+            "  Failed FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k",
+        ),
+        (
+            "the self-test price the largest row",
+            [(CAL_MULTI, '        ["fndsaMultiSelftestGas"] = gas.Values.Min(),', '        ["fndsaMultiSelftestGas"] = gas.Values.Max(),')],
+            plugin_test("FnDsaMulti_output_is_the_schedule_form"),
+            "  Failed FnDsaMulti_output_is_the_schedule_form",
+        ),
+        (
+            "add-schedule.py accepting a calibration output without a row",
+            [(ADD_SCHED, "!= list(MULTI_K)", "!= list(MULTI_K)[: len(m)]")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: --fndsa-multi a missing row",
+        ),
+        (
+            "add-schedule.py --fndsa-multi alone importing PQZ rows",
+            [(ADD_SCHED, 'if "--ops" in flags or not multi else []', "if True else []")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "KeyError: 'pqz'",
         ),
     ],
 }
