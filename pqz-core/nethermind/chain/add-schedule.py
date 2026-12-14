@@ -139,7 +139,14 @@ def fndsa_price(table, kind):
 
 
 def main(src, cal, ts, out, *flags):
-    ops = {int(x) for x in flags[flags.index("--ops") + 1].split(",")} if "--ops" in flags else {7}
+    # --fndsa-multi without --ops replaces no PQZ row (Task 17: the default {7} would drop every op 7 row)
+    ops = (
+        {int(x) for x in flags[flags.index("--ops") + 1].split(",")}
+        if "--ops" in flags
+        else set()
+        if "--fndsa-multi" in flags
+        else {7}
+    )
     idp = flags[flags.index("--id") + 1].lower() if "--id" in flags else "0x"
     if idp in ("pqzl", "pqzh") and idp not in IDS:
         sys.exit(f"--id {idp}: set {SET} has no {idp}")
@@ -405,7 +412,10 @@ def check():
             {"schedules": [{"timestamp": "0x0", "fndsaMulti": mrows, "fndsaMultiSelftestGas": 1003} | k]},
             open(cal, "w"),
         )
-        chainspec([sched, dict(sched, timestamp="0x1", fndsa512Gas=211)])
+        # Task 17: the last schedule holds an op 7 row (the default --ops), which --fndsa-multi alone keeps
+        op7 = dict(row("pqzl", 6), op=7, stmtLen=74752, legs=1, auditorOn=0)
+        s7 = dict(sched, pqz=sched["pqz"] + [op7])
+        chainspec([s7, dict(s7, timestamp="0x1", fndsa512Gas=211)])
         before = json.dumps(json.load(open(src))["engine"]["Pqz"]["schedules"])
         mcal()
         g = main(src, cal, later(), out, "--fndsa-multi")
