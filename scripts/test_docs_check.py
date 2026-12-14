@@ -273,6 +273,46 @@ def main():
     real.rename(sd)
     (sd / "features.toml").write_text(data)
     assert gen().returncode == 0 and check(root).returncode == 0  # the control
+    # C13, re-review 3 of 2026-12-14 (D-1): a refused specs directory is not read either (features.toml, the README),
+    # in --check and in generation, and nothing is written; the control is the same tree without the link, above
+    sys.path.insert(0, str(SCRIPT.parent))
+    import contextlib, io, features_table
+
+    (sd / "features.toml").write_text(data.replace("F✓C◐", "F✓C✓"))  # the table would change
+    sd.rename(real)
+    sd.symlink_to(real, target_is_directory=True)
+    seen, read_text = [], Path.read_text
+    Path.read_text = lambda p, *a, **k: (seen.append(p), read_text(p, *a, **k))[1]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as o:
+            errs, rc = features_table.check(root), features_table.main(["--docs", str(root)])
+    finally:
+        Path.read_text = read_text
+    assert rc == 1 and len(errs) == 1 and "is not a directory of the docs root" in errs[0], (errs, o.getvalue())
+    assert not seen and (real / "README.md").read_text() == readme, seen  # zero reads, zero writes
+    sd.unlink()
+    # D-1: a link loop is a named refusal, never a traceback: the specs directory, a file a feature names, --docs
+    sd.symlink_to(sd)
+    for r in (gen(), subprocess.run([sys.executable, str(ft), "--docs", str(root), "--check"], **cap)):
+        assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+        assert "superpowers/specs is not a directory of the docs root" in r.stdout, r.stdout
+    assert "Traceback" not in check(root).stderr
+    sd.unlink()
+    real.rename(sd)
+    (root / "node" / "loop.md").symlink_to(root / "node" / "loop.md")
+    (sd / "features.toml").write_text(data + '[[feature]]\nname = "Y"\nrules = ["node/loop.md"]\n' + PART)
+    for r in (check(root), gen()):
+        assert r.returncode == 1 and "Y: node/loop.md is outside its directory" in r.stdout, r.stdout + r.stderr
+        assert "Traceback" not in r.stderr, r.stderr
+    assert (sd / "README.md").read_text() == readme
+    (root / "node" / "loop.md").unlink()
+    loop = root.parent / (root.name + "-loop")
+    loop.symlink_to(loop)
+    r = subprocess.run([sys.executable, str(ft), "--docs", str(loop), "--check"], **cap)
+    assert r.returncode == 1 and "Traceback" not in r.stderr and "cannot be read" in r.stdout, r.stdout + r.stderr
+    loop.unlink()
+    (sd / "features.toml").write_text(data)
+    assert gen().returncode == 0 and check(root).returncode == 0  # the control
     # paths: the repo is the parent of --docs; only tracked files count, legacy/ is exempt
     repo = Path(tempfile.mkdtemp())
     (repo / "x" / "legacy").mkdir(parents=True)

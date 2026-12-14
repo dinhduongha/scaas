@@ -12,7 +12,8 @@ holds exactly one marker pair, and nothing is written while an error stands (rev
 features.toml and the README are files of the specs directory themselves (no link out of it), the data's nesting is
 bounded, and the document to write is checked (size, marker pair) before the write (re-review, D-1, D-5).
 The specs and plans directories resolve inside the docs root, a file or decoding error is a named error, and a cell
-holds no line break (re-review 2, D-1, D-6).
+holds no line break (re-review 2, D-1, D-6). A refused directory is not read either, and a link loop is a named
+error (re-review 3, D-1).
 """
 
 import re, sys, tomllib
@@ -86,7 +87,7 @@ def inside(root, ref):
         if Path(ref).is_absolute() or ".." in Path(ref).parts:
             return False
         return (root / ref).resolve().is_relative_to(root.resolve())
-    except (ValueError, OSError):  # a NUL in the name, a link loop
+    except (ValueError, OSError, RuntimeError):  # a NUL in the name; a link loop (RuntimeError before 3.13)
         return False
 
 
@@ -95,13 +96,22 @@ def own(sd, name):
     return not (sd / name).is_symlink() and inside(sd, name)
 
 
+def roots(docs):
+    """The error of a specs or plans directory that does not resolve inside the docs root, or None."""
+    for name in ("specs", "plans"):  # a linked directory is not its own trusted root: inside() compares against it
+        try:
+            ok = (docs / "superpowers" / name).resolve().is_relative_to(docs.resolve())
+        except (OSError, RuntimeError):  # a link loop: RuntimeError before Python 3.13, OSError from it on
+            ok = False
+        if not ok:
+            return f"superpowers/{name} is not a directory of the docs root (a link out of it, or a link loop)"
+    return None
+
+
 def table(docs):
     """The table's lines and the data's errors."""
     sd, pd = docs / "superpowers" / "specs", docs / "superpowers" / "plans"
     rows = ["| Feature | Specs | Plans | State per part: S P B A | Note |", "|---|---|---|---|---|"]
-    for d in (sd, pd):  # a linked directory is not its own trusted root: inside() below compares against it
-        if not d.resolve().is_relative_to(docs.resolve()):
-            return rows, [f"superpowers/{d.name} is not a directory of the docs root (a link out of it)"]
     feats, errs = load(sd)
     if errs:
         return rows, errs
@@ -166,9 +176,13 @@ def readme(docs):
 def read(docs):
     """The block to write, the README's text and span, and every error; a file or decoding error is one of them."""
     try:
+        e = roots(docs)
+        if e:  # before any file of them is opened: a refused directory is neither read nor written
+            return "", "", None, [e]
         want, errs = block(docs)
         s, at, e = readme(docs)
-    except (OSError, ValueError) as x:  # an overlong name, a missing or unreadable file, bytes that are not UTF-8
+    # an overlong name, a missing or unreadable file, bytes that are not UTF-8, a link loop
+    except (OSError, ValueError, RuntimeError) as x:
         return "", "", None, [f"the feature table's files cannot be read ({type(x).__name__})"]
     return want, s, at, errs + ([e] if e else [])
 
@@ -182,7 +196,11 @@ def check(docs):
 
 
 def main(argv):
-    docs = Path(argv[argv.index("--docs") + 1]).resolve() if "--docs" in argv else DOCS
+    try:
+        docs = Path(argv[argv.index("--docs") + 1]).resolve() if "--docs" in argv else DOCS
+    except (OSError, RuntimeError) as x:  # --docs is a link loop
+        print(f"  ERROR: the docs root cannot be read ({type(x).__name__})\nfeatures_table: 1 error(s)")
+        return 1
     if "--check" in argv:
         errs = check(docs)
         for e in errs:
