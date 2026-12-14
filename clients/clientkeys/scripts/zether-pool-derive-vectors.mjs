@@ -41,7 +41,7 @@ export function fixture() {
 }
 
 /** One seed's branches and chain on `(chainUid, token)`: `d_0`, `a_0`, and `d_k`, `a_k` (k = 1, 2) per version. */
-function chain(s, f) {
+export function chain(s, f) {
   const pool = zp.poolSeed(s.bip39, s.ua);
   const fvk = zp.fvkSeed(pool, f.chainUid, f.token);
   const ivk = zp.ivkSeed(fvk);

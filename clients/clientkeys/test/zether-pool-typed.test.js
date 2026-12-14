@@ -78,3 +78,127 @@ test("the auditor link hash is zero when off, whatever the link holds", () => {
   assert.equal(auditorLinkHash({ cA: P, dA: P, cCp: P }, false), "0x" + "00".repeat(32));
   assert.notEqual(auditorLinkHash({ cA: P, dA: P, cCp: P }, true), "0x" + "00".repeat(32));
 });
+
+// zether-pool L3 Task 7 (ZAP-0053 "Custody attestation", Codex L3L4 E-2, E-3): the custody rows a cosigner and the
+// building member are held to. A reference of the cosigner's check (the attestation verifies under the member it names,
+// that member is one of the msig's, its digest is the one asked; for role 3 the role-2 attestation kept for the version
+// names the same member and is the landed record's, rebuilt from the registry's kemPkHash word) gives every row's
+// outcome; each refusal row differs from an accepted one in one thing.
+import { secp256k1 } from "@noble/curves/secp256k1.js";
+import { concatBytes as cat, fromHex as fh, hex as hx, keccak_256 as k256 } from "../src/bytes.js";
+import { evmAddress } from "../src/evm.js";
+import { portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
+import { hashStruct } from "../src/evm.js";
+import { PAYMENT_KEM_RECORD_TYPES, paymentKemRecordDigest } from "../src/payment-request.js";
+import { CUSTODY_TYPES } from "../scripts/zether-pool-typed-vectors.mjs";
+import * as zp from "../src/zether-pool.js";
+import { fixture as poolFixture } from "../scripts/zether-pool-derive-vectors.mjs";
+
+/** The kemPkHash seed `n` (A or B of the scenario) gives the msig at version `v`, from ZAP-0054's path. */
+function paymentKemHashOf(sc, n, v) {
+  const s = poolFixture().seeds.find((x) => x.id === sc.seeds[n]);
+  return hx(zp.paymentKem(zp.paymentKemSeed(zp.paymentKemRoot(s.bip39, 1, fh(sc.msig)), v)).kemPkHash);
+}
+
+const custody = file.custody;
+const custodyDigestOf = (m) =>
+  hx(
+    k256(
+      cat(new Uint8Array([0x19, 0x01]), portableDomainSeparator(), hashStruct(CUSTODY_TYPES, "ZetherPoolCustody", m)),
+    ),
+  );
+function signerId(a) {
+  const d = fh(custodyDigestOf(a.message));
+  const sig = fh(a.signature);
+  const rec = cat(Uint8Array.of(sig[64] - 27), sig.subarray(0, 64));
+  const msg = a.signerKind === 1 ? d : uaMessage(a.signerKind, purposeTag("zether-pool"), d);
+  const pub = secp256k1.recoverPublicKey(rec, msg, { prehash: false });
+  const full = secp256k1.Point.fromBytes(pub).toBytes(false);
+  const m = custody.scenario.members
+    .concat([custody.scenario.notMember])
+    .find((x) => (x.kind === 1 ? x.keyData === evmAddress(full).toLowerCase() : x.keyData === hx(full.subarray(1))));
+  return m?.id;
+}
+function cosignerCheck(row) {
+  const { message: m } = row.attestation;
+  const isMember = custody.scenario.members.some((x) => x.id === m.member);
+  if (m.msig !== custody.scenario.msig || m.role !== row.role || m.recordDigest !== row.asked) return "Argument";
+  if (!isMember || signerId(row.attestation) !== m.member) return "Argument";
+  if (row.role !== 3) return "verified";
+  const k = row.kept;
+  if (k === null) return "notVerified";
+  const req = Object.values(custody.scenario.requests).find((q) => row.asked === paymentRequestDigestHex(q));
+  // the landed record's digest rebuilt from the registry's word alone (the record's fields hash kemPk as kemPkHash)
+  const landed = hx(
+    k256(
+      cat(
+        new Uint8Array([0x19, 0x01]),
+        portableDomainSeparator(),
+        hashStruct(PAYMENT_KEM_RECORD_TYPES, "UAPaymentKemRecord", {
+          ua: custody.scenario.msig,
+          family: 1,
+          version: req.kemVersion,
+          scheme: 1,
+          kemPkHash: row.registeredKemPkHash,
+        }),
+      ),
+    ),
+  );
+  if (k.message.recordDigest !== landed || signerId(k) !== k.message.member) return "notVerified";
+  return k.message.member === m.member ? "verified" : "Argument";
+}
+import { paymentRequestDigest } from "../src/payment-request.js";
+const paymentRequestDigestHex = (q) => hx(paymentRequestDigest(q));
+
+test("custody: Task 4's rows unchanged, roles 2 and 3 appended", () => {
+  assert.deepEqual(
+    custody.rows.map((r) => r.name),
+    ["role1/native", "role1/ua", "role2/native", "role2/ua", "role3/native", "role3/ua"],
+  );
+});
+
+test("custody: the cosigner's check gives every row's outcome", () => {
+  assert.equal(custody.checks.length, 14);
+  for (const row of custody.checks) {
+    assert.equal(cosignerCheck(row), row.outcome, row.name);
+    if (row.outcome === "verified") assert.equal(row.member, signerId(row.attestation), row.name);
+    else assert.equal(row.member, undefined, row.name);
+  }
+  const outcomes = custody.checks.map((r) => r.outcome);
+  for (const o of ["verified", "Argument", "notVerified"]) assert.ok(outcomes.includes(o), o);
+  // E-3: both landing orders, the same kept attestation, only the registry's word differs
+  const [b, a] = ["role3/landed-B-kept-A", "role3/landed-A-kept-A"].map((n) =>
+    custody.checks.find((r) => r.name === n),
+  );
+  assert.deepEqual(
+    { ...b, name: 0, outcome: 0, member: 0, registeredKemPkHash: 0 },
+    { ...a, name: 0, outcome: 0, member: 0, registeredKemPkHash: 0 },
+  );
+  assert.notEqual(b.registeredKemPkHash, a.registeredKemPkHash);
+});
+
+test("custody: the attesting call's records, seed A's signed and seed B's refused", () => {
+  const sc = custody.scenario;
+  assert.deepEqual(
+    custody.attesting.map((r) => [r.name, r.outcome]),
+    [
+      ["role1/own", "signed"],
+      ["role1/another-seed", "Argument"],
+      ["role2/own", "signed"],
+      ["role2/another-seed", "Argument"],
+      ["role3/own", "signed"],
+      ["role3/another-seed", "Argument"],
+    ],
+  );
+  for (const r of custody.attesting) {
+    const built = r.outcome === "signed" ? "A" : "B";
+    if (r.role === 2)
+      assert.equal(paymentKemHashOf(sc, built, BigInt(r.record.version)), hx(k256(fh(r.record.kemPk))), r.name);
+    if (r.role === 3)
+      assert.equal(r.record.kemPkHash, paymentKemHashOf(sc, built, BigInt(r.record.kemVersion)), r.name);
+    assert.equal(r.recordDigest === undefined, r.outcome !== "signed", r.name);
+  }
+  const [own, other] = custody.attesting.slice(0, 2).map((r) => r.deposit);
+  assert.notEqual(own.rightPair, other.rightPair);
+  assert.deepEqual({ ...own, rightPair: 0 }, { ...other, rightPair: 0 });
+});

@@ -12,7 +12,13 @@ import { fileURLToPath } from "node:url";
 import { abiEncode, concatBytes, fromHex, hex, keccak_256, utf8ToBytes } from "../src/bytes.js";
 import { TYPED_OPS, encodeType, hashStruct } from "../src/evm.js";
 import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
-import { PORTABLE_DOMAIN, portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
+import { PORTABLE_DOMAIN, deriveUA, portableDomainSeparator, purposeTag, uaMessage } from "../src/ua.js";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
+import { evmAddress } from "../src/evm.js";
+import { paymentKemRecordDigest, paymentRequestDigest } from "../src/payment-request.js";
+import * as zp from "../src/zether-pool.js";
+import { chain as poolChain, fixture as poolFixture } from "./zether-pool-derive-vectors.mjs";
+import { be, secpSign, SECP_N } from "./ua-signers.mjs";
 
 const OUT = process.argv[2] ?? fileURLToPath(new URL("../../../smartcontracts/vectors/zether-pool/", import.meta.url));
 /** The BLS12-381 group order (`ZetherPoolTypes.R`). */
@@ -406,28 +412,211 @@ export const CUSTODY_TYPES = {
   ],
   ZetherPoolCustody: fields("bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest"),
 };
-const custodyRow = (name, memberKind, recordDigest) => {
-  const m = { msig: w("custody.msig"), member: w(`custody.member.${name}`), role: 1, recordDigest };
-  const structHash = hex(hashStruct(CUSTODY_TYPES, "ZetherPoolCustody", m));
-  const typedDigest = hex(
-    keccak_256(concatBytes(new Uint8Array([0x19, 0x01]), portableDomainSeparator(), fromHex(structHash))),
+const custodyDigest = (m) =>
+  hex(
+    keccak_256(
+      concatBytes(
+        new Uint8Array([0x19, 0x01]),
+        portableDomainSeparator(),
+        hashStruct(CUSTODY_TYPES, "ZetherPoolCustody", m),
+      ),
+    ),
   );
-  const row = { name: `role1/${name}`, memberKind, message: m, structHash, typedDigest };
+const custodyRow = (name, memberKind, recordDigest, role = 1, member = w(`custody.member.${name}`)) => {
+  const m = { msig: w("custody.msig"), member, role, recordDigest };
+  const structHash = hex(hashStruct(CUSTODY_TYPES, "ZetherPoolCustody", m));
+  const typedDigest = custodyDigest(m);
+  const row = { name: `role${role}/${name}`, memberKind, message: m, structHash, typedDigest };
   if (name === "ua") row.uaMessage = hex(uaMessage(memberKind, purposeTag("zether-pool"), fromHex(typedDigest)));
   return row;
 };
+
+// Task 7 (ZAP-0053 "Custody attestation", Codex L3L4 E-2, E-3): one msig (`custody.msig`) whose members are A (evm-eoa,
+// native: signs the typed digest), B (secp256k1 UA 0x0108: signs uaMessage under PURPOSE_ZETHER_POOL) and C (evm-eoa); D
+// is no member. A builds with seed pq_kat, B with bip39_test (ua/keys.json), each seed's pool keys and payment KEM root
+// taken for the msig's id on (domain.salt, derivations' token). Version 1: A and B each built a record (one lands);
+// version 7: B's.
+const CUSTODY_SEEDS = { A: "pq_kat", B: "bip39_test" };
+function custodyMember(name, kind) {
+  const sk = BigInt(hex(keccak_256(utf8ToBytes(`custody.key.${name}`)))) % SECP_N;
+  const pub = secp256k1.getPublicKey(be(sk, 32), false);
+  const keyData = kind === 1 ? evmAddress(pub).toLowerCase() : hex(pub.subarray(1));
+  const id = kind === 1 ? hex(concatBytes(new Uint8Array(12), fromHex(keyData))) : hex(deriveUA(kind, pub.subarray(1)));
+  return { name, kind, id, keyData, sk };
+}
+const attest = (signer, m) => {
+  const d = fromHex(custodyDigest(m));
+  return {
+    message: m,
+    signerKind: signer.kind,
+    signature: hex(secpSign(signer.sk, signer.kind === 1 ? d : uaMessage(signer.kind, purposeTag("zether-pool"), d))),
+  };
+};
+function custodyScenario() {
+  const msig = w("custody.msig");
+  const f = poolFixture();
+  const ctx = { chainUid: fromHex(DOMAIN.salt), token: f.token, versions: [1n, 7n] };
+  const token = hex(f.token);
+  const seeds = Object.fromEntries(
+    Object.entries(CUSTODY_SEEDS).map(([n, id]) => {
+      const s = f.seeds.find((x) => x.id === id);
+      return [n, { id, bip39: s.bip39, c: poolChain({ bip39: s.bip39, ua: fromHex(msig) }, ctx) }];
+    }),
+  );
+  const kem = (n, v) => zp.paymentKem(zp.paymentKemSeed(zp.paymentKemRoot(seeds[n].bip39, 1, fromHex(msig)), v));
+  const aK = (n, v) => hex(zp.fr32(seeds[n].c.versions.find((x) => x.version === v).addresses[0].a));
+  const kemRecord = (n, v) => ({ ua: msig, family: 1, version: Number(v), kemPk: hex(kem(n, v).kemPk) });
+  const request = (n, v, seq, keyOf = n) => ({
+    ua: msig,
+    family: 1,
+    chainUid: DOMAIN.salt,
+    token,
+    seq,
+    kemVersion: Number(v),
+    kemPkHash: hex(kem(keyOf, v).kemPkHash),
+    k: 1,
+    aK: aK(n, v),
+  });
+  const empty = { kemScheme: 0, kemCt: "0x", sealedNote: "0x", creatorMemo: "0x" };
+  // a public self-deposit of the msig built by seed n: rightPair = hash2(PAIR, a_0, rho), rho of source 2
+  const deposit = (n) => {
+    const c = seeds[n].c;
+    const salt = bytes("custody.salt", 16);
+    const rho = zp.rho(c.fvk, { ...ctx, source: 2, nonce: 4n, salt: fromHex(salt), owner: c.a0 });
+    return {
+      chainUid: DOMAIN.salt,
+      depositor: msig,
+      denomination: 1000000,
+      rightPair: hex(zp.fr32(zp.hash2(zp.TAG.PAIR, c.a0, rho))),
+      salt,
+      nonce: 4,
+      deliveryHash: deliveryHash({
+        kemScheme: 0,
+        kemCt: new Uint8Array(),
+        sealedNote: new Uint8Array(),
+        creatorMemo: new Uint8Array(),
+      }),
+      validUntilBlock: 998000,
+    };
+  };
+  return { msig, token, seeds, kem, kemRecord, request, deposit, empty };
+}
+
 export function custodyVectors(rows) {
   const deposit = rows.find((r) => r.name === "depositPublic").signedDigest;
   const typeString = encodeType(CUSTODY_TYPES, "ZetherPoolCustody");
+  const sc = custodyScenario();
+  const [A, B, C, D] = [
+    custodyMember("A", 1),
+    custodyMember("B", 0x0108),
+    custodyMember("C", 1),
+    custodyMember("D", 1),
+  ];
+  const kd = (r) => hex(paymentKemRecordDigest(r));
+  const rd = (r) => hex(paymentRequestDigest(r));
+  const ownDeposit = sc.deposit("A");
+  const depA = digest(DOMAIN, "ZetherPoolDepositPublic", ownDeposit);
+  const [kemA1, kemB1, kemB7] = [sc.kemRecord("A", 1n), sc.kemRecord("B", 1n), sc.kemRecord("B", 7n)];
+  const [reqA1, reqB1, reqA7] = [sc.request("A", 1n, 0), sc.request("B", 1n, 0), sc.request("A", 7n, 1, "B")];
+  const hashOf = (n, v) => hex(sc.kem(n, v).kemPkHash);
+  const msg = (member, role, recordDigest) => ({ msig: sc.msig, member: member.id, role, recordDigest });
+  const role2 = (m, rec) => attest(m, msg(m, 2, kd(rec)));
+  const check = (name, role, asked, attestation, outcome, extra = {}) => ({
+    name,
+    role,
+    asked,
+    attestation,
+    ...extra,
+    outcome,
+  });
+  const k3 = (kept, registered, handed) => ({
+    kept: kept ?? null,
+    ...(handed ? { handed } : {}),
+    registeredKemPkHash: registered,
+  });
+  const checks = [
+    check("role1/native", 1, depA, attest(A, msg(A, 1, depA)), "verified", { member: A.id }),
+    check("role1/ua", 1, depA, attest(B, msg(B, 1, depA)), "verified", { member: B.id }),
+    check("role2/native", 2, kd(kemA1), role2(A, kemA1), "verified", { member: A.id }),
+    check("role2/ua", 2, kd(kemB1), role2(B, kemB1), "verified", { member: B.id }),
+    check("role3/native", 3, rd(reqA1), attest(A, msg(A, 3, rd(reqA1))), "verified", {
+      member: A.id,
+      ...k3(role2(A, kemA1), hashOf("A", 1n)),
+    }),
+    check("names-C-signed-by-A", 1, depA, attest(A, msg(C, 1, depA)), "Argument"),
+    check("not-a-member", 1, depA, attest(D, msg(D, 1, depA)), "Argument"),
+    check("another-record-digest", 1, depA, attest(A, msg(A, 1, deposit)), "Argument"),
+    check("role3/another-request-digest", 3, rd(reqA1), attest(A, msg(A, 3, rd(reqB1))), "Argument", {
+      ...k3(role2(A, kemA1), hashOf("A", 1n)),
+    }),
+    check("role3/A-for-a-version-B-made", 3, rd(reqA7), attest(A, msg(A, 3, rd(reqA7))), "Argument", {
+      ...k3(role2(B, kemB7), hashOf("B", 7n)),
+    }),
+    check("role3/B-own-role2-handed-A-kept", 3, rd(reqB1), attest(B, msg(B, 3, rd(reqB1))), "Argument", {
+      ...k3(role2(A, kemA1), hashOf("A", 1n), role2(B, kemB1)),
+    }),
+    check("role3/none-kept", 3, rd(reqA1), attest(A, msg(A, 3, rd(reqA1))), "notVerified", {
+      ...k3(null, hashOf("A", 1n)),
+    }),
+    check("role3/landed-B-kept-A", 3, rd(reqA1), attest(A, msg(A, 3, rd(reqA1))), "notVerified", {
+      ...k3(role2(A, kemA1), hashOf("B", 1n)),
+    }),
+    check("role3/landed-A-kept-A", 3, rd(reqA1), attest(A, msg(A, 3, rd(reqA1))), "verified", {
+      member: A.id,
+      ...k3(role2(A, kemA1), hashOf("A", 1n)),
+    }),
+  ];
+  // the attesting call (E-2) on seed A's handle for the msig: the record built by seed A is signed, seed B's refused
+  const att = (name, role, input, outcome, recordDigest) => ({
+    name,
+    role,
+    seed: CUSTODY_SEEDS.A,
+    ...input,
+    outcome,
+    ...(outcome === "signed" ? { recordDigest } : {}),
+  });
+  const attesting = [
+    att("role1/own", 1, { deposit: ownDeposit, request: null, delivery: sc.empty }, "signed", depA),
+    att("role1/another-seed", 1, { deposit: sc.deposit("B"), request: null, delivery: sc.empty }, "Argument"),
+    att("role2/own", 2, { record: kemA1 }, "signed", kd(kemA1)),
+    att("role2/another-seed", 2, { record: kemB1 }, "Argument"),
+    att("role3/own", 3, { record: reqA1 }, "signed", rd(reqA1)),
+    att("role3/another-seed", 3, { record: reqB1 }, "Argument"),
+  ];
+  const pub = (m) => ({ name: m.name, kind: m.kind, id: m.id, keyData: m.keyData });
   return {
     note:
-      "ZAP-53 custody attestation (zether-pool L3 Task 4): ZetherPoolCustody under the portable domain; role 1's " +
+      "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's " +
       "recordDigest is rows' depositPublic signedDigest. memberKind 0x0001 (evm-eoa, native: signs typedDigest) or " +
-      "0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7 appends roles 2, 3.",
+      "0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a " +
+      "UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two " +
+      "building seeds; checks: the cosigner's check (asked digest, the attestation, for role 3 the role-2 attestation " +
+      "kept for the version and the registry's kemPkHash word for it; outcome verified with the member shown, Argument, " +
+      "or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or " +
+      "Argument with nothing signed).",
     domain: PORTABLE_DOMAIN,
     typeString,
     typehash: hex(keccak_256(utf8ToBytes(typeString))),
-    rows: [custodyRow("native", 0x0001, deposit), custodyRow("ua", 0x0108, deposit)],
+    rows: [
+      custodyRow("native", 0x0001, deposit),
+      custodyRow("ua", 0x0108, deposit),
+      custodyRow("native", 0x0001, kd(kemA1), 2, A.id),
+      custodyRow("ua", 0x0108, kd(kemB1), 2, B.id),
+      custodyRow("native", 0x0001, rd(reqA1), 3, A.id),
+      custodyRow("ua", 0x0108, rd(reqB1), 3, B.id),
+    ],
+    scenario: {
+      msig: sc.msig,
+      chainUid: DOMAIN.salt,
+      token: sc.token,
+      members: [A, B, C].map(pub),
+      notMember: pub(D),
+      seeds: CUSTODY_SEEDS,
+      kemRecords: { A1: kemA1, B1: kemB1, B7: kemB7 },
+      requests: { A1: reqA1, B1: reqB1, A7: reqA7 },
+    },
+    checks,
+    attesting,
   };
 }
 
