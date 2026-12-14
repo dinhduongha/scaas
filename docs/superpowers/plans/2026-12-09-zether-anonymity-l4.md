@@ -503,6 +503,9 @@ scan and an import of one note merge to one by `(pool, leafIndex)`.
 
 **Restated from the spec (round 2):** ZAP-0077's round-2 control (review Z-14): a received `LINEAGE` note from a public deposit at a full tree shown with the cooperative exit (ZAP-0069), the same note below a full tree shown spendable as control.
 
+**Added (spec fix of 2026-12-14, the Codex full read, B-26; controller call 299).** The scan keeps, per accepted note, the `kemVersion` `poolScan` returns
+(L3 Task 21); a scanned note's `k` counts as used for that version alone (Task 13's default). No read is added.
+
 - [ ] **Step 1: tests:** ZAP-0053's recovery list over `state.json` on a fresh spend wallet and a fresh auditor
   (Task 27) against the log-less recording node, the trace held to Task 4's rule; each note state reached by one
   fixture and shown under its name; the tier rows (a full handle: an own hidden deposit's value `unknown`, a `wMemo`
@@ -530,6 +533,10 @@ the facade's tree call and uses the list only when that root is one of `poolAspR
 block; any other list is dropped, `AspListRefused`, local, nothing sent, its notes shown "no verified witness".
 
 **Restated from the spec (round 2):** ZAP-0056 (round-2 review Z-7): a list whose root is in the ring at the head only is kept for proving alone (at most 30 such lists, each within the caller's size limit), never for a note's state, and dropped once its root leaves the head ring; test: under `NAMED_ASP`, more than 30 ASP posts between the final block and the head, the label in a held list whose root is in the head ring only: proved from that list and landed, the note's state still the final scan's.
+
+**Added (spec fix of 2026-12-14, the Codex full read, C-5).** The facade's ASP root call is sparse (L3 Task 2). Test: `asp_list_at_the_last_position`
+(a 36-byte list naming position `0xffffffff`: used when its root is in the ring, `AspListRefused` when it is not,
+each within the memory bound of L3's row).
 
 - [ ] **Step 1: tests:** a list that rebuilds no posted root, one a byte over the caller's limit (and one at the
   limit, used: the accept twin), one with a duplicate position: each `AspListRefused` with zero requests after the
@@ -559,6 +566,14 @@ for any channel, and the SDK sends them nowhere. A view handle keeps the import 
 marked, a spent one followed (ZAP-0056). Tests: `imported_note_with_excluded_label_shown_excluded`,
 `imported_unpassed_delivery_shown_unpassed`, `imported_spent_note_followed_on_the_spend_handle`; mutant
 `imp-skips-the-label-check` killed by the first.
+
+**Added (spec fix of 2026-12-14, the Codex full read, A-1 / B-25 / C-3).** ZAP-0077's row, ZAP-0078 "Kept": the resend is built for a deposit this
+wallet made for another owner and, under `CREATOR`, for a withdraw of either form with an in-pool transfer: the
+delivery is its change's, at the landed spend record's `changeIndex`, sealed under the `kemPk` of the request kept
+with that operation (Task 5), the opening rebuilt and matched to the canonical leaf by L3 Task 21. Tests:
+`in_pool_change_resent_and_imported` (both withdraws, after a restart, the payee's import merging the note);
+`no_resend_from_an_attempt_that_did_not_land` (fees 2 and 5). Mutant: `resend-request-of-another-attempt`, killed by
+the second.
 
 - [ ] **Step 1: tests:** ZAP-0054's import tests (a valid, a wrong-amount, a wrong-position, a spent and a
   duplicate opening); the request trace of a refused import equal to that of an accepted one; a resend made with
@@ -854,6 +869,10 @@ reads unchanged), `per_version_handle_of_a_shared_version_watches_and_issues_non
 version's deliveries), `shared_and_full_handles_issue_for_a_shared_version_token` (the control); mutant
 `request-skips-the-carried-entry-check`, killed by the second and third.
 
+**Added (spec fix of 2026-12-14, the Codex full read, B-26).** Test: `default_k_per_version_after_a_restore` (two shared versions 1 and 7, one paid
+`k` = 20 under 7: the default `k` is 21 under 7 and 1 under 1, in both orders of the version list, no read beyond the
+scan's). Mutant: `k-used-counted-for-first-version`, killed by the reversed order.
+
 - [ ] **Step 1: tests:** a `kemPkHash` of another seed refused, the own one issued; two requests with two `k`;
   the gap limit reached refused as `ua-rs` names it and a `k` freed by a received note issued; a request on each
   view handle issued (the positive control of Task 16's refusals).
@@ -916,6 +935,13 @@ shown "not verified" and nothing is approved by default; an approved role-2 atte
 attesting member is shown with who can spend, recover and ragequit.
 
 **Restated from the spec (round 2):** ZAP-0053 (round-2 review Z-5): role 1 attests the prepared deposit: its signed struct, the payee's request or none, and its delivery; `ua-rs` rebuilds `rightPair` and `deliveryHash` from them and attests only a record this seed built (L3 Task 13). The call's inputs for role 1 are those three.
+
+**Added (spec fix of 2026-12-14, the Codex full read, C-1, A-4; controller call 298).** ZAP-0077's row: for role 1 the attestation binds the payee
+(L3 Task 13), and `zether_anon_custody_check` takes the payee the cosigner is shown (the proposal's request, or self)
+with the deposit and the attestation; a request replaced in the proposal alone is `CustodyAttestationRefused`, and
+the payee shown is the attested one. "The member's registered key" above reads as L3 Task 13 says for a native
+member. Tests: `role1_check_refuses_a_swapped_request` (another payee's valid request, then self; the builder's
+request approved and its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by it.
 
 - [ ] **Step 1: tests** (ZAP-0053's vectors through the SDK): an attestation naming another member; one bound to
   another digest; a role-3 attestation by a member other than the version's; one handed with that member's own
@@ -1005,6 +1031,15 @@ to both caps: regular gas over the per-transaction cap or regular + state over t
 nothing sent. A token fee has no cap of the SDK's (ZAP-0077): no code adds one.
 
 **Restated from the spec (round 2):** ZAP-0078 (round-2 review Z-9): test: a first `CHAIN_DERIVED` public deposit (`poolDepositCount() = 0`) quoted at its first-insert row, the next one at the steady row.
+
+**Added (spec fix of 2026-12-14, the Codex full read, B-27 / C-4).** "CLI-SDK-0009's estimate rule" above and "no row: the estimate" in Step 1 read:
+CLI-SDK-0009's next sources in its order (the module tables, the reference table the chain profile opts in to, then
+the app's own figure, with the margin); never an estimate request, since these operations decrypt in `prepare`
+(OPL-0007). With no figure from any source: `GasUnquoted` on a self-relay, zero sends; through a gateway the gas is
+reported unquoted and the quote is not refused. Tests: `no_row_no_figure_self_relay_is_gas_unquoted` and
+`no_row_no_figure_gateway_quote_is_unquoted`, each with zero estimate requests in the recorded trace; the app's
+figure used and named, and a measured row, as the controls. Mutant: `gas-estimate-request-on-missing-row`, killed by
+the trace.
 
 - [ ] **Step 1: tests:** each entry quoted with the row of its variant on a fixture table; the dearest-row rule
   with no recipient read in the trace; an unknown key field refused; a depositor kind whose verify is over 2^24 and
@@ -1270,6 +1305,16 @@ event and nonce). A gateway's status never ends a row (Task 18).
 
 **Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-8): an ASP root's ring slot is its `seq`'s while `seq ≤ aspSeq < seq + 30`, compared without subtraction; with `aspSeq < seq` the post has not landed and is pending whatever the slot holds; consumed only when the slot holds another root inside that range. Test: an ASP root of `seq` 42 read at `aspSeq` 41, its slot holding `seq` 12's root: pending, neither landed nor consumed.
 
+**Added (spec fix of 2026-12-14, the Codex full read, C-2, B-24; controller calls 300, 301).** ZAP-0077 "When an operation ends": (1) every kind-1
+withdraw is landed with `payout: unproven`; with an in-pool transfer the result adds `change: proven` (the matched
+delivery proves the transfer, not the public payout); only a hidden-amount withdraw is `payout: proven`. Test:
+`in_pool_withdraw_with_a_repeated_delivery_is_payout_unproven` (two devices of one seed, two recipients, the second
+repeating the first's delivery bytes). Mutant: `payout-proven-on-matched-delivery`, killed by it. (2) When several
+attempts match the landed record (a plain public-amount withdraw built for two relayers at one fee), the operation is
+landed once, the result names every matching attempt and says the relayer paid is not known from state; no event read
+is made. Test: `two_relayers_one_fee_both_attempts_named` (each inclusion order, no logs; fees 2 and 5 naming one
+attempt, the control). Mutant: `landed-names-first-matching-attempt`, killed by the order in which the second lands.
+
 - [ ] **Step 1: tests:** one per fact and class; a `CREATOR` withdraw consumed by the depositor's ragequit shown
   revoked, never landed; a withdraw past its block bound shown expired, never cancelled, and not expired while the
   bound is only below the head; a landed nullifier with another change leaf not "landed" for this row; the follow's
@@ -1365,6 +1410,13 @@ proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero 
 `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first. The payee's amount follows the build's fee (ZAP-0059, ZAP-0075; fix re-read 4, Z-13): `second_build_at_another_fee_hands_the_new_payee_amount`, for both withdraws (a note of 100, a payout of 30: the first build at fee 2 hands 68, the build for the next relayer at fee 5 hands 65 with the kept five terms, shown and confirmed before it is sent; a second build at fee 2 hands 68 again, the control).
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: the re-proved attempt held until that job reads `dead`.
+
+**Added (spec fix of 2026-12-14, the Codex full read, B-23).** ZAP-0060 "A `dead` job seen first": a status `dead` with `POOL_REPROVE` is handled as a
+stale-root answer whether or not `queued` / `POOL_ROOT_STALE` was read before: the consumption read at a final block,
+the attempt's bound, both windows at the head; then landed or consumed, expired, a re-prove (a root gone), or the
+next relayer (both roots held). Tests: `dead_reprove_seen_first_reproves` (the `queued` status never read, the note
+root out of the ring, the bound live: one re-prove sent); `dead_reprove_past_the_bound_expires`;
+`dead_reprove_with_the_note_spent_proves_nothing`. Mutant: `reprove-only-after-queued-stale`, killed by the first.
 
 - [ ] **Step 1: tests:** the first relayer refusing, a second build bound to the second relayer, both attempts
   shown live until one lands, the other then `consumed`; `attempts_are_rows_of_one_group` (two rows, one group id,

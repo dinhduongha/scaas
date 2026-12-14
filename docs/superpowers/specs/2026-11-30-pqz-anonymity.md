@@ -2037,6 +2037,32 @@ next audit round). The owner closed the L0 review loop after this round:
      `"SCAAS-ZAP-VIEWKEY-V2"`; nothing was built on `-V1`, so nothing migrates. Amends calls 76 and 81 (no listed
      version is taken as shared for being unnamed) and call 75 (the wire form) (Codex fix re-read 3 of 2026-12-14,
      P-7; PQP-0126, PQP-0116, PQP-0117; ZAP-0087, ZAP-0077, ZAP-0078; owner: no, the owner may override; SPECIFIED).
+298. Both designs: role 1 of the custody attestation binds the payee. The deposit's signed digest names no payee and a
+     cosigner can open neither the commitment nor the delivery, so a proposal could show a cosigner another payee's
+     valid request beside the same deposit and attestation. Role 1's `recordDigest` is the struct hash of a typed
+     record, `ZetherPoolCustodyDeposit` / `PqzPoolCustodyDeposit`: the deposit's signed digest and the five payee
+     terms (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`; zero or empty for a self-deposit). The cosigner's check
+     rebuilds it with the payee it shows; a request replaced in the proposal alone is `CustodyAttestationRefused`.
+     `ZetherPoolCustody`'s and `PqzPoolCustody`'s own type strings and roles 2 and 3 do not change. Rejected: a sixth
+     field in the custody struct (it moves a type string and rows already generated); a stated limit only. Stated
+     limit kept: the payee is the building member's signed statement, which no cosigner can check against the
+     commitment (the Zether design's Codex full read of 2026-12-14, C-1; ZAP-0053, ZAP-0074, ZAP-0075, ZAP-0077;
+     PQP-0112, PQP-0114, PQP-0116; owner: no, the owner may override; SPECIFIED).
+299. Zether only: `poolScan`, `poolImport` and `poolRecover` return, for a note found by a delivery, the payment KEM
+     version of the key that opened it, beside `k`, so the SDK counts a used `k` for that version alone; this
+     design's `poolScan` already returns it (the same read, B-26; ZAP-0074, ZAP-0077; owner: no, the owner may
+     override; SPECIFIED).
+300. Zether only: every public-amount (kind-1) withdraw is landed with `payout: unproven`, an in-pool transfer
+     reported apart as `change: proven` by its delivery record: the delivery's bytes are public once sent and the
+     change's `ρ′` is fixed by the nullifier and the payee, so another device of the seed can land another recipient
+     under the same change leaf and delivery. The stated limit of 2026-12-13 (review B-1) is read over both forms; no
+     event read and no record field is added (the same read, C-2; ZAP-0077; owner: no, the owner may override;
+     SPECIFIED).
+301. Zether only: when several attempts of one operation match the landed record (a plain public-amount withdraw
+     built for two relayers at one fee: the kind-1 record holds no relayer), the operation is landed once, the result
+     names every matching attempt and says that state does not tell which relayer was paid; where logs are served
+     the event decides, and no event read is required (the same read, B-24; ZAP-0077; owner: no, the owner may
+     override; SPECIFIED).
 
 ## 18. Open questions for the owner
 

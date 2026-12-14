@@ -424,6 +424,13 @@ own non-zero case reference, an input of the exclusion's builder (Tasks 4, 19). 
 row; a list is parsed under a bound (the overview's RR-7); a field element `≥ r`, a page of the wrong length and an
 ASP list naming one position twice are `Argument`.
 
+**Added (spec fix of 2026-12-14, the Codex full read, C-5; this task is built: a follow-up).** ZAP-0076: the ASP root and path calls are sparse. A record
+names any `u32` position, so both are computed from the listed leaves and the empty-subtree hashes for every absent
+node, in work and memory bounded by the record count times the depth, never by the highest position. Row (the tree
+list): a one-record list at position `0xffffffff`, its root and path. Tests: `asp_root_at_the_last_position` (the
+root and path equal to the row, a wrong root refused, run under a fixed memory bound). Mutant: `tree-asp-dense` (the
+gaps filled leaf by leaf), killed by the bound.
+
 - [ ] **Step 1: tests:** the empty root and every insert row with a frontier crossing; the path row; the association
   rows (inserts, an exclusion, inserts after it, equal to the tree rebuilt from scratch with the leaf at 0), the
   exclusion's `siblings` equal to the label's path; an ASP list's root; a sparse ASP list in non-deposit order: the
@@ -642,6 +649,13 @@ the `msig` rows (a version-0-tagged record at current version 1 from one node; n
 agreement; a genuine version-0 record that landed before an `updateMsig`, with agreement), a MuSig2 payee from its
 full key data and with only `Q`, a quorum needing an ERC-1271 member, a `bls12381-multi` payee; refusals
 `AnonRequestUnverified`.
+
+**Added (spec fix of 2026-12-14, the Codex full read, C-1, controller call 298; this task is built: a follow-up).** ZAP-0053 "Role 1 binds the
+payee": the custody list gains the typed record `ZetherPoolCustodyDeposit` (its type string and typehash as the spec
+gives them; rows: a deposit for a payee with the five terms set, a self-deposit with the five terms zero, each term
+changed alone giving another hash), and every role-1 custody row takes that record's hash as `recordDigest`.
+`ZetherPoolCustody`'s own type string and the role-2 and role-3 rows do not move. Refusal rows for Task 13: the
+attestation for payee X checked beside payee Y's request, and beside "self".
 
 - [ ] **Steps 1–4:** the generators' tests, red, implement, generate, green; G-ck; the existing rows of both files
   byte-identical.
@@ -949,6 +963,19 @@ Task 12 (role 3's own-seed check is Task 12's; fix round 2, R2-4).
   registered, and requires the kept attestation's `recordDigest` equal to it; otherwise the kept attestation
   counts as none kept: "the version's member is not verified", nothing approved.
 
+**Added (spec fix of 2026-12-14, the Codex full read, C-1, A-4; controller call 298).** ZAP-0053 "Role 1 binds the payee": the role-1 attesting
+call builds `recordDigest` as the hash of `ZetherPoolCustodyDeposit` over the deposit's signed digest and the five
+terms of the request it checked `rightPair` against (all zero for self); the cosigner's check takes, beside the
+deposit and the attestation, the payee the cosigner is about to show (a request, or self) and rebuilds the record
+with it, so a request replaced in the proposal alone is refused; the payee returned for the display is the one the
+verified attestation binds. "Under that member's registered key" above reads: a UA member's registered key, a native
+member's own address over the typed digest (a native id has no registry record). Tests: `role1_payee_swapped_in_the_proposal_refused`
+(X's deposit and attestation beside Y's request, then beside self; X's request approved, the control);
+`role1_self_attestation_refused_beside_a_request`; `role1_each_term_changed_alone_refused`;
+`native_member_attestation_verified_by_address` (another address refused). Mutants: `cus-role1-payee-unbound` (the
+check rebuilds the record from the deposit digest alone), killed by the swap; `cus-native-member-any-signer`, killed
+by the other-address row.
+
 - [ ] **Step 1: tests:** every custody row of Task 7 with its outcome; `member_shown_from_attestation` (the proposal
   names C, A attested: A is shown); the three foreign-seed attesting calls refused with the handle's signature
   count unchanged, the own three signed; both landing orders (B's landed: A's role-3 attestation refused, member
@@ -1005,6 +1032,11 @@ row, Task 19) say that the importing device issues only when the bytes dedicate 
 `per_version_import_returns_scope_version_and_entries` (an export with T → 2 and one with no entry). Task 19's display
 table carries both outcomes of the export's row (fix re-read Z-4): `per_version_export_terms_say_issues_or_watch_only`.
 The export's version read and its refusal are the SDK's too (L4 Task 16; the class of the PQZ fix re-read's P-1).
+
+**Added (spec fix of 2026-12-14, the Codex full read, A-5).** ZAP-0087, ZAP-0075's export row: an export made from an imported handle, whose store holds
+neither the dedication point nor the earlier versions, shows that they are not known on this device. Test:
+`secondary_export_shows_point_and_versions_unknown` (a per-version export from a full handle imported on a fresh
+device; the spend wallet's export showing both, the control).
 
 - [ ] **Step 1: tests** (ZAP-0076's list): an export refused unconfirmed; `view_key_fields_by_tier` (the three
   exportable forms' exact fields against `derivations.json`, the spend handle as issuer and control; no field of a
@@ -1455,6 +1487,19 @@ the rebuild and one made from the entry carry the same opening.
 `import_returns_nullifier_on_spend_and_full_only`, `import_returns_no_rho`. Mutants: `imp-returns-position-and-v-only`
 killed by the first; `imp-nullifier-on-incoming` killed by the second.
 
+**Added (spec fix of 2026-12-14, the Codex full read, B-26, A-1 / B-25 / C-3; controller call 299).** (1) ZAP-0074: `poolScan` returns, per accepted
+note, the payment KEM version of the key that opened its delivery, beside `k`; `poolImport` returns the resend's
+`kemVersion` the same way. Tests: `scan_returns_the_opening_version` (two own versions, a delivery under the second,
+both orders of the version list). Mutant: `scan-version-of-first-tried`, killed by the reversed order. (2) ZAP-0076
+"What the payer resends": the payer's resend above also covers, under `CREATOR`, the change leaf of a withdraw of
+either form with an in-pool transfer: the request the payer kept for that operation, the opening as Task 22 rebuilds
+a change's (the owner the request's `a_k`, `v′` by the landed record's `fee`, `ρ′` by its rule), the leaf required
+equal to the leaf at the landed spend record's `changeIndex` in the pages of the call before anything is sealed; an
+attempt that did not land gives `Argument`, nothing sealed. Tests: `resend_of_an_in_pool_change_imports` (a
+public-amount and a hidden-amount withdraw, after a restart); `resend_of_a_losing_attempt_refused` (fees 2 and 5,
+the second landed: the fee-5 opening resent, the fee-2 one `Argument`); the deposit's resend as the control. Mutant:
+`resend-change-leaf-unchecked`, killed by the fee-2 case.
+
 - [ ] **Step 1: tests:** the received notes of `state.json` found; a record for another UA skipped with no output;
   an incoming handle's scan with no nullifier; a valid, a wrong (amount; position), a spent and a duplicate
   replacement opening (R2-4); the scan and an import of one note merged to one by `(pool, leafIndex)` as far as this
@@ -1644,6 +1689,13 @@ followed only with its owner's nullifier material, `wMemo`'s inverse, the creato
 leaf, received hidden credits with their amounts as ZAP-0053 (3) says, outgoing deposits by their public identity. It
 returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`; never
 `ρ`, `ρ′`, `nsec`, an owner `a` or a pad.
+
+**Added (spec fix of 2026-12-14, the Codex full read, A-2, B-26).** ZAP-0053 (2): a line is followed until a ragequit or a note whose nullifier is not in
+the spend pages; a zero change is a note like any other and the traversal goes through it. Tests:
+`line_goes_through_a_zero_change` (a full withdraw, then a zero-value withdraw of its zero change: both spends in the
+line, the second change the live note of value 0); `unspent_zero_change_is_the_live_note`. Mutant:
+`rec-stops-at-zero-change`, killed by the first. ZAP-0074: a note `poolRecover` finds by a delivery carries the
+opening `kemVersion` as `poolScan`'s does (Task 21).
 
 - [ ] **Step 1: tests:** ZAP-0053's recovery list over `state.json`, on a BUNDLE and a COMPACT token, row by row; the
   full handle's trace equal to the spend handle's except the values the spec withholds (the hidden self-deposit's
@@ -1940,6 +1992,13 @@ digest `ua-dart-frb`'s signing call signs for the same fields (the signature tha
 row's key over `ua-dart`'s digest); the derivation, delivery, proving and reading rows are read by `ua-dart-frb`'s
 readers of Task 25 and by none in `ua-dart`. `ua-dart`'s line in RFP-0008's table for such a list says "no entry
 point" and names `ua-dart-frb`'s reader (the exception ZAP-0076's Change of 2026-12-14 allows).
+
+**Added (spec fix of 2026-12-14, the Codex full read, A-3).** ZAP-0076's Change of 2026-12-14: the Dart builders and both digests also cover the two
+payment records ZAP-0074's table signs, `UAPaymentKemRecord` and `UAPaymentRequestRecord` (public records; rows
+`smartcontracts/vectors/ua/payment_request.json`, the zero and the non-zero `kemPkHash` among them), and
+`ZetherPoolCustodyDeposit` (Task 7's rows); "for every signing row" above includes the three payment-record rows.
+Tests: `payment_record_digests_built_in_dart` (byte-equal to the rows; the signature `ua-dart-frb` returns verifies
+over them). Mutant: one on the request record's `kemPkHash` word, killed by the non-zero row.
 
 - [ ] **Step 1: red first.** One reader test per list, written before any implementation and shown failing on the
   missing call (the failing output kept in the task's record): the typed rows (every struct's typehash and every
