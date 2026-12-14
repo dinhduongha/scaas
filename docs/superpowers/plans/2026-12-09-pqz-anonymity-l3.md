@@ -544,7 +544,7 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
   caller, with the caller's statement that its reads agreed (ARCH-POS-0015's decryption-read rule is L4's to
   meet; `ua-rs` refuses when the statement is absent).
 - Produces: `poolViewKeyExport` and `poolViewKeyImport` with PQP-0126's wire form (the fixed length by `scope` and
-  the count, checked before any parse). Properties: no handle exports a tier or scope above its own; the export
+  the two counts, checked before any parse; `knownVersions` and the `check` domain `-V2`, restated below). Properties: no handle exports a tier or scope above its own; the export
   answers only when the shown terms the caller confirmed (tier, UA, scope and version, the dedication entries)
   equal what it would export; an import runs PQP-0126's checks in its order, each a refusal (`Argument`) with nothing kept (P-2): the length, before any parse; then the wire form's `check` recomputed over the bytes before it and compared with the carried one; then the bytes' `ua` against the UA the caller names (round-3 reread P3-2); then every key word `< q` of its set; then the carried
   KEM key rebuilt against the registered `kemPkHash` (a per-version key: its version; a shared or full key: at least one
@@ -554,13 +554,32 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
 
 **Restated from the spec (round 2):** PQP-0126 (verdict P-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; PQP-0114's row); a handle's own export (a full handle's incoming key, a shared handle's per-version one) does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (PQP-0116, PQP-0117; L4 Task 16), not this layer's. Test: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the returned `check` differs from the one the export's row showed, the genuine bytes returning the shown value as control.
 
+**Restated from the spec (owner 2026-12-14, C-1):** PQP-0126's Change of 2026-12-14: a per-version view handle issues
+only for a pool a carried entry dedicates to its version. The refusal (`KemVersionDedicated`) is the SDK's (L4 Task 13);
+this layer adds no check and no byte. Required of this task, already among its properties: the import returns the
+handle's scope and version and the carried entries byte for byte, so the SDK can decide; the PQP-0114 export row of a
+per-version key says that the importing device issues only for the pools the bytes dedicate to it (the export's
+shown terms, this task's). Test: `per_version_import_returns_scope_version_and_entries` (an export with T → 2 and one with no entry).
+
+**Restated from the spec (owner 2026-12-14; controller call 297; fix re-read 3, P-7):** PQP-0126's second Change of
+2026-12-14. Required properties: a scope-0 export (shared and full) carries `knownVersions` after `dedications`, the
+versions the caller hands it, and a scope-1 export carries none; the list holds at most 2,048 versions, strictly
+ascending, and one over the cap, out of order or with a duplicate is `Argument` at export and at import, before
+anything else is read from it, nothing kept; the import returns the list beside the entries, byte for byte; `check`
+is taken under `"SCAAS-PQZ-POOL-VIEWKEY-V2"` over every byte before it, the list included. This layer decides the
+count and the form only: the refusal (`KemDedicationsUnconfirmed`) is the SDK's (L4 Tasks 13, 16). Rows of
+`V/viewkeys.json`: the shared and the full form each with `knownVersions` = {1} and no entry (the default wallet), and
+with more than 255 versions, one above 2^32, beside entries; the malformed rows (out of order, a duplicate, 2,049
+versions, a scope-1 form with the field, a `check` taken under `-V1`, one version of the list changed, still ascending, under the original `check`), each `error: "Argument"` beside its accept twin (2,048 ascending among them). Tests: `known_versions_rows`, `known_versions_refusals`,
+`import_returns_the_known_versions`, `scope_1_export_carries_no_known_versions`; mutants
+`known-versions-order-unchecked`, `known-versions-outside-check` (the list left out of `check`'s input), each killed by its row: the second by the genuine rows of `known_versions_rows`, which must import and whose export must equal the row's bytes; the changed-version row is a refusal test and does not kill it (fix re-read 5, P-17).
+
 **One export in every pool build (Codex re-read 4, F-4):** an export's bytes do not depend on the set a build is
-compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries)
-every pool build exports the same bytes, with every instance PQP-0126 lists in the order PQP-0126 states (never
+compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries and, for a scope-0 form, `knownVersions`; fix re-read 4, P-12) every pool build exports the same bytes, with every instance PQP-0126 lists in the order PQP-0126 states (never
 the build's own set first) and the same `check`. The expected value is one shared row per exportable form in
 `V/viewkeys.json`, generated once and read as the same file bytes by every pool build, never a row per set or
 a value the build under test computed. Test `export_same_bytes_in_every_pool_build`: each pool build exports from
-the row's inputs and compares the complete bytes, `check` included, with the shared row: every instance PQP-0126
+the row's inputs and compares the complete `-V2` bytes, `knownVersions` and `check` included, with the shared row: every instance PQP-0126
 lists, in its order, none skipped and none taken from the build's own set alone. It runs at the default cell with
 the task and at the other pool sets at G1's end, where it is a named line of the group's record. Its negative,
 in one build: the same export with two instances exchanged (both canonical, each still the genuine key of its
@@ -1023,6 +1042,8 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
   memo key from the depositor's own `poolSeed` and seals the delivery (Task 8). The commitment's derivation is
   Task 9's (P-17).
 
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0114 (A-1): the payee shown for a deposit from a request names `kemPkHash` and `k` beside the UA, the KEM version and `a_k`. Test: `step1_refused_on_changed_term` also with the request's `kemPk` and its matching `kemPkHash` alone replaced, and with `k` alone replaced: not signed.
+
 - [ ] **Step 1: Write the failing tests:** the common four per command; `step1_statement_rows` (`step1.json`, per
   class); `step1_memohash_folds_commitment_and_delivery` (each changed: another word, the row from `typed.json`);
   `step1_carries_no_opening_to`; `step1_auth_signed_after_proof` and `step1_refused_on_changed_term` (the payee,
@@ -1048,7 +1069,7 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
   Task 12. Step B takes its salt and plaintext from the step-A record's words and re-derives `ρ_w`. None is
   signed: the authority is the proof (ruling 4).
 - Required, **the confirmed pass** (P-3; PQP-0114): a command that passes the change takes the payee the user was
-  shown (its request's recipient UA, KEM version and `a_k`) and the shown change value as named fields, and compares
+  shown (its request's recipient UA, KEM version, `kemPkHash`, `k` and `a_k`; Codex re-read of 2026-12-14, A-1) and the shown change value as named fields, and compares
   them with the request it is handed and with the change it builds (`v − w − fee − feeB − feeL`). A difference is
   `Argument`: no proof, the prover-call counter at 0. The proof is the spend's whole authority, so a request replaced
   after the confirmation would otherwise pay another payee.
@@ -1069,7 +1090,7 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
   `step_b_after_rotation_reproved_at_new_version`; `two_step_b_builds_differ_only_in_auditor_key`;
   `merged_form_refused_where_set_has_none` (by the token's form word: a token whose form refuses it at a set
   whose constant allows it among the cases); `hidden_payout_to_note_only_request_refused` (Task 6's guard reached
-  from here); `pass_as_confirmed` (the control), `pass_refused_on_replaced_payee` (the UA, the KEM version, `a_k`:
+  from here); `pass_as_confirmed` (the control), `pass_refused_on_replaced_payee` (the UA, the KEM version, `kemPkHash` with its matching `kemPk`, `k`, `a_k`:
   one at a time, the request replaced after the confirmation) and `pass_refused_on_other_change_value` (P-3); the
   packed-form tests of this part's head for ops 10 and 11.
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets.
@@ -1191,6 +1212,8 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   its root rebuilds that version's `kemPkHash`, as at import.
 
 **Restated from the spec (round 2):** PQP-0112 (round-2 review P-11): the box carries no counter (no rollback detection, by design): an older box handed back loses the entries added since; re-opening from the delivery records restores the opened deliveries' entries (`ρ`, `seedLeg`), the rest added since is gone as after a restore from the seed; PQP-0117's issuance rule keeps an older box from issuing a paid `k` again. Tests (round-2 review P-15), in separate fixtures each reachable under PQP-0007's capacity rule: a change delivered at leaf `2^32 − 1` with no reservation outstanding kept under `(pool, leafIndex)`, and a pending deposit kept beside a change at a lower leaf.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0112 (A-2): on an opening token a `CREATOR` pass's record is scanned in two calls. The first, after the leaf rebuilds, accepts and keeps nothing and returns only the sealed deposit number, marked as needing its record; the second takes the deposit record at that number, the read's deposit count and, for a hidden deposit's record, the step-1 credit's words, then runs the sink check. No number is returned before the leaf check; a number at or above the count is a bad record. Tests: `pass_first_scan_two_calls` (a label 10,000 deposits earlier; no RPC call between the calls), `pass_second_call_without_words_accepts_nothing`, `pass_with_other_deposits_credit_dropped`, `pass_on_public_line_accepted_on_the_record_alone`, `no_number_before_the_leaf_check` (its mutant). PQP-0112 (A-4; the overview's controller call 294): the SDK's own records are sealed in a second form (the box key and outer form; associated data `"pqz-pool-record"`, a record type and a scope, one pool or the UA; the type and scope encodings are this task's, stated in its commit, with one known-answer row of the associated data per type and per scope: controller call 11 fixes none, fix re-read P-5) whose call returns the plaintext to the SDK; a kept entry and a record never cross; a record of another UA, tier, type or scope, or changed in one byte, is `Argument`. Tests: `record_round_trip_after_restart` (a role-2 attestation, the UA's scope), `record_refused_under_other_ua_type_or_scope`, `entry_refused_by_the_record_call`, `record_refused_as_an_entry`; mutant `record-ad-omits-type`.
 
 - [ ] **Step 1: Write the failing tests:** `scan_finds_received_notes` (the history's deliveries);
   `scan_incoming_handle_returns_no_nullifier` (both modes; the spend handle as control);
@@ -1537,6 +1560,8 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   holds, and whether a spent note is shown, are L4's.
 
 **Restated from the spec (round 2):** PQP-0112 (round-2 review P-10): `poolImport` refuses a sealed `k = 0` (`Argument`, as the scan drops it) and returns the opening's position, `v`, `k` and the payment KEM version of the key that opened it. Tests: a sealed `k = 0` refused beside an accepted opening; the returned `k` and version equal to the fixture's.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0112 (A-3): `poolImport` returns what `poolScan` returns for an accepted note: beside the position, `v`, `k` and the version, `β`, the deposit number (for a pass the sealed one, by Task 16's two calls) and, on a handle that returns it, the nullifier. Tests: `import_of_unreadable_pass_returns_deposit_number_and_beta`, `import_on_incoming_handle_returns_no_nullifier_rho_or_seedleg`.
 
 - [ ] **Step 1: Write the failing tests:** `valid_replacement_accepted`; `wrong_amount_refused` and
   `wrong_position_refused`; `same_opening_twice_one_kept_entry`; `imported_entry_used_from_the_box` (the box handed to a proving

@@ -448,14 +448,27 @@ ZAP-0077, ZAP-0078, both §12 texts):
 - **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
   and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
   list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
-  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the
-  1,024-entry cap at export and import.
+  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the 1,024-entry cap at export and import. Amended by the Change of 2026-12-14 below; the confirm call adds entries on the spend handle and keeps nothing on a view handle (PQP-0126, ZAP-0087).
 - **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
   approved the version; with none kept it shows the member as not verified and approves nothing by default.
 - **Republication order and the dedication point** (call 84; review R4-S-2): the republication is sent once the
   version's record has landed; the point is re-read from the `UAPaymentKemSet` event, display data only.
 - **Table gaps** (call 85; review R4-X-3): a public deposit takes a payee UA alone with the hidden deposit's refusals;
   the `KemVersionDedicated` tests cover publication in both directions.
+
+Change (owner 2026-12-14; owner: yes for the rule, owner: no for the reading, controller call 297 of the PQZ spec's
+§17, the owner may override; status: SPECIFIED in PQP-0126, PQP-0116, PQP-0117, ZAP-0087, ZAP-0077, ZAP-0078; Codex
+fix re-read 3 of 2026-12-14, P-7):
+- **A shared or a full view handle fails closed** (owner: yes): when it issues a payment request, the read of that
+  chain's `paymentKemVersions` the issuance already makes decides; a listed version its bytes do not know refuses the
+  request (`KemDedicationsUnconfirmed`) until a new export, and is shown as unconfirmed for watching. This replaces,
+  for issuing, calls 76 and 81's "a listed version no entry names is shared" and R3-S-1's stated limit. Cost: after
+  a new version is published on a chain, shared and full keys stop issuing there until the user exports again. No
+  funds are at risk (privacy and bookkeeping only). Rejected: watch-only shared and full keys; a stated limit only.
+  A per-version handle is unchanged.
+- **The carried known versions** (call 297; owner: no): a shared or a full export carries `knownVersions` after its
+  entries (at most 2,048, `u64be`, strictly ascending; malformed is `Argument`); a version is known when that list or
+  a carried entry names it. The `check` domains become `-V2`; nothing was built on `-V1`. Amends call 75's wire form.
 
 Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-0030's Change of 2026-12-02 (NODE-GW-0003 points to it).
 
