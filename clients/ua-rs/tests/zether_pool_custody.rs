@@ -583,8 +583,12 @@ fn role3_foreign_seed_refused_whatever_its_word() {
 /// refused; B's own (the control) verified.
 #[test]
 fn ua_member_key_data_bound_to_its_id() {
-    let s = scene();
-    let d_ua = s.w.imported_ua_key(Network::Evm, 2, 0x0108).unwrap();
+    // D: a secp256k1 key held by the test (Task 16, R3-4: no `ua-rs` route signs a caller's digest under the pool's
+    // purpose; before, D was the wallet's imported key signing through `sign_ua`)
+    let d_sk = k256::ecdsa::SigningKey::from_slice(&[7u8; 32]).unwrap();
+    let d_pk = k256::PublicKey::from(d_sk.verifying_key());
+    let d_kd = k256::elliptic_curve::sec1::ToSec1Point::to_sec1_point(&d_pk, false).as_bytes()[1..]
+        .to_vec();
     let mut ms = members();
     let row = check_row("role1/ua");
     let asked = CustodyAsked::Deposit {
@@ -597,14 +601,18 @@ fn ua_member_key_data_bound_to_its_id() {
         "verified"
     );
     let b = ms.iter_mut().find(|m| m.id == a.member).unwrap();
-    b.key_data = d_ua.key_data();
+    b.key_data = d_kd;
+    let m = scaas_ua::ua_message(
+        0x0108,
+        &scaas_ua::purpose_tag("zether-pool").unwrap(),
+        &custody_digest(&a),
+    )
+    .unwrap();
+    let (sig, rec) = d_sk.sign_prehash_recoverable(&m);
+    let mut signature = sig.to_bytes().to_vec();
+    signature.push(27 + rec.to_byte());
     let by_d = CustodyAttestation {
-        signature: d_ua
-            .sign_ua(
-                &scaas_ua::purpose_tag("zether-pool").unwrap(),
-                &custody_digest(&a),
-            )
-            .unwrap(),
+        signature,
         ..a.clone()
     };
     assert_eq!(code(custody_check(&msig(), &ms, &asked, &by_d)), "Argument");

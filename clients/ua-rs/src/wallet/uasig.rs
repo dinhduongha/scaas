@@ -10,7 +10,7 @@
 //! digest)` under the registry's domain; as an `msig` member, at either level, the record's typed data itself in the portable
 //! purposes (`pop` v2, `kem`, `pqz-key`, `membership`), else `UAAuth(id, member, md)` of its level's member digest. UNAUDITED.
 use super::eip712::{self, TypedData};
-use super::sign::{app_request, check_purpose, member_request, ua_request};
+use super::sign::{app_request, check_told_purpose, member_request, ua_request};
 use super::signer::{KeyRef, SignRequest, Signer};
 use super::{bounded, Error, Network, Result};
 use crate::ua_portable::{
@@ -80,7 +80,7 @@ pub fn ua_sig(
 ) -> Result<UASig> {
     let r = key.key_ref();
     if let KeyRef::Native { .. } = r {
-        check_purpose(purpose)?;
+        check_told_purpose(purpose)?;
         let id = native_id(&r).ok_or(Error::Argument)?;
         if is_portable_purpose(purpose) || portable_record_purposes().contains(purpose) {
             return Err(Error::Argument);
@@ -212,7 +212,7 @@ pub fn msig_sig_current(
     record: Option<&TypedData>,
     slots: &[Slot],
 ) -> Result<UASig> {
-    check_purpose(purpose)?;
+    check_told_purpose(purpose)?;
     msig_members_current(
         key_data, current, inner, purpose, digest, domain, record, slots,
     )
@@ -374,9 +374,26 @@ fn msig_members_current(
     record: Option<&TypedData>,
     slots: &[Slot],
 ) -> Result<UASig> {
+    no_payment_record(record)?;
     msig_build(first, current, inner, purpose, digest, slots, || {
         native_of(purpose, digest, domain, record)
     })
+}
+
+/// zether-pool L3 Task 16 (R4-1, R5-5; controller call 13 (a)): a `UAPaymentKemRecord` or a published request
+/// (`UAPaymentRequestRecord`) handed to an `msig` route is refused (`Argument`), by its type and under any purpose, whether
+/// or not a native slot signs: the checked calls of Tasks 9, 12 and 13 are the only path to a member's signature over
+/// either. Every other record passes unchanged.
+fn no_payment_record(record: Option<&TypedData>) -> Result<()> {
+    match record {
+        Some(r)
+            if r.fields_of("UAPaymentKemRecord").is_some()
+                || r.fields_of("UAPaymentRequestRecord").is_some() =>
+        {
+            Err(Error::Argument)
+        }
+        _ => Ok(()),
+    }
 }
 
 /// One slot's `MemberSig` of the `msig` whose first structure is `first` over `uaMessage(msig, purpose, digest)` (M1, owner
@@ -393,7 +410,8 @@ pub fn msig_slot_sig_current(
     record: Option<&TypedData>,
     slot: &Slot,
 ) -> Result<MemberSig> {
-    check_purpose(purpose)?;
+    check_told_purpose(purpose)?;
+    no_payment_record(record)?;
     let ua = derive_ua(MSIG, first, false)?;
     let (key_data, enabled, _) = now(&ua, first, current);
     if !on(&enabled, slot.index()) {
@@ -880,7 +898,7 @@ pub fn is_scaas_purpose(purpose: &[u8; 32]) -> bool {
         || super::app_refusals::SCAAS_APP_IDS
             .iter()
             .any(|(_, s)| app_purpose(&keccak256(s.as_bytes())).ok() == Some(*purpose))
-        || check_purpose(purpose).is_ok()
+        || super::sign::check_purpose(purpose).is_ok()
         || *purpose == crate::seal_purpose_tag()
 }
 

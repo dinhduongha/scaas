@@ -1039,8 +1039,9 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 fixed::<32>(v, "digest")?,
             );
             // the purposes a Zether UA signs (no `member`: the kind is SIGNING, not MEMBER; no `zether-auth`: no PQZ key); `pop` has its own command. `sig` is the raw R‖z: a token's `bytes auth` wants abi.encode(bytes(""), sig), `requireAuthorized` takes UASig{signature: sig}
-            // `zether-pool`: a hidden deposit's depositor and a pool's `aspUA` (ZAP-0015, ZAP-0026; review S-7)
-            const PURPOSES: [&str; 9] = [
+            // no `zether-pool` (zether-pool L3 Task 16, R3-4): a pool struct is signed only by ua-rs's checked calls, which
+            // take ZAP-0075's shown terms (`schnorr::sign` over the message they build), never by a purpose and a digest
+            const PURPOSES: [&str; 8] = [
                 "metatx",
                 "metatx-cancel",
                 "zether-owner",
@@ -1049,7 +1050,6 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 "vp",
                 "vc-anchor",
                 "trade",
-                "zether-pool",
             ];
             if !PURPOSES.contains(&purpose) {
                 return Err(format!(

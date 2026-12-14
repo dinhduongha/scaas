@@ -472,6 +472,11 @@ required-features = ["zether"]
 name = "zether_pool_custody"
 required-features = ["zether"]
 
+# zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
+[[test]]
+name = "zether_pool_routes"
+required-features = ["zether", "fam-evm"]
+
 # ua-rs-sign T12 follow-ups (owner 2026-11-06): the link seal of the existing device, the members JSON cap
 [[test]]
 name = "wallet_link"

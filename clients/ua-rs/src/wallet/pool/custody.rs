@@ -20,7 +20,7 @@ use crate::ua_portable::{
 use crate::wallet::eip712::{eip712_digest, pool_custody, request, to_hex, TypedData};
 use crate::wallet::entries::{abi_encode, check_named};
 use crate::wallet::kem::payment_kem_key_of;
-use crate::wallet::sign::ua_request;
+use crate::wallet::sign::pool_request;
 use crate::wallet::uasig::native_id;
 use crate::wallet::{Error, KeyRef, PaymentKemRecord, Result, Signer};
 use ::zether_pool::poseidon::tag;
@@ -326,9 +326,7 @@ impl ZetherPoolSpend {
         let td = statement(&a)?;
         a.signature = match r {
             KeyRef::Native { .. } => key.sign_request(&request(&td)?)?,
-            KeyRef::Ua { kind, .. } => {
-                key.sign_request(&ua_request(kind, &purpose()?, &td.digest()?)?)?
-            }
+            KeyRef::Ua { kind, .. } => key.sign_request(&pool_request(kind, &td.digest()?)?)?,
         };
         let record = json!({"role": role, "msig": to_hex(&a.msig), "member": to_hex(&member),
             "recordDigest": to_hex(&record_digest), "record": shown});
