@@ -1124,27 +1124,97 @@ regular gas, over EIP-7825's 2^24 = 16,777,216, which Nethermind applies to `eth
   its `chunks` is an internal verifier interface (packed pointers the registry wrote).
 
 <a id="fndsa-precompile-path"></a>
-**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) items 1 and 7; [Falcon precompile spec](../superpowers/specs/2026-12-08-fndsa-precompile.md);
-SPECIFIED, not built on the contract and deploy side; UNAUDITED).** A Falcon kind (`fndsa512`, `fndsa1024`) verifies
-through exactly one of two paths per verifier (FP-1): the chain's Falcon precompile, chosen at deploy and fixed in
-`FndsaVerifier`'s immutable, or the pure Solidity `Falcon.verify`, unchanged. There is no fallback at call time; a chain
-without the precompile keeps both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the five PQ
-verify kinds (`mldsa44`, `mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`) has one decider, `DeployBase` (FP-9):
+**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) items 1 and 7; [Falcon precompile
+spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) revision 10; BUILT on branch `pqz-pool-l2-u`, EVM:
+`5126b3e4f`, `2f6699397`, `7c59037cc`, `8d338a6ad`; SPECIFIED, not measured: lower caps on the precompile path and the
+published gas rows; UNAUDITED).** A Falcon kind (`fndsa512`, `fndsa1024`) verifies through exactly one of two paths per
+verifier (FP-1): the chain's Falcon precompile, chosen at deploy and fixed in `FndsaVerifier`'s immutable `PRECOMPILE`,
+or the pure Solidity `Falcon.verify`, unchanged. There is no fallback at call time; a chain without the precompile keeps
+both kinds ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). The deploy of the five PQ verify kinds (`mldsa44`,
+`mldsa65`, `mldsa87`, `fndsa512`, `fndsa1024`) has one decider, `DeployBase`, and the chain is the handoff (FP-9):
 
-- a kind's flag off (`MLDSA_PRECOMPILE` for the three ML-DSA kinds, `FNDSA_PRECOMPILE` for the two Falcon kinds, each
-  `on|off`, default `on`), or no candidate in the chain profile, or the fork block before the candidate's listed
-  activation: the Solidity verifier (for ML-DSA the expanded-key cache, as today);
-- a candidate listed and active: the wrapper at the CREATE2 address `DeployBase` computes from the kind, the candidate,
-  the probe rows and the cap-derived probe gas; its constructor reverts on a failed probe, so code there proves the
-  candidate answers; no code there refuses by name, `PQ_WRAPPER_MISSING <kind>`, never Solidity;
-- the chain step only sends the wrappers; a reverted simulation refuses `PQ_PROBE_FAILED <kind>` with nothing sent;
-- the cap is a constructor argument, so it is part of the wrapper's address, and no script checks a cap (FP-6). On
-  the precompile path the caps stay the Solidity caps, 2,500,000 and 5,250,000, until measured (FP-10; not measured).
+- **The verifiers** (FP-6; `src/ua/FnDsa.sol`, `src/ua/MlDsa.sol`, `src/ua/PqUA.sol`). `FndsaVerifier` and
+  `MldsaVerifier` take `(kind, candidate, probeValid, probeInvalid, probeGas)`. A zero candidate builds the Solidity
+  verifier (for ML-DSA the expanded-key cache path, as built) and requires empty probes and `probeGas` 0
+  (`UAFndsaProbeArgs`, `UAMldsaProbeArgs`). A non-zero candidate reverts unless both probes are exactly `PK + SIG + 32`
+  bytes of the kind (`UAFndsaProbeLength`, `UAMldsaProbeLength`) and `PqUA.probe` passes with each of its two calls
+  limited to `probeGas` (`UAFndsaProbeFailed`, `UAMldsaProbeFailed`). It never falls back to Solidity (`MldsaVerifier`
+  did before this Change), so the CREATE2 address of a precompile-backed verifier never holds a software one, and a
+  creation before the precompile's activation reverts and leaves the address free. On the precompile path
+  `FndsaVerifier.verify` answers false for a wrong `keyData` or `sig` length (as on the Solidity path) and otherwise
+  `PqUA.callBool(PRECOMPILE, keyData ‖ sig ‖ message)`: true only for an answer of exactly 32 bytes equal to 1, false
+  for a reverting call or another length. `verifyPop` is the same `verify`; the message stays the 32-byte `ua_msg`.
+  `MldsaVerifier`'s `verify`, its `pq_msg` and its cache path are as built. No registry storage, entry, typehash or
+  layout pin moves.
+- **The cap is in the address** (FP-6; [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) item 7 (c)). `probeGas = cap −
+  overhead(kind)`, defined once in Solidity (`PqUA.probeGas`, `PqUA.probeOverhead`) and once in Python
+  (`script/pq_probe_gas.py`); the overhead is a constant per kind, measured in the build: `mldsa44` 11,000, `mldsa65`
+  12,000, `mldsa87` 13,000, `fndsa512` 45,000, `fndsa1024` 88,000. A wrapper's CREATE2 address therefore names the cap
+  it was probed under, and another cap is another address. A backend that answers the constructor's probe within
+  `probeGas` also answers `verify` and `verifyPop` called with exactly the gas the registry forwards to a verifier (the
+  cap), with the words 1 and 0; a backend that needs one gas more makes the constructor revert. No script checks a cap.
+- **The rule per kind** (`DeployBase._pqVerifier`, in `_deployUARegistry`, which every generation-1 entry point passes:
+  `deploy.sh evm`, `deploy.sh hedera`, `script/onchain/MldsaAlt.s.sol`, forge's deploy harness). The kind's flag `off`,
+  or no candidate ([CTR-UA-0069](#CTR-UA-0069)), or the fork block's timestamp before the candidate's listed activation:
+  the Solidity verifier (for ML-DSA on the expanded-key cache at the cached caps, as before), and no precompile address
+  is called. A candidate listed and active: the wrapper at the CREATE2 address `DeployBase` computes itself
+  (`_pqWrapper`: `DEPLOY_SALT`, the kind, the candidate, the probe rows and `PqUA.probeGas` of the cap this registry
+  installs); its constructor reverted on a failed probe, so code there proves the candidate answers on this chain within
+  the gas of this cap; no code there refuses by name, `PQ_WRAPPER_MISSING <kind>`, with no registry, never Solidity. The
+  probe rows are ML-DSA's `pq_kat.json` rows, as built, and for Falcon the `ua` rows of
+  `smartcontracts/vectors/fndsa/verify.json` marked `probe` `positive` and `twin`. The rule picks the backend only:
+  whether a kind is installed stays `_pqKindFits` and `_cacheFits`, unchanged. Nothing is handed in: no
+  `MLDSA44_VERIFIER` / `MLDSA65_VERIFIER` / `MLDSA87_VERIFIER`, no probe outcome, no saved result (`PQZ_KEY_VERIFIER` of
+  `0x0142` keeps its own step).
+- **The two flags.** `MLDSA_PRECOMPILE` (the three ML-DSA kinds, as built) and `FNDSA_PRECOMPILE` (the two Falcon
+  kinds), each `on|off`, default `on`, each read once (`DeployBase._pqFlags`, no codegen); another value refuses the
+  deploy, naming the flag. A deploy-set label fixes both ([evm.md, NET-EVM-0013](../networks/evm.md#NET-EVM-0013)).
+- **The chain step only sends** (`script/pq_verifiers.py`; the runbook is
+  [evm.md](../networks/evm.md#registry-line-deploy)): it simulates the creation of each wrapper that is still missing
+  and sends it; a reverted simulation refuses `PQ_PROBE_FAILED <kind>` with nothing sent, never a fall back to Solidity.
+  It runs no probe rows of its own and prints nothing `DeployBase` reads.
+- **The deploy JSON** records, per kind, `<kind>_verifier` and `<kind>_path` (`precompile <address>`, else `cache` for
+  ML-DSA and `solidity` for Falcon) and the two flags (`mldsa_precompile`, `fndsa_precompile`).
+- **Caps on the precompile path.** ML-DSA: 200,000 / 200,000 / 250,000, as built (`mldsa87`'s is provisional,
+  [CTR-UA-0039](#CTR-UA-0039)). Falcon: the Solidity caps, 2,500,000 and 5,250,000 (FP-10). **SPECIFIED, not measured:**
+  lower Falcon caps, from a measurement of `FndsaVerifier.verify` through the precompile on the SCaaS testnet with the
+  margin policy of the ML-DSA caps; a lowered cap is another wrapper, and a registry deployed before it keeps its cap.
+  **SPECIFIED, not published:** the per-chain gas rows of the precompile path
+  ([evm.md](../networks/evm.md#registry-line-deploy)).
+- **The standalone PQZ e2e** (`script/pqz/e2e.py`, FP-13) builds its own generation-1 registry outside `DeployBase`: it
+  calls the same sender, then applies the rule above through the sender's address function (`ml_path`): a candidate
+  listed and active with the flag `on` gives the computed wrapper, code required there (`PQ_WRAPPER_MISSING <kind>`
+  otherwise); no candidate, a candidate before its activation or the flag `off` gives the cache path at its caps
+  (4,250,000 / 5,950,000) with every key part cached.
 
-**Built today:** the plugin's two Falcon precompiles and their prices
-([pq-zero-knowledge.md §9.2](pq-zero-knowledge.md#fndsa-precompiles)). **Not built:** everything in this Change on the
-contract and deploy side (the Merkle hash plan's Part C). Until it is, both Falcon kinds are pure Solidity on every
-chain, the SCaaS chains included, and the ML-DSA deploy is as the Change of 2026-11-15 states it.
+**Tests.** `test/ua/FnDsaVectors.t.sol` (`test_ua_rows_precompile`, `test_probe_passes_and_fails`,
+`test_wrong_probe_length_reverts`, `test_precompile_path_word`,
+`test_precompile_answer_reverting_or_wrong_length_is_false`, `test_failed_probe_reverts_then_deploys_after_activation`,
+`test_zero_candidate_needs_empty_probes_and_zero_gas`, `test_cap_property`) and `test/ua/MlDsa.t.sol` (the last three
+names and `test_wrong_probe_length_reverts`), over `test/helpers/FndsaTestPrecompile.sol` (a test precompile with the
+plugin's interface over `Falcon.verify`, and a backend whose answer costs a set amount of gas); `test/ua/UADeploy.t.sol`
+(`test_wrapper_present_is_precompile`, `test_wrapper_missing_refused`, `test_before_activation_is_solidity`,
+`test_one_flag_off_is_solidity_for_its_kinds`, `test_profile_lists_none_or_keeps_none_is_solidity`,
+`test_book_path_per_kind`, `test_one_key_schedule_one_of_each`, `test_lowered_cap_other_address`,
+`test_flag_value_refused`, and with `--ffi` `test_sender_address_equals_deploybase`); `script/test_pq_verifiers.py`;
+`script/pqz/e2e.py --self-test`. The mutant records are `runs/2026-12-05-pqz-pool-l2-U1-mutants.txt` to
+`…-U5-mutants.txt`.
+
+**Runs, on a local copy of the chain only** (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`; image
+`scaas/nethermind-pqz:2.2.0-merkle2-n2304-kmax4096`, a run-time test profile, [CTR-UA-0069](#CTR-UA-0069)): the five
+kinds register and authorize on their precompile, and each Falcon wrapper answers the 8 `ua` and `typed` rows of
+`verify.json` with the row's word; the opposite-mode run (both flags `off`) and the run with the listing left out put
+ML-DSA on the cache and Falcon on Solidity; the standalone PQZ e2e passes with the ML-DSA wrappers. **Not working,
+recorded there for the owner and not fixed:** the standalone PQZ e2e without an ML-DSA candidate (the cache path) does
+not complete, on two hard limits. (1) Its 2-of-2 `msig` over two `mldsa65` UAs is refused `UAKeyData(0x0120)`: the worst
+case, 2 × 5,950,000 + 2 × 45,000 plus the hold, is over the verify budget of 12,000,000 (the limit of the
+`{mldsa65 ×3} t=2` case below). (2) A relayed PQZ transfer whose fee UA is an `mldsa65` UA outside an `mldsa65`
+holder reverts `UAVerifyGas()`: two caps of 5,950,000 and the PQZ proof's verify do not fit one transaction under 2^24.
+
+**No live chain runs the Falcon precompile path.** The SCaaS testnet's row in `chain-uids.json` lists the three ML-DSA
+addresses and no Falcon address (its chain spec carries no Falcon key, `test_profile_matches_testnet_chainspec`), so a
+deploy there installs both Falcon kinds on the Solidity verifier until a schedule of that chain carries the Falcon keys
+and the row lists them.
 
 <a id="CTR-UA-0039"></a>**CTR-UA-0039** — **`mldsa87` (0x0134), ML-DSA-87 (FIPS 204, NIST level V): a precompile where one verifies it, else the
 registry's three-part expanded-key cache** (owner 2026-11-04; Change 2026-11-15 below; [decisions.md](../decisions.md)). BUILT on the EVM (branch `mldsa87`) and on
@@ -1180,11 +1250,18 @@ both Falcon sizes, `FndsaVerifier(kind)` (`0x0132` or `0x0135`, any other kind r
 ([CTR-UA-0016](#CTR-UA-0016)) and PQ weight in an `msig` ([CTR-PQZ-0012](pq-zero-knowledge.md#CTR-PQZ-0012)); config slot 20. A final
 FIPS 206 (FN-DSA) that differs from the round-3 specification is a new kind version, never a silent change. EVM first: every other family refuses
 `0x0135` until its own round.
-**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) item 1; the plugin BUILT, the verifier's
-precompile path SPECIFIED; UNAUDITED).** "No SCaaS testnet precompile" above no longer holds for the plugin: it has
-`FNDSA1024` at `0x…5caa0016` ([pq-zero-knowledge.md §9.2](pq-zero-knowledge.md#fndsa-precompiles)). `FndsaVerifier(0x0135)`
-stays pure Solidity on every chain until the deploy rule of [CTR-UA-0023](#fndsa-precompile-path)'s Change is built; the
-cap 5,250,000 and "no NTT-key cache" do not change.
+**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) item 1; BUILT: the plugin, and the verifier's
+precompile path on branch `pqz-pool-l2-u`, `5126b3e4f`, `2f6699397`; SPECIFIED, not measured: a lower cap on the
+precompile path and its published gas row; UNAUDITED).** "No SCaaS testnet precompile" above no longer holds: the plugin
+has `FNDSA1024` at `0x…5caa0016` ([pq-zero-knowledge.md §9.2](pq-zero-knowledge.md#fndsa-precompiles)). "As built" above
+now reads `FndsaVerifier(kind, candidate, probeValid, probeInvalid, probeGas)`: with a zero candidate it is the pure
+Solidity verifier described above; over a candidate whose probe passed it calls the precompile and nothing else.
+`DeployBase` chooses between the two by the deploy rule of [CTR-UA-0023](#fndsa-precompile-path)'s Change, under the
+flag `FNDSA_PRECOMPILE`. The cap is 5,250,000 on both paths (the probe overhead is 88,000, so the wrapper probes under
+5,162,000); a lower cap on the precompile path waits for its measurement. The formats, the verify rule and "no NTT-key
+cache" do not change. Tests: `test/ua/FnDsaVectors.t.sol` (the `fndsa1024` rows on both paths, `test_cap_property`),
+`test/ua/UADeploy.t.sol`. No chain's profile lists a Falcon address today, so `0x0135` is on the Solidity verifier on
+every listed chain; its precompile path has run on a local copy only (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`).
 
 Multi-transaction verification with stored partial state and chunked verify are rejected (resumable state is a new replay/griefing surface and a second
 audit target for no gain while the estimates fit). The ML-DSA expanded-key cache (P6c) is neither: each part is derived
@@ -2524,14 +2601,30 @@ the differential probe's `ok` for its address (`GEN_DIFFERENTIAL_MISSING`); `pq_
 differential and writes the entry (`4984efa8c`; not yet run on a chain with an ML-DSA precompile). A book of the next generation
 already written refuses a deploy over an older one (`GEN_NOT_LATEST`, owner override recorded). Not built: an ordinary new kind
 (one no predecessor enables) in the later-generation mode.
-**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) items 6 and 7; SPECIFIED, not built;
-UNAUDITED).** The verify-only carry is refused until its redesign ([Falcon precompile spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) FP-16): a
-non-empty `gen_verify_only` in the book refuses `VERIFY_ONLY_UNAVAILABLE` where the later-generation deploy reads the
-book, with nothing sent before it. No kind is carried verify-only, Falcon included: a later generation forwards every
-Falcon and ML-DSA kind a predecessor holds to its holder, also where the chain has an eligible own precompile. With
-`UA_GEN_BOOK` the deploy runs no chain step and sends no wrapper. The verify-only script code moves to
-`smartcontracts/evm/legacy/`; `MldsaVerifyOnly.sol` stays in `src/`. Until this is built the text above is what the
-scripts do; no verify-only generation is deployed on any chain.
+**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) items 6 and 7; BUILT on branch
+`pqz-pool-l2-u`, `0a3491fc0`; UNAUDITED).** The verify-only carry is refused until its redesign ([Falcon precompile
+spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) FP-16): a non-empty `gen_verify_only` in the book refuses
+`VERIFY_ONLY_UNAVAILABLE`, read first in `DeployBase._deployUARegistryGen`, before any registry transaction and with
+nothing sent before it; the remedy is to remove the entries. No kind is carried verify-only, Falcon included: a later
+generation forwards every Falcon and ML-DSA kind a predecessor holds to its holder, also where the chain has an eligible
+own precompile; `msig` and `0x0142` keep their own carry. **The deploy rule** (item 7 (b)): with `UA_GEN_BOOK`,
+`deploy.sh evm` runs no chain step, so a later generation sends no wrapper and takes its `0x0142` verifier from the
+home.
+**What of the text above no longer runs:** "carries the kind verify-only in the same deploy", the refusals
+`GEN_KEY_FORM_IMPOSSIBLE`, `GEN_VERIFY_ONLY_NO_PRECOMPILE`, `GEN_VERIFY_ONLY_UNBOUND`, `GEN_VERIFY_ONLY_CAP`,
+`GEN_PQZ_DEBIT_BOUND`, `GEN_DIFFERENTIAL_MISMATCH` and `GEN_DIFFERENTIAL_MISSING`, the differential probe with its
+re-run after a client upgrade, and `pq_verifiers.py verify-only` and `differential`. Their code is kept in
+`smartcontracts/evm/legacy/fndsa-precompile/` (backup; not built, not tested). The book's `verify_only` field stays,
+empty. Still built as stated above: `GEN_NOT_LATEST`, `GEN_DEPTH`, `GEN_WALK_MISMATCH <g>`, `GEN_TX_CAP_UNKNOWN` /
+`GEN_TX_CAP_MISMATCH`, `GEN_PQZ_OMITTED`, the book's other fields and the owner overrides. `src/ua/MldsaVerifyOnly.sol`
+stays in `src/` with its own contract tests, and the registry's verify-only path ([CTR-UA-0059](#CTR-UA-0059),
+[CTR-UA-0068](#CTR-UA-0068)) is unchanged: no deploy script installs it until the redesign FP-16 lists. No verify-only
+generation is deployed on any chain.
+Tests: `test/ua/UADeploy.t.sol` `test_book_with_gen_verify_only_refused` and
+`test_later_generation_forwards_falcon_and_mldsa`; the `deploy.sh evm` cases of `runs/2026-12-05-pqz-pool-l2-U2-copy.sh`
+on a local copy of the chain (a book with `gen_verify_only`: the refusal, the sender's nonce unchanged; a generation 2
+without it: no chain step, the five kinds forwarded to generation 1, `msig` in full; a stale book: `GEN_NOT_LATEST`,
+nothing sent).
 
 <a id="CTR-UA-0069"></a>**CTR-UA-0069** — **A PQ verifier's deploy probes by default only Final EIP addresses and the chain's own
 precompiles; a Draft address only under the owner-confirmed flag, with the fuller probe** (owner, spec §0.2 "the middle way", and plan C5; BUILT,
@@ -2542,15 +2635,36 @@ ML-DSA EIP is Final today). A Draft address (EIP-8355's `0x12` / `0x13` / `0x14`
 owner's confirmation with its reason; the flag without it refuses `DRAFT_PROBE_UNCONFIRMED`), and then only with the fuller probe:
 the valid row, a flipped row and every edge-class row, each answered exactly. The chain profile also states whether the chain
 commits to keep its own precompile.
-**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) items 6 and 7; SPECIFIED, not built;
-UNAUDITED).** Draft probing is refused until its redesign ([Falcon precompile spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) FP-16): a chain
-profile with `probe_draft_precompiles` refuses `DRAFT_PROBE_UNAVAILABLE` where `DeployBase` reads it, before any registry
-transaction, in place of `DRAFT_PROBE_UNCONFIRMED`; a Draft address is never probed and never a candidate. The
-candidates of the five PQ verify kinds come from the chain profile (FP-9): a kind's candidate is its listed own
-precompile on a chain that keeps its own precompiles (on the SCaaS chains also `0x…5caa0015` for `fndsa512` and
-`0x…5caa0016` for `fndsa1024`), or a Final EIP address with the verifier's interface, so at most one per kind;
-EIP-8052's addresses are never candidates. Until this is built the text above is what the scripts do; no chain sets
-the flag.
+**Change (owner 2026-12-08, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md) items 6 and 7; BUILT on branch
+`pqz-pool-l2-u`, `0a3491fc0`, `2f6699397`, `7c59037cc`; UNAUDITED).** Draft probing is refused until its redesign
+([Falcon precompile spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) FP-16): a chain profile with
+`probe_draft_precompiles` refuses `DRAFT_PROBE_UNAVAILABLE` where `DeployBase` reads it (`_refuseDraftProbe`, first in
+`_deployUARegistry`, so on every generation-1 entry point), before any registry transaction, in place of
+`DRAFT_PROBE_UNCONFIRMED`; the remedy is to remove the flag. A Draft address is never probed and never a candidate,
+whatever answers there, and a book's `probe_draft_precompiles_owner` is no longer read. The owner-confirmed flag and the
+fuller probe of the text above left the build; their code is kept in `smartcontracts/evm/legacy/fndsa-precompile/`
+(backup; not built, not tested). No chain sets the flag.
+**The candidates of the five PQ verify kinds come from the chain profile alone** (FP-9; `DeployBase._pqCandidate`). A
+kind's candidate is its listing under `ownPrecompiles.<kind>` (`address`, `activation`) in a profile with
+`keepsOwnPrecompiles: true`, at the kind's own address ([NET-EVM-0015](../networks/evm.md#NET-EVM-0015): `0x…5caa0012` /
+`13` / `14` for ML-DSA, `0x…5caa0015` for `fndsa512`, `0x…5caa0016` for `fndsa1024`); a listing of any other address is
+no candidate, so a kind has at most one. A Final EIP address with the verifier's interface is a candidate by the rule;
+none exists for either algorithm, and the code holds none. EIP-8052's addresses are never candidates: its interface
+differs. A chain whose profile lists no precompile for a kind, or does not keep its own, gets the Solidity verifier for
+it, whatever answers at the address. What a candidate leads to is the deploy rule of
+[CTR-UA-0023](#fndsa-precompile-path)'s Change.
+**The profile** (`DeployBase._chainProfile`) is the chain's row in `smartcontracts/evm/chain-uids.json`, found by chain
+id and `chain_uid`. **A run-time test profile** (one row, written by a local e2e at run time outside the repository;
+`PQ_TEST_PROFILE` names the file for `deploy.sh evm`) is read, by `DeployBase` and by the chain step alike, only when
+all three hold: the chain id is on the fixed list of test and dev chains (`DeployBase._isTestChain`; the chain step
+holds the same list); `chain-uids.json` has no row for the chain's chain id and block-zero hash; and the profile's key
+equals that pair. Otherwise `chain-uids.json` alone decides: on a production chain it does not list, the chain step
+simulates and sends nothing and every kind gets the Solidity verifier, whatever a profile keyed to that chain says.
+Tests: `test/ua/UADeploy.t.sol` `test_draft_flag_refused_no_registry_tx`, `test_draft_address_answering_is_solidity`,
+`test_profile_lists_none_or_keeps_none_is_solidity`, `test_runtime_profile_other_genesis_unused`,
+`test_runtime_profile_listed_chain_unused`, `test_runtime_profile_production_chain_unused`,
+`test_production_chain_profile_is_solidity` and, with `--ffi`, `test_sender_test_chain_list_equals_deploybase`;
+`script/test_pq_verifiers.py` `sender_runtime_profile_confined`.
 
 <a id="CTR-UA-0067"></a>**CTR-UA-0067** — **A factory accepts one registry line: the router's registry or a registry whose
 predecessor chain reaches it** (owner rulings of spec §0.2 and §0.3, P4 among them; BUILT on EVM, `098c30feb`). `OpenFactory`'s env check (`publishTokenEnv`,

@@ -64,11 +64,16 @@ in [CTR-PQZ-0011](CTR-PQZ-0011.md)'s Change of 2026-12-08.
   `PQ_KEY_DROPPED`; tests `Nethermind.Pqz.Test/ScheduleRulesTests.cs`, `add-schedule.py --check`.
   The calibrated ML-DSA prices are in the genesis schedule of `pqz-core/nethermind/chain/engine-pqz.json`; the Falcon
   keys are first active in its schedule 1 (`pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md`).
-- Items 6 and 7: **SPECIFIED, not built**. They are the Merkle hash plan's Part C (Tasks 9c to 9g), which left the
-  round by the owner's ruling of 2026-12-09 (bottom-up, [ARCH-POS-0022](../review.md#ARCH-POS-0022): after the L0 and
-  L1 work is reviewed and merged). Until then the deploy is as built: `script/pq_verifiers.py`'s probe step, the one
-  flag `MLDSA_PRECOMPILE`, the Draft flag of [CTR-UA-0069](CTR-UA-0069.md) and the verify-only carry of
-  [CTR-UA-0064](CTR-UA-0064.md), and both Falcon kinds on the Solidity verifier on every chain.
+- Items 6 and 7: **BUILT** (status of 2026-12-14, branch `pqz-pool-l2-u`: `5126b3e4f`, `0a3491fc0`, `2f6699397`,
+  `7c59037cc`, `8d338a6ad`; the L2 plan's Part U, which took over the Merkle hash plan's Part C). The rule texts, the
+  files and the tests are in [accounts.md](../contracts/accounts.md#fndsa-precompile-path) (the verifiers, the one
+  decider, the two flags), [CTR-UA-0069](CTR-UA-0069.md) (the candidates, the Draft refusal),
+  [CTR-UA-0064](CTR-UA-0064.md) (the verify-only refusal) and the runbook of
+  [networks/evm.md](../networks/evm.md#registry-line-deploy) (the sender, the deploy sets, the matrix). **SPECIFIED,
+  not measured:** lower caps on the precompile path and the published gas rows. Run on a local copy of the chain only
+  (`runs/2026-12-05-pqz-pool-l2-U5-copy.txt`, with the standalone PQZ e2e's failure on the ML-DSA cache path recorded
+  for the owner); no chain profile lists a Falcon address, so both Falcon kinds are on the Solidity verifier on every
+  listed chain.
 
 **Why.** A Falcon verify in Solidity costs 2.27 to 2.35 M gas (`fndsa512`) and 4.73 to 4.93 M (`fndsa1024`); a
 precompile brings it to a calibrated price of the order of the ML-DSA precompiles'. One decider removes the handoff
