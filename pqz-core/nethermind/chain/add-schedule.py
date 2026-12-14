@@ -21,7 +21,8 @@ fndsa1024Gas, which activate FNDSA512 / FNDSA1024 at 0x...5caa0015 / 0016 from t
 price table (FP-10's output, Task 11a's pq_price.py: one positive integer gas figure per priced kind, keyed by its name,
 fndsa512 and fndsa1024), never a literal or an estimate; a kind the table lacks (withheld by pq_price.py) is refused. fndsa-precompile FP-4 (the plugin's start-up rules, refused here
 before anything is written): no schedule of the result drops a key an earlier one carries (PQ_KEY_DROPPED, the three
-optional keys) or raises an activated price (PQ_PRICE_RAISED, the five ML-DSA / Falcon keys), over the whole list; the
+optional keys and fndsaMulti) or raises an activated price (PQ_PRICE_RAISED, the five ML-DSA / Falcon keys, each
+fndsaMulti row and fndsaMultiSelftestGas; CTR-PQZ-0053), over the whole list; the
 chainspec has no genesis allocation at a PQ precompile address (PQ_ALLOC_RESERVED, patch-chainspec.py's ADDR).
 --pool (the Merkle hash plan's Task 13; PQP-0051, PQP-0054) sets the five pool scalar fields, poolSelftestGas and op 13's
 four prices, each as the calibration file's first schedule holds it (a positive integer, else refused), as --selftest sets
@@ -70,18 +71,30 @@ _pc.loader.exec_module(_pcm)
 RESERVED = _pcm.ADDR  # one list: patch-chainspec.py's, the plugin's PqzAddresses.Reserved
 
 
+def kept_prices(s):
+    """every price under keep and no rise, in the plugin's PqzSchedule.KeptPrices order: (the key a drop names, the figure
+    a rise names, the price or None) for the five VERIFY keys, then fndsaMulti's seven rows and fndsaMultiSelftestGas
+    (CTR-PQZ-0053, review B-1)"""
+    rows = {r["k"]: r["gas"] for r in s.get("fndsaMulti") or []}
+    return (
+        [(k, k, s.get(k)) for k in VERIFY]
+        + [("fndsaMulti", f"fndsaMulti[k={k}]", rows.get(k)) for k in MULTI_K]
+        + [("fndsaMulti", "fndsaMultiSelftestGas", s.get("fndsaMultiSelftestGas"))]
+    )
+
+
 def schedule_rules(sch):
-    """fndsa-precompile FP-4, as the plugin's CheckKeys: the first broken rule over the whole list (each schedule against
-    the one before it), or None."""
+    """fndsa-precompile FP-4 and CTR-PQZ-0052 / 0053, as the plugin's CheckKeys: the first broken rule over the whole list
+    (each schedule against the one before it), or None."""
     for a, b in zip(sch, sch[1:]):
         at = hex(int(str(b["timestamp"]), 0))
-        for k in VERIFY:
-            if k not in a:
+        for (key, name, old), (_, _, new) in zip(kept_prices(a), kept_prices(b)):
+            if old is None:
                 continue
-            if k not in b:
-                return f"PQ_KEY_DROPPED {k} {at}: the schedule before carries it ({a[k]})"
-            if b[k] > a[k]:
-                return f"PQ_PRICE_RAISED {k} {at} {a[k]} {b[k]}: a later price is at most the earlier one"
+            if new is None:
+                return f"PQ_KEY_DROPPED {key} {at}: the schedule before carries it ({old})"
+            if new > old:
+                return f"PQ_PRICE_RAISED {name} {at} {old} {new}: a later price is at most the earlier one"
     return None
 
 
@@ -279,7 +292,9 @@ def check():
 
         def refused(name, want, *flags):
             try:
-                main(src, cal, later(), out, *(() if "--ops" in flags else ("--ops", "1")), *flags)
+                main(
+                    src, cal, later(), out, *(() if {"--ops", "--fndsa-multi"} & set(flags) else ("--ops", "1")), *flags
+                )
                 raise AssertionError(name)
             except SystemExit as e:
                 assert isinstance(e.code, str) and e.code.startswith(want), (name, e.code)
@@ -401,6 +416,54 @@ def check():
                 print(f"  refused (--fndsa-multi {name}): {e.code[:80]}")
         mcal()
         main(src, cal, later(), out, "--fndsa-multi")  # the full output (control)
+        # review B-1 (CTR-PQZ-0052, 0053): keep and no rise for fndsaMulti, on a hand-edited list (each schedule against
+        # the one before it) and on a calibration output above the last schedule's rows
+        ms = lambda ts, k=0, d=0, sd=0: dict(
+            sched,
+            timestamp=ts,
+            fndsaMulti=[{"k": x, "gas": 1000 + x + (d if x == k else 0)} for x in MULTI_K],
+            fndsaMultiSelftestGas=1003 + sd,
+        )
+        for name, lst in (
+            ("kept", [ms("0x0"), ms("0x1")]),
+            ("activation", [sched, ms("0x1")]),
+            *((f"row {k} lowered", [ms("0x0"), ms("0x1", k, -1)]) for k in MULTI_K),
+            ("self-test price lowered", [ms("0x0"), ms("0x1", sd=-1)]),
+        ):
+            assert schedule_rules(lst) is None, name  # the controls
+
+        def broken(name, want, *lst):
+            got = schedule_rules(list(lst))
+            assert got and got.startswith(want), (name, got)
+
+        broken("fndsaMulti dropped", "PQ_KEY_DROPPED fndsaMulti 0x1:", ms("0x0"), dict(sched, timestamp="0x1"))
+        for k in MULTI_K:
+            broken(
+                f"row {k} raised",
+                f"PQ_PRICE_RAISED fndsaMulti[k={k}] 0x1 {1000 + k} {1001 + k}:",
+                ms("0x0"),
+                ms("0x1", k, 1),
+            )
+        broken(
+            "self-test price raised", "PQ_PRICE_RAISED fndsaMultiSelftestGas 0x1 1003 1004:", ms("0x0"), ms("0x1", sd=1)
+        )
+        broken(
+            "the third dropped", "PQ_KEY_DROPPED fndsaMulti 0x2:", ms("0x0"), ms("0x1"), dict(sched, timestamp="0x2")
+        )
+        broken("the third raised", "PQ_PRICE_RAISED fndsaMulti[k=9] 0x2 ", ms("0x0"), ms("0x1"), ms("0x2", 9, 1))
+        # the same verdict before anything is written: a hand-edited chain spec, and a calibration output one above
+        chainspec([ms("0x0"), dict(sched, timestamp="0x1")])
+        json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
+        refused("a hand-edited list dropping fndsaMulti", "PQ_KEY_DROPPED fndsaMulti 0x1:")
+        chainspec([ms("0x0")])
+        mcal()
+        main(src, cal, later(), out, "--fndsa-multi")  # equal to the last schedule's (control)
+        for k in MULTI_K:
+            mcal(fndsaMulti=ms("0x0", k, 1)["fndsaMulti"])
+            refused(f"--fndsa-multi row {k} one above", f"PQ_PRICE_RAISED fndsaMulti[k={k}] ", "--fndsa-multi")
+        mcal(fndsaMultiSelftestGas=1004)
+        refused("--fndsa-multi self-test price one above", "PQ_PRICE_RAISED fndsaMultiSelftestGas ", "--fndsa-multi")
+        mcal()
         chainspec([sched])
         json.dump({"schedules": [dict(sched, pqz=[row("pqzl", 3), row("pqzh", 9)], selftestGas=3)]}, open(cal, "w"))
         # a new shape (no row in the last schedule) is no drop: the op 7 roll-out of 2026-10-17 added its rows so

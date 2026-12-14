@@ -902,8 +902,9 @@ recomputed with `genesis-hash.py`, which prints both values, and the pins move w
 
 **What the plugin refuses at start-up** (from Task 9b on; `PQZ-REFUSE`, exit 120), over the whole schedule list whatever
 the head: a later schedule without an optional key an earlier one carries (`PQ_KEY_DROPPED <key> <timestamp>`, for
-`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`), a later price above the earlier one (`PQ_PRICE_RAISED <key> <timestamp> <old>
-<new>`, for those three and `mldsa44Gas`, `mldsa65Gas`), and a genesis allocation at a PQ precompile address
+`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`, `fndsaMulti`), a later price above the earlier one (`PQ_PRICE_RAISED <key>
+<timestamp> <old> <new>`, for those three, `mldsa44Gas`, `mldsa65Gas`, each `fndsaMulti` row as `fndsaMulti[k=<k>]` and
+`fndsaMultiSelftestGas`; CTR-PQZ-0053), and a genesis allocation at a PQ precompile address
 (`PQ_ALLOC_RESERVED <address>`, `0x…5caa0f01` and `0x…5caa0012` to `0x…5caa0016`). `patch-chainspec.py` and
 `add-schedule.py` refuse to write any of them.
 

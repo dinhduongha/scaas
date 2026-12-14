@@ -116,21 +116,25 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
     /// without an activated optional key (<c>mldsa87Gas</c>, <c>fndsa512Gas</c>, <c>fndsa1024Gas</c>) is
     /// <c>PQ_KEY_DROPPED &lt;key&gt; &lt;timestamp&gt;</c> (<c>mldsa44Gas</c> and <c>mldsa65Gas</c> are required fields: their
     /// absence fails deserialization first). No rise (§0 item 5): a later price above the earlier one, for each of the
-    /// five keys, is <c>PQ_PRICE_RAISED &lt;key&gt; &lt;timestamp&gt; &lt;old&gt; &lt;new&gt;</c>; a lower one is allowed.</summary>
+    /// five keys, is <c>PQ_PRICE_RAISED &lt;key&gt; &lt;timestamp&gt; &lt;old&gt; &lt;new&gt;</c>; a lower one is allowed. The same two
+    /// rules for <c>fndsaMulti</c> (CTR-PQZ-0052, 0053, review B-1): dropped, <c>PQ_KEY_DROPPED fndsaMulti</c>; a row
+    /// raised, <c>PQ_PRICE_RAISED fndsaMulti[k=&lt;k&gt;]</c>; the self-test price raised,
+    /// <c>PQ_PRICE_RAISED fndsaMultiSelftestGas</c> (<see cref="PqzSchedule.KeptPrices"/>).</summary>
     public void CheckKeys()
     {
         Validate();
         for (int i = 1; i < Schedules.Count; i++)
         {
-            long?[] was = Schedules[i - 1].VerifyPrices, now = Schedules[i].VerifyPrices;
+            var was = Schedules[i - 1].KeptPrices;
+            var now = Schedules[i].KeptPrices;
             string at = $"0x{Schedules[i].Timestamp:x}";
-            for (int k = 0; k < PqzSchedule.VerifyFields.Length; k++)
+            for (int k = 0; k < was.Length; k++)
             {
-                if (was[k] is not { } old) continue;
-                if (now[k] is not { } price)
-                    throw new ArgumentException($"PQ_KEY_DROPPED {PqzSchedule.VerifyFields[k]} {at}: the schedule before carries it ({old}); an activated key stays in every later schedule (fndsa-precompile FP-4)");
+                if (was[k].Price is not { } old) continue;
+                if (now[k].Price is not { } price)
+                    throw new ArgumentException($"PQ_KEY_DROPPED {was[k].Key} {at}: the schedule before carries it ({old}); an activated key stays in every later schedule (fndsa-precompile FP-4)");
                 if (price > old)
-                    throw new ArgumentException($"PQ_PRICE_RAISED {PqzSchedule.VerifyFields[k]} {at} {old} {price}: a later price is at most the earlier one (fndsa-precompile FP-4, §0 item 5)");
+                    throw new ArgumentException($"PQ_PRICE_RAISED {was[k].Name} {at} {old} {price}: a later price is at most the earlier one (fndsa-precompile FP-4, §0 item 5)");
             }
         }
     }
@@ -212,6 +216,19 @@ public class PqzSchedule
     public static readonly string[] VerifyFields = ["mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas"];
 
     [JsonIgnore] public long?[] VerifyPrices => [MlDsa44Gas, MlDsa65Gas, MlDsa87Gas, FnDsa512Gas, FnDsa1024Gas];
+
+    /// <summary>Every price under keep and no rise (<see cref="PqzChainSpecEngineParameters.CheckKeys"/>), in a fixed
+    /// order: the five <see cref="VerifyFields"/>, then the seven <c>fndsaMulti</c> rows and
+    /// <c>fndsaMultiSelftestGas</c> (CTR-PQZ-0053). <c>Key</c> is the key a drop names, <c>Name</c> the figure a rise
+    /// names; null where the schedule does not carry it. Only after <see cref="Validate"/>.</summary>
+    [JsonIgnore]
+    public (string Key, string Name, long? Price)[] KeptPrices =>
+    [
+        .. VerifyFields.Zip(VerifyPrices, (f, p) => (f, f, p)),
+        .. Enumerable.Range(FnDsaMultiPrecompile.MinK, FnDsaMultiPrecompile.MaxK - FnDsaMultiPrecompile.MinK + 1)
+            .Select(k => ("fndsaMulti", $"fndsaMulti[k={k}]", FnDsaMulti is null ? null : (long?)FnDsaMultiGas(k))),
+        ("fndsaMulti", "fndsaMultiSelftestGas", FnDsaMultiSelftestGas),
+    ];
 
     /// <summary>The four op 13 price fields' chainspec names, in the order of <see cref="MerklePrices"/>.</summary>
     public static readonly string[] MerkleFields = ["poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas"];

@@ -126,6 +126,64 @@ public class ScheduleRulesTests
         Assert.That(third, Does.StartWith($"PQ_KEY_DROPPED {k} 0x{T3:x}:"));
     }
 
+    /// <summary>CTR-PQZ-0052, 0053 (review B-1): the seven <c>fndsaMulti</c> rows (fixture values <c>100,000·k</c>, not
+    /// prices) and <c>fndsaMultiSelftestGas</c>, the row <paramref name="k"/> moved by <paramref name="row"/> and the
+    /// self-test price by <paramref name="selftest"/>.</summary>
+    private static JsonObject M(ulong ts, int k = 0, long row = 0, long selftest = 0)
+    {
+        JsonObject s = S(ts);
+        s["fndsaMulti"] = new JsonArray([.. MultiK.Select(x => (JsonNode)new JsonObject { ["k"] = x, ["gas"] = MultiRow(x) + (x == k ? row : 0) })]);
+        s["fndsaMultiSelftestGas"] = MultiSelftest + selftest;
+        return s;
+    }
+
+    private static readonly int[] MultiK = [3, 4, 5, 6, 7, 8, 9];
+    private const long MultiSelftest = 2_000;
+    private static long MultiRow(int k) => 100_000L * k;
+
+    [Test]
+    public void FnDsaMulti_dropped_refused()
+    {
+        foreach (var (head, name) in Heads)
+        {
+            Assert.That(Start(head, M(T1), M(T2)), Does.StartWith("PQZ-START "), $"kept, {name} (control)");
+            Assert.That(Start(head, S(T1), M(T2)), Does.StartWith("PQZ-START "), $"first at T2 (activation), {name} (control)");
+            string m = Refused(head, $"dropped, {name}", M(T1), S(T2));
+            Assert.That(m, Does.StartWith($"PQ_KEY_DROPPED fndsaMulti 0x{T2:x}:"), name);
+        }
+    }
+
+    [Test]
+    public void FnDsaMulti_raised_refused()
+    {
+        foreach (var (head, name) in Heads)
+        {
+            foreach (int k in MultiK)
+            {
+                long old = MultiRow(k);
+                Assert.That(Start(head, M(T1), M(T2, k, -1)), Does.StartWith("PQZ-START "), $"row {k} lowered, {name} (control)");
+                string m = Refused(head, $"row {k} raised, {name}", M(T1), M(T2, k, 1));
+                Assert.That(m, Does.StartWith($"PQ_PRICE_RAISED fndsaMulti[k={k}] 0x{T2:x} {old} {old + 1}:"), $"row {k}, {name}");
+            }
+            Assert.That(Start(head, M(T1), M(T2, selftest: -1)), Does.StartWith("PQZ-START "), $"self-test price lowered, {name} (control)");
+            string s = Refused(head, $"self-test price raised, {name}", M(T1), M(T2, selftest: 1));
+            Assert.That(s, Does.StartWith($"PQ_PRICE_RAISED fndsaMultiSelftestGas 0x{T2:x} {MultiSelftest} {MultiSelftest + 1}:"), name);
+        }
+    }
+
+    /// <summary>Three schedules, the break between the second and the third, the head past it: named with the third's
+    /// timestamp.</summary>
+    [Test]
+    public void FnDsaMulti_broken_at_the_third_refused()
+    {
+        const ulong past = T3 + 5;
+        Assert.That(Start(past, S(T1), M(T2), M(T3, 5, -1)), Does.StartWith("PQZ-START "), "activated, kept, lowered (control)");
+        string m = Refused(past, "the third dropped", M(T1), M(T2), S(T3));
+        Assert.That(m, Does.StartWith($"PQ_KEY_DROPPED fndsaMulti 0x{T3:x}:"));
+        m = Refused(past, "the third raised", M(T1), M(T2), M(T3, 9, 1));
+        Assert.That(m, Does.StartWith($"PQ_PRICE_RAISED fndsaMulti[k=9] 0x{T3:x} {MultiRow(9)} {MultiRow(9) + 1}:"));
+    }
+
     /// <summary>FP-4's genesis guard at start-up: an allocation at a Falcon address (as at the ML-DSA ones) is refused.</summary>
     [Test]
     public void Genesis_alloc_at_falcon_address_refused()

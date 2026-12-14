@@ -700,6 +700,49 @@ TASKS = {
             "KeyError: 'pqz'",
         ),
     ],
+    # Task 15, the review's code fixes (scratchpad CODE-FIXES items 1 to 9; one commit per item)
+    "t15-fixes": [
+        # item 1 (B-1, CTR-PQZ-0052, 0053): keep and no rise for fndsaMulti, in the plugin and in the tool
+        (
+            "CheckKeys: the keep check skipped for fndsaMulti",
+            [(SCHED_CS, "                if (now[k].Price is not { } price)\n",
+              "                if (now[k].Price is null && was[k].Key == \"fndsaMulti\") continue;\n"
+              "                if (now[k].Price is not { } price)\n")],
+            plugin_test("FnDsaMulti_dropped_refused"),
+            "  Failed FnDsaMulti_dropped_refused",
+        ),
+        (
+            "CheckKeys: the no-rise check skipped for fndsaMulti",
+            [(SCHED_CS, "                if (price > old)\n", "                if (price > old && was[k].Key != \"fndsaMulti\")\n")],
+            plugin_test("FnDsaMulti_raised_refused"),
+            "  Failed FnDsaMulti_raised_refused",
+        ),
+        (
+            "CheckKeys: the no-rise check compares the self-test price only (the rows dropped)",
+            [(SCHED_CS, "FnDsaMulti is null ? null : (long?)FnDsaMultiGas(k))", "(long?)null)")],
+            plugin_test("FnDsaMulti_raised_refused"),
+            "  Failed FnDsaMulti_raised_refused",
+        ),
+        (
+            "schedule_rules: the keep check skipped for fndsaMulti",
+            [(ADD_SCHED, "            if new is None:\n", "            if new is None and key == \"fndsaMulti\":\n"
+              "                continue\n            if new is None:\n")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: ('fndsaMulti dropped', None)",
+        ),
+        (
+            "schedule_rules: the no-rise check skipped for fndsaMulti",
+            [(ADD_SCHED, "            if new > old:\n", "            if new > old and key != \"fndsaMulti\":\n")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: ('row 3 raised', None)",
+        ),
+        (
+            "schedule_rules: the no-rise check compares the self-test price only (the rows dropped)",
+            [(ADD_SCHED, ', f"fndsaMulti[k={k}]", rows.get(k))', ', f"fndsaMulti[k={k}]", None)')],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: ('row 3 raised', None)",
+        ),
+    ],
 }
 
 if __name__ == "__main__":
