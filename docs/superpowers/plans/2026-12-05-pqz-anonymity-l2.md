@@ -486,6 +486,17 @@ checks over the whole.
     move there. Its tasks' mutant lists go into this plan's runner (`POOL_TASK=U1` and so on). Its code is an area of
     Task 28's review: the contracts and deploy scripts, and the cross-layer check of `verify.json`, the profile, and the
     sender's and `DeployBase`'s addresses.
+21. **The release profile: kinds 5 and 13 on via-IR** (owner ruling 2026-12-13, at Task 1's stop; levers B, Yul
+    forwarders and via-IR measured on the sketch branch, `runs/2026-12-05-pqz-pool-l2-release-profile.txt`).
+    `foundry.toml`'s `[profile.release]` compiles `WrappedPqzToken` and `WrappedPqzRegulatedToken` with via-IR
+    (`compilation_restrictions`), every other contract with legacy codegen; the default build stays legacy everywhere,
+    and dropping the profile is the switch back. Every forge run that deploys goes through `script/release.sh` (its own
+    `out/release`, `cache/release`, cleaned when the profile block changes); `script/pqz/e2e.py` refuses another build;
+    the size gate reads the release build (`<name>.via-ir` twins dropped); the verify paths read it and name each
+    contract's compilation profile. The forge suites, local and CI, run the default (legacy) build of the same source:
+    via-IR bytecode is exercised by the deploy e2e (CI job `contract-evm-release`: the release build, the size gate,
+    `deploy.sh evm` and `wraplimits` setup on anvil) and the on-chain groups, not by the unit suites (a forge suite
+    under via-IR does not compile in 3 GB, nor on a CI runner). Tasks 4 → 9 run on legacy and check sizes under release.
 
 ## Size and gas: where this plan stops for the owner
 
@@ -3262,3 +3273,25 @@ is not answered here and names the task it stops. No ruling is reopened by eithe
    head block, on a chain without the precompile after the sink pointer alone (ARCH-POS-0018), and never on a
    failed read of op 6 (PWR-0016)". Stops no task: Task 27 builds PWR-0016 as written; a ruling the other way
    removes `test_publishOrder_noPrecompile_pointerOnly`'s case 2 and PQP-0060's offer on such a chain.
+4. **Closed (controller call 22, 2026-12-14, under the owner's auto-run grant; owner: no): option (a).**
+   `gen_pool_hash.py` writes `IV0` … `IV5` into both Solidity outputs at every set (zeros in the stub), a
+   contract-only output; the Rust outputs, the pool ids and every vector stay byte-identical (`gen_set.py --all
+   --check`, a byte compare before and after); a second `pqz-core` edit beside Task 9's `test-hooks` stage, so the pqz
+   gate runs once, after Task 9, as a post-check. Task 5 met the same gap for PQP-0007's empty subtrees `z_0 … z_32`
+   (code constants per set and matrix, read by the Solidity insert and by `nodeAt`): applied in the same class, the
+   generator writes them into the same outputs as `bytes Z` (33 digests of 8 `be8` words; empty in the stub), every
+   other output byte-identical, recorded here for the owner (controller call 22's class, not a new call). The question
+   as it stood:
+   **The sponge's IV has no Solidity output** (Task 4, 2026-12-14). PQP-0011's `H_tag` and `C_tag`
+   put `IV + dom` in capacity words 10–15; the IV is per set and matrix, written by
+   `pqz-core/params/sets/gen_pool_hash.py` into the Rust outputs (`pool_hash_{mds,p2}.rs`, `IV`) and the vectors
+   (`hash-{mds,p2}.json`, `constants.IV`), but not into the Solidity libraries `PqzPoolPermMds` / `PqzPoolPermP2`
+   (only `Q` and `permute`). Task 4's `sponge` and `tcompress` cannot be written without it: a hand-written copy per
+   set is a reproducer of a generated row (PQP-0119), and the generator is read by the pqz gate (`gate.sh`'s rust
+   step runs `gen_set.py --all --check`, which imports it), outside Task 9's "the only file under `pqz-core/` this
+   plan edits". Options: **(a)** `gen_pool_hash.py` writes `IV` (six `uint256` constants) into both Solidity outputs at
+   every set (zeros in the stub), a contract-only output like `POOL_MERGED_WITHDRAW`: the Rust outputs, the pool ids
+   and every vector byte-identical; the pqz gate re-run once, a post-check, on the tree after Task 9's stage;
+   **(b)** a generator outside `pqz-core/` reads `hash-*.json`'s `constants.IV` and writes a per-set Solidity file that
+   `lanes.sh` installs beside the permutations; **(c)** the hash library reads the IV from storage set at deploy. Stops:
+   Task 4's `sponge` and `tcompress`; with them Tasks 4 → 9 as ordered (Execution notes).
