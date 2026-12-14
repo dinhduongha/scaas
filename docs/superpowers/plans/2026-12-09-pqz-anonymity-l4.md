@@ -657,6 +657,16 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
 
 **Restated from the spec (round 2):** PQP-0117 (round-2 review P-11): the next unused `k` of a version is the one above the highest `k` of it kept, or seen in an accepted delivery (a scanned or imported note) or in a published request, on every handle; test: an older box handed back after a request was issued and paid: the next request takes a `k` above the paid one. PQP-0116's request row takes `ViewKeyCheckUnconfirmed` (an imported handle whose `check` is not confirmed) and `KemVersionDedicated` (round-2 review P-9). A shared view handle whose export names no dedication issues with no dedication confirm once its `check` is confirmed. The request record's `kemPkHash` (ZAP-0054, owner 2026-12-13) is L2 Task 25d's prerequisite, restated before Task 14 starts.
 
+**Restated from the spec (owner 2026-12-14, C-1):** PQP-0116's request row, PQP-0126's Change of 2026-12-14: on a
+per-version view handle `pqz_anon_request` issues only for a pool that one of the handle's carried entries dedicates
+to its version; any other pool is `KemVersionDedicated`, decided from the carried entries before any read, with no
+request and no `k` taken. The shared incoming, the full and the spend handle are unchanged. Tests:
+`per_version_handle_issues_for_its_carried_pool` (the positive control),
+`per_version_handle_refuses_a_pool_it_does_not_carry` (zero requests, the `k` history and the recorded reads
+unchanged), `per_version_handle_of_a_shared_version_watches_and_issues_none` (its scan still returns version 1's
+deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the control); mutant
+`request-skips-the-carried-entry-check`, killed by the second and third.
+
 - [ ] **Step 1: Write the failing tests:** `dedication_point_read_from_own_ua_log_after_restore`,
   `dedication_point_absent_when_logs_not_served` (no refusal), `dedication_log_query_names_only_the_own_ua` (the
   request trace); one negative beside its control per refusal, as PQP-0118's Tests name
@@ -895,12 +905,14 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 
 **Restated from the spec (round 2):** PQP-0116 (verdict P-1): `pqz_anon_view_key_import` shows the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits) and returns it; the export's PQP-0114 row shows the export's `check`; `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; its inputs the handle and the `check` its display showed; another value `Argument`, nothing kept); without the confirmation the handle scans and reads but issues no request and makes no export (`ViewKeyCheckUnconfirmed`). Tests: PQP-0116's `ViewKeyCheckUnconfirmed` row (an export with `o` replaced, the KEM material genuine and `check` recomputed: its display's `check` differs, zero requests and no export while its scan runs; the genuine export: zero requests before the confirm, one after; another value refused `Argument`).
 
+**Restated from the spec (owner 2026-12-14, C-1):** `pqz_anon_view_key_import`'s display names, for a per-version handle, the pools it issues for (its carried entries), or says that it watches only (PQP-0126's Change of 2026-12-14); test: `per_version_import_display_names_its_pools_or_watch_only`.
+
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116 (B-1, C-2): `pqz_anon_view_key_export` is refused `KemDedicationsUnconfirmed` while the exporting handle's dedications are not confirmed (the request's gate, on the sealed store's state, no read added). Tests: `restored_wallet_exports_nothing_before_the_dedications_confirm` (every tier), `export_after_an_empty_confirm_carries_no_entry`, `export_after_confirming_a_dedication_carries_it`; mutant `export-skips-the-dedications-gate`.
 
 - [ ] **Step 1: Write the failing tests:** `view_handle_<call>_refused_zero_sends` for each call of the last row,
   on an incoming and on a full handle, with the same call on the spend handle as its control;
   `full_export_from_incoming_refused`, `shared_or_other_version_export_from_per_version_refused`,
-  `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names);
+  `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names; the per-version handle's request is for a pool its bytes dedicate to it, owner 2026-12-14, Task 13);
   `view_handle_keeps_exactly_the_listed_calls` (the list in the test against the module's, both ways);
   `import_naming_another_ua_refused` (every recorded read keyed by the named UA; the bytes' own UA named as the
   control).

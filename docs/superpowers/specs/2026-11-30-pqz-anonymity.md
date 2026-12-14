@@ -1032,6 +1032,12 @@ the user's explicit choice after the display shows that the sender account is ti
 remains the default path (PQP-0093, the Zether design's ZAP-0059; replaces review Z-4's `AnonSelfRelayRefused`).
 Owner ruling (2026-12-02; owner: yes): the late dedication of a payment KEM version, in both designs, as ruling 17
 states it (PQP-0126, PQP-0114, PQP-0117; the Zether design's ZAP-0087, ZAP-0075, ZAP-0078).
+Owner ruling (2026-12-14; owner: yes): a per-version view handle issues a payment request only for a pool that one
+of its carried entries dedicates to its own version, and refuses any other (`KemVersionDedicated`); a per-version key
+of a shared version watches and issues none; no byte format changes. No funds are at risk (the spend key and the root
+view keys see every version): the effect is privacy and bookkeeping separation only. Rejected: a per-version export
+carrying every entry, which would give a third-party holder the private pool → version map (Codex re-read of
+2026-12-14, C-1; PQP-0126's Change of that day, PQP-0114, PQP-0116, PQP-0117).
 
 Added by the O4 review's second-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/`; each a
 controller call the owner may override; each for both designs, the Zether side in its own files):

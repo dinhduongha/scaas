@@ -554,6 +554,13 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
 
 **Restated from the spec (round 2):** PQP-0126 (verdict P-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; PQP-0114's row); a handle's own export (a full handle's incoming key, a shared handle's per-version one) does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (PQP-0116, PQP-0117; L4 Task 16), not this layer's. Test: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the returned `check` differs from the one the export's row showed, the genuine bytes returning the shown value as control.
 
+**Restated from the spec (owner 2026-12-14, C-1):** PQP-0126's Change of 2026-12-14: a per-version view handle issues
+only for a pool a carried entry dedicates to its version. The refusal (`KemVersionDedicated`) is the SDK's (L4 Task 13);
+this layer adds no check and no byte. Required of this task, already among its properties: the import returns the
+handle's scope and version and the carried entries byte for byte, so the SDK can decide; the PQP-0114 export row of a
+per-version key says that the importing device issues only for the pools the bytes dedicate to it (the export's
+shown terms, this task's). Test: `per_version_import_returns_scope_version_and_entries` (an export with T → 2 and one with no entry).
+
 **One export in every pool build (Codex re-read 4, F-4):** an export's bytes do not depend on the set a build is
 compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries)
 every pool build exports the same bytes, with every instance PQP-0126 lists in the order PQP-0126 states (never
