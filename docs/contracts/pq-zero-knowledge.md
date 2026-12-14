@@ -280,9 +280,9 @@ module form matches the LNP22 proof ring.
 > <a id="n2816-pool-set"></a>**SPECIFIED, not built (owner 2026-12-14, [CTR-PQZ-0010](../decisions/CTR-PQZ-0010.md)'s Change of that
 > date):** `n2816-kmax65536` takes q = 2^54 − 9,335,783 in place of 2^54 − 327 (n 2816, `kmlwe_min` 42 and `s_aud` 4
 > kept; Δ = 2^32 − 3) and becomes a PQZH and pool set: a Ligero preset n 32,680, k 860, t 122, `HAS_POOL` true, the
-> merged hidden withdraw off, new PQZL ids. Its PQZL proofs get 576 to 1,120 B smaller; no figure grows. Its pool
-> shapes over the 2^24 transaction limit are refused at entry (the entry's second Change of that date: the hidden
-> deposit of an unfit depositor key kind, `PoolDepositorKindUnfit()`; step B on the empty-verdict path). Until it is
+> merged hidden withdraw off, new PQZL ids. Its PQZL proofs get 576 to 1,120 B smaller; no figure grows. Its
+> hidden deposits are off, measured (the entry's second Change of that date: `PoolDepositorKindUnfit()` for
+> every depositor key kind until a kind's hidden ragequit is measured to fit 2^24). Until it is
 > built, every figure and every "no PQZH at `n2816-kmax65536`" of this document states the set as built.
 
 > **Built per parameter set (plan 5h Task 8b–8d):** the sets are `pqz-core/params/sets/<set>/` (`n2048-kmax1024` the frozen

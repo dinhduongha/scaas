@@ -1661,15 +1661,15 @@ Both land on the core tree before the one pqz gate (Execution notes).
    library changed (this set by this task; any set by Task 4b, which changes the hash every build carries); the
    plugin's tests green under `PQZ_EXPECT_PINNED=1` at each such set. A set whose two builds differ stops the task.
    A later core edit (Task 4b after this task, Task 9's stage) repeats this property on its own final commit.
-12. **The unfit depositor kinds are computed from the crate's bounds** (owner 2026-12-14,
+12. **The unfit depositor kinds: every kind, until a kind is measured to fit** (owner 2026-12-14,
    [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); the contract spec's
-   [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)). With the crate's exact bounds of property 5,
-   the floors of the set's shapes are computed by `pool_ceilings.py`'s rule and recorded beside the model's four
-   rows; the set's list holds exactly the CTR-PQZ-0012 holder key kinds whose hidden-payout ragequit is over 2^24
-   in a shape the set offers. The list is a generated constant, present at every set and empty at the three other
-   pool sets and the harness set. **If the list holds every kind** (the model's arithmetic says so: the `C1` floor
-   is 16,849,816 with no signature bytes at all), the hidden deposit is refused for every depositor at this set:
-   the task reports the rows to the owner before the list is committed.
+   [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)). The list is a generated constant, present at
+   every set, empty at the three other pool sets and the harness set, and at this set every CTR-PQZ-0012 holder
+   key kind. With the crate's exact bounds of property 5 the task measures the set's rows (the hidden-payout
+   ragequit `C0` and `C1` per holder kind, step B per verdict) and reports them beside the model's. A kind is
+   dropped from the list only when its measured hidden ragequit, `C0` and `C1`, fits 2^24 with regular + state gas
+   within the block: from the measurement, never from the model. A kind whose crate floor is over 2^24 stays; a
+   kind whose floor is under it stays too until its gas is measured (Task 26). The reported rows set the list.
 
 - [ ] **Step 1: Write the failing tests** (names are the tests', the means the builder's):
   `set_states_ruled_parameters` (property 1, on the generated `set.json` and `PqzSet.sol`);
@@ -1697,8 +1697,9 @@ Both land on the core tree before the one pqz gate (Execution notes).
   retired id, and one op 13 price removed, each refused at start-up by name);
   `library_pins_two_builds_equal` (property 11; the control: the pin of one set left at its old value fails the
   plugin's tests under `PQZ_EXPECT_PINNED=1`);
-  `unfit_depositor_kinds_from_bounds` (property 12: the list equals the kinds over 2^24 at the crate's bounds; the
-  control: a bound lowered until one kind fits takes that kind off the list).
+  `unfit_depositor_kinds_listed` (property 12: the list is every holder kind at this set and empty at the others,
+  and no listed kind has a measured row that fits; the control: a kind removed from the list while its measured
+  row is over 2^24 fails it).
 - [ ] **Step 2: Red.** With the present set: the generator refuses the new `set.toml` under the old hint section;
   no PQZH feature, no preset and no pool constants exist for the set; the pool tests at this set's lane meet
   `PoolUnsupportedSet()`. Record each red.
@@ -1726,7 +1727,7 @@ Both land on the core tree before the one pqz gate (Execution notes).
   its operation count; `schedule-pqzl-row-retired-id` and `schedule-op13-price-missing` killed by
   `provisional_schedule_complete_and_plugin_starts`; `manifest-from-changed-tree` (the manifest taken after the
   edit) killed by `other_sets_match_manifest`'s control; `unfit-list-empty` (the list left empty at this set)
-  killed by `unfit_depositor_kinds_from_bounds`.
+  killed by `unfit_depositor_kinds_listed`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T4c: n2816-kmax65536 at q = 2^54 - 9,335,783, with PQZH and the pool
   (CTR-PQZ-0010)`, with every moved pin as old → new.
 
@@ -1740,7 +1741,7 @@ Both land on the core tree before the one pqz gate (Execution notes).
 | PQZH rows (bounds, largest input, the PQZH id), pool rows (ids, `POOL_SELFTEST`, lengths, gas rows), the provisional schedule's PQZH and pool rows | new rows |
 | The provisional schedule's 14 PQZL rows | the id replaced (retired → new); the provisional prices unchanged |
 | `SelfTest.ExpectedLibrarySha256` of each set whose library changed | replaced, old → new (property 11) |
-| The list of unfit depositor kinds | a new generated constant: empty at the three other pool sets, the computed list here (property 12) |
+| The list of unfit depositor kinds | a new generated constant: empty at the three other pool sets, every holder kind here unless measured to fit (property 12) |
 | The two pool permutation libraries at this set's lane | a stub becomes the generated library, as at the other pool sets |
 | `MAX_PROOF_PQZL` 98,304, `MAX_INPUT` 524,288, key and ciphertext sizes, the stored blob, `ROLL_MAX` 32, the 73.32 M block condition (CTR-PQZ-0037) | expected unchanged; measured again |
 
@@ -3179,14 +3180,15 @@ figures enter it is fix-round question 2) and
   `hashMatrix = 1` requirement) go to the owner with these rows; no form and no rule moves in this task.
   **The rows already ruled at `n2816-kmax65536`** (owner 2026-12-14, the contract spec's
   [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)) do not stop the task: step B with a verdict
-  that puts it over 2^24 (the empty verdict is the offered path) and the hidden-payout ragequit of a depositor
-  kind on the set's list (refused at the deposit, PQP-0020). `test_n2816_ruledRows` measures each of the model's
-  four rows and every holder kind's hidden ragequit, records model, crate floor and measured gas side by side, and
-  requires the set's list to equal the kinds measured over 2^24. **A difference stops the task** (a kind listed
-  that fits, or a kind that does not fit and is not listed): the list follows the measured figures, by a change
-  of `set.toml` and the generator, which restarts the pqz gate; the numbers go to the owner first. Any other row
-  of this set over 2^24 stops as every row does. The public ragequit of every holder kind at this set is measured
-  here too: it is the exit the ruling relies on, and one that does not fit stops the task with its numbers.
+  that puts it over 2^24 (the SDK refuses before step A) and the hidden-payout ragequit of a depositor kind on the
+  set's list (the hidden deposit is refused, PQP-0020). `test_n2816_ruledRows` measures step B per verdict and
+  every holder kind's hidden ragequit, `C0` and `C1`, records model, crate floor and measured gas (regular and
+  state) side by side, and requires that no kind off the list has a row that does not fit. A kind on the list
+  whose measured `C0` and `C1` both fit 2^24 with regular + state within the block may be dropped: by a change of
+  `set.toml` and the generator, which restarts the pqz gate, old → new in the commit, with the measured rows.
+  **A kind off the list that does not fit stops the task.** Any other row of this set over 2^24 stops as every
+  row does. The public ragequit of every holder kind at this set is measured here too: one that does not fit
+  stops the task with its numbers.
 - [ ] **Step 4:** regenerate `reference/<Contract>.json` and `sdk_gas/<Contract>.json`; `python3 -I
   smartcontracts/evm/script/pqz/gas-inputs.py --check`; the SDK's gas tests through `scripts/capped`.
 - [ ] **Step 4b:** L2's measured EVM side of each tree write and of the codec replaces the bounds of
