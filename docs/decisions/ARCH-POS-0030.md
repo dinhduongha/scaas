@@ -393,7 +393,8 @@ It predates the branch: 4.1.3 is a direct dependency of `pqz-ffi` (the X25519 of
 lock at the merge base, so neither the Aerie downgrade nor an Aerie or Akita dependency brought it; it has its own
 row in `scripts/deps_exceptions.toml`, which ends at a `schnorrkel` release on `curve25519-dalek` 5. And it is not
 reachable: the advisory is in the AVX-512 IFMA backend, which 4.1.3 compiles only under `cfg(nightly)`, and its build
-script sets that only when the compiler is a nightly `rustc`; the builds of this repository run on the stable
-toolchain that `rust-toolchain.toml` pins (the Change of 2026-11-30 above). `RUSTC_BOOTSTRAP`, which one sanitizer
-script sets, does not change the channel the build script reads. A build on a nightly toolchain is outside this
-call and must re-check it.
+script sets that only when the compiler is a nightly `rustc`. So it is not reachable in any build on the pinned stable
+1.100.1 toolchain that `rust-toolchain.toml` pins (the Change of 2026-11-30 above): every shipped build and every CI
+default. A manual CI run with a nightly toolchain (the `rust_toolchain` input of `ci.yml`) is not a shipped build
+(call 15-B, controller, owner: no, 2026-12-15, on a review finding that the input can select a nightly).
+`RUSTC_BOOTSTRAP`, which one sanitizer script sets, does not change the channel the build script reads.

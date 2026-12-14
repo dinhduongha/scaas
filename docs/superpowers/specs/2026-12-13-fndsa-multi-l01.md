@@ -165,10 +165,12 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
 14. **The scope of the audit condition** (call 15-A of the review, 2026-12-14; on §10 item 11). The condition that
     `cargo audit` reports no vulnerability on `pqz-core/ffi/Cargo.lock` covers the packages that the Aerie downgrade
     or the Aerie and Akita dependencies brought. RUSTSEC-2026-0620 on `curve25519-dalek` 4.1.3, which the run
-    reports there, is outside it: the package predates the branch, and the advisory's code is not reachable, because
-    the AVX-512 IFMA backend compiles only under `cfg(nightly)`, which the package's build script sets only on a
-    nightly `rustc`. The call and its reasons are a Change of
-    [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) (controller, `owner: no`, 2026-12-14).
+    reports there, is outside it: the package predates the branch, and the advisory's code is not reachable in any
+    build on the pinned stable 1.100.1 toolchain (every shipped build and every CI default), because the AVX-512 IFMA
+    backend compiles only under `cfg(nightly)`, which the package's build script sets only on a nightly `rustc`; a
+    manual CI run with a nightly toolchain is not a shipped build (call 15-B, 2026-12-15, on a review finding that
+    `ci.yml`'s `rust_toolchain` input can select a nightly). The calls and their reasons are a Change of
+    [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) (controller, `owner: no`, 2026-12-14 and 2026-12-15).
 
 ## 10. Owner items
 
