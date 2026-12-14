@@ -1,7 +1,7 @@
 ### CTR-PQZ-0048 — `fndsa512-multi`: the parameters are Aerie's, and what the source says is missing
 - old: — · status: current · owner: no · date: 2026-12-13 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-0048 · superseded-by: —
 
-**Rule.** (Summary; normative [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md#CTR-PQZ-0048).) No parameter is ours: Aerie's Falcon-512 profile at the pin, the Akita catalog at its pin, 128-bit knowledge soundness in the classical random-oracle model. The source is a research release with open obligations of its own and no quantum random-oracle claim. The code is built and gated on test chains only; use where value is at stake needs the mainnet bar of CTR-UA-0076.
+**Rule.** (Summary; normative [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md#CTR-PQZ-0048).) No parameter is ours: Aerie's Falcon-512 parameter set at the pin, the Akita catalog at its pin, 128-bit knowledge soundness in the classical random-oracle model. The source is a research release with open obligations of its own and no quantum random-oracle claim. The code is built and gated on test chains only; use where value is at stake needs the mainnet bar of CTR-UA-0076.
 **Status.** BUILT on branch `fndsa-multi-build` (the vendored trees; upstream's suite on them). UNAUDITED.
 **Why.** A report must not overstate what the upstream release claims.
 **Cost if wrong.** Value secured by a proof system whose own acceptance criteria are open.

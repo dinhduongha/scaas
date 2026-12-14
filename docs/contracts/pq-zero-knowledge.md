@@ -3418,7 +3418,7 @@ restated here.
   65,536 before any vector was made.
 
 <a id="CTR-PQZ-0048"></a>**CTR-PQZ-0048 — Parameters and their source (BUILT; UNAUDITED).** No parameter is ours. The core
-runs Aerie's Falcon-512 profile at the pin, unchanged: challenge field `F_{p²}`, `p = 2^64 − 59`; the Akita catalog
+runs Aerie's Falcon-512 parameter set at the pin, unchanged: challenge field `F_{p²}`, `p = 2^64 − 59`; the Akita catalog
 of Akita `e023b6a46143f7b23199ccecb2684192baf7b640` under its `dev-protocol` feature; 128-bit knowledge soundness in
 the classical random-oracle model for every admitted padded batch (`specs/falcon.md` §2.1 and §6.4,
 `specs/falcon-ledger.md`). One check over these parameters is computed another way with the same result on them:
