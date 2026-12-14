@@ -491,7 +491,8 @@ did not, and never a second copy of one L2 added.
 this task's commit adds to `typed.json`, by `clientkeys`' generator and as a new list (controller call 2),
 `ZetherPoolCustody`'s typehash and both digests of one role-1 attestation, for a native member (the typed digest)
 and for a UA member (`uaMessage` under `PURPOSE_ZETHER_POOL`); Task 7 appends roles 2 and 3 and the negatives to
-that list and leaves these rows byte-identical. G-ck runs here too.
+that list and leaves these rows byte-identical. G-ck runs here too. **Change (2026-12-14, controller call 298; fix
+re-read Z-R7):** the role-1 rows are the one exception: Task 7's follow-up regenerates them (its note below).
 
 **Required properties:** one builder pair per struct
 ([CLI-SGN-0042](../../clients/signers-clientkeys.md#CLI-SGN-0042)), from named fields, for every struct of §5 (the
@@ -655,10 +656,17 @@ payee": the custody list gains the typed record `ZetherPoolCustodyDeposit` (its 
 gives them; rows: a deposit for a payee with the five terms set, a self-deposit with the five terms zero, each term
 changed alone giving another hash), and every role-1 custody row takes that record's hash as `recordDigest`.
 `ZetherPoolCustody`'s own type string and the role-2 and role-3 rows do not move. Refusal rows for Task 13: the
-attestation for payee X checked beside payee Y's request, and beside "self".
+attestation for payee X checked beside payee Y's request, and beside "self". **The exception to "byte-identical"**
+(fix re-read Z-R7): the two role-1 rows Task 4 began (the native member's and the UA member's) are regenerated,
+each row's `recordDigest`, typed digest and `uaMessage` digest moving together, and every reader of them (Task 4's
+`tests/` file, `tests/wallet_typed.rs`, each wrapper that reads the custody list) moves in the same commit. Nothing
+else moves: `git diff` over `typed.json` shows those two rows and the new record's rows only. Test:
+`custody_role1_rows_carry_the_deposit_record` (each role-1 row's `recordDigest` equal to the
+`ZetherPoolCustodyDeposit` hash rebuilt from the row's named fields). Mutant:
+`cus-role1-digest-left-as-the-deposit-digest`, killed by it.
 
 - [ ] **Steps 1–4:** the generators' tests, red, implement, generate, green; G-ck; the existing rows of both files
-  byte-identical.
+  byte-identical (the follow-up above: the two role-1 custody rows excepted).
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=7`): none of its own: the rows' guards are killed in Tasks 11, 12 and 13
   (the A/B row by `pub-request-kemhash-unchecked`, the landing-order rows by `cus-kept-digest-not-landed`, the
   foreign-seed rows by the two `cus-role<n>-foreign-seed-signed`). The record says so.

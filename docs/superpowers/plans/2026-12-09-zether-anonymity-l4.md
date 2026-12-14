@@ -572,8 +572,9 @@ wallet made for another owner and, under `CREATOR`, for a withdraw of either for
 delivery is its change's, at the landed spend record's `changeIndex`, sealed under the `kemPk` of the request kept
 with that operation (Task 5), the opening rebuilt and matched to the canonical leaf by L3 Task 21. Tests:
 `in_pool_change_resent_and_imported` (both withdraws, after a restart, the payee's import merging the note);
-`no_resend_from_an_attempt_that_did_not_land` (fees 2 and 5). Mutant: `resend-request-of-another-attempt`, killed by
-the second.
+`no_resend_from_an_attempt_that_did_not_land` (fees 2 and 5). Mutant: `resend-opening-of-another-attempt` (the
+resend built with the change amount of the attempt that did not land, 65 for 68; every attempt keeps the one
+confirmed request, ZAP-0059, so a mutant on the request survives: fix re-read Z-R8), killed by the second.
 
 - [ ] **Step 1: tests:** ZAP-0054's import tests (a valid, a wrong-amount, a wrong-position, a spent and a
   duplicate opening); the request trace of a refused import equal to that of an accepted one; a resend made with
@@ -1059,7 +1060,7 @@ announce reader or its EVM twin), `src/op/submit.rs`; `tests/common/fake_chain.r
 **Waits for:** Task 2; L3 Task 4. The node's side is the node's round (controller call 7).
 
 **Required properties:** the SDK reads, per gateway of its list, the announce's `pool_tokens` object for the token
-(`relayer`, `fee_min.withdraw`, `fee_min.deposit_hidden`, `fee0_entries`), bounded and with unknown fields refused
+(`relayer`, `fee_min.withdraw`, `fee_min.withdraw_hidden`, `fee_min.deposit_hidden`, `fee0_entries`; ZAP-0089), bounded and with unknown fields refused
 as the client refuses them today; these are the relayer and fee schedule the withdraws and the hidden deposit take
 (ZAP-0052: the relayers' public schedule, never an odd fee); a pool entry is posted at `POST /v1/op` as named
 fields; a relayer-bound entry (either withdraw, a hidden deposit) is posted to its relayer only, never as the same
@@ -1069,13 +1070,14 @@ as a hint that changes what is shown and never ends an operation (ZAP-0091).
 
 **Restated from the spec (round 2):** ZAP-0077 (ZAP-0089, ZAP-0120): a public deposit, a ragequit or an ASP root (fee 0) goes only to a gateway whose announce lists it in `fee0_entries`; with none of the wallet's gateways listing it, `SubmitPathNone`, zero sends (round-2 reread Z2-5); its signature is checked at door A before any proof work (ZAP-0120: the node's, no SDK check). Test: a ragequit with no listing gateway refused `SubmitPathNone` with zero sends, the same with one listing gateway sent there as control.
 
-**Added (spec fix of 2026-12-14, controller calls 302, 303; the Codex full read, B-21, B-22).** The announce's
+**Added (spec fix of 2026-12-14, controller calls 302, 304, the second replacing 303; the Codex full read, B-21, B-22).** The announce's
 `fee_min` is read by entry: `withdraw` for the public-amount withdraw, `withdraw_hidden` for the hidden-amount one
 (ZAP-0089); a gateway without the entry's key is passed over. Test: `fee_minimum_selected_by_entry` (2 and 5, both
 orders). Mutant: `fee-min-withdraw-for-both`. The standalone registry writes (`setPaymentKemKey`,
-`setPaymentRequest`; Tasks 11, 14) go through `POST /v1/ua/write` (NODE-GW-0010); test:
-`standalone_registry_write_through_the_gateway` (a registered UA, no native payer; no route and no payer:
-`SubmitPathNone`, zero sends).
+`setPaymentRequest`; Tasks 11, 14) take no gateway route: a native payer self-relays them to `holderOf(ua)`
+(NODE-GW-0003 "A registered UA's standalone write"); test: `standalone_registry_write_has_no_gateway_route` (a
+registered UA with no native payer beside a gateway announcing every route: `SubmitPathNone`, zero sends, zero
+posts; with a payer, self-relayed, the control). Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 
 - [ ] **Step 1: tests:** the announce parsed, a missing field and an oversized body refused; a withdraw posted to
   one gateway only while a public deposit fans out (the fake chain's per-gateway counters); the `intent_id` equal
@@ -1425,6 +1427,12 @@ the attempt's bound, both windows at the head; then landed or consumed, expired,
 next relayer (both roots held). Tests: `dead_reprove_seen_first_reproves` (the `queued` status never read, the note
 root out of the ring, the bound live: one re-prove sent); `dead_reprove_past_the_bound_expires`;
 `dead_reprove_with_the_note_spent_proves_nothing`. Mutant: `reprove-only-after-queued-stale`, killed by the first.
+**Added (fix re-read of 2026-12-14, Z-R6; controller call 305).** A held attempt is sent, never built twice: after
+a `queued` `POOL_ROOT_STALE` the re-proved attempt is held; on `dead / POOL_REPROVE` it is the next attempt when its
+bound is live and its roots stand, and a build happens only with none held or its root gone. Tests:
+`dead_reprove_sends_the_held_attempt` (one relayer: one proof in all, one send),
+`dead_reprove_sends_the_held_attempt_after_a_restart`, `dead_reprove_rebuilds_when_the_held_root_left` (a second
+proof, the control). Mutant: `dead-reprove-builds-again`, killed by the first's proof count.
 
 - [ ] **Step 1: tests:** the first relayer refusing, a second build bound to the second relayer, both attempts
   shown live until one lands, the other then `consumed`; `attempts_are_rows_of_one_group` (two rows, one group id,
