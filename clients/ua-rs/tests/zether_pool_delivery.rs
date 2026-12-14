@@ -404,7 +404,10 @@ fn entry_under_another_name_not_used_there() {
     let r = h
         .kept_read(&[3], std::slice::from_ref(&e5), 0, &leaves, Some(6))
         .unwrap();
-    assert!(r.notes.is_empty());
+    assert!(
+        r.notes.is_empty(),
+        "an entry used at a position it was not sealed for"
+    );
     assert_eq!(r.kept, vec![e5]);
 }
 

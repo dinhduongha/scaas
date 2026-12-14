@@ -169,7 +169,7 @@ TASKS["10"] = [
             )
         ],
         _T10,
-        "each used at its own position",
+        "an entry used at a position it was not sealed for",
     ),
     (
         "box-stale-entry-used",
