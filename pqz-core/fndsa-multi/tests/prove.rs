@@ -255,3 +255,16 @@ fn a_proof_that_does_not_verify_is_never_returned() {
         "control: no fault"
     );
 }
+
+/// Plan Task 8 Step 1: the same input proved twice gives the same bytes, so the generator's `--check` compares the
+/// proofs too.
+#[test]
+fn proving_the_same_input_twice_gives_the_same_bytes() {
+    for n in [1, 9] {
+        let (message, keys, signatures) =
+            records(format!("fndsa-multi/test/prove/twice/{n}").as_bytes(), n);
+        let first = prove(&message, &refs(&keys), &refs(&signatures)).unwrap();
+        let second = prove(&message, &refs(&keys), &refs(&signatures)).unwrap();
+        assert!(first == second, "N = {n}: two proofs of one input differ");
+    }
+}

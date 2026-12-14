@@ -29,6 +29,11 @@ test-hooks = ["prove"]
 name = "prove"
 required-features = ["test-hooks"]
 
+# the vectors and the calibration corpus (Task 8)
+[[bin]]
+name = "fndsa-multi-vectors"
+required-features = ["prove"]
+
 # wasm32-unknown-unknown: getrandom 0.2's JS backend, which Akita's akita-algebra turns on (rand_core/getrandom); spec
 # CTR-PQZ-0050. The packages it adds are the "Only in our lock" list of vendor/aerie-49b6c21.VENDORED.md.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
