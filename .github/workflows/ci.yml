@@ -68,7 +68,7 @@
 #                  --release --test vectors and fndsa-multi-vectors --check (every row its word and refusal, every proof byte for
 #                  byte: the NEON run against the scalar one)
 #   nethermind-plugin: per PQZ set (matrix n2048-kmax1024, n2304-kmax4096, n2560-kmax16384, n2816-kmax65536), in pqz-core: cargo build --release --locked
-#                  --no-default-features in ffi (pqzl-rust,set-<set>) and nethermind/fault-hooks (pqz-ffi/set-<set>; its library = bin/test-hooks/libpqz_ffi.so);
+#                  --no-default-features in ffi (pqzl-rust,set-<set>,fndsa-multi) and nethermind/fault-hooks (pqz-ffi/set-<set>; its library = bin/test-hooks/libpqz_ffi.so);
 #                  nethermind/ref.sh; python3 -I nethermind/corpus.py bin/corpus.jsonl (at a set with pool vectors also corpus.py --pool, PQZ_POOL_CORPUS); nethermind/run-tests.sh (the plugin's dotnet test in the pinned SDK
 #                  image, docker --memory 4g; PQZ_SET, PQZ_FFI_DIR, PQZ_CORPUS, PQZ_HOOKS_DIR); uploads its log runs/<date>-test-<set>.txt
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-0026): pqz-core/gate.sh, every step, at the four sets,
@@ -1202,7 +1202,7 @@ jobs:
           scripts/vendor.sh check core
       - name: libpqz_ffi.so and the fault-hook library at ${{ matrix.set }}
         run: |
-          (cd ffi && cargo build --release --locked --no-default-features --features "pqzl-rust,set-$PQZ_SET")
+          (cd ffi && cargo build --release --locked --no-default-features --features "pqzl-rust,set-$PQZ_SET,fndsa-multi")
           (cd nethermind/fault-hooks && cargo build --release --locked --no-default-features --features "pqz-ffi/set-$PQZ_SET")
           mkdir -p "$PQZ_HOOKS_DIR" && cp nethermind/fault-hooks/target/release/libpqz_ffi_fault_hooks.so "$PQZ_HOOKS_DIR/libpqz_ffi.so"
       - name: ref.sh, corpus.py

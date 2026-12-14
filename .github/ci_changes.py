@@ -131,6 +131,9 @@ JOBS = {
         "pqz-core/ffi/",
         "pqz-core/params/sets/",
         "smartcontracts/vectors/pqz/",
+        # FNDSA_MULTI (plan 2026-12-13-fndsa-multi-l01 Task 13): the library builds the crate; the tests read its vectors
+        "pqz-core/fndsa-multi/",
+        "smartcontracts/vectors/fndsa-multi/",
     ]
     + RT,
     "zether-prover": ["clients/zether-prover/", "clients/scaas-ct/", "smartcontracts/evm/", "smartcontracts/vectors/"]
@@ -584,6 +587,9 @@ if __name__ == "__main__":
         "vendor/aerie-49b6c21.VENDORED.md",
     ):
         assert needed([p])["pqz"], p
+    # the plugin's suite loads a library with FNDSA_MULTI (Task 13): the crate and its vectors start it
+    for p in ("pqz-core/fndsa-multi/src/lib.rs", "smartcontracts/vectors/fndsa-multi/vectors.json"):
+        assert needed([p])["nethermind-plugin"], p
     # Markdown and everything under runs/ start only `docs`; code beside them still counts
     only_docs = {j: j == "docs" for j in JOBS}
     for p in (

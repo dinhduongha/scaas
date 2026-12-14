@@ -181,7 +181,7 @@ otherwise keep holding the lock.
 scripts/capped sh -c 'pqz-core/nethermind/ref.sh && python3 -I pqz-core/nethermind/corpus.py pqz-core/nethermind/bin/corpus.jsonl'
 python3 -I pqz-core/nethermind/corpus.py --pool pqz-core/nethermind/bin/corpus-pool.jsonl   # the set's pool inputs
 # 2. Build the pqz-ffi shared library the tests load (default features: the set n2304-kmax4096, the corpus' set)
-scripts/capped sh -c 'cd pqz-core/ffi && cargo build --release --offline'                     # cdylib for the tests
+scripts/capped sh -c 'cd pqz-core/ffi && cargo build --release --offline --features fndsa-multi' # cdylib for the tests
 # 3. Build the test-only fault-hook library
 scripts/capped sh -c 'cd pqz-core/nethermind/fault-hooks && cargo build --release --offline && mkdir -p ../bin/test-hooks && cp target/release/libpqz_ffi_fault_hooks.so ../bin/test-hooks/libpqz_ffi.so'
 # 4. Run the NUnit tests
@@ -215,7 +215,7 @@ label holds the image label (`runs/<date>-calib-<label>*`), so each set's run wr
 MSBuild property `PqzSet` (`Directory.Build.props`, default `n2304-kmax4096`) selects `SelfTest.ExpectedHash` (the
 set's `selftest.json` hash) and an unknown set does not compile. The tests of another set, e.g. `n2816-kmax65536`
 (PQZL only): build its library (`cd pqz-core/ffi && CARGO_TARGET_DIR=target/neth-<set> cargo build --release --offline
---no-default-features --features pqzl-rust,set-<set>`), its fault-hook library (`cd fault-hooks && cargo build --release
+--no-default-features --features pqzl-rust,set-<set>,fndsa-multi`), its fault-hook library (`cd fault-hooks && cargo build --release
 --offline --no-default-features --features pqz-ffi/set-<set>`, copied to a directory of its own as `libpqz_ffi.so`) and
 its corpus (`PQZ_SET=<set> corpus.py bin/corpus-<set>.jsonl`; at a set with a pool also `PQZ_SET=<set> corpus.py --pool
 bin/corpus-pool-<set>.jsonl`: each command its own `PQZ_SET`, else the design set's inputs land under the other set's

@@ -51,7 +51,9 @@ ADDR = [
     "000000000000000000000000000000005caa0014",
     "000000000000000000000000000000005caa0015",
     "000000000000000000000000000000005caa0016",
-]  # 0014: MLDSA87, CTR-UA-0039; 0015 / 0016: FNDSA512 / FNDSA1024 (fndsa-precompile FP-4, the plugin's PqzAddresses.Reserved)
+    "000000000000000000000000000000005caa0f02",
+]  # 0014: MLDSA87, CTR-UA-0039; 0015 / 0016: FNDSA512 / FNDSA1024 (fndsa-precompile FP-4); 0f02: FNDSA_MULTI (CTR-PQZ-0052);
+# the plugin's PqzAddresses.Reserved
 RESET = {
     "eip4895TransitionTimestamp": 1,
     "maximumExtraDataSize": "0xffff",
@@ -255,8 +257,13 @@ def check():
                 print(
                     f"  refused (alloc, {os.path.basename(gs)}, {' '.join(os.path.basename(f) for f in fl)}): {e.code[:60]}"
                 )
-        # fndsa-precompile FP-4: a genesis allocation at each Falcon address (as at the ML-DSA ones) is refused
-        for a in ("000000000000000000000000000000005caa0015", "000000000000000000000000000000005caa0016"):
+        # fndsa-precompile FP-4: a genesis allocation at each Falcon address (as at the ML-DSA ones) is refused; CTR-PQZ-0052
+        # FNDSA_MULTI's too
+        for a in (
+            "000000000000000000000000000000005caa0015",
+            "000000000000000000000000000000005caa0016",
+            "000000000000000000000000000000005caa0f02",
+        ):
             g = json.load(open(src))
             g["accounts"]["0x" + a] = {"balance": "0x1"}
             json.dump(g, open(other, "w"))

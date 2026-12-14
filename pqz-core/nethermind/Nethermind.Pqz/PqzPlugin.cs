@@ -22,7 +22,8 @@ namespace Nethermind.Pqz;
 /// precompile providers; at start-up (R3) checks that both registrations won, that .NET's ML-DSA is supported and
 /// gives the compiled-in known answers (review R4-C4, <see cref="MlDsaKat"/>), that the library's SHA-256 equals the
 /// reviewed one (review W-G), then (only then) that the library's Falcon export gives its compiled-in known answers
-/// (fndsa-precompile FP-5, <see cref="FnDsaKat"/>), that <c>OP_SELFTEST</c> equals the compiled-in hash, that the library accepts the set's
+/// (fndsa-precompile FP-5, <see cref="FnDsaKat"/>), that <c>FNDSA_MULTI</c>'s <c>OP_SELFTEST</c> gives its compiled-in word
+/// (CTR-PQZ-0052, <see cref="FnDsaMultiPrecompile.CheckSelftest"/>), that <c>OP_SELFTEST</c> equals the compiled-in hash, that the library accepts the set's
 /// <c>R_REG</c> vector under <see cref="PqzSetIds"/>' ids and refuses it flipped (core-l0 CPZ-1, <see cref="SelfTest.Probe(SelfTest.Precompile)"/>), that op 15 answers
 /// <see cref="PqzSetIds.PoolSelftest"/> and that the schedules' pool rows are the library's complete pool table or none
 /// (PQP-0051, <see cref="PqzChainSpecEngineParameters.CheckPool"/>), and that the schedule in force and
@@ -34,7 +35,7 @@ namespace Nethermind.Pqz;
 public class PqzPlugin(ChainSpec chainSpec) : INethermindPlugin
 {
     public string Name => "Pqz";
-    public string Description => "SCaaS PQZ (PQZL + PQZH), ML-DSA-44 / -65 / -87 and Falcon-512 / -1024 precompiles (pq-zero-knowledge.md CTR-PQZ-10; MLDSA87 under a schedule with mldsa87Gas, CTR-UA-39; FNDSA512 / FNDSA1024 under fndsa512Gas / fndsa1024Gas, fndsa-precompile FP-4)";
+    public string Description => "SCaaS PQZ (PQZL + PQZH), ML-DSA-44 / -65 / -87, Falcon-512 / -1024 and FNDSA_MULTI precompiles (pq-zero-knowledge.md CTR-PQZ-10; MLDSA87 under a schedule with mldsa87Gas, CTR-UA-39; FNDSA512 / FNDSA1024 under fndsa512Gas / fndsa1024Gas, fndsa-precompile FP-4)";
     public string Author => "SCaaS";
     public bool MustInitialize => true;
 
@@ -61,7 +62,7 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
     /// first, only then the Falcon export is resolved and called (<see cref="FnDsaKat"/>); the managed ML-DSA known
     /// answers keep their place before them.</summary>
     public static string Check(ChainSpec chainSpec, ISpecProvider sp, IPrecompileProvider pp, ulong? headTimestamp, ulong? headNumber,
-        string expectedLibrarySha256 = SelfTest.ExpectedLibrarySha256, FnDsa.StatusFn? fndsa = null)
+        string expectedLibrarySha256 = SelfTest.ExpectedLibrarySha256, FnDsa.StatusFn? fndsa = null, PqzPrecompile.CallFn? multi = null)
     {
         if (sp is not PqzChainSpecBasedSpecProvider) throw new InvalidOperationException($"ISpecProvider is {sp.GetType().FullName}, not PqzChainSpecBasedSpecProvider");
         if (pp is not PqzPrecompileProvider) throw new InvalidOperationException($"IPrecompileProvider is {pp.GetType().FullName}, not PqzPrecompileProvider");
@@ -84,6 +85,8 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         (string sha, string st) = SelfTest.CheckLibrary(PqzNative.Call, expectedLibrarySha256);
         // fndsa-precompile FP-5: the Falcon export's known answers, after the pin, before the precompile set is built
         string fnKat = FnDsaKat.Run(fndsa ?? PqzNative.FnDsaVerify);
+        // CTR-PQZ-0052: FNDSA_MULTI's limit and OP_SELFTEST against the compiled-in word, after the pin
+        string multiSt = FnDsaMultiPrecompile.CheckSelftest(multi ?? PqzNative.FnDsaMultiCall);
         // the library's input limit (pqz_max_input) read here, not first on the consensus path: a missing symbol or
         // an overflow is PQZ-REFUSE at start-up (review 8d1 M1)
         int maxInput = PqzNative.MaxInput;
@@ -92,7 +95,7 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         PoolRow[] poolRows = PqzNative.PoolRows();
         p.CheckPool(head, poolRows, poolIds);
         PqzSchedule? atHead = p.ScheduleAt(head);
-        return $"PQZ-START sha256={sha} selftest={st} max_input={maxInput} pool_rows={poolRows.Length} pool_at_head={(atHead?.PoolComplete == true ? "on" : "off")} id_check_head={head} ({headFrom}) openssl={MlDsaKat.OpenSslVersion} mldsa_kat={kat} fndsa_kat={fnKat} set={SelfTest.Set} addresses=PQZ:{PqzAddresses.Pqz},MLDSA44:{PqzAddresses.MlDsa44},MLDSA65:{PqzAddresses.MlDsa65},MLDSA87:{PqzAddresses.MlDsa87},FNDSA512:{PqzAddresses.FnDsa512},FNDSA1024:{PqzAddresses.FnDsa1024} mldsa87_at_head={(atHead?.MlDsa87Gas is { } g87 ? $"on ({g87} gas)" : "off (no mldsa87Gas)")} fndsa_at_head=512:{(atHead?.FnDsa512Gas is { } f9 ? $"on ({f9} gas)" : "off")},1024:{(atHead?.FnDsa1024Gas is { } f10 ? $"on ({f10} gas)" : "off")} schedules=[{string.Join("; ", p.Schedules)}]";
+        return $"PQZ-START sha256={sha} selftest={st} max_input={maxInput} pool_rows={poolRows.Length} pool_at_head={(atHead?.PoolComplete == true ? "on" : "off")} id_check_head={head} ({headFrom}) openssl={MlDsaKat.OpenSslVersion} mldsa_kat={kat} fndsa_kat={fnKat} fndsa_multi_selftest={multiSt} fndsa_multi_max_input={PqzNative.FnDsaMultiMaxInput} set={SelfTest.Set} addresses=PQZ:{PqzAddresses.Pqz},MLDSA44:{PqzAddresses.MlDsa44},MLDSA65:{PqzAddresses.MlDsa65},MLDSA87:{PqzAddresses.MlDsa87},FNDSA512:{PqzAddresses.FnDsa512},FNDSA1024:{PqzAddresses.FnDsa1024},FNDSA_MULTI:{PqzAddresses.FnDsaMulti} mldsa87_at_head={(atHead?.MlDsa87Gas is { } g87 ? $"on ({g87} gas)" : "off (no mldsa87Gas)")} fndsa_at_head=512:{(atHead?.FnDsa512Gas is { } f9 ? $"on ({f9} gas)" : "off")},1024:{(atHead?.FnDsa1024Gas is { } f10 ? $"on ({f10} gas)" : "off")} fndsa_multi_at_head={(atHead?.FnDsaMulti is not null ? "on" : "off")} schedules=[{string.Join("; ", p.Schedules)}]";
     }
 
     public Task Execute(CancellationToken cancellationToken)
