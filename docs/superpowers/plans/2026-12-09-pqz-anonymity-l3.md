@@ -44,7 +44,9 @@ the pieces the two share are named in controller call 6.
 [ARCH-POS-0037](../../decisions/ARCH-POS-0037.md)): rows P-1 … P-28 are applied in this text and marked `(P-n)`, with no
 qualifier, where they changed it (a row of an earlier round always carries its round's name: "round-2 review P-15",
 "verdict P-1"). The fixed text is not re-reviewed. Task 1's all-sets pool hash moved to the L2 plan's Task 4b that
-day (P-16); Task 1's own text follows it with the commit that moved it.
+day (P-16); Task 1's own text follows it with the commit that moved it. **Fix round 5** (the same day): rows
+X5-1 … X5-6 carry over the Zether plan's round-5 rows R5-1 … R5-6, each checked against this plan and the PQZ
+specs first, and are marked `(X5-n)`.
 
 **Branch:** `pqz-pool-l3`, its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core kat research`,
 then `check`). Commits local, staged by explicit path, `git commit --only -- <paths>` (`rtk proxy git …` where the
@@ -332,7 +334,10 @@ selection in the same commit, with the script's own test (P-27).
     call the entries of its note's line; `poolImport` the entry at the resend's identity, if the store holds
     one; a scan or a recovery run the entries at the identities of its records and the heads of the lines it is
     to follow. The facade trusts no name: it reads an entry's identity and mark inside the seal and rechecks the
-    entry against the canonical words (Tasks 16, 18) before any use. A command takes at most a stated count of
+    entry against the canonical words (Tasks 16, 18) before any use. An entry whose identity lies at or past the
+    canonical end (a leaf index at or above the tree's leaf count, a deposit number at or above the deposit
+    count) is unmatched as one whose position holds other words, whatever its mark (Task 16's rule; fix round 5,
+    X5-3). A command takes at most a stated count of
     entries, fixed by the build so that the largest command and the largest answer (that count beside a run at
     its bound) fit `CMD_MAX` and the C ABI's output bound, which are not raised; an entry of another length, or
     one entry more than the count, is `Argument` before any parse. A caller with more lines than one command
@@ -360,16 +365,22 @@ selection in the same commit, with the script's own test (P-27).
     typed record is such a route, whatever its purpose:** on `dev` the `msig` builders, for one slot and for a
     quorum, take the record a native member signs under a portable record purpose and require only its domain
     and its digest, so under `PURPOSE_PAYMENT_KEM` a native `evm-eoa` member signs a `UAPaymentKemRecord` or a
-    published request as supplied, without PQP-0114's rows for them. Required: a route handed a record under
-    that purpose checks the record's PQP-0114 row and the group UA's custody terms or refuses the record,
-    whether or not a native slot signs in that call; the checked calls (Tasks 4, 6, 9) sign it by a path no
+    published request as supplied, without PQP-0114's rows for them. Required: a route handed a
+    `UAPaymentKemRecord` or a published request, under that purpose or under any other (fix round 5, X5-5: the
+    native member's route reads the record's domain and digest, not the purpose, so a native member signs the
+    same bytes under every purpose whose native members sign the record), checks the record's PQP-0114 row and
+    the group UA's custody terms or refuses the record, whether or not a native slot signs in that call: the
+    check goes by the record's type; the checked calls (Tasks 4, 6, 9) sign it by a path no
     caller reaches. The check is written once for both families (controller call 6); **(b)** a route that takes
-    a purpose and a digest refuses `PURPOSE_PQZ_POOL` and `PURPOSE_PQZ_VERIFY_REQUEST`, which only the pool's
+    a purpose and a digest, and a route that takes an explicit purpose with a typed record (the chain-bound app
+    route; fix round 5, X5-4: on `dev` it refuses the purposes of a list generated from `UAKinds.sol` alone,
+    which holds neither pool tag, so here its refusal of them is built and is red first; the route refuses both
+    tags whichever file declares them), refuses `PURPOSE_PQZ_POOL` and `PURPOSE_PQZ_VERIFY_REQUEST`, which only the pool's
     structs, `PqzPoolCustody` and `PqzVerifyRequest` use: the two tags join no list the generic purpose check
     accepts, so among the routes told a purpose the checked calls alone sign under them; **(b′)** a route whose
     purpose is fixed inside it and is not the pool's (a proof-of-possession command, which takes no digest and
-    signs its own transcript; an app route, portable under its app id, or chain-bound under an explicit purpose
-    that may be no SCaaS purpose) has no purpose input to open: what it signs is under its own purpose;
+    signs its own transcript; a portable app route, whose purpose comes from its app id) has no purpose input to
+    open: what it signs is under its own purpose;
     **(c)** a route given a purpose other operations share (`PURPOSE_METATX`: the envelope and the exclusion;
     `PURPOSE_PAYMENT_KEM`: the KEM record and the published request; op 1's purpose: step 1's `PqzAuth`) and no
     record, or a finished `uaMessage` (`sign_member`, `sign_bls_multi`, an external signer's request), cannot
@@ -392,6 +403,15 @@ selection in the same commit, with the script's own test (P-27).
     uses) through that entry, and a source that fails or leaves the buffer zero gives no proof (the facade's
     randomness error). No browser binding is built here (PLANNED; owner 2026-12-14): Task 24's run is the FN-DSA
     harness's, under `vectors`, and is no product custody boundary.
+14. **A line of unknown value under `CREATOR`** (fix round 5, X5-2; Task 17). The run that follows a spend of a
+    note of unknown value tells the kept change from the passed one by PQP-0033's `vMemo`, read under each
+    candidate `ρ′` and checked by the change leaf, and continues the change by an ordinary head; a `head, value
+    unknown` entry is written under `LINEAGE` only, where it holds `ρ′` and nothing else for the next step.
+    Reason: PQP-0112's Change of 2026-12-14 (4) has such a line followed across calls, the next secret under
+    `CREATOR` takes a flag and a choice no record carries, and without a value no leaf tells the two candidates
+    apart; the memo is the one stated read that gives the value (PQP-0033: the creator reads the change value of
+    every note of its line whose `ρ′` it knows). The spec names the memo for a line whose later spends are
+    another owner's and does not name it for a full handle's own line: that reading is this call's.
 
 ## Part A — entry
 
@@ -834,9 +854,12 @@ first rows).
   proof-bound ragequit digest: read, not regenerated; P-21); Task 0's inventory.
 - Produces, the signing routes (controller call 12; P-9): the inventory, taken from the tree, of every route of
   `ua-rs` and of each wrapper that returns a signature, each with its class, kept in the task's record for Task 22's
-  table; `PURPOSE_PQZ_POOL` and `PURPOSE_PQZ_VERIFY_REQUEST` refused on every class (b) route; each class (b′)
-  route shown to sign under its own purpose, by the input it really takes; each route handed a typed record
-  under `PURPOSE_PAYMENT_KEM` checking the record's PQP-0114 row and the custody terms or refusing it; each class
+  table; `PURPOSE_PQZ_POOL` and `PURPOSE_PQZ_VERIFY_REQUEST` refused on every class (b) route, the chain-bound app
+  route among them, which takes an explicit purpose with its typed record and so is no class (b′) route (fix
+  round 5, X5-4); each class (b′) route shown to sign under its own purpose, by the input it really takes; each
+  route handed a `UAPaymentKemRecord` or a published request, under `PURPOSE_PAYMENT_KEM` or under any other
+  purpose, checking the record's PQP-0114 row and the custody terms or refusing it, by the record's type and
+  not by the purpose it is handed with (fix round 5, X5-5); each class
   (c) and (d) route unchanged and named in the record with the limit of controller call 12: for class (d), which
   key kinds reach it and what a caller can have signed through it (fix round 2, R2-7).
 - Produces: one builder pair per struct of PQP-0109 (CLI-SGN-0042); the signatures of `PqzPoolPublicDeposit`,
@@ -858,11 +881,18 @@ first rows).
   the inventory that takes a record, for one slot and for a quorum, handed a genuine family-2
   `UAPaymentKemRecord` and a genuine published request under `PURPOSE_PAYMENT_KEM` with no shown terms, on a
   structure with a native `evm-eoa` member and on one with derived members only: refused, the handle's signature
-  count unchanged, red on `dev`; beside the checked call's signature over the same record with its terms, and
-  the same route signing a record of another portable record purpose, the control);
+  count unchanged, red on `dev`; beside the same route signing a record of another portable record purpose, the
+  control; each of the two records handed to the same routes under that other portable record purpose (X5-5):
+  refused the same way, beside that purpose's genuine record signed, red while the check is made under
+  `PURPOSE_PAYMENT_KEM` only; the positive rows that need a checked call, its signature over the same record
+  with its terms, are Task 20's, where those calls and their terms exist (X5-6: Task 11 waits for Task 2 alone,
+  the `UAPaymentKemRecord`'s call is Task 4's, the published request's Task 6's, which waits for L2 Task 25d,
+  and their shown terms Task 20's));
   `fixed_purpose_routes_sign_their_own_purpose` (each class (b′) route by its own input: a proof-of-possession
-  command over its own transcript, verified as that proof and as no signature under a pool tag; a chain-bound
-  app route handed each pool tag as its purpose: refused, an app's own purpose signed).
+  command over its own transcript, verified as that proof and as no signature under a pool tag; a portable app
+  route under its app id's purpose, which is no pool tag); `chain_bound_app_route_refuses_the_pool_purposes`
+  (X5-4: the route handed each pool tag as its explicit purpose with a typed record: refused, nothing signed,
+  red on `dev`; an app's own purpose signed, the control).
 - [ ] **Steps 2–4:** red; implement in the existing tables; G-ua, G-facade, G-ck.
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `expect-skips-denomination` (the public deposit) and
   `expect-skips-payout` (the ragequit) each killed by its `…_refused_on_changed_term`;
@@ -871,7 +901,10 @@ first rows).
   (a pool tag accepted by the generic purpose check) killed by `pool_purposes_refused_on_digest_routes`; one
   `record-route-signs-payment-kem-<route>` per `msig` route that takes a record (its check removed), the
   single-slot and the quorum route each, killed by `record_routes_refuse_an_unchecked_payment_kem_record`;
-  `app-route-accepts-pool-purpose` killed by `fixed_purpose_routes_sign_their_own_purpose` (R2-7).
+  one `record-route-checks-by-purpose-<route>` per such route (the check made only under `PURPOSE_PAYMENT_KEM`)
+  killed by that route's other-purpose row (X5-5); the chain-bound app route, a class (b) route with no fixed
+  tag, has `app-route-accepts-pool-purpose`, killed by `chain_bound_app_route_refuses_the_pool_purposes` (R2-7,
+  X5-4).
 - [ ] **Step 6: Commit** `pqz-pool L3 T11: pool typed builders, signatures and their checked terms (PQP-0112)`.
 - [ ] **Closing step, after L2 Task 8:** `typehash_rows` also asserts each typehash against the token's pinned
   constant as `entries-fixture.json` carries the domain; no code change is expected, a difference is a finding.
@@ -983,7 +1016,8 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
 - Required, **the note's opening** (fix round 2, R2-2; controller call 11): never a caller's input. A note at its
   line's root: from the seed and its deposit record, from its delivery record, or from its reopenable or imported
   entry; a change note: from its line's head entry, which `poolRecover` returned (Task 17) and the caller hands,
-  rechecked against `leaves[leafIndex]` before it is used; with no head handed, `Argument`, no proof. A `head,
+  rechecked against `leaves[leafIndex]` and the tree's leaf count (Task 16's rule; X5-3: a head at or above the
+  count is unmatched, `Argument`, no proof) before it is used; with no head handed, `Argument`, no proof. A `head,
   value unknown` entry proves nothing: `Argument`, no proof (owner 2026-12-14; its test is Task 17's, where the
   heads are made).
 
@@ -1076,6 +1110,18 @@ hand-built fields. A box handed to a call is rechecked before any entry of it is
   it belongs to. An
   entry that no longer rebuilds (a reorganisation put other words there) is not used and not counted; the answer names
   it by its identity as unmatched, and it stays in the box, apart.
+- Required, **an identity past the canonical end** (fix round 5, X5-3; controller call 11): a reorganisation can
+  remove a leaf or a deposit and put none in its place. The read then shows no word there, or zero words (PQP-0007
+  keeps every leaf in state and a slot past the end is unwritten; PQP-0042 names `poolLeaves` and `poolDeposits`
+  and states no answer for a page past the end), and a missing or zero word does not say whether the position is
+  gone or its word was left out. So a call handed an entry takes, with the words, the two counts of the same read:
+  the tree's leaf count (the `nextIndex` word, `poolNextIndex`) and the deposit count (`poolDepositCount()`), as
+  raw words; without them it is `Argument`, nothing read. An entry whose leaf index is at or above the leaf
+  count, or whose deposit number is at or above the deposit count, is unmatched exactly as one whose position
+  holds other words, whatever its mark and whatever word the caller hands for that position, the entry's own
+  leaf word included: the count decides, and no word past it is read. An entry below the counts whose words the
+  call was not given is not used, not counted and not named unmatched: an absent word is the caller's and says
+  nothing of the chain. Tasks 14, 17 and 18 take this rule as it stands.
 - Required, **the versions at each scan** (P-11; PQP-0126): a shared or a full handle takes the watched UA's
   `paymentKemVersions` words at each scan, with the caller's agreement statement, and takes a new version only when
   its root rebuilds that version's `kemPkHash`, as at import.
@@ -1105,7 +1151,14 @@ hand-built fields. A box handed to a call is rechecked before any entry of it is
   `entry_under_another_name_not_used_there`; `kept_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched`
   (a completed deposit's entry, the leaf word as kept and the deposit record at its `depositNo` holding another
   commitment, then another leaf index, then on an opening token another sink credit: unmatched each time, not
-  used, not counted; the canonical record as the control; R2-1).
+  used, not counted; the canonical record as the control; R2-1);
+  `kept_entry_past_the_canonical_end_unmatched` (X5-3; the history replayed without its last insert, then
+  without its last deposit: a completed entry with the leaf count at its leaf index and then below it, handed
+  no leaf word, then zero words, then the entry's own leaf word: unmatched each time, not used, not counted,
+  still in the box; a pending deposit's entry with the deposit count at its number and then below it: the same;
+  red while a missing word reads as a word not given; the controls: the counts above the identity with the
+  canonical words, used; the counts above it with the words withheld, not used and not named unmatched; no
+  count given: `Argument`).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets, `--test no_oracle`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=16`): `scan-skips-leaf-rebuild` killed by
   `note_for_version_v_delivered_under_w_dropped`; `scan-incoming-returns-nullifier` killed by
@@ -1119,7 +1172,11 @@ hand-built fields. A box handed to a call is rechecked before any entry of it is
   `entry_over_its_length_and_one_entry_over_the_count_refused`; `box-entry-identity-from-name` killed by
   `entry_under_another_name_not_used_there` (R2-6); `box-recheck-leaf-only` (the deposit record not compared once
   the leaf is in the tree) killed by `kept_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched`
-  (R2-1); `scan-omits-opening-version` killed
+  (R2-1); `box-recheck-ignores-leaf-count` (a leaf index at or above the count read as a word not given) and
+  `box-recheck-ignores-deposit-count` (the same for a deposit number), each killed by its row of
+  `kept_entry_past_the_canonical_end_unmatched`; `box-recheck-reads-word-past-count` (the handed word compared
+  although its position is past the count) killed by that test's own-leaf-word row (X5-3);
+  `scan-omits-opening-version` killed
   by `requested_and_unsolicited_delivery_at_one_k_told_apart`.
 - [ ] **Step 6: Commit** `pqz-pool L3 T16: poolScan`.
 
@@ -1144,14 +1201,36 @@ hand-built fields. A box handed to a call is rechecked before any entry of it is
   words at the head's position, rechecks the head against them (Task 16's recheck: the leaf rebuilt from the
   entry equals `leaves[leafIndex]`) and goes on from it. A head whose position holds other words (an earlier
   transition was replaced on the canonical branch) is unmatched: nothing is derived from it, and the line starts
-  again at its root over the records now given. A call handed no head for a line starts at its root.
+  again at its root over the records now given. So is a head whose position is at or above the tree's leaf count
+  of the call's read (fix round 5, X5-3; Task 16's rule: the spend that made the change was removed and no leaf
+  took its place); a head below the count whose words the call was not given is not advanced and is not named
+  unmatched. A call handed no head for a line starts at its root.
 - Required, **a line of unknown value** (owner 2026-12-14; fix round 2, R2-2): on a full handle an own hidden
   deposit's line has no value, so its change leaves cannot be rebuilt and no head as above can be made. It is
   continued by a **head, value unknown** entry: sealed and authenticated as every entry, it holds no value; it
   holds the line's root identity, the change leaf's position, the leaf word read there when the spend was
-  followed and the nullifier material the next step needs. A later call uses it only when the leaf word at its
-  position in the words given equals the word it holds; else it is unmatched and the line starts again at its
-  root. From it the call goes on as from a head, each spend by its record's public values, `w` marked
+  followed and the change note's secret `ρ′`; no flag, no owner address, no value (fix round 5, X5-2; a test
+  lists the fields). `ρ′` is all the next step takes under PQP-0091's change rule where every change is kept by
+  its owner, which is `LINEAGE`: the note's nullifier is `C_10(ρ′, nk)` at the entry's position with the
+  handle's `nk`, and the secret of the change its spend makes is PQP-0090's own-change row, the handle's
+  `fvkSeed` over that nullifier and the spend record's salt. So each run that follows a spend from the entry
+  writes the next entry, and the line is followed spend after spend. **Under `CREATOR` no such entry is
+  written** (controller call 14). There the next secret takes more than `ρ′`: the note's `β′` and its spend's
+  choice, kept (the own-change row) or passed (`H_8(ρ′)`, under `π` with the record's salt at a first pass and
+  under `π` alone on a `β′ = 1` note; PQP-0033); no spend record carries the flag or the choice, and a passed
+  change's owner `a′` is in the creator memo of a delivery a later run is not handed. But every `CREATOR`
+  withdraw publishes `vMemo` (PQP-0033), which the creator of a line reads with the `ρ′` it knows, and the
+  handle's seed is the creator of its own deposit's line. So the run that follows a spend of a note of unknown
+  value reads, for each candidate the rule allows, the change value `vMemo − pad` under that candidate's `ρ′`
+  and rebuilds the change leaf with it (PQP-0091's creator traversal); the candidate whose leaf equals
+  `leaves[changeIndex]` is the change, and none drops the line as every change-leaf mismatch does. That change
+  has a value its leaf checks, so it is continued by an ordinary head, which rebuilds its leaf and so holds
+  the note's whole opening (`v′`, `β′`, `a′`, `ρ′`). Only what takes the deposit's own amount stays `unknown`:
+  that amount, and the first spend's `w`, `unverified`. A later call uses a `head, value unknown` entry only
+  when the leaf word at its
+  position in the words given equals the word it holds; else, and when its position is at or above the tree's
+  leaf count (X5-3), it is unmatched and the line starts again at its
+  root; below the count with the word not given it is not advanced and not named unmatched. From it the call goes on as from a head, each spend by its record's public values, `w` marked
   unverified, every value that takes the unknown one `unknown`. No proving call takes it (Task 14).
 
 - [ ] **Step 1: Write the failing tests:** `recover_one_history_on_spend_handle` (a public and a hidden
@@ -1173,7 +1252,23 @@ hand-built fields. A box handed to a call is rechecked before any entry of it is
   its own run: the second run, given the entry, finds the second spend, equal to the whole run; the entry with
   the leaf word at its position changed: unmatched; the entry handed to Task 14's call: `Argument`, no proof,
   beside the ordinary head's proof on the spend handle; under `vectors` the entry's fields listed: none is a
-  value).
+  value); `unknown_value_line_three_spends_in_three_runs` (X5-2; the histories built by the test support, as
+  `line_longer_than_several_runs`'; a full handle's hidden self-deposit spent three times, every run given only
+  the entry the run before returned, its one spend record and the words and counts at the entry's position.
+  Under `LINEAGE`: each run returns a `head, value unknown` entry, the third spend is found, the result equals
+  the whole run, the entry's fields under `vectors` are the root identity, the position, the leaf word and
+  `ρ′`; red while the second run writes no next entry. Under `CREATOR`, three lines: every change kept; the
+  first spend's change passed and the payee's two spends read by the creator; a change kept and the next
+  passed: each equal to the whole run and to the spend handle's trace but for the deposit's amount, `unknown`,
+  and the first spend's `w`, `unverified`; every entry returned is an ordinary head and none carries the
+  unknown-value mark; red while the first run writes an entry with `ρ′` alone: the third spend is not found on
+  the passed line); `head_past_the_tree_end_unmatched` (X5-3, apart from the replaced leaf: the history
+  replayed without its last spend, the tree ending at the removed change's position, given to the run after
+  that spend was followed, for an ordinary head and for a `head, value unknown` entry, with no word, zero words
+  and the head's own leaf word at that position: each unmatched, nothing derived, the result equal to a whole
+  run over the words now given; the same head handed to Task 14's call with that count: `Argument`, no proof;
+  red while a missing word reads as a word not given: the line never starts again; the control, a head below
+  the leaf count with its word withheld: not advanced, not named unmatched).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets.
 - [ ] **Step 5: Mutants** (`POOL_TASK=17`): `recover-skips-change-leaf` killed by
   `change_leaf_mismatch_drops_line`; `recover-full-handle-claims-verified` killed by
@@ -1183,7 +1278,14 @@ hand-built fields. A box handed to a call is rechecked before any entry of it is
   carried in the head) killed by `line_longer_than_several_runs`' equal-length assertion;
   `recover-unknown-value-line-ends` (no continuation past the first spend) and `prove-takes-unknown-value-head`
   (the mark not read, in Task 14's call), each killed by `unknown_value_line_continued_and_never_proved`
-  (R2-2).
+  (R2-2); `recover-unknown-head-not-rewritten` (a run that follows a spend from the entry writes no next
+  entry) killed by the `LINEAGE` row of `unknown_value_line_three_spends_in_three_runs`;
+  `recover-creator-unknown-line-kept-only` (the passed candidates not tried) killed by its passed line,
+  `recover-creator-unknown-line-passed-only` by its kept line, and `recover-creator-writes-unknown-head` (the
+  memo not read: an entry with `ρ′` alone under `CREATOR`) by its mark assertion (X5-2);
+  `recover-head-past-tree-end-kept` (a head at or above the leaf count read as a word not given) killed by
+  `head_past_the_tree_end_unmatched`, on both kinds of head, and `prove-takes-head-past-tree-end` (the count
+  not read in Task 14's call) by its proving row (X5-3).
 - [ ] **Step 6: Commit** `pqz-pool L3 T17: poolRecover`.
 
 ### Task 18: `poolImport` (PQP-0112, PQP-0039, PQP-0092)
@@ -1211,13 +1313,17 @@ hand-built fields. A box handed to a call is rechecked before any entry of it is
   `pending_import_checked_against_the_commitment`; `imported_entry_rechecked_after_replay`;
   `import_never_displaces` (imports one after another, more than one command takes entries, beside reopenable
   entries: every import accepted, no call names an earlier entry as removed, each earlier one handed back alone
-  still used; R2-6) and `imported_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched` (R2-1).
+  still used; R2-6) and `imported_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched` (R2-1);
+  `imported_entry_past_the_canonical_end_unmatched` (X5-3: Task 16's rows on an imported entry, completed and
+  pending: unmatched, not used, still in the box, so the opening no record gives again is not lost and is used
+  again once the canonical branch holds its words).
 - [ ] **Steps 2–4:** red; implement; G-ua, `--test no_oracle`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=18`): `import-skips-leaf-check` killed by `wrong_amount_refused`;
   `import-position-from-resend-only` killed by `wrong_position_refused`; `import-key-before-length` killed by
   `import_refusal_before_key`; `import-keys-by-leaf-index` killed by
   `two_pending_replacements_completed_in_reverse_order`; `import-recheck-leaf-only` killed by
-  `imported_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched` (R2-1).
+  `imported_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched` (R2-1);
+  `import-recheck-ignores-the-counts` killed by `imported_entry_past_the_canonical_end_unmatched` (X5-3).
 - [ ] **Step 6: Commit** `pqz-pool L3 T18: poolImport`.
 
 ### Task 19: `poolLinkRead` and the pool payout's location (PQP-0112; PQP-0029, PQP-0036, PQP-0027)
@@ -1314,6 +1420,9 @@ Closes (Tasks 16 … 19): PQP-0112's reading calls and "a pool payout's location
   `published_request_terms` (chain, token, version, `k`, `kemPkHash`; a changed term `PolicyRefused`);
   `published_request_zero_word_on_a_group_ua_shows_the_limit` (the same request with the word set shows the key's
   hash instead: the control; P-1);
+  `checked_calls_sign_the_records_the_routes_refused` (moved here from Task 11 by fix round 5, X5-6: beside
+  Task 11's refusals and on their fixture, the checked call's signature over the same `UAPaymentKemRecord` and
+  over the same published request with their terms, each with one shown term changed `PolicyRefused`);
   `table_both_ways("pqz")` green with the row.
 - [ ] **Steps 2–4:** red; implement; G-ua, G-facade.
 - [ ] **Step 5: Mutants** (`POOL_TASK=20`): `envelope-skips-auth-rebuild` killed by
@@ -1424,9 +1533,12 @@ Closes: PQP-0113; PQP-0099's function; PQP-0119's `PqzVerifyRequest` rows per po
   another class is `Argument`, nothing dereferenced as the wrong type; new
   codes appended to the status table with their names. Property: the exported surface is exactly PQP-0115's list.
 - Produces, the signing routes' table (controller call 12; P-9): every route of `ua-rs` that returns a signature, with
-  its class, from Task 11's inventory; a route the table does not list fails the test. A class (b′) route names
-  its fixed purpose; a class (c) route carries "sees no struct" and takes no record (a route handed a record
-  under `PURPOSE_PAYMENT_KEM` is listed under class (a) with its check); a class (d) route carries "opt-in,
+  its class, from Task 11's inventory; a route the table does not list fails the test. A class (b) route names
+  its refusal of the two pool tags, the chain-bound app route, listed there as taking an explicit purpose,
+  among them (X5-4); a class (b′) route names
+  its fixed purpose; a class (c) route carries "sees no struct" and takes no record (a route handed a
+  `UAPaymentKemRecord` or a published request, under any purpose, is listed under class (a) with its check;
+  X5-5); a class (d) route carries "opt-in,
   uninterpreted" with its marker; the table's last line is controller call 12's claim in full (R2-7).
 - Produces, the bounds (P-19; controller call 11): each command's largest input and answer, from the tasks' records,
   against `CMD_MAX`, `CMD_DEPTH` and the C ABI's output bound.
