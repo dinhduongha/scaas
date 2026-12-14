@@ -268,3 +268,139 @@ fn proving_the_same_input_twice_gives_the_same_bytes() {
         assert!(first == second, "N = {n}: two proofs of one input differ");
     }
 }
+
+/// Round-3's padded decoding (`falcon-rs` 0.3 `comp_decode` over the body, then every byte after it zero, as
+/// `falcon_verify` reads `FALCON_SIG_PADDED`): the 512 coefficients and the bytes consumed, or `None`.
+fn round3_decode(signature: &[u8]) -> Option<(Vec<i16>, usize)> {
+    if signature.len() != 666 || signature[0] != 0x39 {
+        return None;
+    }
+    let mut x = vec![0_i16; 512];
+    let v = falcon::round3::codec::comp_decode(&mut x, LOGN, &signature[HEAD..]);
+    (v != 0 && signature[HEAD + v..].iter().all(|&b| b == 0)).then_some((x, v))
+}
+
+/// Aerie's canonical signature parse (the witness `prove` hands Aerie): the 512 coefficients, or `None`.
+fn aerie_decode(signature: &[u8]) -> Option<Vec<i16>> {
+    aerie_falcon::CanonicalSignatureBytes::<aerie_falcon::Falcon512>::parse(signature)
+        .ok()
+        .map(|s| s.decode().s2().as_ref().to_vec())
+}
+
+/// Both decoders give the same answer on `signature`; where both accept, the same coefficients and a zero tail after
+/// the bytes round-3 consumed (the encoding is a prefix code, so equal coefficients consume equal lengths). Whether
+/// both accepted.
+fn same_decoding(signature: &[u8], what: &str) -> bool {
+    let (r, a) = (round3_decode(signature), aerie_decode(signature));
+    let word = |ok: bool| if ok { "accepts" } else { "refuses" };
+    assert_eq!(
+        r.is_some(),
+        a.is_some(),
+        "{what}: round-3 {} / Aerie {}",
+        word(r.is_some()),
+        word(a.is_some())
+    );
+    if let (Some((x, v)), Some(y)) = (&r, &a) {
+        assert_eq!(x, y, "{what}: the coefficients");
+        assert!(
+            signature[HEAD + v..].iter().all(|&b| b == 0),
+            "{what}: the tail"
+        );
+    }
+    r.is_some()
+}
+
+/// Review D-C1 (CTR-PQZ-0045, 0050): `prove`'s two signature decoders, `falcon-rs` round-3 (the pre-check, as
+/// `FnDsa.sol`) and Aerie's canonical parse (the witness), give the same answer on the same 666-byte strings: the
+/// vectors' signatures; the edge encodings (−0, a coefficient of 2,048, a non-zero tail) at several indices; every
+/// body bit flipped of three signatures; 5,000 random bodies. `FnDsa.sol` refuses the three edge encodings through the
+/// vectors' prove rows (`FnDsaMultiVectors.t.sol`).
+#[test]
+fn the_two_signature_decoders_agree() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/fndsa-multi/vectors.json"
+    );
+    let file: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let hex = |v: &serde_json::Value| {
+        let s = v.as_str().unwrap().strip_prefix("0x").unwrap();
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect::<Vec<u8>>()
+    };
+    let mut signatures = Vec::new();
+    for row in file["kat"].as_array().unwrap() {
+        let message = hex(&row["message"]);
+        let keys = row["keys"].as_array().unwrap();
+        for (i, s) in row["signatures"].as_array().unwrap().iter().enumerate() {
+            let s = hex(s);
+            let what = format!("{} #{i}", row["id"].as_str().unwrap());
+            assert!(same_decoding(&s, &what), "{what}: accepted");
+            assert!(
+                round3_accepts(&hex(&keys[i]), &message, &s),
+                "{what}: the signature check"
+            );
+            signatures.push(s);
+        }
+    }
+    assert_eq!(signatures.len(), 1 + 8 + 9 + 64);
+
+    // the edge encodings, at more than one index, each refused by both
+    let mut edges = 0;
+    for s in signatures.iter().take(8) {
+        let (coefficients, end) = decode(&s[HEAD..]);
+        assert_eq!(encode(&s[..HEAD], &coefficients), *s, "the re-encoding");
+        for zero in coefficients
+            .iter()
+            .enumerate()
+            .filter(|(_, &(_, m))| m == 0)
+            .map(|(i, _)| i)
+            .take(2)
+        {
+            let mut c = coefficients.clone();
+            c[zero].0 = true;
+            assert!(!same_decoding(
+                &encode(&s[..HEAD], &c),
+                &format!("minus zero at coefficient {zero}")
+            ));
+            edges += 1;
+        }
+        for at in [0, 255, 511] {
+            let mut c = coefficients.clone();
+            c[at] = (c[at].0, 2048);
+            assert!(!same_decoding(
+                &encode(&s[..HEAD], &c),
+                &format!("2,048 at coefficient {at}")
+            ));
+            edges += 1;
+        }
+        for bit in [HEAD * 8 + end, 666 * 8 - 1] {
+            let mut t = s.clone();
+            t[bit / 8] |= 0x80 >> (bit % 8);
+            assert!(!same_decoding(&t, &format!("a non-zero tail at bit {bit}")));
+            edges += 1;
+        }
+    }
+    assert!(edges >= 8 * 5 + 2, "edge encodings tried: {edges}");
+
+    // every body bit flipped, of three signatures
+    for (i, s) in signatures.iter().take(3).enumerate() {
+        for bit in HEAD * 8..666 * 8 {
+            let mut t = s.clone();
+            t[bit / 8] ^= 0x80 >> (bit % 8);
+            same_decoding(&t, &format!("signature {i}, bit {bit} flipped"));
+        }
+    }
+
+    // random bodies from a fixed seed
+    let mut stream = Stream::new(b"fndsa-multi/test/prove/decoders");
+    for i in 0..5000 {
+        let mut t = signatures[0][..HEAD].to_vec();
+        while t.len() < 666 {
+            t.extend_from_slice(&stream.bytes::<25>());
+        }
+        same_decoding(&t, &format!("random body {i}"));
+    }
+}

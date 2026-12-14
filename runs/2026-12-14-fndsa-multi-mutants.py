@@ -773,6 +773,21 @@ TASKS = {
             crate("--features test-hooks --test frame_first", "a_bad_frame_header_is_refused_before_the_setup_is_built"),
             "the setup of 2^3 built",
         ),
+        # item 5 (D-C1, CTR-PQZ-0045, 0050): prove's two signature decoders compared directly (Aerie mutated in the
+        # installed tree)
+        (
+            "Aerie's canonical signature parse accepting a non-zero tail",
+            [(SOURCE, "    if accumulator & ((1 << pending) - 1) != 0 || payload[next..].iter().any(|&byte| byte != 0) {",
+              "    if accumulator & ((1 << pending) - 1) != 0 {")],
+            crate(PROVE_TEST, "the_two_signature_decoders_agree"),
+            "a non-zero tail",
+        ),
+        (
+            "Aerie's canonical signature parse accepting -0",
+            [(SOURCE, "        if sign & (magnitude.wrapping_sub(1) >> 31) != 0 {", "        if false {")],
+            crate(PROVE_TEST, "the_two_signature_decoders_agree"),
+            "minus zero at coefficient",
+        ),
     ],
 }
 
