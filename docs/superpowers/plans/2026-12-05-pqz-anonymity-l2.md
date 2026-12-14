@@ -454,7 +454,10 @@ checks over the whole.
     the public-wraps plan's B6 reuses. **Its scope is every path that publishes** (review of 2026-12-14, B-1, B-2):
     all four rows of PWR-0016, the env without a verifier and the kind 5 key rule included, before each approval and
     before each deploy the native admin sends without one, in `DeployBase` and in `script/pqz/e2e.py`; Task 27
-    states the properties and tests.
+    states the properties and tests. **Every publisher is named there with its treatment** (re-review of
+    2026-12-14, B-1): those two take the guard; the five that publish a PQZ kind under an env of one dependency,
+    zero (three scripts of the on-chain run on factories of their own, two local anvil tests) publish no pool
+    release and take the shared env-shape check instead; an inventory test fails on a publisher in neither list.
 16. **The group ends of ARCH-POS-0043 (owner 2026-12-09)** (re-review 2026-12-09, A-3; adjudicated, ARCH-POS-0037):
     after **Task 9** (the last task that edits `pqz-core/` and the shared base `PqzCore`, `PqzStateLib`; Part C
     replays `entries.json` built on that tree), after **Task 24** (the last task that can edit `src/` before Task 26's
@@ -1437,7 +1440,7 @@ crate that holds the pool hash and its constants for a build without Ligero (the
 every `pqz-ffi` build compiles; fact 1 below); `pqz-core/ffi/src/pool.rs` (the export; fact 2 below), with its tests.
 **Whose it is** (review of 2026-12-14, C-3): PQP-0126 names this task for the change; "Out of scope" lists it as the
 core work this plan carries. The seed derivations, the view-key export and the `n2816-kmax65536` build's pool commands
-stay the L3 plan's (its Tasks 1, 2 and 22, its open point 2): no test of this task derives a key from a seed.
+stay the L3 plan's (its Tasks 1, 2, 3 and 22, its open point 2; the view-key export and import are its Task 3): no test of this task derives a key from a seed.
 
 **Two facts of the tree this task starts from** (the PQZ L3 plan's review, P-16, verified at `dev`):
 1. **The `n2816-kmax65536` build has no Ligero.** That build of `pqz-ffi` compiles no `pqzh-ligero`: its feature line
@@ -2789,7 +2792,10 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
 ### Task 27: The release: libraries, pins, deploy scripts, docs
 
 **Files:** Modify `smartcontracts/evm/script/DeployBase.sol`, `script/pqz/e2e.py` (the standalone publisher: its
-release loop and the order of its first registration), `script/KindModules.sol`, `script/deploybook.py`,
+release loop and the order of its first registration), `script/onchain/pq.py`, `script/onchain/PqzKeys.s.sol`,
+`script/onchain/WrapLimits.s.sol` (the on-chain run's three publishers: the env-shape check before their sends),
+`script/onchain/mldsa_on_pqz.py` with `script/onchain/test_mldsa_on.py` and `test/governance/GovDeploy.t.sol` (the
+two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.sol`, `script/deploybook.py`,
 `script/verify-blockscout.sh`, `test/helpers/Catalogue.sol` (`closureLibs`), `test/v2/LinkClosure.t.sol`,
 `size-baseline/` (the source directory's file); `docs/contracts/pq-zero-knowledge.md`,
 `docs/decisions/ARCH-POS-0038.md`, `docs/decisions/CTR-GOV-0034.md` (status lines), `docs/networks/chain-support.md`; Test `script/test_deploybook.py`, `script/pqz/test_e2e_linked.py`.
@@ -2800,7 +2806,34 @@ release loop and the order of its first registration), `script/KindModules.sol`,
   an approval, or by the native admin's own `deployTokenImplementation`, which needs none (`OpenFactory`'s deploy
   gate passes the admin's own call). Both are in this tree: `DeployBase`'s PQZ release path and `script/pqz/e2e.py`'s
   release loop deploy as the admin. The guard runs before each approval is created and before each such deploy; a
-  refusal sends nothing: no approval, no catalogue row (the kind's `latestVersion` unchanged).
+  refusal sends nothing: no approval, no catalogue row (the kind's `latestVersion` unchanged). At a set with a
+  pool both publish the PQZ kinds only under an env that carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, the
+  pointer this task stores; Task 7 left it 0): they never publish the one-dependency env of the next item.
+- **The inventory: every publisher of a PQZ kind, with its treatment** (re-review of 2026-12-14, B-1; read at `dev`
+  `854e3f110`). A **pool release** is a kind 4 / 5 release whose env names a `PqzKeyVerifier` or carries the sink
+  slot. A release under an env of exactly **one dependency, zero** is not one (controller call, the owner may
+  override): it names no verifier, so it has no silent case (PWR-0016's first row: a `PRECOMPILE` creation reverts
+  `SelfTestFailed(address(0))`, an `OFFCHAIN` token is never `DEFAULT`-eligible), and it has no sink slot, so every
+  creation with the pool on reverts `PoolSinkKeyMismatch()` by the token's own check (PQP-0005; Task 7's
+  `test_poolOn_oneDepEnv_reverts`). No token of it can hold a pool, and none lacks one silently.
+
+  | Publisher | Publishes | Env | Treatment |
+  |---|---|---|---|
+  | `script/DeployBase.sol` (`deploy.sh evm`) | kinds 4, 5, 12, 13 on the deployment's factory | the operator's: a verifier or none, the sink slot | the guard |
+  | `script/pqz/e2e.py` (also under `pq.py` and Task 29's `pqzpool.py`, which import it) | kinds 4, 5, 12, 13 (and 0, no dependency) on its own deploy | a verifier, or none under `--zero-dep`; the sink slot | the guard |
+  | `script/onchain/pq.py`, factory 2 (the `pqoff` group's notice factory) | kind 4 | one dependency, zero | the env-shape check |
+  | `script/onchain/PqzKeys.s.sol` (group `pqzkeys`, also on a remote target) | kinds 4, 5, 12, 13 on its own factory | one dependency, zero | the env-shape check |
+  | `script/onchain/WrapLimits.s.sol` (group `wraplimits`) | kinds 5, 13 (and 1, no dependency) on its own factory | one dependency, zero | the env-shape check |
+  | `scaas-node/tests/e2e.rs`, `scaas-pqz-verifier/tests/anvil.rs` | a new env version and release of kind 4, on an anvil the test starts | one dependency, zero, a literal of the test | named in the inventory; no change (never a shared chain) |
+  | `script/onchain/Misc.s.sol` | kind 0 only (the factory's release paths and their negatives) | no PQZ kind | none |
+  | `script/DeploySend.s.sol`, `script/deploy_batch.py` | nothing of their own: they send and account `DeployBase`'s plan | — | `DeployBase`'s guard, before the plan is made |
+  | `test/helpers/Catalogue.sol`, `test/helpers/ProbeModules.sol` | forge tests' catalogues, in forge's EVM | — | none (no chain) |
+
+  **The env-shape check:** each of the three on-chain publishers passes its release's env through one shared check
+  before its `publishTokenEnv` and its deploy: exactly one dependency and it is zero, else refused by name
+  (`PUBLISH_HARNESS_ENV`) with nothing sent. A harness that wants a pool on its tokens, or a verifier in its env,
+  moves to the guard. One helper per language holds the guard and this check (the Solidity scripts import it, `pq.py`
+  takes it from the module `e2e.py` uses); no script carries a copy.
 - **The env that names no `PqzKeyVerifier`** (B-2; row 1): published after the sink pointer check alone, with no
   call to the precompile's address and no key asked, kind 5 included. Today `DeployBase`'s PQZ path refuses a
   missing `PQZ_KEY_VERIFIER` outright, so the row cannot be reached from `deploy.sh evm`: this task replaces that
@@ -2819,6 +2852,17 @@ release loop and the order of its first registration), `script/KindModules.sol`,
   a later run on the same factory publishes kind 5 once the key exists (controller call: the run cannot fail as a
   whole, since the registry it deploys is where the first key is registered). `script/pqz/e2e.py`, which registers
   its own holders, sends its first proven registration before its kind 5 release.
+- **The readers that expect kind 5 on a fresh deployment are adapted here** (re-review of 2026-12-14, B-4; both
+  read at `dev`). `test/governance/GovDeploy.t.sol`: `test_deployPqzPublishesEveryKind` expects all twelve kinds
+  and one dependency per PQZ env from a verifier stand-in on forge's chain, which has no precompile (row 3 under
+  the guard); it becomes the row 2 case on the priced stand-in with the pool schedule and the pointer stored: every
+  kind but 5 published and enabled, the PQZ envs holding the verifier and the pointer, kind 5 absent with the named
+  line, then published by the continuation on the **same factory and registry** after one proven registration.
+  `test_deployPqzRefusals`: its first refusal (no `PQZ_KEY_VERIFIER`) goes, replaced by row 1's publication; its
+  second (the probe passes and the gen-1 registry would miss the kind) stays as it is. The on-chain group of
+  `script/onchain/mldsa_on_pqz.py` asks for kinds 4, 5, 12 and 13 before it registers its holders
+  (`PQZ_KINDS_MISSING`): it asks for 4, 12 and 13 there, and for kind 5 after its first proven registration and the
+  deployment's continuation run. Any other reader the group end's suites show is adapted in this task too.
 
 - [ ] **Step 1: Write the failing tests:** `test_closure_poolRelease_kinds_4_5_12_13` (the release's closure holds
   the six pool libraries and both hash libraries, each with its code hash, the hash libraries one deployment per set
@@ -2852,7 +2896,22 @@ release loop and the order of its first registration), `script/KindModules.sol`,
   case with a middle generation that does not enable `0x0142`: skipped, the key behind it still found);
   `test_publishOrder_everyPath` (B-1: in a refused row, each of the approval's creation, `DeployBase`'s deploy as
   the admin and `e2e.py`'s release loop leaves no live approval and the kind's `latestVersion` unchanged; the
-  control: each publishes in a passing row); `test_freshDeploy_leavesKind5` (a fresh line in row 2: kind 4
+  control: each publishes in a passing row; the published env carries the pointer in the sink slot);
+  `test_publishers_inventory` (re-review B-1, stdlib, beside `script/test_deploybook.py`: every tracked file
+  outside `legacy/`, `docs/` and `src/` that names the factory's token release deploy or its approval is on the
+  list the test holds, each with its treatment as the table above; a file under the guard or the env-shape check
+  names the shared helper. Negatives on a temp copy of the tree, one change each: a new script naming the deploy,
+  off the list; a listed on-chain publisher with its call of the check removed; the control: the tree as it is);
+  `test_harnessEnv_shape` (the shared check, in each language: one zero dependency passes; a verifier named, a
+  second dependency, an empty list: each refused `PUBLISH_HARNESS_ENV` before any send) and
+  `test_harnessRelease_holdsNoPool` (a release of kinds 4 and 5 under the one-dependency zero env, as the three
+  publish it: a creation with the pool on reverts `PoolSinkKeyMismatch()`, a `PRECOMPILE` creation reverts
+  `SelfTestFailed(address(0))`, an `OFFCHAIN` `DEFAULT` creation answers `poolOn() = false`; the control: the same
+  release under an env with the pointer creates the pool);
+  the adapted `test_deployPqzPublishesEveryKind` and `test_deployPqzRefusals` of `GovDeploy.t.sol`, and in
+  `script/onchain/test_mldsa_on.py` `test_pqzkeys_kind5_after_registration` (the group's order: kinds 4, 12, 13
+  asked before its holders' registration, kind 5 after it and the continuation; a kind 5 still absent then stops
+  by `PQZ_KINDS_MISSING`); `test_freshDeploy_leavesKind5` (a fresh line in row 2: kind 4
   published, kind 5 not, the named line printed, exit 0; rerun after one proven registration: kind 5 published);
   in `script/pqz/test_e2e_linked.py`, `test_e2e_registers_before_kind5` (the standalone run's sends in order: one
   holder's proven registration before kind 5's release, under the verifier env; under `--zero-dep` no registration
@@ -2888,7 +2947,11 @@ release loop and the order of its first registration), `script/KindModules.sol`,
   refused without a verifier as `DeployBase` does today) killed by `test_publishOrder_envNoVerifier_pointerOnly`;
   `deploy-kind5-key-unchecked` killed by `test_publishOrder_kind5_needsProvenKey`; `deploy-kind5-key-own-list-only`
   (the env registry's own list read, no walk) killed by `test_publishOrder_kind5_keyOnTheLine`;
-  `e2e-kind5-before-registration` killed by `test_e2e_registers_before_kind5`; `closure-omits-hash-lib` killed by
+  `e2e-kind5-before-registration` killed by `test_e2e_registers_before_kind5`; `harness-env-unchecked` (the
+  check's call removed from one on-chain publisher) and `publisher-off-the-list` (a script that deploys a kind 4
+  release, in neither list) killed by `test_publishers_inventory`; `harness-env-accepts-verifier` killed by
+  `test_harnessEnv_shape`; `mldsa-on-kind5-asked-first` killed by `test_pqzkeys_kind5_after_registration`;
+  `closure-omits-hash-lib` killed by
   `test_closure_poolRelease_kinds_4_5_12_13`. **Commit** `pqz-pool L2 T27: pool release,
   LinkClosure pins, deploy scripts, component docs`.
 

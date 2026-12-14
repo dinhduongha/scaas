@@ -753,7 +753,7 @@ of a Zether token is a classical BLS12-381 key by nature, and the wallet says so
 | op 6 passes; the release's verifier carries the PQZH id at a set with `PQZH_VALUE`, which is `n2048-kmax1024` only (the proof system is not PQZL) | `PublicWrapNeedsPqzl()` |
 | op 6 passes; the env's registry has no home for key kind `0x0142`, or its `0x0142` verifier is not of the release's set | `PublicWrapNeedsKeyKind(0x0142)` |
 | op 6 passes; the release's set has no pool (`PqzSet.HAS_POOL` false: `n2816-kmax65536`) | `PublicWrapNeedsPool()`; no op 15 call |
-| op 6 passes; op 15 answers another word than `POOL_SELFTEST`, e.g. `…00`: the schedule in force does not price every pool row (ops 8–12 and 14 and `poolSelftestGas`, PQP-0051) | `PublicWrapNeedsPool()` |
+| op 6 passes; op 15 answers another word than `POOL_SELFTEST`, e.g. `…00`: the schedule in force is not PQP-0051's complete one (every exported row of ops 8–12 and 14, a positive `poolSelftestGas`, and op 13's four positive prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas`; [PQP-0051](2026-11-30-pqz-anonymity-verify.md#PQP-0051)) | `PublicWrapNeedsPool()` |
 | the op 15 call fails or returns no word (gas) | `ProbeGasLow(gasLeft)` |
 | the pool builds; the env's sink pointer has no code or other bytes | `PoolSinkKeyMismatch()` (PQP-0005) |
 | all present | the wrap is created, pool on |
@@ -1318,7 +1318,8 @@ node).
 
   **An env that names a `PqzKeyVerifier`, on a chain with this set's precompile:** the release is published only
   after that chain's pool schedule is in force, meaning active at the head block and not merely present in the
-  chainspec (every pool row and `poolSelftestGas`, PQP-0051), and its sink pointer is stored (PQP-0005); before that
+  chainspec (the complete schedule of [PQP-0051](2026-11-30-pqz-anonymity-verify.md#PQP-0051): every pool row,
+  `poolSelftestGas` and op 13's four prices, each positive), and its sink pointer is stored (PQP-0005); before that
   every `DEFAULT` token would be created without a pool, silently and for ever (PWR-0002). **A kind 5 release also
   waits for one proven PQZ key** (Codex review 2026-12-07): its approval is created only after one holder's PQZ key
   has been registered and proven on the env's registry line
@@ -1363,7 +1364,16 @@ node).
   needs no approval** (the factory's deploy gate passes its call; review of 2026-12-14, B-1), so the same checks
   come before that deploy too: every script that publishes as the admin, the deploy script and the standalone
   `script/pqz/e2e.py` alike, makes them before its publishing send, and a refusal leaves no approval and no
-  catalogue row. A deployment whose registry line is new holds no proven key: its kind 5 release under a verifier
+  catalogue row. **What a pool release is** (re-review of 2026-12-14, B-1; controller call, the owner may
+  override; owner: no): a kind 4 / 5 release whose env names a `PqzKeyVerifier` or carries the sink slot
+  (`deps[ENV_PQZ_POOL_SINK]`, PQP-0005). A release under an env of exactly one dependency, zero, is none: without
+  a verifier it has no silent case (the first row's reason), and without the slot every creation with the pool on
+  reverts `PoolSinkKeyMismatch()` by the token's own check, so no token of it holds a pool and none lacks one
+  silently. The on-chain run's scripts publish such releases on factories of their own; they check that env shape
+  before they send (`PUBLISH_HARNESS_ENV`) in place of the rows above. The deploy script and `script/pqz/e2e.py`
+  never publish that shape at a set with a pool, so a chain without the precompile still gets its pool from the
+  first row. The pool L2 plan's Task 27 lists every publisher with its treatment, under a test that fails on one
+  it does not list. A deployment whose registry line is new holds no proven key: its kind 5 release under a verifier
   env is published in a later run, after the first proven registration. The deploy script makes the same
   checks (the env's verifier; then the precompile's row, op 15's answer and, for kind 5, the `0x0142` list; the sink
   pointer always) as the second guard, and refuses to publish otherwise. Tests (the pool L2 plan's Task 27): this
