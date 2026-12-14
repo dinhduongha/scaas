@@ -544,7 +544,7 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
   caller, with the caller's statement that its reads agreed (ARCH-POS-0015's decryption-read rule is L4's to
   meet; `ua-rs` refuses when the statement is absent).
 - Produces: `poolViewKeyExport` and `poolViewKeyImport` with PQP-0126's wire form (the fixed length by `scope` and
-  the count, checked before any parse). Properties: no handle exports a tier or scope above its own; the export
+  the two counts, checked before any parse; `knownVersions` and the `check` domain `-V2`, restated below). Properties: no handle exports a tier or scope above its own; the export
   answers only when the shown terms the caller confirmed (tier, UA, scope and version, the dedication entries)
   equal what it would export; an import runs PQP-0126's checks in its order, each a refusal (`Argument`) with nothing kept (P-2): the length, before any parse; then the wire form's `check` recomputed over the bytes before it and compared with the carried one; then the bytes' `ua` against the UA the caller names (round-3 reread P3-2); then every key word `< q` of its set; then the carried
   KEM key rebuilt against the registered `kemPkHash` (a per-version key: its version; a shared or full key: at least one
@@ -560,6 +560,21 @@ this layer adds no check and no byte. Required of this task, already among its p
 handle's scope and version and the carried entries byte for byte, so the SDK can decide; the PQP-0114 export row of a
 per-version key says that the importing device issues only for the pools the bytes dedicate to it (the export's
 shown terms, this task's). Test: `per_version_import_returns_scope_version_and_entries` (an export with T → 2 and one with no entry).
+
+**Restated from the spec (owner 2026-12-14; controller call 297; fix re-read 3, P-7):** PQP-0126's second Change of
+2026-12-14. Required properties: a scope-0 export (shared and full) carries `knownVersions` after `dedications`, the
+versions the caller hands it, and a scope-1 export carries none; the list holds at most 2,048 versions, strictly
+ascending, and one over the cap, out of order or with a duplicate is `Argument` at export and at import, before
+anything else is read from it, nothing kept; the import returns the list beside the entries, byte for byte; `check`
+is taken under `"SCAAS-PQZ-POOL-VIEWKEY-V2"` over every byte before it, the list included. This layer decides the
+count and the form only: the refusal (`KemDedicationsUnconfirmed`) is the SDK's (L4 Tasks 13, 16). Rows of
+`V/viewkeys.json`: the shared and the full form each with `knownVersions` = {1} and no entry (the default wallet), and
+with more than 255 versions, one above 2^32, beside entries; the malformed rows (out of order, a duplicate, 2,049
+versions, a scope-1 form with the field, a `check` taken under `-V1`), each `error: "Argument"` beside its accept
+twin (2,048 ascending among them). Tests: `known_versions_rows`, `known_versions_refusals`,
+`import_returns_the_known_versions`, `scope_1_export_carries_no_known_versions`; mutants
+`known-versions-order-unchecked`, `known-versions-outside-check` (the list left out of `check`'s input), each killed
+by its row.
 
 **One export in every pool build (Codex re-read 4, F-4):** an export's bytes do not depend on the set a build is
 compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries)

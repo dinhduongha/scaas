@@ -227,24 +227,28 @@ full export the exporting handle makes the issuance's read of its UA's `paymentK
 the same read rule) and applies the issuance's rule to it: a listed version outside those its sealed store knows
 refuses the export (`KemDedicationsUnconfirmed`) until the user confirms it there, and a read that fails exports
 nothing. So a device that has not scanned since another device of the same seed published and dedicated a version
-exports no list that omits it; what remains is a version published after that read, R3-S-1's limit below. A
-per-version export carries its own version's entries only and makes no such read. The carried list is
-complete for the versions the registry listed at the export: a version the import lists that no entry names is taken
-as shared, and the import's display shows every listed version with its status (dedicated to a pool by a carried
-entry, or shared) before the handle issues; a version published and dedicated between the export and the import is
-taken as shared, the stated limit of review R3-S-1 (a new export). Any handle, the spend handle included (the
+exports no list that omits it; a version that read cannot see (one published later, or on another chain's registry
+alone) is refused at the handle, by the second Change of 2026-12-14 below. A
+per-version export carries its own version's entries only and makes no such read. A shared or a full export carries,
+beside the entries, the versions its store knows (`knownVersions`, the wire form and that Change below): a version
+the import lists is dedicated when a carried entry names it, shared when `knownVersions` alone names it, and
+unconfirmed when neither does; the import's display shows every listed version with that status before the handle
+issues, and an unconfirmed version stops the handle's issuing on that chain until a new export. This replaces, for
+issuing, "a listed version that no entry names is taken as shared" and review R3-S-1's stated limit (controller
+calls 76 and 81, amended by call 297). Any handle, the spend handle included (the
 original wallet when another device of the same seed published a version, or a restored one), refuses a request
 under a version first seen, by its scan's or the issuance's read of `paymentKemVersions`, outside the versions its
 sealed store knows (its own publications, the versions registered with the UA among them, known to the registering handle as shared, controller call 96, review R5-U-2; its last confirmation or its import), until the user confirms it there
-(controller calls 76, 81; reviews R3-S-1, R4-S-1). The confirm call adds entries for versions not yet confirmed; an
+(controller calls 76, 81; reviews R3-S-1, R4-S-1); on a shared or a full view handle the second Change of 2026-12-14
+below is the rule instead: the refusal covers every pool of that chain and stands until a new export. The confirm call adds entries for versions not yet confirmed; an
 entry that contradicts one the handle holds is `Argument`. **A well-formed list** (controller call 81, review
 R4-S-1): at most one version per pool and, over every chain together, one pool per version (version `v` is one key on
 every chain, above); a list that breaks it is `Argument` at
 export, at import and at confirm. `ua-rs` carries the entries and decides none of the dedication refusals but the count and the list's form (controller calls 81, 82; review R5-U-2):
-the SDK keeps the list and refuses (PQP-0116, PQP-0117; review R2-X-2). **Calls** (beside PQP-0112's): `poolViewKeyExport(ua, tier, version, dedications)` (`version` names a per-version
-incoming key, none the shared one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on
+the SDK keeps the list and refuses (PQP-0116, PQP-0117; review R2-X-2). **Calls** (beside PQP-0112's): `poolViewKeyExport(ua, tier, version, dedications, knownVersions)` (`version` names a per-version
+incoming key, none the shared one or the full key; `dedications` the entries of its scope, from the SDK's store; `knownVersions` the versions that store knows, for the shared or the full key only, none for a per-version one) on the spend handle, on a full handle for either incoming key, or on
 a shared incoming handle for a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after PQP-0114's row was shown
-and confirmed; `poolViewKeyImport(bytes, ua, chainUid)` returns a view handle of that tier for the pools of that chain, with its dedication entries (the key covers
+and confirmed; `poolViewKeyImport(bytes, ua, chainUid)` returns a view handle of that tier for the pools of that chain, with its dedication entries and its `knownVersions` (the key covers
 every chain; another chain is another import of the same bytes; review P-2) after these checks, each a refusal
 (`Argument`) with nothing kept: the length, before any parse (PQP-0115's rule), then the wire form's `check` recomputed
 over the bytes before it (below), then the bytes' own `ua` equal to the named one (the caller states which UA it imports, so the SDK's reads are keyed by a UA the user was shown, PQP-0116; round-3 reread P3-2), then every key word `< q` of its set; and
@@ -267,7 +271,10 @@ shared, 1 one version; 1 only with tier 1), `ua` (32 B), `seed` (32 B, `ivkSeed`
 `version` (`u64be`) and `paymentKemSeed` (96 B, ZAP-0054's per-version seed); then `dedications`: a count (`u16be`; at
 most 1,024 entries, enforced by `ua-rs` at export and at import, `Argument` above it, before any parse; the SDK's confirm
 call takes at most the same number; controller call 82, review R4-U-1) and per entry `chainUid` (32 B), `token` (20 B)
-and `version` (`u64be`), 60 B; last, `check` (32 B): `keccak256("SCAAS-PQZ-POOL-VIEWKEY-V1" ‖ every byte before it)`; its length is fixed by `scope` and the count, checked before any parse; a scope-1 entry naming another version
+and `version` (`u64be`), 60 B; then, for scope 0 only, `knownVersions` (the second Change of 2026-12-14 below): a
+count (`u16be`; at most 2,048, `Argument` above it, before any parse) and per version a `u64be`, strictly ascending,
+so with no duplicate; a list out of order or with a duplicate is `Argument` at export and at import, and `ua-rs`
+reads nothing else from it (scope 1 has no such field); last, `check` (32 B): `keccak256("SCAAS-PQZ-POOL-VIEWKEY-V2" ‖ every byte before it)` (`-V1` was the form without `knownVersions`, never built or issued: nothing migrates); its length is fixed by `scope` and the two counts, checked before any parse; a scope-1 entry naming another version
 is refused (`Argument`). **What `check` is for** (Codex A-1): without it an export whose `o` (or `ak`) was changed to
 another canonical word, its KEM material intact, passes the length, the word range and the KEM check, and the handle
 then issues addresses the spend key cannot rebuild: a `LINEAGE` payment to one is lost, the cooperative exit included
@@ -297,7 +304,8 @@ it means moving the notes, the overview's §12); a per-version key covers its ve
 another version needs another export, and the shared key covers every version of the exporting seed, later ones
 included (on an `msig` UA not a version another member's seed made, controller call 70); a per-version key sees a pool
 dedicated late only from its dedication point (above); a dedication made after an export reaches that handle only by
-a new export (review R3-S-1); two devices that issue requests for one UA do not see each other's issued `k`, so
+a new export (review R3-S-1), and a version published after an export stops a shared or a full handle's issuing on
+that version's chains until then (the second Change of 2026-12-14 below); two devices that issue requests for one UA do not see each other's issued `k`, so
 the user lets one of them issue (the SDK says so at export) or two payers can be handed one address (the payer-linking
 of ZAP-0052 in the Zether anonymity spec). An `msig` UA's view key is exported by the member whose seed holds its keys
 (above), keyed by the `msig`'s `ua`.
@@ -320,6 +328,42 @@ refusal of a scope-1 entry naming another version stand (controller call 71). `u
 import returns the handle's scope, version and carried entries as before, and the SDK refuses. The import's display
 names the pools the handle issues for, or says that it watches only; the export's row says the same (PQP-0114). Tests:
 the SDK's (PQP-0118).
+
+**Change (owner 2026-12-14; owner: yes): a shared or a full view handle fails closed on a version its bytes do not
+know** (Codex fix re-read 3 of 2026-12-14, P-7; the fifth row on the completeness of the carried list, after B-1,
+C-2, C-1 and P-1). The export makes one read of one registry, the bytes import on every chain, and registries differ:
+a version another device of the same seed published on chain B alone, final before the export, is listed at an import
+on B, named by no entry, and was taken as shared, so the handle issued under a version dedicated elsewhere. **The
+owner's rule:** when a shared or a full view handle is asked for a payment request for a pool of chain X, the read of
+X's `paymentKemVersions` that the issuance already makes decides: if X's registry lists a version the handle's bytes
+do not know, the request is refused (`KemDedicationsUnconfirmed`, the SDK's, PQP-0116), for every pool of chain X,
+with nothing issued and no `k` taken. The refusal stands until a new export is imported: the confirm call does not
+lift it on a view handle, and the handle's own export, read against such a registry, is refused the same way. **How
+the bytes know a version** (controller call 297, which fixes the ruling's reading; owner: no, the owner may
+override): the entries name dedicated versions only, so in a list of entries a shared version the exporter knew and
+a version it never saw look alike, and the default wallet (version 1 shared, no entry) would never issue. A scope-0
+export therefore carries `knownVersions` (the wire form above): every version the exporting handle's sealed store
+knows at the export, each with its status confirmed there, the versions its read returned among them by the export's
+gate; an export made from a view handle carries the list its own import carried. Version `v` is one key on every
+chain, so it is one list, not one per chain. A listed version is known when `knownVersions` or a carried entry names
+it: dedicated by the entry, else shared; one that neither names is unconfirmed. At the import, at each scan and at an
+issuance an unconfirmed version is shown as such; the handle still watches under it (taken when the root rebuilds its
+`kemPkHash`, as before) and issues nothing for that chain's pools. This replaces, for issuing, "a version the import
+lists that no entry names is taken as shared" and review R3-S-1's stated limit (controller calls 76 and 81); the
+spend handle's rule (a version first seen waits for its confirmation there) is unchanged. **A per-version handle is
+unchanged** (the Change above, C-1 (b)): it issues only on a carried entry that dedicates the pool to its own
+version, which no unknown version can supply, and no registry read says which pool a version serves; its export
+carries no `knownVersions` and makes no read. **Cost (stated):** once a version outside the bytes is listed on a
+chain (published by any device of the seed, shared or dedicated; on an `msig` by any member), the shared and the full
+view handles issue no request for that chain's pools until the user exports again from a handle that knows the
+version, and the new bytes are imported and their `check` compared; watching goes on. **No funds are at risk:** the
+effect is privacy and the separation of bookkeeping only. **Rejected:** watch-only shared and full keys (delegated
+issuing lost); a stated limit only; the rule read over the entries alone (a shared version has no entry, so it is
+watch-only for every wallet with a shared version). **Wire form:** `knownVersions` and the `check` domain `-V2`
+(above); nothing was built on `-V1`. `ua-rs` carries the list and decides its count and form only; the import returns
+it beside the entries, and the SDK refuses. The cap, 2,048, is twice the entries' (each of 1,024 entries can name a
+version of its own, and as many shared ones fit beside them); the registry itself bounds no count (its view pages by
+100). Tests: the SDK's (PQP-0118); the rows of `viewkeys.json`.
 
 ## 26. Signing, display and the signer's surface (SPECIFIED)
 

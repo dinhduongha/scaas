@@ -1039,6 +1039,16 @@ view keys see every version): the effect is privacy and bookkeeping separation o
 carrying every entry, which would give a third-party holder the private pool → version map (Codex re-read of
 2026-12-14, C-1; PQP-0126's Change of that day, PQP-0114, PQP-0116, PQP-0117; both designs: the Zether design's
 ZAP-0087 with its Change of that day, ZAP-0075, ZAP-0077, ZAP-0078, a token in place of a pool).
+Owner ruling (2026-12-14; owner: yes): a shared or a full view handle fails closed at the handle. When it issues a
+payment request for a pool of chain X, the read of X's `paymentKemVersions` that the issuance already makes decides:
+a listed version its bytes do not know refuses the request (`KemDedicationsUnconfirmed`) for that chain's pools
+until a new export; for watching the version is shown as unconfirmed. This replaces, for issuing, "a listed version
+that no entry names is taken as shared" and R3-S-1's stated limit (calls 76 and 81). Cost: after a new version is
+published on a chain, shared and full keys stop issuing for that chain's pools until the user exports again. No funds
+are at risk: privacy and bookkeeping only. Rejected: watch-only shared and full keys (delegated issuing lost); a
+stated limit only. A per-version handle is unchanged. How the bytes know a version is controller call 297 (Codex fix
+re-read 3 of 2026-12-14, P-7; PQP-0126's second Change of that day, PQP-0116, PQP-0117; both designs: ZAP-0087's
+second Change of that day, ZAP-0077, ZAP-0078).
 
 Added by the O4 review's second-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/`; each a
 controller call the owner may override; each for both designs, the Zether side in its own files):
@@ -2018,6 +2028,16 @@ next audit round). The owner closed the L0 review loop after this round:
      all-zero chain word and token, in the associated data) and opened to the SDK; a kept entry stays opaque and
      the two forms never cross (the same class as A-4 of the Codex re-read of 2026-12-14; Zether `ua-rs` ZAP-0074,
      SDK ZAP-0078; owner: no, the owner may override; SPECIFIED).
+297. Both designs: the reading of the owner's ruling of 2026-12-14 (a shared or a full view handle fails closed on a
+     version its bytes do not know; the owner-ruling line before call 70). Dedication entries name dedicated versions only, so the ruling read
+     over the entries alone would refuse every wallet with a shared version. A shared or a full view-key export
+     carries, after `dedications`, `knownVersions`: a `u16be` count, at most 2,048, then each version the exporting
+     store knows as a `u64be`, strictly ascending; a list over the cap, out of order or with a duplicate is
+     `Argument` at export and at import; a per-version export carries none. A listed version is known when
+     `knownVersions` or a carried entry names it. The `check` domains become `"SCAAS-PQZ-POOL-VIEWKEY-V2"` and
+     `"SCAAS-ZAP-VIEWKEY-V2"`; nothing was built on `-V1`, so nothing migrates. Amends calls 76 and 81 (no listed
+     version is taken as shared for being unnamed) and call 75 (the wire form) (Codex fix re-read 3 of 2026-12-14,
+     P-7; PQP-0126, PQP-0116, PQP-0117; ZAP-0087, ZAP-0077, ZAP-0078; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
