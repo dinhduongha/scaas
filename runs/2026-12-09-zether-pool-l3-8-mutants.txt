@@ -1,0 +1,6 @@
+# 8 mutants at commit 46830fbd7 (name | outcome | test)
+drv-pool-seed-from-kem-salt | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_derive
+drv-chainuid-dropped-from-ask | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_derive
+rho-salt-reused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_derive
+handle-survives-lock | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_derive
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
