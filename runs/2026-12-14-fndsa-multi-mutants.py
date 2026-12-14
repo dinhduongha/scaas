@@ -137,6 +137,7 @@ SCHED_CS = NETH + "PqzChainSpecEngineParameters.cs"
 PLUGIN_CS = NETH + "PqzPlugin.cs"
 CAL_MULTI = "pqz-core/nethermind/Calibrate/FnDsaMulti.cs"
 ADD_SCHED = "pqz-core/nethermind/chain/add-schedule.py"
+INSTALLED = "pqz-core/nethermind/chain/engine-pqz.json"
 
 
 def plugin_test(name):
@@ -819,6 +820,39 @@ TASKS = {
             [(SOURCE, "        if encoded.as_ref()[0] != P::PADDED_SIGNATURE_HEADER {", "        if false {")],
             crate(PROVE_TEST, "the_two_signature_decoders_agree"),
             "header 0x29: round-3 refuses / Aerie accepts",
+        ),
+    ],
+    # Task 17 Steps 2 and 3: add-schedule.py --fndsa-multi alone keeps the op 7 rows; the installed schedule 2
+    "t17": [
+        (
+            "add-schedule.py --fndsa-multi alone replacing the default op 7 rows",
+            [(ADD_SCHED, "        else set()\n", "        else {7}\n")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "lacks 1 row(s) the last schedule has",
+        ),
+        (
+            "a row not the run's (k 6 one step lower)",
+            [(INSTALLED, '"k": 6,\n          "gas": 3548000', '"k": 6,\n          "gas": 3547000')],
+            plugin_test("Installed_schedule_activates_fndsa_multi"),
+            "  Failed Installed_schedule_activates_fndsa_multi",
+        ),
+        (
+            "a self-test price not the run's",
+            [(INSTALLED, '"fndsaMultiSelftestGas": 2347000', '"fndsaMultiSelftestGas": 2346000')],
+            plugin_test("Installed_schedule_activates_fndsa_multi"),
+            "  Failed Installed_schedule_activates_fndsa_multi",
+        ),
+        (
+            "another key moved with the rows (fndsa1024Gas lowered)",
+            [(INSTALLED, '"fndsa1024Gas": 21904,\n      "fndsaMulti"', '"fndsa1024Gas": 21903,\n      "fndsaMulti"')],
+            plugin_test("Installed_schedule_activates_fndsa_multi"),
+            "  Failed Installed_schedule_activates_fndsa_multi",
+        ),
+        (
+            "the schedule at the pool schedule's timestamp",
+            [(INSTALLED, '"timestamp": "0x6b202ea0"', '"timestamp": "0x6b1e8d70"')],
+            plugin_test("Installed_schedule_activates_fndsa_multi"),
+            "  Failed Installed_schedule_activates_fndsa_multi",
         ),
     ],
 }

@@ -171,6 +171,12 @@ Positive control and one change at a time everywhere; mutants through `scripts/m
     manual CI run with a nightly toolchain is not a shipped build (call 15-B, 2026-12-15, on a review finding that
     `ci.yml`'s `rust_toolchain` input can select a nightly). The calls and their reasons are a Change of
     [ARCH-POS-0030](../../decisions/ARCH-POS-0030.md) (controller, `owner: no`, 2026-12-14 and 2026-12-15).
+15. **The highest gas of the three calibration passes, per row** (call 17-A, 2026-12-15, owner: no). The
+    schedule that activates `FNDSA_MULTI` takes, for each `k`, the highest gas over the owner's three passes of
+    2026-12-15, and `fndsaMultiSelftestGas` is the smallest of those rows. The reason is no-rise
+    ([ARCH-POS-0044](../../decisions/ARCH-POS-0044.md) item 5): a later schedule cannot raise a row, so a noisy
+    low pass would fix an under-price for good. The combined file is
+    `pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`.
 
 ## 10. Owner items
 
