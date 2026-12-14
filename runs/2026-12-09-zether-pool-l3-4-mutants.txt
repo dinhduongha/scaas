@@ -1,0 +1,5 @@
+# 4 mutants at commit ee53ab501 (name | outcome | test)
+typ-ctx-unreduced | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_typed
+typ-unbound-relayer-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_typed
+typ-custody-under-token-domain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_typed
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
