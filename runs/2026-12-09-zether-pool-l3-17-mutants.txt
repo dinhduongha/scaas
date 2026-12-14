@@ -1,5 +1,12 @@
-# 17 mutants at commit 386120412 (name | outcome | test)
+# 17 mutants at commit 480976501 (name | outcome | test)
 wd-wmemo-mask-constant | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw hidden_masks_differ_by_amount
 wd-credit-nonce-coordinate-reused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw sigma_nonces_fresh_per_proof
 wd-link-nonce-coordinate-reused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw sigma_nonces_fresh_per_proof
-3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+wd-change-rho-reused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw own_deposit_withdrawn_change_from_the_derived_rho
+wd-opening-leaf-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw own_deposit_withdrawn_change_from_the_derived_rho
+wd-copy-always | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw hidden_copy_follows_auditor_copy
+wd-payee-kemhash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw withdraw_refused_on_replaced_kem_key
+wd-payee-k-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw withdraw_refused_on_replaced_k
+wd-hidden-payee-uncompared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw withdraw_refused_on_replaced_kem_key
+wd-payee-amount-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_withdraw withdraw_refused_on_another_payee_amount
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded
