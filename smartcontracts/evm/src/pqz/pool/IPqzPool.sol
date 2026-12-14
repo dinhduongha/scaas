@@ -12,6 +12,15 @@ interface IPqzPool {
     ///         chain's and set's seed.
     error PoolSinkKeyMismatch();
 
+    /// @notice §6's first common check: the token has no pool (`poolOn()` false).
+    error PoolDisabled();
+
+    /// @notice §6's second common check: the struct's `token` is not this token.
+    error PoolTokenMismatch();
+
+    /// @notice §6's fourth common check: `block.number > validUntilBlock`. (The third is `IAdmin.ChainUidMismatch`.)
+    error PoolExpired();
+
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);
 

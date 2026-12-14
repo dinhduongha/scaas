@@ -5,7 +5,7 @@ import {PqzSet} from "../PqzSet.sol";
 
 /// @notice A digest of the PQZ pool's hash (PQP-0006): two field elements, each below the field's modulus. The router signs and
 ///         forwards it as an array member of `poolExclude`'s `path` (CTR-GOV-0034): EIP-712 `PqzPoolDigest(uint256 w0,uint256 w1)`.
-///         The pool's other structs join this file with the pool's contract layer. **UNAUDITED.**
+///         PQP-0109's structs, their typehashes and `ctx` follow (Task 8). **UNAUDITED.**
 struct PqzPoolDigest {
     uint256 w0;
     uint256 w1;
@@ -44,5 +44,389 @@ library PqzPoolDigestLib {
     /// the nullifier set's key: `keccak256(abi.encode(nf))`
     function nfKey(PqzPoolDigest memory nf) internal pure returns (bytes32) {
         return keccak256(abi.encode(nf));
+    }
+}
+
+/// @notice PQP-0109's `D`: a note's delivery (PQP-0081). Every `bytes` member enters `ctx` as `keccak256` of its content.
+struct PqzPoolDelivery {
+    uint8 kemScheme;
+    bytes kemCt;
+    bytes sealedNote;
+    bytes creatorMemo;
+}
+
+/// PQP-0024: the public deposit, signed by the depositor (`poolAuth`)
+struct PqzPoolPublicDeposit {
+    bytes32 chainUid;
+    address token;
+    bytes32 depositor;
+    uint64 denomination;
+    uint8 passed;
+    PqzPoolDigest precommitment;
+    bytes16 salt;
+    PqzPoolDelivery delivery;
+    uint256 batch;
+    uint256 nonce;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0030: the ragequit, `ctx` of op 12, nested in `PqzPoolRagequitAuth`
+struct PqzPoolRagequit {
+    bytes32 chainUid;
+    address token;
+    bytes32 depositor;
+    uint64 depositNo;
+    uint32 leafIndex;
+    PqzPoolDigest nullifier;
+    uint8 payout;
+    uint64 amount;
+    uint64 keyVersion;
+    bytes16 salt;
+    bytes32 openingsHash;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0030: signed by the depositor (`poolAuth`) after the proof
+struct PqzPoolRagequitAuth {
+    PqzPoolRagequit op;
+    bytes32 proofHash;
+}
+
+/// PQP-0038: signed by the ASP (`auth`)
+struct PqzPoolAspRoot {
+    bytes32 chainUid;
+    address token;
+    PqzPoolDigest root;
+    uint256 batch;
+    uint256 nonce;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0021: step 2, `ctx` only
+struct PqzPoolNoteIn {
+    bytes32 chainUid;
+    address token;
+    uint64 depositNo;
+    PqzPoolDigest leaf;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0026: the public withdraw, `ctx` only
+struct PqzPoolWithdraw {
+    bytes32 chainUid;
+    address token;
+    PqzPoolDigest root;
+    PqzPoolDigest aspRoot;
+    PqzPoolDigest nullifier;
+    PqzPoolDigest changeLeaf;
+    PqzPoolDigest vMemo;
+    bytes16 salt;
+    bytes32 recipient;
+    uint64 amount;
+    address relayer;
+    uint64 fee;
+    bytes32 feeRecipient;
+    PqzPoolDelivery delivery;
+    PqzPoolDigest linkCommit;
+    uint64 feeL;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0027: the merged hidden withdraw, `ctx` only
+struct PqzPoolWithdrawHidden {
+    bytes32 chainUid;
+    address token;
+    PqzPoolDigest root;
+    PqzPoolDigest nullifier;
+    PqzPoolDigest changeLeaf;
+    PqzPoolDigest vMemo;
+    bytes16 salt;
+    bytes32 recipient;
+    uint64 recipientKeyVersion;
+    address relayer;
+    uint64 fee;
+    bytes32 feeRecipient;
+    bytes32 openingsHash;
+    PqzPoolDelivery delivery;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0028: step A of the two-step hidden withdraw, `ctx` only
+struct PqzPoolWithdrawStepA {
+    bytes32 chainUid;
+    address token;
+    PqzPoolDigest root;
+    PqzPoolDigest aspRoot;
+    PqzPoolDigest nullifier;
+    PqzPoolDigest changeLeaf;
+    PqzPoolDigest vMemo;
+    bytes16 salt;
+    bytes32 recipient;
+    PqzPoolDigest cw;
+    bytes8 wMemo;
+    address relayer;
+    uint64 fee;
+    bytes32 feeRecipient;
+    uint64 feeB;
+    PqzPoolDelivery delivery;
+    PqzPoolDigest linkCommit;
+    uint64 feeL;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0028: step B, `ctx` only
+struct PqzPoolWithdrawStepB {
+    bytes32 chainUid;
+    address token;
+    PqzPoolDigest nullifier;
+    uint64 recipientKeyVersion;
+    bytes32 openingsHash;
+    address relayer;
+    bytes32 feeRecipient;
+    uint64 validUntilBlock;
+}
+
+/// PQP-0029: the auditor link, `ctx` only
+struct PqzPoolLinkOpen {
+    bytes32 chainUid;
+    address token;
+    PqzPoolDigest nullifier;
+    bytes32 linkHash;
+    address relayer;
+    bytes32 feeRecipient;
+    uint64 validUntilBlock;
+}
+
+/// @notice PQP-0109's typehashes and the context word `ctx` of each pool struct (§6): its EIP-712 `hashStruct`, every
+///         `bytes` member hashed by the token, a struct member by its own `hashStruct`, every digest member canonical
+///         first (PQP-0008, `PoolNotCanonical()`). **UNAUDITED.**
+library PqzPoolTyped {
+    /// the pool's signing purpose (`poolAuth`, the ASP's `auth`): the registry binds a signature to it
+    bytes32 internal constant PURPOSE_PQZ_POOL = keccak256("scaas.ua.purpose.pqz-pool.v1");
+
+    string internal constant D = "PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)";
+    string internal constant G = "PqzPoolDigest(uint256 w0,uint256 w1)";
+    string internal constant R =
+        "PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)";
+
+    bytes32 internal constant DIGEST_TYPEHASH = keccak256(bytes(G));
+    bytes32 internal constant DELIVERY_TYPEHASH = keccak256(bytes(D));
+    /// step 1's twin envelope (PQP-0020), op 1's strings around the pool's two members; its hash is the entry's (Task 10)
+    bytes32 internal constant DEPOSIT_HIDDEN_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "UAPqzPoolDepositHidden(bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
+            "PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)",
+            D,
+            G,
+            "PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)"
+        )
+    );
+    bytes32 internal constant PUBLIC_DEPOSIT_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolPublicDeposit(bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock)",
+            D,
+            G
+        )
+    );
+    bytes32 internal constant RAGEQUIT_TYPEHASH = keccak256(abi.encodePacked(R, G));
+    bytes32 internal constant RAGEQUIT_AUTH_TYPEHASH =
+        keccak256(abi.encodePacked("PqzPoolRagequitAuth(PqzPoolRagequit op,bytes32 proofHash)", G, R));
+    bytes32 internal constant ASP_ROOT_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolAspRoot(bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock)",
+            G
+        )
+    );
+    bytes32 internal constant NOTE_IN_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolNoteIn(bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock)",
+            G
+        )
+    );
+    bytes32 internal constant WITHDRAW_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolWithdraw(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock)",
+            D,
+            G
+        )
+    );
+    bytes32 internal constant WITHDRAW_HIDDEN_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolWithdrawHidden(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock)",
+            D,
+            G
+        )
+    );
+    bytes32 internal constant WITHDRAW_STEP_A_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolWithdrawStepA(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock)",
+            D,
+            G
+        )
+    );
+    bytes32 internal constant WITHDRAW_STEP_B_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolWithdrawStepB(bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)",
+            G
+        )
+    );
+    bytes32 internal constant LINK_OPEN_TYPEHASH = keccak256(
+        abi.encodePacked(
+            "PqzPoolLinkOpen(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)",
+            G
+        )
+    );
+
+    /// PQP-0008: every lane of both words `< q`, else `PoolNotCanonical()`
+    function canonical(PqzPoolDigest memory d) internal pure {
+        uint256 q = PqzSet.Q;
+        for (uint256 s; s < 256; s += 64) {
+            if (uint64(d.w0 >> s) >= q || uint64(d.w1 >> s) >= q) revert PoolNotCanonical();
+        }
+    }
+
+    function hashDigest(PqzPoolDigest memory d) internal pure returns (bytes32) {
+        canonical(d);
+        return keccak256(abi.encode(DIGEST_TYPEHASH, d.w0, d.w1));
+    }
+
+    function hashDelivery(PqzPoolDelivery memory d) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                DELIVERY_TYPEHASH, d.kemScheme, keccak256(d.kemCt), keccak256(d.sealedNote), keccak256(d.creatorMemo)
+            )
+        );
+    }
+
+    function ctxOfPublicDeposit(PqzPoolPublicDeposit memory s) internal pure returns (bytes32) {
+        return keccak256(
+            bytes.concat(
+                abi.encode(
+                    PUBLIC_DEPOSIT_TYPEHASH,
+                    s.chainUid,
+                    s.token,
+                    s.depositor,
+                    s.denomination,
+                    s.passed,
+                    hashDigest(s.precommitment)
+                ),
+                abi.encode(s.salt, hashDelivery(s.delivery), s.batch, s.nonce, s.validUntilBlock)
+            )
+        );
+    }
+
+    function ctxOfRagequit(PqzPoolRagequit memory s) internal pure returns (bytes32) {
+        return keccak256(
+            bytes.concat(
+                abi.encode(
+                    RAGEQUIT_TYPEHASH,
+                    s.chainUid,
+                    s.token,
+                    s.depositor,
+                    s.depositNo,
+                    s.leafIndex,
+                    hashDigest(s.nullifier)
+                ),
+                abi.encode(s.payout, s.amount, s.keyVersion, s.salt, s.openingsHash, s.validUntilBlock)
+            )
+        );
+    }
+
+    function ctxOfRagequitAuth(PqzPoolRagequitAuth memory s) internal pure returns (bytes32) {
+        return keccak256(abi.encode(RAGEQUIT_AUTH_TYPEHASH, ctxOfRagequit(s.op), s.proofHash));
+    }
+
+    function ctxOfAspRoot(PqzPoolAspRoot memory s) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(ASP_ROOT_TYPEHASH, s.chainUid, s.token, hashDigest(s.root), s.batch, s.nonce, s.validUntilBlock)
+        );
+    }
+
+    function ctxOfNoteIn(PqzPoolNoteIn memory s) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(NOTE_IN_TYPEHASH, s.chainUid, s.token, s.depositNo, hashDigest(s.leaf), s.validUntilBlock)
+        );
+    }
+
+    function ctxOfWithdraw(PqzPoolWithdraw memory s) internal pure returns (bytes32) {
+        return keccak256(
+            bytes.concat(
+                abi.encode(
+                    WITHDRAW_TYPEHASH,
+                    s.chainUid,
+                    s.token,
+                    hashDigest(s.root),
+                    hashDigest(s.aspRoot),
+                    hashDigest(s.nullifier),
+                    hashDigest(s.changeLeaf),
+                    hashDigest(s.vMemo)
+                ),
+                abi.encode(s.salt, s.recipient, s.amount, s.relayer, s.fee, s.feeRecipient),
+                abi.encode(hashDelivery(s.delivery), hashDigest(s.linkCommit), s.feeL, s.validUntilBlock)
+            )
+        );
+    }
+
+    function ctxOfWithdrawHidden(PqzPoolWithdrawHidden memory s) internal pure returns (bytes32) {
+        return keccak256(
+            bytes.concat(
+                abi.encode(
+                    WITHDRAW_HIDDEN_TYPEHASH,
+                    s.chainUid,
+                    s.token,
+                    hashDigest(s.root),
+                    hashDigest(s.nullifier),
+                    hashDigest(s.changeLeaf),
+                    hashDigest(s.vMemo)
+                ),
+                abi.encode(s.salt, s.recipient, s.recipientKeyVersion, s.relayer, s.fee, s.feeRecipient),
+                abi.encode(s.openingsHash, hashDelivery(s.delivery), s.validUntilBlock)
+            )
+        );
+    }
+
+    function ctxOfWithdrawStepA(PqzPoolWithdrawStepA memory s) internal pure returns (bytes32) {
+        return keccak256(
+            bytes.concat(
+                abi.encode(
+                    WITHDRAW_STEP_A_TYPEHASH,
+                    s.chainUid,
+                    s.token,
+                    hashDigest(s.root),
+                    hashDigest(s.aspRoot),
+                    hashDigest(s.nullifier),
+                    hashDigest(s.changeLeaf),
+                    hashDigest(s.vMemo)
+                ),
+                abi.encode(s.salt, s.recipient, hashDigest(s.cw), s.wMemo, s.relayer, s.fee, s.feeRecipient),
+                abi.encode(s.feeB, hashDelivery(s.delivery), hashDigest(s.linkCommit), s.feeL, s.validUntilBlock)
+            )
+        );
+    }
+
+    function ctxOfWithdrawStepB(PqzPoolWithdrawStepB memory s) internal pure returns (bytes32) {
+        return keccak256(
+            bytes.concat(
+                abi.encode(
+                    WITHDRAW_STEP_B_TYPEHASH, s.chainUid, s.token, hashDigest(s.nullifier), s.recipientKeyVersion
+                ),
+                abi.encode(s.openingsHash, s.relayer, s.feeRecipient, s.validUntilBlock)
+            )
+        );
+    }
+
+    function ctxOfLinkOpen(PqzPoolLinkOpen memory s) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                LINK_OPEN_TYPEHASH,
+                s.chainUid,
+                s.token,
+                hashDigest(s.nullifier),
+                s.linkHash,
+                s.relayer,
+                s.feeRecipient,
+                s.validUntilBlock
+            )
+        );
     }
 }

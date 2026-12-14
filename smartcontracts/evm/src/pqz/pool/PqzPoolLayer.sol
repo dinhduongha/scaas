@@ -5,6 +5,8 @@ import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {POOL_SINK} from "./PqzPoolTypes.sol";
+import {IPqzPool} from "./IPqzPool.sol";
+import {IAdmin} from "../../governance/IAdmin.sol";
 
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042): the bodies the generated module `O`
 ///        entries call (`script/modules/gen_faces.py`, group `O`). **UNAUDITED.**
@@ -38,5 +40,16 @@ abstract contract PqzPoolLayer {
 
     function _poolAssocStepBody() internal view returns (uint8) {
         return PqzPoolStore.layout().assocStep;
+    }
+
+    /// @notice §6's common checks of every pool entry, in order: `PoolDisabled`, `PoolTokenMismatch`,
+    ///         `ChainUidMismatch(expected, got)`, `PoolExpired`; the fifth, every digest field canonical
+    ///         (`PoolNotCanonical`), runs as the entry's `ctx` is built (`PqzPoolTyped`).
+    function _poolCommon(bytes32 chainUid, address token, uint64 validUntilBlock) internal view {
+        if (!PqzPoolStore.layout().on) revert IPqzPool.PoolDisabled();
+        if (token != address(this)) revert IPqzPool.PoolTokenMismatch();
+        bytes32 u = ChainEnvCode.chainUid();
+        if (chainUid != u) revert IAdmin.ChainUidMismatch(u, chainUid);
+        if (block.number > validUntilBlock) revert IPqzPool.PoolExpired();
     }
 }
