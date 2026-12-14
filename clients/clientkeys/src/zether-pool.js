@@ -355,12 +355,13 @@ export const boxAad = ({ ua, chainUid, token, tier, scope, version }) =>
 // ------------------------------------------------------------------ ZAP-0087's wire form
 
 export const DEDICATIONS_MAX = 1024;
+export const KNOWN_VERSIONS_MAX = 2048;
 const ENTRY = 60;
 const HEAD = 150; // tier, scope, ua, chainUid, token, seed, key
 const tail = (scope) => (scope === 0 ? 32 : 104);
-const CHECK_TAG = u("SCAAS-ZAP-VIEWKEY-V1");
+const CHECK_TAG = u("SCAAS-ZAP-VIEWKEY-V2");
 
-/** `SHA-256("SCAAS-ZAP-VIEWKEY-V1" ‖ every byte before it)`. */
+/** `SHA-256("SCAAS-ZAP-VIEWKEY-V2" ‖ every byte before it)` (`-V1`, the form without `knownVersions`, was never built). */
 export const viewKeyCheck = (body) => sha256(concatBytes(CHECK_TAG, body));
 
 /** ZAP-0087's list rule: per chain at most one version per token and one token per version; `Argument` otherwise. */
@@ -379,12 +380,14 @@ function wellFormed(entries) {
 }
 
 /** The body before `check`: `{tier, scope, ua, chainUid, token, seed, key (Fr), kemRoot | version + paymentKemSeed,
- *  dedications [{chainUid, token, version}]}`. No checks (the malformed rows are built through it). */
+ *  dedications [{chainUid, token, version}], knownVersions [u64] (scope 0 only; written when given)}`. No checks (the
+ *  malformed rows are built through it). */
 export function viewKeyBody(k) {
   const head = concatBytes(u8(k.tier), u8(k.scope), k.ua, k.chainUid, k.token, k.seed, fr32(k.key));
   const mid = k.scope === 0 ? k.kemRoot : concatBytes(u64be(k.version), k.paymentKemSeed);
   const list = k.dedications.map((e) => concatBytes(e.chainUid, e.token, u64be(e.version)));
-  return concatBytes(head, mid, be(k.dedications.length, 2), ...list);
+  const known = k.knownVersions ? [be(k.knownVersions.length, 2), ...k.knownVersions.map(u64be)] : [];
+  return concatBytes(head, mid, be(k.dedications.length, 2), ...list, ...known);
 }
 
 /** The export: the checks of ZAP-0087 (tier and scope, the key word, the count, the list's form, a scope-1 entry of its
@@ -407,6 +410,16 @@ export function viewKeyExport(k) {
       fail("Argument", "a scope-1 entry names another version");
   }
   wellFormed(k.dedications);
+  if (k.scope === 1) {
+    if (k.knownVersions !== undefined) fail("Argument", "knownVersions on a scope-1 key");
+  } else {
+    if (!Array.isArray(k.knownVersions)) fail("Argument", "knownVersions");
+    if (k.knownVersions.length > KNOWN_VERSIONS_MAX) fail("Argument", "more than 2,048 knownVersions");
+    k.knownVersions.forEach((v, i) => {
+      if (typeof v !== "bigint" || v < 0n || v >= 1n << 64n) fail("Argument", "a knownVersions entry");
+      if (i > 0 && k.knownVersions[i - 1] >= v) fail("Argument", "knownVersions not strictly ascending");
+    });
+  }
   const body = viewKeyBody(k);
   return concatBytes(body, viewKeyCheck(body));
 }
@@ -420,7 +433,14 @@ export function viewKeyParse(bytes) {
   if (bytes.length < at + 2 + 32) fail("Argument", "length");
   const count = (bytes[at] << 8) | bytes[at + 1];
   if (count > DEDICATIONS_MAX) fail("Argument", "more than 1,024 dedications");
-  if (bytes.length !== at + 2 + ENTRY * count + 32) fail("Argument", "length");
+  const end = at + 2 + ENTRY * count;
+  let known = 0;
+  if (scope === 0) {
+    if (bytes.length < end + 2 + 32) fail("Argument", "length");
+    known = (bytes[end] << 8) | bytes[end + 1];
+    if (known > KNOWN_VERSIONS_MAX) fail("Argument", "more than 2,048 knownVersions");
+  }
+  if (bytes.length !== end + (scope === 0 ? 2 + 8 * known : 0) + 32) fail("Argument", "length");
   const body = bytes.subarray(0, bytes.length - 32);
   if (!viewKeyCheck(body).every((b, i) => b === bytes[body.length + i])) fail("Argument", "check");
   const tier = bytes[0];
@@ -443,6 +463,8 @@ export function viewKeyParse(bytes) {
     const e = bytes.subarray(at + 2 + ENTRY * i, at + 2 + ENTRY * (i + 1));
     return { chainUid: e.slice(0, 32), token: e.slice(32, 52), version: int(e.subarray(52, 60)) };
   });
+  if (scope === 0)
+    k.knownVersions = Array.from({ length: known }, (_, i) => int(bytes.subarray(end + 2 + 8 * i, end + 10 + 8 * i)));
   const { check: _, ...fields } = k;
   viewKeyExport(fields); // the same rules as the export: tier and scope, the key word, the list
   return k;

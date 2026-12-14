@@ -36,4 +36,23 @@ TASKS["5"] = [
         _T5,
         "the import's rows",
     ),
+    # the V2 rows (ZAP-0087's second Change of 2026-12-14, controller call 297)
+    (
+        "drv-check-v1",
+        [(_ZP, 'const CHECK_TAG = u("SCAAS-ZAP-VIEWKEY-V2");', 'const CHECK_TAG = u("SCAAS-ZAP-VIEWKEY-V1");')],
+        _T5,
+        "the view-key wire form",
+    ),
+    (
+        "drv-known-unordered",
+        [
+            (
+                _ZP,
+                '      if (i > 0 && k.knownVersions[i - 1] >= v) fail("Argument", "knownVersions not strictly ascending");\n',
+                "",
+            )
+        ],
+        _T5,
+        "known/out-of-order",
+    ),
 ]

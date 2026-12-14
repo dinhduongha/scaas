@@ -222,19 +222,49 @@ test("the view-key wire form: fields, check, big-endian integers (ZAP-0087)", ()
     const body = b.subarray(0, b.length - 32);
     assert.equal(
       createHash("sha256")
-        .update(Buffer.concat([s("SCAAS-ZAP-VIEWKEY-V1"), body]))
+        .update(Buffer.concat([s("SCAAS-ZAP-VIEWKEY-V2"), body]))
         .digest("hex"),
       r.check.slice(2),
+      r.name,
     );
     assert.equal(b[0], r.tier);
     assert.equal(b[1], r.scope);
     const at = r.scope === 0 ? 182 : 254;
     assert.equal(b.readUInt16BE(at), r.dedications.length);
-    assert.equal(b.length, at + 2 + 60 * r.dedications.length + 32);
-    if (r.scope === 1) assert.equal(b.readBigUInt64BE(150).toString(), r.version);
+    const end = at + 2 + 60 * r.dedications.length;
     const k = zp.viewKeyParse(new Uint8Array(b));
     assert.equal(k.dedications.length, r.dedications.length);
+    if (r.scope === 1) {
+      assert.equal(b.readBigUInt64BE(150).toString(), r.version);
+      assert.equal(b.length, end + 32);
+      assert.equal(r.knownVersions, undefined, `${r.name}: scope 1 has no knownVersions`);
+      assert.equal(k.knownVersions, undefined);
+    } else {
+      // knownVersions (the second Change of 2026-12-14): u16be count, then u64be versions, strictly ascending
+      const n = b.readUInt16BE(end);
+      assert.equal(n, r.knownVersions.length, r.name);
+      assert.equal(b.length, end + 2 + 8 * n + 32, r.name);
+      const vs = Array.from({ length: n }, (_, i) => b.readBigUInt64BE(end + 2 + 8 * i));
+      assert.deepEqual(vs.map(String), r.knownVersions, r.name);
+      assert.ok(
+        vs.every((v, i) => i === 0 || vs[i - 1] < v),
+        `${r.name}: ascending`,
+      );
+      assert.deepEqual(k.knownVersions.map(String), r.knownVersions);
+    }
   }
+  const by = Object.fromEntries(file.viewKeys.map((r) => [r.name, r]));
+  for (const n of ["full/default-wallet", "incoming/shared/default-wallet"]) {
+    assert.deepEqual(by[n].knownVersions, ["1"], n);
+    assert.deepEqual(by[n].dedications, [], n);
+  }
+  const big = by["full/known-300"];
+  assert.equal(big.knownVersions.length, 300);
+  assert.ok(big.dedications.length > 0, "beside entries");
+  assert.ok(
+    big.knownVersions.some((v) => BigInt(v) > 2n ** 32n),
+    "one above 2^32",
+  );
   const [full, shared, version, endian, many] = file.viewKeys;
   const a = file.seeds[0];
   assert.equal(full.bytes.slice(2 + 2 * 86, 2 + 2 * 150), a.fvkSeed.slice(2) + a.ak.slice(2));
@@ -263,18 +293,37 @@ test("the malformed wire forms and their accept twins (ZAP-0087)", () => {
     for (const x of ["short", "long"]) assert.equal(by[`${f}/${x}`].error, "Argument", `${f}/${x}`);
   for (const f of ["entry.chainUid", "entry.token", "entry.version", "check", "kemRoot"])
     for (const x of ["short", "long"]) assert.equal(by[`${f}/${x}`].error, "Argument", `${f}/${x}`);
+  for (const f of ["knownVersions.count", "knownVersions.version", "shared.check"])
+    for (const x of ["short", "long"]) assert.equal(by[`${f}/${x}`].error, "Argument", `${f}/${x}`);
   const twins = [
     ["key/r", "key/r-1"],
     ["scope1/entry-other-version", "scope1/entry-own-version"],
     ["dedications/1025", "dedications/1024"],
     ["list/two-versions-one-token", "list/two-versions-two-tokens"],
     ["list/one-version-two-tokens", "list/one-version-two-chains"],
+    ["known/out-of-order", "known/ascending"],
+    ["known/duplicate", "known/ascending"],
+    ["known/2049", "known/2048"],
+    ["scope1/known-versions", "genuine/version"],
+    ["check/v1", "genuine/shared"],
+    ["known/changed-under-original-check", "genuine/shared"],
   ];
   for (const [bad, ok] of twins) {
     assert.equal(by[bad].error, "Argument", bad);
     assert.equal(by[ok].accept, true, ok);
   }
   assert.ok(by["genuine/version"].accept && by["genuine/shared"].accept);
+  // the `-V1` check over the same body, and one listed version changed (still ascending) under the original check
+  const sh = B(by["genuine/shared"].bytes);
+  const body = sh.subarray(0, sh.length - 32);
+  const v1 = createHash("sha256")
+    .update(Buffer.concat([s("SCAAS-ZAP-VIEWKEY-V1"), body]))
+    .digest("hex");
+  assert.equal(by["check/v1"].bytes, `0x${body.toString("hex")}${v1}`);
+  const changed = B(by["known/changed-under-original-check"].bytes);
+  assert.equal(changed.length, sh.length);
+  assert.equal(changed.subarray(-32).toString("hex"), sh.subarray(-32).toString("hex"), "the original check");
+  assert.equal(B(by["known/2048"].bytes).readUInt16BE(B(by["known/2048"].bytes).length - 32 - 2 - 8 * 2048), 2048);
   assert.equal(B(by["key/r"].bytes).subarray(118, 150).toString("hex"), R.toString(16).padStart(64, "0"));
 });
 
@@ -296,10 +345,12 @@ test("the import's rows (ZAP-0087; U-3, U-18)", () => {
     try {
       const k = zp.viewKeyImport(new Uint8Array(B(r.bytes)), named, recs);
       got = { check: hex(k.check), rebuilt: k.rebuilt.map(String), outside: k.outside.map(String) };
+      if (k.scope === 0) got.knownVersions = k.knownVersions.map(String);
     } catch (e) {
       got = { error: e.code };
     }
     const want = r.error ? { error: r.error } : { check: r.check, rebuilt: r.rebuilt, outside: r.outside };
+    if (r.knownVersions) want.knownVersions = r.knownVersions;
     assert.deepEqual(got, want, r.name);
   }
   for (const n of ["changed/seed", "changed/key", "changed/dedication"]) {
@@ -311,6 +362,8 @@ test("the import's rows (ZAP-0087; U-3, U-18)", () => {
     assert.equal(by[`named/${n}`].error, "Argument", n);
   assert.equal(by["kemRecords/none"].error, "Argument");
   assert.deepEqual(by["genuine/shared"].outside, ["99"], "another member's version shown outside the key");
+  assert.deepEqual(by["genuine/shared"].knownVersions, ["1", "7"], "the import returns the carried knownVersions");
+  assert.equal(by["genuine/version"].knownVersions, undefined);
   for (const n of ["substituted/seed-key", "substituted/other-token"]) {
     const r = by[n];
     assert.equal(r.genuineCheck, by["genuine/shared"].check);
