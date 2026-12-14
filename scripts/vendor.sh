@@ -30,7 +30,7 @@ core|falcon-rs-0.4.0|crate|falcon-rs|0.4.0|7efd548cc428112069ef69eb36713d1e9a7bd
 core|openzeppelin-contracts-5.7.0|git|https://github.com/OpenZeppelin/openzeppelin-contracts|cab19933c33c2ad1d4c7a84864a3601dddfd16f3|6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9|81034bc575199aa38658327f1c7643cbb94bd541
 core|forge-std-1.17.0|git|https://github.com/foundry-rs/forge-std|f3dae6e6ee381f25eb6a246f7da9b85c91a68219|4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a|1b681a9fd4f2eb68670e529082b158903abde81e
 core|aerie-49b6c21|git|https://github.com/a16z/aerie|49b6c212c209286c536196f53618823ffdf0e899|484cf497a8803a9097fda472cdc57119d89ef41025cde0f6ff18749cc128a30d|948a04cb2d032669f0b31b1e8e0234e172cc0eaa
-core|akita-e023b6a|git|https://github.com/LayerZero-Labs/akita|e023b6a46143f7b23199ccecb2684192baf7b640|fbfb5727cb4df902f4443ed3c2a66702303bd13bd64f83805e4aa947bbad5463|9a54609977469a8d0e45ff2bb400545761ea9d17
+core|akita-e023b6a|git|https://github.com/LayerZero-Labs/akita|e023b6a46143f7b23199ccecb2684192baf7b640|955fb9d702601185d2c55418389704a5470541ec77ef7da85ae632041a78ea1c|61a114d8226755dca4cb0021a0f79f67565668ce
 kat|lazer-3330e48|git|https://github.com/lazer-crypto/lazer|3330e487228f633eceb322807b13a596b516770f|d84efa27e9da25602dc844e561582c37e79c8c25405350fc3842e8a5dff02d4a|930143bfdf00172100a2c6ca8a0df4f6e7e7d2d2
 research|leaky-LWE-Estimator-0a9caf8|git|https://github.com/lducas/leaky-LWE-Estimator|0a9caf8bf0f80097724e0c6147194c52c6b90f86|200aa5fd0f441e120cf31cd6926789b2ac4b9ff03136709048259f8512fafcf0|ff8f143c948362d60c6c49f8b3be7bc9dfb62bee
 research|lattice-estimator-53da598|git|https://github.com/malb/lattice-estimator|53da5982597709ba0fdf94ea37a84d822310fd84|6e44b984b1d0470f73087ed62da650ad12d8f867871cce61feb5aa61fe263fd9|7cb765baf3bb401580c08f678dcee8c6f35e66d1
@@ -40,6 +40,7 @@ research|lattice-estimator-53da598|git|https://github.com/malb/lattice-estimator
 # the row's pins above, which are of the patched tree; check reads only those. A package with no row here takes no patch.
 PATCHED='
 aerie-49b6c21|04dbf212d4408bc5c6d18ff0e2748189224ef2afb3731a6e2a878c4c5d671b50|72b9d45dba2c5a43a008c338dd734fa202f56a5f
+akita-e023b6a|fbfb5727cb4df902f4443ed3c2a66702303bd13bd64f83805e4aa947bbad5463|9a54609977469a8d0e45ff2bb400545761ea9d17
 '
 # Links into vendor/ (path from the root | the vendor directory): forge reads smartcontracts/evm/lib/<name> as before, so its
 # remappings, every source unit name (lib/openzeppelin-contracts/...) and the metadata stay as they were (TODO 8b-9

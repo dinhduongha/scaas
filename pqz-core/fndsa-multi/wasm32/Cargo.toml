@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The wasm32 side of pqz-core/fndsa-multi's checks (run.sh): built for wasm32-unknown-unknown, run under Node, compared
+# with the native run of the same code.
+[package]
+name = "fndsa-multi-wasm32"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "LicenseRef-Vegan-Community-1.0"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "grid"
+path = "src/main.rs"
+
+[dependencies]
+akita-challenges = { path = "../../../vendor/akita-e023b6a/crates/akita-challenges" }
+
+[profile.release]
+debug = false
+
+# as ../Cargo.toml: getrandom 0.2's JS backend for wasm32-unknown-unknown (akita-algebra turns getrandom on)
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2.17", features = ["js"] }

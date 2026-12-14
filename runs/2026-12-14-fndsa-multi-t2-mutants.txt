@@ -1,0 +1,8 @@
+# t2 mutants at commit 78a290c19 (name | outcome | test)
+comparison flipped: refuse when the bit length exceeds the floor | killed | cargo test --locked --release --test entropy_check'
+comparison off by one: `<` for `<=` | killed | cargo test --locked --release --test entropy_check'
+term C(w, count_pm1) dropped | killed | cargo test --locked --release --test entropy_check'
+term C(D, w) dropped | killed | cargo test --locked --release --test entropy_check'
+term 2^w dropped | killed | cargo test --locked --release --test entropy_check'
+w > D no longer refused | killed | cargo test --locked --release --test entropy_check'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

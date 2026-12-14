@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# fndsa512-multi L0 (spec docs/superpowers/specs/2026-12-13-fndsa-multi-l01.md): the aggregate of N Falcon-512 signatures
+# over the vendored Aerie (vendor/aerie-49b6c21, joined to vendor/akita-e023b6a). UNAUDITED.
+[package]
+name = "fndsa-multi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "LicenseRef-Vegan-Community-1.0"
+
+[workspace]
+
+[dependencies]
+aerie = { path = "../../vendor/aerie-49b6c21/crates/aerie", default-features = false }
+
+# wasm32-unknown-unknown: getrandom 0.2's JS backend, which Akita's akita-algebra turns on (rand_core/getrandom); spec
+# CTR-PQZ-0050. The packages it adds are the "Only in our lock" list of vendor/aerie-49b6c21.VENDORED.md.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2.17", features = ["js"] }
+
+[dev-dependencies]
+akita-challenges = { path = "../../vendor/akita-e023b6a/crates/akita-challenges" }
