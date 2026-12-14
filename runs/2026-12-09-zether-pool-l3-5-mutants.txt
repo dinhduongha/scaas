@@ -1,0 +1,8 @@
+# 5 mutants at commit effdffbc5 (name | outcome | test)
+drv-expand-32 | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
+drv-no-redraw | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
+drv-rho-without-owner | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
+drv-dk-from-ivkseed | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
+drv-version-little-endian | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
+drv-check-without-dedications | killed | ../../scripts/capped node --test test/zether-pool-derive.test.js
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
