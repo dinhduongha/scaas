@@ -7,9 +7,10 @@
 // Not a wallet: no handle, no store.
 import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
+import { gcmsiv } from "@noble/ciphers/aes.js";
 import { concatBytes, keccak_256, utf8ToBytes } from "./bytes.js";
 import { UAError } from "./ua.js";
-import { kemKeyFromSeed } from "./kem.js";
+import { kemEncapsVector, kemKeyFromSeed } from "./kem.js";
 
 const fail = (code, reason) => {
   throw new UAError(code, reason);
@@ -214,6 +215,133 @@ export function deliveryKey(family, kemSecret, chainUid, token, anchor) {
   sized(anchor, family === 1 ? 32 : 64, "anchor");
   return H(kemSecret, EMPTY, concatBytes(u("SCAAS-POOL-DELIVERY-V1"), u8(family), chainUid, token, anchor), 32);
 }
+
+/** ZAP-0054's delivery AAD: `u8(family) ‖ chainUid ‖ token ‖ anchor`. */
+export const deliveryAad = (family, chainUid, token, anchor) => concatBytes(u8(family), chainUid, token, anchor);
+
+// ------------------------------------------------------------------ ZAP-0055's records
+
+const NONCE = new Uint8Array(12);
+const aead = (key, aad) => gcmsiv(key, NONCE, aad);
+/** AES-256-GCM-SIV, zero nonce, opened; `Aead` on a tag that does not verify. */
+export function aeadOpen(key, aad, ct) {
+  try {
+    return aead(key, aad).decrypt(ct);
+  } catch {
+    return fail("Aead", "the tag does not verify");
+  }
+}
+
+export const KEM_CT = 1600;
+export const SEALED_NOTE = 93;
+export const CREATOR_MEMO = 49;
+
+/** The sealed note's 77 B: `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)`. */
+export const notePlain = ({ v, label, rho: r, passed, k }) =>
+  concatBytes(u64be(v), fr32(label), fr32(r), u8(passed ? 1 : 0), u32be(k));
+const noteOf = (p) => ({
+  v: int(p.subarray(0, 8)),
+  label: int(p.subarray(8, 40)),
+  rho: int(p.subarray(40, 72)),
+  passed: p[72],
+  k: Number(int(p.subarray(73, 77))),
+});
+
+/** The leaf of a note owned by `a`: `hash2(LEAF, hash2(PAIR, v, label), hash2(PAIR | PASSED, a, ρ))`. */
+export const leafOf = ({ v, label, rho: r, passed }, a) =>
+  hash2(TAG.LEAF, hash2(TAG.PAIR, BigInt(v), label), hash2(passed ? TAG.PASSED : TAG.PAIR, a, r));
+
+/** A delivery to `kemPk` for the leaf `leaf` (the anchor), with fixed encapsulation randomness `m`, `e` (vectors):
+ *  `kemCt = mlkemCt ‖ E` and `sealedNote` under `deliveryKey(1, kemSecret, chainUid, token, leaf)`. */
+export function sealDelivery({ kemPk, m, e, chainUid, token, leaf, note }) {
+  const { mlkemCt, x25519Eph, ss } = kemEncapsVector(kemPk, m, e);
+  const anchor = fr32(leaf);
+  const key = deliveryKey(1, ss, chainUid, token, anchor);
+  const sealedNote = aead(key, deliveryAad(1, chainUid, token, anchor)).encrypt(notePlain(note));
+  return { kemCt: concatBytes(mlkemCt, x25519Eph), kemSecret: ss, key, sealedNote };
+}
+
+/** The recipient's opening with its KEM key (kem.js `decaps`): the note, then its leaf rebuilt from `addressOf(k)`
+ *  (the opener's own `a_k`) and required equal to the anchor (`LeafMismatch`: the note dropped). */
+export function openDelivery({ kemKey, kemCt, sealedNote, chainUid, token, leaf, addressOf }) {
+  sized(kemCt, KEM_CT, "kemCt");
+  sized(sealedNote, SEALED_NOTE, "sealedNote");
+  const ss = kemKey.decaps(kemCt.subarray(0, 1568), kemCt.subarray(1568));
+  const anchor = fr32(leaf);
+  const note = noteOf(
+    aeadOpen(deliveryKey(1, ss, chainUid, token, anchor), deliveryAad(1, chainUid, token, anchor), sealedNote),
+  );
+  if (leafOf(note, addressOf(note.k)) !== leaf)
+    fail("LeafMismatch", "the opened note does not rebuild the anchor leaf");
+  return note;
+}
+
+/** The creator memo `Fr32be(a) ‖ u8(passed)` under the creator memo key, AAD `chainUid ‖ token ‖ Fr32be(leaf)`. */
+export const creatorMemoAad = (chainUid, token, leaf) => concatBytes(chainUid, token, fr32(leaf));
+export const sealCreatorMemo = (fvk, chainUid, token, leaf, a, passed) =>
+  aead(creatorMemoKey(fvk, chainUid, token, leaf), creatorMemoAad(chainUid, token, leaf)).encrypt(
+    concatBytes(fr32(a), u8(passed ? 1 : 0)),
+  );
+export function openCreatorMemo(fvk, chainUid, token, leaf, memo) {
+  const p = aeadOpen(
+    creatorMemoKey(fvk, chainUid, token, leaf),
+    creatorMemoAad(chainUid, token, leaf),
+    sized(memo, CREATOR_MEMO, "creatorMemo"),
+  );
+  return { a: int(p.subarray(0, 32)), passed: p[32] };
+}
+
+// ------------------------------------------------------------------ ZAP-0076's wire forms
+
+/** A payment request's fields and lengths, in order. */
+export const REQUEST = Object.freeze([
+  ["chainUid", 32],
+  ["token", 20],
+  ["recipient", 32],
+  ["family", 1],
+  ["kemVersion", 8],
+  ["kemPkHash", 32],
+  ["kemPk", 1601],
+  ["k", 4],
+  ["aK", 32],
+]);
+/** A resend's fields and lengths, in order. */
+export const RESEND = Object.freeze([
+  ["chainUid", 32],
+  ["token", 20],
+  ["leafIndex", 8],
+  ["kemVersion", 8],
+  ["kemCt", KEM_CT],
+  ["sealedNote", SEALED_NOTE],
+]);
+
+/** Every named field present, no other, each its fixed length (`Argument`), before any parse. */
+function lengths(form, fields) {
+  const names = form.map(([n]) => n);
+  if (Object.keys(fields).length !== names.length || !names.every((n) => n in fields)) fail("Argument", "the fields");
+  for (const [n, len] of form)
+    if (!(fields[n] instanceof Uint8Array) || fields[n].length !== len) fail("Argument", `${n}: ${len} bytes`);
+}
+
+/** The payer's request check for paying `(chainUid, token)`: the lengths first, then family 1, `a_k < r`, the key against
+ *  its hash (`KemHashMismatch`) and the request's chain word and token (`AnonRequestForeign`). */
+export function requestCheck(fields, paying) {
+  lengths(REQUEST, fields);
+  if (fields.family[0] !== 1) fail("Argument", "family");
+  if (int(fields.aK) >= R) fail("Argument", "a_k >= r");
+  if (!eqb(keccak_256(fields.kemPk), fields.kemPkHash)) fail("KemHashMismatch", "kemPk against kemPkHash");
+  if (!eqb(fields.chainUid, paying.chainUid) || !eqb(fields.token, paying.token))
+    fail("AnonRequestForeign", "chain word or token");
+  return { kemVersion: int(fields.kemVersion), k: Number(int(fields.k)), aK: int(fields.aK) };
+}
+
+/** A resend's lengths, then its integers. */
+export function resendCheck(fields) {
+  lengths(RESEND, fields);
+  return { leafIndex: int(fields.leafIndex), kemVersion: int(fields.kemVersion) };
+}
+
+const eqb = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 // ------------------------------------------------------------------ ZAP-0074's box
 
