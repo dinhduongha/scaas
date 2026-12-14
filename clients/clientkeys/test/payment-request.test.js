@@ -5,8 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
-import { fromHex, hex } from "../src/bytes.js";
+import { fromHex, hex, keccak_256, utf8ToBytes } from "../src/bytes.js";
 import {
+  PAYMENT_REQUEST_TYPE,
   PAYMENT_REQUEST_TYPEHASH,
   paymentRequestHash,
   paymentRequestDigest,
@@ -27,15 +28,32 @@ test("the file is the generator's", () => {
 });
 
 test("UAPaymentRequestRecord typehash pinned", () => {
-  assert.equal(hex(PAYMENT_REQUEST_TYPEHASH), "0xa02d6f3b1d5c7d39fa8797c4ba23c510b170dac6df64637e9cb0aec11b03e629");
+  // Task 25d: 0xa02d6f3b…e629 -> 0xb0a40e7b…2f8a; the old value reproduced from the old type string
+  const old =
+    "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,uint32 k,bytes aK)";
+  assert.equal(hex(keccak_256(utf8ToBytes(old))), "0xa02d6f3b1d5c7d39fa8797c4ba23c510b170dac6df64637e9cb0aec11b03e629");
+  assert.equal(
+    PAYMENT_REQUEST_TYPE,
+    "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)",
+  );
+  assert.equal(hex(PAYMENT_REQUEST_TYPEHASH), "0xb0a40e7b288cdbf3f6ea996e441604a4d80979a33e50a4048297c0a058a02f8a");
   assert.equal(V.typehash, hex(PAYMENT_REQUEST_TYPEHASH));
 });
 
 test("each row: hashStruct, digest, message, a signature by the row's key", () => {
   assert.deepEqual(
     V.rows.map((r) => r.record.family),
-    [1, 2],
+    [1, 1, 2, 2],
   );
+  // per family the word zero, then set to the hash of the family's kemRecords key at that record's version (Task 25d)
+  V.rows.forEach((r, i) => {
+    const kr = V.kemRecords[i >> 1].record;
+    if (i % 2 === 0) assert.equal(r.record.kemPkHash, "0x" + "00".repeat(32));
+    else {
+      assert.equal(r.record.kemPkHash, hex(keccak_256(fromHex(kr.kemPk))));
+      assert.equal(r.record.kemVersion, kr.version);
+    }
+  });
   for (const r of V.rows) {
     assert.equal(hex(paymentRequestHash(r.record)), r.hashStruct);
     assert.equal(hex(paymentRequestDigest(r.record)), r.digest);
@@ -52,14 +70,15 @@ test("each row: hashStruct, digest, message, a signature by the row's key", () =
 });
 
 test("every field is bound; the family's aK length and a non-zero token are required", () => {
-  const r = V.rows[1].record;
+  const r = V.rows[3].record;
   const h = hex(paymentRequestHash(r));
   const bump = {
     ua: "0x" + "11".repeat(32),
     family: 1,
     chainUid: "0x" + "22".repeat(32),
-    seq: 4,
+    seq: 5,
     kemVersion: 10,
+    kemPkHash: "0x" + "00".repeat(32),
     k: 6,
   };
   for (const [f, v] of Object.entries(bump)) {
@@ -77,6 +96,14 @@ test("every field is bound; the family's aK length and a non-zero token are requ
   assert.throws(() => paymentRequestHash({ ...r, token: "0x" + "00".repeat(20) }), /UAPaymentRequestToken/);
   assert.throws(() => paymentRequestHash({ ...r, family: 0 }), /PaymentKemFamily/);
   assert.throws(() => paymentRequestHash({ ...r, family: 3 }), /PaymentKemFamily/);
+  // Task 25d: kemPkHash is required, 32 bytes (zero written out when the request names no key)
+  const { kemPkHash, ...absent } = r;
+  assert.ok(kemPkHash);
+  assert.throws(() => paymentRequestHash(absent));
+  assert.throws(() => paymentRequestHash({ ...r, kemPkHash: "0x" + "55".repeat(31) }), /kemPkHash must be 32 bytes/);
+  const one = fromHex(r.kemPkHash);
+  one[31] ^= 1;
+  assert.notEqual(hex(paymentRequestHash({ ...r, kemPkHash: hex(one) })), h, "one bit of kemPkHash");
 });
 
 const recover = (sig, m) =>

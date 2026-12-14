@@ -90,14 +90,16 @@ library UARegistryPayLib {
         address token,
         uint32 seq,
         uint64 kemVersion,
+        bytes32 kemPkHash,
         uint32 k,
         bytes calldata aK,
         IUARegistry.UASig calldata sig
     ) external {
+        // the named fields in memory: with `kemPkHash` (Task 25d) they no longer fit the stack beside the holder's words
+        UAPayKem.Req memory q = UAPayKem.Req(ua, family, chainUid, token, seq, kemVersion, kemPkHash, k);
         (uint16 kind, bytes memory d) = _holder(ua);
-        bytes32 rd = UAPayKem.reqCheck(ua, family, chainUid, token, seq, kemVersion, k, aK);
-        _payOk(kind, d, ua, rd, sig);
-        UAPayKem.reqStore(ua, family, token, seq, kemVersion, k, aK, UAPayKem.sigBytes(sig));
+        _payOk(kind, d, q.ua, UAPayKem.reqCheck(q, aK), sig);
+        UAPayKem.reqStore(q, aK, UAPayKem.sigBytes(sig));
     }
 
     function paymentRequestCount(bytes32 ua, uint8 family, address token) external returns (uint256) {
@@ -120,12 +122,12 @@ library UARegistryPayLib {
 
     function paymentRequestLatest(bytes32 ua, uint8 family, address token)
         external
-        returns (uint64 kemVersion, uint32 k, bytes memory aK, bytes memory sig)
+        returns (uint64 kemVersion, bytes32 kemPkHash, uint32 k, bytes memory aK, bytes memory sig)
     {
         UAStore.PayReq[] storage list = UAStore.layout().payReq[ua][family][token];
-        if (list.length == 0) return (0, 0, "", "");
+        if (list.length == 0) return (0, 0, 0, "", "");
         IUARegistry.PaymentRequest memory q = UAPayKem.req(list[list.length - 1], family);
-        return (q.kemVersion, q.k, q.aK, q.sig);
+        return (q.kemVersion, q.kemPkHash, q.k, q.aK, q.sig);
     }
 
     function paymentKemAt(bytes32 ua, uint8 family, uint64 version)

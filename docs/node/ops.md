@@ -353,6 +353,15 @@ registry release ([NODE-GW-0003](gateway.md#NODE-GW-0003)): a client or indexer 
 registration. Soroban registration jobs are unchanged. The sponsored registration blob (`v: 1`) is unchanged; the SDK
 adds the empty list when it builds the call from a blob.
 
+<a id="payment-request-job-shape"></a>**Operator note: the `setPaymentRequest` job shape changed (BUILT, plan
+2026-12-05-pqz-anonymity-l2 Task 25d, [CTR-UA-0075](../contracts/accounts.md#CTR-UA-0075)'s Change of 2026-12-13).** The
+published payment request gains `kemPkHash` between `kemVersion` and `k`, always named (the zero word written out when the
+request names no key). A job built for the old shape is refused `BAD_PAYLOAD: args.kemPkHash: missing`, never sent; the
+selector moved `0x55904983` → `0xd25ec809` with the registry release ([NODE-GW-0003](gateway.md#NODE-GW-0003)), so a
+client on the old ABI sends to no entry. The event `UAPaymentRequestSet` is unchanged; `paymentRequests` and
+`paymentRequestLatest` return the word (a reader on the old ABI decodes them wrongly). The field's rule is
+[job-api.md's registry row](job-api.md#named-entries).
+
 <a id="ops-watch"></a><a id="NODE-OPS-0008"></a>**NODE-OPS-0008** — **Ops watch for registered EVM/Hedera tokens**: (a)
 **in the node**: leg backing (`underlying.balanceOf(token) ÷ reserve_i`, only for legs that exist) polled every 300 s
 (~10 reads per token per 5 min; a wrapper drain is one block, so polling only shortens the reaction) at the final

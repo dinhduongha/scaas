@@ -3195,6 +3195,18 @@ pub(crate) mod tests {
                                 };
                                 Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
                             }
+                            // Task 25d: the registry's `kemPkHash` check, on the calldata: a non-zero word other than
+                            // the version's stored hash (here `0x44…`) is `UAPaymentRequestKey`; anything else lands
+                            Some("pay_key") => {
+                                use crate::abi::IUARegistry as R;
+                                let c = R::setPaymentRequestCall::abi_decode(&alloy::hex::decode(&input[2..]).unwrap()).unwrap();
+                                if c.kemPkHash.is_zero() || c.kemPkHash == B256::repeat_byte(0x44) {
+                                    Ok(word(U256::from(1)))
+                                } else {
+                                    let data = R::UAPaymentRequestKey { kemPkHash: c.kemPkHash };
+                                    Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(alloy::sol_types::SolError::abi_encode(&data))))))
+                                }
+                            }
                             Some("verify_gas") => {
                                 let data = crate::abi::IUALedger::UAVerifyGas {};
                                 Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(alloy::sol_types::SolError::abi_encode(&data))))))
@@ -4569,6 +4581,7 @@ pub(crate) mod tests {
                     token: Address::repeat_byte(0x70),
                     seq: 5,
                     kemVersion: 1,
+                    kemPkHash: B256::ZERO,
                     k: 7,
                     aK: vec![1u8; 64].into(),
                     sig: sig(),
@@ -4777,6 +4790,84 @@ pub(crate) mod tests {
                 rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
                 "{name}: zero sends, no simulation"
             );
+        }
+    }
+
+    /// Task 25d (ZAP-0054 `kemPkHash`): the request's job names `kemPkHash` always; absent, it is refused at intake
+    /// `BAD_PAYLOAD: args.kemPkHash: missing`, `dead`, nothing simulated or sent, beside the same job with the zero word
+    /// written out, sent (the control). Review L-4: a non-zero word another version's is refused by the registry's
+    /// simulation, `UAPaymentRequestKey` by name (the class rule's wait), zero sends; the version's hash is sent (the control).
+    #[tokio::test]
+    async fn payment_request_kem_pk_hash() {
+        use crate::abi::IUARegistry as R;
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        let data = payment_writes()[1].1.clone();
+        assert_eq!(data[..4], R::setPaymentRequestCall::SELECTOR);
+        for absent in [true, false] {
+            let mut job = call_job(9, reg, data.clone());
+            let args = job["op"]["args"].as_object_mut().unwrap();
+            assert_eq!(
+                args["kemPkHash"],
+                json!(format!("{:#x}", B256::ZERO)),
+                "the zero word written out"
+            );
+            if absent {
+                args.remove("kemPkHash");
+            }
+            let e = Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![job], cfg).await;
+            let rpc = rpc.lock().unwrap();
+            if absent {
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "dead"
+                        && r[0].1.contains("BAD_PAYLOAD: args.kemPkHash: missing"),
+                    "absent: {r:?}"
+                );
+                assert!(
+                    rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
+                    "absent: zero sends, no simulation"
+                );
+            } else {
+                assert_eq!(r.last().unwrap().0, "broadcast", "zero: {r:?}");
+                assert_eq!(rpc.sent.len(), 1, "zero: sent");
+            }
+        }
+        for (h, sent) in [
+            (B256::repeat_byte(0x55), false),
+            (B256::repeat_byte(0x44), true),
+        ] {
+            let mut c = R::setPaymentRequestCall::abi_decode(&data).unwrap();
+            c.kemPkHash = h;
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("pay_key"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![call_job(9, reg, c.abi_encode())], cfg).await;
+            let rpc = rpc.lock().unwrap();
+            if sent {
+                assert_eq!(
+                    r.last().unwrap().0,
+                    "broadcast",
+                    "the version's hash: {r:?}"
+                );
+                assert_eq!(rpc.sent.len(), 1, "the version's hash: sent");
+            } else {
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "queued"
+                        && r[0]
+                            .1
+                            .starts_with("PAYMENT_WRITE_REFUSED: UAPaymentRequestKey("),
+                    "another version's: {r:?}"
+                );
+                assert!(rpc.sent.is_empty(), "another version's: zero sends");
+            }
         }
     }
 
@@ -7241,7 +7332,8 @@ pub(crate) mod tests {
         // test_ua_portable_writeSelectorsPinned, `setPaymentKemKey` / `setPaymentRequest` in PaymentKem / PaymentRequest)
         assert_eq!(registerBlsMultiCall::SELECTOR, [0x8a, 0xf5, 0xd8, 0x00]);
         assert_eq!(setPaymentKemKeyCall::SELECTOR, [0x3c, 0xbc, 0x8a, 0x46]);
-        assert_eq!(setPaymentRequestCall::SELECTOR, [0x55, 0x90, 0x49, 0x83]);
+        // Task 25d (`kemPkHash`): 0x55904983 -> 0xd25ec809
+        assert_eq!(setPaymentRequestCall::SELECTOR, [0xd2, 0x5e, 0xc8, 0x09]);
         // group 3g (KV-1): the versioned entries, the contract's pins (test_ua_portable_writeSelectorsPinned): 0x7fac161a -> 0x9f7be2a3,
         // 0x0052c1b5 -> 0xbd97b6a1
         assert_eq!(storePqzPopCall::SELECTOR, [0x9f, 0x7b, 0xe2, 0xa3]);

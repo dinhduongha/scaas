@@ -27,9 +27,9 @@ contract UARegistryRoomTest is UARegistryBase {
     /// Each moved view's gas through the face (one isolated call, `vm.lastCallGas`), on the fixture named in
     /// `test_movedViews_gasPinned`; old (the view on the face) -> new (forwarded to `UARegistryPayLib`).
     uint256 internal constant GAS_KEY_OF = 11_114; // 6,852 -> 11,092 (25-0) -> 11,136 (25a: six more face selectors) -> 11,070 (25b: four more) -> 11,114 (25c: six selectors moved)
-    uint256 internal constant GAS_KEM_KEY_OF = 21_292; // 14,478 -> 21,034 (25-0) -> 21,268 (25a) -> 21,248 (25b) -> 21,292 (25c)
+    uint256 internal constant GAS_KEM_KEY_OF = 21_270; // 14,478 -> 21,034 (25-0) -> 21,268 (25a) -> 21,248 (25b) -> 21,292 (25c) -> 21,270 (25d)
     uint256 internal constant GAS_MUSIG2_KEY_OF = 22_677; // 18,458 -> 22,768 (25-0) -> 22,765 (25a) -> 22,677 (25c)
-    uint256 internal constant GAS_FROST_KEY_OF = 31_985; // 27,386 -> 31,992 (25-0) -> 32,006 (25a) -> 32,008 (25b) -> 31,985 (25c)
+    uint256 internal constant GAS_FROST_KEY_OF = 31_963; // 27,386 -> 31,992 (25-0) -> 32,006 (25a) -> 32,008 (25b) -> 31,985 (25c) -> 31,963 (25d)
 
     function _fixtures() internal returns (UARegistry[N] memory r, bytes32[N] memory ua) {
         // a single key (kinds.json valid[1], 0x0101)
@@ -189,7 +189,7 @@ contract UARegistryRoomTest is UARegistryBase {
             "paymentRequestCount(bytes32,uint8,address)",
             "paymentRequestLatest(bytes32,uint8,address)",
             "paymentRequests(bytes32,uint8,address,uint256,uint256)",
-            "setPaymentRequest(bytes32,uint8,bytes32,address,uint32,uint64,uint32,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+            "setPaymentRequest(bytes32,uint8,bytes32,address,uint32,uint64,bytes32,uint32,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
             "setPaymentKemKey(bytes32,uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))"
         ];
         assertEq(sigs.length, pinned.length + added.length, "the face declares the recorded entries and Tasks 25a-25b'");

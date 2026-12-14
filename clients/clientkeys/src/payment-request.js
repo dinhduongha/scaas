@@ -17,6 +17,7 @@ export const PAYMENT_REQUEST_TYPES = Object.freeze({
       ["token", "address"],
       ["seq", "uint32"],
       ["kemVersion", "uint64"],
+      ["kemPkHash", "bytes32"],
       ["k", "uint32"],
       ["aK", "bytes"],
     ].map(([name, type]) => Object.freeze({ name, type })),
@@ -54,8 +55,9 @@ const uint = (v, bits, what) => {
 };
 
 /** `hashStruct(UAPaymentRequestRecord)` of the named fields; the registry's checks a signer can make first (family listed,
- *  `token` non-zero, `aK` of the family's length) refused here. */
-export function paymentRequestHash({ ua, family, chainUid, token, seq, kemVersion, k, aK }) {
+ *  `token` non-zero, `aK` of the family's length) refused here. `kemPkHash` (Task 25d) is required: 32 bytes, zero when
+ *  the request names no key (signed as given, zero included). */
+export function paymentRequestHash({ ua, family, chainUid, token, seq, kemVersion, kemPkHash, k, aK }) {
   const f = Number(uint(family, 8, "family"));
   if (!AK_LENGTH[f]) throw new Error(`PaymentKemFamily: ${f}`);
   const t = fromHex(token);
@@ -71,6 +73,7 @@ export function paymentRequestHash({ ua, family, chainUid, token, seq, kemVersio
       addressWord(hex(t)),
       word(uint(seq, 32, "seq")),
       word(uint(kemVersion, 64, "kemVersion")),
+      b32(kemPkHash, "kemPkHash"),
       word(uint(k, 32, "k")),
       keccak_256(a),
     ),
