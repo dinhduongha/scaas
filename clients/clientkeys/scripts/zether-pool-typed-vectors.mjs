@@ -412,6 +412,30 @@ export const CUSTODY_TYPES = {
   ],
   ZetherPoolCustody: fields("bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest"),
 };
+// Task 7's follow-up (spec fix of 2026-12-14, the Codex full read, C-1, controller call 298; ZAP-0053 "Role 1 binds the
+// payee"): role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit over the deposit's signed digest and the
+// five payee terms of the request it was built on, all five zero for a self-deposit.
+export const CUSTODY_DEPOSIT_TYPES = {
+  ZetherPoolCustodyDeposit: fields(
+    "bytes32 depositDigest,bytes32 recipient,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes32 aK",
+  ),
+};
+const PAYEE_TERMS = ["recipient", "kemVersion", "kemPkHash", "k", "aK"];
+const SELF_TERMS = { recipient: ZERO, kemVersion: 0, kemPkHash: ZERO, k: 0, aK: ZERO };
+/** The five payee terms of a request (`ua` is the recipient), or `null`: self. */
+const termsOf = (q) =>
+  q ? { recipient: q.ua, kemVersion: q.kemVersion, kemPkHash: q.kemPkHash, k: q.k, aK: q.aK } : null;
+const depositRecord = (depositDigest, terms) =>
+  hex(hashStruct(CUSTODY_DEPOSIT_TYPES, "ZetherPoolCustodyDeposit", { depositDigest, ...(terms ?? SELF_TERMS) }));
+// two payees other than the msig: X and Y (fixed words; aK a field element)
+const fixedPayee = (n, kemVersion, k) => ({
+  ua: w(`custody.payee.${n}`),
+  kemVersion,
+  kemPkHash: w(`custody.payee.${n}.kemPkHash`),
+  k,
+  aK: hex(zp.fr32(BigInt(w(`custody.payee.${n}.aK`)) % R)),
+});
+const PAYEES = { X: fixedPayee("X", 3, 2), Y: fixedPayee("Y", 5, 4) };
 const custodyDigest = (m) =>
   hex(
     keccak_256(
@@ -422,12 +446,14 @@ const custodyDigest = (m) =>
       ),
     ),
   );
-const custodyRow = (name, memberKind, recordDigest, role = 1, member = w(`custody.member.${name}`)) => {
+const custodyRow = (name, memberKind, record, role = 1, member = w(`custody.member.${name}`), payee = null) => {
+  const recordDigest = role === 1 ? depositRecord(record, termsOf(payee)) : record;
   const m = { msig: w("custody.msig"), member, role, recordDigest };
   const structHash = hex(hashStruct(CUSTODY_TYPES, "ZetherPoolCustody", m));
   const typedDigest = custodyDigest(m);
   const row = { name: `role${role}/${name}`, memberKind, message: m, structHash, typedDigest };
   if (name === "ua") row.uaMessage = hex(uaMessage(memberKind, purposeTag("zether-pool"), fromHex(typedDigest)));
+  if (role === 1) row.depositRecord = { depositDigest: record, payee: termsOf(payee) };
   return row;
 };
 
@@ -479,15 +505,17 @@ function custodyScenario() {
   });
   const empty = { kemScheme: 0, kemCt: "0x", sealedNote: "0x", creatorMemo: "0x" };
   // a public self-deposit of the msig built by seed n: rightPair = hash2(PAIR, a_0, rho), rho of source 2
-  const deposit = (n) => {
+  // a deposit for payee q (its a_k the owner) when given; the delivery stays empty either way (a check input only)
+  const deposit = (n, q = null) => {
     const c = seeds[n].c;
     const salt = bytes("custody.salt", 16);
-    const rho = zp.rho(c.fvk, { ...ctx, source: 2, nonce: 4n, salt: fromHex(salt), owner: c.a0 });
+    const owner = q ? BigInt(q.aK) : c.a0;
+    const rho = zp.rho(c.fvk, { ...ctx, source: 2, nonce: 4n, salt: fromHex(salt), owner });
     return {
       chainUid: DOMAIN.salt,
       depositor: msig,
       denomination: 1000000,
-      rightPair: hex(zp.fr32(zp.hash2(zp.TAG.PAIR, c.a0, rho))),
+      rightPair: hex(zp.fr32(zp.hash2(zp.TAG.PAIR, owner, rho))),
       salt,
       nonce: 4,
       deliveryHash: deliveryHash({
@@ -500,6 +528,29 @@ function custodyScenario() {
     };
   };
   return { msig, token, seeds, kem, kemRecord, request, deposit, empty };
+}
+
+/** ZetherPoolCustodyDeposit's type string, typehash and rows: a payee's (X), a self-deposit's, each term changed alone. */
+function depositRecordRows(depositDigest) {
+  const typeString = encodeType(CUSTODY_DEPOSIT_TYPES, "ZetherPoolCustodyDeposit");
+  const X = termsOf(PAYEES.X);
+  const row = (name, terms) => ({ name, depositDigest, ...terms, recordDigest: depositRecord(depositDigest, terms) });
+  const changed = {
+    recipient: w("custody.payee.other"),
+    kemVersion: 4,
+    kemPkHash: w("custody.payee.other.kemPkHash"),
+    k: 3,
+  };
+  changed.aK = hex(zp.fr32(BigInt(w("custody.payee.other.aK")) % R));
+  return {
+    typeString,
+    typehash: hex(keccak_256(utf8ToBytes(typeString))),
+    rows: [
+      row("payee", X),
+      row("self", SELF_TERMS),
+      ...PAYEE_TERMS.map((t) => row(`payee/${t}-changed`, { ...X, [t]: changed[t] })),
+    ],
+  };
 }
 
 export function custodyVectors(rows) {
@@ -516,6 +567,9 @@ export function custodyVectors(rows) {
   const rd = (r) => hex(paymentRequestDigest(r));
   const ownDeposit = sc.deposit("A");
   const depA = digest(DOMAIN, "ZetherPoolDepositPublic", ownDeposit);
+  const depAX = digest(DOMAIN, "ZetherPoolDepositPublic", sc.deposit("A", PAYEES.X));
+  const [X, Y] = [termsOf(PAYEES.X), termsOf(PAYEES.Y)];
+  const self1 = depositRecord(depA, null);
   const [kemA1, kemB1, kemB7] = [sc.kemRecord("A", 1n), sc.kemRecord("B", 1n), sc.kemRecord("B", 7n)];
   const [reqA1, reqB1, reqA7] = [sc.request("A", 1n, 0), sc.request("B", 1n, 0), sc.request("A", 7n, 1, "B")];
   const hashOf = (n, v) => hex(sc.kem(n, v).kemPkHash);
@@ -534,18 +588,20 @@ export function custodyVectors(rows) {
     ...(handed ? { handed } : {}),
     registeredKemPkHash: registered,
   });
+  // role 1: `asked` is the deposit's signed digest, `payee` the payee shown (null: self); the record is rebuilt from both
+  const p1 = (payee, extra = {}) => ({ payee, ...extra });
   const checks = [
-    check("role1/native", 1, depA, attest(A, msg(A, 1, depA)), "verified", { member: A.id }),
-    check("role1/ua", 1, depA, attest(B, msg(B, 1, depA)), "verified", { member: B.id }),
+    check("role1/native", 1, depA, attest(A, msg(A, 1, self1)), "verified", p1(null, { member: A.id })),
+    check("role1/ua", 1, depA, attest(B, msg(B, 1, self1)), "verified", p1(null, { member: B.id })),
     check("role2/native", 2, kd(kemA1), role2(A, kemA1), "verified", { member: A.id }),
     check("role2/ua", 2, kd(kemB1), role2(B, kemB1), "verified", { member: B.id }),
     check("role3/native", 3, rd(reqA1), attest(A, msg(A, 3, rd(reqA1))), "verified", {
       member: A.id,
       ...k3(role2(A, kemA1), hashOf("A", 1n)),
     }),
-    check("names-C-signed-by-A", 1, depA, attest(A, msg(C, 1, depA)), "Argument"),
-    check("not-a-member", 1, depA, attest(D, msg(D, 1, depA)), "Argument"),
-    check("another-record-digest", 1, depA, attest(A, msg(A, 1, deposit)), "Argument"),
+    check("names-C-signed-by-A", 1, depA, attest(A, msg(C, 1, self1)), "Argument", p1(null)),
+    check("not-a-member", 1, depA, attest(D, msg(D, 1, self1)), "Argument", p1(null)),
+    check("another-record-digest", 1, depA, attest(A, msg(A, 1, depositRecord(deposit, null))), "Argument", p1(null)),
     check("role3/another-request-digest", 3, rd(reqA1), attest(A, msg(A, 3, rd(reqB1))), "Argument", {
       ...k3(role2(A, kemA1), hashOf("A", 1n)),
     }),
@@ -565,6 +621,19 @@ export function custodyVectors(rows) {
       member: A.id,
       ...k3(role2(A, kemA1), hashOf("A", 1n)),
     }),
+    // controller call 298: X's deposit and attestation shown beside X's request (the control), Y's request, self; and a
+    // self-deposit's attestation shown beside X's request
+    check(
+      "role1/payee-X",
+      1,
+      depAX,
+      attest(A, msg(A, 1, depositRecord(depAX, X))),
+      "verified",
+      p1(X, { member: A.id }),
+    ),
+    check("role1/payee-X-beside-Y", 1, depAX, attest(A, msg(A, 1, depositRecord(depAX, X))), "Argument", p1(Y)),
+    check("role1/payee-X-beside-self", 1, depAX, attest(A, msg(A, 1, depositRecord(depAX, X))), "Argument", p1(null)),
+    check("role1/self-beside-X", 1, depA, attest(A, msg(A, 1, self1)), "Argument", p1(X)),
   ];
   // the attesting call (E-2) on seed A's handle for the msig: the record built by seed A is signed, seed B's refused
   const att = (name, role, input, outcome, recordDigest) => ({
@@ -574,9 +643,10 @@ export function custodyVectors(rows) {
     ...input,
     outcome,
     ...(outcome === "signed" ? { recordDigest } : {}),
+    ...(outcome === "signed" && role === 1 ? { depositRecord: { depositDigest: depA, payee: null } } : {}),
   });
   const attesting = [
-    att("role1/own", 1, { deposit: ownDeposit, request: null, delivery: sc.empty }, "signed", depA),
+    att("role1/own", 1, { deposit: ownDeposit, request: null, delivery: sc.empty }, "signed", self1),
     att("role1/another-seed", 1, { deposit: sc.deposit("B"), request: null, delivery: sc.empty }, "Argument"),
     att("role2/own", 2, { record: kemA1 }, "signed", kd(kemA1)),
     att("role2/another-seed", 2, { record: kemB1 }, "Argument"),
@@ -587,10 +657,13 @@ export function custodyVectors(rows) {
   return {
     note:
       "ZAP-53 custody attestation (zether-pool L3 Tasks 4, 7): ZetherPoolCustody under the portable domain; role 1's " +
-      "recordDigest is rows' depositPublic signedDigest. memberKind 0x0001 (evm-eoa, native: signs typedDigest) or " +
+      "recordDigest is the struct hash of ZetherPoolCustodyDeposit (controller call 298; depositRecord: its type string, " +
+      "typehash and rows) over the deposit's signed digest and the five payee terms of the request it was built on, all " +
+      "zero for self (a row's depositRecord: rows' depositPublic signedDigest, role1/native for payee X, role1/ua " +
+      "self). memberKind 0x0001 (evm-eoa, native: signs typedDigest) or " +
       "0x0108 (secp256k1 UA: signs uaMessage(kind, PURPOSE_ZETHER_POOL, typedDigest)). Task 7: roles 2 (a " +
       "UAPaymentKemRecord digest) and 3 (a UAPaymentRequestRecord digest); scenario: the msig, its members and the two " +
-      "building seeds; checks: the cosigner's check (asked digest, the attestation, for role 3 the role-2 attestation " +
+      "building seeds; checks: the cosigner's check (asked digest, the attestation, for role 1 the payee shown, for role 3 the role-2 attestation " +
       "kept for the version and the registry's kemPkHash word for it; outcome verified with the member shown, Argument, " +
       "or notVerified: nothing approved); attesting: the building member's call on seed A's handle (signed, or " +
       "Argument with nothing signed).",
@@ -598,7 +671,7 @@ export function custodyVectors(rows) {
     typeString,
     typehash: hex(keccak_256(utf8ToBytes(typeString))),
     rows: [
-      custodyRow("native", 0x0001, deposit),
+      custodyRow("native", 0x0001, deposit, 1, undefined, PAYEES.X),
       custodyRow("ua", 0x0108, deposit),
       custodyRow("native", 0x0001, kd(kemA1), 2, A.id),
       custodyRow("ua", 0x0108, kd(kemB1), 2, B.id),
@@ -614,9 +687,11 @@ export function custodyVectors(rows) {
       seeds: CUSTODY_SEEDS,
       kemRecords: { A1: kemA1, B1: kemB1, B7: kemB7 },
       requests: { A1: reqA1, B1: reqB1, A7: reqA7 },
+      payees: { X, Y },
     },
     checks,
     attesting,
+    depositRecord: depositRecordRows(deposit),
   };
 }
 

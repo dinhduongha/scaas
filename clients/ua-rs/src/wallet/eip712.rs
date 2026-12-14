@@ -1304,6 +1304,29 @@ pub(crate) fn pool_custody(
     }))
 }
 
+/// ZAP-0053 "Role 1 binds the payee" (controller call 298): `ZetherPoolCustodyDeposit{depositDigest, recipient,
+/// kemVersion, kemPkHash, k, aK}` in the portable domain; its struct hash is role 1's `recordDigest`. The five payee
+/// terms are the request's the deposit was built on, all zero for a self-deposit.
+#[cfg(feature = "zether")]
+pub(crate) fn pool_custody_deposit(
+    deposit_digest: &[u8; 32],
+    recipient: &[u8; 32],
+    kem_version: u64,
+    kem_pk_hash: &[u8; 32],
+    k: u32,
+    a_k: &[u8; 32],
+) -> Result<TypedData> {
+    let f = |n: &str, t: &str| serde_json::json!({"name": n, "type": t});
+    TypedData::from_value(serde_json::json!({
+        "types": {"ZetherPoolCustodyDeposit": [f("depositDigest", "bytes32"), f("recipient", "bytes32"),
+            f("kemVersion", "uint64"), f("kemPkHash", "bytes32"), f("k", "uint32"), f("aK", "bytes32")]},
+        "primaryType": "ZetherPoolCustodyDeposit",
+        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
+        "message": {"depositDigest": to_hex(deposit_digest), "recipient": to_hex(recipient),
+            "kemVersion": kem_version, "kemPkHash": to_hex(kem_pk_hash), "k": k, "aK": to_hex(a_k)},
+    }))
+}
+
 /// The EIP-712 `encodeType` of a pool struct of §5 by name (a nested statement struct too). `Argument` for another name.
 #[cfg(feature = "zether")]
 pub(crate) fn pool_type_string(name: &str) -> Result<String> {

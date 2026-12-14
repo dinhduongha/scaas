@@ -9,8 +9,8 @@
 use super::tree::Word;
 use crate::wallet::entries::{abi_encode, check_named};
 use crate::wallet::{
-    pool_custody, pool_statement_typed_data, pool_type_string, scaas_purpose, scaas_typed_data,
-    to_hex, Error, Result, TypedData,
+    pool_custody, pool_custody_deposit, pool_statement_typed_data, pool_type_string, scaas_purpose,
+    scaas_typed_data, to_hex, Error, Result, TypedData,
 };
 use serde_json::{Map, Value};
 
@@ -54,10 +54,16 @@ pub fn ctx_of(digest: &[u8; 32]) -> Word {
     x
 }
 
-/// The EIP-712 `encodeType` of a pool struct of §5 (a nested one too), or `ZetherPoolCustody`'s.
+/// The EIP-712 `encodeType` of a pool struct of §5 (a nested one too), `ZetherPoolCustody`'s or
+/// `ZetherPoolCustodyDeposit`'s.
 pub fn type_string(name: &str) -> Result<String> {
     if name == "ZetherPoolCustody" {
         return Ok(pool_custody(&[0; 32], &[0; 32], 1, &[0; 32])?.encode_type());
+    }
+    if name == "ZetherPoolCustodyDeposit" {
+        return Ok(
+            pool_custody_deposit(&[0; 32], &[0; 32], 0, &[0; 32], 0, &[0; 32])?.encode_type(),
+        );
     }
     pool_type_string(name)
 }
@@ -335,14 +341,27 @@ pub fn exclude(
     })
 }
 
+/// The five payee terms of the request a deposit was built on (ZAP-0075), bound by role 1's record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PayeeTerms {
+    pub recipient: Word,
+    pub kem_version: u64,
+    pub kem_pk_hash: Word,
+    pub k: u32,
+    pub a_k: Word,
+}
+
 /// ZAP-0053's custody attestation of role 1 (a deposit): `ZetherPoolCustody{msig, member, 1, recordDigest}` in the
-/// portable domain, `recordDigest` the digest of `deposit`, the signed deposit struct a builder above gave (no digest
-/// taken from the caller). A native member signs its typed digest, a UA member `uaMessage(kind, purpose, digest)`.
-/// `Argument`: another struct than `ZetherPoolDepositPublic` / `ZetherPoolDepositHidden`.
+/// portable domain, `recordDigest` the struct hash of `ZetherPoolCustodyDeposit` over the digest of `deposit` (the
+/// signed deposit struct a builder above gave; no digest taken from the caller) and `payee`'s five terms, all zero for
+/// a self-deposit (`None`; "Role 1 binds the payee", controller call 298). A native member signs its typed digest, a
+/// UA member `uaMessage(kind, purpose, digest)`. `Argument`: another struct than `ZetherPoolDepositPublic` /
+/// `ZetherPoolDepositHidden`.
 pub fn custody_deposit(
     msig: &[u8; 32],
     member: &[u8; 32],
     deposit: &TypedData,
+    payee: Option<&PayeeTerms>,
 ) -> Result<PoolTyped> {
     if !matches!(
         deposit.primary_type(),
@@ -350,7 +369,23 @@ pub fn custody_deposit(
     ) {
         return Err(Error::Argument);
     }
-    let td = pool_custody(msig, member, 1, &deposit.digest()?)?;
+    let p = payee.copied().unwrap_or(PayeeTerms {
+        recipient: [0; 32],
+        kem_version: 0,
+        kem_pk_hash: [0; 32],
+        k: 0,
+        a_k: [0; 32],
+    });
+    let record = pool_custody_deposit(
+        &deposit.digest()?,
+        &p.recipient,
+        p.kem_version,
+        &p.kem_pk_hash,
+        p.k,
+        &p.a_k,
+    )?
+    .struct_hash()?;
+    let td = pool_custody(msig, member, 1, &record)?;
     Ok(PoolTyped {
         statement: None,
         ctx: None,

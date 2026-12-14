@@ -131,7 +131,9 @@ pub use eip712::{
     Erc7739Wallet, RescueVaultOp, TypedData,
 };
 #[cfg(feature = "zether")]
-pub(crate) use eip712::{pool_custody, pool_statement_typed_data, pool_type_string};
+pub(crate) use eip712::{
+    pool_custody, pool_custody_deposit, pool_statement_typed_data, pool_type_string,
+};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(feature = "wallet")]

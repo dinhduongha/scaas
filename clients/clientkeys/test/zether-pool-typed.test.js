@@ -122,7 +122,9 @@ function signerId(a) {
 function cosignerCheck(row) {
   const { message: m } = row.attestation;
   const isMember = custody.scenario.members.some((x) => x.id === m.member);
-  if (m.msig !== custody.scenario.msig || m.role !== row.role || m.recordDigest !== row.asked) return "Argument";
+  // role 1: the record rebuilt from the deposit asked and the payee shown (a request, or null: self)
+  const want = row.role === 1 ? depositRecordOf(row.asked, row.payee) : row.asked;
+  if (m.msig !== custody.scenario.msig || m.role !== row.role || m.recordDigest !== want) return "Argument";
   if (!isMember || signerId(row.attestation) !== m.member) return "Argument";
   if (row.role !== 3) return "verified";
   const k = row.kept;
@@ -158,7 +160,7 @@ test("custody: Task 4's rows unchanged, roles 2 and 3 appended", () => {
 });
 
 test("custody: the cosigner's check gives every row's outcome", () => {
-  assert.equal(custody.checks.length, 14);
+  assert.equal(custody.checks.length, 18);
   for (const row of custody.checks) {
     assert.equal(cosignerCheck(row), row.outcome, row.name);
     if (row.outcome === "verified") assert.equal(row.member, signerId(row.attestation), row.name);
@@ -201,4 +203,98 @@ test("custody: the attesting call's records, seed A's signed and seed B's refuse
   const [own, other] = custody.attesting.slice(0, 2).map((r) => r.deposit);
   assert.notEqual(own.rightPair, other.rightPair);
   assert.deepEqual({ ...own, rightPair: 0 }, { ...other, rightPair: 0 });
+});
+
+// Task 7's follow-up (spec fix of 2026-12-14, the Codex full read, C-1, controller call 298; ZAP-0053 "Role 1 binds the
+// payee"): role 1's recordDigest is the struct hash of ZetherPoolCustodyDeposit over the deposit's signed digest and the
+// five payee terms of the request it was built on (all zero for self).
+const CUSTODY_DEPOSIT =
+  "ZetherPoolCustodyDeposit(bytes32 depositDigest,bytes32 recipient,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes32 aK)";
+const TERMS = ["recipient", "kemVersion", "kemPkHash", "k", "aK"];
+const ZERO_TERMS = {
+  recipient: "0x" + "00".repeat(32),
+  kemVersion: 0,
+  kemPkHash: "0x" + "00".repeat(32),
+  k: 0,
+  aK: "0x" + "00".repeat(32),
+};
+const depositRecordOf = (depositDigest, payee) =>
+  hx(
+    hashStruct(
+      {
+        ZetherPoolCustodyDeposit: CUSTODY_DEPOSIT.slice(25, -1)
+          .split(",")
+          .map((f) => ({ type: f.split(" ")[0], name: f.split(" ")[1] })),
+      },
+      "ZetherPoolCustodyDeposit",
+      { depositDigest, ...(payee ? Object.fromEntries(TERMS.map((t) => [t, payee[t]])) : ZERO_TERMS) },
+    ),
+  );
+
+test("custody_role1_rows_carry_the_deposit_record", () => {
+  const d = custody.depositRecord;
+  assert.equal(d.typeString, CUSTODY_DEPOSIT);
+  assert.equal(d.typehash, hx(k256(new TextEncoder().encode(CUSTODY_DEPOSIT))));
+  assert.deepEqual(
+    d.rows.map((r) => r.name),
+    ["payee", "self", ...TERMS.map((t) => `payee/${t}-changed`)],
+  );
+  const [payee, self] = d.rows;
+  for (const t of TERMS) assert.notEqual(BigInt(payee[t]), 0n, t);
+  assert.deepEqual(Object.fromEntries(TERMS.map((t) => [t, self[t]])), ZERO_TERMS);
+  const seen = new Set();
+  for (const r of d.rows) {
+    assert.equal(r.recordDigest, depositRecordOf(r.depositDigest, r), r.name);
+    assert.ok(!seen.has(r.recordDigest), r.name);
+    seen.add(r.recordDigest);
+    if (r.name.startsWith("payee/")) {
+      const t = r.name.slice(6, -8);
+      assert.deepEqual(
+        { ...r, name: 0, recordDigest: 0, [t]: 0 },
+        { ...payee, name: 0, recordDigest: 0, [t]: 0 },
+        r.name,
+      );
+    }
+  }
+  // every role-1 row of the custody list: recordDigest is the record over its deposit digest and payee terms
+  const role1 = [
+    ...custody.rows.filter((r) => r.message.role === 1).map((r) => [r.name, r.message.recordDigest, r.depositRecord]),
+    ...custody.attesting
+      .filter((r) => r.role === 1 && r.outcome === "signed")
+      .map((r) => [r.name, r.recordDigest, r.depositRecord]),
+  ];
+  assert.equal(role1.length, 3);
+  for (const [name, recordDigest, rec] of role1) {
+    assert.equal(recordDigest, depositRecordOf(rec.depositDigest, rec.payee), name);
+    assert.notEqual(recordDigest, rec.depositDigest, name);
+  }
+  const rows1 = custody.rows.filter((r) => r.message.role === 1);
+  assert.deepEqual(
+    rows1.map((r) => r.depositRecord.payee === null),
+    [false, true],
+    "role1/native a payee, role1/ua self",
+  );
+  assert.equal(rows1[0].depositRecord.depositDigest, file.rows.find((r) => r.name === "depositPublic").signedDigest);
+});
+
+test("custody: role 1's check binds the payee shown", () => {
+  const by = (n) => custody.checks.find((r) => r.name === n);
+  const { X, Y } = custody.scenario.payees;
+  assert.equal(by("role1/payee-X").outcome, "verified");
+  assert.deepEqual(by("role1/payee-X").payee, X);
+  for (const [n, shown] of [
+    ["role1/payee-X-beside-Y", Y],
+    ["role1/payee-X-beside-self", null],
+  ]) {
+    assert.equal(by(n).outcome, "Argument", n);
+    assert.deepEqual(
+      { ...by(n), name: 0, outcome: 0, member: 0, payee: 0 },
+      { ...by("role1/payee-X"), name: 0, outcome: 0, member: 0, payee: 0 },
+      n,
+    );
+    assert.deepEqual(by(n).payee, shown, n);
+  }
+  assert.equal(by("role1/self-beside-X").outcome, "Argument");
+  assert.deepEqual(by("role1/self-beside-X").attestation, by("role1/native").attestation);
+  assert.deepEqual(by("role1/self-beside-X").payee, X);
 });

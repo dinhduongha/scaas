@@ -6,7 +6,7 @@
 use scaas_ua::facade::zether_pool::tree::Word;
 use scaas_ua::facade::zether_pool::typed::{
     asp_root, ctx_of, custody_deposit, deposit_hidden, deposit_public, exclude, ragequit,
-    type_string, withdraw, withdraw_hidden, PoolDomain, PoolTyped,
+    type_string, withdraw, withdraw_hidden, PayeeTerms, PoolDomain, PoolTyped,
 };
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
@@ -386,15 +386,26 @@ fn custody_role1_rows() {
         .signed
         .unwrap();
     let zp = scaas_ua::purpose_tag("zether-pool").unwrap();
-    let rows = c["rows"].as_array().unwrap();
+    let rows: Vec<&Value> = c["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r["message"]["role"] == 1)
+        .collect();
     assert_eq!(rows.len(), 2);
     for r in rows {
         let m = &r["message"];
         assert_eq!(
             hx(&dep.digest().unwrap()),
-            m["recordDigest"].as_str().unwrap()
+            r["depositRecord"]["depositDigest"].as_str().unwrap()
         );
-        let out = custody_deposit(&b32(&m["msig"]), &b32(&m["member"]), &dep).unwrap();
+        let out = custody_deposit(
+            &b32(&m["msig"]),
+            &b32(&m["member"]),
+            &dep,
+            payee(&r["depositRecord"]["payee"]).as_ref(),
+        )
+        .unwrap();
         let td = out.signed.unwrap();
         assert_eq!(
             hx(&td.struct_hash().unwrap()),
@@ -413,8 +424,72 @@ fn custody_role1_rows() {
     }
     let asp = asp_root(&d, &asp_root_in()).unwrap().signed.unwrap();
     assert_eq!(
-        custody_deposit(&[1; 32], &[2; 32], &asp).err(),
+        custody_deposit(&[1; 32], &[2; 32], &asp, None).err(),
         Some(Error::Argument),
         "not a deposit"
     );
+}
+
+/// The five payee terms of a row (`null`: self).
+fn payee(v: &Value) -> Option<PayeeTerms> {
+    (!v.is_null()).then(|| PayeeTerms {
+        recipient: b32(&v["recipient"]),
+        kem_version: v["kemVersion"].as_u64().unwrap(),
+        kem_pk_hash: b32(&v["kemPkHash"]),
+        k: v["k"].as_u64().unwrap() as u32,
+        a_k: b32(&v["aK"]),
+    })
+}
+
+/// Task 7's follow-up (controller call 298; ZAP-0053 "Role 1 binds the payee"): `ZetherPoolCustodyDeposit`'s type
+/// string and typehash; each row of its list (a payee's, a self-deposit's, each term changed alone) and each role-1
+/// custody row carries as `recordDigest` the record built here from the row's deposit and payee terms, never the
+/// deposit's digest itself.
+#[test]
+fn custody_role1_rows_carry_the_deposit_record() {
+    let t = load("zether-pool/typed.json");
+    let c = &t["custody"];
+    let rec = &c["depositRecord"];
+    let ts = type_string("ZetherPoolCustodyDeposit").unwrap();
+    assert_eq!(ts, rec["typeString"].as_str().unwrap());
+    assert_eq!(
+        hx(&scaas_ua::keccak256(ts.as_bytes())),
+        rec["typehash"].as_str().unwrap()
+    );
+    let dep = deposit_public(&domain(&t), &deposit_public_in())
+        .unwrap()
+        .signed
+        .unwrap();
+    let record_of = |p: Option<PayeeTerms>| {
+        let td = custody_deposit(&[1; 32], &[2; 32], &dep, p.as_ref())
+            .unwrap()
+            .signed
+            .unwrap();
+        td.to_value()["message"]["recordDigest"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let rows = rec["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 7);
+    for r in rows {
+        assert_eq!(
+            hx(&dep.digest().unwrap()),
+            r["depositDigest"].as_str().unwrap()
+        );
+        let p = (r["name"] != "self").then(|| payee(r).unwrap());
+        assert_eq!(
+            record_of(p),
+            r["recordDigest"].as_str().unwrap(),
+            "{}",
+            r["name"]
+        );
+    }
+    for r in c["rows"].as_array().unwrap() {
+        if r["message"]["role"] == 1 {
+            let got = record_of(payee(&r["depositRecord"]["payee"]));
+            assert_eq!(got, r["message"]["recordDigest"].as_str().unwrap());
+            assert_ne!(got, hx(&dep.digest().unwrap()), "not the deposit's digest");
+        }
+    }
 }

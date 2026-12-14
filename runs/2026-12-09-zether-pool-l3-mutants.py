@@ -23,7 +23,7 @@ def ua_test(args):
 
 
 TASKS = {}
-ORDER = ["1", "2", "3", "4", "5", "6", "8", "9", "10", "11", "11b", "15"]
+ORDER = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "11b", "15"]
 DEFS = Path(__file__).parent / "mutants" / "zether-pool-l3"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
