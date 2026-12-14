@@ -10,9 +10,10 @@ import {PqzCore} from "../PqzCore.sol";
 import {IPqzPool} from "./IPqzPool.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
-import {POOL_SINK, PqzPoolDigest, PqzPoolDelivery, PqzPoolTyped} from "./PqzPoolTypes.sol";
+import {PqzPoolTree} from "./PqzPoolTree.sol";
+import {POOL_SINK, PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolTyped} from "./PqzPoolTypes.sol";
 
-/// @title The pool's deposits (PQP-0020): a linked external library (PQP-0004), reached by `DELEGATECALL`, so
+/// @title The pool's deposits (PQP-0020, PQP-0021): a linked external library (PQP-0004), reached by `DELEGATECALL`, so
 ///        `address(this)` is the token and the state is its `scaas.pqz` and `scaas.pqz.pool` namespaces. Step 1 runs the
 ///        token's own op-1 path (`PqzCore`, the class's relation) with the receiver replaced by the sink. **UNAUDITED.**
 library PqzPoolDepositLib {
@@ -51,6 +52,30 @@ library PqzPoolDepositLib {
         ref = _settle(o, t, commitment);
         PqzCore._logProof(o, buf, proof);
         paid = PqzCore._paid(o);
+    }
+
+    /// @notice PQP-0021's checks after §6's common ones, then the statement: the leaf canonical (`PoolNotCanonical`, as `ctx`
+    ///         is built), the record a hidden deposit (`source = 1`, else `PoolCreditUnknown`), its sink credit not consumed
+    ///         (`PoolCreditConsumed`); no `TreeFull`: step 1 reserved the slot (PQP-0007).
+    function noteInStatement(PqzPoolNoteIn calldata n, address hash) public view returns (bytes memory) {
+        PqzPoolTyped.canonical(n.leaf);
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        if (l.deposits[n.depositNo].source != 1) revert IPqzPool.PoolCreditUnknown(n.depositNo);
+        if (l.sinkCredit[n.depositNo].consumed) revert IPqzPool.PoolCreditConsumed(n.depositNo);
+        return PqzPoolStmtLib.noteIn(n, hash);
+    }
+
+    /// @notice PQP-0021's effects, after the proof: the credit consumed, the leaf into the slot step 1 reserved
+    ///         (`reservedLeaves − 1`; op 13's `APPEND` where `op`, else the hash at `hash`), the record's `leafIndex` and
+    ///         `status = 2`, the completion log's next entry `depositNo` (PQP-0009), `PoolDeposited`.
+    function complete(uint64 depositNo, PqzPoolDigest calldata leaf, bool op, address hash) public {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        l.sinkCredit[depositNo].consumed = true;
+        uint32 i = uint32(PqzPoolTree.insertReserved(l.notes, leaf, l.config.hashMatrix, op, hash));
+        PqzPoolStore.Deposit storage d = l.deposits[depositNo];
+        (d.leafIndex, d.status) = (i, 2);
+        l.completedDeposit.push(uint32(depositNo));
+        emit IPqzPool.PoolDeposited(depositNo, i, leaf);
     }
 
     /// @notice PQP-0081's lengths: all empty, or `kemScheme` 1 with `|kemCt| = 1,600`, `|sealedNote| = 133`,

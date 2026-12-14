@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IPqzToken} from "../IPqzToken.sol";
-import {PqzPoolDigest, PqzPoolDelivery} from "./PqzPoolTypes.sol";
+import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's views and errors on the four PQZ kinds (PQP-0001, PQP-0002, PQP-0042). **UNAUDITED.**
 interface IPqzPool {
@@ -45,6 +45,15 @@ interface IPqzPool {
     /// @notice PQP-0020: step 1 landed; deposit `n` waits in the sink for its step 2.
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
 
+    /// @notice PQP-0021: no hidden deposit `depositNo` (no record, or a public one: `source ≠ 1`).
+    error PoolCreditUnknown(uint64 depositNo);
+
+    /// @notice PQP-0021: deposit `depositNo`'s sink credit was consumed by its step 2.
+    error PoolCreditConsumed(uint64 depositNo);
+
+    /// @notice PQP-0021: step 2 landed: deposit `depositNo`'s leaf is the note tree's leaf `leafIndex`.
+    event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -66,6 +75,18 @@ interface IPqzPool {
         PqzPoolDelivery calldata delivery,
         bytes32 binding
     ) external view returns (bytes memory);
+
+    /// @notice PQP-0021: hidden deposit, step 2, unsigned (anyone may send it): `R_NOTE_IN` (op 8) over the statement the token
+    ///         builds from state (`π`, the label of `depositNo`, the record's commitment, `pk_pool`, the sink credit's `u`,
+    ///         `v_t`), only `n.leaf` from calldata; the leaf into the slot step 1 reserved.
+    function mtxPoolDepositComplete(
+        PqzPoolNoteIn calldata n,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+
+    /// @notice PQP-0061: step 2's statement (`ctx` the struct's `hashStruct`); a view does not repeat the entry's state checks.
+    function poolNoteInStatement(PqzPoolNoteIn calldata n) external view returns (bytes memory);
 
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);

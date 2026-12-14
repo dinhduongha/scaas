@@ -134,6 +134,8 @@ const NESTED: &[(&str, &str)] = &[
     ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     // PQP-0081: a PQZ pool entry's delivery, a member of `UAPqzPoolDepositHidden` (pqz-pool L2 Task 10)
     ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // PQP-0021: the hidden deposit's step 2, unsigned (a proof over the step-1 credit; pqz-pool L2 Task 11)
+    ("PqzPoolNoteIn", "bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -444,6 +446,10 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     ("mtxPoolWithdraw", Z, "ZetherPoolWithdraw w,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
     // ZAP-0062, ZAP-0084 (zether-pool T22): the hidden-amount withdraw, unsigned and PERMISSIONLESS like `mtxPoolWithdraw`
     ("mtxPoolWithdrawHidden", Z, "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // PQP-0021, PQP-0124 (pqz-pool L2 Task 11): the hidden deposit's step 2, unsigned and PERMISSIONLESS (a proof over the
+    // step-1 credit; the leaf is a function of state); anyone sends it, the verdict a named argument (the empty one on a
+    // `PRECOMPILE` token); the node-built pool verdict, the job kind and the relayer's checks are the node's round
+    ("mtxPoolDepositComplete", P, "PqzPoolNoteIn n,bytes proof,PqzSignedVerdict pqzVerdict"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -3421,10 +3427,11 @@ mod tests {
         // chains-arweave T9: -> 46, `PqChatStore`'s `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-0027):
         // 46 -> 52, `PqChat`'s six tree writes; ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 52 -> 53, the registry's
         // `setPaymentKemKey`; Task 25b: 53 -> 54, the registry's `setPaymentRequest`; zether-pool T19 (ZAP-0084): 54 -> 55, the
-        // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS)
+        // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS);
+        // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            56,
+            57,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }

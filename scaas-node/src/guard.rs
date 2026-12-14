@@ -3106,11 +3106,11 @@ pub(crate) mod tests {
         // `ZetherPoolDepositHidden`; zether-pool T19 (ZAP-0084): 170 -> 171, the plain `mtxPoolWithdraw`; zether-pool T20
         // (ZAP-0084): 171 -> 172, `ZetherPoolRagequit`; zether-pool T22 (ZAP-0084): 172 -> 173, the plain `mtxPoolWithdrawHidden`;
         // zether-pool T23 (ZAP-0084): 173 -> 174, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): 174 -> 175,
-        // `UAPqzPoolDepositHidden`
+        // `UAPqzPoolDepositHidden`; pqz-pool L2 T11 (PQP-0021): 175 -> 176, the plain `mtxPoolDepositComplete`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            175,
-            "table rows: 119 typed with an entry, 56 plain"
+            176,
+            "table rows: 119 typed with an entry, 57 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4138,7 +4138,8 @@ pub(crate) mod tests {
                 .map(|r| sel(r["sig"].as_str().unwrap()))
                 .collect();
             // zether-pool T19 (controller call 17): the Zether kinds' PERMISSIONLESS `mtxPoolWithdraw` is a row too
-            let open_rows = matches!(kind, "registry" | "factory" | "zether");
+            // pqz-pool L2 T11 (PQP-0124): the PQZ kinds' PERMISSIONLESS `mtxPoolDepositComplete` too
+            let open_rows = matches!(kind, "registry" | "factory" | "zether" | "pqz");
             let open: HashSet<[u8; 4]> = entries
                 .iter()
                 .filter(|r| {
@@ -5115,8 +5116,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // zether-pool T24 (ZAP-0025, ZAP-0084): GOVERNED 317 -> 319, `poolExclude` BIT(5) on the Zether kinds 10, 11 (no node row:
     // the router's `mtxZetherPoolExclude` relays it); pqz-pool L2 T10 (PQP-0020): 339 -> 343, the `UAEnvelope` twin of
     // `mtxPoolDepositHidden` on the four PQZ kinds (SIGNED, rowed), EXEMPT 206 -> 210, its direct form on the four (SIGNED, the
-    // twin's inner self-call, no row: as op 1's)
-    const ROWED: usize = 343;
+    // twin's inner self-call, no row: as op 1's); pqz-pool L2 T11 (PQP-0021, PQP-0124): 343 -> 347, `mtxPoolDepositComplete` on
+    // the four PQZ kinds (PERMISSIONLESS, rowed: the PQZ kinds' open rows)
+    const ROWED: usize = 347;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 210;
     const GOVERNED: usize = 319;

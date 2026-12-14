@@ -146,8 +146,8 @@ library PqzPoolStore {
     }
 
     /// the empty subtree `z_h`, `h ≤ 32`, of `matrix` (0 Cauchy MDS, 1 Poseidon2): the generated tables of
-    /// `PqzPoolPerm*` (here, not in `PqzPoolTree`, so the creation path imports no hash library: `PqzPoolTree` imports
-    /// `PqzPoolHash*`, whose via-IR compile does not fit the release build's memory cap when it joins the faces' unit)
+    /// `PqzPoolPerm*` (no hash library is imported by any source the faces import: a `PqzPoolHash*` via-IR compile does not
+    /// fit the release build's memory cap when it joins the faces' unit; the tree reaches the hash by `IPqzPoolHash`)
     function zero(uint8 matrix, uint256 h) internal pure returns (PqzPoolDigest memory d) {
         bytes memory z = matrix == 0 ? PqzPoolPermMds.Z : PqzPoolPermP2.Z;
         require(h <= 32 && z.length == 33 * 64);

@@ -16,6 +16,16 @@ error PoolNotCanonical();
 /// a set without the pool hash (`PqzSet.HAS_POOL` false; review X-9)
 error PoolUnsupportedSet();
 
+/// @notice The pool hash's ABI (PQP-0010, PQP-0011): `PqzPoolHashMds` and `PqzPoolHashP2` answer it (`pure` external library
+///         functions, called by `STATICCALL`; their selectors are this interface's, `test_hashIface_selectors`). Token code
+///         reaches the hash through it at the address module `O` supplies (`PqzPoolLayer._poolHash`), so no source the faces
+///         import names a hash library (controller call T11-1: the release build's via-IR unit holds no permutation).
+interface IPqzPoolHash {
+    function compress(uint256[8] memory l, uint256[8] memory r) external pure returns (uint256[8] memory);
+
+    function sponge(uint8 tag, uint256[6] memory dom, uint256[] memory m) external pure returns (uint256[8] memory);
+}
+
 // PQP-0005: the sink, a reserved id no UA equals (no known preimage), the `toUA` of a step-1 transfer
 bytes32 constant POOL_SINK = keccak256("scaas.pqz.pool.sink.v1");
 

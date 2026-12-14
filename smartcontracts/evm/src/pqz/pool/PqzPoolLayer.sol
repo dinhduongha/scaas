@@ -14,7 +14,8 @@ import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {MetaTxLib} from "../../common/MetaTxLib.sol";
 import {PqzViewLib} from "../PqzViewLib.sol";
 import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
-import {PqzPoolDigest, PqzPoolDelivery, PqzPoolTyped} from "./PqzPoolTypes.sol";
+import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
+import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolTyped} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042), between `PqzLayer` and the cores: the
 ///        bodies the generated module `O` entries call (`script/modules/gen_faces.py`, group `O`). **UNAUDITED.**
@@ -141,6 +142,35 @@ abstract contract PqzPoolLayer is PqzLayer {
         e.mode = _defaultMode();
         return PqzPoolDepositLib.statement(e, t, commitment, delivery);
     }
+
+    // ------------------------------------------------------------------ hidden deposit, step 2 (PQP-0021)
+
+    /// @notice Step 2, unsigned: §6's common checks, then `PqzPoolDepositLib.noteInStatement` (the leaf canonical, the
+    ///         record, the credit), op 8's proof or verdict, then `PqzPoolDepositLib.complete` (the leaf by op 13 on a
+    ///         `PRECOMPILE` token, by the hash library otherwise, PQP-0007). No hook, no compliance read: the depositor's
+    ///         admission was step 1's (PQP-0070); open under `PAUSE` and `FREEZE`.
+    function _mtxPoolDepositCompleteBody(
+        PqzPoolNoteIn calldata n,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(n.chainUid, n.token, n.validUntilBlock);
+        address h = _poolHash(PqzPoolStore.layout().config.hashMatrix);
+        _poolVerify(PqzPoolStmtLib.OP_NOTE_IN, PqzPoolDepositLib.noteInStatement(n, h), proof, pqzVerdict);
+        PqzPoolDepositLib.complete(n.depositNo, n.leaf, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, h);
+    }
+
+    /// @notice PQP-0061: step 2's statement (no state check: a view does not repeat the entry's).
+    function _poolNoteInStatementBody(PqzPoolNoteIn calldata n) internal view returns (bytes memory) {
+        _poolOn();
+        PqzPoolTyped.canonical(n.leaf);
+        return PqzPoolStmtLib.noteIn(n, _poolHash(PqzPoolStore.layout().config.hashMatrix));
+    }
+
+    /// @notice The pool hash library of `matrix` (0 Cauchy MDS, 1 Poseidon2), reached by `IPqzPoolHash`. Module `O` alone
+    ///         overrides it with the linked library's address (`gen_faces.py`); the face and the other modules never reach a
+    ///         pool hash, and no source they import names a hash library (controller call T11-1). Here the zero address.
+    function _poolHash(uint8 matrix) internal view virtual returns (address) {}
 
     function _poolOn() internal view {
         if (!PqzPoolStore.layout().on) revert IPqzPool.PoolDisabled();

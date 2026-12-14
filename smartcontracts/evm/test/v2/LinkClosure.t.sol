@@ -26,6 +26,9 @@ import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
 import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
 import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
+import {PqzPoolStmtLib} from "../../src/pqz/pool/PqzPoolStmtLib.sol";
+import {PqzPoolHashMds} from "../../src/pqz/pool/PqzPoolHashMds.sol";
+import {PqzPoolHashP2} from "../../src/pqz/pool/PqzPoolHashP2.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
@@ -64,6 +67,9 @@ contract LinkClosureTest is Test {
         "PqzWrappedLib",
         "PqzPoolInitLib",
         "PqzPoolDepositLib",
+        "PqzPoolStmtLib",
+        "PqzPoolHashMds",
+        "PqzPoolHashP2",
         "UARegistryCoreLib",
         "UARegistryAuxLib",
         "UARegistryRegLib",
@@ -94,6 +100,9 @@ contract LinkClosureTest is Test {
         if (h == keccak256("PqzWrappedLib")) return address(PqzWrappedLib);
         if (h == keccak256("PqzPoolInitLib")) return address(PqzPoolInitLib);
         if (h == keccak256("PqzPoolDepositLib")) return address(PqzPoolDepositLib);
+        if (h == keccak256("PqzPoolStmtLib")) return address(PqzPoolStmtLib);
+        if (h == keccak256("PqzPoolHashMds")) return address(PqzPoolHashMds);
+        if (h == keccak256("PqzPoolHashP2")) return address(PqzPoolHashP2);
         if (h == keccak256("UARegistryCoreLib")) return address(UARegistryCoreLib);
         if (h == keccak256("UARegistryAuxLib")) return address(UARegistryAuxLib);
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);
@@ -400,7 +409,8 @@ contract LinkClosureTest is Test {
     /// `ZetherPoolSpendLib` (exactly 1, -> `PoseidonBls.hash2`: the change leaf's insert, `ZetherPoolLib._insert`
     /// compiled in; the split by flow, controller call 32: new, 1; `ZetherPoolLib` stays 7, its deposits insert by the
     /// same site) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the pool's resolution at `initialize`, its
-    /// link reference; pqz-pool L2 Task 6: 0 -> 1).
+    /// link reference; pqz-pool L2 Task 6: 0 -> 1) and in `PqzPoolDepositLib` (exactly 1, -> `PqzPoolStmtLib.noteIn`, step 2's
+    /// statement, its link reference; pqz-pool L2 Task 11: 0 -> 1).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -422,7 +432,7 @@ contract LinkClosureTest is Test {
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
                         || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
-                        || h == keccak256("PqzStateLib")
+                        || h == keccak256("PqzStateLib") || h == keccak256("PqzPoolDepositLib")
                         ? 1
                         : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));

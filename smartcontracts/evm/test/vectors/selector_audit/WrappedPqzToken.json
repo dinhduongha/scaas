@@ -166,6 +166,11 @@
    "error": ""
   },
   {
+   "sig": "mtxPoolDepositComplete((bytes32,address,uint64,(uint256,uint256),uint64),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)",
+   "error": ""
+  },
+  {
    "sig": "mtxPoolDepositHidden((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint256,uint256),(uint8,bytes,bytes,bytes),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
    "class": "SIGNED",
    "error": ""

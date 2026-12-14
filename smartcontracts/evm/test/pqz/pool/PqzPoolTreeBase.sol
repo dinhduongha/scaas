@@ -6,6 +6,8 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {PqzSafety} from "../../../src/pqz/PqzSafety.sol";
 import {PqzPoolStore} from "../../../src/pqz/pool/PqzPoolStore.sol";
 import {PqzPoolTree} from "../../../src/pqz/pool/PqzPoolTree.sol";
+import {PqzPoolHashMds} from "../../../src/pqz/pool/PqzPoolHashMds.sol";
+import {PqzPoolHashP2} from "../../../src/pqz/pool/PqzPoolHashP2.sol";
 import {PqzPoolDigest, PqzPoolDigestLib} from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {PqzPoolPrecompile, PqzPoolPrecompileKit} from "./PqzPoolPrecompile.sol";
 
@@ -17,7 +19,7 @@ contract PqzPoolTreeHarness {
     }
 
     function insert(PqzPoolDigest calldata leaf, uint8 m, bool op) external returns (uint256) {
-        return PqzPoolTree.insert(PqzPoolStore.layout().notes, leaf, m, op);
+        return PqzPoolTree.insert(PqzPoolStore.layout().notes, leaf, m, op, _hash(m));
     }
 
     function reserve() external {
@@ -25,7 +27,12 @@ contract PqzPoolTreeHarness {
     }
 
     function insertReserved(PqzPoolDigest calldata leaf, uint8 m, bool op) external returns (uint256) {
-        return PqzPoolTree.insertReserved(PqzPoolStore.layout().notes, leaf, m, op);
+        return PqzPoolTree.insertReserved(PqzPoolStore.layout().notes, leaf, m, op, _hash(m));
+    }
+
+    /// the hash library of matrix `m`, as module O supplies it (`PqzPoolLayer._poolHash`)
+    function _hash(uint8 m) internal pure returns (address) {
+        return m == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);
     }
 
     function isKnownRoot(PqzPoolDigest calldata r) external view returns (bool) {

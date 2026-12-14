@@ -4,14 +4,12 @@ pragma solidity ^0.8.24;
 import {PqzSet} from "../PqzSet.sol";
 import {PqzSafety} from "../PqzSafety.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
-import {PqzPoolDigest, PqzPoolDigestLib, PoolUnsupportedSet} from "./PqzPoolTypes.sol";
-import {PqzPoolHashMds} from "./PqzPoolHashMds.sol";
-import {PqzPoolHashP2} from "./PqzPoolHashP2.sol";
+import {PqzPoolDigest, PqzPoolDigestLib, PoolUnsupportedSet, IPqzPoolHash} from "./PqzPoolTypes.sol";
 
 /// @notice PQP-0007's frontier tree over `PqzPoolStore.Tree`: the lazy insert (one frontier entry per insert, the
 ///         entries at the set bits of the index read and no other), on two paths with one storage: op 13's `APPEND`
-///         (PQP-0054) on a `PRECOMPILE` token, the Solidity hash library otherwise, chosen by the caller for the tree's
-///         life and never changed inside a call. Capacity (`TreeFull()`), the ring of the last 30 roots, the empty
+///         (PQP-0054) on a `PRECOMPILE` token, the Solidity hash library otherwise (at the address `hash` the caller passes:
+///         `IPqzPoolHash`, controller call T11-1), chosen by the caller for the tree's life and never changed inside a call. Capacity (`TreeFull()`), the ring of the last 30 roots, the empty
 ///         subtrees `z_h` (generated code constants per set and matrix). Internal functions only. **UNAUDITED.**
 library PqzPoolTree {
     /// no free slot: `nextIndex + reservedLeaves = 2^32`
@@ -42,18 +40,18 @@ library PqzPoolTree {
     }
 
     /// the insert into a slot step 1 reserved (step 2)
-    function insertReserved(PqzPoolStore.Tree storage t, PqzPoolDigest memory leaf, uint8 matrix, bool op)
+    function insertReserved(PqzPoolStore.Tree storage t, PqzPoolDigest memory leaf, uint8 matrix, bool op, address hash)
         internal
         returns (uint256)
     {
         t.reservedLeaves -= 1;
-        return insert(t, leaf, matrix, op);
+        return insert(t, leaf, matrix, op, hash);
     }
 
     /// the insert at `n = nextIndex` into a free slot: `TreeFull()` first, the leaf canonical, then the 32 hashes (op 13
     /// or the library), `frontier[t]` at the lowest zero bit `t` of `n` (none at `2^32 − 1`), the root into the ring,
     /// the leaf, the counter; returns `n`
-    function insert(PqzPoolStore.Tree storage t, PqzPoolDigest memory leaf, uint8 matrix, bool op)
+    function insert(PqzPoolStore.Tree storage t, PqzPoolDigest memory leaf, uint8 matrix, bool op, address hash)
         internal
         returns (uint256 n)
     {
@@ -61,7 +59,7 @@ library PqzPoolTree {
         n = t.nextIndex;
         uint256[8] memory e = PqzPoolDigestLib.unpack(leaf); // PoolNotCanonical() before any call
         (PqzPoolDigest memory r, PqzPoolDigest memory node) =
-            op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix);
+            op ? _appendOp(t, leaf, n, matrix) : _appendSol(t, e, n, matrix, hash);
         if (n != CAPACITY - 1) t.frontier[lowestZero(n)] = node;
         _push(t, r);
         t.leaves[n] = leaf;
@@ -147,7 +145,7 @@ library PqzPoolTree {
 
     /// the same 32 compressions by the library: `cur = C(frontier[i], cur)` at a set bit, `C(cur, z_i)` at a zero bit;
     /// the node is `cur` before the step at the lowest zero bit
-    function _appendSol(PqzPoolStore.Tree storage t, uint256[8] memory cur, uint256 n, uint8 matrix)
+    function _appendSol(PqzPoolStore.Tree storage t, uint256[8] memory cur, uint256 n, uint8 matrix, address hash)
         private
         view
         returns (PqzPoolDigest memory, PqzPoolDigest memory node)
@@ -155,20 +153,12 @@ library PqzPoolTree {
         uint256 low = n == CAPACITY - 1 ? DEPTH : lowestZero(n);
         for (uint256 i; i < DEPTH; ++i) {
             if ((n >> i) & 1 == 1) {
-                cur = _compress(matrix, PqzPoolDigestLib.unpack(t.frontier[i]), cur);
+                cur = IPqzPoolHash(hash).compress(PqzPoolDigestLib.unpack(t.frontier[i]), cur);
             } else {
                 if (i == low) node = PqzPoolDigestLib.pack(cur);
-                cur = _compress(matrix, cur, PqzPoolDigestLib.unpack(zero(matrix, i)));
+                cur = IPqzPoolHash(hash).compress(cur, PqzPoolDigestLib.unpack(zero(matrix, i)));
             }
         }
         return (PqzPoolDigestLib.pack(cur), node);
-    }
-
-    function _compress(uint8 matrix, uint256[8] memory l, uint256[8] memory r)
-        private
-        pure
-        returns (uint256[8] memory)
-    {
-        return matrix == 0 ? PqzPoolHashMds.compress(l, r) : PqzPoolHashP2.compress(l, r);
     }
 }

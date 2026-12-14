@@ -5735,9 +5735,13 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
     let (factory, registry) = (at("token_factory"), at("ua_registry"));
     let mut extra = BTreeMap::new();
     // pqz-pool L2 Task 6: `PqzStateLib` links `PqzPoolInitLib` (the pool's resolution), so that one first; Task 10:
-    // module O links `PqzPoolDepositLib` (step 1), which links nothing
+    // module O links `PqzPoolDepositLib` (step 1); Task 11: `PqzPoolDepositLib` and module O link `PqzPoolStmtLib` (step 2's
+    // statement), so that one before it, and module O the two pool hash libraries (`_poolHash`), which link nothing
     for (dir, lib) in [
         ("pqz/pool", "PqzPoolInitLib"),
+        ("pqz/pool", "PqzPoolStmtLib"),
+        ("pqz/pool", "PqzPoolHashMds"),
+        ("pqz/pool", "PqzPoolHashP2"),
         ("pqz/pool", "PqzPoolDepositLib"),
         ("pqz", "PqzBurnLib"),
         ("pqz", "PqzStateLib"),

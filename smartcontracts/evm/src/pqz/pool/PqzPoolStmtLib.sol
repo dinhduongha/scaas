@@ -4,8 +4,16 @@ pragma solidity ^0.8.24;
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {PqzCore} from "../PqzCore.sol";
+import {PqzCt} from "../PqzCt.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
-import {PqzPoolDigest, PqzPoolDelivery} from "./PqzPoolTypes.sol";
+import {
+    PqzPoolDigest,
+    PqzPoolDigestLib,
+    PqzPoolDelivery,
+    PqzPoolNoteIn,
+    PqzPoolTyped,
+    IPqzPoolHash
+} from "./PqzPoolTypes.sol";
 
 /// @title The pool statements' common part (PQP-0040, PQP-0041): the 192-byte header and the `opTag` of each relation,
 ///        selected from the token's options. A linked external library (PQP-0004), reached by `DELEGATECALL`:
@@ -75,6 +83,43 @@ library PqzPoolStmtLib {
     bytes32 internal constant RAGEQUIT_HID_C1U0 = 0x7beeeb82f6fafd37459c3d06c34996e22842a14fdda0483c048a9b61b9db904e;
     bytes32 internal constant RAGEQUIT_HID_C1U1 = 0x6af5a6fe04942ef43f8f1b143cccde886f845dce42e035d717599a21fbc39588;
     bytes32 internal constant LINK_TAG = 0x58e929597118500e0d3f9610733443b180dadf0f7cd28d3847698543438945a9;
+
+    /// PQP-0011's tag of the label `H_6(π; depositNo)`; op 8 (`R_NOTE_IN`, core §7.2)
+    uint8 internal constant TAG_LABEL = 6;
+    uint8 internal constant OP_NOTE_IN = 8;
+
+    /// @notice PQP-0021, core §7.2: `R_NOTE_IN`'s statement (`560 + 16N` bytes): the header (`ctx` the `hashStruct` of `n`),
+    ///         `π`, the label `H_6(π; depositNo)` (by the hash at `hash`), the record's commitment `c`, `cm = n.leaf` (the only
+    ///         calldata word of the body), `pk_pool` (the sink key's `PK` bytes), the sink credit's `u ‖ v_t` (the op blob's,
+    ///         in 64-bit lanes). No state check: the entry's (`PqzPoolDepositLib.noteInStatement`).
+    function noteIn(PqzPoolNoteIn calldata n, address hash) public view returns (bytes memory) {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        PqzPoolStore.SinkCredit memory s = l.sinkCredit[n.depositNo];
+        uint256[6] memory pi;
+        for (uint256 i; i < 6; ++i) {
+            pi[i] = l.pi[i];
+        }
+        uint256[] memory m = new uint256[](1);
+        m[0] = n.depositNo;
+        PqzPoolDigest memory label = PqzPoolDigestLib.pack(IPqzPoolHash(hash).sponge(TAG_LABEL, pi, m));
+        bytes memory ct = new bytes(PqzCt.CT);
+        PqzCt.loadBlob(s.blob, s.uOff, s.vOff, ct);
+        return bytes.concat(
+            header(opTag(NOTE_IN), PqzPoolTyped.ctxOfNoteIn(n)),
+            abi.encodePacked(uint64(pi[0]), uint64(pi[1]), uint64(pi[2]), uint64(pi[3]), uint64(pi[4]), uint64(pi[5])),
+            abi.encode(label, l.deposits[n.depositNo].commitment, n.leaf),
+            _sinkKey(l.sinkPointer),
+            ct
+        );
+    }
+
+    /// `pk_pool`: the sink key's `PK` bytes, the data of the SSTORE2 pointer past its leading byte
+    function _sinkKey(address ptr) private view returns (bytes memory k) {
+        k = new bytes(PqzCt.PK);
+        assembly ("memory-safe") {
+            extcodecopy(ptr, add(k, 32), 1, mload(k))
+        }
+    }
 
     /// @notice PQP-0040's header: `opTag`, `poolPsid`, `chainId`, `token` (12 zero bytes ‖ address), `chainUid`, `ctx`.
     function header(bytes32 opTag, bytes32 ctx) public view returns (bytes memory) {

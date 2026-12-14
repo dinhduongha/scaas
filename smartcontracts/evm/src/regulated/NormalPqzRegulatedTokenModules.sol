@@ -13,6 +13,8 @@ import "../metatx/ITokenModule.sol";
 import "../metatx/MtxPipelineLib.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzSet.sol";
+import "../pqz/pool/PqzPoolHashMds.sol";
+import "../pqz/pool/PqzPoolHashP2.sol";
 import "../pqz/pool/PqzPoolTypes.sol";
 import "./IRegulatedToken.sol";
 import "./NormalPqzRegulatedTokenCore.sol";
@@ -1160,6 +1162,11 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
         return 13;
     }
 
+    /// controller call T11-1: the pool hash library of `matrix` (0 Cauchy MDS, 1 Poseidon2), linked by this module only
+    function _poolHash(uint8 matrix) internal view override returns (address) {
+        return matrix == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);
+    }
+
     function poolOn() external view onlyDelegated returns (bool _p0) {
         return _poolOnBody();
     }
@@ -1221,5 +1228,17 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
         bytes32 binding
     ) external view onlyDelegated returns (bytes memory _p0) {
         return _poolDepositHiddenStatementBody(t, commitment, delivery, binding);
+    }
+
+    function mtxPoolDepositComplete(
+        PqzPoolNoteIn calldata n,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolDepositCompleteBody(n, proof, pqzVerdict);
+    }
+
+    function poolNoteInStatement(PqzPoolNoteIn calldata n) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolNoteInStatementBody(n);
     }
 }

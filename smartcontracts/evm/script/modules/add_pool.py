@@ -82,7 +82,22 @@ ROWS += [
         (T, C, D, "bytes32 binding"),
     ),
 ]
+# Task 11 (PQP-0021): step 2, unsigned, and its statement view
+NOTE_IN, N = "(bytes32,address,uint64,(uint256,uint256),uint64)", "PqzPoolNoteIn calldata n"
+ROWS += [
+    row(
+        "1a5abb1e",
+        f"mtxPoolDepositComplete({NOTE_IN},bytes,{VERDICT})",
+        "mtxPoolDepositComplete",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        (N, PROOF, V),
+    ),
+    row("b331a93d", f"poolNoteInStatement({NOTE_IN})", "poolNoteInStatement", "bytes memory _p0", "view", "", (N,)),
+]
 U256 = {"internalType": "uint256", "name": "gasLeft", "type": "uint256"}
+U64 = {"internalType": "uint64", "name": "depositNo", "type": "uint64"}
 ERRORS = [
     {"inputs": [], "name": "PoolSinkKeyMismatch", "type": "error"},
     {"inputs": [], "name": "PoolUnsupportedOnThisChain", "type": "error"},
@@ -101,6 +116,11 @@ ERRORS = [
     {"inputs": [], "name": "PoolSinkRequired", "type": "error"},
     {"inputs": [], "name": "PoolSinkReserved", "type": "error"},
     {"inputs": [], "name": "TreeFull", "type": "error"},
+    # Task 11 (PQP-0021; §6's common checks, first raised by step 2)
+    {"inputs": [U64], "name": "PoolCreditConsumed", "type": "error"},
+    {"inputs": [U64], "name": "PoolCreditUnknown", "type": "error"},
+    {"inputs": [], "name": "PoolExpired", "type": "error"},
+    {"inputs": [], "name": "PoolTokenMismatch", "type": "error"},
 ]
 
 B32 = lambda n, i: {"indexed": i, "internalType": "bytes32", "name": n, "type": "bytes32"}
@@ -115,6 +135,25 @@ EVENTS = [
         "name": "PoolDepositPending",
         "type": "event",
     },
+    {
+        "anonymous": False,
+        "inputs": [
+            {"indexed": True, "internalType": "uint64", "name": "depositNo", "type": "uint64"},
+            {"indexed": False, "internalType": "uint32", "name": "leafIndex", "type": "uint32"},
+            {
+                "components": [
+                    {"internalType": "uint256", "name": "w0", "type": "uint256"},
+                    {"internalType": "uint256", "name": "w1", "type": "uint256"},
+                ],
+                "indexed": False,
+                "internalType": "struct PqzPoolDigest",
+                "name": "leaf",
+                "type": "tuple",
+            },
+        ],
+        "name": "PoolDeposited",
+        "type": "event",
+    },
 ]
 
 E = json.load(open("script/modules/entries.json"))
@@ -122,7 +161,7 @@ for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
     es.extend(r for r in ROWS if r["sig"] not in have)
-for n in ("PqzPoolDelivery", "PqzPoolDigest"):  # Task 10: the step-1 rows name them
+for n in ("PqzPoolDelivery", "PqzPoolDigest", "PqzPoolNoteIn"):  # Tasks 10, 11: the rows name them
     E["imports"][n] = "src/pqz/pool/PqzPoolTypes.sol"
 E["imports"] = dict(sorted(E["imports"].items()))
 with open("script/modules/entries.json", "w") as f:

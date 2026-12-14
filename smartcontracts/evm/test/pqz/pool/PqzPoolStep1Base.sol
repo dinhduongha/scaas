@@ -118,6 +118,63 @@ abstract contract PqzPoolStep1Base is PqzPoolEntriesBase {
         return IPqzPool(t).poolDepositHiddenStatement(a, c, d, 0);
     }
 
+    // ------------------------------------------------------------------ the entries rows (Task 9)
+
+    function _dir() internal view returns (string memory) {
+        return string.concat(vm.projectRoot(), "/../vectors/pqz-pool/", PqzSet.NAME, "/");
+    }
+
+    /// The step-1 row (k = 0) of fixture token `variant` in `entries.json`: its arguments and its statement bytes.
+    function _row(string memory variant)
+        internal
+        view
+        returns (
+            IPqzToken.PqzTransferArgs memory a,
+            PqzPoolDigest memory c,
+            PqzPoolDelivery memory d,
+            bytes memory st,
+            bytes32 m1
+        )
+    {
+        string memory j = vm.readFile(string.concat(_dir(), "entries.json"));
+        uint256 i;
+        while (
+            keccak256(bytes(vm.parseJsonString(j, string.concat(".tokens[", vm.toString(i), "].variant"))))
+                != keccak256(bytes(variant))
+        ) {
+            ++i;
+        }
+        string memory r = string.concat(".tokens[", vm.toString(i), "].rows[0]");
+        assertEq(vm.parseJsonString(j, string.concat(r, ".entry")), "mtxPoolDepositHidden");
+        string memory x = string.concat(r, ".args.t.");
+        a.p = uint64(vm.parseJsonUint(j, string.concat(x, "p")));
+        a.validUntilBlock = vm.parseJsonUint(j, string.concat(x, "validUntilBlock"));
+        a.shieldIn = vm.parseJsonUint(j, string.concat(x, "shieldIn"));
+        a.fromUA = vm.parseJsonBytes32(j, string.concat(x, "fromUA"));
+        a.keyVersion = uint64(vm.parseJsonUint(j, string.concat(x, "keyVersion")));
+        a.toUA = vm.parseJsonBytes32(j, string.concat(x, "toUA"));
+        a.beneficiaryUA = vm.parseJsonBytes32(j, string.concat(x, "beneficiaryUA"));
+        a.salt = bytes16(vm.parseJsonBytes(j, string.concat(x, "salt")));
+        a.ownTag = vm.parseJsonBytes32(j, string.concat(x, "ownTag"));
+        a.u = vm.parseJsonBytes(j, string.concat(x, "u"));
+        a.vTo = vm.parseJsonBytes(j, string.concat(x, "vTo"));
+        a.vFrom = vm.parseJsonBytes(j, string.concat(x, "vFrom"));
+        a.vAuditor = vm.parseJsonBytes(j, string.concat(x, "vAuditor"));
+        a.uFrom = vm.parseJsonBytes(j, string.concat(x, "uFrom"));
+        a.sealedMemo = vm.parseJsonBytes(j, string.concat(x, "sealedMemo"));
+        c.w0 = vm.parseJsonUint(j, string.concat(r, ".args.commitment.w0"));
+        c.w1 = vm.parseJsonUint(j, string.concat(r, ".args.commitment.w1"));
+        d.kemScheme = uint8(vm.parseJsonUint(j, string.concat(r, ".args.delivery.kemScheme")));
+        d.kemCt = vm.parseJsonBytes(j, string.concat(r, ".args.delivery.kemCt"));
+        d.sealedNote = vm.parseJsonBytes(j, string.concat(r, ".args.delivery.sealedNote"));
+        d.creatorMemo = vm.parseJsonBytes(j, string.concat(r, ".args.delivery.creatorMemo"));
+        m1 = vm.parseJsonBytes32(j, string.concat(r, ".m1"));
+        string memory f = vm.readFile(string.concat(_dir(), vm.parseJsonString(j, string.concat(r, ".rowFile"))));
+        st = vm.parseJsonBytes(f, ".stmt");
+        assertEq(keccak256(st), vm.parseJsonBytes32(j, string.concat(r, ".stmtKeccak")), "the row file's statement");
+        assertEq(st.length, vm.parseJsonUint(j, string.concat(r, ".stmtLen")));
+    }
+
     // ------------------------------------------------------------------ OFFCHAIN: the verdict, accepted exactly
 
     function _sep(address t) internal view returns (bytes32) {

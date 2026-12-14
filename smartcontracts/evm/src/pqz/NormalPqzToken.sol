@@ -84,6 +84,7 @@ interface INormalPqzTokenAbi {
         bytes32 indexed entryRef
     );
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
+    event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
     event PqzDebitProof(
         address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof
     );
@@ -227,13 +228,17 @@ interface INormalPqzTokenAbi {
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
     error PoolConfigInvalid(uint8 field);
+    error PoolCreditConsumed(uint64 depositNo);
+    error PoolCreditUnknown(uint64 depositNo);
     error PoolDepositsFull();
     error PoolDisabled();
+    error PoolExpired();
     error PoolNotAdmitted(bytes32 ua);
     error PoolNotCanonical();
     error PoolSinkKeyMismatch();
     error PoolSinkRequired();
     error PoolSinkReserved();
+    error PoolTokenMismatch();
     error PoolUnsupportedOnThisChain();
     error PoolUnsupportedSet();
     error PqzVerdictMismatch(uint8 field);
@@ -1102,6 +1107,16 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         PqzPoolDelivery calldata,
         bytes32
     ) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolDepositComplete(PqzPoolNoteIn calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
+        external
+    {
+        _forward(_MO);
+    }
+
+    function poolNoteInStatement(PqzPoolNoteIn calldata) external view returns (bytes memory _p0) {
         _forwardView(_MO);
     }
 }

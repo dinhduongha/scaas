@@ -1284,6 +1284,28 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -1291,6 +1313,11 @@
     {
      "inputs": [],
      "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
      "type": "error"
     },
     {
@@ -1322,6 +1349,11 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
      "type": "error"
     },
     {
@@ -2873,6 +2905,43 @@
       }
      ],
      "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
      "type": "event"
     },
     {
@@ -4701,6 +4770,28 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -4708,6 +4799,11 @@
     {
      "inputs": [],
      "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
      "type": "error"
     },
     {
@@ -4739,6 +4835,11 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
      "type": "error"
     },
     {
@@ -5945,6 +6046,43 @@
       }
      ],
      "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
      "type": "event"
     },
     {
@@ -18668,6 +18806,28 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -18675,6 +18835,11 @@
     {
      "inputs": [],
      "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
      "type": "error"
     },
     {
@@ -18706,6 +18871,11 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
      "type": "error"
     },
     {
@@ -20502,6 +20672,43 @@
       }
      ],
      "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
      "type": "event"
     },
     {
@@ -22757,6 +22964,28 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -22764,6 +22993,11 @@
     {
      "inputs": [],
      "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
      "type": "error"
     },
     {
@@ -22795,6 +23029,11 @@
     {
      "inputs": [],
      "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
      "type": "error"
     },
     {
@@ -24246,6 +24485,43 @@
       }
      ],
      "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
      "type": "event"
     },
     {
