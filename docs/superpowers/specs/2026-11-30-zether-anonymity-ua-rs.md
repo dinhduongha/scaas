@@ -441,6 +441,13 @@ incoming handle of the same UA and token, and the reverse (one tier, two scopes;
 restore from the seed; an entry whose
 index holds another leaf dropped, the entry of the canonical leaf kept.
 
+**Change (owner 2026-12-14): no count limit, no eviction.** [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s
+Change of this day is the rule: each kept entry is sealed on its own under the key and AAD above and rests in the
+caller's store; a call takes only the entries of the line or positions it works on; "the box" above reads as the set
+of a handle's sealed entries, and its length bound as an entry's length and the count of entries one command takes;
+no entry is removed, replaced or refused to make room; a line of unknown value is continued by a sealed entry that
+holds no value and is barred from proving.
+
 **The dummy delivery record** (ZAP-0052's Change of 2026-12-09 (c); Codex L3L4 D-8, E-11). The contract checks a
 delivery's lengths only (ZAP-0055), so the dummy is built by the delivery's own seal and differs from a payment's
 record in nothing but whose key it is sealed to. The facade draws a scheme-1 key pair from the OS generator (ML-KEM-1024
@@ -576,3 +583,34 @@ entry point" for a pool list, so each reads every pool row of ZAP-0079, the refu
 the derivations and the delivery in Dart: cryptography in a wrapper, the owner's exception to the clause above for
 this wrapper alone. Its implementations read the same rows through their own readers, each with a red-first test and
 mutants.
+
+**Change (owner 2026-12-14): no secret in Dart.** This replaces the last two sentences of the Change of 2026-12-09
+(`ua-dart` implementing the signing, the derivations and the delivery in Dart). `ua-dart` builds in Dart each pool struct of this rule (the structs of §5, `UAZetherPoolExclude`, `ZetherPoolCustody`),
+both digests of each, and the display check (each shown term against the struct's decoded named field; a differing
+term refused, no digest returned), and nothing else of the pool. No seed, no value derived from it, no KEM secret
+and no signing key lives on the Dart heap: the derivations, the payment KEM key, the delivery's seal and open, the
+creator memo and every signature are made by `ua-dart-frb`, in Rust, through `ua-rs`, where a secret stays
+Rust-owned and never crosses the bridge's codec ([CLI-UAL-0005](../../clients/ua-libraries.md#CLI-UAL-0005)). It
+follows that `ua-dart` has no proving call and no reading call that decrypts: both need derived secrets. So
+`ua-dart` carries no cryptography over a secret, and the clause it was excepted from holds for it again. For
+`ua-dart` alone, a list of ZAP-0079 whose call it does not have answers "no entry point", naming `ua-dart-frb`'s
+reader: the one exception to "no wrapper answers 'no entry point' for a pool list"; its builder, digest and display
+rows keep readers of their own, each with a red-first test and mutants. Tests: every typed row's typehash and
+digests built in Dart, byte-equal to `clientkeys`' rows; per display row, the equal terms and one differing term;
+for each signing row, the signature `ua-dart-frb` returns verifies over the digest `ua-dart` built from the same
+named fields; the package exports no call that takes, returns or derives a secret (a seed, a derived key, a KEM
+secret, a signing key) and none that signs, derives, seals, opens or proves; mutants on a builder, a digest and the
+display check.
+
+**The same Change: the pool's calls in Dart, and the web** (owner 2026-12-14, stated directly). (1) `ua-dart`
+neither proves nor reads the pool: this is the owner's ruling, not only what follows from "no secret in Dart".
+(2) On the web, for a JS client and for Dart compiled to the web alike, the pool runs through `ua-rs` compiled to
+wasm: the wasm-bindgen browser binding of `ua-rs`, PLANNED
+([ua-libraries](../../clients/ua-libraries.md#wasm-browser-binding)), which Dart reaches through
+`dart:js_interop`. `ua-dart-frb` has no web build (its `SecretBytes` needs `dart:ffi`), so on the web that binding
+stands where `ua-dart-frb` stands elsewhere; beyond `ua-dart`'s public builders, digests and display check there
+is no pure-Dart cryptography and no pure-Dart prover. (3) On the web a secret stays in the wasm linear memory
+behind an opaque handle, and only public data crosses the JS or Dart boundary, in line with `ua-dart-frb`'s
+Rust-owned `SecretBytes` rule of 2026-11-06 ([CLI-UAL-0005](../../clients/ua-libraries.md#CLI-UAL-0005)). The
+binding stays PLANNED: this names where the pool runs on the web and builds nothing, and whether a pool proof fits
+a browser is not claimed (the bindings spec's §23.10). The same holds for the PQZ pool (PQP-0115).

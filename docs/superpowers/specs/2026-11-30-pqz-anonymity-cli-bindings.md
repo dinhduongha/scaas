@@ -162,6 +162,14 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
 5. **The wrappers without PQZ key code.** The refusal-parity spec (§8, question 2) reports that `ua-py`, `ua-go`,
    `ua-cs` and `ua-dart` hold no PQZ key code today. PQP-0115 says every wrapper adds the pool's builders, digests
    and signing calls. All eight, or only the wrappers that offer PQZ calls today? **Answered** (owner 2026-12-09, Q3;
-   PQP-0115's Change): all eight, `ua-dart` in Dart.
+   PQP-0115's Change): all eight. `ua-dart` holds no secret (owner 2026-12-14; PQP-0115's Change of that date,
+   which replaces "`ua-dart` in Dart"): it builds the structs, the digests and the display check in Dart; the
+   derivations, the delivery and every signature are `ua-dart-frb`'s, in Rust. `ua-dart` neither proves nor reads
+   the pool (owner 2026-12-14).
 6. **The browser.** No figure exists for a pool proof on wasm32 without threads. Measure with the L4 build, or leave
-   the pool out of the web build until bridge mode?
+   the pool out of the web build until bridge mode? **Answered in part** (owner 2026-12-14; PQP-0115's Change of
+   that date): where the pool runs on the web is settled. For a JS client and for Dart compiled to the web alike it
+   runs through `ua-rs` compiled to wasm (the PLANNED wasm-bindgen browser binding, Dart through
+   `dart:js_interop`), with no pure-Dart cryptography or prover; a secret stays in the wasm linear memory behind
+   an opaque handle and only public data crosses the JS or Dart boundary. The figure, and with it when the web
+   build takes the pool, stays open.

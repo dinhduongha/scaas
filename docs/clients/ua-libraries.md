@@ -229,10 +229,17 @@ stay as above: `ua-py`, `ua-go`, `ua-cs` and `ua-dart` keep their own ports as t
 | `ua-go` | subpackage `clients/ua-go/wallet`, cgo (the identity port stays cgo-free) | `Close` under a write lock, a finalizer | `[]byte`, `Wipe`; each call on a locked OS thread |
 | `ua-cs` | `Scaas.Ua/Wallet.cs`, P/Invoke with `SafeHandle` | `IDisposable`, freed once | pinned arrays, `CryptographicOperations.ZeroMemory` |
 | `ua-dart` | identity only, no signing | — | — |
+| wasm-bindgen browser binding (PLANNED) | `ua-rs` compiled to wasm32; from JS directly, from Dart compiled to the web through `dart:js_interop` | opaque handles | a secret stays in the wasm linear memory behind its handle; only public data crosses the JS or Dart boundary (owner 2026-12-14) |
 
 Stated gaps: no binding wraps the C calls of the PQZ seed backup ([CLI-SGN-0047](signers-clientkeys.md#CLI-SGN-0047): `scaas_ua_pqz_seed_backup`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`,
 `scaas_ua_pqz_seed_backup_warning`, `scaas_ua_wallet_pqz_held_key`), and none marshals an external signer's callback (each passes NULL
-and expects `KindUnavailable`). The wasm-bindgen browser binding is PLANNED (next, after the size and device numbers).
+and expects `KindUnavailable`). <a id="wasm-browser-binding"></a>The wasm-bindgen browser binding is PLANNED (next, after the size and device numbers).
+**What it carries on the web** (owner 2026-12-14; PLANNED, no code and no test): for a JS client and for Dart compiled to the
+web alike, the Zether pool and the PQZ pool run through `ua-rs` compiled to wasm behind this binding, which Dart reaches
+through `dart:js_interop` (`ua-dart-frb` has no web build, and `ua-dart` neither proves nor reads a pool: the pool specs'
+ZAP-0076 and PQP-0115, Change of 2026-12-14); there is no pure-Dart cryptography or prover for a pool. A secret stays in
+the wasm linear memory behind an opaque handle and only public data crosses the JS or Dart boundary, in line with
+`ua-dart-frb`'s Rust-owned `SecretBytes` rule of 2026-11-06 ([CLI-UAL-0005](#CLI-UAL-0005)).
 Apps do not wrap these: they reach SCaaS through `scaas-sdk` and the bindings generated from it
 ([CLI-SDK-0012](scaas-sdk.md#CLI-SDK-0012); BUILT for the Dart binding, the others PLANNED); the wrappers above stay for clients
 that use the signer without the SDK. BUILT in `ua-rs` for the SDK (SDK plan T2a, T4, T5, T8; each with clientkeys rows first;

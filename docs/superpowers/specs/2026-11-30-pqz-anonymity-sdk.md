@@ -1079,6 +1079,12 @@ under the handle's box key (PQP-0112's Change of the same day: its own key and a
 it was opened over, whichever it is, and hands it back to `ua-rs`. No pool call needs feature `user-profile`.
 "`ua-rs`'s vault", "the vault" and "the device vault" (PQP-0092) read as that box.
 
+**Change (owner 2026-12-14): no count limit, no eviction.** [PQP-0112](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)'s
+Change of this day is the rule: each kept entry is sealed on its own and stored as an item of the `SecureStore`;
+"that box" above reads as the set of those items; a call is handed only the entries of the line or the delivery
+identities it works on; no entry is removed, replaced or refused to make room; a line of unknown value is continued
+by a sealed entry that holds no value and is barred from proving.
+
 <a id="PQP-0118"></a>**PQP-0118 — Quotes and gas rows.** A quote takes the chain profile's gas rows for the entry and the
 variant of PQP-0120 (regular and state apart, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) by CLI-SDK-0009's gas-table
 rule; with no measured row, CLI-SDK-0009's estimate rule (the app's figure and the margin), never a figure in SDK code,
