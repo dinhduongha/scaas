@@ -264,3 +264,21 @@ fn request_record_rows() {
     }
     assert!(zero > 0 && set > 0, "rows of both words");
 }
+
+/// An `msig`'s `updateMsig` blob served with version `2^64 - 1` and itself as its `prev` (a forged trailer): refused,
+/// never a panic; the row unchanged built (the control).
+#[test]
+fn msig_blob_of_the_largest_version_refused() {
+    let s = state();
+    let r = row(&s, "msig/version-0-record-at-version-1/agreed");
+    let mut c = ptrs(r);
+    assert!(check(&s, r, &words(r), &c).is_ok());
+    let blob = c
+        .iter_mut()
+        .find(|(_, b)| b.len() == 1 + 4 + 72 + 60)
+        .unwrap();
+    blob.1[1 + 76 + 32..1 + 76 + 40].fill(0xff);
+    let own = blob.0;
+    blob.1[1 + 76 + 40..].copy_from_slice(&own);
+    assert_eq!(code(check(&s, r, &words(r), &c)), "AnonRequestUnverified");
+}

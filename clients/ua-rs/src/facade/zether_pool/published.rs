@@ -178,7 +178,11 @@ fn structures(reads: &Reads, first: &[u8], mut ptr: [u8; 20]) -> Result<Vec<Stru
         }
         let enabled: [u8; 32] = d[cut..cut + 32].try_into().map_err(unverified)?;
         let v = u64::from_be_bytes(d[cut + 32..cut + 40].try_into().map_err(unverified)?);
-        if out.last().is_some_and(|(_, _, p): &Structure| *p != v + 1) || v == 0 {
+        if v == 0
+            || out
+                .last()
+                .is_some_and(|(_, _, p): &Structure| Some(*p) != v.checked_add(1))
+        {
             return Err(Error::AnonRequestUnverified);
         }
         out.push((d[..cut].to_vec(), enabled, v));
