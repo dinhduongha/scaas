@@ -19,11 +19,21 @@ aerie-falcon = { path = "../../vendor/aerie-49b6c21/crates/aerie-falcon", featur
 # registry's round-3 Falcon for the pre-check of every signature as FnDsa.sol's Falcon.verify does
 aerie-prover = { path = "../../vendor/aerie-49b6c21/crates/aerie-prover", default-features = false, optional = true }
 falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3"], optional = true }
+# backends.sh (Task 9, feature `backend-override`, tests only): AERIE_SIMD_BACKEND and AERIE_KECCAK_BACKEND pick Aerie's
+# back-end, so one CPU runs every vector row with each back-end it has
+aerie-simd = { path = "../../vendor/aerie-49b6c21/crates/aerie-simd", optional = true }
+aerie-keccak = { path = "../../vendor/aerie-49b6c21/crates/aerie-keccak", optional = true }
 
 [features]
 prove = ["dep:aerie-prover", "dep:falcon-rs"]
 # a fault injected into the proof before `prove`'s self-verify (its test and mutant only)
 test-hooks = ["prove"]
+backend-override = [
+  "dep:aerie-simd",
+  "aerie-simd/backend-override",
+  "dep:aerie-keccak",
+  "aerie-keccak/backend-override",
+]
 
 [[test]]
 name = "prove"
@@ -41,7 +51,9 @@ getrandom = { version = "0.2.17", features = ["js"] }
 
 [dev-dependencies]
 # the test proofs (one thread: no `parallel`); the MAX_BODY derivation reads Akita's schedule bound
-aerie-prover = { path = "../../vendor/aerie-49b6c21/crates/aerie-prover", default-features = false, features = ["internals"] }
+aerie-prover = { path = "../../vendor/aerie-49b6c21/crates/aerie-prover", default-features = false, features = [
+  "internals",
+] }
 akita-config = { path = "../../vendor/akita-e023b6a/crates/akita-config" }
 akita-params = { path = "../../vendor/akita-e023b6a/crates/akita-params" }
 akita-schedules = { path = "../../vendor/akita-e023b6a/crates/akita-schedules" }

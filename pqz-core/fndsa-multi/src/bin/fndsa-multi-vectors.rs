@@ -21,6 +21,8 @@
 //!   fndsa-multi-vectors --check [--dir DIR]         regenerate in memory, compare; exit 1 on a difference (first row by id)
 //!   fndsa-multi-vectors --corpus OUT [--k K]       the calibration corpus: OUT/k<k>/<i>.bin, OUT/k<k>/long.bin (one k: --k)
 //!   fndsa-multi-vectors --unpatched-request FILE    kat-8's message and key pairs for unpatched/make.sh (test keys)
+//!   fndsa-multi-vectors --peak-input N DIR         DIR/records.bin (message, keys, signatures) and DIR/input.bin
+//!   fndsa-multi-vectors --peak verify|prove DIR    that one operation over DIR's files (backends.sh peak, Task 9)
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -658,6 +660,47 @@ fn corpus(out: &Path, ks: std::ops::RangeInclusive<u32>) {
     }
 }
 
+/// One valid aggregate of N fresh test records (peak memory, Task 9): DIR/records.bin = message ‖ keys ‖ signatures,
+/// DIR/input.bin = its precompile input.
+fn peak_input(n: usize, dir: &Path) {
+    let mut s = Stream::new(&format!("fndsa-multi/peak/{n}"));
+    let message: [u8; 32] = s.bytes();
+    let pairs: Vec<KeyPair> = (0..n).map(|_| keypair(&s.bytes())).collect();
+    let signatures: Vec<Vec<u8>> = pairs
+        .iter()
+        .map(|kp| sign(&kp.sk, &message, &s.bytes(), &s.bytes()))
+        .collect();
+    let keys: Vec<Vec<u8>> = pairs.iter().map(|kp| kp.pk.clone()).collect();
+    let proof = prove(&message, &refs(&keys), &refs(&signatures)).expect("a peak input proves");
+    let mut records = message.to_vec();
+    keys.iter()
+        .chain(&signatures)
+        .for_each(|v| records.extend_from_slice(v));
+    fs::create_dir_all(dir).unwrap();
+    fs::write(dir.join("records.bin"), records).unwrap();
+    fs::write(
+        dir.join("input.bin"),
+        input(n as u16, &message, &keys, &proof),
+    )
+    .unwrap();
+}
+
+/// One verify or one prove over [`peak_input`]'s files, nothing else.
+fn peak(op: &str, dir: &Path) {
+    match op {
+        "verify" => verify(&fs::read(dir.join("input.bin")).unwrap()).expect("verifies"),
+        "prove" => {
+            let r = fs::read(dir.join("records.bin")).unwrap();
+            let n = (r.len() - 32) / (897 + 666);
+            let (keys, signatures) = r[32..].split_at(897 * n);
+            let keys: Vec<&[u8]> = keys.chunks(897).collect();
+            let signatures: Vec<&[u8]> = signatures.chunks(666).collect();
+            prove(&r[..32], &keys, &signatures).expect("proves");
+        }
+        _ => panic!("--peak verify|prove DIR"),
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |name: &str| {
@@ -685,6 +728,20 @@ fn main() -> ExitCode {
             None => 3..=9,
         };
         corpus(Path::new(&out.expect("--corpus needs a path")), ks);
+        return ExitCode::SUCCESS;
+    }
+    if let Some(n) = flag("--peak-input") {
+        let n: usize = n.and_then(|n| n.parse().ok()).expect("--peak-input N DIR");
+        let at = args.iter().position(|a| a == "--peak-input").unwrap();
+        peak_input(n, Path::new(args.get(at + 2).expect("--peak-input N DIR")));
+        return ExitCode::SUCCESS;
+    }
+    if let Some(op) = flag("--peak") {
+        let at = args.iter().position(|a| a == "--peak").unwrap();
+        peak(
+            &op.expect("--peak verify|prove DIR"),
+            Path::new(args.get(at + 2).expect("--peak verify|prove DIR")),
+        );
         return ExitCode::SUCCESS;
     }
     if let Some(file) = flag("--unpatched-request") {

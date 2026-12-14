@@ -18,7 +18,8 @@
 | `tests/vectors.rs`, `tests/corpus.rs` | the vector rows through `verify` (and `prove` with the feature); the corpus (ignored: `FNDSA_MULTI_CORPUS=DIR`) |
 | `tests/prove.rs` | feature `test-hooks`: valid records, the message length, counts and keys, a signature valid only under FN-DSA framing, the non-canonical bodies (−0, 2,048, a non-zero tail), the self-verify |
 | `tests/entropy_check.rs` | the integer min-entropy check of Akita patch `0001` against the float oracle |
-| `wasm32/` | the same check natively and in `wasm32-unknown-unknown` under Node (`run.sh`) |
+| `wasm32/` | the same check natively and in `wasm32-unknown-unknown` under Node (`run.sh`); the vector reports and kat-8 proved in wasm32 (`vectors.mjs`, for `backends.sh`) |
+| `backends.sh` | Task 9: every vector row and proof per back-end of the CPU (`native`: scalar, AVX2; scalar and NEON on CI's arm64 job; AVX-512 path: upstream selection kept, not tested (owner 2026-12-14)), in wasm32 with and without `simd128` (`wasm32`), peak memory at N = 1, 64, 512 (`peak`), the panics before the clock patch (`red`); through `scripts/capped` |
 
 ## Inventory of the verify path (plan Task 2)
 
@@ -84,7 +85,7 @@ them: `OnceLock` in `aerie-falcon/src/protocol/pcs/setup.rs:88` (catalog validat
 ### `unsafe`
 
 On the verdict path: SIMD kernels, each behind the run-time selection below and with a scalar twin. Their verdicts
-must equal the scalar back-end's on every vector (plan Task 9: scalar, AVX2, NEON under qemu-user, wasm32 `simd128`).
+must equal the scalar back-end's on every vector (plan Task 9: scalar, AVX2, NEON on CI's arm64 runner (owner 2026-12-14), wasm32 `simd128`).
 The other three files: `akita-params/src/layout/flat_matrix.rs:385`, `akita-types/src/proof/containers.rs:148, 162`
 (slice reinterpretation of coefficient arrays).
 

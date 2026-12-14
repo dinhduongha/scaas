@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The wasm32 side of pqz-core/fndsa-multi's checks (run.sh): built for wasm32-unknown-unknown, run under Node, compared
-# with the native run of the same code.
+# The wasm32 side of pqz-core/fndsa-multi's checks: built for wasm32-unknown-unknown, run under Node, compared with the
+# native run of the same code: the Akita entropy grid (Task 2, run.sh); one verdict per vector row and kat-8 proved in
+# wasm32 (Task 9, ../backends.sh).
 [package]
 name = "fndsa-multi-wasm32"
 version = "0.0.0"
@@ -19,6 +20,9 @@ path = "src/main.rs"
 
 [dependencies]
 akita-challenges = { path = "../../../vendor/akita-e023b6a/crates/akita-challenges" }
+# Task 9: the crate's verify and prove over smartcontracts/vectors/fndsa-multi/vectors.json
+fndsa-multi = { path = "..", features = ["prove"] }
+serde_json = "1"
 
 [profile.release]
 debug = false
@@ -26,3 +30,5 @@ debug = false
 # as ../Cargo.toml: getrandom 0.2's JS backend for wasm32-unknown-unknown (akita-algebra turns getrandom on)
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2.17", features = ["js"] }
+# Task 9: the exports of vectors.mjs (the version of the lock, as getrandom's `js` takes it; CLI 0.2.130)
+wasm-bindgen = "0.2"

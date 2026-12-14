@@ -58,6 +58,16 @@ fn named(row: &Value) -> Refusal {
     }
 }
 
+/// backends.sh (Task 9): the back-end the environment asks for is the one Aerie runs.
+#[cfg(feature = "backend-override")]
+#[test]
+fn the_requested_back_end_runs() {
+    let want = std::env::var("AERIE_SIMD_BACKEND").unwrap_or_else(|_| "auto".into());
+    if want != "auto" {
+        assert_eq!(aerie_simd::Backend::selected().name(), want);
+    }
+}
+
 #[test]
 fn known_answers_are_their_fields_and_verify() {
     let v = file();

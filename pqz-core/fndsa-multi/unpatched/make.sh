@@ -20,7 +20,10 @@ echo "unpatched: fetch Aerie $commit"
 git init -q "$t/aerie"
 git -C "$t/aerie" fetch -q --depth 1 https://github.com/a16z/aerie "$commit"
 git -C "$t/aerie" checkout -q FETCH_HEAD
-[ "$(git -C "$t/aerie" rev-parse HEAD)" = "$commit" ] || { echo "unpatched: not $commit" >&2; exit 1; }
+[ "$(git -C "$t/aerie" rev-parse HEAD)" = "$commit" ] || {
+    echo "unpatched: not $commit" >&2
+    exit 1
+}
 
 echo "unpatched: the request (kat-8's message and test key pairs)"
 (cd "$crate" && cargo run --locked --release -q --features prove --bin fndsa-multi-vectors -- --unpatched-request "$t/request.txt")

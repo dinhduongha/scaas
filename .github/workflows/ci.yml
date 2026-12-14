@@ -57,6 +57,11 @@
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first); nethermind/mldsa_rows.mjs --check (FP-7);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15,
 #                  pool_merkle (op 13) and the Falcon export's fndsa run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/)
+#   fndsa-multi-arm64: on ubuntu-24.04-arm (owner 2026-12-14: the NEON path on CI); scripts/vendor.sh install core, then check core;
+#                  in pqz-core/fndsa-multi: ./backends.sh native, the x86-64 run's commands: per back-end of the CPU (scalar,
+#                  neon; AERIE_SIMD_BACKEND, AERIE_KECCAK_BACKEND, --features test-hooks,backend-override) cargo test --locked
+#                  --release --test vectors and fndsa-multi-vectors --check (every row its word and refusal, every proof byte for
+#                  byte: the NEON run against the scalar one)
 #   nethermind-plugin: per PQZ set (matrix n2048-kmax1024, n2304-kmax4096, n2560-kmax16384, n2816-kmax65536), in pqz-core: cargo build --release --locked
 #                  --no-default-features in ffi (pqzl-rust,set-<set>) and nethermind/fault-hooks (pqz-ffi/set-<set>; its library = bin/test-hooks/libpqz_ffi.so);
 #                  nethermind/ref.sh; python3 -I nethermind/corpus.py bin/corpus.jsonl (at a set with pool vectors also corpus.py --pool, PQZ_POOL_CORPUS); nethermind/run-tests.sh (the plugin's dotnet test in the pinned SDK
@@ -328,6 +333,7 @@ jobs:
       docs: ${{ steps.f.outputs.docs }}
       clientkeys: ${{ steps.f.outputs.clientkeys }}
       pqz: ${{ steps.f.outputs.pqz }}
+      fndsa_multi_arm64: ${{ steps.f.outputs.fndsa_multi_arm64 }}
       nethermind_plugin: ${{ steps.f.outputs.nethermind_plugin }}
       zether_prover: ${{ steps.f.outputs.zether_prover }}
       scaas_ct: ${{ steps.f.outputs.scaas_ct }}
@@ -1117,6 +1123,32 @@ jobs:
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
           # the oracle's unit tests (op15_expectation_exact: op 15's digest for exactly 0f00000000, the pool self-test)
           (cd fuzz && cargo test --release)
+
+  # fndsa512-multi on AArch64 (plan 2026-12-13-fndsa-multi-l01 Task 9; owner 2026-12-14: the NEON path runs on CI): every
+  # vector row and every proof with the scalar and the NEON back-ends, the commands of the x86-64 run
+  fndsa-multi-arm64:
+    needs: changes
+    if: needs.changes.outputs.fndsa_multi_arm64 == 'true'
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: pqz-core/fndsa-multi
+    steps:
+      - uses: actions/checkout@v7
+      # Aerie and Akita with their patch files, falcon-rs 0.4.0 and 0.3.1 (scripts/vendor.sh, ARCH-POS-0024)
+      - name: vendor/ group core at its pins
+        working-directory: .
+        run: |
+          scripts/vendor.sh install core
+          scripts/vendor.sh check core
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pqz-core/fndsa-multi
+      - name: every vector row and proof per back-end (scalar, neon)
+        run: ./backends.sh native || { tail -n 60 target/backends/native.log; exit 1; }
 
   # The Nethermind plugin's NUnit suite (pqz-core/nethermind/run-tests.sh) at each parameter set: the set's libpqz_ffi.so
   # (release) and its fault-hook library (pqz-ffi with test-hooks), ref.sh (the pinned Nethermind image's assemblies),

@@ -106,6 +106,16 @@ JOBS = {
     ]
     + VENDOR
     + RT,
+    # fndsa512-multi on AArch64 (plan 2026-12-13-fndsa-multi-l01 Task 9; owner 2026-12-14): the crate, the patch files of
+    # the Aerie and Akita it builds, the vendor script, the vectors it reads
+    "fndsa-multi-arm64": [
+        "pqz-core/fndsa-multi/",
+        "vendor/aerie-49b6c21",
+        "vendor/akita-e023b6a",
+        "scripts/vendor.sh",
+        "smartcontracts/vectors/fndsa-multi/",
+    ]
+    + RT,
     # the Nethermind plugin's suite (run-tests.sh) at the four sets: the plugin, the library it loads and what that builds,
     # the set parameters, the vectors its corpus reads
     "nethermind-plugin": [
@@ -232,7 +242,7 @@ GROUPS = {
     ]
     + [j for j in JOBS if j.startswith("scaas-sdk")]
     + [j for j in JOBS if j.startswith("ua-")],
-    "ci-full-pqz": ["pqz"],
+    "ci-full-pqz": ["pqz", "fndsa-multi-arm64"],
     "ci-full": list(JOBS),
 }
 
@@ -549,7 +559,17 @@ if __name__ == "__main__":
     assert needed(["docs/x.md"], ["bug", "ci-full-node"]) == needed(
         ["docs/x.md"], ["ci-full-node"]
     )  # other labels ignored
-    assert needed([""], ["ci-full-pqz"]) == {j: j in ("pqz", "docs") for j in JOBS}  # manual run
+    assert needed([""], ["ci-full-pqz"]) == {j: j in ("pqz", "fndsa-multi-arm64", "docs") for j in JOBS}  # manual run
+    for p in (
+        "pqz-core/fndsa-multi/src/lib.rs",
+        "vendor/aerie-49b6c21.local/0004-round3.patch",
+        "smartcontracts/vectors/fndsa-multi/vectors.json",
+    ):
+        assert needed([p])["fndsa-multi-arm64"], p
+    assert (
+        not needed(["pqz-core/ffi/src/x.rs"])["fndsa-multi-arm64"]
+        and not needed(["vendor/aerie-49b6c21.VENDORED.md"])["fndsa-multi-arm64"]
+    )
     # Markdown and everything under runs/ start only `docs`; code beside them still counts
     only_docs = {j: j == "docs" for j in JOBS}
     for p in (
@@ -579,6 +599,7 @@ if __name__ == "__main__":
         "node",
         "scaas-pqz-verifier",
         "pqz",
+        "fndsa-multi-arm64",
         "nethermind-plugin",
         "zether-prover",
         "scaas-ct",
