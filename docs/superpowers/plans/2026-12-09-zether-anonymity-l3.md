@@ -1320,6 +1320,12 @@ spent by another. Each page set carries the tree's `nextIndex` word, and a disca
 forms: its change position holds another leaf (the replaced leaf), and the tree ends at that position (the
 shortened tree: `nextIndex` equals it and the leaf pages stop below it).
 
+**Added (fix round 6, R6-1):** each page set carries the delivery pages and the delivery count of the same read.
+The transfer line's second change has its delivery record, with the creator memo, in those pages; the same
+history is given once more with the delivery pages stopping below that record (the memo withheld), and the
+unpassed own line's changes have no delivery record, with records before and after their positions. A line of a
+value under the bound whose second spend is an in-pool transfer stands beside the above-bound one.
+
 **Required properties of the rows:** from one fixed history on a BUNDLE and on a COMPACT token (ZAP-0053's recovery
 list: a hidden and a public self-deposit, two partial withdraws, one hidden-amount, a ragequit, a received note, a
 `CREATOR` deposit for another owner with the payee's withdraw and the creator's ragequit of the change, a `LINEAGE`
@@ -1458,7 +1464,8 @@ authenticated under the handle's key and of one fixed length whatever the line's
   that head's position as a public output. The next run takes the box, its new pages and the leaf words at
   those positions, rechecks each head against `leaves[leafIndex]` (Task 10's rule) and goes on from it. A run
   needs of a line its head and the spend records of the pages given, never its earlier spends: a line takes any
-  number of runs, and each run has the page run's bound (Task 24).
+  number of runs, and each run has the page run's bound (Task 24). Under `CREATOR` the change of an unpassed
+  note's spend also takes the delivery pages (fix round 6, R6-1, below).
 - A line starts at its root: the seed and its deposit record, its delivery record, or an imported entry. The
   head that follows a spend supersedes its line's earlier head; a root entry (reopenable, imported) is never
   replaced and stays beside its line's head (controller call 12: nothing is displaced).
@@ -1483,9 +1490,10 @@ position give the next nullifier). **Under `CREATOR` it also holds what the chan
 round 5, R5-2): the change note's `passed` flag and its owner address. `ρ′` alone matches the next nullifier
 and no more: the secret of the change that spend makes is `hash2(RHO, ρ′, 0)` for a passed note and a
 `ρ′_free` over the nullifier and `owner2` for an unpassed one (ZAP-0033, ZAP-0053), and a spend record carries
-neither the flag nor an owner, so without them the line would end at its second spend. Neither is a value, and
-neither is an output. After an in-pool transfer the entry holds the owner and the flag its change leaf's
-creator memo gives (ZAP-0053 (2)). The run goes on only where ZAP-0053's continuation rule lets a known-value
+neither the flag nor an owner, so without them the line would end at its second spend. Neither is a value. The
+owner address is no output; `passed` stays the public output `poolRecover` returns for a note (ZAP-0074; fix
+round 6, R6-3), and the sealed entry is never given in clear. After an in-pool transfer the entry holds the
+owner and the flag its change leaf's creator memo gives (ZAP-0053 (2)), read as R6-1 below says. The run goes on only where ZAP-0053's continuation rule lets a known-value
 line go on: past a spend whose change took another seed's `ρ′_free` the successor is `not followed`, no entry
 is written for it and nothing is a fault. It is bound to canonical data where a head is bound by its rebuilt
 leaf: a later run uses it only when the leaf word at its position in the pages given equals the word it holds;
@@ -1494,6 +1502,30 @@ it, and the line starts again at its root; below the count with the word not giv
 head: the next nullifier matched in the spend pages, each spend by its record's public values, a `wMemo` amount
 `unverified`, every value that takes `v` returned `unknown` or `above bound` (ZAP-0078's display states). It is
 barred from proving: Task 17's call refuses it.
+
+**Added (fix round 6, R6-1): under `CREATOR` the delivery pages settle a change's owner.** The spend of an
+unpassed note may be an in-pool transfer (ZAP-0033: `x·passed = 0`): its change is then the payee's, at `a_k`
+and passed, and its `ρ′_free` takes that address (ZAP-0053). No spend record says which it was and the head
+holds the old owner. The new owner and flag are in the creator memo, a field of the change leaf's delivery
+record (ZAP-0055; ZAP-0053 (2): "the owner first"), which the whole run reads in the delivery pages. A
+continuation reads them too. Required, for an ordinary head and for a `head, value unknown` entry alike:
+- A run that follows the spend of an unpassed note is handed the delivery records of whole ordered pages and
+  the delivery count of the same read. A passed note's spend takes none: it cannot transfer and its `ρ′` is
+  chained.
+- The change's position is **settled** in two ways. A record of those pages names it: its memo is opened under
+  the creator memo key of the leaf word the run reads at that position, so a record of a discarded checkpoint
+  does not open; a memo that opens gives the owner and the flag, and one that does not (a dummy, another
+  seed's) leaves the change as own. Or the pages show that no record names it: the contract keeps at most one
+  delivery record per leaf, in rising leaf order (`ZetherPoolLib._storeDelivery`), so two neighbouring records
+  of one page run below and above the position, or a run that ends at the delivery count with its last record
+  below it, is canonical absence, and the change is own.
+- A position not settled (no delivery pages or no count given, or the pages stop before they pass the
+  position) is **deferred**: the run does not follow that spend, returns the head as it was, derives nothing,
+  writes no entry, and names the position in its result as waiting for its delivery pages, an outcome apart
+  from `not followed` and from a fault. A later run handed the evidence goes on from the same head. The run
+  never takes a missing record for an own change: that would seal an entry with the old owner, and the line
+  would end at its next spend with nothing reported.
+- A settled run's result equals the whole run's over the same pages.
 
 **Added (plan review U-11; restated from ZAP-0053 (1) and (3) on `dev`, Codex L3L4 D-4, D-10):**
 - *The pool branch of the transfer recovery.* `zether-prover`'s recovery of a commit-reveal transfer compares the
@@ -1560,14 +1592,24 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   stale, nothing derived, the line again from its root; that entry handed to Task 17's call: `Argument`, no
   proof, beside the ordinary head's proof; under `vectors` the entry's fields listed: none is a value; the `CREATOR` lines of unknown value (R5-2),
   each of three spends followed in three runs of one spend record, every run given only the entry the run
-  before returned, its one record and the leaf word: the unpassed own line, the passed line read by its
+  before returned, its one record, the leaf word and the delivery pages that settle the change's position
+  (R6-1): the unpassed own line, the passed line read by its
   creator and the line whose second spend is an in-pool transfer each equal to the whole run, the third spend
   found (red while the entry holds `ρ′` alone: the second run cannot write the next entry and the third finds
-  nothing); the unpassed delivery spent by another seed: its builder's runs end at that spend, successor `not
+  nothing); the delivery pages (R6-1): the transfer line's second run handed the change's delivery record
+  writes an entry for the payee's passed note and the third run finds the payee's spend (red while a run takes
+  only the entry, the record and the leaf word: no entry, or one with the old owner); the same run with the
+  delivery pages withheld, and with pages that stop below the change's position: the head returned as it was,
+  not advanced, no entry written, the position named as waiting, no fault; that head handed again with the
+  pages: equal to the whole run; the unpassed own line's run over pages that pass its change with no record:
+  advanced as own change; the same three rows from an ordinary head on the line under the bound; a delivery
+  record of the discarded checkpoint at the change's position: its memo does not open; the unpassed delivery spent by another seed: its builder's runs end at that spend, successor `not
   followed`, no entry returned for it, no fault; the shortened tree (R5-3), apart from the replaced leaf: the
   page set whose tree ends at the removed change's position given to the run after that spend was followed,
   for an ordinary head and for a `head, value unknown` entry: each stale, nothing derived, the result equal to
-  a whole run over the pages now given and the note before it spendable again (red while a missing word reads
+  a whole run over the pages now given; on the ordinary line the note before it is spendable again by Task
+  17's call; on the line of unknown value (fix round 6, R6-2) the head before it is canonical again, still of
+  unknown value, followed from by the next run, and Task 17's call handed it is `Argument`, no proof (red while a missing word reads
   as "not given": the head is returned and the line never restarts); the control, a head below the leaf count
   with its leaf word withheld: returned as it was, not advanced; a change note spent by Task 17's call from the head entry a run left (R3-2); the above-bound hidden
   self-deposit (R3-3): `own or outgoing, undetermined` with the amount `above bound` and never `outgoing` (red
@@ -1595,7 +1637,10 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   `wd-takes-unknown-value-head` (in Task 17's call: the entry's mark not read) killed by this task's refusal
   row (R4-4; listed here by R5-6); `rec-unknown-head-always-chained` (the `passed` flag not kept: every
   `CREATOR` continuation takes `hash2(RHO, ρ′, 0)`) killed by the unpassed own line's three runs, and
-  `rec-unknown-head-always-free` (the reverse) killed by the passed line's (R5-2); `rec-head-past-tree-end-kept`
+  `rec-unknown-head-always-free` (the reverse) killed by the passed line's (R5-2);
+  `rec-transfer-keeps-old-owner` (the memo's owner and flag not taken into the next head) killed by the
+  transfer line's three runs, on both kinds of head, and `rec-delivery-unsettled-as-own` (a change with no
+  delivery evidence advanced as own) killed by the withheld-pages rows (R6-1); `rec-head-past-tree-end-kept`
   (a head at or above the leaf count returned as it was) killed by the shortened-tree row, on both kinds of
   head (R5-3); `rec-above-bound-unrebuilt-as-outgoing` killed by the above-bound self-deposit row (R3-3); each
   of the others killed by its row.
@@ -1911,8 +1956,9 @@ Named so that no task above grows into it; none of it is built here.
   lines or positions it names, with no limit on their number and none removed for room (ZAP-0078's Change of
   2026-12-14), dropping a superseded head, the payee's UA and paid request kept beside an outgoing deposit and
   the choice to resend, what is shown for a line of unknown value, passing each run the leaf words at the
-  positions the run before returned and the tree's leaf count of the same read (fix round 3, R3-1, R3-2; fix
-  round 4, R4-2, R4-4; fix round 5, R5-3), the view-key `check`'s confirmation (`ViewKeyCheckUnconfirmed`), every read (which pages, which block,
+  positions the run before returned and the tree's leaf count of the same read, and under `CREATOR` the
+  delivery pages and delivery count of that read, a run that answered waiting given again with them (fix round
+  3, R3-1, R3-2; fix round 4, R4-2, R4-4; fix round 5, R5-3; fix round 6, R6-1), the view-key `check`'s confirmation (`ViewKeyCheckUnconfirmed`), every read (which pages, which block,
   which nodes; ZAP-0056), the reference string's download,
   the wallet rule of ZAP-0054 (on by default, the per-family switch, the auto-split, the first receive), the
   warnings of ZAP-0052 and ZAP-0059, quotes and events.
