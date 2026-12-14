@@ -328,7 +328,11 @@ fn native_id_ragequit_under_the_registry_domain() {
         registry: &foreign,
     };
     let r = sign_ragequit(&d, &rq.fields, &rec, &shown, &by);
-    assert_eq!((r.err(), c.count()), (Some(Error::Argument), 1));
+    assert_eq!(
+        (r.err(), c.count()),
+        (Some(Error::Argument), 1),
+        "a registry domain of another chain word"
+    );
 }
 
 /// ZAP-0022, ZAP-0075's cooperative paragraph (U-6): under `LINEAGE` a deposit for another owner; the owner's proof takes
@@ -514,7 +518,7 @@ fn creator_proof_from_an_incoming_key_opening() {
                 value: V,
             },
         )
-        .unwrap();
+        .expect("the spend handle's CREATOR ragequit");
     assert_eq!(
         (rq.circuit_id, &rq.public),
         (17, &public),
