@@ -431,6 +431,16 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
 
     // ------------------------------------------------------------------ the packed fields (PQP-0027's wire form)
 
+    /// PQP-0027 (plan Task 14 property 2, `packed_no_unused_bit_assert`; controller call T14-1, option (b')): no packed
+    /// field has a bit that belongs to no coefficient, `N·PACK_BITS` (a `u`) and `16·PACK_BITS` (a `v`) multiples of 8,
+    /// read from `PqzSet`. A forge test at every pool set (the default here, the others on CI) in place of the
+    /// compile-time assertion, which solc cannot state over `PqzSet`'s library members without a generator change.
+    function test_packed_noUnusedBit() public {
+        vm.skip(!PqzSet.HAS_POOL);
+        assertEq(PqzSet.N * PqzSet.PACK_BITS % 8, 0, "N*PACK_BITS");
+        assertEq(16 * PqzSet.PACK_BITS % 8, 0, "16*PACK_BITS");
+    }
+
     /// PQP-0027's table (`PqzPoolPackedCases`) on `mtxPoolWithdrawHidden` and on `poolWithdrawHiddenStatement`, an `OPTIONAL`
     /// token (all three fields present): the positive control first (the view's statement; the entry lands, then rolled
     /// back), then one change at a time per field, each refused with the table's error by both.
