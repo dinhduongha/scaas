@@ -13,14 +13,17 @@ LE_PIN=53da5982597709ba0fdf94ea37a84d822310fd84
 LK=$(cd "$1" && pwd)
 LE=$(cd "$2" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
-[ "$(git -C "$LK" rev-parse HEAD)" = $LK_PIN ] && [ -z "$(git -C "$LK" status --porcelain)" ] || {
-    echo "leaky-LWE-Estimator must be at $LK_PIN and clean" >&2
-    exit 1
+# at its pin and clean, as kmax65536-pool/at_q.sh's pinned(): a git status that fails is a refusal, never an empty,
+# clean answer (review of 2026-12-14, round 2, A-3)
+pinned() {
+    c=$(git -C "$1" rev-parse HEAD 2>/dev/null) && st=$(git -C "$1" status --porcelain 2>/dev/null) || c=
+    if [ "$c" != "$2" ] || [ -n "$st" ]; then
+        echo "$3 must be at $2 and clean" >&2
+        exit 1
+    fi
 }
-[ "$(git -C "$LE" rev-parse HEAD)" = $LE_PIN ] && [ -z "$(git -C "$LE" status --porcelain)" ] || {
-    echo "lattice-estimator must be at $LE_PIN and clean" >&2
-    exit 1
-}
+pinned "$LK" $LK_PIN leaky-LWE-Estimator
+pinned "$LE" $LE_PIN lattice-estimator
 SETS=$(cd "${SETS_DIR:-$HERE/../../../params/sets}" && pwd)
 exec docker run --rm --tmpfs /w --network none --memory "${MEM:-6g}" --cpus "${CPUS:-4}" -e PYTHONUNBUFFERED=1 -e SET="${SET:-}" -e PYTHONPATH=/le -e LE_COMMIT=$LE_PIN -e LK_COMMIT=$LK_PIN -e SMOKE="${SMOKE:-}" \
     -v "$LK":/lk:ro -v "$LE":/le:ro -v "$HERE":/p:ro -v "$SETS":/sets:ro --entrypoint /bin/sh "$IMG" -c \

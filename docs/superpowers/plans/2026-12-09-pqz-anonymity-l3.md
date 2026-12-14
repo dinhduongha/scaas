@@ -365,8 +365,11 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
   accept twin (an import naming another UA than the bytes' among them). **Eight key rows** (owner 2026-12-14,
   PQP-0126): the lengths `644 + 60c` (scope 0) and `716 + 60c` (scope 1) pinned by a test over several counts; the
   same export bytes from a build at each of the four pool sets; a six-row form of each scope, its `check`
-  recomputed over its own bytes, refused `Argument` beside its eight-row accept twin (`six_row_export_refused`);
-  mutant `viewkey-six-rows-accepted` (the length check taking either row count) killed by that test.
+  recomputed over its own bytes, refused `Argument` beside its eight-row accept twin (`six_row_export_refused`),
+  **with the parser's entry counter at 0** as `import_length_before_parse` asserts it (review of 2026-12-14,
+  round 2, E-4: a six-row form that passes a weakened length check may still fail in the parser, so the error
+  alone does not show the length check); mutant `viewkey-six-rows-accepted` (the length check taking either
+  row count) killed by that test's counter.
 
 **Restated from the spec (round 2):** PQP-0126 (verdict P-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; PQP-0114's row); a handle's own export (a full handle's incoming key, a shared handle's per-version one) does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (PQP-0116, PQP-0117; L4 Task 16), not this layer's. Test: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the returned `check` differs from the one the export's row showed, the genuine bytes returning the shown value as control.
 

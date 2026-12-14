@@ -184,6 +184,10 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
   --features <the same> -- -D warnings`.
 - **G-sets** (Tasks 10, 11, 19, 20, 27, 28, 30, 32, whose bytes or figures differ per set): the task's tests at the
   three other pool sets, `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
+  **At `n2816-kmax65536`** (hidden deposits off, CTR-PQZ-0010; review of 2026-12-14, round 2, D-5) a test that
+  lands a hidden deposit is not run as a landing: its row there is the refusal (`AnonDepositUnavailable` before
+  step 1, zero sends), a step-2 test has no row (no pending credit exists), and every test that spends a note
+  takes it from a public deposit on a `CUSTOM` fixture token with denominations (a `DEFAULT` pool has none).
 - **G-op** (every task that edits `src/op/` or `src/confidential/{mod,pqz,pqz_debit,verdict}.rs`): the suites
   those files hold, `--lib op::tests --test confidential --test confidential_pqz --test wallet_ops --test handoff`.
 - **G-rpc** (Tasks 1, 7, 21): from `clients/scaas-rpc`, `../../scripts/capped cargo test --locked --all-features`
@@ -961,14 +965,27 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   continuation that does not fit and the largest fitting quorum, equal to the decision the deposit call makes.
 - **At a set with unfit depositor kinds** (owner 2026-12-14; today `n2816-kmax65536`; the contract spec's
   [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)), required: a hidden deposit by a depositor
-  whose key kind is on the set's list is refused `AnonDepositUnavailable` before step 1 with zero sends, the list
-  read from the set's release data and equal to the token's (a row added to the data moves the decision; none
-  kept by hand); a two-step withdraw whose step B would be over 2^24 with its verdict is refused
+  whose key kind is on the set's list is refused `AnonDepositUnavailable` before step 1 with zero sends. **The
+  list's source** (review of 2026-12-14, round 2, D-6): the set's generated data, which the L2 plan's Task 4c
+  writes from the same `set.toml` field and in the same `gen_set.py` run as the token's `PqzSet` constant,
+  beside the set's `SET_DIGEST` (no list kept by hand, none in SDK code; a kind added to the data moves the
+  decision). It is used only for a token whose `pqzSet()` returns that digest: with the data missing, or of
+  another digest than the token's (an SDK built before the list changed, a stale empty list), the hidden deposit
+  is refused `AnonDepositUnavailable` with zero sends, at every set. A two-step withdraw whose step B would be
+  over 2^24 with its verdict is refused
   `AnonContinuationUnfit` before step A with zero sends, and the same withdraw with the empty verdict is admitted;
+  a linked withdraw, public or hidden, whose link transaction would be over 2^24 with its verdict is refused
+  `AnonContinuationUnfit` before its first transaction with zero sends (round 2, B-7; the link is a mandatory
+  continuation, priced as step B is);
   the public deposit and the public ragequit of the same depositor are not refused by this rule. Tests, each
   beside its positive control and with zero sends asserted on the counting gateway and RPC list:
   `n2816_listed_kind_hidden_deposit_refused_zero_sends`, `n2816_stepB_verdict_over_cap_refused_before_stepA`,
-  `n2816_listed_kind_public_paths_open`; mutants `unfit-list-ignored`, `unfit-list-by-set-name` and
+  `n2816_listed_kind_public_paths_open`, `unfit_list_data_missing_refused_zero_sends` and
+  `unfit_list_digest_mismatch_refused_zero_sends` (the token's `pqzSet()` another word than the data's; the
+  control: the matching digest with an empty list admits), `n2816_link_verdict_over_cap_refused_before_first_send`
+  (the public and the two-step form; the controls: the same withdraw on a token without the link, and with the
+  link and the empty verdict, admitted); mutants `unfit-list-ignored`, `unfit-list-by-set-name`,
+  `unfit-list-missing-means-empty`, `unfit-list-digest-unchecked`, `link-priced-with-empty-verdict` and
   `stepB-priced-with-empty-verdict` (step B always priced at the empty verdict), each killed by its test.
 
 - [ ] **Step 1: Write the failing tests** (§10's pins, each figure asserted): the floor table per set and its

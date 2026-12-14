@@ -576,7 +576,37 @@ set's list is refused `PoolDepositorKindUnfit()`, on both forms of the entry, wi
 constant of `PqzSet`, written by `gen_set.py` from the set's `set.toml` as `POOL_MERGED_WITHDRAW` is, naming each
 kind; the token reads the list, never the set's name. It is empty at the three other pool sets. At
 `n2816-kmax65536` it holds every holder kind, and a kind leaves it only by the measurement §10 states. No other
-entry reads it: the public deposit (PQP-0024), every withdraw and both ragequits are unchanged.
+entry reads it: the public deposit (PQP-0024), every withdraw and both ragequits are unchanged. The constant is
+part of the set's generated block, so of `SET_DIGEST` (CTR-PQZ-0042), at every set.
+
+Everything op 1 stores (the op blob, the memo, the auditor copy) is stored as for any transfer, so the depositor's seed
+recovers the credit's randomness (CTR-PQZ-0023) and the auditor on `FULL` reads the amount. **On an opening token**
+(Codex ALL-5, RR-2) the sink has no reader of its own, so no honest receiver checks `openingAuditor` for the auditor.
+Step 1 carries the auditor leg exactly when op 1 does: always on `FULL`, never on `NONE`, at the depositor's choice on
+`OPTIONAL` (op 1's rule; the pool's own outputs always carry it, PQP-0035). The **auditor's sink read**, for a credit
+that carries `v_a`, is CTR-PQZ-0040's check with the recipient opening absent by rule (`toUA = POOL_SINK`): it opens
+`O_a`, re-derives the leg from `seed_leg`, re-encrypts `v_t` under `pk_pool` and `v_a` under its key at the recorded
+version, and reads the digits only when both give the same digits byte for byte and `O_a` is the deterministic
+opening; otherwise the credit is `Unreadable`, and nothing applies the auditor's PQZ key to it. **The condition that
+keeps `FULL`** is the payee's: a delivery for a hidden deposit on an opening token seals that leg's `seed_leg` (PQP-0081),
+and the payee's wallet checks before it shows the note (PQP-0092): **always the sink leg** (`u`, `v_t` re-encrypted
+under `pk_pool` to the sealed `v`'s digits, byte for byte) and **the auditor leg and `O_a` exactly when the
+authenticated step-1 record carries them** (the blob's auditor flag; a credit without them, on `NONE` or an
+auditor-off `OPTIONAL` step 1, is accepted on the sink leg alone: the auditor has nothing to read there). So an honest
+payee never accepts a note whose step-1 auditor opening is wrong (the sender's loss, as CTR-PQZ-0040 states for any
+credit). **A line that first passes to another owner** (Codex RR-3; `CREATOR` only, the one mode with an in-pool
+pass, and a line passes once): the passer of a `β = 0` note of a hidden-deposit line on an opening token holds the
+line's step-1 `seed_leg` (the depositor from its seed; a direct payee of a `β = 0` deposit from its delivery), and the
+pass delivery seals it (`seedLeg`, PQP-0081); the pass payee runs the same check on the label's step-1 credit before it
+shows the passed change, recovering the digits from `v_t − pk_poolᵀr − e2 = Δ·d` as the depositor's recovery does
+(PQP-0091), and drops a pass whose line fails it. So a self-deposit whose auditor opening is unreadable reaches no
+honest third party through a pass; the pass payee learns the line's deposit amount (§13; controller call 37). A line
+never passed to an honest party has none: a depositor's wallet that skips the check is the case CTR-PQZ-0037 already
+states for every opening-token credit between colluding wallets (a colluding pass payee included); under
+`CHAIN_DERIVED` the auditor's tool lists every `Unreadable` sink credit, and the issuer may exclude its deposit
+(PQP-0037), which leaves only its depositor's ragequit; under `ALL` such a self-deposit's value circulates unaudited
+inside its own line until it leaves the pool, where every payout is audited (a hidden payout's opening is checked by
+its recipient, a public one is public).
 
 ### 6.2 Hidden deposit, step 2: `R_NOTE_IN`
 
@@ -1263,14 +1293,17 @@ rules below follow the measured figures]:
 |---|---|---|---|
 | Step B, the empty verdict | 239,404 B | 16,663,448 | 113,768 under |
 | Step B, one single-key `mldsa65` verdict | 239,404 B | 16,876,440 | **99,224 over** |
+| The link (op 14), the empty verdict | 239,404 B | 16,624,536 | 152,680 under |
+| The link, one single-key `mldsa65` verdict | 239,404 B | 16,837,528 | **60,312 over** |
 | Hidden ragequit `C1` | 241,966 B | 17,062,808 | **285,592 over** |
 | Hidden ragequit `C0` | 244,528 B | 17,226,648 | **449,432 over** |
 
 - **The hidden deposit is refused at the entry** (PQP-0020, `PoolDepositorKindUnfit()`), so no value can be stuck
-  behind a hidden ragequit that does not fit. The set's list holds every CTR-PQZ-0012 holder kind until the L2
-  plan's Task 4c has measured the crate's rows; a kind is dropped only when its measured hidden-payout ragequit,
-  `C0` and `C1`, fits 2^24 with regular + state gas within the block, from the measurement and never from the
-  model. Evidence [model]: the `C1` floor is 16,849,816 with no signature bytes and 16,892,824 with `fndsa512`'s
+  behind a hidden ragequit that does not fit. The set's list holds every CTR-PQZ-0012 holder kind until a kind
+  is measured to fit; a kind is dropped only when its measured hidden-payout ragequit, `C0` and `C1`, fits 2^24
+  with regular + state gas within the block, from the measurement and never from the model. The L2 plan's Task
+  4c measures the crate's floors and reports them; its Task 26 measures the gas and alone drops a kind; a kind
+  whose floor is under 2^24 stays until then. Evidence [model]: the `C1` floor is 16,849,816 with no signature bytes and 16,892,824 with `fndsa512`'s
   672 B, over 2^24 for every holder kind.
 - **The public deposit and every exit stay on.** The public ragequit (PQP-0030, payout 1) is open to every
   depositor of every note, with its own fit check, proof and depositor authorization; its fit per holder kind at
@@ -1280,9 +1313,20 @@ rules below follow the measured figures]:
   one single-key `mldsa65` verdict. On an `OFFCHAIN` token whose verifier signs with one ML-DSA-65 key the SDK
   refuses the hidden withdraw before step A (`AnonContinuationUnfit`, zero sends), so no step A lands whose step B
   cannot; the public withdraw stays.
+- **The same consequence for the link** (PQP-0036, PQP-0029; not a rule of its own): on a token with the auditor
+  link on, the link transaction releases every withdraw's payout, and by the model it fits with the empty verdict
+  and not with one single-key `mldsa65` verdict. On an `OFFCHAIN` token with the link on whose verifier signs
+  with one ML-DSA-65 key the SDK refuses a linked withdraw, public or hidden, before its first transaction
+  (`AnonContinuationUnfit`, zero sends), so no withdraw lands whose link cannot. By the model such a token has no
+  withdraw that fits at this set; a note leaves it by the ragequit (PQP-0030, which takes no link), whose fit is
+  measured in the L2 plan's Task 26. The link's bound is reported by that plan's Task 4c and measured in its
+  Task 26, where a link row over 2^24 goes to the owner with its numbers.
 - **The SDK refuses before any irreversible send:** a hidden deposit by a depositor of a listed kind is refused
-  before step 1 (`AnonDepositUnavailable`, zero sends); the list is read from the release data of the set, never
-  kept by hand.
+  before step 1 (`AnonDepositUnavailable`, zero sends). The list is never kept by hand: the SDK reads it from the
+  set's generated data (`gen_set.py`'s outputs, written in the same run and from the same `set.toml` field as
+  the `PqzSet` constant, beside the set's `SET_DIGEST`) and uses it only for a token whose `pqzSet()` returns
+  that digest. With the data missing, or of another digest than the token's, the hidden deposit is refused
+  `AnonDepositUnavailable` with zero sends.
 - **Every other pool path of this set stays on.** The merged hidden withdraw is off at this set by its own flag
   (PQP-0003), not by this rule.
 

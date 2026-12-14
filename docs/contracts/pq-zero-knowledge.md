@@ -282,7 +282,9 @@ module form matches the LNP22 proof ring.
 > kept; Δ = 2^32 − 3) and becomes a PQZH and pool set: a Ligero preset n 32,680, k 860, t 122, `HAS_POOL` true, the
 > merged hidden withdraw off, new PQZL ids. Its PQZL proofs get 576 to 1,120 B smaller; no figure grows. Its
 > hidden deposits are off, measured (the entry's second Change of that date: `PoolDepositorKindUnfit()` for
-> every depositor key kind until a kind's hidden ragequit is measured to fit 2^24). Until it is
+> every depositor key kind until a kind's hidden ragequit, `C0` and `C1`, is measured to fit 2^24 with regular +
+> state gas within the block; the list is one more constant of every set's block, so `SET_DIGEST` changes at
+> the four sets). Until it is
 > built, every figure and every "no PQZH at `n2816-kmax65536`" of this document states the set as built.
 
 > **Built per parameter set (plan 5h Task 8b–8d):** the sets are `pqz-core/params/sets/<set>/` (`n2048-kmax1024` the frozen
