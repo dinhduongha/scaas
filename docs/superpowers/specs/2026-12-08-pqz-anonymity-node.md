@@ -173,9 +173,12 @@ computes it; a client value that differs is `400 BAD_PAYLOAD`. So: the id is kno
 verdict renewed over the same proof keeps the id; two proofs of one operation have two ids, and the claim of
 NODE-JOB-0030 still lets only one of them be live. The id is the job's origin key in `~gateway`. A post whose id names a
 stored row answers `200` with that row's state (PQP-0130 for the one exception); a row `dead` is followed by a first
-post at the next origin generation, as [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) states for the signed entries.
+post at the next origin generation: [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)'s rule, which the staged
+amendment extends to every pool entry of both designs; [ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090) names
+the clauses of `docs/node/` amended with it (PQP-0127; fix re-read 6, P-R35, P-R37).
 A dependent group answers one `intent_id` per member, in chain order. Step 1 keeps its envelope's typed digest
-(NODE-JOB-0030's row): this rule is for the entries that carry no signer.
+(NODE-JOB-0030's row): this rule's formula is for the entries that carry no signer; its answer to a post under a
+stored id is the signed entries' too (PQP-0169).
 Pins: one withdraw posted twice, `202` then `200` with one job; the same proof with another verdict, the same id; a
 second proof of the same nullifier, another id, refused `POOL_NOT_ADMITTED: pending` while the first is live; a client
 `intent_id` that differs refused; the id of an entry on a `PRECOMPILE` token (the empty verdict) pinned too.
@@ -235,10 +238,14 @@ registered pool token door A takes these three entries as `call` jobs in `~gatew
 - **The identity.** The job's `intent_id` is the typed digest its signature signs, computed by the node from the named
   fields (a client value that differs is `400 BAD_PAYLOAD`), as for the Zether design's signed entries
   ([ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090)); PQP-0129's formula stays for the entries that carry no
-  signer. A post whose id names a stored row answers `200` with that row's state and never replaces its body.
+  signer. A post whose id names a stored row is answered as PQP-0129 states for every pool entry (`200` with that
+  row's state; after a row `dead`, a first post at the next origin generation) and never replaces a stored body (fix
+  re-read 6, P-R35).
 
 Pins: a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
-one without a sponsor policy; a ragequit and a public deposit each with a wrong signature from a cheap-kind UA
+one without a sponsor policy; a public deposit of an `mldsa65` UA whose job ended `dead` before its block bound, its UA nonce unused,
+posted again with the same fields: the same `intent_id`, a first post, inserted at the next origin generation and
+sent, and posted while its row is live: `200`, one job (P-R35); a ragequit and a public deposit each with a wrong signature from a cheap-kind UA
 refused `BAD_SIGNATURE` with no work unit spent and no simulated call, the same entry correctly signed by that UA
 passing the node's signature check and refused by the intake simulation, `SIMULATION_REVERT` with the refusal that
 entry reaches first (the contract spec's §6: the public deposit the holder refusal, `UAPqzHolder`; the ragequit

@@ -447,9 +447,11 @@ thread, from the pending record the SDK reads in state: step 2 by PQP-0091 (retr
 proof posted again, a new proof only when the step-2 struct expired or a proof-bound input changed), a step B and a
 link by the spending wallet's rule above (re-proved and re-sent by the spending wallet only, until it lands; step B
 at the recipient's current version, PQP-0028's rotation path). Such a re-proved step B or link is no first
-spend: it is bound to a relayer of the list as any build is, and on that relayer's refusal or timeout to the next
-one (PQP-0093, PQP-0101), whether or not a job of the obligation read `dead` (fix re-read 5, P-R30; controller
-call 309). **A new first spend starts only when the caller
+spend: built for a relayer of the list, it is bound to that relayer as any build is, and on that relayer's refusal
+or timeout it goes to the next one (PQP-0093, PQP-0101), whether or not a job of the obligation read `dead` (fix
+re-read 5, P-R30; controller call 309). PQP-0093's exits for a committed fee below every quote still hold, after a
+`dead` job too: a step B or a link the user chooses to send with `relayer = 0`, within that rule's `OFFCHAIN`
+limits, is bound to no relayer (fix re-read 6, P-R36). **A new first spend starts only when the caller
 calls the withdraw again.** That call is a new operation and a first submission: built from state read then, shown
 and confirmed as any first submission, refused as one; the one nullifier lets at most one of all the attempts
 land. The SDK posts an entry, a new proof or the kept one
@@ -471,8 +473,11 @@ journaled step B settles (fix re-read 5, P-R31). A pending obligation after a jo
 the credit unconsumed; a pending step B; a pending link): still pending and shown so, completed by its own rule:
 a step 2 whose job ended by the job's time bound, its struct live and its proof-bound inputs unchanged: zero new
 proofs, the kept proof posted again and landed; its struct expired: one new proof, the control; a step B after a
-final rotation of the recipient's key: at the current version, its relayer refusing, landed through the next one
-with zero first-spend proofs (P-R30); the link. Mutants: one that builds an attempt when a
+final rotation of the recipient's key: two step-B proofs at the current version, one bound to each relayer (the
+first refused or timed out, the second landed), both with the salt step A fixed (PQP-0064: no fresh salt), the
+stale-version proof sent to no relayer, zero first-spend proofs (P-R30, P-R39); the link the same, its relayer
+refusing or timing out; a step B whose job read `dead` and whose `feeB` is below every quote: the state shown by
+name with PQP-0093's exits, `relayer = 0` among them, nothing sent unasked (P-R36). Mutants: one that builds an attempt when a
 job reads `dead` killed by the zero counts; one that ends an obligation when its job reads `dead` killed by each of
 the three obligations. **Bounds** (review P-6):
 a pointer's bytes are read within the length its record type fixes (CTR-PQZ-0040's stored sizes; PQP-0081's delivery
@@ -870,8 +875,8 @@ verdict: its `poolNoteOut` request is the bound relayer's (PQP-0102), which chec
 verdict after it, before its first simulation ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170); reachability, PQP-0133), a dependent child's only once its parent's record is canonical (NODE-JOB-0032); a state refusal the
 simulation names (a root out of the window) is then read as the job's `reason` (PQP-0131), not as the intake's answer; the
 wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). On an `OFFCHAIN` token such a
-job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit): another attempt for the
-same relayer would be refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds the next attempt for another
+job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit, where the node's answer to another
+attempt there is stated; fix re-read 6, P-R38), so the SDK builds the next attempt for another
 relayer, or builds nothing when the list has no other (PQP-0092: nothing is proved ahead and held, and nothing is
 built because a job read `dead`; fix re-read 3, P-R21; controller call 308). **Reading a result** (review
 P-6): a result body is read within 64 KiB plus 1 KiB

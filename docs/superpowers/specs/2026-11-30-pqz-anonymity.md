@@ -2141,6 +2141,20 @@ next audit round). The owner closed the L0 review loop after this round:
      with `payout: unproven`, neither recipient stated as paid; ZAP-0077's "another device" reads "another
      withdraw of the seed's". No new mechanism, no contract or node code change (ZAP-0060, ZAP-0077, ZAP-0090;
      PQP-0092, PQP-0130; owner: no, the owner may override; SPECIFIED).
+310. Both designs, after Codex's re-read 6 of call 309's text (Z-R28 to Z-R31, P-R34 to P-R39); no rule of calls
+     308 and 309 changes. (1) NODE-JOB-0022 is the one rule of when a door-A post takes the next origin
+     generation. The staged amendment (ZAP-0088, PQP-0127, the node plans' SH-D) lists once every clause of
+     `docs/node/` that names that moment: NODE-JOB-0022's "Other kinds keep generation 0", NODE-JOB-0004's
+     generation sentence, the `origin.generation` row and the durable EVM door's sentence in `gateway.md`;
+     ZAP-0090 names them and PQP-0129 points to it. This design's signed entries (the ragequit, the public
+     deposit, the ASP root; PQP-0169) take a first post after a `dead` row as every pool entry does, and
+     PQP-0130's fallback in the node plan's Task 17 is a live row's. (2) The SDK specs' last restatements of a
+     node answer are removed (ZAP-0060's "another `intent_id`" and its pending refusal; PQP-0101's pending
+     refusal); the wallet's choice of a relayer that holds no live job stays, citing the node rule. (3) This
+     design: call 309 (3) is for a step B or link built for a relayer; PQP-0093's exits for a committed fee
+     below every quote (`relayer = 0` among them) still hold, after a `dead` job too. No new mechanism, no
+     contract or node code change, `docs/node/` not edited (ZAP-0060, ZAP-0090; PQP-0092, PQP-0101, PQP-0129,
+     PQP-0169; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 

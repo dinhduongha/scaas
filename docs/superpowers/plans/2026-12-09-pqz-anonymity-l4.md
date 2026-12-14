@@ -1173,7 +1173,7 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   remembered per `(deposit, proofHash)`; `pqz_anon_request_auth` returning the five fields to attach, or
   `HandoffMismatch` / `ProofNotValid`; a carrier sending a request unchanged.
 
-**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit; round-2 reread P2-2): another attempt for the same relayer would be refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds the next attempt for another relayer, or builds nothing (nothing proved ahead and held, nothing built because a job read `dead`; fix re-read 3, P-R21; controller call 308).
+**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit, where the node's answer to another attempt there is stated; round-2 reread P2-2; fix re-read 6, P-R38), so the SDK builds the next attempt for another relayer, or builds nothing (nothing proved ahead and held, nothing built because a job read `dead`; fix re-read 3, P-R21; controller call 308).
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0104 (B-2, C-4): a handed proof is bounded by its own relation's `max_proof_len` at its flags, set and matrix; `R_NOTE_IN`'s bound is a step 2's only. Tests: `handed_step_a_and_merged_proofs_within_their_own_bounds` (the committed `WITHDRAW-COMMIT-A1C1L1U0-p2` and `WITHDRAW-HIDDEN-A0C0L0U0-mds` at `n2304-kmax4096`, within their bounds and verified; red under `R_NOTE_IN`'s bound; their contexts bind a relayer no test holds a key of, so the signing is tested on a step A bound to the test's relayer, fix re-read P-6), `own_bound_plus_one_refused_before_verification`.
 
@@ -1416,7 +1416,9 @@ step B and link), from the pending record read in state. A new first spend start
 withdraw call: a new operation and a first submission from state read then. The SDK passes on the node's answer to a post,
 which is the node's rule alone (PQP-0129, PQP-0130; controller call 309). A re-proved step B or link is no
 first spend: on its relayer's refusal or timeout it goes to the next relayer of the list (PQP-0093, PQP-0101),
-whether or not a job of the obligation read `dead` (fix re-read 5, P-R30).
+whether or not a job of the obligation read `dead` (fix re-read 5, P-R30); PQP-0093's exits for a committed fee
+below every quote still hold, after a `dead` job too: a step B or a link sent with `relayer = 0` on the user's
+choice is bound to no relayer (fix re-read 6, P-R36).
 Test `dead_job_builds_nothing`: the job of a first spend (a public withdraw, a merged hidden withdraw, a step A)
 read `dead`: zero proofs and zero posts, the counts unchanged after the same terminal job is polled again,
 after a restart and a `resume`, and after another job of the operation then answers a stale root or times out with a
@@ -1434,8 +1436,12 @@ pending step B and a pending link, a job of each read `dead`: still pending and 
 rule: a step 2 whose job ended by the job's time bound, its struct live and its proof-bound inputs unchanged: zero
 new proofs, the kept proof posted again and landed (PQP-0091; fix re-read 4, P-R24); its struct expired: one new
 proof (beside Task 28's `expired_struct_reproves`), the control; a step B after a final rotation of the recipient's
-key: one step B at the current version, the stale proof sent to no relayer, its relayer
-refusing and the next one landing it with zero first-spend proofs (P-R30); the link.
+key: two step-B proofs at the current version, one bound to each relayer (the first refused or timed out, the
+second landed), both with the salt step A fixed (PQP-0064: no fresh salt, unlike a first spend's next build), the
+stale-version proof sent to no relayer, zero first-spend proofs (P-R30; fix re-read 6, P-R39); the link the same,
+its relayer refusing or timing out and the next one landing it; a step B whose job read `dead` and whose `feeB` is
+below every quote: the state shown by name with PQP-0093's exits, `relayer = 0` among them, nothing sent unasked
+(P-R36).
 Mutants: `build-after-dead`, killed by the first test's zero counts; `dead-ends-the-obligation`, killed by each of
 the second test's three obligations; `reprove-while-a-relayer-holds-the-job` (the round-2 paragraph above).
 Removed with call 307's build after `dead` (call 308): the test `after_dead_the_next_build_is_a_first_build` and
