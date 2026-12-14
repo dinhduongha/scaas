@@ -262,8 +262,8 @@ contract GroupsTest is Test {
     /// forwards: `test_g_everyStubForwardsToItsModule`). Each entry task extends `pqzONames` with its rows. Task 10: the
     /// hidden deposit's two overloads (direct and `UAEnvelope` twin, one name each) and its statement view; 7 -> 10. Task 11:
     /// step 2 and its statement view; 10 -> 12. Task 12: the public deposit; 12 -> 13. Task 13: the public withdraw and its
-    /// statement view; 13 -> 15.
-    string[15] internal pqzONames = [
+    /// statement view; 13 -> 15. Task 14: the merged hidden withdraw and its statement view; 15 -> 17.
+    string[17] internal pqzONames = [
         "poolOn",
         "poolConfig",
         "poolConstant",
@@ -278,7 +278,9 @@ contract GroupsTest is Test {
         "poolNoteInStatement",
         "mtxPoolDepositPublic",
         "mtxPoolWithdraw",
-        "poolWithdrawStatement"
+        "poolWithdrawStatement",
+        "mtxPoolWithdrawHidden",
+        "poolWithdrawHiddenStatement"
     ];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds

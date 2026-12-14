@@ -1411,6 +1411,17 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "field",
        "type": "uint8"
       }
@@ -3012,6 +3023,49 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
      "type": "event"
     },
     {
@@ -5016,6 +5070,17 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "field",
        "type": "uint8"
       }
@@ -6272,6 +6337,49 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
      "type": "event"
     },
     {
@@ -19171,6 +19279,17 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "field",
        "type": "uint8"
       }
@@ -21017,6 +21136,49 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
      "type": "event"
     },
     {
@@ -23448,6 +23610,17 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "field",
        "type": "uint8"
       }
@@ -24949,6 +25122,49 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
      "type": "event"
     },
     {

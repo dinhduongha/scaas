@@ -22,9 +22,11 @@ import {
     PqzPoolDigest,
     PqzPoolDelivery,
     PqzPoolNoteIn,
+    PqzPoolOutput,
     PqzPoolPublicDeposit,
     PqzPoolTyped,
-    PqzPoolWithdraw
+    PqzPoolWithdraw,
+    PqzPoolWithdrawHidden
 } from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042), between `PqzLayer` and the cores: the
@@ -235,6 +237,43 @@ abstract contract PqzPoolLayer is PqzLayer {
     function _poolWithdrawStatementBody(PqzPoolWithdraw calldata w) internal view returns (bytes memory) {
         _poolOn();
         return PqzPoolStmtLib.withdraw(w);
+    }
+
+    // ------------------------------------------------------------------ merged hidden withdraw (PQP-0027, PQP-0035)
+
+    /// @notice The merged hidden withdraw, in PQP-0027's order: §6's common checks, `PAUSE` (kinds 12 / 13),
+    ///         `PqzPoolWithdrawLib.checkHidden` (the form, the digests, the relayer, the fee rules, the mode fields, the
+    ///         recipient's table, a free slot, the root, the nullifier, op 1's credit checks for the recipient, the openings),
+    ///         the recipient's `_regReceiver` and the fee recipient's `_regFeeTo` (kinds 12 / 13), the delivery's lengths, then
+    ///         op 10's proof or verdict over the statement (`out` decoded there: `BadPayload`, `PoolNotCanonical`),
+    ///         `PqzPoolWithdrawLib.spendHidden`'s effects (the payout a PQZ credit) and `fee` out of `SHIELD_POOL`.
+    function _mtxPoolWithdrawHiddenBody(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(w.chainUid, w.token, w.validUntilBlock);
+        _poolPaused();
+        PqzPoolWithdrawLib.checkHidden(w, out);
+        _regReceiver(w.recipient);
+        _regFeeTo(w.feeRecipient, w.fee);
+        PqzPoolDepositLib.requireDelivery(w.delivery);
+        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict);
+        PqzPoolWithdrawLib.spendHidden(
+            w, out, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
+        );
+        _fromPool(w.feeRecipient, w.fee);
+    }
+
+    /// @notice PQP-0061: the merged hidden withdraw's statement, `out` through the entry's decoder; no other check.
+    function _poolWithdrawHiddenStatementBody(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        internal
+        view
+        returns (bytes memory)
+    {
+        _poolOn();
+        return PqzPoolStmtLib.withdrawHidden(w, out);
     }
 
     /// @notice §6's `PAUSE` of the withdraws (bit 7): a regulated kind (12 / 13) overrides it with its pause check; the

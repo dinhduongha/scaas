@@ -2,10 +2,14 @@
 pragma solidity ^0.8.24;
 
 import {MetaTxLib} from "../../common/MetaTxLib.sol";
+import {SSTORE2} from "../../common/SSTORE2.sol";
+import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {IUALedger} from "../../metatx/IUALedger.sol";
 import {IERC20MetaTx} from "../../metatx/IERC20MetaTx.sol";
 import {IPqzToken} from "../IPqzToken.sol";
 import {PqzCore} from "../PqzCore.sol";
+import {PqzCt} from "../PqzCt.sol";
 import {IPqzPool} from "./IPqzPool.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {PqzPoolTree} from "./PqzPoolTree.sol";
@@ -15,11 +19,13 @@ import {
     PoolNotCanonical,
     PqzPoolDigest,
     PqzPoolDigestLib,
+    PqzPoolOutput,
     PqzPoolTyped,
-    PqzPoolWithdraw
+    PqzPoolWithdraw,
+    PqzPoolWithdrawHidden
 } from "./PqzPoolTypes.sol";
 
-/// @title The pool's spends (PQP-0026; Tasks 14–17 join it): a linked external library (PQP-0004), reached by `DELEGATECALL`,
+/// @title The pool's spends (PQP-0026, PQP-0027; Tasks 15–17 join it): a linked external library (PQP-0004), reached by `DELEGATECALL`,
 ///        so `address(this)` is the token, `msg.sender` the entry's sender and the state its `scaas.pqz` and
 ///        `scaas.pqz.pool` namespaces. The token keeps its hooks, the proof and the payments. **UNAUDITED.**
 library PqzPoolWithdrawLib {
@@ -70,6 +76,109 @@ library PqzPoolWithdrawLib {
         PqzCore.$().totalShielded -= uint256(w.amount) + w.fee;
         PqzPoolDepositLib._deliver(w.delivery, ci, type(uint64).max);
         emit IPqzPool.PoolWithdrawn(w.nullifier, ci, w.recipient, w.amount, w.fee);
+    }
+
+    /// @notice PQP-0027's checks before the token's hooks, in order: the merged form (`PoolWithdrawForm`); every digest
+    ///         canonical; the relayer bound; the fee rules on `fee`; the mode fields; the recipient's destination table (as a
+    ///         payout of value); a free slot; `root` known; the nullifier unspent; then `_creditChecks` (op 1's credit checks
+    ///         for the recipient, the openings). `out`'s lengths and coefficients are the statement's decoder's
+    ///         (`PqzPoolStmtLib.withdrawHidden`, before the proof).
+    function checkHidden(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out) public view {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        if (l.withdrawForm != 1) revert IPqzPool.PoolWithdrawForm(l.withdrawForm);
+        PqzPoolTyped.canonical(w.root);
+        PqzPoolTyped.canonical(w.nullifier);
+        PqzPoolTyped.canonical(w.changeLeaf);
+        PqzPoolTyped.canonical(w.vMemo);
+        if (w.relayer != address(0) && msg.sender != w.relayer) revert IPqzPool.PoolNotRelayer();
+        _feeAmounts(w.fee, 0, 0);
+        _feeRecipient(w.feeRecipient, w.fee);
+        _modeFields(l, w.vMemo, w.delivery.kemScheme);
+        _payoutDestination(w.recipient, 1);
+        PqzPoolTree.requireFree(l.notes);
+        if (!PqzPoolTree.isKnownRoot(l.notes, w.root)) revert IPqzPool.UnknownRoot();
+        if (l.spends[PqzPoolDigestLib.nfKey(w.nullifier)].kind != 0) revert IPqzPool.NullifierSpent();
+        _creditChecks(w.recipient, w.recipientKeyVersion, out, w.openingsHash);
+    }
+
+    /// @notice PQP-0027's effects after the proof: the change leaf (as `spend`), the nullifier record (kind 1, `changeIndex`,
+    ///         `w` 0, `fee`, `salt`, `CREATOR`'s `vMemo` lanes, `outBlob` and its `auditorEpoch`), the payout credit
+    ///         (`_creditPayout`), the spend log entry (event 1), `totalShielded −= fee`, the delivery record, `PoolWithdrawHidden`.
+    ///         The token pays `fee` out of `SHIELD_POOL`; nothing else leaves it.
+    function spendHidden(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out, bool op, address hash) public {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        uint32 ci = uint32(PqzPoolTree.insert(l.notes, w.changeLeaf, l.config.hashMatrix, op, hash));
+        bytes32 k = PqzPoolDigestLib.nfKey(w.nullifier);
+        PqzPoolStore.Spend storage s = l.spends[k];
+        (s.kind, s.changeIndex, s.fee, s.salt) = (1, ci, w.fee, w.salt);
+        if (l.config.ragequitMode == 1) s.vMemo = [uint64(w.vMemo.w0 >> 192), uint64(w.vMemo.w0 >> 128)];
+        bytes32 ref = _creditPayout(w.recipient, w.recipientKeyVersion, w.salt, out, w.nullifier);
+        PqzCore.PqzStorage storage c = PqzCore.$();
+        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref], c.entryAuditorEpoch[ref]);
+        l.spendKey.push(k);
+        l.spendEvent.push(1);
+        c.totalShielded -= w.fee;
+        PqzPoolDepositLib._deliver(w.delivery, ci, type(uint64).max);
+        emit IPqzPool.PoolWithdrawHidden(w.nullifier, ci, w.recipient, w.fee);
+    }
+
+    /// @dev Op 1's credit checks for a hidden payout's recipient `to` (PQP-0027; step B and the hidden ragequit too): its
+    ///      registered key of the token's class (`AccountNotRegistered`, `PqzhHolderKind`), current at `kv`
+    ///      (`StaleKeyVersion`); with the auditor copy (`auditorMode ≠ NONE`, PQP-0035) `to` not the auditor (`AuditorAsParty`)
+    ///      and the auditor's key usable; `u` not all zero (`ZeroU`); the openings present iff the token is an opening token
+    ///      (`O_a` with the auditor copy; lengths, `BadPayload`) and `openingsHash` theirs, else 0 (`PoolFieldForMode`).
+    function _creditChecks(bytes32 to, uint64 kv, PqzPoolOutput calldata out, bytes32 openingsHash) internal view {
+        address reg = ChainEnvCode.registry();
+        (, uint64 v) = PqzCore._creditKey(reg, to);
+        if (v != kv) revert IPqzToken.StaleKeyVersion(to, kv, v);
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;
+        if (a) {
+            if (to == s.auditorUA) revert IPqzToken.AuditorAsParty(to);
+            PqzCore._keyPtrV(reg, s.auditorUA);
+        }
+        if (PqzCt.isZero(out.u)) revert IPqzToken.ZeroU();
+        bool open = s.pqzOpening;
+        PqzCore._opening(out.openingTo, open);
+        PqzCore._opening(out.openingAuditor, open && a);
+        if (openingsHash != (open ? keccak256(abi.encode(out.openingTo, out.openingAuditor)) : bytes32(0))) {
+            revert IPqzPool.PoolFieldForMode();
+        }
+    }
+
+    /// @dev PQP-0027's payout credit (step B and the hidden ragequit too): one op blob in op 1's layout by SSTORE2, `out`'s
+    ///      fields as received (the stored form): `R ‖ P(v_f) ‖ tail`, on an opening token `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
+    ///      tail`, `R = salt ‖ P(u ‖ vRecipient) ‖ [P(vAuditor)] ‖ to`, the sender-only `P(u_f)`, `P(v_f)` and `ownTag` zero at
+    ///      full width, `tail = ownTag ‖ be64(kv) ‖ [be64(auditor's version)] ‖ u8(1 + a)`; `entryRef =
+    ///      keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, `entryPtr[entryRef]` the blob, the auditor
+    ///      epoch as op 1 records it; one pending slot of `(to, kv)` and `Credited`, as op 1's.
+    function _creditPayout(bytes32 to, uint64 kv, bytes16 salt, PqzPoolOutput calldata out, PqzPoolDigest calldata nf)
+        internal
+        returns (bytes32 ref)
+    {
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;
+        bytes memory b = bytes.concat(salt, out.u, out.vRecipient, out.vAuditor, to);
+        if (s.pqzOpening) {
+            b = bytes.concat(
+                b,
+                new bytes(PqzCt.PKP + PqzCt.VP),
+                PqzCore._opening(out.openingTo, true),
+                PqzCore._opening(out.openingAuditor, a)
+            );
+        } else {
+            b = bytes.concat(b, new bytes(PqzCt.VP));
+        }
+        b = bytes.concat(b, bytes32(0), bytes8(kv));
+        if (a) {
+            (, uint64 va) = PqzCore._keyPtrV(ChainEnvCode.registry(), s.auditorUA);
+            b = bytes.concat(b, bytes8(va));
+        }
+        address ptr = SSTORE2.write(bytes.concat(b, bytes1(a ? 2 : 1)));
+        ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", ChainEnvCode.chainUid(), address(this), nf));
+        PqzCore._credit(to, kv, ptr, 16, 16 + PqzCt.PKP, ref);
+        s.entryPtr[ref] = ptr;
+        if (a && s.auditorEpoch != 0) s.entryAuditorEpoch[ref] = s.auditorEpoch;
     }
 
     /// @dev §6's fee amounts at the first spend: each committed fee `≤ maxFee` when `maxFee ≠ 0` (`PoolFeeTooHigh`).

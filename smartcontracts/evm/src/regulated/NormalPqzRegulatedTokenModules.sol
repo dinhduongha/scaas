@@ -1260,4 +1260,22 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
     function poolWithdrawStatement(PqzPoolWithdraw calldata w) external view onlyDelegated returns (bytes memory _p0) {
         return _poolWithdrawStatementBody(w);
     }
+
+    function mtxPoolWithdrawHidden(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenBody(w, out, proof, pqzVerdict);
+    }
+
+    function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolWithdrawHiddenStatementBody(w, out);
+    }
 }

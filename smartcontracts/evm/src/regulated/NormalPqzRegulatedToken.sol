@@ -111,6 +111,7 @@ interface INormalPqzRegulatedTokenAbi {
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+    event PoolWithdrawHidden(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee);
     event PoolWithdrawn(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 amount, uint64 fee);
     event PqzDebitProof(
         address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof
@@ -297,6 +298,7 @@ interface INormalPqzRegulatedTokenAbi {
     error PoolTokenMismatch();
     error PoolUnsupportedOnThisChain();
     error PoolUnsupportedSet();
+    error PoolWithdrawForm(uint8 form);
     error PqzVerdictMismatch(uint8 field);
     error PqzVerdictRejected();
     error PqzVerdictRequired();
@@ -1307,6 +1309,23 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function poolWithdrawStatement(PqzPoolWithdraw calldata) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolWithdrawHidden(
+        PqzPoolWithdrawHidden calldata,
+        PqzPoolOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
         _forwardView(_MO);
     }
 }

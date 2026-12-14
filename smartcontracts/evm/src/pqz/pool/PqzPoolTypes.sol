@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {PqzSet} from "../PqzSet.sol";
+import {IPqzToken} from "../IPqzToken.sol";
 
 /// @notice A digest of the PQZ pool's hash (PQP-0006): two field elements, each below the field's modulus. The router signs and
 ///         forwards it as an array member of `poolExclude`'s `path` (CTR-GOV-0034): EIP-712 `PqzPoolDigest(uint256 w0,uint256 w1)`.
@@ -159,6 +160,18 @@ struct PqzPoolWithdrawHidden {
     bytes32 openingsHash;
     PqzPoolDelivery delivery;
     uint64 validUntilBlock;
+}
+
+/// PQP-0027: a hidden payout's ciphertext in the wire form, the token's stored form (every coefficient in `PACK_BITS`
+/// bits, big-endian, coefficient 0 first; `u` `N·PACK_BITS/8` bytes, a `v` `2·PACK_BITS`); `vAuditor` present iff
+/// `auditorMode ≠ NONE` (PQP-0035); the openings present iff the token is an opening token (CTR-PQZ-0040). Not in any
+/// typehash: `ctx` binds `openingsHash`.
+struct PqzPoolOutput {
+    bytes u;
+    bytes vRecipient;
+    bytes vAuditor;
+    IPqzToken.PqzOpening openingTo;
+    IPqzToken.PqzOpening openingAuditor;
 }
 
 /// PQP-0028: step A of the two-step hidden withdraw, `ctx` only

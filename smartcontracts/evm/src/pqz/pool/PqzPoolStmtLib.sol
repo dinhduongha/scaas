@@ -5,14 +5,18 @@ import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {PqzCt} from "../PqzCt.sol";
+import {IPqzToken} from "../IPqzToken.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {
     PqzPoolDigest,
     PqzPoolDigestLib,
     PqzPoolDelivery,
     PqzPoolNoteIn,
+    PqzPoolOutput,
     PqzPoolTyped,
     PqzPoolWithdraw,
+    PqzPoolWithdrawHidden,
+    PoolNotCanonical,
     IPqzPoolHash
 } from "./PqzPoolTypes.sol";
 import {PqzSet} from "../PqzSet.sol";
@@ -90,6 +94,7 @@ library PqzPoolStmtLib {
     uint8 internal constant TAG_LABEL = 6;
     uint8 internal constant OP_NOTE_IN = 8;
     uint8 internal constant OP_WITHDRAW = 9;
+    uint8 internal constant OP_WITHDRAW_HIDDEN = 10;
 
     /// @notice PQP-0021, core §7.2: `R_NOTE_IN`'s statement (`560 + 16N` bytes): the header (`ctx` the `hashStruct` of `n`),
     ///         `π`, the label `H_6(π; depositNo)` (by the hash at `hash`), the record's commitment `c`, `cm = n.leaf` (the only
@@ -125,15 +130,79 @@ library PqzPoolStmtLib {
         b = bytes.concat(header(opTag(WITHDRAW), PqzPoolTyped.ctxOfWithdraw(w)), _pi(l), abi.encode(w.root));
         if (l.config.associationMode != 0) b = bytes.concat(b, abi.encode(w.aspRoot));
         b = bytes.concat(b, abi.encode(w.nullifier, w.changeLeaf));
-        if (l.config.ragequitMode == 1) {
-            uint64 s0 = uint64(bytes8(w.salt));
-            uint64 s1 = uint64(bytes8(w.salt << 64));
-            b = bytes.concat(
-                b, bytes16(bytes32(w.vMemo.w0)), abi.encodePacked(s0 % uint64(PqzSet.Q), s1 % uint64(PqzSet.Q))
-            );
-        }
+        if (l.config.ragequitMode == 1) b = bytes.concat(b, _memoSalt(w.vMemo.w0, w.salt));
         b = bytes.concat(b, abi.encodePacked(w.amount, w.fee));
         if (l.config.auditorLink) b = bytes.concat(b, abi.encode(w.linkCommit), abi.encodePacked(w.feeL));
+    }
+
+    /// @notice PQP-0027, core §7.4: the merged hidden withdraw's statement (`568 + 16N` bytes, `696 + 24N` with the auditor
+    ///         copy, `+32` under `C1`): the header (`ctx` the `hashStruct` of `w`), `π`, `root`, `nf`, `changeLeaf`, `vMemo`'s
+    ///         lanes 0 and 1 and the salt's two words (`C1`), `be8(fee)`, `pk_R` (the recipient's key at `recipientKeyVersion`,
+    ///         the token's class), `pk_a` (`U1`, the auditor's current key), then `u`, `v_R`, `v_a` (`U1`) from `out` by
+    ///         `unpack` (`BadPayload`, `PoolNotCanonical`). No other check: the entry's (`PqzPoolWithdrawLib.checkHidden`).
+    function withdrawHidden(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        public
+        view
+        returns (bytes memory b)
+    {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        bool a = s.auditorMode != ZetherTypes.AuditorMode.NONE;
+        address reg = ChainEnvCode.registry();
+        b = bytes.concat(
+            header(opTag(WITHDRAW_HIDDEN), PqzPoolTyped.ctxOfWithdrawHidden(w)),
+            _pi(l),
+            abi.encode(w.root, w.nullifier, w.changeLeaf)
+        );
+        if (l.config.ragequitMode == 1) b = bytes.concat(b, _memoSalt(w.vMemo.w0, w.salt));
+        (address kr,) = PqzCore._keyAtOf(reg, w.recipient, w.recipientKeyVersion);
+        b = bytes.concat(b, abi.encodePacked(w.fee), _sinkKey(kr));
+        if (a) {
+            (, address ka,) = PqzCore._keyOf(reg, s.auditorUA);
+            b = bytes.concat(b, _sinkKey(ka));
+        }
+        uint256 vk = PqzCt.V / 32;
+        b = bytes.concat(b, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));
+    }
+
+    /// @notice PQP-0027's decoder of one packed field (the wire form is the token's stored form): exactly `k` stored groups
+    ///         (`k · GROUP` bytes, else `BadPayload(length)`), expanded by the token's own reader (`PqzCt.expandAt`) into
+    ///         `32k` bytes of `be8` coefficients, each `< q` (else `PoolNotCanonical`). `k = 0`: the field must be empty.
+    ///         Every entry and view that takes an output ciphertext reads its fields through it.
+    ///         The widths come from `PqzSet` (`PACK_BITS` even, `N` a multiple of 4, so no field has a bit that belongs to no
+    ///         coefficient; PQP-0027).
+    function unpack(bytes calldata f, uint256 k) internal pure returns (bytes memory c) {
+        if (f.length != k * PqzCt.GROUP) revert IPqzToken.BadPayload(f.length);
+        c = new bytes(32 * k);
+        uint256 p;
+        assembly ("memory-safe") {
+            p := add(c, 32)
+            calldatacopy(p, f.offset, f.length)
+        }
+        PqzCt.expandAt(p, k);
+        uint256 q = PqzSet.Q;
+        bool ok = true;
+        assembly ("memory-safe") {
+            let m := 0xffffffffffffffff
+            for { let e := add(p, shl(5, k)) } lt(p, e) { p := add(p, 32) } {
+                let w := mload(p)
+                ok := and(
+                    ok,
+                    and(
+                        and(lt(shr(192, w), q), lt(and(shr(128, w), m), q)),
+                        and(lt(and(shr(64, w), m), q), lt(and(w, m), q))
+                    )
+                )
+            }
+        }
+        if (!ok) revert PoolNotCanonical();
+    }
+
+    /// `C1`'s words (PQP-0008, PQP-0033): `vMemo`'s lanes 0 and 1, then `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`
+    function _memoSalt(uint256 vMemo0, bytes16 salt) private pure returns (bytes memory) {
+        uint64 s0 = uint64(bytes8(salt));
+        uint64 s1 = uint64(bytes8(salt << 64));
+        return bytes.concat(bytes16(bytes32(vMemo0)), abi.encodePacked(s0 % uint64(PqzSet.Q), s1 % uint64(PqzSet.Q)));
     }
 
     /// `π`'s six `be8` words (state, PQP-0006)
@@ -142,7 +211,7 @@ library PqzPoolStmtLib {
         return abi.encodePacked(p[0], p[1], p[2], p[3], p[4], p[5]);
     }
 
-    /// `pk_pool`: the sink key's `PK` bytes, the data of the SSTORE2 pointer past its leading byte
+    /// a key's `PK` bytes (`pk_pool`, `pk_R`, `pk_a`): the data of its SSTORE2 pointer past the leading byte
     function _sinkKey(address ptr) private view returns (bytes memory k) {
         k = new bytes(PqzCt.PK);
         assembly ("memory-safe") {

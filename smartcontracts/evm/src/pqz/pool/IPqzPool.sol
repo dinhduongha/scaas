@@ -4,7 +4,15 @@ pragma solidity ^0.8.24;
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IPqzToken} from "../IPqzToken.sol";
-import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolPublicDeposit, PqzPoolWithdraw} from "./PqzPoolTypes.sol";
+import {
+    PqzPoolDigest,
+    PqzPoolDelivery,
+    PqzPoolNoteIn,
+    PqzPoolOutput,
+    PqzPoolPublicDeposit,
+    PqzPoolWithdraw,
+    PqzPoolWithdrawHidden
+} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's views and errors on the four PQZ kinds (PQP-0001, PQP-0002, PQP-0042). **UNAUDITED.**
 interface IPqzPool {
@@ -88,6 +96,13 @@ interface IPqzPool {
     ///         `fee` to the fee recipient.
     event PoolWithdrawn(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 amount, uint64 fee);
 
+    /// @notice PQP-0027, PQP-0028: the hidden withdraw's form is not this entry's (`form` the token's `poolWithdrawForm()`).
+    error PoolWithdrawForm(uint8 form);
+
+    /// @notice PQP-0027: nullifier `nf` spent by a merged hidden withdraw; its change is leaf `changeIndex`; the payout a PQZ
+    ///         credit of `recipient` (op 1's `Credited`), `fee` to the fee recipient.
+    event PoolWithdrawHidden(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -140,6 +155,24 @@ interface IPqzPool {
     /// @notice PQP-0061: the public withdraw's statement (core §7.3; `ctx` the struct's `hashStruct`); a view does not repeat
     ///         the entry's state checks.
     function poolWithdrawStatement(PqzPoolWithdraw calldata w) external view returns (bytes memory);
+
+    /// @notice PQP-0027: the merged hidden withdraw (`poolWithdrawForm() = 1`, else `PoolWithdrawForm(2)`), unsigned: op 10
+    ///         (`WITHDRAW-HIDDEN`) over the statement the token builds (`out` decoded from the stored form), the payout a PQZ
+    ///         credit of `w.recipient` in op 1's blob layout (its fields written as received), the change leaf inserted, `fee` out
+    ///         of `SHIELD_POOL`.
+    function mtxPoolWithdrawHidden(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+
+    /// @notice PQP-0061: the merged hidden withdraw's statement (core §7.4), `out` through the entry's decoder (`BadPayload`,
+    ///         `PoolNotCanonical`); a view does not repeat the entry's other checks.
+    function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        external
+        view
+        returns (bytes memory);
 
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);
