@@ -492,7 +492,7 @@ plans = [
   "2026-12-09-zether-anonymity-l7.md",
   "2026-12-09-zether-anonymity-node.md",
 ]
-note = "L0 merged (PR #72), L2 merged (PR #91; Task 12 LegoGroth16 PLANNED), UNAUDITED. L1: none needed (EIP-2537). L3 plan: in `dev` as written (2026-12-09); its Codex review ended clean at re-read 7 (2026-12-14, no P0 to P2 at `5c3bf674f`; its three P3 rows fixed after it, `e43d2beea`, not read again); fix rounds 1 to 8 merged into `dev` (PR #99); the 2026-12-14 paragraphs were read by Codex in the fix diffs (below). L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `3e45aa6fd`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. C◐ on L2: Codex read only the earlier single-file spec. C◐ on the L3 and L4 specs: they took, with their plans, on branch `pqz-l3l4-spec-fix-20261214` (2026-12-14), the twins of the PQZ re-read's rows: the owner's rulings on a per-version view handle's requests and on a shared or a full view handle failing closed (ZAP-0087; controller call 297 of the PQZ overview) and the classes A-1, A-3 and A-4 (ZAP-0075, ZAP-0074); Codex read those fix diffs, specs and plans, in re-reads 1 to 5 and ended clean at re-read 5 (2026-12-14, no P0 to P2 at `bf8e24267`; its four P3 rows fixed after it, `13576f3fe`, not read again); the mark stays ◐ because that read is of the fix diffs, a part: no Codex read of the two specs whole is recorded clean on the current text. P C◐ on L4 records the same read alone, a part of the plan. Node spec: the owner cancelled its Codex review"
+note = "L0 merged (PR #72), L2 merged (PR #91; Task 12 LegoGroth16 PLANNED), UNAUDITED. L1: none needed (EIP-2537). L3 plan: in `dev` as written (2026-12-09); its Codex review ended clean at re-read 7 (2026-12-14, no P0 to P2 at `5c3bf674f`; its three P3 rows fixed after it, `e43d2beea`, not read again); fix rounds 1 to 8 merged into `dev` (PR #99); the 2026-12-14 paragraphs were read by Codex in the fix diffs (below). L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `3e45aa6fd`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. C◐ on L2: Codex read only the earlier single-file spec. C✓ on the L3 and L4 specs: Codex read both specs whole with the overview on 2026-12-14 (three areas, at `92318a636`: one P1 and the P2 rows of the custody, resend, recovery, fee and view-key classes); the fixes, with their PQZ twins and the node-doc rows, on branch `zether-l3l4-spec-fix-20261214`, were read by Codex in re-reads 1 to 8 and ended clean at re-read 8 (2026-12-14, no P0 to P2 at `f40311e70`; controller calls 298 to 310 of the overviews; its three P3 rows not yet fixed). P C◐ on L4 records the same read alone, a part of the plan. Node spec: the owner cancelled its Codex review"
 
 [[feature.part]]
 name = "L0 core"
@@ -510,14 +510,14 @@ a = "–"
 
 [[feature.part]]
 name = "L3 `ua-rs`"
-s = "F✓C◐"
+s = "F✓C✓"
 p = "F?C✓"
 b = "–"
 a = "–"
 
 [[feature.part]]
 name = "L4 SDK"
-s = "F✓C◐"
+s = "F✓C✓"
 p = "F–C◐"
 b = "–"
 a = "–"
