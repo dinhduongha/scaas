@@ -782,13 +782,11 @@ only on the group's explicit choice, ZAP-0053's custody terms shown before any p
   first); a dedicated version already registered is not sent again (the class of the PQZ fix re-read's P-2):
   `sparse_registry_with_a_dedicated_version_sends_version_1_only`, one case per call, the fixture holding no
   published or pending request (re-read 3, Z-8): version 1 the only `setPaymentKemKey` in all three; the two request
-  calls then issue under the held record; `zether_anon_publish_kem` issues no request and republishes none, a
-  request under the version after it as the control, and with a published request in the fixture it republishes it
-  (red on a second write, `UAKemVersion`).
+  calls then issue under the held record; `zether_anon_publish_kem` issues no request and republishes none, a request under the version after it as the control (red on a second write, `UAKemVersion`); `publish_kem_of_a_registered_version_republishes_once` (fix re-read 4, Z-11), on a fixture of its own, since a request is published only under a registered version: versions 1 and 7 registered, the token's request published under 1 before the dedication; the dedication to 7 sends no `setPaymentKemKey` and one republication under 7.
 - [ ] **Steps 2–4:** red, implement, green; G-sdk.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=11`): `first-receive-request-before-final`; `first-receive-signs-at-confirm`
   (the second step signed and written with the first); `first-receive-on-view-handle`;
-  `group-first-receive-without-terms`; each killed by its test.
+  `group-first-receive-without-terms`; `first-receive-resends-a-registered-version` (killed by `sparse_registry_with_a_dedicated_version_sends_version_1_only`; fix re-read 4, Z-11); each killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L4 T11: KEM versions and the first receive`.
 
 **Closes:** ZAP-0077's payment-KEM-version and first-receive rows.
@@ -801,13 +799,12 @@ only on the group's explicit choice, ZAP-0053's custody terms shown before any p
 
 **Required properties:** the sealed list of dedications (chain, token, version; as display data the dedication
 point and the earlier versions that still cover the token's history) is the SDK's, outside seed-only recovery;
-`zether_anon_dedications_confirm` takes at most 1,024 entries, an empty list a valid answer, shows them, then adds
-those for versions not yet confirmed, the listed versions no entry names being shared; its `Argument` cases are
+`zether_anon_dedications_confirm` takes at most 1,024 entries, an empty list a valid answer, shows them, then, on the spend handle, adds those for versions not yet confirmed, the listed versions no entry names being shared, and on a view handle keeps nothing (ZAP-0087's definition; fix re-read 4, Z-10; its view-handle test is Task 16's); its `Argument` cases are
 ZAP-0077's (an unlisted version; on a per-version handle another version; a contradiction with a held entry; two
 versions for one `(chainUid, token)`; one version for two tokens of one chain; 1,025 entries);
 `KemDedicationsUnconfirmed` holds for a wallet restored from the seed before the confirmation and for any handle
 under a version first seen outside the versions its store knows (on a shared or a full view handle the refusal
-covers every request and stands until a new export, the confirm call not lifting it: Task 16's restatement of
+covers every request and stands until a new export, the confirm call keeping nothing there and so not lifting it: Task 16's restatement of
 ZAP-0087's second Change of 2026-12-14); `KemVersionDedicated` holds in both directions.
 The late dedication: when a token with a published or a pending request moves to a version, its republication
 (one `setPaymentRequest`, confirmed by the user) is signed and sent only once the version's record has landed
@@ -951,7 +948,7 @@ handle's type: the SDK holds no flag that grants a right.
 **Restated from the spec (2026-12-14; owner: yes; the PQZ re-read's C-1):** `zether_anon_view_key_import`'s display says, for a per-version handle, that it issues for its token (a carried
 entry dedicates it) or that it watches only (ZAP-0087's Change of 2026-12-14); where this task's tests issue a
 request on a per-version view handle, its bytes carry the token's entry. Test:
-`per_version_import_display_says_issues_or_watch_only`; the export's confirmation the same, for bytes with the entry
+`per_version_import_display_says_issues_or_watch_only`; the three-status list and its notice are a shared or a full import's alone (fix re-read 4, Z-9), test `per_version_import_display_shows_no_unconfirmed_version_and_no_notice` (versions 1, shared, and 2, T → 2, both registered: the per-version handle of 2 shows no version as unconfirmed and no notice, and issues for T); the export's confirmation the same, for bytes with the entry
 and with none (fix re-read Z-4): `per_version_export_display_says_issues_or_watch_only`.
 
 **Restated from the spec (2026-12-14; the class of the PQZ fix re-read's P-1):** ZAP-0077's view-key row, ZAP-0087: a shared or a full export first makes the issuance's read of the UA's
@@ -963,24 +960,21 @@ mutant `export-skips-the-version-read`.
 
 **Restated from the spec (owner 2026-12-14; controller call 297; the PQZ fix re-read 3's P-7):** ZAP-0087's second
 Change of 2026-12-14, ZAP-0077's request and view-key rows, ZAP-0078. Required properties: a shared or a full
-export hands `ua-rs` the versions the store knows as `knownVersions`; the import keeps the list with the handle's
-entries, changed only by a new import; its display gives every listed version one of three statuses (dedicated,
+export hands `ua-rs` the versions the store knows as `knownVersions`; a shared or a full import keeps the list with the handle's entries, both changed only by a new import; its display gives every listed version one of three statuses (dedicated,
 shared, unconfirmed) and, with an unconfirmed one, says that the handle issues nothing until a new export; a request
 on a shared or a full view handle is refused `KemDedicationsUnconfirmed` when the issuance's own read of
 `paymentKemVersions` lists a version that neither `knownVersions` nor a carried entry names, nothing issued and no
-`k` taken (the refusal is raised in Task 13's call; its tests are here, where the handles exist); the confirm call
-does not lift it; the scan still takes such a version when the root rebuilds its `kemPkHash`; a per-version handle
+`k` taken (the refusal is raised in Task 13's call; its tests are here, where the handles exist); the confirm call keeps nothing on a view handle (ZAP-0087's definition; Task 12's call) and so does not lift it; the handle's own export (a full handle's, of the shared incoming key) is refused the same way, before and after a confirm call, and from bytes that know every listed version carries the `knownVersions` its import carried, byte for byte (fix re-read 4, Z-10); the scan still takes such a version when the root rebuilds its `kemPkHash`; a per-version handle
 is unchanged and makes no version read. Tests, each for a shared and for a full key:
 `default_wallet_view_handle_issues` (version 1 shared, zero entries, `knownVersions` = {1}; the positive control),
 `version_published_before_the_import_refuses_every_request` (device B publishes version 2 for another token after
 A's export; red under "taken as shared"), `unconfirmed_version_shown_and_still_watched`,
-`dedications_confirm_does_not_lift_a_view_handles_refusal`, `re_export_lifts_the_refusal`,
+`dedications_confirm_does_not_lift_a_view_handles_refusal`, `dedications_confirm_on_a_view_handle_keeps_nothing` (U → 2 and an empty list, on a shared, a full and a per-version handle: entries, `knownVersions` and each version's status as before; the same list on the spend handle added, the control), `stale_full_handle_export_refused_before_and_after_the_confirm` (the shared incoming key: `KemDedicationsUnconfirmed`, no bytes), `full_handle_shared_export_carries_its_imported_known_versions` (bytes that know every listed version; also the control of the refusal), `re_export_lifts_the_refusal`,
 `version_published_after_the_import_refuses_from_the_issuance_read`, `import_naming_another_chain_refused` (the
 control for the PQZ design's cross-chain case, which the named chain excludes here),
 `per_version_handle_issues_with_no_version_read` (the control), `malformed_known_versions_refused_at_import` (out of
 order, a duplicate, 2,049; `Argument`, nothing kept; 2,048 accepted). Mutants:
-`view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by
-the first.
+`view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by the first; `view-handle-confirm-keeps-entries`, killed by `dedications_confirm_on_a_view_handle_keeps_nothing`; `view-handle-exports-past-an-unknown-version`, killed by `stale_full_handle_export_refused_before_and_after_the_confirm`.
 
 - [ ] **Step 1: tests:** a full export from an incoming handle and a shared or another version's export from a
   per-version handle refused; a per-version export from a shared handle and the spend handle's exports as controls;
@@ -1185,7 +1179,7 @@ handle is refused.
 
 **Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
-fields: at the prepare the terms proposed for the review, at a later build the approved ones kept with the operation (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; L3 Task 17).
+fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee, a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
@@ -1218,7 +1212,7 @@ columns (Task 17).
 **Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-13): the prover's input refusal for a mismatched recipient pair reaches the caller as `AnonRecipientKeyMismatch`, zero sends; the SDK checks nothing more. Test (round-2 reread Z2-4): a `Y_rcpt` of another UA refused under that name, zero sends; the recipient's own key proved as control.
 
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1, Z-4):** the confirmation of a `CREATOR` in-pool transfer shows the payee's five terms here as Task 22's does, and they are
-handed with the payee's amount to L3's proving call as named fields, proposed at the prepare and the approved ones at a later build, as Task 22's (ZAP-0075; L3 Task 17; re-read 3, Z-5). Test:
+handed with the payee's amount to L3's proving call as named fields, proposed at the prepare and the approved five terms at a later build with the amount under that build's fee, as Task 22's (ZAP-0075; L3 Task 17; re-read 3, Z-5; fix re-read 4, Z-13). Test:
 `hidden_withdraw_confirmation_shows_the_request_kem_hash_and_k`.
 
 - [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
@@ -1369,8 +1363,7 @@ replaces between two attempts is not read, and one that reaches the proving call
 `second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept
 request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the
 proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends),
-`second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by
-the first.
+`second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first. The payee's amount follows the build's fee (ZAP-0059, ZAP-0075; fix re-read 4, Z-13): `second_build_at_another_fee_hands_the_new_payee_amount`, for both withdraws (a note of 100, a payout of 30: the first build at fee 2 hands 68, the build for the next relayer at fee 5 hands 65 with the kept five terms, shown and confirmed before it is sent; a second build at fee 2 hands 68 again, the control).
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: the re-proved attempt held until that job reads `dead`.
 

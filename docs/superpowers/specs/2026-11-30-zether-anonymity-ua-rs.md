@@ -259,24 +259,20 @@ breaks them; a per-version handle issues only when one of its carried entries de
 Change of 2026-12-14 below). **An export is made only from confirmed dedications** (Codex L3L4 D-3, E-4): a handle that would refuse a
 request with `KemDedicationsUnconfirmed` (a wallet restored from the seed before its confirmation, or any handle that
 saw a version outside those its sealed store knows) refuses an export the same way (the SDK's refusal, ZAP-0077),
-since the import reads every listed version its list does not name as shared; before a shared or a full export the
+since the import reads every version its `knownVersions` alone names as shared; before a shared or a full export the
 handle first makes the issuance's read of its UA's `paymentKemVersions` (one final block, the same read rule), so a
-version another device of the same seed published since its last scan is seen and refuses the export until
-confirmed, and a read that fails exports nothing; a per-version export carries its own version's entries only and
+version another device of the same seed published since its last scan is seen and refuses the export until confirmed (on a view handle, where the confirm call keeps nothing, until a new import: below; fix re-read 4, Z-10), and a read that fails exports nothing; a per-version export carries its own version's entries only and
 makes no such read (the class of P-1 of the PQZ design's fix re-read of 2026-12-14, checked here); an empty list is exported only as the
 user's confirmed answer. A shared or a full export carries, beside the entries, the versions its store knows
 (`knownVersions`, the wire form and the second Change of 2026-12-14 below): a version the import lists is dedicated
-when a carried entry names it, shared when `knownVersions` alone names it, and unconfirmed when neither does; the
-import's display shows every listed version with that status before the handle issues, and an unconfirmed version
-stops the handle's issuing until a new export. This replaces, for issuing, "a listed version that no entry names is
+when a carried entry names it, shared when `knownVersions` alone names it, and unconfirmed when neither does; the display of a shared or a full import shows every listed version with that status before the handle issues, and an unconfirmed version stops the handle's issuing until a new export (a per-version import's display is the first Change of 2026-12-14's own, with no such status and no such notice; fix re-read 4, Z-9). This replaces, for issuing, "a listed version that no entry names is
 taken as shared" and review R3-S-1's stated limit (controller calls 76 and 81, amended by call 297). Any handle,
 the spend handle included (the original wallet when another device of the same seed published a version, or a
 restored one), refuses a request under a version first seen, by its scan's or the issuance's read of
 `paymentKemVersions`, outside the versions its sealed store knows (its own publications, the versions registered with the UA among them, known to the registering handle as shared, controller call 96, review R5-U-2; its last confirmation or
 its import), until the user confirms it there (controller calls 76,
 81; reviews R3-S-1, R4-S-1); on a shared or a full view handle the second Change of 2026-12-14 below is the rule
-instead: the refusal covers every request of the handle and stands until a new export. The confirm call adds entries for versions not yet confirmed; an entry that contradicts
-one the handle holds is `Argument`. **A well-formed list** (controller call 81, review R4-S-1): per chain at most one
+instead: the refusal covers every request of the handle and stands until a new export. **The confirm call** (defined here alone; Codex fix re-read 4 of 2026-12-14, Z-10, the class of the PQZ row P-10): on the spend handle it adds entries for versions not yet confirmed there; on a view handle of any tier or scope it makes the same checks, shows the entries and keeps nothing, so a view handle's entries and `knownVersions` are those its import carried, changed only by a new import, and the status its import gave a version (dedicated, shared or, on a shared or a full handle, unconfirmed) does not change; on every handle an entry that contradicts one the handle holds is `Argument`. **A well-formed list** (controller call 81, review R4-S-1): per chain at most one
 version per token and one token per version; a list that breaks it is `Argument` at export, at import and at
 confirm. `ua-rs` carries the entries and decides none of the dedication refusals but the count and the list's form (controller calls 81, 82; review R5-U-2):
 the SDK keeps the list and refuses (ZAP-0077, ZAP-0078; review R2-X-2). **Calls** (beside ZAP-0074's):
@@ -381,8 +377,7 @@ and the import or a later read lists: published after the export, it was taken a
 a full view handle is asked for a payment request, the read of its chain's `paymentKemVersions` that the issuance
 already makes decides: if the registry lists a version the handle's bytes do not know, the request is refused
 (`KemDedicationsUnconfirmed`, the SDK's, ZAP-0077), with nothing issued and no `k` taken. The refusal stands until a
-new export is imported: the confirm call does not lift it on a view handle, and the handle's own export is refused
-the same way. **How the bytes know a version** (controller call 297 of the PQZ spec's §17, which fixes the ruling's
+new export is imported: the confirm call keeps nothing on a view handle (above) and so does not lift it, and the handle's own export (a full handle's, of the shared incoming key) is refused the same way, before and after a confirm call. **How the bytes know a version** (controller call 297 of the PQZ spec's §17, which fixes the ruling's
 reading; owner: no, the owner may override): the entries name dedicated versions only, so in a list of entries a
 shared version the exporter knew and a version it never saw look alike, and the default wallet (version 1 shared, no
 entry) would never issue. A scope-0 export therefore carries `knownVersions` (the wire form above): every family-1
@@ -395,7 +390,7 @@ issues nothing. This replaces, for issuing, "a version the import lists that no 
 review R3-S-1's stated limit (controller calls 76 and 81); the spend handle's rule (a version first seen waits for
 its confirmation there) is unchanged. **A per-version handle is unchanged** (the Change above): it issues only when
 a carried entry dedicates its token to its own version, which no unknown version can supply, and no registry read
-says which token a version serves; its export carries no `knownVersions` and makes no read. **Cost (stated):** once
+says which token a version serves; its export carries no `knownVersions` and makes no read. Its import's display is that Change's (that it issues for its token, or that it watches only): it shows no version as unconfirmed and no notice that issuing has stopped, whatever other versions the registry lists (fix re-read 4, Z-9). **Cost (stated):** once
 a version outside the bytes is listed (published by any device of the seed, shared or dedicated; on an `msig` by any
 member), the shared and the full view handles of that chain's tokens issue no request until the user exports again
 from a handle that knows the version, and the new bytes are imported and their `check` compared; watching goes on.
@@ -405,7 +400,7 @@ version has no entry, so it is watch-only for every wallet with a shared version
 and the `check` domain `-V2` (above); nothing was built on `-V1`. `ua-rs` carries the list and decides its count and
 form only; the import returns it beside the entries, and the SDK refuses. The cap, 2,048, is twice the entries'
 (each of 1,024 entries can name a version of its own, and as many shared ones fit beside them); the registry itself
-bounds no count (its view pages by 100). Tests: the SDK's (ZAP-0077); the wire rows of Task 14 of the L3 plan.
+bounds no count (its view pages by 100). Tests: the SDK's (ZAP-0077); the wire rows that Task 5 of the L3 plan generates and its Task 14 reads (fix re-read 4, Z-12).
 
 ## 21. Signing, display and the signer's surface (SPECIFIED)
 
@@ -598,8 +593,7 @@ killed by its case. **A withdraw's in-pool payee is compared too** (Codex fix re
 design's proving call, PQP-0114): under `CREATOR` the proving call of a withdraw, public or hidden-amount, takes the
 shown payee (the five terms) and the amount it receives as named fields and refuses (`Argument`, no proof,
 nothing sealed) when they differ from the request its delivery is sealed to and the change it builds. The first
-proof is made before the review, so its call takes the terms proposed for it, the ones the review then shows; a
-proof made again takes the terms the user approved, kept with the operation (re-read 3, Z-5). The comparison runs
+proof is made before the review, so its call takes the terms proposed for it, the ones the review then shows; a proof made again takes the five terms the user approved, kept with the operation (re-read 3, Z-5), and the amount under that build's fee: the approved amount while the approval covers the fee, and at another fee the amount that fee leaves, which that fee's confirmation shows (ZAP-0059; fix re-read 4, Z-13). The comparison runs
 on both calls, and the confirmation's order is unchanged. A proof made again under the same
 approval (another relayer at the confirmed fee, a stale root; ZAP-0059, ZAP-0060) would otherwise seal to whatever
 request it is handed: one with the same UA, version and `a_k` but another `kemPk` and its matching hash passes the
