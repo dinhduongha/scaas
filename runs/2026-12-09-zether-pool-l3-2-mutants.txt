@@ -1,0 +1,7 @@
+# 2 mutants at commit c8c5ee7af (name | outcome | test)
+tree-exclusion-not-zeroed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_tree
+tree-canonical-check-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_tree
+tree-list-bound-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_tree
+tree-asp-path-by-deposit-order | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_tree
+tree-asp-duplicate-position-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_tree
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
