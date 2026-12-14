@@ -7,7 +7,7 @@
 #                            it must equal the probe's), UA_GEN_BOOK? (a later UARegistry generation over that book's
 #                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL; no pq-verifiers step then, and a
 #                            book with gen_verify_only entries is refused, VERIFY_ONLY_UNAVAILABLE, fndsa-precompile FP-16),
-#                            PQ_TEST_PROFILE? (a run-time test profile file, one chain-uids.json row keyed by chainId and
+#                            PQ_TEST_PROFILE? (a test chain profile file, one chain-uids.json row keyed by chainId and
 #                            genesisHash, read only on a test chain the table does not list, FP-9), REGISTRAR?, DEMO_SUPPLY?,
 #                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-0022; it must equal
 #                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
@@ -230,11 +230,11 @@ case "$FAMILY" in
                 }
         }
         T0=$SECONDS
-        # the run-time test profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
+        # the test chain profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
         # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
         # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths)
         if [ -n "${PQ_TEST_PROFILE:-}" ]; then
-            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail profile 1
+            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail chain-profile 1
             export PQ_TEST_PROFILE_JSON
         fi
         # owner 2026-11-15: the verifiers whose constructors probe the chain's own precompiles (PqzKeyVerifier 0x0142, the
