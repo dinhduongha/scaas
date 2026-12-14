@@ -225,23 +225,20 @@ dedications are not confirmed exports no view key (`KemDedicationsUnconfirmed`, 
 does not name taken as shared. **The export reads first** (Codex fix re-read of 2026-12-14, P-1): before a shared or a
 full export the exporting handle makes the issuance's read of its UA's `paymentKemVersions` (below; one final block,
 the same read rule) and applies the issuance's rule to it: a listed version outside those its sealed store knows
-refuses the export (`KemDedicationsUnconfirmed`) until the user confirms it there, and a read that fails exports
-nothing. So a device that has not scanned since another device of the same seed published and dedicated a version
+refuses the export (`KemDedicationsUnconfirmed`) until the user confirms it there (on a view handle, where the confirm call keeps nothing, until a new import: below), and a read that fails exports nothing. So a device that has not scanned since another device of the same seed published and dedicated a version
 exports no list that omits it; a version that read cannot see (one published later, or on another chain's registry
 alone) is refused at the handle, by the second Change of 2026-12-14 below. A
 per-version export carries its own version's entries only and makes no such read. A shared or a full export carries,
 beside the entries, the versions its store knows (`knownVersions`, the wire form and that Change below): a version
 the import lists is dedicated when a carried entry names it, shared when `knownVersions` alone names it, and
-unconfirmed when neither does; the import's display shows every listed version with that status before the handle
-issues, and an unconfirmed version stops the handle's issuing on that chain until a new export. This replaces, for
+unconfirmed when neither does; the display of a shared or a full import shows every listed version with that status before the handle issues, and an unconfirmed version stops the handle's issuing on that chain until a new export (a per-version import's display is the first Change of 2026-12-14's own, with no such status and no such notice; fix re-read 4, P-11). This replaces, for
 issuing, "a listed version that no entry names is taken as shared" and review R3-S-1's stated limit (controller
 calls 76 and 81, amended by call 297). Any handle, the spend handle included (the
 original wallet when another device of the same seed published a version, or a restored one), refuses a request
 under a version first seen, by its scan's or the issuance's read of `paymentKemVersions`, outside the versions its
 sealed store knows (its own publications, the versions registered with the UA among them, known to the registering handle as shared, controller call 96, review R5-U-2; its last confirmation or its import), until the user confirms it there
 (controller calls 76, 81; reviews R3-S-1, R4-S-1); on a shared or a full view handle the second Change of 2026-12-14
-below is the rule instead: the refusal covers every pool of that chain and stands until a new export. The confirm call adds entries for versions not yet confirmed; an
-entry that contradicts one the handle holds is `Argument`. **A well-formed list** (controller call 81, review
+below is the rule instead: the refusal covers every pool of that chain and stands until a new export. **The confirm call** (defined here alone; Codex fix re-read 4 of 2026-12-14, P-10): on the spend handle it adds entries for versions not yet confirmed there; on a view handle of any tier or scope it makes the same checks, shows the entries and keeps nothing, so a view handle's entries and `knownVersions` are those its import carried, changed only by a new import, and the status its import gave a version (dedicated, shared or, on a shared or a full handle, unconfirmed) does not change; on every handle an entry that contradicts one the handle holds is `Argument`. **A well-formed list** (controller call 81, review
 R4-S-1): at most one version per pool and, over every chain together, one pool per version (version `v` is one key on
 every chain, above); a list that breaks it is `Argument` at
 export, at import and at confirm. `ua-rs` carries the entries and decides none of the dedication refusals but the count and the list's form (controller calls 81, 82; review R5-U-2):
@@ -337,8 +334,7 @@ on B, named by no entry, and was taken as shared, so the handle issued under a v
 owner's rule:** when a shared or a full view handle is asked for a payment request for a pool of chain X, the read of
 X's `paymentKemVersions` that the issuance already makes decides: if X's registry lists a version the handle's bytes
 do not know, the request is refused (`KemDedicationsUnconfirmed`, the SDK's, PQP-0116), for every pool of chain X,
-with nothing issued and no `k` taken. The refusal stands until a new export is imported: the confirm call does not
-lift it on a view handle, and the handle's own export, read against such a registry, is refused the same way. **How
+with nothing issued and no `k` taken. The refusal stands until a new export is imported: the confirm call keeps nothing on a view handle (above) and so does not lift it, and the handle's own export (a full handle's, of the shared incoming key), read against such a registry, is refused the same way, before and after a confirm call. **How
 the bytes know a version** (controller call 297, which fixes the ruling's reading; owner: no, the owner may
 override): the entries name dedicated versions only, so in a list of entries a shared version the exporter knew and
 a version it never saw look alike, and the default wallet (version 1 shared, no entry) would never issue. A scope-0
@@ -352,8 +348,7 @@ issuance an unconfirmed version is shown as such; the handle still watches under
 lists that no entry names is taken as shared" and review R3-S-1's stated limit (controller calls 76 and 81); the
 spend handle's rule (a version first seen waits for its confirmation there) is unchanged. **A per-version handle is
 unchanged** (the Change above, C-1 (b)): it issues only on a carried entry that dedicates the pool to its own
-version, which no unknown version can supply, and no registry read says which pool a version serves; its export
-carries no `knownVersions` and makes no read. **Cost (stated):** once a version outside the bytes is listed on a
+version, which no unknown version can supply, and no registry read says which pool a version serves; its export carries no `knownVersions` and makes no read. Its import's display is that Change's (the pools it issues for, or that it watches only): it shows no version as unconfirmed and no notice that issuing has stopped, whatever other versions the registry lists (fix re-read 4, P-11). **Cost (stated):** once a version outside the bytes is listed on a
 chain (published by any device of the seed, shared or dedicated; on an `msig` by any member), the shared and the full
 view handles issue no request for that chain's pools until the user exports again from a handle that knows the
 version, and the new bytes are imported and their `check` compared; watching goes on. **No funds are at risk:** the

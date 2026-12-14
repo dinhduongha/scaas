@@ -570,19 +570,16 @@ is taken under `"SCAAS-PQZ-POOL-VIEWKEY-V2"` over every byte before it, the list
 count and the form only: the refusal (`KemDedicationsUnconfirmed`) is the SDK's (L4 Tasks 13, 16). Rows of
 `V/viewkeys.json`: the shared and the full form each with `knownVersions` = {1} and no entry (the default wallet), and
 with more than 255 versions, one above 2^32, beside entries; the malformed rows (out of order, a duplicate, 2,049
-versions, a scope-1 form with the field, a `check` taken under `-V1`), each `error: "Argument"` beside its accept
-twin (2,048 ascending among them). Tests: `known_versions_rows`, `known_versions_refusals`,
+versions, a scope-1 form with the field, a `check` taken under `-V1`, one version of the list changed, still ascending, under the original `check`), each `error: "Argument"` beside its accept twin (2,048 ascending among them). Tests: `known_versions_rows`, `known_versions_refusals`,
 `import_returns_the_known_versions`, `scope_1_export_carries_no_known_versions`; mutants
-`known-versions-order-unchecked`, `known-versions-outside-check` (the list left out of `check`'s input), each killed
-by its row.
+`known-versions-order-unchecked`, `known-versions-outside-check` (the list left out of `check`'s input), each killed by its row (the second by the changed-version row; fix re-read 4, the class of Z-12).
 
 **One export in every pool build (Codex re-read 4, F-4):** an export's bytes do not depend on the set a build is
-compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries)
-every pool build exports the same bytes, with every instance PQP-0126 lists in the order PQP-0126 states (never
+compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries and, for a scope-0 form, `knownVersions`; fix re-read 4, P-12) every pool build exports the same bytes, with every instance PQP-0126 lists in the order PQP-0126 states (never
 the build's own set first) and the same `check`. The expected value is one shared row per exportable form in
 `V/viewkeys.json`, generated once and read as the same file bytes by every pool build, never a row per set or
 a value the build under test computed. Test `export_same_bytes_in_every_pool_build`: each pool build exports from
-the row's inputs and compares the complete bytes, `check` included, with the shared row: every instance PQP-0126
+the row's inputs and compares the complete `-V2` bytes, `knownVersions` and `check` included, with the shared row: every instance PQP-0126
 lists, in its order, none skipped and none taken from the build's own set alone. It runs at the default cell with
 the task and at the other pool sets at G1's end, where it is a named line of the group's record. Its negative,
 in one build: the same export with two instances exchanged (both canonical, each still the genuine key of its

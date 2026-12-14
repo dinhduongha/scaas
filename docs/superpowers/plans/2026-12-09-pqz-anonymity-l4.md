@@ -650,7 +650,7 @@ Waits for L3 Tasks 2 … 7, 9, 22; L2 Part S Task 25 (in `dev`).
   `poolConfig()`, and the payout-key bundle when offered, the current version only, matched to the UA's own
   record; the refusals `KemKeyNotOwn`, `PayoutBundleNotCurrent`, `KemVersionDedicated` (both directions),
   `KemDedicationsUnconfirmed` (a wallet restored from the seed, and any handle under a version first seen outside
-  its sealed store's versions; on a shared or a full view handle the chain-wide refusal restated below); the confirm call showing the entries, adding them for versions not yet confirmed,
+  its sealed store's versions; on a shared or a full view handle the chain-wide refusal restated below); the confirm call showing the entries, adding them on the spend handle for versions not yet confirmed and keeping nothing on a view handle (PQP-0126's definition; fix re-read 4, P-10; its view-handle test is Task 16's),
   an empty list valid, its `Argument` cases as PQP-0116 lists them (at most 1,024 entries). The dedication point
   after a restore (ruling 16; PQP-0092's Change of 2026-12-09): the wallet reads its own UA's `UAPaymentKemSet`
   log, filtered by that UA, through `scaas-rpc`'s existing log read; display data only, absent when the logs are
@@ -906,31 +906,28 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 
 **Restated from the spec (round 2):** PQP-0116 (verdict P-1): `pqz_anon_view_key_import` shows the `check` `ua-rs` recomputed (all 32 bytes, 64 hex digits) and returns it; the export's PQP-0114 row shows the export's `check`; `pqz_anon_view_key_check_confirm` (the imported handle, once, after the user compared; its inputs the handle and the `check` its display showed; another value `Argument`, nothing kept); without the confirmation the handle scans and reads but issues no request and makes no export (`ViewKeyCheckUnconfirmed`). Tests: PQP-0116's `ViewKeyCheckUnconfirmed` row (an export with `o` replaced, the KEM material genuine and `check` recomputed: its display's `check` differs, zero requests and no export while its scan runs; the genuine export: zero requests before the confirm, one after; another value refused `Argument`).
 
-**Restated from the spec (owner 2026-12-14, C-1):** `pqz_anon_view_key_import`'s display names, for a per-version handle, the pools it issues for (its carried entries), or says that it watches only (PQP-0126's Change of 2026-12-14); test: `per_version_import_display_names_its_pools_or_watch_only`.
+**Restated from the spec (owner 2026-12-14, C-1):** `pqz_anon_view_key_import`'s display names, for a per-version handle, the pools it issues for (its carried entries), or says that it watches only (PQP-0126's Change of 2026-12-14); test: `per_version_import_display_names_its_pools_or_watch_only`. The three-status list and its notice are a shared or a full import's alone (fix re-read 4, P-11); test: `per_version_import_display_shows_no_unconfirmed_version_and_no_notice` (a second version registered that the bytes do not name: no version shown as unconfirmed, no notice, and the handle issues for its pool).
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116 (B-1, C-2): `pqz_anon_view_key_export` is refused `KemDedicationsUnconfirmed` while the exporting handle's dedications are not confirmed (the request's gate, read included: a shared or a full export first makes the issuance's read of the UA's `paymentKemVersions`, so a version another device published since the last scan refuses it until confirmed, and a failed read exports nothing; a per-version export makes no such read; fix re-read P-1). Tests: `stale_store_shared_and_full_export_refused_until_the_new_version_is_confirmed` (device B published version 2 dedicated to T, device A did not scan; after the confirm the export carries T → 2 and its import refuses U under version 2; red on a store-only gate), `per_version_export_makes_no_version_read` (the control), `export_with_a_failed_version_read_exports_nothing`; `restored_wallet_exports_nothing_before_the_dedications_confirm` (every tier), `export_after_an_empty_confirm_carries_no_entry`, `export_after_confirming_a_dedication_carries_it`; mutants `export-skips-the-dedications-gate`, `export-skips-the-version-read`.
 
 **Restated from the spec (owner 2026-12-14; controller call 297; fix re-read 3, P-7):** PQP-0126's second Change of
 2026-12-14, PQP-0116's request and view-key rows, PQP-0117. Required properties: a shared or a full export hands
-`ua-rs` the versions the store knows as `knownVersions`; the import keeps the list with the handle's entries, changed
-only by a new import; its display gives every listed version one of three statuses (dedicated, shared, unconfirmed)
+`ua-rs` the versions the store knows as `knownVersions`; a shared or a full import keeps the list with the handle's entries, both changed only by a new import; its display gives every listed version one of three statuses (dedicated, shared, unconfirmed)
 and, with an unconfirmed one, says that the handle issues nothing on this chain until a new export; a request on a
 shared or a full view handle is refused `KemDedicationsUnconfirmed`, for every pool of the chain, when the
 issuance's own read of that chain's `paymentKemVersions` lists a version that neither `knownVersions` nor a carried
 entry names, nothing issued and no `k` taken (the refusal is raised in Task 13's call; its tests are here, where the
-handles exist); the confirm call does not lift it; the scan still takes such a version when the root rebuilds its
+handles exist); the confirm call keeps nothing on a view handle (PQP-0126's definition; Task 13's call) and so does not lift it; the handle's own export (a full handle's, of the shared incoming key) is refused the same way when its read lists such a version, before and after a confirm call, and otherwise carries the `knownVersions` its import carried, byte for byte (fix re-read 4, P-10, P-14); the scan still takes such a version when the root rebuilds its
 `kemPkHash`; a per-version handle is unchanged and makes no version read. Tests, each for a shared and for a full
 key: `default_wallet_view_handle_issues_on_every_chain` (version 1 shared, zero entries, `knownVersions` = {1}; the
 positive control), `version_on_another_chain_alone_refuses_that_chains_pools` (device B publishes version 2 for T
 on chain B alone before A's export, read on chain A: issued on A; on B refused for T and U under either version;
 red under "taken as shared"), `unconfirmed_version_shown_and_still_watched` (the import display and the scan; a
-delivery under version 2 found), `dedications_confirm_does_not_lift_a_view_handles_refusal`,
-`re_export_lifts_the_refusal` (A confirms T → 2, exports, the new bytes imported and their `check` confirmed: T
+delivery under version 2 found), `dedications_confirm_does_not_lift_a_view_handles_refusal`, `dedications_confirm_on_a_view_handle_keeps_nothing` (T → 2 and an empty list, on a shared, a full and a per-version handle: entries, `knownVersions` and each version's status as before; the same list on the spend handle added, the control), `stale_full_handle_export_refused_before_and_after_the_confirm` (the shared incoming key, the read on B: `KemDedicationsUnconfirmed`, no bytes), `full_handle_shared_export_carries_its_imported_known_versions` (the read on A; also the control of the refusal), `re_export_lifts_the_refusal` (A confirms T → 2, exports, the new bytes imported and their `check` confirmed: T
 under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_from_the_issuance_read`,
 `per_version_handle_issues_with_no_version_read` (C-1 (b), the control), `malformed_known_versions_refused_at_import`
 (out of order, a duplicate, 2,049; `Argument`, nothing kept; 2,048 accepted). Mutants:
-`view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by
-the first.
+`view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by the first; `view-handle-confirm-keeps-entries`, killed by `dedications_confirm_on_a_view_handle_keeps_nothing`; `view-handle-exports-past-an-unknown-version`, killed by `stale_full_handle_export_refused_before_and_after_the_confirm`.
 
 - [ ] **Step 1: Write the failing tests:** `view_handle_<call>_refused_zero_sends` for each call of the last row,
   on an incoming and on a full handle, with the same call on the spend handle as its control;
