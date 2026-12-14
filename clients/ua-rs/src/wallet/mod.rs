@@ -328,8 +328,14 @@ pub enum Error {
     /// A Zether pool transcript that is not the release's (its length, then its sha256 against `POOL_TRANSCRIPT_SHA256`),
     /// or a key built from it whose digest is not `POOL_KEY_DIGESTS[circuitId]` (ZAP-0074 "Proving keys"): no key.
     PoolTranscript,
-    /// A Zether pool circuit specified and not built: 19, LegoGroth16 (ZAP-0043, PLANNED): no key, no proof.
+    /// A Zether pool circuit specified and not built: 19, LegoGroth16 (ZAP-0043, PLANNED): no key, no proof. Also a
+    /// circuit other than 16 or 17 given to `poolVerifyRagequit` (ZAP-0073).
     PoolCircuit,
+    /// A Zether pool key not made for the `circuitId` named (ZAP-0073's strict entry): nothing verified.
+    PoolKeyMismatch,
+    /// A Zether pool proof refused by the strict entry: its length, a scalar `>= r`, a point's encoding, curve, subgroup
+    /// or identity, or the reference verifier (ZAP-0036, ZAP-0073).
+    PoolProof,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -381,6 +387,8 @@ impl Error {
             Error::KdfOutOfMemory => "KdfOutOfMemory",
             Error::PoolTranscript => "PoolTranscript",
             Error::PoolCircuit => "PoolCircuit",
+            Error::PoolKeyMismatch => "PoolKeyMismatch",
+            Error::PoolProof => "PoolProof",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),
