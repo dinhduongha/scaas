@@ -2080,8 +2080,8 @@ Closes: PQP-0021; PQP-0009 (completion log).
   withdraws' records, a hidden deposit's record unchanged by its step 2, and no record, no count move, no pointer
   and no event for the empty form): `test_delivery_orderInterleaved` (one history: a step 1 with a delivery, a
   public deposit with one, a public deposit with the empty form, a second step 1 with a delivery, a withdraw's
-  pass, then the two step 2s in reverse order; the records read back by index are those five non-empty ones in
-  landing order, the two orders hold, the leaf of the empty-form deposit appears in no record, and both hidden
+  pass, then the two step 2s in reverse order; the records read back by index are the four non-empty ones, at indexes
+  0–3 in landing order, the two orders hold, the leaf of the empty-form deposit appears in no record, and both hidden
   records still hold `2^32 − 1` after their step 2; the withdraw's row driven from Task 13 on, the step 2 rows
   from Task 11's entry); `test_delivery_emptyAppendsNothing` (per entry that takes a delivery, as each task brings
   it: `deliveryCount` equal before and after, `vm.recordLogs` holding no `PoolDelivery`, the slot at the old
@@ -2809,7 +2809,10 @@ interface edit (`gen_faces.py --check`, the `selector_audit` rows); the fixtures
   guarded deploy pays op 6 and op 15 once, 2,232,000 + 2,439,000 = 4,671,000 on the SCaaS testnet schedule, on top
   of the release deploy; the step records the kind 4 and kind 5 release deploys' regular and state gas with and
   without the two calls from the forge run (`isolate = true`, no calibration and no timing run) and checks
-  regular + state against the transaction cap (2^24) and the block (EIP-8037's inclusion rule). **Does not fit:
+  regular gas against the chain's transaction cap (2^24) and regular + state against the block of each chain
+  profile (ARCH-POS-0033; nothing else is held to 2^24). The check's positive control: a deploy whose regular +
+  state exceeds 2^24 while its regular gas is within 2^24 and its total within the block fits, and is not a stop;
+  its negatives, one change each: regular gas over 2^24, the total over the block. **Either limit not kept:
   stop**, with the figures, for the owner. No creation's pin moves by the check itself; Task 26 takes its pins on
   this task's bytecode.
 - [ ] **Step 5: Mutants** (`POOL_TASK=24b`): `publish-op15-unchecked` killed by
@@ -3487,7 +3490,7 @@ bound by its own measurement" for the depositor's authorization. No PQP row move
 
 - Order: **Part S** first and apart (2 and 3 in either order, then 25, S-end; merged
   into `dev`). Then Task 0, then **Part U** (U1 → U6), then 1 (a stop, and controller call 9's grouping), 4 → 9, with 4b after 4 and before the pqz gate that follows 9 (no task here needs 4b; the L3 plan's Task 1 does), 10 → 22 in order (11 needs 10;
-  13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 26 after 24, 27 after 26, 28 last; 29 after Task 28 Step 2, 30 after 29, both before Task 28 Step 3.
+  13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 24b after 24, 26 after 24b, 27 after 26, 28 last; 29 after Task 28 Step 2, 30 after 29, both before Task 28 Step 3.
 - **One pqz gate** (owner 2026-12-14): the full gate runs once, after Task 9, on the final core tree, and covers
   Task 4 (the generator's Solidity outputs, controller call 22), Task 4b (the pool hash of all three sets) and Task
   9's stage. Before it each of those tasks runs its affected steps only; a later edit to a path the gate reads
