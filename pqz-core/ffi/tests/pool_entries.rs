@@ -419,3 +419,57 @@ fn entries_assoc_leaf_takes_token_pi() {
         "two tokens, two association leaves at deposit 0"
     );
 }
+
+// ------------------------------------------------------------------ T10-7: an OFFCHAIN token's holder keys
+
+/// the first `"key": "<hex>"` value after `from` in `s`
+fn hex_after(s: &str, from: usize, key: &str) -> Vec<u8> {
+    let k = format!("\"{key}\": \"");
+    let a = from + s[from..].find(&k).unwrap_or_else(|| panic!("{key}")) + k.len();
+    unhex(&s[a..a + s[a..].find('"').unwrap()])
+}
+
+/// T10-7 (a Task 9 follow-up; PqzCore._keyOf, CTR-PQZ-0037): an `OFFCHAIN` token's step-1 row (k 0, op 1) carries as
+/// `pk_f` the depositor's scoped key the token reads (the fixture's `holderKeys[0]`), never her registry key (`uas[0]`,
+/// which differs: the control), and the row is the committed one; at a set with no `OFFCHAIN` fixture token, nothing
+#[test]
+fn entries_offchain_reads_holder_keys() {
+    let f = fixture();
+    let Some(at) = f.find("\"variant\": \"k4-offchain-mds-all-A0C0L0U0\"") else {
+        return; // n2048-kmax1024, n2560-kmax16384: no OFFCHAIN token in the fixture
+    };
+    let pk = pqz_stmt::PK_BYTES;
+    let scoped = hex_after(&f, f[at..].find("\"holderKeys\"").unwrap() + at, "pqzKey");
+    let registry = hex_after(&f, f.find("\"uas\"").unwrap(), "pqzKey");
+    assert_ne!(
+        scoped[..pk],
+        registry[..pk],
+        "the control: the scoped key is not the registry key"
+    );
+    let t = Tmp::new("holder-keys", &f);
+    let o = run(&[
+        "entries",
+        "--tokens",
+        "k4-offchain-mds-all-A0C0L0U0",
+        "--dir",
+        t.dir(),
+    ]);
+    assert!(o.status.success(), "{}", text(&o));
+    let out = t.0.join(SET);
+    let (_, _, rows) = tokens(&fs::read_to_string(out.join("entries.json")).unwrap())
+        .into_iter()
+        .next()
+        .expect("the token's rows");
+    let s = stmt_of(&out, &rows[0]);
+    let h = pqz_stmt::HEADER_BYTES;
+    assert_eq!(
+        s[h..h + pk],
+        scoped[..pk],
+        "pk_f: the depositor's scoped key"
+    );
+    assert_eq!(
+        s,
+        stmt_of(&vectors().join(SET), &rows[0]),
+        "the committed step-1 row"
+    );
+}

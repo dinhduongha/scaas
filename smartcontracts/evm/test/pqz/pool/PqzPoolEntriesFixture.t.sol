@@ -10,6 +10,7 @@ import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {PqzPoolPrecompile} from "./PqzPoolPrecompile.sol";
+import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzSafety} from "../../../src/pqz/PqzSafety.sol";
 import {PqzPoolEntriesBase} from "./PqzPoolEntriesBase.sol";
 
@@ -147,7 +148,7 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
     function _token(uint256 i) internal view returns (string memory) {
         address t = toks[i];
         IPqzPool p = IPqzPool(t);
-        string[] memory f = new string[](20);
+        string[] memory f = new string[](21);
         f[0] = _kv("variant", _q(_name(vs[i])));
         f[1] = _kv("kind", _n(vs[i].kind));
         f[2] = _kv("address", _a(t));
@@ -176,7 +177,42 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
         f[17] = _kv("auditorEpoch", _n(epoch));
         f[18] = _kv("shieldScale", _q(_n(NormalPqzToken(t).shieldScale())));
         f[19] = _kv("depositor", _account(t, alice));
+        f[20] = _kv("holderKeys", _holderKeys(t));
         return _obj(f, "    ");
+    }
+
+    /// The scope an `OFFCHAIN` token reads its holders' keys under (PqzCore._keyOf): the token (`offchain-token`) or 0.
+    function _scope(address t) internal view returns (address) {
+        return IPqzToken(t).pqzVerifyConfig().pqzOwnKey ? t : address(0);
+    }
+
+    function _off(address t) internal view returns (bool) {
+        return IPqzToken(t).pqzVerifyConfig().pqzVerifyMode == PqzCore.OFFCHAIN;
+    }
+
+    /// The version and pointer of the key `t` reads for `ua` (PqzCore._keyOf, CTR-PQZ-0037): the registry key on a
+    /// `PRECOMPILE` token, the scoped record on an `OFFCHAIN` one (T10-7).
+    function _keyOf(address t, bytes32 ua) internal view returns (uint64 kv, address ptr) {
+        if (_off(t)) (kv, ptr,,) = IUARegistry(address(reg)).pqzScopedKeyOf(ua, _scope(t));
+        else (kv, ptr,,) = reg.pqzKeyOf(ua);
+    }
+
+    /// `holderKeys`: empty on a `PRECOMPILE` token (`uas[]` applies); on an `OFFCHAIN` token the key it reads for each
+    /// of `uas[]`, in its order (T10-7).
+    function _holderKeys(address t) internal view returns (string memory) {
+        if (!_off(t)) return "[]";
+        bytes32[4] memory uas = [alice, bob, aud, carol];
+        string[] memory ks = new string[](4);
+        for (uint256 i; i < 4; ++i) {
+            (uint64 kv, address ptr) = _keyOf(t, uas[i]);
+            string[] memory f = new string[](4);
+            f[0] = _kv("ua", _w(uas[i]));
+            f[1] = _kv("scope", _a(_scope(t)));
+            f[2] = _kv("pqzKey", _h(_data(ptr)));
+            f[3] = _kv("pqzKeyVersion", _n(kv));
+            ks[i] = _obj(f, "        ");
+        }
+        return _arr(ks, "      ");
     }
 
     function _config(IFactoryToken.PqzPoolConfig memory c) internal pure returns (string memory) {
@@ -198,7 +234,7 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
     }
 
     function _account(address t, bytes32 ua) internal view returns (string memory) {
-        (uint64 kv,,,) = reg.pqzKeyOf(ua);
+        (uint64 kv,) = _keyOf(t, ua);
         IPqzToken.AccountState memory a = IPqzToken(t).pqzAccount(ua, kv);
         string[] memory pend = new string[](a.pendingCount - a.rolled);
         for (uint64 i = a.rolled; i < a.pendingCount; ++i) {
@@ -251,6 +287,13 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
             _section(j, at, s, "Token");
             _section(j, string.concat(at, ".poolConfig"), s, "PoolConfig");
             _section(j, string.concat(at, ".depositor"), s, "Account");
+            uint256 nk = _len(j, string.concat(at, ".holderKeys"));
+            assertEq(
+                nk, vm.parseJsonUint(j, string.concat(at, ".verifyMode")) == 1 ? 4 : 0, "holderKeys: uas[] on OFFCHAIN"
+            );
+            for (uint256 k; k < nk; ++k) {
+                _section(j, string.concat(at, ".holderKeys[", vm.toString(k), "]"), s, "HolderKey");
+            }
             _release(fmp);
         }
         uint256 nu = _len(j, ".uas");
@@ -386,6 +429,8 @@ contract PqzPoolEntriesFixtureTest is PqzPoolEntriesBase {
             }
         } else if (t == keccak256("Token[]") || t == keccak256("UA[]")) {
             return _len(j, key) != 0;
+        } else if (t == keccak256("HolderKey[]")) {
+            return vm.keyExistsJson(j, key); // empty on a PRECOMPILE token; its objects by their own section
         } else if (t != keccak256("PoolConfig") && t != keccak256("Account")) {
             return false;
         }

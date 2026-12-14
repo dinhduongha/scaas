@@ -2420,6 +2420,8 @@ fn type_ok(v: &J, ty: &str) -> bool {
         ("Token[]" | "UA[]", J::Arr(a)) => {
             !a.is_empty() && a.iter().all(|x| matches!(x, J::Obj(_)))
         }
+        // empty on a PRECOMPILE token; each object by its own section (T10-7)
+        ("HolderKey[]", J::Arr(a)) => a.iter().all(|x| matches!(x, J::Obj(_))),
         ("PoolConfig" | "Account", J::Obj(_)) => true,
         _ => false,
     }
@@ -2463,6 +2465,9 @@ fn schema_check(fix: &J, sch: &J) -> Result<(), String> {
             "Account",
             &format!("{at}.depositor"),
         )?;
+        for (k, hk) in t.arr("holderKeys")?.iter().enumerate() {
+            schema_obj(hk, sch, "HolderKey", &format!("{at}.holderKeys[{k}]"))?;
+        }
     }
     for (i, u) in fix.arr("uas")?.iter().enumerate() {
         schema_obj(u, sch, "UA", &format!("uas[{i}]"))?;
@@ -2642,6 +2647,9 @@ struct Tok {
     verifier_fee: u64,
     auditor: [u8; 32],
     dep: Acct,
+    /// the keys an `OFFCHAIN` token reads (`holderKeys`, PqzCore._keyOf: the scoped records), `(ua, key, version)`;
+    /// empty on a `PRECOMPILE` token, whose holders' keys are `Fx::uas` (T10-7)
+    keys: Vec<([u8; 32], Vec<u8>, u64)>,
 }
 
 /// the fixture's chain words and UAs
@@ -2655,12 +2663,15 @@ struct Fx {
 }
 
 impl Fx {
-    fn key(&self, ua: &[u8; 32]) -> Result<(&[u8], u64), String> {
-        self.uas
+    /// the key and version token `t` reads for `ua` (PqzCore._keyOf, CTR-PQZ-0037): its `holderKeys` on an `OFFCHAIN`
+    /// token, else the registry key of `uas[]` (T10-7)
+    fn key<'a>(&'a self, t: &'a Tok, ua: &[u8; 32]) -> Result<(&'a [u8], u64), String> {
+        let table = if t.off { &t.keys } else { &self.uas };
+        table
             .iter()
             .find(|(u, _, _)| u == ua)
             .map(|(_, k, v)| (k.as_slice(), *v))
-            .ok_or(format!("FIXTURE: no UA {}", hex(ua)))
+            .ok_or(format!("FIXTURE {}: no key of UA {}", t.variant, hex(ua)))
     }
     /// the payout recipient: the first UA that is no token's depositor, auditor or ASP
     fn recipient(&self, fix: &J) -> Result<[u8; 32], String> {
@@ -2789,9 +2800,37 @@ fn fixture_of(fix: &J) -> Result<Fx, String> {
                 "STEP1_OPENING_TOKEN: an opening token's step 1 (R_TXS) is not scripted",
             ));
         }
+        // T10-7: an OFFCHAIN token reads its holders' scoped keys, one row per uas[] UA in order, of scope the token or
+        // 0; a PRECOMPILE token none (the registry keys of uas[])
+        let off = t.n("verifyMode")? == 1;
+        let mut keys = Vec::new();
+        for hk in t.arr("holderKeys")? {
+            let sc = hk.b("scope")?;
+            if sc != addr.as_slice() && sc != [0u8; 20].as_slice() {
+                return Err(e("holderKeys: a scope neither the token nor 0"));
+            }
+            keys.push((hk.w("ua")?, hk.b("pqzKey")?, hk.n("pqzKeyVersion")?));
+        }
+        let want_uas: Vec<[u8; 32]> = if off {
+            uas.iter().map(|(u, _, _)| *u).collect()
+        } else {
+            Vec::new()
+        };
+        if keys.iter().map(|(u, _, _)| *u).collect::<Vec<_>>() != want_uas {
+            return Err(e(
+                "holderKeys: not one row per uas[] UA on OFFCHAIN, none on PRECOMPILE",
+            ));
+        }
+        let dep_ua = d.w("ua")?;
+        let dep_kv = d.n("keyVersion")?;
+        if let Some((_, _, v)) = keys.iter().find(|(u, _, _)| *u == dep_ua) {
+            if *v != dep_kv {
+                return Err(e("depositor.keyVersion is not its holderKeys version"));
+            }
+        }
         tokens.push(Tok {
             addr,
-            off: t.n("verifyMode")? == 1,
+            off,
             m,
             mname: if m == PoolMatrix::Mds { "mds" } else { "p2" },
             f: Flags {
@@ -2812,9 +2851,10 @@ fn fixture_of(fix: &J) -> Result<Fx, String> {
             value_psid: t.w("valuePsid")?,
             verifier_fee: t.n("verifierFee")?,
             auditor: t.w("auditorUA")?,
+            keys,
             dep: Acct {
-                ua: d.w("ua")?,
-                kv: d.n("keyVersion")?,
+                ua: dep_ua,
+                kv: dep_kv,
                 counter: d.n("sendCounter")?,
                 p: pc,
                 bal: trivial_value(&tt).map_err(|x| e(&x))?,
@@ -3154,10 +3194,10 @@ fn script(
         j
     };
     let ctx = |name: &str, v: &J| types.hash_struct(name, v).map_err(e);
-    let (pk_f, _) = fx.key(&t.dep.ua)?;
-    let (pk_rec, kv_rec) = fx.key(recipient)?;
+    let (pk_f, _) = fx.key(t, &t.dep.ua)?;
+    let (pk_rec, kv_rec) = fx.key(t, recipient)?;
     let pk_aud = if t.f.u {
-        Some(fx.key(&t.auditor)?.0.to_vec())
+        Some(fx.key(t, &t.auditor)?.0.to_vec())
     } else {
         None
     };

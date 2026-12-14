@@ -127,27 +127,13 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
                 bytes32 m1
             ) = _row(_name(vs[k]));
             bytes memory st = _stmt(t, a, c, d);
-            // the OFFCHAIN row's pk_f is the depositor's registry key (entries-fixture.json `uas[].pqzKey`), where an
-            // own-key OFFCHAIN token debits her key of its scope (CTR-PQZ-0037): Task 9's stage defect, reported (T10-7);
-            // every other byte of the row is compared
-            if (vs[k].off) want = _withKey(want, PqzCore.HEADER, _scopedKey(t, alice));
+            // every byte: on the OFFCHAIN token pk_f is the depositor's key of its scope (CTR-PQZ-0037), the fixture's
+            // `holderKeys` (T10-7)
             assertEq(st, want, _name(vs[k]));
             assertEq(_stWord(st, 6), POOL_SINK, "to");
             assertEq(_stWord(st, 19), _fold(m1, c, d), "memoHash");
             assertEq(_slice(st, PqzCore.HEADER + PqzCt.PK, PqzCt.PK), _sinkKey(t), "pk_t = pk_pool");
             assertEq(st.length, k == 1 ? 93312 : 74752, "R_TX with v_a, R_TX0 without (n2304-kmax4096)");
-        }
-    }
-
-    function _scopedKey(address t, bytes32 ua) internal view returns (bytes memory) {
-        (address p,,) = IUARegistry(address(reg)).pqzScopedKeyAt(ua, t, 0);
-        return _slice(p.code, 1, PqzCt.PK);
-    }
-
-    function _withKey(bytes memory st, uint256 off, bytes memory key) internal pure returns (bytes memory r) {
-        r = bytes.concat(st);
-        for (uint256 i; i < key.length; ++i) {
-            r[off + i] = key[i];
         }
     }
 

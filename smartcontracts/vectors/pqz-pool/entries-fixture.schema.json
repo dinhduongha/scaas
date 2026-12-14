@@ -1,5 +1,5 @@
 {
-  "comment": "The fields of entries-fixture.json (pqz-pool L2 plan, controller call 5; Task 9 Step 3b; controller Q3 of 2026-12-14 adds the depositor's op-1 account and the token's op-1 words). One row per field: its name, its type and the token or registry view it is read from. The forge writer (smartcontracts/evm/test/pqz/pool/PqzPoolEntriesFixture.t.sol) and the stage `pqz-pool-vectors entries --check` both refuse a file with a field missing, unknown or of another type. Types: uint8, uint16, uint32, uint64 are JSON numbers; uint256 a decimal string; bytes32, address and bytes 0x-prefixed lowercase hex strings; bool, string as in JSON; T[] a JSON array of T; an object type names its own section below. UNAUDITED.",
+  "comment": "The fields of entries-fixture.json (pqz-pool L2 plan, controller call 5; Task 9 Step 3b; controller Q3 of 2026-12-14 adds the depositor's op-1 account and the token's op-1 words; T10-7, a Task 9 follow-up, adds each token's holder keys). One row per field: its name, its type and the token or registry view it is read from. The forge writer (smartcontracts/evm/test/pqz/pool/PqzPoolEntriesFixture.t.sol) and the stage `pqz-pool-vectors entries --check` both refuse a file with a field missing, unknown or of another type. Types: uint8, uint16, uint32, uint64 are JSON numbers; uint256 a decimal string; bytes32, address and bytes 0x-prefixed lowercase hex strings; bool, string as in JSON; T[] a JSON array of T; an object type names its own section below. UNAUDITED.",
   "top": [
     {"name": "comment", "type": "string", "source": "the writer: generator, status and the token combinations (controller Q2)"},
     {"name": "set", "type": "string", "source": "PqzSet.NAME"},
@@ -29,7 +29,8 @@
     {"name": "auditorUA", "type": "bytes32", "source": "token.auditorUA()"},
     {"name": "auditorEpoch", "type": "uint32", "source": "token.auditorState().epoch"},
     {"name": "shieldScale", "type": "uint256", "source": "token.shieldScale()"},
-    {"name": "depositor", "type": "Account", "source": "the depositor's op-1 account on this token (controller Q3)"}
+    {"name": "depositor", "type": "Account", "source": "the depositor's op-1 account on this token (controller Q3)"},
+    {"name": "holderKeys", "type": "HolderKey[]", "source": "the PQZ key the token reads for each of uas[] (PqzCore._keyOf, CTR-PQZ-0037): empty on a PRECOMPILE token (uas[].pqzKey, the registry key, applies); on an OFFCHAIN token one row per uas[] UA, in its order, the scoped record (T10-7)"}
   ],
   "PoolConfig": [
     {"name": "mode", "type": "uint8", "source": "poolConfig().mode"},
@@ -44,7 +45,7 @@
   ],
   "Account": [
     {"name": "ua", "type": "bytes32", "source": "the depositor UA (one of uas[])"},
-    {"name": "keyVersion", "type": "uint64", "source": "registry.pqzKeyOf(ua).version"},
+    {"name": "keyVersion", "type": "uint64", "source": "the version of the key the token reads (PqzCore._keyOf): registry.pqzKeyOf(ua).version on a PRECOMPILE token, registry.pqzScopedKeyOf(ua, scope).version on an OFFCHAIN token"},
     {"name": "sendCounter", "type": "uint64", "source": "token.pqzAccount(ua, keyVersion).sendCounter (op 1's counter; per token)"},
     {"name": "pendingCount", "type": "uint64", "source": "token.pqzAccount(ua, keyVersion).pendingCount"},
     {"name": "rolled", "type": "uint64", "source": "token.pqzAccount(ua, keyVersion).rolled"},
@@ -60,5 +61,11 @@
     {"name": "signingKeyHash", "type": "bytes32", "source": "keccak256 of the UA's signing public key"},
     {"name": "pqzKey", "type": "bytes", "source": "the PQZ key: the code of registry.pqzKeyOf(ua).ptr after its STOP byte"},
     {"name": "pqzKeyVersion", "type": "uint64", "source": "registry.pqzKeyOf(ua).version"}
+  ],
+  "HolderKey": [
+    {"name": "ua", "type": "bytes32", "source": "one of uas[]"},
+    {"name": "scope", "type": "address", "source": "the token when pqzVerifyConfig().pqzOwnKey (offchain-token), else address(0) (offchain-shared)"},
+    {"name": "pqzKey", "type": "bytes", "source": "the code of registry.pqzScopedKeyOf(ua, scope).ptr after its STOP byte"},
+    {"name": "pqzKeyVersion", "type": "uint64", "source": "registry.pqzScopedKeyOf(ua, scope).version"}
   ]
 }
