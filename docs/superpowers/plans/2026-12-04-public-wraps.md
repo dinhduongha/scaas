@@ -193,7 +193,11 @@ without the owner's word.**
   without its build; inside a set lane `lanes.sh` runs it, so no `at-set.sh` call needs a step before it),
   then `script/pqz/at-set.sh others sensitive` and `script/pqz/at-set.sh others modules` (no outer `capped`);
   `--clean` at the round's end. Then **G-size**: `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3
-  ../../scripts/size_gate.py "$T"/sizes.json size-baseline` (the directory, as CI's gate reads it).
+  ../../scripts/size_gate.py "$T"/sizes.json size-baseline` (the directory, as CI's gate reads it). **From the merge
+  with the PQZ pool branch on** (Part B; review of 2026-12-14, C-2) the size gate reads the release build, the PQZ L2
+  plan's G-size (its controller call 21: `script/release.sh forge build src --sizes --json`, then the gate with
+  `FOUNDRY_OUT=out/release`): kinds 5 and 13 are deployed from via-IR bytecode, and a size taken from the default
+  build is not the deployed face's.
 - **G-pqz** (a change in `src/pqz/` or a kind 5 release): every forge directory at the four sets,
   `script/pqz/at-set.sh n2304-kmax4096 test` and `script/pqz/at-set.sh others test`; a directory that exceeds `capped`
   locally runs in CI's `ci-full` dispatch (the PQZ L0 / L1 plan's controller call 24), recorded as such.
@@ -263,7 +267,12 @@ without the owner's word.**
    etched at the precompile's address, ops 6 and 15 only, each set by `setOp(uint8 op, bytes32 word, uint256
    price)`: the call burns exactly `price` and answers `word`, fails and consumes its gas below `price`, and answers
    32 zero bytes for an op with no row. **Op 15 answers its word only for its exact input,** the five bytes `u8(15) ‖
-   be32(0)`; any other input that opens with op 15 is charged the same and answered with 32 zero bytes (spec §10). Every Part A figure (10f on the stub, 10h's pin) is taken on it. **The
+   be32(0)`; any other input that opens with op 15 is charged the same and answered with 32 zero bytes (spec §10).
+   **The built stand-in still has the old number** (review of 2026-12-14, A-1): on `public-wraps-build`
+   (`24ac0d62e`) it takes ops 6 and 13 and its test sends `0d00000000`, the self-test's number before op 13 became
+   the Merkle hash. The merge of that branch with `dev` moves both to op 15: the exact input `0f00000000` pinned,
+   with two negatives beside it, a truncated op 15 input and the old `0d00000000`, each answered with 32 zero
+   bytes; a green test on the old opcode is not carried over. Every Part A figure (10f on the stub, 10h's pin) is taken on it. **The
    pool's**, `test/pqz/pool/PqzPoolPrecompile.sol`, is PQZ L2 Task 6's file alone (charging by `RowBurner`'s formula,
    `setPoolSelftest(bytes32 word, uint256 price)`); A3 does not create that path, so no merge meets two versions of
    it. B1 (PQZ half) and B4 run on the pool's file as the merged commit has it: every gas sweep on a real kind 5
@@ -690,7 +699,7 @@ that commit does not hold.
 | B3 (kind 3) | the kind 3 release with the pool's `initialize` and first writes, on the test-SRS harness (Zether L2 Task 27's tree) | the hook, PWR-0009 … PWR-0011, `PUBLIC_WRAP_GAS` (kind 3) | `zether-pool-l2` at **Zether L2 Task 27** (its controller call 9; Task 31's release keys are not needed to build B3) | B1's Zether rows; how `initialize` learns the resolved pool state: read from Zether L2 Task 14's commit (`bacf66124` on `zether-pool-l2`), which fixes no return shape this plan may assume; the faces' rows in `script/modules/entries.json`: the pool rows in group `O` (CTR-TOK-0030's Change of 2026-12-06, which replaces the `K` forwarders of Zether L2 controller call 10), the two hook rows in group `K` |
 | B4 (kind 5) | the kind 5 pool release: libraries, `LinkClosure` pins, deploy scripts (PQZ L2 Task 27) | the hook, PWR-0009 … PWR-0011, PWR-0019, `PUBLIC_WRAP_GAS` per set | `pqz-pool-l2` at **PQZ L2 Task 27** | B1's PQZ rows; `PqzPoolInitLib.resolve(PqzPoolConfig, uint8 kind, ConfidentialConfig) → bool on` (PQZ L2 Task 6); `poolSelftestGas` and the priced rows of `chain/engine-pqz.json` (PQZ L0 / L1 Task 30, the owner's calibration); the faces' rows: the pool rows in group `O` (CTR-TOK-0030's Change of 2026-12-06, which replaces the wait for PQZ L2 Task 1's grouping), the two hook rows in group `K`; the face is measured with both |
 | B5 | — | `public_wrap_config.json` | B3's and B4's commits | `publicWrapGas()`, `publicWrapConfig` (this plan's) |
-| B6 | the kind 4 / 5 publish-order check in the deploy script (`test_publishOrder_refusedBeforeSchedule`, PQZ L2 Task 27, its controller call 15: the one guard; its scope by env and the `0x0142` list check are this plan's request to that task); the anvil e2e of the Zether release with the release keys (Zether L2 Task 31) | the public-wrap e2e on both; the measured gas rows | `pqz-pool-l2` at **PQZ L2 Task 27**; `zether-pool-l2` at **Zether L2 Task 31** | the deploy scripts as those tasks leave them; the local Nethermind copy with the calibrated pool schedule (PQZ L0 / L1 Tasks 27, 30) |
+| B6 | the kind 4 / 5 publish-order check in the deploy script (`test_publishOrder_refusedBeforeSchedule`, PQZ L2 Task 27, its controller call 15: the one guard; its scope by env and the `0x0142` check over the registry line are that task's own since the review of 2026-12-14); the anvil e2e of the Zether release with the release keys (Zether L2 Task 31) | the public-wrap e2e on both; the measured gas rows | `pqz-pool-l2` at **PQZ L2 Task 27**; `zether-pool-l2` at **Zether L2 Task 31** | the deploy scripts as those tasks leave them; the local Nethermind copy with the calibrated pool schedule (PQZ L0 / L1 Tasks 27, 30) |
 | B7 | both pool releases reviewed, gated and merged into `dev` by the owner (PQZ L2 Task 28, Zether L2 Task 34) | the round end | `dev` | — |
 
 ### Task B1: the pool field's three states, tests only (PWR-0001, PWR-0002)
@@ -856,15 +865,16 @@ with PQZ L2 Task 27's commit and a local Nethermind copy whose schedule prices e
 Task 27's, and B6 shows a kind 5 release with the hook passing through it **in both environment cases of PWR-0016**:
 - **an env that names a `PqzKeyVerifier`** (on a chain with this set's precompile; the two refusals by name on any
   other chain are Task 27's own tests, owner rulings 2026-12-14)**:** refused without the schedule (op 15 not answering `POOL_SELFTEST` in a
-  mined block), refused on a wrong sink pointer, refused while the env registry's `0x0142` list is empty, accepted
+  mined block), refused on a wrong sink pointer, refused while no `0x0142` list of the env's registry line holds a
+  UA (PWR-0016: the walk over the line's enabling generations), accepted
   once one PQZ key has been registered and proven on that registry line; the registration is shown before the
   approval is created;
 - **an env that names no `PqzKeyVerifier` (`deps[ENV_PQZ_VERIFIER]` zero)** (PWR-0019's first release; test 20's): accepted on the sink pointer check alone, no
   op 15 asked.
 
-**The guard's two changes are a request to `pqz-pool-l2` Task 27** (the op 15 condition scoped to an env that names
-a verifier; the `0x0142` list check for kind 5), as controller call 4 does for the op 6 setter: the plan states
-the request and the controller carries it to that builder; B6 edits no guard. Until Task 27's commit holds them,
+**The guard's two changes are `pqz-pool-l2` Task 27's own** (the op 15 condition scoped to an env that names
+a verifier; the `0x0142` check for kind 5 over the registry line), stated there with their tests and mutants
+since the review of 2026-12-14 (B-2; was: a request this plan made to that task); B6 edits no guard. Until Task 27's commit holds them,
 the cases above that need them are red and B6 waits.
 The approval of a kind 4 / 5 pool release is created only after those checks (an owner operating step).
 Kinds 3 and 5 enabled. Test 13's reserve rule (`PUBLIC_WRAP_GAS ≥ measured × 1.25`) re-run on the Zether release

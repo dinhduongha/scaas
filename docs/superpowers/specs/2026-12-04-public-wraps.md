@@ -139,6 +139,14 @@ Three PQZ creations in one transaction, regular gas, from the measured 1.33 M:
 | 2,567,000 | 9.03 M | 16.73 M |
 | 3,337,000 | 11.34 M | 21.35 M |
 
+**These prices are the estimates of 2026-12-04, kept as the record of the sizing** (review of 2026-12-14, A-2).
+Since the owner's calibration of 2026-12-13 ([PQP-0053](2026-11-30-pqz-anonymity-verify.md#PQP-0053)) the SCaaS
+testnet schedule, `engine-pqz.json`, prices op 6 at 2,232,000 (`selftestGas`) and op 15 at 2,439,000
+(`poolSelftestGas`), and holds op 13's four prices ([PQP-0054](2026-11-30-pqz-anonymity-verify.md#PQP-0054)) beside
+the pool rows. Wherever this spec says "2,012,000" or "op 15 is not priced yet" (this section, PWR-0002, PWR-0013,
+"Left to the builds"), read the estimate of that date; a build takes its figures from the installed schedule, and
+the reserve's pin is measured at the installed prices.
+
 before the sink checks (up to 3 M more) and the pool's writes. Against EIP-7825's 2^24 = 16,777,216 regular gas per
 transaction (Nethermind enforces it, in `eth_call` too; forge does not by default, so a forge test on the stand-in
 cannot see it): **three PQZ creations in one transaction are not shown to fit, and at two of the three recorded prices
@@ -1313,9 +1321,18 @@ node).
   chainspec (every pool row and `poolSelftestGas`, PQP-0051), and its sink pointer is stored (PQP-0005); before that
   every `DEFAULT` token would be created without a pool, silently and for ever (PWR-0002). **A kind 5 release also
   waits for one proven PQZ key** (Codex review 2026-12-07): its approval is created only after one holder's PQZ key
-  has been registered and proven on the env's registry line (at least one UA in that registry's `0x0142` list,
-  [CTR-UA-0029](../../contracts/accounts.md#CTR-UA-0029)). That shows what PWR-0011's two reads cannot: that a
-  registration passes there. The key rule binds this row only: no other row with a verifier publishes.
+  has been registered and proven on the env's registry line
+  ([CTR-UA-0029](../../contracts/accounts.md#CTR-UA-0029)). **The line, not one generation's list** (review of
+  2026-12-14, B-3; controller call, the owner may override; owner: no): each generation keeps its own `0x0142` list
+  ([CTR-UA-0071](../../contracts/accounts.md#CTR-UA-0071)), so the check walks `predecessor()` from the env's
+  registry, at most `MAX_GENERATION` = 16 generations
+  ([CTR-UA-0070](../../contracts/accounts.md#CTR-UA-0070)), skips a generation that answers
+  `kindEnabled(0x0142) = false`, and is met by one UA in any list it reads. Reason: the owner's Change of
+  2026-12-14 says "on the env's registry line", and a key proven in an older home keys its holder on every later
+  generation's tokens. Old: "that registry's `0x0142` list", under which a generation that enables the kind with no
+  registration of its own would block the release beside a proven key in its predecessor. That shows what
+  PWR-0011's two reads cannot: that a registration passes on the line. Stated limit: a key in a predecessor does
+  not show that the newest generation's own verify cap admits a registration. The key rule binds this row only: no other row with a verifier publishes.
 
   **An env that names a `PqzKeyVerifier`, on a chain with no precompile or another set's:** nothing is approved or
   published, and the script refuses by name (`PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`). `PqzKeyVerifier` is a contract on
@@ -1341,8 +1358,13 @@ node).
   **The order is bound to the approval, not to a script:** anyone with a live approval publishes (PWR-0017), so the
   approval of a kind 4 / 5 pool release whose env names a `PqzKeyVerifier` is created only after the chain's
   precompile was read as this set's at a mined block and op 15 has answered `POOL_SELFTEST` there in a mined block;
-  for kind 5 only after the `0x0142` list holds one UA; and for every pool release only after the sink pointer's data
-  equals PQP-0005's expansion. No approval is created in the two refused rows. The deploy script makes the same
+  for kind 5 only after a `0x0142` list of the line holds one UA; and for every pool release only after the sink pointer's data
+  equals PQP-0005's expansion. No approval is created in the two refused rows. **The native admin's own deploy
+  needs no approval** (the factory's deploy gate passes its call; review of 2026-12-14, B-1), so the same checks
+  come before that deploy too: every script that publishes as the admin, the deploy script and the standalone
+  `script/pqz/e2e.py` alike, makes them before its publishing send, and a refusal leaves no approval and no
+  catalogue row. A deployment whose registry line is new holds no proven key: its kind 5 release under a verifier
+  env is published in a later run, after the first proven registration. The deploy script makes the same
   checks (the env's verifier; then the precompile's row, op 15's answer and, for kind 5, the `0x0142` list; the sink
   pointer always) as the second guard, and refuses to publish otherwise. Tests (the pool L2 plan's Task 27): this
   set's precompile, refused before the schedule and published after it; no precompile (no data) and another set's
@@ -1351,8 +1373,10 @@ node).
   stand-in with the pre-pool schedule, the read starved below its price: refused `PUBLISH_PRECOMPILE_UNREAD`, never
   `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`, the same stand-in read at its whole price being the row of this set's
   precompile (the control). Mutants: a release published after the sink pointer alone where the precompile is
-  absent or another set's; a failed read taken for "none". The env without a verifier and the `0x0142` list are the
-  build plan's Task B6 rows, a request to that Task 27. What a creation does where op 15 answers `…00` is the
+  absent or another set's; a failed read taken for "none". The env without a verifier, the kind 5 key rule with its
+  walk of the line, and the admin's own deploy are that Task 27's too, with their tests and mutants (review of
+  2026-12-14, B-1 to B-3; was: the build plan's Task B6 rows, a request to Task 27); the build plan's Task B6 shows
+  a kind 5 release with the hook passing through the same guard. What a creation does where op 15 answers `…00` is the
   creation's own rule, tested there (PQP-0002's rows: `poolOn() = false` with no error; `POOL_SELFTEST` gives the
   pool). **[ARCH-POS-0038](../../decisions/ARCH-POS-0038.md)'s sentence on the silent case** is aligned with these
   rows by the entry's Change of 2026-12-14 (owner), which supersedes its Change of 2026-12-07 where the two differ.

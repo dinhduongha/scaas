@@ -251,8 +251,14 @@ its task.
 - **G-default** (a group end's; Part S had its own, S-end): every
   forge directory at the default set, `smartcontracts/evm/script/pqz/at-set.sh n2304-kmax4096 test`; then the other three sets by the
   group end's rule above. It contains G-kinds.
-- **G-size:** `cd smartcontracts/evm && T=$(mktemp -d) && ../../scripts/capped forge build src --sizes --json >
-  "$T"/sizes.json && python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline`.
+- **G-size** (the release build, controller call 21; review of 2026-12-14, C-2): `cd smartcontracts/evm && T=$(mktemp -d)
+  && ../../scripts/capped script/release.sh forge build src --sizes --json > "$T"/sizes.json && FOUNDRY_OUT=out/release
+  python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline`, from the commit that holds `script/release.sh`
+  (Task 1's), as CI's job `contract-evm-release` runs it. The gate reads the bytecode a deploy sends: the faces of
+  kinds 5 and 13 on via-IR, every other contract as in the default build. A size read from the default (legacy) build
+  is not a row of this gate and stops no task: kind 13's face is 39,077 B there and 24,869 B in the release build
+  (`runs/2026-12-05-pqz-pool-l2-release-profile.txt`). Old: the default build, which checked an artifact no deploy
+  sends.
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
 - **G-ck:** `cd clients/clientkeys && ../../scripts/capped npm test`.
 - **G-node-eq** (every task that moves `selector_audit/<Contract>.json` or `typed_ops.json`): the node's equality tests, `cd
@@ -445,7 +451,10 @@ checks over the whole.
     Zether row, since it moves `typed_ops.json` and `selector_audit/<Contract>.json` for both ops; the rule is one for both
     designs (PQP-0124, ZAP-0084, CTR-GOV-0034's Change of 2026-12-06).
 15. **Task 27 owns the deploy script's publish-order check** for kinds 4 / 5 (PWR-0016; review X-8): one guard, which
-    the public-wraps plan's B6 reuses.
+    the public-wraps plan's B6 reuses. **Its scope is every path that publishes** (review of 2026-12-14, B-1, B-2):
+    all four rows of PWR-0016, the env without a verifier and the kind 5 key rule included, before each approval and
+    before each deploy the native admin sends without one, in `DeployBase` and in `script/pqz/e2e.py`; Task 27
+    states the properties and tests.
 16. **The group ends of ARCH-POS-0043 (owner 2026-12-09)** (re-review 2026-12-09, A-3; adjudicated, ARCH-POS-0037):
     after **Task 9** (the last task that edits `pqz-core/` and the shared base `PqzCore`, `PqzStateLib`; Part C
     replays `entries.json` built on that tree), after **Task 24** (the last task that can edit `src/` before Task 26's
@@ -496,7 +505,13 @@ checks over the whole.
     contract's compilation profile. The forge suites, local and CI, run the default (legacy) build of the same source:
     via-IR bytecode is exercised by the deploy e2e (CI job `contract-evm-release`: the release build, the size gate,
     `deploy.sh evm` and `wraplimits` setup on anvil) and the on-chain groups, not by the unit suites (a forge suite
-    under via-IR does not compile in 3 GB, nor on a CI runner). Tasks 4 → 9 run on legacy and check sizes under release.
+    under via-IR does not compile in 3 GB, nor on a CI runner). Tasks 4 → 9 run on legacy and check sizes under release
+    (G-size).
+22. **The hash generator writes the contract's constants** (2026-12-14, under the owner's auto-run grant; owner: no;
+    open question 4, closed, holds the text): `gen_pool_hash.py` writes the sponge's `IV0` … `IV5` and the empty
+    subtrees `Z` into both Solidity outputs at every set, contract-only outputs; the Rust outputs, the pool ids and
+    every vector stay byte-identical. It is a `pqz-core` edit of this plan beside Task 4b's and Task 9's; the one pqz
+    gate after Task 9 covers the three.
 
 ## Size and gas: where this plan stops for the owner
 
@@ -1420,14 +1435,17 @@ review, P-16).
 **Files:** Modify `pqzh-ligero`'s pool hash (L0's module, under `pqz-core/pqzh/ligero/src`), with its tests; the
 crate that holds the pool hash and its constants for a build without Ligero (the builder's choice among the crates
 every `pqz-ffi` build compiles; fact 1 below); `pqz-core/ffi/src/pool.rs` (the export; fact 2 below), with its tests.
+**Whose it is** (review of 2026-12-14, C-3): PQP-0126 names this task for the change; "Out of scope" lists it as the
+core work this plan carries. The seed derivations, the view-key export and the `n2816-kmax65536` build's pool commands
+stay the L3 plan's (its Tasks 1, 2 and 22, its open point 2): no test of this task derives a key from a seed.
 
 **Two facts of the tree this task starts from** (the PQZ L3 plan's review, P-16, verified at `dev`):
 1. **The `n2816-kmax65536` build has no Ligero.** That build of `pqz-ffi` compiles no `pqzh-ligero`: its feature line
    in `pqz-core/ffi/Cargo.toml` names `pqz-stmt` and `pqzl` only, and the feature `pqzh` (`dep:pqzh-ligero`) is off.
    So "every build" below needs the constants and the hash on a path outside the `pqzh` feature; code that stays
    inside `pqzh-ligero` alone does not reach that build.
-2. **No general pool hash is exported.** `pqz-ffi`'s pool module re-exports only the relations' witness type (`Wit`),
-   and that under `pqzh`. Nothing a caller above `pqz-ffi` can reach computes the pool hash of a named set; the L3
+2. **No general pool hash is exported.** `pqz-ffi`'s pool module re-exports only the relations' witness type (`Wit`)
+   and the circuit cache's mode (`CIRCUIT_CACHE_MODE`), both under `pqzh`. Nothing a caller above `pqz-ffi` can reach computes the pool hash of a named set; the L3
    plan's Task 1 calls such an export, and this task adds it.
 
 **Interfaces:**
@@ -1440,34 +1458,46 @@ every `pqz-ffi` build compiles; fact 1 below); `pqz-core/ffi/src/pool.rs` (the e
 **Required properties:** every `pqz` build of `ua-rs` carries those constants; **the `n2816-kmax65536` build
 included**, so the constants and the hash compile with the `pqzh` feature off, and no build gains `pqzh-ligero` or
 a prover to get them (fact 1); **`pqz-ffi` exports the pool hash of each of the three pool sets in every build**,
-the set named by the caller, both matrices, public inputs and constants only, and through that export each set's
-hash is the hash its generated constants define (fact 2); the prover and verifier of a build stay
+the set named by the caller, both matrices, and through that export each set's
+hash is the hash its generated constants define (fact 2). **What is public is the constants, not the operands**
+(review of 2026-12-14, C-1; old: "public inputs and constants only", which shut out the one consumer): the L3
+plan's Task 1 hashes secret operands through this export (`H_13(ask)`, `C_14(ak, nk)`, `C_3(o, d_k)`, PQP-0090),
+inside the key worker (PQP-0112). So the export is an in-process call that takes secret operands: its running time
+and memory accesses do not depend on an operand's value, it keeps no operand and no intermediate state after it
+returns, and it writes none to a log or an error; **the C ABI of `pqz-ffi` gains no symbol**, so no secret operand
+crosses that boundary and the node plugin's surface is the one it has. The prover and verifier of a build stay
 the one set it links; the verify path of the Nethermind plugin is not touched (no file it compiles changes
 behaviour; its own tests and the plugin's KATs unchanged).
 
-- [ ] **Step 1: Write the failing tests:** `all_sets_hash_in_every_build` (at each of the three pool-set builds, the
-  six instances' `o` and `ak` of one fixed seed equal across builds: an export byte-identical from every one; at
-  the `n2816-kmax65536` build, to which the L3 plan's controller call 8 gives no pool command, the carried constants
-  byte-identical to the other builds', read in the library; that build's pool commands answer `PqzSetMismatch` as
-  the L3 plan's Task 22 pins, and its open point 2 asks whether call 8 exempts derivation and the view-key export
-  there); `active_set_constants_identical` (the build's own set's constants byte-identical to the one-set constants
+- [ ] **Step 1: Write the failing tests:** `all_sets_hash_in_every_build` (at each of the four builds, the six
+  instances' hashes of one fixed operand row, the words of `hash-*.json`, equal across builds: byte-identical from
+  every one, the `n2816-kmax65536` build included, whose carried constants are also compared byte for byte with the
+  other builds'; no seed is derived here: review of 2026-12-14, C-3); `active_set_constants_identical` (the build's own set's constants byte-identical to the one-set constants
   before the change, the positive control that nothing of the linked set moved);
   `no_ligero_build_carries_pool_hash` (fact 1: the `n2816-kmax65536` build, built with the `pqzh` feature off and
   no `pqzh-ligero` in its dependency tree, the test asserting both, carries the constants of the three pool sets
-  and computes their hash; the control: the same assertions at a pool-set build);
+  and computes their hash; the control, so that the two dependency assertions can fail: at a pool-set build the
+  opposite holds, `pqzh` on and `pqzh-ligero` in the tree, with the same constants and the same hash);
   `export_hash_equals_set_constants` (fact 2: through `pqz-ffi`'s export, for each of the three sets and both
   matrices, the hash of the fixed inputs equals that set's known answer, the word the set's own one-set build
   gave for the same inputs before the change; a set's inputs hashed under another set's name give another word, so a row cannot pass by
-  one set answering for all; run at every build, the `n2816-kmax65536` build too).
+  one set answering for all; run at every build, the `n2816-kmax65536` build too);
+  `export_adds_no_c_symbol` (C-1: the `pqz_*` symbol list of the built library, as the ffi job's symbol scan reads
+  it, is the list before the change; the control: a build with one exported test symbol added fails the compare).
+  The operand-independence of the hash's time and memory is a property for the reviewer (the cryptography area of
+  Task 28's review), stated here and claimed by no test.
 - [ ] **Steps 2–4:** red (a build carries its own set's constants only; the `n2816-kmax65536` build has none; no
   export exists); implement; the affected steps of the pqz
-  gate for `pqzh/ligero/src`, `ffi/src` and the crate that takes the hash, at the four sets (AGENTS.md "Cryptography"), `pqz-pool-vectors --check` and
-  `pqz_kat.py --check` with every row byte-identical. No full gate here: it runs once, after Task 9 (Execution
+  gate for `pqzh/ligero/src`, `ffi/src` and the crate that takes the hash, at the four sets (AGENTS.md "Cryptography");
+  `pqz_kat.py --check` at the four sets, and at the three pool sets `pqz-pool-vectors --check` with `pqz_kat.py --check
+  --pool <set>` (the vector binary requires `pqzh`, which the `n2816-kmax65536` build does not have: C-3), every row
+  byte-identical. No full gate here: it runs once, after Task 9 (Execution
   notes).
 - [ ] **Step 5: Mutants:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`;
   `hash-behind-pqzh` (the constants or the hash compiled only under the `pqzh` feature) killed by
   `no_ligero_build_carries_pool_hash`; `export-ignores-set` (the export answers with the build's own set whatever
-  set is named) killed by `export_hash_equals_set_constants`.
+  set is named) killed by `export_hash_equals_set_constants`; `export-as-c-symbol` (the hash also offered through the C ABI) killed by
+  `export_adds_no_c_symbol`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T4b: the pool hash of all three sets in every build (PQP-0126, Q1)`.
 
 Closes: PQP-0126's "Every build computes all six", the core side.
@@ -2758,10 +2788,37 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
 
 ### Task 27: The release: libraries, pins, deploy scripts, docs
 
-**Files:** Modify `smartcontracts/evm/script/DeployBase.sol`, `script/KindModules.sol`, `script/deploybook.py`,
+**Files:** Modify `smartcontracts/evm/script/DeployBase.sol`, `script/pqz/e2e.py` (the standalone publisher: its
+release loop and the order of its first registration), `script/KindModules.sol`, `script/deploybook.py`,
 `script/verify-blockscout.sh`, `test/helpers/Catalogue.sol` (`closureLibs`), `test/v2/LinkClosure.t.sol`,
 `size-baseline/` (the source directory's file); `docs/contracts/pq-zero-knowledge.md`,
 `docs/decisions/ARCH-POS-0038.md`, `docs/decisions/CTR-GOV-0034.md` (status lines), `docs/networks/chain-support.md`; Test `script/test_deploybook.py`, `script/pqz/test_e2e_linked.py`.
+
+**The publish-order guard: required properties** (PWR-0016, owner rulings 2026-12-14; controller call 15; review of
+2026-12-14, B-1, B-2, B-3). One guard, all four rows, on every publishing path:
+- **Every path that publishes passes it** (B-1). A kind 4 / 5 pool release reaches the catalogue two ways: through
+  an approval, or by the native admin's own `deployTokenImplementation`, which needs none (`OpenFactory`'s deploy
+  gate passes the admin's own call). Both are in this tree: `DeployBase`'s PQZ release path and `script/pqz/e2e.py`'s
+  release loop deploy as the admin. The guard runs before each approval is created and before each such deploy; a
+  refusal sends nothing: no approval, no catalogue row (the kind's `latestVersion` unchanged).
+- **The env that names no `PqzKeyVerifier`** (B-2; row 1): published after the sink pointer check alone, with no
+  call to the precompile's address and no key asked, kind 5 included. Today `DeployBase`'s PQZ path refuses a
+  missing `PQZ_KEY_VERIFIER` outright, so the row cannot be reached from `deploy.sh evm`: this task replaces that
+  refusal by row 1, the releases published under the zero-dependency env (controller call: without it the chain
+  without the precompile gets no pool release from the production deploy, against
+  [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). Rows 3 and 4 stay refusals by name; a verifier is never
+  dropped from an env by the script to reach row 1, the operator names the env.
+- **Kind 5's key rule** (B-2; row 2 only): the release is published only after one PQZ key is registered and
+  proven on the env's registry line. **The line, not one generation's list** (B-3; controller call: the owner's
+  Change of 2026-12-14 in ARCH-POS-0038 says "on the env's registry line", and each generation's `0x0142` list is
+  its own, CTR-UA-0071): the guard walks `predecessor()` from the env's registry, at most `MAX_GENERATION` = 16
+  generations (CTR-UA-0070), skips a generation that answers `kindEnabled(0x0142) = false`, and passes on the first
+  list with one UA. An unproven key is in no list (CTR-UA-0016) and does not pass. Kind 4 asks no key.
+- **A fresh deployment** (B-1): a registry line deployed in the same run holds no proven key, so in row 2 that run
+  publishes kind 4 and leaves kind 5 unpublished, said in one named line of its output and not an error of the run;
+  a later run on the same factory publishes kind 5 once the key exists (controller call: the run cannot fail as a
+  whole, since the registry it deploys is where the first key is registered). `script/pqz/e2e.py`, which registers
+  its own holders, sends its first proven registration before its kind 5 release.
 
 - [ ] **Step 1: Write the failing tests:** `test_closure_poolRelease_kinds_4_5_12_13` (the release's closure holds
   the six pool libraries and both hash libraries, each with its code hash, the hash libraries one deployment per set
@@ -2782,7 +2839,24 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
   `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`; the control: the same stand-in read at its whole price is this set's
   precompile and is refused for the schedule, and with the pool rows passes). The check reads the call's success
   and its return data apart: `PqzSafety.selfTest`'s boolean alone folds "none, or another set's" and "could not be
-  read". **The release these scripts make of kind 5 is a local test release**
+  read". **The rows the list above adds** (review of 2026-12-14):
+  `test_publishOrder_envNoVerifier_pointerOnly` (row 1, kinds 4 and 5, on a chain whose precompile address fails
+  every call: published with the pointer stored, the call count at that address zero and kind 5's `0x0142` lists
+  empty; refused with a pointer whose data differs, nothing published; the control for the zero count: the same
+  chain under an env that names a verifier makes the call and is refused);
+  `test_publishOrder_kind5_needsProvenKey` (row 2, the schedule in force and the pointer stored: kind 5 refused
+  while every list of the line is empty, still refused with one key stored unproven, published after its proof;
+  kind 4 published with the lists empty, the control that the rule is kind 5's);
+  `test_publishOrder_kind5_keyOnTheLine` (B-3: a line of two enabling generations, the env naming the newer, whose
+  own list is empty, and one proven key in the predecessor's: published; the whole line empty: refused; a third
+  case with a middle generation that does not enable `0x0142`: skipped, the key behind it still found);
+  `test_publishOrder_everyPath` (B-1: in a refused row, each of the approval's creation, `DeployBase`'s deploy as
+  the admin and `e2e.py`'s release loop leaves no live approval and the kind's `latestVersion` unchanged; the
+  control: each publishes in a passing row); `test_freshDeploy_leavesKind5` (a fresh line in row 2: kind 4
+  published, kind 5 not, the named line printed, exit 0; rerun after one proven registration: kind 5 published);
+  in `script/pqz/test_e2e_linked.py`, `test_e2e_registers_before_kind5` (the standalone run's sends in order: one
+  holder's proven registration before kind 5's release, under the verifier env; under `--zero-dep` no registration
+  is waited for). **The release these scripts make of kind 5 is a local test release**
   (anvil, the local Nethermind copy): the public-wraps spec puts the hook in the first pool release of kinds 3 and
   5, so its publication on a shared chain waits for the public-wraps plan's B4 (the spec's "Build when"); no step
   of this plan publishes a pool release of kind 5 to a shared chain.
@@ -2808,7 +2882,13 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
   names a verifier published after the pointer alone where the precompile is absent or another set's, the rule
   before 2026-12-14) killed by `test_publishOrder_envVerifierNoPrecompile_refused`;
   `deploy-precompile-unread-read-as-absent` (a failed read taken for "none", e.g. the check made through
-  `PqzSafety.selfTest`) killed by `test_publishOrder_precompileUnread_refused`, which asserts the refusal's name; `closure-omits-hash-lib` killed by
+  `PqzSafety.selfTest`) killed by `test_publishOrder_precompileUnread_refused`, which asserts the refusal's name;
+  `deploy-guard-approval-only` (the guard left out of the admin's own deploy) killed by
+  `test_publishOrder_everyPath`; `deploy-precompile-asked-everywhere` (row 1 made to read the precompile, or
+  refused without a verifier as `DeployBase` does today) killed by `test_publishOrder_envNoVerifier_pointerOnly`;
+  `deploy-kind5-key-unchecked` killed by `test_publishOrder_kind5_needsProvenKey`; `deploy-kind5-key-own-list-only`
+  (the env registry's own list read, no walk) killed by `test_publishOrder_kind5_keyOnTheLine`;
+  `e2e-kind5-before-registration` killed by `test_e2e_registers_before_kind5`; `closure-omits-hash-lib` killed by
   `test_closure_poolRelease_kinds_4_5_12_13`. **Commit** `pqz-pool L2 T27: pool release,
   LinkClosure pins, deploy scripts, component docs`.
 
@@ -3158,7 +3238,7 @@ bound by its own measurement" for the depositor's authorization. No PQP row move
 
 | Item | What this plan builds of it | What stays out, and why |
 |---|---|---|
-| PQP-0010, PQP-0011 | their Solidity side: the hash libraries and their KATs (Task 4) | the generator, the constants and the Rust side: L0, the [L0 / L1 plan](2026-12-02-pqz-anonymity-l0-l1.md) |
+| PQP-0010, PQP-0011 | their Solidity side: the hash libraries and their KATs (Task 4); two core changes carried here: the generator's contract-only outputs (controller call 22) and the all-sets constants with the hash export (Task 4b, PQP-0126) | the rest of the generator, the constants and the Rust side: L0, the [L0 / L1 plan](2026-12-02-pqz-anonymity-l0-l1.md) |
 | PQP-0040, PQP-0041 | their Solidity side: the 192-byte header and the 31 opTag constants, tested against `stmts.json` (Task 9); each relation's body in its entry's task | the statement builder and decoder in `pqz-stmt`: L0 |
 | PQP-0012, PQP-0052, PQP-0111 | nothing | L0; PQP-0012 (the SIS hash) is PLANNED |
 | PQP-0050, PQP-0051, PQP-0053 | nothing (consumed: ops 8–12 and 14, op 15, op 13, the prices) | L1, the same plan |
