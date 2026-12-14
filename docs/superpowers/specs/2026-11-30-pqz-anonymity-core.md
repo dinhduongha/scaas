@@ -39,7 +39,14 @@ layout with internal layer `J + diag(μ)`, initial external layer included.
 | `n2304-kmax4096` (design set) | 61,275,424,977,257 (46 bits) | (10, 35), 195 S-boxes | (14, 35), 259 | `SCAAS-POOL-HASH-Q46-T16-X3-V0` / `…-X3-P2-V0` |
 | `n2560-kmax16384` | 2^50 − 42,310,535 | (10, 38), 198 | (14, 38), 262 | `…-Q50-…` |
 | `n2048-kmax1024` | 2^42 − 215 | (10, 32), 192 | (14, 32), 256 | `…-Q42-…` |
-| `n2816-kmax65536` | 2^54 − 327 | none (`gcd(3, q − 1) = 3`) | none | — |
+| `n2816-kmax65536` (as built) | 2^54 − 327 | none (`gcd(3, q − 1) = 3`) | none | — |
+| `n2816-kmax65536` (SPECIFIED, owner 2026-12-14) | 2^54 − 9,335,783 | (10, 42), 202 | (14, 42), 266 | `…-Q54-…` |
+
+**The fourth pool set** (SPECIFIED, not built; owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s Change
+of that date): `n2816-kmax65536` takes the q of the last row, where `gcd(3, q − 1) = 1` and PQZH is built, so it has
+a permutation and a pool. The rounds are the generator's at that q (`gen_pool_hash.py derive`, research note
+[2026-12-14-kmax65536-pool-set.md](../../research/2026-12-14-kmax65536-pool-set.md) §5). The row "as built" is
+superseded with the build (the PQZ L2 plan's Task 4c), not before.
 
 Constants by the generator from `SHAKE256(L ‖ "/rc" | "/me" ‖ be32(k) | "/mu" ‖ be32(k) | "/iv")` with rejection
 sampling, the Cauchy matrix and `μ` accepted only when the characteristic polynomial of every power `M^i`,
@@ -47,7 +54,7 @@ sampling, the Cauchy matrix and `μ` accepted only when the characteristic polyn
 generator moves into `pqz-core/params/sets/` beside `gen_set.py`, writes the Rust and Solidity outputs per set and variant
 (PQZH has no C core), and its `--check` (byte-identical regeneration and the Python cross-check of
 every vector row, tagged compressions included) joins CI. Hand edits of the outputs are refused as for `PqzSet.sol`. **At every set** (review X-9): the generator writes the same
-file names at every set, a stub with zero constants where there is no permutation (`n2816-kmax65536`), so the pool
+file names at every set, a stub with zero constants where there is no permutation (`n2816-kmax65536` as built), so the pool
 libraries compile there and refuse at run time (`PoolUnsupportedSet()`); `script/pqz/at-set.sh` installs these files
 with `PqzSet.sol` in each lane.
 **Review** (owner 2026-11-30, ARCH-POS-0031 Change, review F-9): the review before this spec is the AI review (Fable's of

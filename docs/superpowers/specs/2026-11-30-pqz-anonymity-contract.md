@@ -76,7 +76,8 @@ struct PqzPoolConfig {
 **`OFF` (2):** every other field zero or empty, else `PoolConfigInvalid` at the first non-zero one; that is the whole
 check, and the token has no pool. **`DEFAULT` (0):** every other field zero or empty by the same rule; then the token
 is **eligible** iff all of: its kind is 4 or 5; its `pqzVerifyMode` is `PRECOMPILE`; its set has a pool
-(`PqzSet.HAS_POOL`, PQP-0051: false at `n2816-kmax65536` only; the flag is read, never the set's name); the release
+(`PqzSet.HAS_POOL`, PQP-0051: false at `n2816-kmax65536` only, and at no shipped set once that set is a pool set:
+SPECIFIED, owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); the flag is read, never the set's name); the release
 publishes the pool verifier set (the set's pool ids of PQP-0051 in its `PqzSet`, which every release from the pool
 release on carries); and the precompile's pool self-test (op 15, PQP-0051) answers `PqzSet.POOL_SELFTEST` on this chain.
 An eligible token gets the pool with the all-zero fields, which are this spec's defaults (`hashMatrix` 0 Cauchy,
@@ -119,7 +120,7 @@ fields**, with the refusals this rule had for `enabled = true`: `hashMatrix > 1`
 `ragequitMode = LINEAGE` (reported as field 4; owner 2026-12-01, review A-2: the label's depositor always has an exit;
 kinds 12 / 13 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a registered
 CTR-PQZ-0012 holder; `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
-increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at `n2816-kmax65536` (no PQZH, `x^3` no
+increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at a set whose `PqzSet.HAS_POOL` is false (as built: `n2816-kmax65536`, no PQZH, `x^3` no
 permutation of its field) reverts `PoolUnsupportedSet()`. Then the chain (PQP-0051, PQP-0060): a `PRECOMPILE` token whose
 precompile's pool self-test (op 15, PQP-0051) answers another word than `POOL_SELFTEST` reverts
 `PoolUnsupportedOnThisChain()`, and one whose call fails or returns no word reverts `ProbeGasLow` (above); a
@@ -176,7 +177,8 @@ until the owner rules (ARCH-POS-0031, layout L3). The headroom the merged form k
 question (the overview's §18 Q7).
 **How the form's set list is read** (clarification 2026-12-06, from the L2 plan): a generated constant of `PqzSet`, `bool
 POOL_MERGED_WITHDRAW`, written by `gen_set.py` from the set's `set.toml` beside the pool constants of PQP-0051 (true at
-`n2304-kmax4096` and `n2048-kmax1024`, false at the other sets). The token reads the flag, never the set's name, as
+`n2304-kmax4096` and `n2048-kmax1024`, false at the other sets; false at `n2816-kmax65536` as a pool set too, owner
+2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)). The token reads the flag, never the set's name, as
 for `HAS_POOL` (PQP-0002). It is added in L0's `gen_set.py` change, which moves `SET_DIGEST` already (PQP-0051), so it
 needs no gate of its own. **It is a contract-only constant** (review of the L2 plan, A-7): written into `PqzSet.sol`
 alone, so inside `SET_DIGEST` (which hashes every constant of that file), and **outside the id-digest rows** of
