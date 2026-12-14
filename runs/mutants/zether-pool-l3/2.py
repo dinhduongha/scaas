@@ -34,4 +34,28 @@ TASKS["2"] = [
         _T,
         "asp_duplicate_position_refused",
     ),
+    (
+        "tree-asp-dense",
+        [
+            (
+                _POOL,
+                "        let mut sib = [[0u8; 32]; DEPTH];\n",
+                "        let top = level.last().map_or(0, |e| e.0);\n"
+                "        let mut dense: Vec<(u64, Fr)> = Vec::new();\n"
+                "        let mut k = 0;\n"
+                "        for p in 0..=top {\n"
+                "            if level.get(k).map(|e| e.0) == Some(p) {\n"
+                "                dense.push(level[k]);\n"
+                "                k += 1;\n"
+                "            } else {\n"
+                "                dense.push((p, Fr::zero()));\n"
+                "            }\n"
+                "        }\n"
+                "        level = dense;\n"
+                "        let mut sib = [[0u8; 32]; DEPTH];\n",
+            )
+        ],
+        _T,
+        "asp_root_at_the_last_position",
+    ),
 ]

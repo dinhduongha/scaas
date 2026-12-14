@@ -30,7 +30,7 @@ use zether_pool::sigma::{
     WithdrawStmt,
 };
 use zether_pool::strict::{self, Check};
-use zether_pool::tree::Tree;
+use zether_pool::tree::{zeros, Tree, DEPTH};
 
 use zether_pool::kat::{
     domain, dstmt, ragequit_case, var, withdraw_wit, wstmt, D, SRS_SEED, V, W, X_S,
@@ -247,6 +247,26 @@ fn asp_body() -> Value {
             "note": "the deposit-order path of the member's label: it does not verify against the ASP's root"},
         "duplicate": {"list": entries(&dup), "error": "Argument"},
         "duplicateTwin": {"list": entries(&dup[..2]), "root": fr(&dense(&dup[..2]).root())},
+        "lastPosition": last_position_body(),
+    })
+}
+
+/// Spec fix of 2026-12-14 (C-5; ZAP-0076: the ASP calls are sparse): a one-record list at position `2^32 − 1`. Every
+/// index bit is 1, so each sibling is the empty subtree of its height and the root folds the leaf under them; built
+/// from that definition, never from a dense tree of `2^32` leaves.
+fn last_position_body() -> Value {
+    let label = f(0x1abe6);
+    let z = zeros();
+    let mut root = note::assoc_leaf(label);
+    for zh in &z[..DEPTH] {
+        root = hash2(tag::NODE, *zh, root);
+    }
+    let bits = vec![true; DEPTH];
+    json!({
+        "list": [{"position": u32::MAX, "label": fr(&label)}],
+        "root": fr(&root),
+        "member": {"label": fr(&label), "position": u32::MAX, "siblings": z[..DEPTH].iter().map(fr).collect::<Vec<_>>(),
+            "bits": bits},
     })
 }
 

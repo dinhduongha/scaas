@@ -407,3 +407,88 @@ fn asp_label_named_twice_first_entry() {
         assert_eq!(path_root(&leaf, position, &siblings).unwrap(), root);
     }
 }
+
+/// Spec fix of 2026-12-14 (C-5; ZAP-0076: the ASP root and path calls are sparse): a one-record list at the last
+/// position `2^32 − 1` gives the row's root and path, and that path does not verify against another root. The call runs
+/// in a child process under `bound`'s allocator, whose live bytes are capped while it runs: a call whose memory grew with
+/// the highest position (gaps filled leaf by leaf) would exceed the cap and abort the child.
+#[test]
+fn asp_root_at_the_last_position() {
+    if std::env::var("ZPL3_ASP_BOUND_CHILD").is_err() {
+        let me = std::env::current_exe().unwrap();
+        let st = std::process::Command::new(me)
+            .args([
+                "--exact",
+                "asp_root_at_the_last_position",
+                "--test-threads=1",
+            ])
+            .env("ZPL3_ASP_BOUND_CHILD", "1")
+            .status()
+            .unwrap();
+        assert!(
+            st.success(),
+            "the call at the last position exceeded the memory bound or failed"
+        );
+        return;
+    }
+    let t = rows();
+    let a = &t["asp"]["lastPosition"];
+    let list = asp_list(&a["list"]);
+    let label = w(&a["member"]["label"]);
+    let leaf = association_leaf(&label).unwrap();
+    let ((root, at), folded) = bound::under(64 * 1024, || {
+        let (root, at) = asp_tree(&list, Some(&label)).unwrap();
+        let at = at.unwrap();
+        let folded = path_root(&leaf, at.position, &at.siblings).unwrap();
+        ((root, at), folded)
+    });
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].position, u32::MAX);
+    assert_eq!(root, w(&a["root"]));
+    assert_eq!(at.position, u32::MAX);
+    assert_eq!(at.siblings, sibs(&a["member"]["siblings"]));
+    assert_eq!(folded, root, "the path verifies");
+    assert_ne!(folded, w(&t["asp"]["root"]), "another list's root refused");
+}
+
+/// This binary's allocator: `under(cap, f)` caps the live bytes allocated while `f` runs (a null pointer past the cap,
+/// as an exhausted heap: the process aborts); no cap otherwise. Only `asp_root_at_the_last_position`'s child arms it.
+mod bound {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+    static CAP: AtomicUsize = AtomicUsize::new(0);
+    static LIVE: AtomicUsize = AtomicUsize::new(0);
+
+    pub fn under<R>(cap: usize, f: impl FnOnce() -> R) -> R {
+        LIVE.store(0, Relaxed);
+        CAP.store(cap, Relaxed);
+        let r = f();
+        CAP.store(0, Relaxed);
+        r
+    }
+
+    struct Bound;
+    unsafe impl GlobalAlloc for Bound {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            let cap = CAP.load(Relaxed);
+            if cap != 0 {
+                let live = LIVE.load(Relaxed) + l.size();
+                if live > cap {
+                    return std::ptr::null_mut();
+                }
+                LIVE.store(live, Relaxed);
+            }
+            unsafe { System.alloc(l) }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            if CAP.load(Relaxed) != 0 {
+                LIVE.store(LIVE.load(Relaxed).saturating_sub(l.size()), Relaxed);
+            }
+            unsafe { System.dealloc(p, l) }
+        }
+    }
+
+    #[global_allocator]
+    static A: Bound = Bound;
+}
