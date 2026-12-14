@@ -126,9 +126,8 @@ steps run against the SDK's fake gateway (`tests/common/fake_http.rs`), which an
 
 ## Global Constraints
 
-- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384` and
-  `n2816-kmax65536` (a pool set by the owner's ruling of 2026-12-14, CTR-PQZ-0010, built by the PQZ L2 plan's Task
-  4c).
+- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the default build), `n2560-kmax16384`;
+  `n2816-kmax65536` has no pool.
 - **`ua-rs` is the one signer and the one prover** (CLI-UAL-0001, CLI-SDK-0001). The SDK derives no key, opens no
   delivery, builds no leaf, computes no root (PQP-0092: "never by SDK code") and signs nothing itself. A task that
   finds it needs a call `ua-rs` does not offer stops and reports it: that call is L3's.
@@ -183,16 +182,7 @@ Sized to the change (AGENTS.md "Verify"; the round rule of 2026-11-18).
   files>` and `--lib <the task's modules>`, then `../../scripts/capped cargo clippy --locked --all-targets
   --features <the same> -- -D warnings`.
 - **G-sets** (Tasks 10, 11, 19, 20, 27, 28, 30, 32, whose bytes or figures differ per set): the task's tests at the
-  three other pool sets, `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
-  **At a set with unfit depositor kinds** (today `n2816-kmax65536`, CTR-PQZ-0010; review of 2026-12-14, round 2,
-  D-5, and round 3, D-8) the rows follow the set's generated list, never the set's name: for a depositor of a
-  listed kind a test that lands a hidden deposit is run as the refusal (`AnonDepositUnavailable` before step 1,
-  zero sends); for a kind the list does not hold it is run as a landing, step 2 included, as at the other sets.
-  A step-2 test has no row only while the list holds every kind (no pending credit exists then), and until then
-  every test that spends a note takes it from a public deposit on a `CUSTOM` fixture token with denominations
-  (a `DEFAULT` pool has none). When the L2 plan's Task 26 changes either list, the regenerated set data moves
-  these rows and the newly admitted kind's landing tests run at that set before the change is committed. An
-  `OFFCHAIN` fixture token of such a set has a verifier of a kind off its list of unfit verifier kinds.
+  two other pool sets, `--no-default-features --features vault,account,wallet,pqz,pqz-set-<set>,admin`.
 - **G-op** (every task that edits `src/op/` or `src/confidential/{mod,pqz,pqz_debit,verdict}.rs`): the suites
   those files hold, `--lib op::tests --test confidential --test confidential_pqz --test wallet_ops --test handoff`.
 - **G-rpc** (Tasks 1, 7, 21): from `clients/scaas-rpc`, `../../scripts/capped cargo test --locked --all-features`
@@ -968,40 +958,6 @@ Waits for L0's `max-proof-len.json`, L2 Tasks 24, 26.
   over the lists checked on its own; every fit read at one block under ARCH-POS-0015, a read that cannot be made
   refusing `AnonDepositUnavailable` with zero sends; the availability call answering available or not, the
   continuation that does not fit and the largest fitting quorum, equal to the decision the deposit call makes.
-- **At a set with unfit depositor kinds** (owner 2026-12-14; today `n2816-kmax65536`; the contract spec's
-  [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)), required: a hidden deposit by a depositor
-  whose key kind is on the set's list is refused `AnonDepositUnavailable` before step 1 with zero sends. **The
-  list's source** (review of 2026-12-14, round 2, D-6): the set's generated data, which the L2 plan's Task 4c
-  writes from the same `set.toml` field and in the same `gen_set.py` run as the token's `PqzSet` constant,
-  beside the set's `SET_DIGEST` (no list kept by hand, none in SDK code; a kind added to the data moves the
-  decision). It is used only for a token whose `pqzSet()` returns that digest: with the data missing, or of
-  another digest than the token's (an SDK built before the list changed, a stale empty list), the hidden deposit
-  is refused `AnonDepositUnavailable` with zero sends, at every set. The public deposit and the public ragequit of
-  the same depositor are not refused by this rule. Tests, each beside its positive control and with zero sends
-  asserted on the counting gateway and RPC list: `n2816_listed_kind_hidden_deposit_refused_zero_sends`,
-  `n2816_listed_kind_public_paths_open`, `unfit_list_data_missing_refused_zero_sends` and
-  `unfit_list_digest_mismatch_refused_zero_sends` (the token's `pqzSet()` another word than the data's; the
-  control: the matching digest with an empty list admits); mutants `unfit-list-ignored`,
-  `unfit-list-by-set-name`, `unfit-list-missing-means-empty` and `unfit-list-digest-unchecked`, each killed by
-  its test.
-- **At a set with unfit verifier kinds** (owner 2026-12-14, CTR-PQZ-0010's third Change; today
-  `n2816-kmax65536`; the contract spec's
-  [PQP-0002](../specs/2026-11-30-pqz-anonymity-contract.md#pool-verifier-kinds)), required: a creation of an
-  `OFFCHAIN` token with the pool on, and a verifier change on a pool token, whose verifier is of a kind on the
-  set's list, or an `msig` with a member of one, is refused `AnonVerifierKindUnfit` with zero sends (also
-  Modify `src/error.rs` and `src/admin.rs` for it). The list has the source and the binding of the depositor
-  list above: the same generated set data beside `SET_DIGEST`, used only against a `pqzSet()` that returns that
-  digest (the token's for a change, the kind's implementation's for a creation); data missing or of another
-  digest refuses by the same name with zero sends. A token without a pool is not refused. No step B or link
-  rule of this set's own exists beside it: the fit checks of this task are those of every set. Tests, each
-  beside its control and with zero sends asserted: `listed_verifier_kind_pool_creation_refused_zero_sends` and
-  `listed_verifier_kind_change_refused_zero_sends` (each listed kind and an `msig` with one listed member; the
-  controls: an unlisted kind prepared, and a listed kind at a set whose list is empty prepared),
-  `listed_verifier_kind_pool_off_token_not_refused`, `unfit_verifier_list_data_missing_refused_zero_sends` and
-  `unfit_verifier_list_digest_mismatch_refused_zero_sends`; mutants `unfit-verifier-list-ignored`,
-  `unfit-verifier-list-by-set-name`, `unfit-verifier-list-skips-msig-members`,
-  `unfit-verifier-list-missing-means-empty` and `unfit-verifier-list-digest-unchecked`, each killed by its
-  test.
 
 - [ ] **Step 1: Write the failing tests** (§10's pins, each figure asserted): the floor table per set and its
   attainable quorum; `n2560_seven_mldsa65_admitted_eight_refused_even_if_the_measured_proof_fits`;

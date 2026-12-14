@@ -31,7 +31,7 @@ zeros (owner 2026-12-02: the public wrap waits for the pool).
 1. **Pool on by default** (2026-12-04). The anonymity pool is on by default when the token is eligible, on kinds 2 / 3
    (Zether) and 4 / 5 (PQZ); the regulated kinds 10–13 stay opt-in. The pool field has three states: 0 default (on if
    eligible, the pool spec's defaults), 1 on with the creator's own parameters, 2 off. PQZ eligibility: the PQZ
-   precompile (`PRECOMPILE` mode with the pool self-test), a set with a pool (as built every set but `n2816-kmax65536`; every shipped set once that set is built as a pool set, PWR-0002), a release that publishes
+   precompile (`PRECOMPILE` mode with the pool self-test), a set other than `n2816-kmax65536`, a release that publishes
    the pool verifier set. Zether eligibility: the release publishes its pool verifier set, on a chain where Zether runs.
    A token created before the pool release never gets a pool. On an ineligible chain state 0 resolves to off, never a
    revert; state 1 keeps today's refusals.
@@ -267,16 +267,7 @@ accepted wherever the kind's own field exists: on a release that carries the fie
 
 <a id="PWR-0002"></a>**PWR-0002 — Eligibility, resolved once.** At `initialize`, for `DEFAULT` only:
 - **PQZ (kinds 4 / 5):** `pqzVerifyMode = PRECOMPILE`; the release's set has a pool (`PqzSet.HAS_POOL`, PQP-0051: false
-  at `n2816-kmax65536` only as built, read from the flag and never from the set's name).
-  <a id="pwr-n2816-pool-set"></a>**`n2816-kmax65536` becomes a pool set** (owner 2026-12-14,
-  [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); SPECIFIED, built by the PQZ L2 plan's Task 4c): from that build
-  on its flag is true, no shipped set has the flag false, and every rule, row, reserve and test this spec states
-  for a set with a pool holds at `n2816-kmax65536` as at the other three: a public PQZ wrap is creatable there, a
-  kind 4 / 5 release there is a pool release (PWR-0016), and its `publicWrapGas()` literal is the measured
-  successful creation's, times 1.25 (PWR-0013). The rows for a set without a pool stay, as the behaviour of the
-  flag false, and are tested on the test-only harness set of the PQZ L2 plan (flag false by a compile-time constant, never
-  shipped, in no catalogue); where a line below still names `n2816-kmax65536` as the set without a pool it
-  describes the tree as built before that task. The release publishes the pool verifier
+  at `n2816-kmax65536` only, read from the flag and never from the set's name); the release publishes the pool verifier
   set (its `PqzSet` carries the set's pool ids, PQP-0051); the precompile's pool self-test (op 15) answers
   `PqzSet.POOL_SELFTEST` on this chain. An `OFFCHAIN` token is not eligible: its pool is `CUSTOM` only (PQP-0060). Where
   `HAS_POOL` is false, or the token is `OFFCHAIN`, no op 15 call is made.
@@ -713,7 +704,7 @@ so nothing more is compared. Only the public creator is refused, as for kind 5.
 
 **A public PQZ wrap is PQZL** (review round 3). `requirePqz` accepts the set's PQZH id too, so a kind 5 release whose
 env names the PQZH-id `PqzKeyVerifier` is a valid release at a set with `PQZH_VALUE` (today `n2048-kmax1024` only; at
-`n2304-kmax4096` and `n2560-kmax16384` such a release is `PqzhValueUnsupported`, at `n2816-kmax65536` `NotPqz` as built and `PqzhValueUnsupported` once the set has its PQZH id, [PWR-0002](#pwr-n2816-pool-set)); public wraps made while it is the latest would be PQZH
+`n2304-kmax4096` and `n2560-kmax16384` such a release is `PqzhValueUnsupported`, at `n2816-kmax65536` `NotPqz`); public wraps made while it is the latest would be PQZH
 value tokens at their one address, which an `msig` UA and every holder kind outside PQZH's five can never hold, and
 the wraps of two underlyings would differ in proof system by their creation date. So in `initialize` of kind 5, when
 `creatorId` is `pad(factory())`, after the self-test: the token's proof-system id must be the release's
@@ -761,7 +752,7 @@ of a Zether token is a classical BLS12-381 key by nature, and the wallet says so
 | op 6 passes; the release's verifier carries the set's PQZH id at a set without `PQZH_VALUE` | `PqzhValueUnsupported()` |
 | op 6 passes; the release's verifier carries the PQZH id at a set with `PQZH_VALUE`, which is `n2048-kmax1024` only (the proof system is not PQZL) | `PublicWrapNeedsPqzl()` |
 | op 6 passes; the env's registry has no home for key kind `0x0142`, or its `0x0142` verifier is not of the release's set | `PublicWrapNeedsKeyKind(0x0142)` |
-| op 6 passes; the release's set has no pool (`PqzSet.HAS_POOL` false: as built `n2816-kmax65536`; after the PQZ L2 plan's Task 4c only its test-only harness set, [PWR-0002](#pwr-n2816-pool-set)) | `PublicWrapNeedsPool()`; no op 15 call |
+| op 6 passes; the release's set has no pool (`PqzSet.HAS_POOL` false: `n2816-kmax65536`) | `PublicWrapNeedsPool()`; no op 15 call |
 | op 6 passes; op 15 answers another word than `POOL_SELFTEST`, e.g. `…00`: the schedule in force is not PQP-0051's complete one (every exported row of ops 8–12 and 14, a positive `poolSelftestGas`, and op 13's four positive prices `poolAppendMdsGas`, `poolAppendP2Gas`, `poolPathMdsGas`, `poolPathP2Gas`; [PQP-0051](2026-11-30-pqz-anonymity-verify.md#PQP-0051)) | `PublicWrapNeedsPool()` |
 | the op 15 call fails or returns no word (gas) | `ProbeGasLow(gasLeft)` |
 | the pool builds; the env's sink pointer has no code or other bytes | `PoolSinkKeyMismatch()` (PQP-0005) |
@@ -798,10 +789,9 @@ With these:
   reads no ML-DSA or Falcon path, and the pool reads one only under `CHAIN_DERIVED`, which `DEFAULT` never is. A PQ
   holder's relayed call verifies its signature in software where the chain has no such precompile
   ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)); its gas is the UA gas rows', not this spec's.
-- **Per set:** at every set with a pool a public PQZ wrap is creatable: the three as built, and `n2816-kmax65536`
-  from the PQZ L2 plan's Task 4c on ([PWR-0002](#pwr-n2816-pool-set)). At a set without a pool none is, with the
-  precompile present and healthy, and `publicWraps` keeps zero in places 3–5: as built that is `n2816-kmax65536`,
-  afterwards only the test-only harness set, so the limit is no shipped set's then.
+- **Per set:** at the three sets with a pool a public PQZ wrap is creatable; at `n2816-kmax65536` none is, with the
+  precompile present and healthy, and `publicWraps` keeps zero in places 3–5 (a stated limit of that set, which is for
+  customer chains).
 
 <a id="PWR-0019"></a>**PWR-0019 — A chain that gains the PQZ precompile later** (owner 2026-12-04; e.g. a chain where PQZ
 does not run today). Checked against the code at `dev` `d067a93aa`:
@@ -879,10 +869,8 @@ caller repeats (§2).
 - **Where it lives:** in the release's own source, an ordinary gas pin, old → new in the commit; never in `set.toml`
   or the set's generated files. Kind 5: one literal per set, chosen by `PqzSet.NAME`, folding to one literal per
   build; the last arm of the selection is `type(uint256).max`, so an unknown set name fails closed with
-  `PublicWrapGasLow`. At a set without a pool the literal is the measured gas that reaches
-  `PublicWrapNeedsPool`, times 1.25: as built `n2816-kmax65536`'s; once that set is a pool set
-  ([PWR-0002](#pwr-n2816-pool-set)) its literal is its measured **successful** creation, times 1.25, a pin moved
-  old → new in that commit under the same two ceilings, and the refusal's figure is the harness set's. Kind 3: one constant.
+  `PublicWrapGasLow`. At `n2816-kmax65536` (no pool) the literal is the measured gas that reaches
+  `PublicWrapNeedsPool`, times 1.25. Kind 3: one constant.
 - **The pin is one forge test per release, kind and set:** it measures one creation (the reference underlying with
   one possible place, `D = 0`) and asserts the bound. **Op 15 is not priced yet:** the pool release pins
   `poolSelftestGas` (PQP-0053) before the reserve.
@@ -1295,7 +1283,7 @@ node).
   salt, address` for the two kinds (both numbers in every row, under their two names), the three `d`, an ERC-20 and the
   native coin (the CREATE3 KAT's form); and `public_wrap_config.json` with, per pool release and kind, `publicWrapGas()`
   (kind 5: one row per set, keyed by the set's name, the `n2816-kmax65536` row being the figure that reaches
-  `PublicWrapNeedsPool` as built and the successful creation's once the set is a pool set, [PWR-0002](#pwr-n2816-pool-set)) and the `publicWrapConfig` bytes (equal across sets: no field of PWR-0009 depends on the set) for underlyings of `D` = 18, 6, 2 and 0 decimals and for each row of PWR-0009's symbol
+  `PublicWrapNeedsPool`) and the `publicWrapConfig` bytes (equal across sets: no field of PWR-0009 depends on the set) for underlyings of `D` = 18, 6, 2 and 0 decimals and for each row of PWR-0009's symbol
   rule (a valid symbol, an unreadable one, an over-long one, another offset word, a length word above 128, a byte
   outside `[A-Za-z0-9]`). The pool `mode` rows are the pool specs' create-token vectors. No signed digest is involved,
   so no canonicalisation trap.
@@ -1433,10 +1421,8 @@ node).
   stops for the owner if it does not fit. No creation and no token call pays it. **What a pool release is** (re-review of 2026-12-14, B-1; controller call, the owner may
   override; owner: no): a kind 4 / 5 release at a set with a pool (`PqzSet.HAS_POOL`) whose env names a
   `PqzKeyVerifier` or carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, PQP-0005). **At a set without a pool**
-  (re-review 2 of 2026-12-14, B-5; `HAS_POOL` false, read from the flag and never from the set's name: as built
-  `n2816-kmax65536`, and after the PQZ L2 plan's Task 4c only its test-only harness set, since
-  `n2816-kmax65536` is then a pool set whose kind 4 / 5 releases are pool releases under the rows above,
-  [PWR-0002](#pwr-n2816-pool-set)) no release is a pool release and no row above applies. The plugin refuses there a schedule that
+  (re-review 2 of 2026-12-14, B-5; `HAS_POOL` false, at `n2816-kmax65536` only, read from the flag and never from
+  the set's name) no release is a pool release and no row above applies. The plugin refuses there a schedule that
   mentions the pool ([PQP-0051](2026-11-30-pqz-anonymity-verify.md#PQP-0051)), so the second row's schedule never
   comes; and `POOL_SELFTEST` is the zero word there, which is op 15's answer without a row, so the comparison
   would pass and show nothing. Kinds 4 and 5 are published there as before this rule, under an env that names a
@@ -1572,9 +1558,8 @@ test stated per set):**
     PWR-0013's pin holds, per set: one creation measured (the priced stand-in at the set's costliest recorded schedule,
     the one-place reference underlying, no reservoir) and `PUBLIC_WRAP_GAS ≥ measured × 1.25`, and under the lower ceiling of PWR-0013 (the bound through `relay`);
     `publicWrapGas()` at
-    each of the four sets is that set's own literal; at a set without a pool (the harness set; `n2816-kmax65536` as
-    built) the same for the gas that reaches `PublicWrapNeedsPool`, and at `n2816-kmax65536` as a pool set the pin
-    is its successful creation's ([PWR-0002](#pwr-n2816-pool-set)). **The selection's last arm:** a test reaches the kind 5 selection with a set name that is
+    each of the four sets is that set's own literal; at `n2816-kmax65536` the same for the gas that reaches
+    `PublicWrapNeedsPool`. **The selection's last arm:** a test reaches the kind 5 selection with a set name that is
     no set's and reads `type(uint256).max` (each of the four builds folds to its own arm and never reaches the last). The Zether verifier set's `probeGas()` is pinned on its test twin with floor 0:
     `probeGas() ≥ ⌈least × 1.10⌉`, `least` the least gas with which the probe answers `true`.
 14. The created token: `admin() = 0`, every role 0, `features = lockedFeatures = 0x20001`, no entry of any admin, role
@@ -1605,7 +1590,7 @@ test stated per set):**
     and op 6 starved on the priced stand-in (`SelfTestFailed(PQZ)` both); a PQZH verifier at a set without `PQZH_VALUE`
     (`PqzhValueUnsupported`); a PQZH verifier, with the expected error per set: `PublicWrapNeedsPqzl` at `n2048-kmax1024` (while the same bytes
     through `createToken` succeed), `PqzhValueUnsupported` at `n2304-kmax4096` and `n2560-kmax16384`, `NotPqz` at
-    `n2816-kmax65536` as built (`PqzhValueUnsupported` once it has its PQZH id); the reserve read starved (`ProbeGasLow`) and the gas under the reserve
+    `n2816-kmax65536`; the reserve read starved (`ProbeGasLow`) and the gas under the reserve
     (`PublicWrapGasLow`); no key kind, and a `0x0142` verifier of another set (`PublicWrapNeedsKeyKind`); a set
     without a pool; op 15 answering `…00` (`PublicWrapNeedsPool`); op 15 starved on the priced stand-in
     (`ProbeGasLow`); a wrong sink pointer (`PoolSinkKeyMismatch`); all present. The order: one state with two faults
@@ -1613,13 +1598,11 @@ test stated per set):**
     table), one test each: no home for `0x0141` (`PublicWrapNeedsKeyKind(0x0141)`); the probe starved
     (`ProbeGasLow`); the pool resolved off (`PublicWrapNeedsPool`); all present; and the order: no home for `0x0141`
     on a state whose pool resolves off gives `PublicWrapNeedsKeyKind`.
-    **Per set:** at every set with a pool (`n2048-kmax1024`, `n2304-kmax4096`, `n2560-kmax16384`, and
-    `n2816-kmax65536` once the PQZ L2 plan's Task 4c has built its pool, [PWR-0002](#pwr-n2816-pool-set)) tests 1,
-    10, 13, 14, 15 and 20 create kind-5 public wraps; at the set without a pool (the test-only harness set;
-    `n2816-kmax65536` as built) every public PQZ creation reverts `PublicWrapNeedsPool` with the
+    **Per set:** at `n2048-kmax1024`, `n2304-kmax4096` and `n2560-kmax16384` tests 1, 10, 13, 14, 15 and 20 create
+    kind-5 public wraps; at `n2816-kmax65536` every public PQZ creation reverts `PublicWrapNeedsPool` with the
     precompile healthy, `publicWraps` keeps zero in places 3–5, and those tests assert exactly that. Test 10 there:
     every limit of 10f gives `ProbeGasLow`, `PublicWrapGasLow` or, from the reserve up, `PublicWrapNeedsPool` with an
-    empty state diff, and never a creation; 10a to 10c and 10e run at every set with a pool and on the stub.
+    empty state diff, and never a creation; 10a to 10c and 10e run at the three sets with a pool and on the stub.
 20. PWR-0019, on one factory: with a kind 5 release whose env names no verifier, `createPublicWraps(U, PQZ)` reverts
     `SelfTestFailed(address(0))` and leaves no code, proxy or record at the three addresses; after a second release
     version with an env naming the verifier is deployed (the precompile now answering), the same call creates the

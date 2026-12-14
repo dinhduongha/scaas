@@ -277,21 +277,9 @@ module form matches the LNP22 proof ring.
 
 ### <a id="parameters"></a>4.1 Parameters
 
-> <a id="n2816-pool-set"></a>**SPECIFIED, not built (owner 2026-12-14, [CTR-PQZ-0010](../decisions/CTR-PQZ-0010.md)'s Change of that
-> date):** `n2816-kmax65536` takes q = 2^54 − 9,335,783 in place of 2^54 − 327 (n 2816, `kmlwe_min` 42 and `s_aud` 4
-> kept; Δ = 2^32 − 3) and becomes a PQZH and pool set: a Ligero preset n 32,680, k 860, t 122, `HAS_POOL` true, the
-> merged hidden withdraw off, new PQZL ids. Its PQZL proofs get 576 to 1,120 B smaller; no figure grows. Its
-> hidden deposits are off, measured (the entry's second Change of that date: `PoolDepositorKindUnfit()` for
-> every depositor key kind until a kind's hidden ragequit, `C0` and `C1`, is measured to fit 2^24 with regular +
-> state gas within the block; the list is one more constant of every set's block, so `SET_DIGEST` changes at
-> the four sets), and a pool token there refuses an `OFFCHAIN` verifier of a key kind whose verdict puts step B
-> or the link over 2^24 (the third Change of that date: `PoolVerifierKindUnfit()` at pool creation and at every
-> verifier change, a second generated list). Until it is
-> built, every figure and every "no PQZH at `n2816-kmax65536`" of this document states the set as built.
-
 > **Built per parameter set (plan 5h Task 8b–8d):** the sets are `pqz-core/params/sets/<set>/` (`n2048-kmax1024` the frozen
 > set, whose values CTR-PQZ-0003 below states; `n2304-kmax4096` the default of the node, the library and the contracts;
-> `n2560-kmax16384`; `n2816-kmax65536` PQZL only as built), one set per build, the contracts' set the generated `PqzSet.sol`
+> `n2560-kmax16384`; `n2816-kmax65536` PQZL only), one set per build, the contracts' set the generated `PqzSet.sol`
 > ([§8.1](#serialization)). History: the owner ruled (2026-10-20, CTR-PQZ-0006 Change) `K_MAX = 16,384` with n = 2560 (k = 40),
 > Δ = ⌊q / 2^20⌋ and, after owner question Q1, **q = 2^50 − 42,310,535** (prime, q ≡ 9 mod 16, q − 1 = 2^3·19·43·431·5659·70627, so
 > PQZH's Ligero domains exist; the first ruled q = 2^50 − 71 has none), Δ = 2^30 − 41, under **one** new `proofSystemId` that
@@ -488,7 +476,7 @@ per-set PQZL and PQZH tables); the limits from `set.toml` (`[pqzh_preset] max_pr
 | Disclosure `R_DS` / `R_DR` (receiver, auditor) | 28,967 / 29,078; 30,813 / 31,551; 32,970 / 33,867; 35,942 / 36,830 | 190,458 / 207,688 / 234,238 |
 | op 7 `R_TXM` M = 4, auditor | 58,285 / 63,907 / 54,847 / 59,502 | 279,756 / 296,248 / 305,120 |
 | op 7 `R_TXM` M = 8, auditor (the largest PQZL form) | 85,138 / 80,289 / 72,745 / 79,207 | not offered (368,328 / 340,168 / 375,148 > the limit) |
-| Limit `MAX_PROOF(id)` | 98,304 at every set (kill criterion 96 KB, [CTR-PQZ-0009](#CTR-PQZ-0009)) | `MAX_PROOF_PQZH` 327,680 at every PQZH set (none at `n2816-kmax65536` as built; [SPECIFIED there](#n2816-pool-set)) |
+| Limit `MAX_PROOF(id)` | 98,304 at every set (kill criterion 96 KB, [CTR-PQZ-0009](#CTR-PQZ-0009)) | `MAX_PROOF_PQZH` 327,680 at every PQZH set (none at `n2816-kmax65536`) |
 
 History: PQZL v3 figures: the vectors regenerated in plan `pqzl-fs3` Task 5 (`8af584b`,
 `pqz-core/ffi/vectors/runs/fs5-write-generate.txt`); op 7 at `M` = 1 / 2 / 4 / 8 with the auditor 42,775 / 43,603 /
@@ -1796,8 +1784,8 @@ PQZH v3 (the R0 review fix's, 2026-10-25), and before them the plan 5h Task 8d i
 `keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3")` (`0x8079d65b…16baef`, 2026-10-19, which had replaced v2, frozen by
 P6e D2 at gate A) and PQZH `keccak256("scaas/pqz/pqzh/ligero-fq-r431-keccak256-zk-proven/v1")` (`0x0a47a768…2fead4`;
 P6e D3, frozen at gate B). `MAX_PROOF` 98,304 B and the set's `MAX_PROOF_PQZH` (327,680 B at the three PQZH sets since
-the owner's ruling of 2026-10-25, [decisions CTR-PQZ-0010](../decisions.md); no PQZH id at `n2816-kmax65536` as built
-([SPECIFIED there](#n2816-pool-set)): `pqz-stmt` `HAS_PQZH` false, its zero-word `PQZH_ID` refused). The token stores its id at
+the owner's ruling of 2026-10-25, [decisions CTR-PQZ-0010](../decisions.md); no PQZH id at `n2816-kmax65536`: `pqz-stmt`
+`HAS_PQZH` false, its zero-word `PQZH_ID` refused). The token stores its id at
 `initialize` and the precompile accepts only ids it implements. **Bump rule** (P6e D4): any change, after a
 deployment, to the parameters, presets, relation rows or statement layout of an existing form, the transcript, the
 proof encoding or the accepted set ⇒ a new id. Prover-only changes must keep the frozen vectors' proof bytes
@@ -1997,8 +1985,7 @@ set, each `keccak256` of its label in `pqz-core/params/sets/<set>/set.toml`; the
 | `PQZL_SPLIT_ID`: `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v2` | PQZL, opening tokens only ([CTR-PQZ-0038](#CTR-PQZ-0038)) | op 1 split (`R_TXS`, `R_TXS0`), op 2 (BURN, REFRESH), op 4 (`R_DS`); not ops 3, 5, 7 | 98,304 B | never the precompile: `pqz-stmt` decodes it, but `pqz-ffi` `verify_input` (the precompile path) answers `…00` for it; only the off-chain crate `pqz-offchain` `verify_offchain` dispatches it (`OFFCHAIN` tokens, [§9.5](#pqz-verifier-mode)) | 2026-12-02 with v7 (`split-v1`: K3-0004) |
 | `PQZH_ID`: `scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v4` | PQZH Ligero v4 (T-35 role tags, T-36): the set's field and preset ([CTR-PQZ-0044](#CTR-PQZ-0044)), the relations of `PQZL_ID` but op 7 for `M` ∈ {1, 2, 4} (backup only, not offered on chain) | as `PQZL_ID` | the set's `MAX_PROOF_PQZH` (327,680 B at the three PQZH sets since the R0 fix) | `pqz-ffi` `pqzh::verify`: Ligero's `verify_unwinding` with `Params::proven()`, so a panic reaches `pqz-ffi`'s catch (status 3) and out of memory is `NodeFault` (status 4), never a verdict ([CTR-PQZ-0010](#CTR-PQZ-0010)); not the boolean `pqzh_ligero::verify`, which folds both into `false` | the same round (K3-0004b) |
 
-No PQZH id at `n2816-kmax65536` as built (`pqz-stmt` `HAS_PQZH` false, its zero-word `PQZH_ID` refused; a PQZH id,
-two pool ids and bumped PQZL ids are [SPECIFIED there](#n2816-pool-set)). Example, the default set
+No PQZH id at `n2816-kmax65536` (`pqz-stmt` `HAS_PQZH` false, its zero-word `PQZH_ID` refused). Example, the default set
 `n2304-kmax4096`: `PQZL_ID` `…/mlwe-d64k36-q46l4/v7` = `0x9c2af7b3…f1e0e2`, `PQZL_SPLIT_ID` `…/split-v2` = `0x63c37fa4…6a3194`,
 `PQZH_ID` `…/ligero-fq46-n45752k952t120-…/v4` = `0x13c3adfc…ed70d6`. **Which form an op 1 statement is** is decided by the
 id, then the length: under `PQZL_SPLIT_ID` the split forms (`R_TXS` / `R_TXS0`), under the other two `R_TX` / `R_TX0`; no
@@ -2244,7 +2231,7 @@ rows of `proof_pqzl.json` / `proof_pqzh.json`, `rnd32` = `0x53` × 32), valid, a
 flipped. The value is per set: the set's `PqzSet.SELFTEST`, equal to the `hash` of
 `smartcontracts/vectors/pqz/selftest.json` (`n2048-kmax1024`) or `smartcontracts/vectors/pqz/<set>/selftest.json` (the other
 sets) (the contracts read the generated constant; the node probes against
-it). At `n2816-kmax65536`, which has no PQZH as built ([SPECIFIED there](#n2816-pool-set)), `fft` is empty, `fft_ok` 0 and both PQZH results 0 (results 1, 0, 0, 0);
+it). At `n2816-kmax65536`, which has no PQZH, `fft` is empty, `fft_ok` 0 and both PQZH results 0 (results 1, 0, 0, 0);
 at the three other sets the results are 1, 0, 1, 0. Computed once per process, cached. Before the KAT the Rust backend
 builds every relation's specialised-verifier tables, and a refusal there is a node fault (no self-test word, core-l0
 F-CPZ-2). The C backend (`pqz-ffi` feature `pqzl-c`, the oracle, never production) has no such step: it builds a relation's
@@ -2361,7 +2348,7 @@ For **every proof-verification op** (every op except the self-tests, 6 here and 
 rules are their own, and op 13 above) the precompile checks, before any cryptography, that `stmt` starts with an `opTag` that
 belongs to `op` and a `proofSystemId` it implements, that the total length is one of the op's fixed lengths, every
 canonical rule of [serialization v1](#serialization), and `1 ≤ len(proof) ≤ MAX_PROOF(id)` (98,304 B PQZL; the set's
-`MAX_PROOF_PQZH`, 327,680 B at the three PQZH sets, none at `n2816-kmax65536` as built); anything else returns `0`. It then dispatches on the `proofSystemId`. `pqz-core` does not repeat these checks: it reads only the
+`MAX_PROOF_PQZH`, 327,680 B at the three PQZH sets, none at `n2816-kmax65536`); anything else returns `0`. It then dispatches on the `proofSystemId`. `pqz-core` does not repeat these checks: it reads only the
 fields its equations use (of the disclosure `kind` word only its window `w`, which `pqz-stmt` has bounded), and `opTag`, `proofSystemId` and `kind` bind the proof because the whole statement is hashed
 into the transcript.
 

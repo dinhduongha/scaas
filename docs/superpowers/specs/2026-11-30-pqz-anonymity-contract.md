@@ -76,8 +76,7 @@ struct PqzPoolConfig {
 **`OFF` (2):** every other field zero or empty, else `PoolConfigInvalid` at the first non-zero one; that is the whole
 check, and the token has no pool. **`DEFAULT` (0):** every other field zero or empty by the same rule; then the token
 is **eligible** iff all of: its kind is 4 or 5; its `pqzVerifyMode` is `PRECOMPILE`; its set has a pool
-(`PqzSet.HAS_POOL`, PQP-0051: false at `n2816-kmax65536` only, and at no shipped set once that set is a pool set:
-SPECIFIED, owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); the flag is read, never the set's name); the release
+(`PqzSet.HAS_POOL`, PQP-0051: false at `n2816-kmax65536` only; the flag is read, never the set's name); the release
 publishes the pool verifier set (the set's pool ids of PQP-0051 in its `PqzSet`, which every release from the pool
 release on carries); and the precompile's pool self-test (op 15, PQP-0051) answers `PqzSet.POOL_SELFTEST` on this chain.
 An eligible token gets the pool with the all-zero fields, which are this spec's defaults (`hashMatrix` 0 Cauchy,
@@ -120,14 +119,13 @@ fields**, with the refusals this rule had for `enabled = true`: `hashMatrix > 1`
 `ragequitMode = LINEAGE` (reported as field 4; owner 2026-12-01, review A-2: the label's depositor always has an exit;
 kinds 12 / 13 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a registered
 CTR-PQZ-0012 holder; `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
-increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at a set whose `PqzSet.HAS_POOL` is false (as built: `n2816-kmax65536`, no PQZH, `x^3` no
+increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at `n2816-kmax65536` (no PQZH, `x^3` no
 permutation of its field) reverts `PoolUnsupportedSet()`. Then the chain (PQP-0051, PQP-0060): a `PRECOMPILE` token whose
 precompile's pool self-test (op 15, PQP-0051) answers another word than `POOL_SELFTEST` reverts
 `PoolUnsupportedOnThisChain()`, and one whose call fails or returns no word reverts `ProbeGasLow` (above); a
 `CHAIN_DERIVED` token with `hashMatrix = 0` where `poolAssocStep()` is 2 (PQP-0003) reverts `PoolConfigInvalid(2)` (owner
 2026-11-30: such a token takes the Poseidon2-matrix variant). An `OFFCHAIN` token takes the pool under `CUSTOM` only
-(PQP-0060), and at a set with unfit verifier kinds only with a verifier off that set's list
-([below](#pool-verifier-kinds)). Creation vectors: `DEFAULT` on kinds 4 / 5 eligible (pool on, the default form) and on each ineligible case
+(PQP-0060). Creation vectors: `DEFAULT` on kinds 4 / 5 eligible (pool on, the default form) and on each ineligible case
 above (accepted, `poolOn()` false), among them "op 6 passes, op 15 answers `…00`"; `DEFAULT` on a chain without the
 precompile (`SelfTestFailed`, the token's own refusal); `DEFAULT` with a wrong sink pointer (`PoolSinkKeyMismatch`);
 `DEFAULT` and `CUSTOM` with the op 15 call starved (`ProbeGasLow`); `DEFAULT` on kinds 12 / 13 (accepted, off); `OFF`
@@ -147,21 +145,6 @@ each `denominations` case 8, `maxFee` zero on kinds 12 / 13 9. The two stated ex
 `LINEAGE` is 4, and `CHAIN_DERIVED` with the Cauchy matrix where `poolAssocStep()` is 2 is 2. The order of the list is
 the order of the checks, pinned by two-fault rows: `CHAIN_DERIVED` with `LINEAGE` on kind 4 reports 5, the earlier
 check. `OFF` and `DEFAULT` report "the first non-zero one" by the same numbers.
-
-<a id="pool-verifier-kinds"></a>**At a set with unfit verifier kinds** (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md), its third
-Change of that date; SPECIFIED; today `n2816-kmax65536` only, [§10](#n2816-limit)): a token whose pool is on refuses
-`PoolVerifierKindUnfit()`, before any effect, a verifier of a key kind on the set's list. It is checked wherever the
-token checks its verifier's kinds (CTR-PQZ-0028): at `initialize` of an `OFFCHAIN` token with the pool on, after the
-set check above (`PoolUnsupportedSet()`), and at every verifier change, `pqzSetVerifier`'s proposal and its confirm,
-direct and through the router's `mtxPqzSetVerifier` (no pending verifier is written by a refused proposal). The kinds
-read are that check's: the verifier's own, and each member's of an `msig`, so an `msig` with a member of a listed
-kind is refused. The list is a generated constant of `PqzSet`, written by `gen_set.py` from the set's `set.toml` as
-the list of unfit depositor kinds is (PQP-0020), naming each kind; the token reads the list, never the set's name.
-It is empty at the three other pool sets; at `n2816-kmax65536` it holds every verifier kind whose single-key
-verdict puts step B or the link over 2^24, and a kind leaves it only by the measurement §10 states. A token without
-a pool reads it at neither place; a `PRECOMPILE` token has no verifier. The constant is part of the set's generated
-block, so of `SET_DIGEST` (CTR-PQZ-0042), at every set. The count of signatures an `msig`'s quorum signs with is not
-this rule's: it stays the SDK's fit check and §18 Q9 (a) of the overview, as at every set.
 
 <a id="PQP-0003"></a>**PQP-0003 — Fixed at `initialize`:** the pool constant `π` (PQP-0006), the sink key's shared pointer, checked against the expansion (PQP-0005), the
 pool's proof-system id `poolPsid` (the set's id for `hashMatrix`, PQP-0051), the empty-tree root pushed into the root
@@ -193,8 +176,7 @@ until the owner rules (ARCH-POS-0031, layout L3). The headroom the merged form k
 question (the overview's §18 Q7).
 **How the form's set list is read** (clarification 2026-12-06, from the L2 plan): a generated constant of `PqzSet`, `bool
 POOL_MERGED_WITHDRAW`, written by `gen_set.py` from the set's `set.toml` beside the pool constants of PQP-0051 (true at
-`n2304-kmax4096` and `n2048-kmax1024`, false at the other sets; false at `n2816-kmax65536` as a pool set too, owner
-2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)). The token reads the flag, never the set's name, as
+`n2304-kmax4096` and `n2048-kmax1024`, false at the other sets). The token reads the flag, never the set's name, as
 for `HAS_POOL` (PQP-0002). It is added in L0's `gen_set.py` change, which moves `SET_DIGEST` already (PQP-0051), so it
 needs no gate of its own. **It is a contract-only constant** (review of the L2 plan, A-7): written into `PqzSet.sol`
 alone, so inside `SET_DIGEST` (which hashes every constant of that file), and **outside the id-digest rows** of
@@ -585,16 +567,6 @@ op 1's own checks:
    `leafIndex = 2^32 − 1`) if one is given; under `CHAIN_DERIVED` with `poolAssocStep() = 1` the association leaf
    `H_5(H_6(π; n))` inserted (its root pushed; §18 Q5). Event `PoolDepositPending(n, depositor, entryRef)`.
 
-**At a set with unfit depositor kinds** (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); SPECIFIED;
-today `n2816-kmax65536` only, [§10](#n2816-limit)): before item 1, and before the proof is verified, a depositor whose
-holder key kind (CTR-PQZ-0012: the kind of the key that signs `pqzAuth`, an `msig` being its own kind) is on the
-set's list is refused `PoolDepositorKindUnfit()`, on both forms of the entry, with no effect. The list is a generated
-constant of `PqzSet`, written by `gen_set.py` from the set's `set.toml` as `POOL_MERGED_WITHDRAW` is, naming each
-kind; the token reads the list, never the set's name. It is empty at the three other pool sets. At
-`n2816-kmax65536` it holds every holder kind, and a kind leaves it only by the measurement §10 states. No other
-entry reads it: the public deposit (PQP-0024), every withdraw and both ragequits are unchanged. The constant is
-part of the set's generated block, so of `SET_DIGEST` (CTR-PQZ-0042), at every set.
-
 Everything op 1 stores (the op blob, the memo, the auditor copy) is stored as for any transfer, so the depositor's seed
 recovers the credit's randomness (CTR-PQZ-0023) and the auditor on `FULL` reads the amount. **On an opening token**
 (Codex ALL-5, RR-2) the sink has no reader of its own, so no honest receiver checks `openingAuditor` for the auditor.
@@ -755,7 +727,7 @@ entry; only `fee` leaves
 
 **The output ciphertext's wire form** (owner 2026-12-07, [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of 2026-12-07). `u`, `vRecipient` and `vAuditor` each travel in the
 token's **stored form** ([pq-zero-knowledge.md §4.4](../../contracts/pq-zero-knowledge.md#stored-form)): every
-coefficient in `PACK_BITS = LOG2Q` bits (42, 46 and 50 at the three pool sets built; 54 at `n2816-kmax65536`, SPECIFIED: a `u` of 19,008 B and a `v` of 108 B there), big-endian, coefficient 0
+coefficient in `PACK_BITS = LOG2Q` bits (42, 46 and 50 at the three sets with a pool), big-endian, coefficient 0
 first, each component packed apart in its own named `bytes` field. A `u` is `N·PACK_BITS/8` bytes and a `v`
 `2·PACK_BITS` bytes: 13,248 and 92 at the design set. This replaces the 64-bit-lane (`be8`) form on the wire for
 these fields, in every pool entry that takes an output ciphertext: this one, step B and the hidden ragequit (`out`,
@@ -1298,60 +1270,6 @@ and depositor authorization. A floor under 2^24 is not yet a fit: the standard s
 verdict's checks, and the depositor's authorization, PQP-0053) and the block (the payout blob, §10.1) are checked before
 the SDK admits that hidden payout (the SDK file's §10).
 
-<a id="n2816-limit"></a>**The 2^24 limit at `n2816-kmax65536`** (owner 2026-12-14,
-[CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); SPECIFIED) [model: the floors `15,000 + 64 B` at the Ligero model's
-proof bounds for the preset n 32,680, k 860, t 122, with the packed wire form (`u` 19,008 B, a `v` 128 B) and the
-counted ABI, Cauchy, `PRECOMPILE`, `U1`; the ragequit rows hold a single-key ML-DSA-65 depositor signature, 3,328 B.
-The crate's exact bounds replace the model's in the L2 plan's Task 4c and the measured gas in its Task 26; the
-rules below follow the measured figures]:
-
-| Shape | Model proof bound | Floor | Against 2^24 |
-|---|---|---|---|
-| Step B, the empty verdict | 239,404 B | 16,663,448 | 113,768 under |
-| Step B, one single-key `mldsa65` verdict (a listed kind: no such token) | 239,404 B | 16,876,440 | **99,224 over** |
-| The link (op 14), the empty verdict | 239,404 B | 16,624,536 | 152,680 under |
-| The link, one single-key `mldsa65` verdict (a listed kind: no such token) | 239,404 B | 16,837,528 | **60,312 over** |
-| Hidden ragequit `C1` | 241,966 B | 17,062,808 | **285,592 over** |
-| Hidden ragequit `C0` | 244,528 B | 17,226,648 | **449,432 over** |
-
-- **The hidden deposit is refused at the entry** (PQP-0020, `PoolDepositorKindUnfit()`), so no value can be stuck
-  behind a hidden ragequit that does not fit. The set's list holds every CTR-PQZ-0012 holder kind until a kind
-  is measured to fit; a kind is dropped only when its measured hidden-payout ragequit, `C0` and `C1`, fits 2^24
-  with regular + state gas within the block, from the measurement and never from the model. The L2 plan's Task
-  4c measures the crate's floors and reports them; its Task 26 measures the gas and alone drops a kind; a kind
-  whose floor is under 2^24 stays until then. Evidence [model]: the `C1` floor is 16,849,816 with no signature bytes and 16,892,824 with `fndsa512`'s
-  672 B, over 2^24 for every holder kind.
-- **The public deposit and every exit stay on.** The public ragequit (PQP-0030, payout 1) is open to every
-  depositor of every note, with its own fit check, proof and depositor authorization; its fit per holder kind at
-  this set is measured in the L2 plan's Task 26. The hidden-payout ragequit of a public deposit's note that does
-  not fit is refused by the SDK as at every set (`AnonExitUnfit`, zero sends).
-- **A verifier whose verdict does not fit is refused at the entry** ([PQP-0002](#pool-verifier-kinds),
-  `PoolVerifierKindUnfit()`): at pool creation and at every verifier change, so no pool token of this set has a
-  verifier whose step B or link cannot land. The set's list holds every CTR-PQZ-0028 verifier key kind whose
-  single-key verdict puts step B or the link over 2^24 by the model: `mldsa65` (the two rows above); `mldsa44`
-  [computed by the same rule: a 2,420 B signature is 2,432 B of verdict, step B 16,819,096, 41,880 over, the link
-  16,780,184, 2,968 over]; `webauthn-p256`, whose verdict has no fixed length and is counted at the SDK's bound
-  (64,416 B, ≈ 4.1 M at the floor; the SDK file's §10). A native EOA (step B 16,669,592), `secp256k1` and `p256`
-  stay. The L2 plan's Task 4c commits that list, reports each kind's floors at the crate's bounds, adds a kind
-  whose floor there is over and drops none; a kind is dropped only by its Task 26, when the kind's measured step B
-  and link, each with its verdict, fit 2^24 with regular + state gas within the block.
-- **One disposition for every other row** (CTR-PQZ-0010's third Change): no row of a configuration the contract
-  accepts at this set is expected over 2^24; the L2 plan's Task 26 measures them and stops, with the numbers, on
-  any that is over or that no block takes. Rows of configurations the contract refuses at entry at this set,
-  those of a listed depositor kind and of a listed verifier kind, are measured only to decide whether the kind
-  may leave its list; they never stop the task.
-- **The SDK refuses before any irreversible send:** a hidden deposit by a depositor of a listed kind is refused
-  before step 1 (`AnonDepositUnavailable`, zero sends). The list is never kept by hand: the SDK reads it from the
-  set's generated data (`gen_set.py`'s outputs, written in the same run and from the same `set.toml` field as
-  the `PqzSet` constant, beside the set's `SET_DIGEST`) and uses it only for a token whose `pqzSet()` returns
-  that digest. With the data missing, or of another digest than the token's, the hidden deposit is refused
-  `AnonDepositUnavailable` with zero sends. The list of unfit verifier kinds is read from the same data under the
-  same binding (the token's `pqzSet()` for a verifier change, the kind's implementation's for a creation): a pool
-  creation or a verifier change the token would refuse, or one whose data is missing or of another digest, is
-  refused `AnonVerifierKindUnfit` with zero sends.
-- **Every other pool path of this set stays on.** The merged hidden withdraw is off at this set by its own flag
-  (PQP-0003), not by this rule.
-
 - **The calibration** (PQP-0053) sets every precompile price, one per schedule key, and checks it against every eligible
   shape of that key under the shape's own kind, keeping every disposition. At the design set the merged withdraw's
   basic shapes are `7825-margin` and its `CREATOR` pass shapes `floor-bound`; PQP-0053 gives their figures and pins (the
@@ -1580,7 +1498,7 @@ packed widths where it carries an output ciphertext. State gas does not move wit
 2. **The calibration** (the owner's timing run, PQP-0053): the op's four prices beside the verify prices (`PATH`'s native time has no measurement yet); then
    `pool_ceilings` regenerated by PQP-0053's rule, per entry and shape, and the codec's bound it asks for before this
    layer exists.
-3. **This layer's build measures:** the `APPEND` insert's EVM side at the pool sets (four with `n2816-kmax65536`, the L2 plan's Task 4c) in its own layout (PQP-0008's digests, the
+3. **This layer's build measures:** the `APPEND` insert's EVM side at the three sets in its own layout (PQP-0008's digests, the
    leaf stored); the cold or warm call; the wire codec; ops 8, 11, 12 and 14 with all three changes; the pins that
    move, old → new.
 4. **The packed wire form lands in every other layer with the contract** (the rows the gate reads are item 1's): the

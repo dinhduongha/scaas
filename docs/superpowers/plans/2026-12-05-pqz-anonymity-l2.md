@@ -140,7 +140,7 @@ pattern); the service's own build is its own round.
 
 | Artefact (L0 / L1 plan task) | What it is | Used by |
 |---|---|---|
-| `PqzPoolPermMds.permute`, `PqzPoolPermP2.permute` in `src/pqz/pool/`, installed per lane (T1, T3) | the generated permutation per set and matrix; a stub with zero constants only at a set without a pool (since Task 4c no shipped set: the test-only harness set of Task 4) | Task 4 |
+| `PqzPoolPermMds.permute`, `PqzPoolPermP2.permute` in `src/pqz/pool/`, installed per lane (T1, T3) | the generated permutation per set and matrix; stubs at `n2816-kmax65536` | Task 4 |
 | `PqzSet.HAS_POOL`, `PQZH_POOL_ID_MDS`, `PQZH_POOL_ID_P2`, `POOL_SELFTEST` (T4, T21) | the pool flag, the two verifier ids, the op-15 word | Tasks 0, 6, 7, 9 |
 | `PqzSet.POOL_MERGED_WITHDRAW` (T4, the addition above) | the sets that keep the merged hidden withdraw: true at `n2304-kmax4096` and `n2048-kmax1024`, false at the other two, unless the calibration moved one | Tasks 0, 7 |
 | `vectors/pqz-pool/<set>/hash-{mds,p2}.json` (T1) | permutations, compressions, sponges per tag, roots after 0–5 inserts, the empty root, the index bounds | Tasks 4, 5 |
@@ -168,11 +168,8 @@ owns; a reproducer alone is a defect). No vector, `PqzSet.sol` or generated libr
 
 ## Global Constraints
 
-- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the committed and design set), `n2560-kmax16384` and,
-  from Task 4c on, `n2816-kmax65536` (owner 2026-12-14, CTR-PQZ-0010; before Task 4c it has no pool). A set without a
-  pool has `PqzSet.HAS_POOL` false; the flag is read, never the name. Since Task 4c no shipped set is one: its
-  refusals are tested on **the harness set**, a test-only set whose `HAS_POOL` is false by a compile-time constant,
-  never shipped and in no catalogue (Task 4 adds it; Task 4c's property 9). Kinds: 4 `NORMAL_PQZ`,
+- Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the committed and design set), `n2560-kmax16384`;
+  `n2816-kmax65536` has no pool (`PqzSet.HAS_POOL` false; the flag is read, never the name). Kinds: 4 `NORMAL_PQZ`,
   5 `WRAPPED_PQZ`, 12 `NORMAL_PQZ_REGULATED`, 13 `WRAPPED_PQZ_REGULATED`.
 - **No `fallback()` routing** (ARCH-POS-0029): every entry and view is a declared function of the token's ABI, on the
   face a declared forwarder into the kind's module O with the calldata passed through; its body sits in a linked
@@ -240,8 +237,7 @@ its task.
 
 - **G-pool** (a group end's): `smartcontracts/evm/script/pqz/at-set.sh n2304-kmax4096 test --match-path
   'test/pqz/pool/*'`, then `smartcontracts/evm/script/pqz/at-set.sh others test --match-path 'test/pqz/pool/*'`. Four
-  sets: the pool's behaviour differs per set (statement lengths, the merged form); the no-pool refusals run on the
-  harness set (Global Constraints), in the default lane. At
+  sets: the pool's behaviour differs per set (statement lengths, the merged form, no pool at `n2816-kmax65536`). At
   the group ends that run every forge directory at the other three sets, its `others` command is contained in that
   run and is not run apart.
 - **G-kinds** (a group end's, inside G-default): at the default set
@@ -398,20 +394,11 @@ checks over the whole.
    `OFFCHAIN` fixture token's rows hold no op 13 call: it makes none. The forge entry tests replay the script through
    the token's entries and first assert their own token address and digests equal the row's. No L0 row is replaced;
    L0's `stmts.json` and `proofs/` stay L0's own KATs. Proof-carrying rows: every variant at `n2304-kmax4096` under
-   `mds`; one variant per op at the other pool sets and under `p2` (the selection of the L0 / L1 plan's
+   `mds`; one variant per op at the two other pool sets and under `p2` (the selection of the L0 / L1 plan's
    controller call 12), **less the ops the fixture token's `poolWithdrawForm()` refuses**: no token takes an op-10
    row under `p2` or at a set whose `POOL_MERGED_WITHDRAW` is false (nor an op-9 `WITHDRAW-COMMIT` / op-11 row where
    the form is 1), so for those the script's row is the named refusal (`PoolWithdrawForm(uint8)`, no statement and
-   no proof), and L0's own positives of such an op stay L0's and go to the precompile in Task 28. **The
-   hidden deposit at a set with unfit depositor kinds, by list membership** (today `n2816-kmax65536`; review of
-   2026-12-14, round 2, D-5, and round 3, D-8): the script reads the set's generated list. For a depositor of a
-   listed kind step 1's row is the named refusal `PoolDepositorKindUnfit()`; for a kind the list does not hold,
-   step 1 and step 2 (op 8) are landing rows as at the other pool sets. Step 2 has no entry row only while the
-   list holds every kind (no pending credit exists then): L0's op-8 positives stay L0's and go to the precompile
-   in Task 28, and every note the set's other rows spend comes from the script's public deposits (a `CUSTOM`
-   fixture token with denominations; a `DEFAULT` pool has none, PQP-0002). When Task 26 drops a kind, the fixture
-   is regenerated with that kind's two landing rows. The `OFFCHAIN` fixture token of such a set has a verifier of
-   a kind off the set's list of unfit verifier kinds (Task 4c's property 13). **The fixture's
+   no proof), and L0's own positives of such an op stay L0's and go to the precompile in Task 28. **The fixture's
    fields are a schema**,
    `smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`
    (one row per field: name, type, the token or registry view it is read from): top level `set`, `chainId`,
@@ -1366,9 +1353,8 @@ No code. **Files:** Create `runs/2026-12-05-pqz-pool-l2-entry.txt`.
   "Superseded in part" banner, and each question of "Open questions of the fix round" has its answer or names, in
   the run file, the task that stops on it; else stop.
 - [ ] **Step 2:** `python3 -I pqz-core/params/sets/gen_pool_hash.py --check && python3 -I
-  pqz-core/params/sets/gen_set.py --all --check`; `PqzSet.POOL_SELFTEST` non-zero and `HAS_POOL` true at every
-  pool set of the tree the gate runs on (three before Task 4c, when `n2816-kmax65536` still has zero and false; four
-  from Task 4c on, zero and false then only at the harness set); `PqzSet.POOL_MERGED_WITHDRAW` present, true at `n2304-kmax4096` and
+  pqz-core/params/sets/gen_set.py --all --check`; `PqzSet.POOL_SELFTEST` non-zero and `HAS_POOL` true at the three
+  pool sets, zero and false at `n2816-kmax65536`; `PqzSet.POOL_MERGED_WITHDRAW` present, true at `n2304-kmax4096` and
   `n2048-kmax1024` and false at the other two (or as the calibration's record moved it), absent from
   `id-digests.json`'s preimages and from the Rust and C# outputs (the addition of Prerequisites).
 - [ ] **Step 3:** the calibration's record (L0 / L1 plan Task 30) present, the four op 13 prices among the schedule's
@@ -1444,9 +1430,7 @@ libraries and the digest themselves are L2.
   (every row of the set's hash file, both matrices, tags 1–14 as the file lists them); `test_leafRows` and
   `test_labelRows` against `notes.json` / `derive.json` (`H_1`, `H_5`, `H_6`); `test_pack_isCanonical`
   (`w0 = e0 << 192 | e1 << 128 | e2 << 64 | e3`); `test_unpack_laneQ_reverts` (each of the 8 lanes at `Q`, one per
-  row, `Q − 1` the control); `test_noPoolSet_reverts` (`PoolUnsupportedSet()` at the harness set, which this task adds: a test-only set whose
-  `HAS_POOL` is false by a compile-time constant, its permutation files the generator's zero stubs; the control, so
-  that the revert can fail: the same call at the lane's pool set does not revert).
+  row, `Q − 1` the control); `test_noPoolSet_reverts` (`PoolUnsupportedSet()` at `n2816-kmax65536`).
 - [ ] **Step 2: Run** G-pool's first command with `--match-path 'test/pqz/pool/PqzPoolHashLib.t.sol'`. Expected red:
   the libraries do not exist.
 - [ ] **Step 3: Implement** PQP-0011's three modes exactly (capacity word 8 = tag, word 9 = `len(m)`, words 10–15 =
@@ -1461,14 +1445,7 @@ libraries and the digest themselves are L2.
 
 Closes: PQP-0008 (the digest, its packing, the nullifier key); the Solidity side of PQP-0010 and PQP-0011.
 
-### Task 4b: The pool hash of all four pool sets in every build (PQP-0126)
-
-**With Task 4c** (owner 2026-12-14: `n2816-kmax65536` becomes a pool set; this task rewritten that day): this task
-runs after Task 4c, so the pool sets are four and the hash instances eight (was three and six), and no shipped
-build lacks Ligero. "The hash compiles with the `pqzh` feature off" stays a required property (controller call
-2026-12-14, the owner may override): a feature flag never disables a kind silently, and the check is cheap. It is
-tested on a **test-only harness build**, never shipped: `pqz-ffi` with the `pqzh` feature off and no `pqzh-ligero`
-in its dependency tree.
+### Task 4b: The pool hash of all three sets in every build (PQP-0126)
 
 **A core (L0) change carried by the L2 plan** (owner 2026-12-14). By layer it is L0, the core math in `pqzh/ligero`;
 it sits here only to schedule it: one branch, one pqz gate. At its build the core L0 index row (the row "PQZ pool:
@@ -1476,39 +1453,35 @@ core" of the [layer table](../specs/README.md#the-layer-table)) and PQP-0126's s
 UNAUDITED. Moved here from the [L3 plan](2026-12-09-pqz-anonymity-l3.md)'s Task 1 that day: this plan already edits
 the core (Task 4's generator outputs, controller call 22) and owns the pqz gate after Task 9. The
 required properties, tests, mutant and commit are the ones that plan stated (owner 2026-12-13, Q1; PQP-0126 "Every
-build computes all eight"), with the two facts below and their properties, tests and mutants added (the PQZ L3 plan's
+build computes all six"), with the two facts below and their properties, tests and mutants added (the PQZ L3 plan's
 review, P-16).
 
 **Files:** Modify `pqzh-ligero`'s pool hash (L0's module, under `pqz-core/pqzh/ligero/src`), with its tests; the
 crate that holds the pool hash and its constants for a build without Ligero (the builder's choice among the crates
 every `pqz-ffi` build compiles; fact 1 below); `pqz-core/ffi/src/pool.rs` (the export; fact 2 below), with its tests.
 **Whose it is** (review of 2026-12-14, C-3): PQP-0126 names this task for the change; "Out of scope" lists it as the
-core work this plan carries. The seed derivations, the view-key export and the pool commands of each build
-stay the L3 plan's (its Tasks 1, 2, 3 and 22; its open point 2 was written for a `n2816-kmax65536` build without
-Ligero and is re-read there after Task 4c; the view-key export and import are its Task 3): no test of this task derives a key from a seed.
+core work this plan carries. The seed derivations, the view-key export and the `n2816-kmax65536` build's pool commands
+stay the L3 plan's (its Tasks 1, 2, 3 and 22, its open point 2; the view-key export and import are its Task 3): no test of this task derives a key from a seed.
 
-**Two facts of the tree this task starts from** (the PQZ L3 plan's review, P-16, verified at `dev`; fact 1 as Task
-4c leaves it):
-1. **A build without Ligero must still carry the hash.** Before Task 4c the `n2816-kmax65536` build of `pqz-ffi`
-   compiled no `pqzh-ligero` (its feature line in `pqz-core/ffi/Cargo.toml` named `pqz-stmt` and `pqzl` only). After
-   Task 4c every shipped build has the feature `pqzh` (`dep:pqzh-ligero`) on, and the harness build is the one with
-   it off. So "every build" below needs the constants and the hash on a path outside the `pqzh` feature; code that
-   stays inside `pqzh-ligero` alone does not reach the harness build.
+**Two facts of the tree this task starts from** (the PQZ L3 plan's review, P-16, verified at `dev`):
+1. **The `n2816-kmax65536` build has no Ligero.** That build of `pqz-ffi` compiles no `pqzh-ligero`: its feature line
+   in `pqz-core/ffi/Cargo.toml` names `pqz-stmt` and `pqzl` only, and the feature `pqzh` (`dep:pqzh-ligero`) is off.
+   So "every build" below needs the constants and the hash on a path outside the `pqzh` feature; code that stays
+   inside `pqzh-ligero` alone does not reach that build.
 2. **No general pool hash is exported.** `pqz-ffi`'s pool module re-exports only the relations' witness type (`Wit`)
    and the circuit cache's mode (`CIRCUIT_CACHE_MODE`), both under `pqzh`. Nothing a caller above `pqz-ffi` can reach computes the pool hash of a named set; the L3
    plan's Task 1 calls such an export, and this task adds it.
 
 **Interfaces:**
-- Consumes: the generated pool hash constants per set and matrix (L0 / L1 Tasks 1, 2; `pool_hash_{mds,p2}.rs`),
-  those of `n2816-kmax65536` from Task 4c.
+- Consumes: the generated pool hash constants per set and matrix (L0 / L1 Tasks 1, 2; `pool_hash_{mds,p2}.rs`).
 - Produces: in every `pqz` build of `ua-rs`, the pool hash constants (modulus and generated constants, both
-  matrices) of `n2304-kmax4096`, `n2560-kmax16384`, `n2048-kmax1024` and `n2816-kmax65536`, public constants only;
-  and from `pqz-ffi`, in every build, an export of the pool hash that takes the set as an input. Consumed by the L3
-  plan's Task 1; no task of this plan consumes it.
+  matrices) of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024`, public constants only; and from `pqz-ffi`,
+  in every build, an export of the pool hash that takes the set as an input. Consumed by the L3 plan's Task 1; no
+  task of this plan consumes it.
 
-**Required properties:** every `pqz` build of `ua-rs` carries those constants; **the constants and the hash compile
-with the `pqzh` feature off**, shown on the harness build, and no build gains `pqzh-ligero` or
-a prover to get them (fact 1); **`pqz-ffi` exports the pool hash of each of the four pool sets in every build**,
+**Required properties:** every `pqz` build of `ua-rs` carries those constants; **the `n2816-kmax65536` build
+included**, so the constants and the hash compile with the `pqzh` feature off, and no build gains `pqzh-ligero` or
+a prover to get them (fact 1); **`pqz-ffi` exports the pool hash of each of the three pool sets in every build**,
 the set named by the caller, both matrices, and through that export each set's
 hash is the hash its generated constants define (fact 2). **What is public is the constants, not the operands**
 (review of 2026-12-14, C-1; old: "public inputs and constants only", which shut out the one consumer): the L3
@@ -1520,28 +1493,28 @@ crosses that boundary and the node plugin's surface is the one it has. The prove
 the one set it links; the verify path of the Nethermind plugin is not touched (no file it compiles changes
 behaviour; its own tests and the plugin's KATs unchanged).
 
-- [ ] **Step 1: Write the failing tests:** `all_sets_hash_in_every_build` (at each of the four builds and at the
-  harness build, the eight instances' hashes of one fixed operand row, the words of `hash-*.json`, equal across
-  builds: byte-identical from every one, and each build's carried constants compared byte for byte with the
+- [ ] **Step 1: Write the failing tests:** `all_sets_hash_in_every_build` (at each of the four builds, the six
+  instances' hashes of one fixed operand row, the words of `hash-*.json`, equal across builds: byte-identical from
+  every one, the `n2816-kmax65536` build included, whose carried constants are also compared byte for byte with the
   other builds'; no seed is derived here: review of 2026-12-14, C-3); `active_set_constants_identical` (the build's own set's constants byte-identical to the one-set constants
   before the change, the positive control that nothing of the linked set moved);
-  `no_ligero_build_carries_pool_hash` (fact 1: the harness build, built with the `pqzh` feature off and
-  no `pqzh-ligero` in its dependency tree, the test asserting both, carries the constants of the four pool sets
-  and computes their hash; the control, so that the two dependency assertions can fail: at a shipped build the
+  `no_ligero_build_carries_pool_hash` (fact 1: the `n2816-kmax65536` build, built with the `pqzh` feature off and
+  no `pqzh-ligero` in its dependency tree, the test asserting both, carries the constants of the three pool sets
+  and computes their hash; the control, so that the two dependency assertions can fail: at a pool-set build the
   opposite holds, `pqzh` on and `pqzh-ligero` in the tree, with the same constants and the same hash);
-  `export_hash_equals_set_constants` (fact 2: through `pqz-ffi`'s export, for each of the four sets and both
+  `export_hash_equals_set_constants` (fact 2: through `pqz-ffi`'s export, for each of the three sets and both
   matrices, the hash of the fixed inputs equals that set's known answer, the word the set's own one-set build
   gave for the same inputs before the change; a set's inputs hashed under another set's name give another word, so a row cannot pass by
-  one set answering for all; run at every build, the harness build too);
+  one set answering for all; run at every build, the `n2816-kmax65536` build too);
   `export_adds_no_c_symbol` (C-1: the `pqz_*` symbol list of the built library, as the ffi job's symbol scan reads
   it, is the list before the change; the control: a build with one exported test symbol added fails the compare).
   The operand-independence of the hash's time and memory is a property for the reviewer (the cryptography area of
   Task 28's review), stated here and claimed by no test.
-- [ ] **Steps 2–4:** red (a build carries its own set's constants only; the harness build has none; no
+- [ ] **Steps 2–4:** red (a build carries its own set's constants only; the `n2816-kmax65536` build has none; no
   export exists); implement; the affected steps of the pqz
   gate for `pqzh/ligero/src`, `ffi/src` and the crate that takes the hash, at the four sets (AGENTS.md "Cryptography");
-  `pqz_kat.py --check` and `pqz-pool-vectors --check` with `pqz_kat.py --check --pool <set>` at the four sets (the
-  vector binary requires `pqzh`, so the harness build runs the tests above and no vector step), every row
+  `pqz_kat.py --check` at the four sets, and at the three pool sets `pqz-pool-vectors --check` with `pqz_kat.py --check
+  --pool <set>` (the vector binary requires `pqzh`, which the `n2816-kmax65536` build does not have: C-3), every row
   byte-identical. No full gate here: it runs once, after Task 9 (Execution
   notes).
 - [ ] **Step 5: Mutants:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`;
@@ -1549,306 +1522,9 @@ behaviour; its own tests and the plugin's KATs unchanged).
   `no_ligero_build_carries_pool_hash`; `export-ignores-set` (the export answers with the build's own set whatever
   set is named) killed by `export_hash_equals_set_constants`; `export-as-c-symbol` (the hash also offered through the C ABI) killed by
   `export_adds_no_c_symbol`.
-- [ ] **Step 6: Commit** `pqz-pool L2 T4b: the pool hash of all four pool sets in every build (PQP-0126, Q1)`.
+- [ ] **Step 6: Commit** `pqz-pool L2 T4b: the pool hash of all three sets in every build (PQP-0126, Q1)`.
 
-Closes: PQP-0126's "Every build computes all eight", the core side.
-
-### Task 4c: `n2816-kmax65536` at q = 2^54 − 9,335,783, with PQZH and the pool (CTR-PQZ-0010)
-
-**A core (L0) change carried by the L2 plan** (owner 2026-12-14), beside Task 4b and for the same reason: one
-branch, one pqz gate. The rule, with every value, is
-[CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s Change of 2026-12-14; this task builds it and repeats no value as a
-rule of its own. The measurements it rests on are the research note
-[2026-12-14-kmax65536-pool-set.md](../../research/2026-12-14-kmax65536-pool-set.md) §10. Settled and not reopened
-here: the set is replaced in place under its name; q; the preset n 32,680, k 860, t 122; `s_aud` 4; `kmlwe_min` 42;
-the PQZL label bump; the pool hash rounds (10, 42) and (14, 42); the merged hidden withdraw off. At its build the
-entry's status, the component docs' SPECIFIED notes and the "as built" rows they sit beside become the BUILT text,
-UNAUDITED: the set is a new instance of every header, preset, constant and id, and no audit round covers it.
-
-**Order:** after Task 4 (which adds the harness set) and **before Task 4b**, so that Task 4b's tests are written
-once, against the final sets.
-Both land on the core tree before the one pqz gate (Execution notes).
-
-**Files** (what changes, and where):
-- **The set's input:** `pqz-core/params/sets/n2816-kmax65536/set.toml`: q, `pqzh = true`, the `[pqzh_preset]`
-  block (radices 2 / 5 / 19 / 43 / 431 and the preset), the bumped PQZL labels, the PQZH label, the description
-  and approval lines. `pool_merged_withdraw` stays false. The lists of unfit depositor key kinds (property 12) and of
-  unfit verifier key kinds (property 13): the generator gains both fields for every set, empty at the others,
-  and writes each into `PqzSet.sol` and, with the set's `SET_DIGEST`, into the generated outputs the SDK reads
-  (`set.json` and the Rust set constants). The set's
-  present directory is first copied to
-  `pqz-core/params/sets/legacy/` (backup, not delete).
-- **Everything generated, by the generators only:** `make.sh n2816-kmax65536 all` (specs, `e_s1`, codegen, rust,
-  `e_s0`, KAT, fixtures, vectors, sol) and `gen_set.py`; `gen_pool_hash.py` with the set in its pool sets;
-  `id-digests.json`. **Never by hand:** `PqzSet.sol`, the `pqz_*_params.h` headers, `pqz_set.h`, `set.json`, the
-  Rust and C# outputs, the two `PqzPoolPerm*.sol`, any vector. A wrong output is fixed in `set.toml` or a generator.
-- **The hint record:** in `pqz-core/pqzl/params/anon/hints-s.txt` the section of `n2816-kmax65536` is **replaced** by
-  the record at the new q (`hints-s-n2816-qA.txt`, which then has no second home); the old section goes into the
-  set's legacy backup. The study is not run again: the record exists. `e-s1.txt` is rewritten by `make.sh`.
-- **The PQZH preset, the hand-written part** (the sets README's "Adding a set"): the set's feature and branch in
-  `pqzh-ligero` (`pqz-core/pqzh/ligero/src/set.rs`), the Ligero wasm feature, the exact-limit tables in
-  `pqz-core/pqzh/ligero/src/ligero.rs`, the Ligero maximum in `smartcontracts/vectors/pqz/pqz_kat.py`; the set's
-  feature line in `pqz-core/ffi/Cargo.toml`, with PQZH on; the set's `PQZH.md`.
-- **The node side:** the plugin's generated ids and self-test pin for this set, and **the reviewed library pin**
-  (`SelfTest.ExpectedLibrarySha256`) of every set whose library this task or Task 4b changes (property 11). The
-  set's provisional schedule `pqz-core/nethermind/chain/engine-pqz-provisional-n2816.json` is **written anew as
-  one complete schedule** by its generator (`chain/provisional-rows.py`), never patched by hand (property 10).
-  **Both schedule tools are extended in this task** (review of 2026-12-14, round 2, B-1): as built,
-  `provisional-rows.py` writes none of the five pool scalars (`poolSelftestGas`, the four op 13 prices) and
-  `chain/check-provisional-ids.py` takes only a set's PQZL and PQZH ids in a provisional file, so it refuses the
-  two pool ids. The file's content: its
-  PQZL rows under the new PQZL id (the 14 rows it holds today carry the retired id `0x5950f4e3…`, which the plugin
-  refuses at start-up), its PQZH rows, every pool row of the library's table (ops 8 to 12 and 14), `poolSelftestGas`
-  and all four op 13 prices, provisional as its PQZL rows are. No timing or gas calibration run is part of this
-  task.
-- **The vectors:** `smartcontracts/vectors/pqz/n2816-kmax65536/` regenerated (PQZL at the new q and ids, PQZH new);
-  `smartcontracts/vectors/pqz-pool/n2816-kmax65536/` new. Every client that reads a set's vectors reads these rows;
-  no reproducer is edited alone.
-- **The gate's own files:** `pqz-core/gate.sh` and what its steps read, where they name this set as the one without
-  PQZH (the skipped Ligero tests and cross-checks, the pool steps, any per-set count). These edits are made here,
-  before the gate, not after it.
-- **Docs:** `pqz-core/params/sets/README.md`, the set's `SET.md`, `docs/contracts/pq-zero-knowledge.md`, the pool's
-  core spec (PQP-0010's table) and contract spec, CTR-PQZ-0010's status.
-
-**Interfaces:**
-- Consumes: the records `hints-s-n2816-qA.txt`, `e-s1-qA.txt`, `e-s1-qA-kmlwe41.txt`; Task 4's generator outputs.
-- Produces: `n2816-kmax65536` as the fourth PQZH and pool set, in every layer that reads a set. Consumed by Task 4b
-  (four pool sets) and by every later task of this plan that runs "at the pool sets".
-
-**Required properties:**
-1. **The set is the ruled one.** The generated set states the ruled q, Δ = ⌊q / 2^22⌋, n 2816, `K_MAX` 65,536,
-   `kmlwe_min` 42, `s_aud` 4, and the ruled preset; q passes every check `gen_set.py` makes of a PQZH set
-   (primality, q ≡ 9 mod 16, every radix dividing q − 1 and used once, the proven regime, the noise and digit
-   budget, the mint margin).
-2. **The security records are of this q.** `gen_set.py` builds the set only from a hint record that states this q,
-   and that record's verdict is `s_aud` 4. `make.sh n2816-kmax65536 e_s1` reproduces `e-s1-qA.txt` line for line,
-   every relation at β ≥ 450 with `kmlwe_min` 42.
-3. **The ids are new and the old ones dead.** The set's PQZL and split ids differ from the ids it had; those are
-   listed as retired and refused as unknown, each with a negative row in the set's vectors; no id of the tree
-   collides (`check_ids`); the set has a PQZH id and two pool ids; `HAS_PQZH` and `HAS_POOL` are true,
-   `POOL_MERGED_WITHDRAW` false.
-4. **PQZL at the new q is the same relation set, proven and verified.** Each of the 16 relations proves, and
-   verifies under the C oracle, the Rust specialised verifier and wasm32, with byte-equal proofs where the gate
-   asks it today; the upstream KAT holds at the new q; a proof and statement of the old q or an old id is refused.
-5. **PQZH works at the preset.** The transform round trip holds on the set's two domains, the radix-5 stage
-   included; every relation PQZH offers at the other sets proves and verifies here; every exact bound of the crate
-   is at most `MAX_PROOF_PQZH` and every input at most `MAX_INPUT`; a proof longer than its relation's bound is
-   refused before it is parsed; the self-test's four results are those of a PQZH set. The crate's exact bounds are
-   recorded beside the model's (largest 311,140 B); a crate bound above the limit stops the task with the numbers.
-6. **The pool exists at the set.** The pool hash constants are the generator's at this q with the ruled rounds for
-   both matrices; the Rust, Solidity and JS hashes agree on every hash row of the set's pool vectors; the pool
-   relations prove and verify; the pool self-test (op 15) answers the set's `POOL_SELFTEST`; the generated set
-   states `HAS_POOL` true and `POOL_MERGED_WITHDRAW` false. This task tests the generated flags and the core only
-   (review of 2026-12-14, B-2): no pool contract exists at its commit. The contract side at this set belongs to
-   the tasks that build it, each with its control and its mutant at this set's lane: creation to Task 6, the
-   withdraw form to Task 7, the merged entry's refusal to Task 14 (the two-step form, Task 15, is the path).
-7. **Nothing else moved.** At `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024` every generated file, vector,
-   id and pin is byte-identical to before the task, but for exactly these (review of 2026-12-14, round 2, E-3):
-   the generated constants of properties 12 and 13 (two empty lists), their fields in `set.json` and the Rust set
-   constants, and **`SET_DIGEST`**. The set identity stays the whole generated block (CTR-PQZ-0042; `gen_set.py`'s
-   `set_digest` takes every constant, as its test of `POOL_MERGED_WITHDRAW` requires), so each new constant is an
-   input of it and the digest of each of the four sets changes: recorded old → new, per set, in the commit
-   (CTR-PQZ-0010's second and third Changes; every chain is test-only, nothing is migrated). No proof id, id digest,
-   self-test word, vector or proof length of those three sets moves; a pin that holds their bytecode (a gas pin
-   that reads the digest's bytes) moves only as a listed old → new. The comparison is against a
-   **manifest captured before the first edit** (review of 2026-12-14, E-1; a `--check` after the change compares
-   the changed inputs with themselves): at the task's parent commit, the SHA-256 of every generated file and vector
-   of the four sets, every proof length of the vectors (the external proof vectors too, which the set directory's
-   backup does not hold) and every pin this task may move. The manifest is committed with the task's run record.
-8. **PQZL proofs do not grow.** Each relation's PQZL proof at the new q is at most as long as its length in the
-   manifest of property 7 (the note's §10 expects 576 to 1,120 B less). A relation whose proof is longer stops the
-   task with its numbers.
-9. **The refusal of a set without a pool stays tested.** After this task no shipped set has `HAS_POOL` false. The
-   generator still builds such a set, and `PoolUnsupportedSet()`, the plugin's refusal of a pool schedule and the
-   zero `POOL_SELFTEST` are still reached by a test, on the harness set (Global Constraints; Task 4 adds it for
-   the contracts, this task carries it to the generator's and the plugin's tests): its flag false by a
-   compile-time constant, never by generating code without the functions. Every row of this plan that named
-   `n2816-kmax65536` as that set names the harness set (rewritten 2026-12-14: the artefact table, Global
-   Constraints, the gate recipes, Task 0's entry gate, Task 4's `test_noPoolSet_reverts`, Task 6's `CUSTOM` case and
-   its mutant `init-set-condition-dropped`, Task 27's "the set without a pool"); no test of this plan asks
-   `n2816-kmax65536` for a refusal after this task. **The native no-pool tests move with it, by name** (review of
-   2026-12-14, E-2): the operation refusals of `pqz-core/ffi/tests/pool_precompile.rs` (which return at once where
-   `HAS_POOL` is true) and `pool_merkle.rs` (which needs `pqzh` off) run on the harness build, and each asserts the
-   number of operations it exercised, so a test that returns early fails. The harness set and the harness build are
-   in no release build, no catalogue and no image: a test shows the release feature lists do not name them.
-10. **The plugin starts on the set's schedule** (review of 2026-12-14, B-1). The provisional schedule is complete
-   by the plugin's own start-up checks (`CheckIds`, `CheckPool`): every row's id is one of the set's compiled-in
-   ids, no row carries a retired id, every pool row of the library's table is present with `poolSelftestGas` and
-   the four op 13 prices. `check-provisional-ids.py` passes, and the plugin built at this set starts on the file
-   and answers ops 6 and 15. The file's prices are named provisional; they are the prices Task 26's stand-in
-   charges at this set (Task 0's calibrated schedule is the design set's and predates this set's pool).
-   Required of the two tools (round 2, B-1): the generator writes the complete schedule in one run. **The 14
-   PQZL prices are those of the parent commit's `engine-pqz-provisional-n2816.json`**, read from the manifest
-   property 7 captures there, and only their id moves (round 3, B-9: the live schedule and the generator's
-   default factor do not reproduce them). The new rows (PQZH, the pool rows, the five pool scalars) are derived
-   from the live schedule `chain/engine-pqz.json` by the generator's rule; the checker accepts in a
-   provisional file a pool-op
-   row under the set's pool ids and only there (a pool id on another op, another id on a pool op, a pool row at
-   a set without a pool: each refused, as `CheckPool` refuses them), requires the pool rows complete with the
-   five scalars wherever one is present, and both tools' `--check` self-checks cover the new cases. The file the
-   generator wrote, unedited, passes the checker and starts the plugin.
-11. **The reviewed library pins are those of the final core commit** (review of 2026-12-14, A-1; as the L0 / L1
-   plan's Task 28). `pqz-core/nethermind/ffi-hashes.sh` on the task's final core commit, at each of the four
-   sets, two builds each and the two equal; `ExpectedLibrarySha256` updated, old → new, for every set whose
-   library changed (this set by this task; any set by Task 4b, which changes the hash every build carries); the
-   plugin's tests green under `PQZ_EXPECT_PINNED=1` at each such set. A set whose two builds differ stops the task.
-   A later core edit (Task 4b after this task, Task 9's stage) repeats this property on its own final commit.
-12. **The unfit depositor kinds: every kind, until a kind is measured to fit** (owner 2026-12-14,
-   [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); the contract spec's
-   [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)). The list is a generated constant, present at
-   every set, empty at the three other pool sets and the harness set, and at this set every CTR-PQZ-0012 holder
-   key kind. With the crate's exact bounds of property 5 the task measures the set's floors (the hidden-payout
-   ragequit `C0` and `C1` per holder kind) and reports them beside the model's. **This task drops no kind**
-   (controller call of 2026-12-14; round 2, B-4): a floor
-   is calldata only and shows neither the standard side nor the block, and one row under 2^24 says nothing of
-   the other. The list this task commits is every holder kind, whatever the floors. A kind is dropped only in
-   Task 26, when its measured hidden ragequit, `C0` and `C1` both, fits 2^24 with regular + state gas within
-   the block: from the measurement, never from the model. The list has one source, `set.toml`'s field: the
-   `PqzSet` constant, `set.json` and the Rust set constants state the same kinds, and the latter two state the
-   `SET_DIGEST` of the `PqzSet.sol` written in the same run (round 2, D-6: the SDK's input, bound to the token
-   by `pqzSet()`).
-13. **The unfit verifier kinds: the model's list, until a kind is measured to fit** (owner 2026-12-14,
-   [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s third Change; the contract spec's
-   [PQP-0002](../specs/2026-11-30-pqz-anonymity-contract.md#pool-verifier-kinds)). A second generated list, by
-   property 12's pattern: present at every set, empty at the three other pool sets and the harness set, one
-   source (`set.toml`'s field), the same kinds in the `PqzSet` constant, `set.json` and the Rust set constants,
-   the latter two beside the `SET_DIGEST` of the same run, and inside the block that digest covers. At this set
-   it holds every CTR-PQZ-0028 verifier key kind whose single-key verdict puts step B or the link (op 14) over
-   2^24: by the model `mldsa44`, `mldsa65` and `webauthn-p256` (counted at the SDK's bound). With the crate's
-   exact bounds of property 5 the task computes step B's and the link's floor per verifier kind and reports
-   them beside the model's; a kind whose floor there is over is added. **This task drops no kind.** A kind is
-   dropped only in Task 26, when its measured step B and link, each with that kind's verdict, fit 2^24 with
-   regular + state gas within the block.
-
-- [ ] **Step 1: Write the failing tests** (names are the tests', the means the builder's):
-  `set_states_ruled_parameters` (property 1, on the generated `set.json` and `PqzSet.sol`);
-  `hint_record_must_state_q` (property 2: the generator refuses the set while the record's section states the old
-  q, the control that the guard can fail, and accepts it with the new section);
-  `e_s1_reproduces_record` (property 2, line for line; its control is the `kmlwe` 41 run, where the β check stops
-  as `e-s1-qA-kmlwe41.txt` records);
-  `ids_bumped_and_retired` (property 3: the new ids, the two retired ids refused through `pqz-stmt` and through the
-  precompile entry, one negative vector row each; the control: a current id of the set is accepted);
-  `pqzl_relations_at_new_q` (property 4, the 16 relations and the three verifiers) and `old_q_proof_refused`;
-  `pqzh_preset_roundtrip_and_bounds` (property 5: the transform, the relations, the exact bounds against the
-  limits, the over-length refusal; the control for the bound check: `MAX_PROOF_PQZH` lowered below the largest
-  bound in the test fails it);
-  `pool_at_fourth_set` (property 6: constants and rounds, the three implementations on the hash rows, the
-  relations, op 15, the two generated flags; no contract test here);
-  `other_sets_match_manifest` (property 7: every generated file and vector of the three other sets against the
-  manifest, beside `gen_set.py --check`, `gen_pool_hash.py --check`, `pqz-vectors --check`, `pqz_kat.py --check`
-  and `pqz-pool-vectors --check` there; the control: one row of another set regenerated consistently with a
-  changed input, so that every `--check` passes, fails the manifest comparison; the exceptions are a list the
-  test holds, the two new constants, their generated fields and `SET_DIGEST` per set, and a file outside it that
-  differs fails);
-  `set_digest_covers_unfit_list` (property 7: at each of the four sets the committed `SET_DIGEST` is the digest
-  of the whole block with the two new constants in it, differs from the manifest's, and the old → new pair is
-  the one the run record states; flipping one kind of either list in `set.toml` moves the digest and no id digest, as
-  `pool_merged_withdraw_contract_only` shows for its flag);
-  `pqzl_proofs_not_longer` (property 8: each relation's length against the manifest's; the control: one manifest
-  length lowered by a byte fails it);
-  `no_pool_set_still_refuses` (property 9, on the harness set and the harness build, the native tests with their
-  operation counts) and `harness_in_no_release_build`;
-  `provisional_schedule_complete_and_plugin_starts` (property 10; the controls: one PQZL row left under the
-  retired id, and one op 13 price removed, each refused at start-up by name);
-  `provisional_tools_write_and_accept_pool_rows` (property 10's tools: the generator's own output for this set
-  passes the checker and starts the plugin with no hand edit; its 14 PQZL prices equal the manifest's; the
-  checker's refusals, one fixture each: a pool id on a PQZL op, a PQZL id on a pool op, a pool row at the harness
-  set, the pool rows without one scalar; the control: the complete file accepted);
-  `library_pins_two_builds_equal` (property 11; the control: the pin of one set left at its old value fails the
-  plugin's tests under `PQZ_EXPECT_PINNED=1`);
-  `unfit_depositor_kinds_listed` (property 12: the list is every holder kind at this set and empty at the others,
-  the same kinds in `PqzSet.sol`, `set.json` and the Rust set constants, the two latter with the committed
-  `SET_DIGEST`; a kind is absent only with a Task 26 record of its measured `C0` and `C1`, regular and state,
-  both fitting, and at this task's commit no such record exists, so every kind is listed whatever its floor; the
-  controls: a kind removed from the list fails it, and so does a kind removed with a record that holds one
-  fitting row and one over 2^24, or two rows under 2^24 whose regular + state is over the block);
-  `unfit_verifier_kinds_listed` (property 13: at this set the list is every verifier kind whose step B or link
-  floor is over 2^24 at the model's or at the crate's bounds, and it is empty at the others; the same kinds in
-  `PqzSet.sol`, `set.json` and the Rust set constants, the two latter with the committed `SET_DIGEST`; a kind
-  with a floor over is absent only with a Task 26 record of its measured step B and link, regular and state,
-  both fitting; the controls: `mldsa65` removed from the list fails it, and so does a kind removed with a record
-  whose step B fits and whose link is over 2^24);
-  `floors_reported` (properties 12 and 13: the run record holds, per holder kind, the crate's `C0` and `C1`
-  floors and, per verifier kind, step B's and the link's, each beside the model's figure and against 2^24).
-- [ ] **Step 2: Red.** With the present set: the generator refuses the new `set.toml` under the old hint section;
-  no PQZH feature, no preset and no pool constants exist for the set; the pool tests at this set's lane meet
-  `PoolUnsupportedSet()`. Record each red.
-- [ ] **Step 3: Build.** Back up the set; write `set.toml`; replace the hint section; add the hand-written PQZH
-  parts; run the generators; regenerate the vectors. `e_s1` and the KAT are heavy: `e_s1` through `scripts/capped`
-  with the pinned image, the KAT's Docker build with `--memory` and limited jobs.
-- [ ] **Step 4: Run** the task's tests; then the affected steps of the pqz gate at `n2816-kmax65536` (kat, tbox, sv,
-  fnv, rust, fuzz, the Ligero and cross-check steps this set skipped until now, the pool steps) and the `--check`
-  runs of property 7 at the three other sets; `script/pqz/at-set.sh n2816-kmax65536 test` for the forge
-  directories as they stand at this commit (the pool suites are later tasks'); `ffi-hashes.sh` and the plugin's
-  tests under `PQZ_EXPECT_PINNED=1` (property 11; Docker with `--memory`). No full gate here: it runs once
-  (Execution notes).
-- [ ] **Step 5: Mutants** (through `scripts/mutant_guard.py`; one change each): `set-q-old` (`set.toml`'s q back to
-  2^54 − 327 under the new preset) killed by `set_states_ruled_parameters`; `hint-section-old-q` killed by
-  `hint_record_must_state_q`; `kmlwe-min-41` killed by `e_s1_reproduces_record`; `pqzl-label-not-bumped` (the
-  `…/v7` label kept) killed by `ids_bumped_and_retired`; `retired-id-not-listed` (one old id left out of the retired list) killed by the
-  list's own row of that test, and, apart from it (review of 2026-12-14, E-2: leaving an id off the list does not
-  make the decoder accept it), `retired-id-decoder-accepts` (the decoder made to take one old id as the set's)
-  killed by the same test's negative vector row; `preset-radix-5-dropped` (the radix list without 5) killed by
-  `pqzh_preset_roundtrip_and_bounds`; `preset-t-minus-one` (t 121) killed by the same test's exact bounds;
-  `pool-rounds-rp-minus-one` (`R_P` 41 for one matrix) killed by `pool_at_fourth_set`; `merged-withdraw-on`
-  (`pool_merged_withdraw = true`) killed by `pool_at_fourth_set`'s flag row (the entry's refusal is Task 14's);
-  `has-pool-forced-true` (the flag true on the harness set) killed by `no_pool_set_still_refuses`;
-  `native-no-pool-test-returns-early` (a harness refusal test made to return before its first operation) killed by
-  its operation count; `schedule-pqzl-row-retired-id` and `schedule-op13-price-missing` killed by
-  `provisional_schedule_complete_and_plugin_starts`; `manifest-from-changed-tree` (the manifest taken after the
-  edit) killed by `other_sets_match_manifest`'s control; `unfit-list-empty` (the list left empty at this set)
-  killed by `unfit_depositor_kinds_listed`; `unfit-kind-dropped-on-one-fitting-row` (the rule dropping a kind
-  whose `C1` alone fits) and `unfit-kind-dropped-over-block` (the rule ignoring regular + state against the
-  block) killed by that test's two record controls; `unfit-list-outside-digest` (`set_digest` skipping the new
-  constant) killed by `set_digest_covers_unfit_list`; `unfit-list-json-differs` (`set.json`'s list written from
-  another value than the constant's) killed by `unfit_depositor_kinds_listed`; `unfit-verifier-list-empty` (the
-  second list left empty at this set) and `unfit-verifier-kind-dropped-on-stepB-alone` (the rule dropping a kind
-  whose link is over) killed by `unfit_verifier_kinds_listed` and its record control;
-  `unfit-verifier-list-outside-digest` killed by `set_digest_covers_unfit_list`; `schedule-no-pool-scalars` (the
-  generator as built, writing no pool scalar) and `checker-takes-pool-id-anywhere` (a pool id accepted on a PQZL
-  op) killed by `provisional_tools_write_and_accept_pool_rows`.
-- [ ] **Step 6: Commit** `pqz-pool L2 T4c: n2816-kmax65536 at q = 2^54 - 9,335,783, with PQZH and the pool
-  (CTR-PQZ-0010)`, with every moved pin as old → new.
-
-**Pins expected to move, at `n2816-kmax65536` only:**
-
-| Pin | Direction |
-|---|---|
-| PQZL proof length per relation (the vectors, the README's length rows, the per-relation `MAX_PROOF` rows) | down, 576 to 1,120 B [codegen estimate] |
-| Gas pins that read a PQZL proof length at this set (calldata, the proof hash, the proof store; `PQZ_DEBIT_MIN_GAS` by its rule "at least the measured, rounded up to 1,000") | down or equal |
-| `SET_DIGEST`, the self-test word, the id digests, Δ, the NTT constants, every PQZL vector | replaced (new values, no direction) |
-| PQZH rows (bounds, largest input, the PQZH id), pool rows (ids, `POOL_SELFTEST`, lengths, gas rows), the provisional schedule's PQZH and pool rows | new rows |
-| The provisional schedule's 14 PQZL rows | the id replaced (retired → new); the prices those of the parent commit's file, by the manifest |
-| `SelfTest.ExpectedLibrarySha256` of each set whose library changed | replaced, old → new (property 11) |
-| The list of unfit depositor kinds | a new generated constant: empty at the three other pool sets, every holder kind here (property 12; only Task 26 drops one) |
-| The list of unfit verifier kinds | a new generated constant: empty at the three other pool sets; here the kinds whose verdict puts step B or the link over 2^24 (property 13; only Task 26 drops one) |
-| `SET_DIGEST` of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024` | replaced, old → new per set: the two new constants are in the block (property 7, CTR-PQZ-0042) |
-| The two pool permutation libraries at this set's lane | a stub becomes the generated library, as at the other pool sets |
-| `MAX_PROOF_PQZL` 98,304, `MAX_INPUT` 524,288, key and ciphertext sizes, the stored blob, `ROLL_MAX` 32, the 73.32 M block condition (CTR-PQZ-0037) | expected unchanged; measured again |
-
-No other pin of another set moves, and the size baseline (the default set) does not. **A pin that would rise** against
-this table is not moved: the task stops and reports old → new to the owner.
-
-**The gate:** Tasks 4b and 4c both land on the core tree before the **one** pqz gate of this plan
-([ARCH-POS-0026](../../decisions/ARCH-POS-0026.md); gate once, after the last core change), which covers the
-**four sets**, `n2816-kmax65536` now with its Ligero, cross-check and pool steps. A core edit after it restarts it.
-
-**Not in this task:** the no-precompile publish gap at `n2816-kmax65536` (a later build, target set
-`n2304-kmax4096`); any calibration of this set's schedule rows; the L3 side of a fourth pool set (the L3 plan's
-Tasks 1, 3 and 22, with the view key's eight rows below).
-
-**Settled with this task** (controller calls of 2026-12-14, the owner may override): PQP-0126 and Task 4b count
-four pool sets and eight hash instances; "the hash compiles with the `pqzh` feature off" stays a required property
-of Task 4b, tested on its harness build; the bumped PQZL labels are `…/v8` and `…/split-v3`, at this set only.
-
-**The L3 view key, settled** (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md); was an open
-point of this task): by PQP-0126 a view key carries one `ak` or `o` per instance with a pool, so its export has
-eight rows of 64 B under the same framing; its length is `644 + 60c` B (scope 0) or `716 + 60c` B (scope 1), `c`
-the dedication count; a six-row export is refused; no migration (every chain is test-only). The wire form is the
-L3 spec's ([PQP-0126](../specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0126)), its vectors and tests the L3 plan's
-Task 3.
-
-Closes: CTR-PQZ-0010's Change of 2026-12-14 (SPECIFIED → BUILT, UNAUDITED).
+Closes: PQP-0126's "Every build computes all six", the core side.
 
 ### Task 5: The namespace, the pool constant and the note tree
 
@@ -1983,7 +1659,7 @@ e2e and `script/pqz/e2e.py --self-test` stand in for the precompile (the same ze
   (`SelfTestFailed`); `OFF` on the four kinds; every `CUSTOM` refusal of PQP-0002 with its field number (`hashMatrix >
   1` → 2, `hashKind ≠ 0` → 3, `ragequitMode > 1` → 4, `associationMode > 2` → 5, `CHAIN_DERIVED` on kinds 4 / 5 → 5,
   `CHAIN_DERIVED` with `LINEAGE` → 4, the three `aspUA` cases → 6, `auditorLink` with `auditorMode = NONE` → 7, the
-  four `denominations` cases → 8, `maxFee = 0` on kinds 12 / 13 → 9); `CUSTOM` at the harness set
+  four `denominations` cases → 8, `maxFee = 0` on kinds 12 / 13 → 9); `CUSTOM` at `n2816-kmax65536`
   (`PoolUnsupportedSet()`); `CUSTOM` with op 15 answering another word (`PoolUnsupportedOnThisChain()`); `CUSTOM` on
   an `OFFCHAIN` token accepted with no op 15 call; **`test_probeGasSweep_default`** and
   **`test_probeGasSweep_custom`**: over every gas limit from the creation's floor to its full cost in steps of the
@@ -2023,7 +1699,7 @@ e2e and `script/pqz/e2e.py --self-test` stand in for the precompile (the same ze
   from `KindModules.sol`'s list). A count one of these tests pins moves old → new in the commit. The differentials of
   `test/modules/Diff*.t.sol` keep every existing row: a pool row has no pre-split body, so where a differential
   would walk it, it is left out by its group, with that reason.
-- [ ] **Step 5: Mutants** (`POOL_TASK=6`; the spec's three first): `init-set-condition-dropped` (run at the harness set,
+- [ ] **Step 5: Mutants** (`POOL_TASK=6`; the spec's three first): `init-set-condition-dropped` (`set=n2816-kmax65536`,
   where `HAS_POOL` is false) killed by the `HAS_POOL`-false test; `init-offchain-condition-dropped` killed by `test_default_offchain_makesNoOp15Call`;
   `init-op15-not-compared` killed by the "`…00`" test; `init-failed-probe-read-as-off` killed by
   `test_probeGasSweep_default`; `init-custom-starved-read-as-unsupported` killed by `test_probeGasSweep_custom`;
@@ -2034,41 +1710,6 @@ e2e and `script/pqz/e2e.py --self-test` stand in for the precompile (the same ze
   regenerated) killed by `test_g_poolEntriesRunInO`; `o-entry-not-delegated-only` (the `onlyDelegated` guard dropped
   from one entry of a generated `<Kind>O`) killed by `test_m_directCallRefused` and by `gen_faces.py --check`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T6: pool creation, three modes, eligibility, the op 15 probe (PQP-0001, PQP-0002)`.
-
-**At `n2816-kmax65536`** (from Task 4c's property 6; review of 2026-12-14, B-2): the creation tests run at this
-set's lane as at the other pool sets. Required there: a `DEFAULT`-eligible creation gives `poolOn()` true and a
-`CUSTOM` one is accepted (the control of the harness set's `PoolUnsupportedSet()`: the same call, a set with the
-flag true); the mutant `init-set-condition-inverted` (the pool refused where `HAS_POOL` is true), run at this
-set's lane, is killed by the `DEFAULT`-eligible test there.
-
-**The unfit verifier kinds** (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s third Change;
-the contract spec's [PQP-0002](../specs/2026-11-30-pqz-anonymity-contract.md#pool-verifier-kinds); the list is
-Task 4c's property 13), at `n2816-kmax65536`'s lane. One check, used at the three places the token checks its
-verifier's kinds (`initialize`, a proposal, a confirm); this task also modifies the files that hold the
-verifier change's body and `IPqzToken` (error `PoolVerifierKindUnfit()`). Required, each with its test:
-- `test_create_offchainPool_unfitVerifier_reverts`: `CUSTOM` on an `OFFCHAIN` token with a verifier of each
-  listed kind, and with an `msig` verifier holding one member of a listed kind, direct and through
-  `mtxCreateToken`: `PoolVerifierKindUnfit()`, no token created. The control, so that the revert can fail:
-  `test_create_offchainPool_unlistedVerifier_accepted` (an EOA verifier, and an `msig` of unlisted members:
-  `poolOn()` true).
-- `test_setVerifier_unfitKind_reverts`: on a pool token with a transferable verifier, a proposal of each listed
-  kind, direct and through `mtxPqzSetVerifier`, with a notice period and with `noticePeriod = 0`:
-  `PoolVerifierKindUnfit()`, before any effect (the recording of attempted writes, as Task 10's: no pending
-  verifier, no shape, no epoch written). The confirm: a proposal of an `msig` of unlisted members, then a member
-  of a listed kind in that `msig` before the confirm (where the registry lets its members change): the confirm
-  reverts by the same name and the verifier is unchanged. The control: the same proposal and confirm of an
-  unlisted kind lands.
-- `test_unfitVerifier_poolOffToken_notChecked`: a token of this set without a pool (`OFF`; `DEFAULT` on an
-  `OFFCHAIN` token, which resolves off) takes a listed kind at creation and by a change.
-- `test_unfitVerifierList_emptyAtOtherSets` (at each other pool set's lane an `mldsa65` verifier is accepted at
-  creation and by a change) and `test_unfitVerifierCheck_readsListNotName` (no comparison of `PqzSet.NAME`).
-
-Mutants (`POOL_TASK=6`, `set=n2816-kmax65536`): `unfit-verifier-check-dropped-at-create`,
-`unfit-verifier-check-dropped-at-proposal`, `unfit-verifier-check-dropped-at-confirm`,
-`unfit-verifier-check-skips-msig-members`, `unfit-verifier-check-after-effects` and
-`unfit-verifier-check-on-pool-off-token`, each killed by the test of its place;
-`unfit-verifier-check-every-kind` (the check refusing whatever the list holds; run at the default set) killed by
-`test_unfitVerifierList_emptyAtOtherSets`.
 
 Closes: PQP-0001 (resolution, `poolOn()`), PQP-0002 (all but the sink and `poolAssocStep` rows, Task 7); PWR-0001 and PWR-0002's
 PQZ half, so the public-wraps plan's Task B1 keeps only its own tests for PQZ.
@@ -2125,10 +1766,6 @@ deploy's tokens stay pool off; the key's store and the publish order are Task 27
   `test_poolOn_oneDepEnv_reverts`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T7: sink key check, poolPsid, withdraw form, assoc step (PQP-0003, PQP-0005)`.
 
-**At `n2816-kmax65536`** (from Task 4c's property 6; review of 2026-12-14, B-2): `test_withdrawForm_table` and
-`test_withdrawForm_readsFlagNotName` run at this set's lane, where the flag is false: form 2 with every other
-condition of form 1 met. `form-ignores-merged-flag` is run at this set's lane too and killed there.
-
 Closes: PQP-0003; PQP-0005 (the key, its pointer, the check); PQP-0002's sink and `poolAssocStep` rows.
 
 ### Task 8: The typed structs, their typehashes and `ctx`; the common checks
@@ -2166,7 +1803,7 @@ Closes: PQP-0109; §6's common checks and context word.
 controller call 5); Modify `smartcontracts/evm/foundry.toml` (`fs_permissions`: one `read-write` row for
 `../vectors/pqz-pool`, as the rows of `../vectors/pqz` and `../vectors/factory`); Modify
 `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (the stage `entries`: `test-hooks`-only code, and
-the only file under `pqz-core/` this task edits; the plan's other core edits are Task 4's generator outputs (controller call 22), Task 4b's pool hash, Task 4c's set and Task 26's bounds file, which no gate step reads; **no file a gate step reads is edited here**: not
+the only file under `pqz-core/` this task edits; the plan's other core edits are Task 4's generator outputs (controller call 22), Task 4b's pool hash and Task 26's bounds file, which no gate step reads; **no file a gate step reads is edited here**: not
 `smartcontracts/vectors/pqz/pqz_kat.py`, not a gate script, harness, `negative.json` or an L0 vector row; review
 R3-1); Modify `P/PqzPoolLayer.sol`,
 `src/pqz/PqzCore.sol` (the verdict
@@ -2197,7 +1834,7 @@ check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test
   copied out before the next lane run** (`lanes.sh` syncs the work tree's vectors into the lane with `--delete`, so
   a file written only in the lane is wiped, and the stage reads the work tree): `cp
   scratchpad/lanes/<set>/smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json
-  smartcontracts/vectors/pqz-pool/<set>/` from the repo root, for each of the four pool sets; then `PQZ_SET=<set>
+  smartcontracts/vectors/pqz-pool/<set>/` from the repo root, for each of the three pool sets; then `PQZ_SET=<set>
   scripts/capped cargo run --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features
   --features pqzl-rust,set-<set>,prove,test-hooks --bin pqz-pool-vectors -- entries`, then the same with `--check`
   (byte-identical regeneration; `STALE_INPUT` if the fixture moved). `test_fixtureFile_equalsTokens` re-derives every
@@ -2208,7 +1845,7 @@ check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test
   one Task 28's e2e writes from the deployed tokens' views, not only the forge fixture; if it cannot, the open item
   in "Execution notes" applies. **The stage is finished here under the `test-hooks` rule** (review R2-6): red first (`pqz-pool-vectors entries`
   is an unknown stage), then the stage, then its affected steps and no full gate: R-ffi of the L0 / L1 plan with
-  the filter `pool` at the four pool sets, `pqz-pool-vectors --check` (every stage, L0's rows byte-identical),
+  the filter `pool` at the three pool sets, `pqz-pool-vectors --check` (every stage, L0's rows byte-identical),
   `python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check` run **unedited** (it does not read `entries.json`; it
   shows L0's rows did not move), R-lint. **What checks the entry rows** (review R3-1), and nothing else does: (1)
   the stage's own `--check`, which rebuilds every row's statement with `pqz-stmt`'s builder from the fixture and the
@@ -2331,8 +1968,7 @@ reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t
   proof, UASig pqzAuth, bytes accHint, PqzSignedVerdict pqzVerdict)` and its `UAEnvelope` twin;
   `poolDepositHiddenStatement(t, commitment, delivery, binding) → bytes`; `sinkCredit[n]`; the deposit record; event
   `PoolDepositPending(n, depositor, entryRef)`; errors `PoolSinkRequired()`, `PoolSinkReserved()`,
-  `PoolDepositsFull()`, `DeliveryMalformed()`, `PoolNotAdmitted(bytes32)`, `PoolDepositorKindUnfit()` (the entry
-  check of PQP-0020 at a set with unfit depositor kinds, below). `PqzPoolDelivery`'s third member is
+  `PoolDepositsFull()`, `DeliveryMalformed()`, `PoolNotAdmitted(bytes32)`. `PqzPoolDelivery`'s third member is
   **`sealedNote`**
   (`struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo; }`, PQP-0081 as renamed
   2026-12-06: `sealed` is a reserved word of Solidity), one name in the type string `D`, the ABI, the node's JSON and
@@ -2352,23 +1988,6 @@ reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t
   (`OFFCHAIN`); in `PqzPoolReserved.t.sol`: op 1 and op 7 legs, `mtxShield` and every fee recipient refuse
   `POOL_SINK` (`PoolSinkReserved()`), a test per entry (`test_op1_toSink_refused`, `test_op7_legToSink_refused`,
   `test_mtxShield_toSink_refused`, `test_feeRecipientSink_refused_<entry>`); `test_sinkKeyRead_onlyInsideDepositHidden`.
-  **The unfit depositor kinds** (owner 2026-12-14, PQP-0020's entry check; the list is Task 4c's property 12),
-  at `n2816-kmax65536`'s lane: `test_depositHidden_unfitKind_reverts` (a depositor of each listed kind, the direct
-  form and the twin, relayed too: `PoolDepositorKindUnfit()`, before any effect and before the verifier call.
-  A revert undoes every write, so unchanged state shows nothing of the order (round 2, E-4): the test records
-  what the reverted call attempted, by a recording that keeps reverted accesses, and requires no storage write
-  of the token or the registry and no call of the precompile before the revert; its control is the same
-  recording over a call refused later, `PoolDepositsFull()`, which shows the verifier call. No valid holder
-  reaches a later refusal where the list holds every kind, so that control runs on a fixture where the
-  depositor's kind is unlisted, the default set's lane (round 3, E-6), and first asserts that its recording
-  holds the entry's call and its attempted writes, before their absence above is relied on);
-  `test_depositHidden_unlistedKind_lands` (the control, so that the revert can fail: the same call by a depositor
-  of a kind not on the list; where the set's list holds every kind, the same depositor and call at the default
-  set's lane, whose list is empty); `test_unfitList_emptyAtOtherSets` (at each other pool set's lane a depositor
-  of every holder kind passes the check); `test_unfitCheck_readsListNotName` (no comparison of `PqzSet.NAME` in
-  the check's code). **That the other entries stay open** is tested where each entry is built (round 2, B-6: at
-  this task's commit no public deposit, withdraw or ragequit exists): Task 12 the public deposit, Task 13 the
-  public withdraw, Task 17 the public ragequit, Task 24 the entry check on an `OFFCHAIN` token.
 - [ ] **Step 2: Run**; expected red: `mtxPoolDepositHidden` is not a member of `IPqzPool` (compile error).
 - [ ] **Step 3: Implement.** The token's class decides the relation before `memoHash` is folded (Codex ALL-20).
 - [ ] **Step 4: Run** its own tests, G-node-eq (the `UAPqzPoolDepositHidden` row of `typed.rs` and
@@ -2386,12 +2005,7 @@ reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t
   `test_twin_authOverUAPqzTransferSingle_refused`; `step1-delivery-unchecked` killed by
   `test_deliveryMalformed_table`; in `clients/ua-rs` (through `scripts/mutant_guard.py`, as every mutant):
   `uars-step1-row-no-node` (the entry row's `node` unset) killed by `entries_pqz`'s `table_both_ways`;
-  `uars-step1-canon-keeps-relayer` (the row's builder not zeroing an unbound `relayer`) killed by `canon_unbound`;
-  the unfit kinds (`set=n2816-kmax65536`): `unfit-kind-check-dropped` and `unfit-kind-check-direct-only` (the
-  twin left unchecked) killed by `test_depositHidden_unfitKind_reverts`; `unfit-kind-check-after-effects` and
-  `unfit-kind-check-after-verify` (the check moved behind item 3's writes; behind the verifier call) killed by
-  the same test's recorded writes and calls; `unfit-kind-check-every-kind` (the check refusing whatever the
-  list holds; run at the default set) killed by `test_unfitList_emptyAtOtherSets`.
+  `uars-step1-canon-keeps-relayer` (the row's builder not zeroing an unbound `relayer`) killed by `canon_unbound`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T10: hidden deposit step 1, sink records, reserved ids (PQP-0020, PQP-0005)`.
 
 Closes: PQP-0020; PQP-0005 (sink records, reserved ids on op 1, op 7, `mtxShield`); PQP-0009 (deposit record, per-UA list).
@@ -2473,13 +2087,8 @@ Closes: PQP-0021; PQP-0009 (completion log).
   it: `deliveryCount` equal before and after, `vm.recordLogs` holding no `PoolDelivery`, the slot at the old
   count still zero; the control: the same call with a non-empty delivery moves the count by one and emits once).
   If Task 12's commit exists when this is built, the two tests and any fix land as a commit under its title.
-  **At `n2816-kmax65536`'s lane** (PQP-0020's entry check reads the hidden deposit only; moved here from Task 10,
-  review of 2026-12-14, round 2, B-6): `test_unfitKind_publicDeposit_lands` (a depositor of a listed kind makes a
-  public deposit on a `CUSTOM` token with denominations; the control that the kind is listed: its hidden deposit
-  on the same token reverts `PoolDepositorKindUnfit()`).
 - [ ] **Steps 2–4:** red (`mtxPoolDepositPublic` is not a member); implement; its own tests, G-node-eq, G-size.
-- [ ] **Step 5: Mutants** (`POOL_TASK=12`): `unfit-kind-check-on-public-deposit` (`set=n2816-kmax65536`) killed by
-  `test_unfitKind_publicDeposit_lands`; `pub-nonce-not-consumed` killed by `test_nonceConsumed_replayRefused`;
+- [ ] **Step 5: Mutants** (`POOL_TASK=12`): `pub-nonce-not-consumed` killed by `test_nonceConsumed_replayRefused`;
   `pub-passed-unchecked-lineage` killed by `test_passed1_underLineage_refused`; `pub-leaf-omits-passed` killed by
   `test_leaf_rows`; `pub-cap-skipped` killed by `test_maxShielded_asMtxShield`; `pub-denomination-any` killed by
   `test_denominationNotListed`; `delivery-kemct-len-unchecked` killed by `test_publicDeposit_deliveryMalformed`;
@@ -2523,11 +2132,8 @@ Closes: PQP-0024; PQP-0081 (the contract's part: lengths, storage, the record); 
   **`test_malformedDelivery_noVerifierCall`** (PQP-0026's clarification: `DeliveryMalformed()` with `vm.expectCall`
   count 0 on the precompile, and on an `OFFCHAIN` token before the verdict's signature check; the well-formed call
   as its control).
-  **At `n2816-kmax65536`'s lane** (round 2, B-6): `test_unfitKind_publicWithdraw_lands` (a depositor of a listed
-  kind withdraws publicly a note of its own public deposit, a fresh note of this test).
 - [ ] **Steps 2–4:** red (`mtxPoolWithdraw` is not a member); implement; its own tests, G-node-eq, G-size.
-- [ ] **Step 5: Mutants** (`POOL_TASK=13`): `unfit-kind-check-on-withdraw` (`set=n2816-kmax65536`) killed by
-  `test_unfitKind_publicWithdraw_lands`; `wd-relayer-unbound` killed by `test_relayerBound_otherSender`;
+- [ ] **Step 5: Mutants** (`POOL_TASK=13`): `wd-relayer-unbound` killed by `test_relayerBound_otherSender`;
   `wd-fee-checked-after-spend` killed by `test_feeAboveMax`; `wd-root-window-unchecked` killed by `test_rootAged31`;
   `wd-nullifier-not-recorded` killed by `test_nullifierSpent`; `wd-zero-change-not-inserted` and
   `wd-totalShielded-omits-fee` killed by `test_lands`; `wd-recipient-reserved-unchecked` killed by
@@ -2591,7 +2197,7 @@ public payout destination; PQP-0009 (nullifier record, spend log).
   `vRecipient`, `vAuditor`: one byte short and one byte long, `BadPayload()`; a coefficient equal to `q` and one
   above it, at the first and at the last coefficient, `PoolNotCanonical()`; nothing written on the entry;
   Tasks 15, 16 and 17 add their entry's and view's rows to the same table; no unused-bit row at any view);
-  **`packed_no_unused_bit_assert`** (the compile-time assertion: the build at each of the four pool sets passes,
+  **`packed_no_unused_bit_assert`** (the compile-time assertion: the build at each of the three pool sets passes,
   and a build with a synthetic set whose `N·PACK_BITS` is not a multiple of 8 fails to compile, the negative that
   shows the assertion can fail; a mutant that drops the assertion makes that build pass and is killed); `test_view_repeatsNoEntryCheck` (the
   view returns the statement where the entry refuses for a reason the statement does not hold: a spent nullifier, a
@@ -2628,11 +2234,6 @@ public payout destination; PQP-0009 (nullifier record, spend log).
   by the view's rows of `test_packed_cases`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T14: hidden payout, merged hidden withdraw, the packed wire form (PQP-0027,
   PQP-0035)`.
-
-**At `n2816-kmax65536`** (from Task 4c's property 6; review of 2026-12-14, B-2): every token of this set has form
-2, so `test_form2Token_refused` runs at this set's lane on a token with every other condition of form 1 met: the
-merged entry reverts `PoolWithdrawForm` and no verifier call is made; its control is the same call landing at a
-set whose flag is true. `hid-form-unchecked` is run at this set's lane too and killed there.
 
 Closes: PQP-0027 (the wire form's decoder for every entry that takes it); PQP-0035; PQP-0061 (the packed view, this
 entry's).
@@ -2771,13 +2372,9 @@ link; PQP-0009 (link record).
   `test_excludedDeposit_ragequits` (driven from Task 18); `test_creator_sameNullifierAsWithdraw_firstWins`;
   **`test_cooperativeExit_lineage`** (a note deposited for another owner: the owner's `C0` proof refused without the
   depositor's `poolAuth`, accepted with it, the payout the depositor's); `test_noAssociationCheck`.
-  **At `n2816-kmax65536`'s lane** (round 2, B-6): `test_unfitKind_publicRagequit_lands` (a depositor of a listed
-  kind ragequits publicly a note of its own public deposit, a fresh note of this test, never one another test
-  has spent).
 - [ ] **Steps 2–4:** red (`mtxPoolRagequit` is not a member); implement; `Catalogue.closureLibs` gains
   `PqzPoolExitLib`; its own tests, G-node-eq, G-size.
-- [ ] **Step 5: Mutants** (`POOL_TASK=17`; `unfit-kind-check-on-ragequit`, `set=n2816-kmax65536`, killed by
-  `test_unfitKind_publicRagequit_lands`; the first of the others is PQP-0011's G6 mutant): `rq-poolauth-check-dropped` killed by
+- [ ] **Step 5: Mutants** (`POOL_TASK=17`; the first is PQP-0011's G6 mutant): `rq-poolauth-check-dropped` killed by
   `test_authOverProofHash_required` and `test_cooperativeExit_lineage`; `rq-auth-omits-proofHash` killed by
   `test_authOverProofHash_required`; `rq-depositor-from-calldata-unchecked` killed by `test_otherDepositor`;
   `rq-leaf-from-calldata` killed by `test_statement_usesStoredLeaf`; `rq-refuses-under-pause` killed by
@@ -3125,15 +2722,7 @@ Closes: PQP-0009's accounting paragraph.
   the verifier-service plan's); opening token: step 1's absent `O_t`, the payouts' `openingTo` /
   `openingAuditor` and `openingsHash` at step B (`test_stepB_openingsHash_openingToken`) and the hidden
   ragequit; on the merged form (a `PRECOMPILE` token, no openings) the empty openings only; the blob's tail as
-  CTR-PQZ-0040. **At `n2816-kmax65536`'s lane** (PQP-0020's entry check; review of 2026-12-14, round 2, E-4):
-  `test_offchain_depositHidden_unfitKind_beforeVerdict` (Task 10's `test_depositHidden_unfitKind_reverts` on an
-  `OFFCHAIN` token: the recorded reverted call holds no storage write and no call of the verdict's signature
-  check; the control, a call refused after the verdict, shows that call, and runs on a fixture where the
-  depositor's kind is unlisted, the default set's lane, its recording first asserted to hold the entry's call
-  and the signature check: round 3, E-6); its mutant `unfit-kind-check-after-verdict` is killed by it. **The
-  verifier at this set's lane** (CTR-PQZ-0010's third Change): every entry test of this step runs there on a
-  token whose verifier is of a kind off the set's list of unfit verifier kinds (the EOA verifier); for a listed
-  kind (`mldsa65`) the row at this lane is the creation's refusal, Task 6's test, and no entry test.
+  CTR-PQZ-0040.
 - [ ] **Steps 2–4:** red where an entry mishandles the verdict (each such test names its entry); fix in the owning
   file, as a commit under that task's title; its own tests, G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=24`): `offchain-ragequit-no-verdict-needed` killed by
@@ -3260,10 +2849,7 @@ no length term (PQP-0054); the miss charge is in no pin. So a pin includes the p
 The stand-in's own lookup (hashing the input, reading the accept set or finding the replayed op 13 row) is not the
 chain's cost: it is measured once per kind of call (`test_standIn_lookupOverhead`: the same proof call against a
 bare `RowBurner`, the same op 13 call against a burner of its fixed price) and stated beside the pins in the run
-file, and each pin is taken with a stand-in that answers each call from its row with no lookup. **At
-`n2816-kmax65536`** the row is that of the set's provisional schedule, complete by Task 4c's property 10 (review of
-2026-12-14, B-1: Task 0's calibrated schedule is the design set's and predates this set's pool); its prices are
-provisional and the run file says so beside every figure of this set. The `− 2,900` is
+file, and each pin is taken with a stand-in that answers each call from its row with no lookup. The `− 2,900` is
 taken once per measured transaction, on its first call of the precompile's address, whichever op it carries (the
 stand-in is a cold account once; its later calls in the transaction are warm, as every call of the precompile is);
 Task 28 Step 2's receipts check it, and whether the node keeps the precompile's address warm (§10.1).
@@ -3277,20 +2863,9 @@ figures enter it is fix-round question 2) and
 `pqz-core/nethermind/pool-ceilings.json` (regenerated); Create `runs/2026-12-05-pqz-pool-l2-gas.txt`.
 
 - [ ] **Step 1: Write the pins** (`test_gas_<entry>_<variant>`; `test_rows_regularAndStateApart` over the
-  generated table), one per row of PQP-0120's variant table, at each of the four pool sets, for a
+  generated table), one per row of PQP-0120's variant table, at each of the three pool sets, for a
   `PRECOMPILE` and an `OFFCHAIN` token where both exist: regular and state gas apart (ARCH-POS-0033), the worst row
-  per set named. **At `n2816-kmax65536` the hidden deposit's rows follow the set's generated list** (review of
-  2026-12-14, round 2, D-5, and round 3, D-8): for each depositor kind on the list step 1's row is the refusal
-  `PoolDepositorKindUnfit()` (the table's row marked refused, no figure); for each kind off the list step 1 and
-  step 2 are landing rows with their gas, as at the other sets. Step 2 has no row only while every kind is
-  listed (no pending credit exists then). `test_gas_depositRows_matchList`: the refused rows and the landing
-  rows of the table are exactly the list's members and the other holder kinds (the controls: a copy of the list
-  with one kind removed, and one with a kind added, each fails it). Every exit row of that set is measured on
-  notes of public deposits, on a `CUSTOM` token with denominations, one fresh note per exit, while no kind can
-  deposit hidden. **The `OFFCHAIN` rows of that set** are measured on a token whose verifier is of a kind off
-  the set's list of unfit verifier kinds, each such single-key kind with its own verdict; a listed kind has no
-  entry row there (its row is the creation's refusal, Task 6).
-  **The first-insert rows, as the lazy rule leaves them** (PQP-0007; §10's "Fresh slots at
+  per set named. **The first-insert rows, as the lazy rule leaves them** (PQP-0007; §10's "Fresh slots at
   landing"): an insert writes one frontier entry, two slots, and they are new only at an index that first uses its
   level (`n = 2^t − 1`); so each entry that inserts is pinned at index 0 (level 0's first use, the ring and the
   counters fresh), at an index that writes a level already written, and, the tree's state set by `vm.store`, at an
@@ -3313,9 +2888,9 @@ figures enter it is fix-round question 2) and
   target` is replaced by this figure, old (stub) → new, its `source` now the real token (new keys in
   `sdk_gas/GovernanceRouter.json`; `SdkGasRouter.t.sol`'s stub test and its `_stub` keys stay as the router's floor,
   no longer the row's source).
-- [ ] **Step 2: Run** its own tests at the four pool sets; record each figure beside §10's and §10.1's estimate.
+- [ ] **Step 2: Run** its own tests at the three pool sets; record each figure beside §10's and §10.1's estimate.
   The run file also names, each with its figure, what §10.1's open items 3, 6 and 7 leave to this build: `APPEND`'s
-  EVM side at the four pool sets in this layer's layout (PQP-0008's digests, the leaf stored); the cold or the warm
+  EVM side at the three sets in this layer's layout (PQP-0008's digests, the leaf stored); the cold or the warm
   call; the wire codec; ops 8, 11, 12 and 14 with the three changes; `PATH`'s EVM side in each of its three uses
   and the exclusion's two-call cost; the stored-node write's EVM side and step 1 with the association `APPEND`.
 - [ ] **Step 3: Check every row:** regular gas `≤ 2^24` with the headroom §10 states for it, and regular + state
@@ -3326,35 +2901,6 @@ figures enter it is fix-round question 2) and
   (review of 2026-12-13, L-3). The figures §10.1's open items
   5 and 6 wait for (the Poseidon2 merged form at `n2304-kmax4096` and `n2048-kmax1024`; `poolAssocStep()` and its
   `hashMatrix = 1` requirement) go to the owner with these rows; no form and no rule moves in this task.
-  **At `n2816-kmax65536`, one disposition** (owner 2026-12-14,
-  [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s third Change; the contract spec's
-  [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)): a measured row of a configuration the
-  contract accepts at this set that is over 2^24, or that no profile's block takes, stops the task as every row
-  does, with its numbers. What the contract refuses there has no landing row: a hidden deposit of a listed
-  depositor kind (PQP-0020) and a pool token with a verifier of a listed kind (PQP-0002).
-  Rows of configurations the contract refuses at entry at this set, those of a listed depositor kind and of a
-  listed verifier kind, are measured only to decide whether the kind may leave its list; they never stop the
-  task. `test_n2816_rows` measures, and records model, crate floor and measured gas
-  (regular and state) side by side: every holder kind's hidden ragequit, `C0` and `C1`; every holder kind's
-  public ragequit; step B, and the link (op 14) on a token with the auditor link on, each with the empty
-  verdict and with the verdict of every single-key verifier kind. A listed verifier kind's two rows are measured
-  on a test-only token that holds such a verifier past the entry check (the means are the builder's; no release
-  build holds one) and are marked so. It requires: no row of a verifier kind off its list, no hidden ragequit
-  of a depositor kind off its list, no public ragequit and no other accepted row is over (each stops the task). Its control: a record with one step B row of an unlisted verifier kind
-  set over 2^24 fails it.
-  **Dropping a kind.** A depositor kind on the list whose measured `C0` and `C1` both fit 2^24 with regular +
-  state within the block may be dropped; a verifier kind on its list whose measured step B and link, each with
-  that kind's verdict, both fit 2^24 with regular + state within the block may be dropped: by a change of
-  `set.toml` and the generator, which restarts the pqz gate, old → new in the commit (the list, the set's
-  `SET_DIGEST` and the SDK's generated data move together), with the measured rows. **This task alone drops a
-  kind** (round 2, B-4), from either list, and the record it writes per kind is what Task 4c's
-  `unfit_depositor_kinds_listed` and `unfit_verifier_kinds_listed` read: one row that fits beside one that does
-  not, or both under 2^24 with regular + state over the block, drops nothing (those tests' controls).
-  **When a list changes** (round 3, D-8) the kind it no longer holds gets its coverage before the commit: the
-  fixture (Global Constraints) and Step 1's rows are regenerated by list membership; a depositor kind's step 1
-  and step 2 land at this set's lane (Tasks 10 and 11's landing tests) with their two gas rows; a verifier
-  kind's `OFFCHAIN` entries land there with its verdict (Task 24's entry tests) with their gas rows; the L4
-  plan's G-sets rows follow the same generated data.
 - [ ] **Step 4:** regenerate `reference/<Contract>.json` and `sdk_gas/<Contract>.json`; `python3 -I
   smartcontracts/evm/script/pqz/gas-inputs.py --check`; the SDK's gas tests through `scripts/capped`.
 - [ ] **Step 4b:** L2's measured EVM side of each tree write and of the codec replaces the bounds of
@@ -3377,12 +2923,7 @@ figures enter it is fix-round question 2) and
   by `test_gas_mtxPqzPoolExclude_realToken`'s compare with the table; `standin-op13-length-term` (the stand-in
   charging an op 13 call `3 · ⌈len / 32⌉` more) killed by `test_standIn_op13_fixedPrice`;
   `step2-assoc-path-called-when-excluded` (step 2 of an excluded record still making its `PATH` call) killed by
-  `test_treeWrites_callsPerEntry`; at `set=n2816-kmax65536`: `n2816-stop-skips-verifier-rows` (the stop not
-  reading step B's and the link's rows of an unlisted verifier kind) killed by `test_n2816_rows`' control;
-  `n2816-rows-priced-with-empty-verdict` (step B and the link of an `OFFCHAIN` token measured with the empty
-  verdict) killed by `test_n2816_rows` (each row's calldata holds its kind's signature bytes);
-  `gas-deposit-rows-by-set-name` (the refused rows chosen by the set's name, not the list) killed by
-  `test_gas_depositRows_matchList`.
+  `test_treeWrites_callsPerEntry`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T26: pool gas pins and rows`, every pin new or old → new in the body.
 
 Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measured.
@@ -3409,21 +2950,17 @@ all four rows, on every publishing path of the repository's harnesses:
   refusal sends nothing: no approval, no catalogue row (the kind's `latestVersion` unchanged). At a set with a
   pool both publish the PQZ kinds only under an env that carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, the
   pointer this task stores; Task 7 left it 0): they never publish the one-dependency env of the next item.
-- **The set without a pool** (re-review 2 of 2026-12-14, B-5; `PqzSet.HAS_POOL` false, read from the flag and never
-  from the set's name). **Since Task 4c no shipped set is one** (owner 2026-12-14,
-  [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)): `n2816-kmax65536` is a pool set, the items of this list apply to
-  it as to the other three, and what follows is the behaviour at a flag-false set, tested on the harness set
-  (Global Constraints). `n2816-kmax65536`'s no-precompile publish gap is not closed by this task: it is a later
-  build, whose target set is `n2304-kmax4096` (the same ruling). No release is a pool release at a set without a pool, so the guard is not
+- **The set without a pool** (re-review 2 of 2026-12-14, B-5; `PqzSet.HAS_POOL` false, at `n2816-kmax65536` only,
+  read from the flag and never from the set's name). No release is a pool release there, so the guard is not
   entered and nothing in this list changes that set's publication: kinds 4, 5, 12 and 13 are published as at `dev`
   `854e3f110`, under the env of one dependency, the verifier, with no wait for a pool schedule, no op 15 read, no
-  sink slot or pointer, and no key asked for kind 5. Reasons: the plugin refuses at such a set a schedule that
+  sink slot or pointer, and no key asked for kind 5. Reasons: the plugin refuses at that set a schedule that
   mentions the pool (PQP-0051), so row 2's schedule never comes; and `POOL_SELFTEST` is the zero word there, the
   answer op 15 gives without a row, so the comparison would pass and show nothing. The items below (the
   replacement of `DeployBase`'s missing-verifier refusal by row 1, the key rule, the fresh deployment, the adapted
-  readers) are for the four sets with a pool; at a set without one `DeployBase`, `script/pqz/e2e.py` and their tests keep
+  readers) are for the three sets with a pool; at this set `DeployBase`, `script/pqz/e2e.py` and their tests keep
   their `dev` behaviour (controller call, the owner may override: the owner's rows are for the pool release; the
-  other choice is row 1 without the pointer check at such a set too, a change to a release that holds no pool).
+  other choice is row 1 without the pointer check at this set too, a change to a release that holds no pool).
 - **The inventory: every publisher of a PQZ kind, with its treatment** (re-review of 2026-12-14, B-1; read at `dev`
   `854e3f110`). A **pool release** is a kind 4 / 5 release at a set with a pool (`PqzSet.HAS_POOL`; the next
   item) whose env names a `PqzKeyVerifier` or carries the sink slot. A release under an env of exactly **one dependency, zero** is not one (controller call, the owner may
@@ -3571,7 +3108,7 @@ all four rows, on every publishing path of the repository's harnesses:
   pre-pool schedule, and the env that set requires, a second dependency holding the correct stored sink pointer
   (re-review 3, B-9; was "the same env and schedule", under which the control could refuse for the missing pointer
   and show nothing of the schedule check): refused for the schedule with one op 15 call, then published once the
-  complete schedule is active. The other publish-order tests read the set: they run at the four sets with a pool);
+  complete schedule is active. The other publish-order tests read the set: they run at the three sets with a pool);
   `test_publishOrder_namesAgree` (stdlib: the refusal names of the Solidity and the Python helper are one set of
   strings);
   `test_harnessEnv_shape` (the shared check, in each language: one zero dependency passes; a verifier named, a
@@ -3952,11 +3489,11 @@ bound by its own measurement" for the depositor's authorization. No PQP row move
 ## Execution notes
 
 - Order: **Part S** first and apart (2 and 3 in either order, then 25, S-end; merged
-  into `dev`). Then Task 0, then **Part U** (U1 → U6), then 1 (a stop, and controller call 9's grouping), 4 → 9, with 4c after 4, 4b after 4c, and both before the pqz gate that follows 9 (no task here needs 4b; the L3 plan's Task 1 does; 4c makes `n2816-kmax65536` a pool set for every later task), 10 → 22 in order (11 needs 10;
+  into `dev`). Then Task 0, then **Part U** (U1 → U6), then 1 (a stop, and controller call 9's grouping), 4 → 9, with 4b after 4 and before the pqz gate that follows 9 (no task here needs 4b; the L3 plan's Task 1 does), 10 → 22 in order (11 needs 10;
   13 → 16 share the withdraw library; 18 needs 13 and 17), 23 and 24 after 22, 24b after 24, 26 after 24b, 27 after 26, 28 last; 29 after Task 28 Step 2, 30 after 29, both before Task 28 Step 3.
 - **One pqz gate** (owner 2026-12-14): the full gate runs once, after Task 9, on the final core tree, and covers
-  Task 4 (the generator's Solidity outputs, controller call 22), Task 4b (the pool hash of all pool sets), Task 4c
-  (`n2816-kmax65536` at its new q, with PQZH and the pool) and Task 9's stage, at the four sets. Before it each of those tasks runs its affected steps only; a later edit to a path the gate reads
+  Task 4 (the generator's Solidity outputs, controller call 22), Task 4b (the pool hash of all three sets) and Task
+  9's stage. Before it each of those tasks runs its affected steps only; a later edit to a path the gate reads
   restarts it (AGENTS.md "Gate once").
 - A task that finds a spec rule it cannot follow as stated stops and adds it to the open questions; it does not
   choose.
@@ -3982,7 +3519,7 @@ bound by its own measurement" for the depositor's authorization. No PQP row move
 
 | Item | What this plan builds of it | What stays out, and why |
 |---|---|---|
-| PQP-0010, PQP-0011 | their Solidity side: the hash libraries and their KATs (Task 4); three core changes carried here: the generator's contract-only outputs (controller call 22), the all-sets constants with the hash export (Task 4b, PQP-0126) and `n2816-kmax65536` as the fourth pool set (Task 4c, CTR-PQZ-0010) | the rest of the generator, the constants and the Rust side: L0, the [L0 / L1 plan](2026-12-02-pqz-anonymity-l0-l1.md) |
+| PQP-0010, PQP-0011 | their Solidity side: the hash libraries and their KATs (Task 4); two core changes carried here: the generator's contract-only outputs (controller call 22) and the all-sets constants with the hash export (Task 4b, PQP-0126) | the rest of the generator, the constants and the Rust side: L0, the [L0 / L1 plan](2026-12-02-pqz-anonymity-l0-l1.md) |
 | PQP-0040, PQP-0041 | their Solidity side: the 192-byte header and the 31 opTag constants, tested against `stmts.json` (Task 9); each relation's body in its entry's task | the statement builder and decoder in `pqz-stmt`: L0 |
 | PQP-0012, PQP-0052, PQP-0111 | nothing | L0; PQP-0012 (the SIS hash) is PLANNED |
 | PQP-0050, PQP-0051, PQP-0053 | nothing (consumed: ops 8–12 and 14, op 15, op 13, the prices) | L1, the same plan |
@@ -4140,7 +3677,7 @@ is not answered here and names the task it stops. No ruling is reopened by eithe
    **The unused-bit check has no reachable case** ([PQP-0027](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027),
    [PQP-0061](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061)). The spec has three checks on a packed field: its length, every coefficient `< q`,
    and "a bit of a field that belongs to no coefficient is zero (`PoolNotCanonical()`)", and it says the stream has
-   no such bit at the three pool sets (`PACK_BITS` even, the counts multiples of 4; the same holds at the fourth, `n2816-kmax65536`, `PACK_BITS` 54). PQP-0061 still asks for the test
+   no such bit at the three pool sets (`PACK_BITS` even, the counts multiples of 4). PQP-0061 still asks for the test
    of "a non-zero unused bit" at each of the four views. A field of exactly its stored length has no bit to set, so
    the test cannot be written and a mutant that drops the check survives. Options: **(a)** no run-time check; a
    compile-time assertion over `PqzSet` that `N·PACK_BITS` and `16·PACK_BITS` are multiples of 8, so a set with such

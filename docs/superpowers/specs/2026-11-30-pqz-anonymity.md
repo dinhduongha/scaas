@@ -189,7 +189,7 @@ From ARCH-POS-0031 (2026-11-29), its Change (2026-11-30) and the coordinator's r
     (Fable's and Codex's); an external cryptanalysis review is a gate before `scaas-mainnet` only. The SIS hash is a
     precompile op a chain switches on or off; off wherever the 2^24 cap applies (the SCaaS testnet included).
 12. **Layout L3** for every relation with encryption groups, at every set. `n2304-kmax4096` is the design set; the
-    other PQZH sets serve customers who ask; `n2816-kmax65536` has no pool as built ([SPECIFIED as a pool set](../../contracts/pq-zero-knowledge.md#n2816-pool-set)).
+    other PQZH sets serve customers who ask; `n2816-kmax65536` has no pool.
 13. **Verification paths:** every pool proof is PQZH, on the PQZ precompile (`PRECOMPILE`) or by the verifier UA's
     verdict (`OFFCHAIN`, threat T27 accepted); the precompile gains the relations through `pqz-ffi` / `stmt`,
     `scaas-pqz-verifier` gains them for `OFFCHAIN` pool tokens. The public deposit, the tree, the root window, the
@@ -2493,9 +2493,7 @@ Codex review unless marked) it came from.
   Blockscout-verify every deployed contract, the libraries included.
 - **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference/` and
   `sdk_gas/`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
-  sets that have a pool as built and at `n2816-kmax65536` once it is a pool set (SPECIFIED, CTR-PQZ-0010; there, for
-  each depositor kind on the set's generated list, step 1's row is the refusal `PoolDepositorKindUnfit()`; step 2
-  has no row only while every kind is listed, and a kind the list no longer holds has both landing rows), for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
+  sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
 
   | Entry | Variants with a row of their own |
   |---|---|

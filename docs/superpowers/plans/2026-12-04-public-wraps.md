@@ -816,10 +816,7 @@ the calibration's `poolSelftestGas` and priced rows (PQZ L0 / L1 Task 30), the f
 **Required properties:** as B3 for kind 5 (`PqzWrappedLib`, `IPqzToken`), plus PWR-0011's `PublicWrapNeedsKeyKind(0x0142)`
 (home and the home's `verifierOf(0x0142)` answering `PqzSet.PQZL_ID`, core-l0's check, in `dev`) and
 `PublicWrapNeedsPqzl()`, in the table's order; `PUBLIC_WRAP_GAS` one literal per set by `PqzSet.NAME`, last arm
-`type(uint256).max`; the literal of a set without a pool is the gas that reaches `PublicWrapNeedsPool` × 1.25
-(as built `n2816-kmax65536`'s; once the PQZ L2 plan's Task 4c has made that set a pool set, the spec's
-[PWR-0002](../specs/2026-12-04-public-wraps.md#pwr-n2816-pool-set), its literal is its measured successful
-creation × 1.25, old → new, and the refusal's figure is the harness set's); measured on
+`type(uint256).max`, the `n2816-kmax65536` literal the gas that reaches `PublicWrapNeedsPool` × 1.25; measured on
 the priced stand-in at the set's costliest recorded schedule, the pool on with its sink pointer stored
 (`ENV_PQZ_POOL_SINK`, PQZ L2 Task 7). **If a reserve exceeds the lower ceiling of PWR-0013, stop: the numbers go to the
 owner before the release is published.**
@@ -829,12 +826,9 @@ owner before the release is published.**
   kills M34's last-arm form, which no build of the four sets reaches), 14–19 (19's every row with its exact error
   and the two-fault order; per-set expectations as written), 20 (PWR-0019 on one factory), and tests 1, **4** and 10
   on the real release at the four sets, 10f under the pool stand-in's charging rule (controller call 4):
-  - **at every set with a pool** (three as built; four once the PQZ L2 plan's Task 4c has built
-    `n2816-kmax65536`'s pool, which this task's per-set rows then follow: creation, the publish order and the
-    measured successful reserve at that set), test 4 and 10f as B3 states them (the `D − d = 28 / 29` pair; the
-    outcome order and its fixture control);
-  - **at the set without a pool** (the PQZ L2 plan's test-only harness set; `n2816-kmax65536` as built, until
-    that Task 4c; Codex review X-5) no row expects a created address. Test 4 reads the hook's
+  - **at the three sets with a pool**, test 4 and 10f as B3 states them (the `D − d = 28 / 29` pair; the outcome
+    order and its fixture control);
+  - **at `n2816-kmax65536`** (no pool; Codex review X-5) no row expects a created address. Test 4 reads the hook's
     bytes for the `28 / 29` pair directly; a place that reaches `initialize` reverts `PublicWrapNeedsPool` and
     leaves no record; `D = 35` reverts `PublicWrapsComplete`. Test 10: every limit of 10f gives `ProbeGasLow`,
     `PublicWrapGasLow` or, from the reserve up, `PublicWrapNeedsPool` with an empty state diff (spec test 19's
