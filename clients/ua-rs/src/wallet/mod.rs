@@ -58,6 +58,8 @@ pub mod pairing;
 mod pairing;
 #[cfg(feature = "wallet")]
 mod policy;
+#[cfg(feature = "zether")]
+mod pool;
 #[cfg(feature = "app-core")]
 pub mod pqchat;
 #[cfg(feature = "app-core")]
@@ -123,13 +125,13 @@ pub use arweave::{ArweaveFile, UPLOAD_INFO};
 pub(crate) use eip712::u256_to_dec; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{from_hex, to_hex};
-#[cfg(feature = "zether")]
-pub(crate) use eip712::{pool_custody, pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "wallet")]
 pub use eip712::{
     liquidity_order_typed_data, pqz_verdict_typed_data, rescue_vault_typed_data, scaas_typed_data,
     Erc7739Wallet, RescueVaultOp, TypedData,
 };
+#[cfg(feature = "zether")]
+pub(crate) use eip712::{pool_custody, pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(feature = "wallet")]
@@ -151,6 +153,10 @@ pub use policy::{
     sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
     Invalidate, SubjectKey,
 };
+#[cfg(feature = "zether")]
+pub use pool::ZetherPoolSpend;
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::{vectors_pool_fs, PoolChain};
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
 #[cfg(feature = "pqz")]
@@ -600,6 +606,9 @@ pub(crate) enum KeyId {
     /// The Zether key `m/12381/<coin>/<account>/<use>` (spec §10.1, feature `zether`).
     #[cfg(feature = "zether")]
     Zether(u32, u32, u32),
+    /// The Zether pool's spend handle: `poolSeed` of a UA, the handle's `(chainUid, token)` (ZAP-0053, feature `zether`).
+    #[cfg(feature = "zether")]
+    ZetherPool([u8; 32], [u8; 32], [u8; 20]),
     /// The PQZ leaf `seed32` of `account` / `index` / key version (spec §10.2, group 3g C8; feature `pqz`).
     #[cfg(feature = "pqz")]
     Pqz(u32, u32, u64),
@@ -1184,6 +1193,19 @@ impl Wallet {
         key_use: u32,
     ) -> Result<crate::facade::zether::ZetherKey> {
         crate::facade::zether::derive(&self.store, coin, account, key_use)
+    }
+
+    /// The Zether pool's spend handle of `ua` on `(chain_uid, token)` (ZAP-0053; zether-pool L3 Task 8): `poolSeed` of `ua`
+    /// from this wallet's own seed stays in its arena (`lock()` revokes the handle). `ua` is the UA the note's secrets are
+    /// keyed by, of any kind: this wallet's own UA, the native id of a public depositor, or the `msig` or group-key UA whose
+    /// deposit or KEM version this wallet's member builds. `WalletLocked` while locked.
+    pub fn zether_pool_spend(
+        &self,
+        ua: [u8; 32],
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+    ) -> Result<ZetherPoolSpend> {
+        pool::derive(&self.store, ua, chain_uid, token)
     }
 }
 

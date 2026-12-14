@@ -283,6 +283,16 @@ pub mod words {
         Ok(word(&assoc_leaf(field(label)?)))
     }
 
+    /// `hash2(tag, x, y)` over words (ZAP-0027; the `ua-rs` key chain of ZAP-0028, L3 Task 8).
+    pub fn hash2_word(t: u64, x: &Word, y: &Word) -> Result<Word, Refused> {
+        Ok(word(&hash2(t, field(x)?, field(y)?)))
+    }
+
+    /// `OS2IP(b) mod r` of big-endian bytes (ZAP-0053's `F_s` over its 64-byte expansion, L3 Task 8).
+    pub fn reduce_wide(b: &[u8]) -> Word {
+        word(&Fr::from_be_bytes_mod_order(b))
+    }
+
     /// `empty_nodes()[h]`: the root of an empty subtree of height `h` (`zeros()`, as words).
     pub fn empty_nodes() -> [Word; DEPTH] {
         let z = zeros();

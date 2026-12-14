@@ -415,6 +415,10 @@ required-features = ["zether"]
 
 # zether-pool L3 (plan 2026-12-09-zether-anonymity-l3): the pool facade (src/facade/zether_pool/)
 [[test]]
+name = "zether_pool_derive"
+required-features = ["zether"]
+
+[[test]]
 name = "zether_pool_link"
 required-features = ["zether"]
 
