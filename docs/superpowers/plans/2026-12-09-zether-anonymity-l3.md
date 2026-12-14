@@ -5,7 +5,8 @@
 
 **Status:** PLAN, not started (2026-12-09; re-baselined 2026-12-14 to the spec on `dev` and to L2 as merged, with
 the fixes of the plan review of 2026-12-14: Codex, five areas, 23 issues U-1 … U-23, each P0–P2 verified under
-[ARCH-POS-0037](../../decisions/ARCH-POS-0037.md); the fixed plan is not reviewed again yet). The spec is SPECIFIED;
+[ARCH-POS-0037](../../decisions/ARCH-POS-0037.md); Codex's re-read of that round, verdict rework, and its fix round
+2 of the same day, rows R2-1 … R2-10; the plan after round 2 is not read again yet). The spec is SPECIFIED;
 nothing here is built. Every derivation, sealing,
 proving call, reading call and check this plan builds is **UNAUDITED** until an AI audit round covers it at its commit
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether ≠ PQZ: this is the classical Zether pool on BLS12-381; no
@@ -49,8 +50,9 @@ boundary, the [L0 plan](2026-12-02-zether-anonymity-l0.md), the [L2 plan](2026-1
 [before the confirmation](../specs/2026-12-08-before-confirmation.md) (S4). The specs are not reopened here: a task
 cites a rule by id and does not restate it. Where a spec is silent or contradicts code the plan lists the point
 ([§ Open points for the owner](#open-points-for-the-owner)) and decides nothing. The owner's rulings of 2026-12-09
-on the first list are applied ([§ Rulings applied](#rulings-applied-owner-2026-12-09)), and so is the ruling
-of 2026-12-14 on `ua-dart` (no secret in Dart; the same section).
+on the first list are applied ([§ Rulings applied](#rulings-applied-owner-2026-12-09)), and so are the rulings
+of 2026-12-14 on `ua-dart` (no secret in Dart) and on the web (the pool through `ua-rs` compiled to wasm; the same
+section).
 
 **Spec revisions it follows:** the L3 spec, the overview and the contract spec as on `dev` at `854e3f110` (the L3
 spec last changed at `84b16ce6c`): the O4 watch-only ruling of 2026-12-02 and the fix rounds through review R7;
@@ -166,10 +168,17 @@ supersedes the per-task part of the round rule of 2026-11-18; plan review U-19):
 its own tests green, its mutants and the build (the cells of the recipes below that its own files compile in);
 **a group of tasks** runs once, at its end, every suite the group's changes reach (every cell of G-ua, G-wasm, G-ck,
 G-pool and G-zp where the group touched them, G-deps, G-fmt, G-docs) and every pin the group moved, old → new, in a
-commit of its own; the full matrix runs once, at the round's end, on CI (Task 28). **Group ends** (the last task that
-edits source before work that depends on it being settled): after Task 14 (the rows and the key worker, before
-proving), after Task 19 (the signer's source, before Task 20 generates state rows from it), after Task 23 (the
-reading calls, before the surface is closed over them), after Task 25b (the last source edit, before Tasks 26–28).
+commit of its own; the full matrix runs once, at the round's end, on CI (Task 28). **Groups, by membership**
+(fix round 2, R2-4: a group named by its last task number let Tasks 15 and 20 cross it, and Task 20 does not wait
+for Task 19). A group's end runs once, when the last of its tasks has committed, whichever that is, and before the
+first task named after it starts:
+- **G1, the rows and the key worker:** Tasks 1–6, 8–10, 11a, 14, 15. Its end comes before Task 16 starts.
+- **G2, proving and signing without Task 25d:** Tasks 16–18. Its end comes before Task 20 starts.
+- **G3, the reading calls:** Tasks 20–23. Its end comes before Task 24 starts.
+- **G4, the tasks Task 25d holds back:** Tasks 7, 11b, 12, 13, 19. Each may run beside G2 and G3 once its own
+  "Waits for" holds; the group's end comes after G2's end and before Task 24 starts.
+- **G5, the surface and the wrappers:** Tasks 24, 25, 25b (the last source edit). Its end comes before Tasks 26–28.
+
 A red found at a group end is fixed in its own commit and traced to its task. No PQZ gate and no other parameter
 set applies: this plan edits nothing under `pqz-core/`.
 
@@ -287,11 +296,31 @@ Roles are the spec's; names and homes are controller call 1.
 12. **The bound of the kept-entry box and of a page run** (2026-12-14; the spec leaves the box's bound to the plan,
     ZAP-0074 "The box's key and scope"; plan review U-4, U-13). An entry of the box has one fixed length, set by the
     build. The box holds at most 4,096 entries, so its length bound is the form's fixed part (the IV and the tag) plus
-    4,096 entries; a longer box is `Argument` before any parse. With the box full, a received note's `ρ` is not
-    added and is opened again from its delivery record (ZAP-0074 allows both), and a `poolImport` is refused
-    (`Argument`, the box returned unchanged). A command carries a bounded run of pages; the bounds are such that the
-    largest command (a box at its bound beside a page run at its bound) fits the reader's existing cap, which is not
-    raised: if 4,096 does not fit, the count is lowered and the number recorded, old → new.
+    4,096 entries; a longer box is `Argument` before any parse. **Capacity** (fix round 2, R2-1): every call that
+    takes the box first rechecks its entries against the canonical leaf (Tasks 10, 21) and drops a stale one, and
+    only then decides capacity. Inside the seal each entry is marked **reopenable** (a kept `ρ` of a received
+    note: its delivery record opens it again) or **irreplaceable** (a replacement opening `poolImport` took: no
+    record opens it). With the box full, a reopenable entry is not added (ZAP-0074 allows both), and an
+    irreplaceable one takes the place of one reopenable entry (which one is the build's, fixed by a rule and not
+    by chance; that note is opened again from its record). Only a box whose 4,096 entries are all irreplaceable
+    refuses a `poolImport` (`Argument`, the box returned unchanged): the stated limit of this layer, 4,096 live
+    replacement openings for one UA, pool and handle. No call depends on the box for an opening a record gives:
+    a line crosses two page runs by its trail (Task 22). A command carries a bounded run of pages and a bounded
+    trail; the bounds are such that the largest command (a box at its bound beside a page run and a trail at
+    theirs) fits the reader's existing cap, which is not raised: if 4,096 does not fit, the count is lowered and
+    the number recorded, old → new.
+13. **What "no route signs a pool struct unchecked" binds** (2026-12-14; fix round 2, R2-5). `ua-rs` has signing
+    routes that never see a struct. On `dev`: the Zether facade's `uaSig` and `ownerAuth` commands, `ua_sig`,
+    `sign_ua` and the native `UAAuth` route take a purpose and a digest; `sign_member`, `sign_bls_multi` and an
+    external signer's request take a finished `uaMessage`. Task 16 Step 1 takes the inventory from the tree, not
+    from this list. The property is set by what a route sees: **(a)** a route that takes a struct checks its
+    ZAP-0075 row, building any nested proof hash itself, or refuses the struct; **(b)** a route that takes a
+    purpose and a digest refuses `PURPOSE_ZETHER_POOL`, which only the pool's structs and `ZetherPoolCustody`
+    use, so the pool's checked calls are the only door to a signature under it; **(c)** a route that takes a
+    purpose other operations share (`PURPOSE_METATX`, the exclusion's; `PURPOSE_PAYMENT_KEM`, the KEM record's
+    and the published request's) or a finished `uaMessage` cannot tell a pool struct from another operation and
+    is left as it is: the signer's existing door for a caller that built and showed the digest itself
+    (CLI-UAL-0017), listed in Task 24's table as "sees no struct", and ZAP-0075's check is not claimed for it.
 
 ---
 
@@ -313,10 +342,13 @@ builds.
 
 - [ ] **Step 1:** record L2's merge SHA in `dev` and its clean review (ruling 1: without both the plan stops
   here); then, before the change, for the `zether` cell: `cargo tree --locked -e normal` (the `ark-*`
-  lines), the release size of a probe built with feature `zether` and the wasm32 `--lib` build's size. The probe
-  must reach the pool: after the change it calls one pool call of the facade, so the linker keeps the crate
+  lines), the release size of a probe built with feature `zether` and the wasm32 `--lib` build's size
   (`runs/fam-sizes.sh`'s `fam_size` is built without `zether` and calls no pool code, so it does not measure this
-  link; plan review U-22); the record names the exact feature set of each figure.
+  link; plan review U-22); the record names the exact feature set of each figure. No pool call of the facade
+  exists yet, and the crate's version call is a compile-time constant that keeps none of the crate linked: this
+  task's "after" figure is a lower bound and is recorded as one. **The cost is measured in Task 2** (fix round 2,
+  R2-10): its commit builds the same probes again, the probe now calling a tree call (a real pool computation),
+  and records the sizes old → new in this file; that second figure is ZAP-0077's stated cost.
 - [ ] **Step 2: test** `pool_crate_linked_without_test_hooks` (a `tests/` file: under `zether` the pool crate's
   version call answers; `scripts/check_test_features.py` extended by the `zether-pool` `test-hooks` name with its
   positive control). Red: the crate is not a dependency.
@@ -329,7 +361,7 @@ builds.
 - [ ] **Step 6: Commit** `zether-pool L3 T1: the pool crate under feature zether, baseline sizes`.
 
 **Stop:** a third arkworks major, or a cell of `ua-rs-targets` that no longer builds: the numbers go to the owner.
-**Closes:** ZAP-0074's arkworks paragraph (the link); ZAP-0077's stated cost, measured.
+**Closes:** ZAP-0074's arkworks paragraph (the link). ZAP-0077's stated cost is measured in Task 2.
 
 ### Task 2: The public tree calls (ZAP-0076 "The public tree calls", controller call 68)
 
@@ -356,7 +388,8 @@ ASP list naming one position twice are `Argument`.
   field set is closed and holds no `ref`); `tree_call_refuses_noncanonical` (a word equal to `r`, beside `r − 1`
   accepted: the RFP-0006 twin).
 - [ ] **Steps 2–4:** red (the calls do not exist: compile error), implement over `zether-pool`'s `tree` and
-  `poseidon`, green; G-ua, G-pool if the crate moved.
+  `poseidon`, green; G-ua, G-pool if the crate moved; Task 1's probes built again with a tree call in them, the
+  release and wasm32 sizes recorded old → new in Task 1's baseline file (R2-10).
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=2`): `tree-exclusion-not-zeroed` killed by the association row;
   `tree-canonical-check-dropped` killed by `tree_call_refuses_noncanonical`; `tree-list-bound-dropped` killed by the
   bounded-list row; `tree-asp-path-by-deposit-order` (the position taken from the deposit pages) killed by the
@@ -500,9 +533,10 @@ another chain word.
 **Added (plan review U-18):** a request and a resend with `kemVersion` `0x0102030405060708` (the big-endian pin);
 the genuine control: a request issued from Task 5's seed-derived family-1 key and address, a delivery sealed to it
 and opened by that seed's key, its leaf rebuilt (the rows above use fixed KEM test keys; this one is what a wallet
-derives); and an opening row that isolates the leaf check from the AEAD: a delivery whose tag verifies and whose
-sealed `k` or value rebuilds another leaf than the one given (`error`, the note dropped), beside the same delivery
-given its own leaf.
+derives); and an opening pair that isolates the leaf check from the AEAD (fix round 2, R2-7): two deliveries
+sealed under one anchor leaf `L` (the key and the AAD both take `L`, so each tag verifies when `L` is given), one
+whose sealed `k` and value rebuild `L` (opened), one whose sealed `k` or value rebuild another leaf (`error`, the
+note dropped). Giving one delivery another leaf changes its key and AAD and tests the AEAD, not this check.
 
 - [ ] **Step 1: tests:** each sealed row opened again from the row's key and AAD and equal to its plaintext; the
   decapsulation of each `kemCt` equal to the row's `kemSecret`; L2's lists byte-identical (`git diff --exit-code`
@@ -664,7 +698,8 @@ the AAD names the UA, chain word, token, tier, scope and version, both exactly a
 definition here). So one box serves one UA, pool and handle; the same handle derived again (a restore from the
 seed, a second import of the same export) opens it; a box of another UA, pool, tier or scope, a damaged one and a
 balance-cache box are `Aead` with nothing used; a box over the length bound of controller call 12 is `Argument`
-before any parse, and the overflow rule is that call's. **Before a kept `ρ` or a replacement opening is used,
+before any parse, and the overflow rule is that call's: each entry carries, inside the seal, that call's mark
+(reopenable or irreplaceable). **Before a kept `ρ` or a replacement opening is used,
 shown or taken as a duplicate**, the facade rebuilds its leaf and requires it equal to `leaves[leafIndex]` of the
 pages the caller passes; an entry whose index now holds another leaf is dropped from the box the call returns and
 nothing is derived from it (the SDK's part, dropping its note and spend state, is L4's).
@@ -675,29 +710,35 @@ nothing is derived from it (the SDK's part, dropping its note and spend state, i
   box: `kept_box_round_trips` (an entry kept by one call is used by the next from the returned box alone, with the
   record withheld), `kept_box_holds_no_clear_entry` (no `ρ` of the fixture in the box's bytes), `kept_box_of_another_handle_refused`,
   `kept_box_one_byte_off_refused`, each beside the accepted box. **The box's key and scope** (U-4): a box sealed by
-  the spend handle refused (`Aead`) by a full and by an incoming handle of the same UA and token and by the spend
-  handle of another token (the scope pair, shared against per-version, is Task 14's); a balance-cache box refused
+  the spend handle refused (`Aead`) by the spend handle of another token and of another UA (the view handles'
+  refusals, tier against tier and scope against scope, are Task 14's: the handles exist there; R2-4); a balance-cache box refused
   `Aead`; a box one entry over the bound refused `Argument` beside the box at the bound accepted, and the reader
   untouched by the long one (the refusal precedes the parse); the box opened after a restore from the seed; the
   full box: a further `ρ` not added and its note still opened from the record. **The canonical leaf** (U-4):
   `kept_entry_of_replaced_leaf_dropped` (an entry kept at an index, the pages then given with another leaf at that
   index: the entry is not used, not shown, not counted a duplicate, and is absent from the returned box; the entry
   of the canonical leaf beside it is kept and used). **The dummy** (U-5): a self-deposit with the option set gives a
-  record of the mode's lengths, under `LINEAGE` and under `CREATOR`; the wallet's own scan opens nothing for it
-  with every own version, and scan plus recovery show the self-deposit's note exactly once;
-  `dummy_keeps_no_drawn_key` (after the call neither key of the drawn pair nor its `kemSecret` is in the handle,
-  the arena or the returned box); two dummies of one deposit differ in `kemCt` and `sealedNote`; the Task 6
+  record of the mode's lengths, under `LINEAGE` and under `CREATOR`; this task's open, tried with every own
+  family-1 version, opens nothing for it (that `poolScan` shows nothing for the record, and that scan plus
+  recovery show the self-deposit's note exactly once, are Tasks 21 and 22's tests over Task 20's dummy history;
+  R2-4); `dummy_keeps_no_drawn_key` (after the call neither key of the drawn pair nor its `kemSecret` is in the
+  handle, the arena or the returned box); `dummy_recipient_and_draws` (R2-6; under `vectors` only, the seal
+  reports the hash of the key it encapsulated to and takes the test's generator: the hash is no own version's
+  `kemPkHash`; two different generator streams give two different key pairs and two different 77-byte
+  plaintexts, one stream gives the same ones); the Task 6
   control (a genuine seed-derived request sealed to and opened, the inconsistent-leaf row dropped).
 - [ ] **Steps 2–4:** red, implement (AES-256-GCM-SIV is in the lock), green; G-ua, G-oracle, G-wasm.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=10`): `box-unsealed` killed by `kept_box_holds_no_clear_entry`;
   `box-key-not-of-handle` killed by `kept_box_of_another_handle_refused`; `open-skip-leaf-rebuild` killed by the wrong-leaf row;
   `open-returns-rho` killed by `open_returns_no_rho`; `seal-nonce-from-caller` killed by a test that the product seal
-  has no randomness input; `memo-aad-without-leaf` killed by the memo row; `dummy-sealed-to-own-version` killed by
-  the own-scan test (the scan opens it); `dummy-fixed-bytes` (the 77 bytes or the key pair fixed) killed by the
-  two-dummies test; `memo-fresh-nonce` killed by the two-builds memo test; `box-key-from-account-secret`
-  (`seal_balance_cache`'s key used) killed by the balance-cache-box row; `box-key-without-tier` killed by the
-  full-handle row; `box-bound-after-parse` killed by the over-bound row; `box-stale-entry-used` killed by
-  `kept_entry_of_replaced_leaf_dropped`.
+  has no randomness input; `memo-aad-without-leaf` killed by the memo row; `dummy-sealed-to-own-version` and
+  `dummy-fixed-bytes` (the 77 bytes or the key pair fixed), each killed by `dummy_recipient_and_draws` (R2-6:
+  random bytes sealed to an own version rebuild no leaf, so no scan shows it, and a fresh encapsulation hides a
+  fixed plaintext, so neither the own-scan nor a two-dummies comparison kills them); `memo-fresh-nonce` killed
+  by the two-builds memo test; `box-key-from-account-secret`
+  (`seal_balance_cache`'s key used) killed by the balance-cache-box row; `box-key-without-token` killed by the
+  other-token row (`box-key-without-tier` is Task 14's); `box-bound-after-parse` killed by the over-bound row;
+  `box-stale-entry-used` killed by `kept_entry_of_replaced_leaf_dropped`.
 - [ ] **Step 6: Commit** `zether-pool L3 T10: delivery seal and open`.
 
 **Closes:** ZAP-0055's request, KEM and sealing (the signer's side); ZAP-0074 "a received note's `ρ`" with its
@@ -791,7 +832,8 @@ shown comes from the verified attestation, never from proposal text; for role 3 
 the role-2 attestation the caller passes as the one it **kept** for that version, and with none kept the answer is
 "not verified" and no approval.
 
-**Waits for:** PQZ L2 Task 25d merged (role 3's `recordDigest` is the request record's digest) and Task 7.
+**Waits for:** PQZ L2 Task 25d merged (role 3's `recordDigest` is the request record's digest), Task 7 and
+Task 12 (role 3's own-seed check is Task 12's; fix round 2, R2-4).
 
 **Restated from the spec (round 2):** ZAP-0053 (round-2 review Z-5): role 1's attesting call takes the prepared deposit: its signed struct, the payee's request it was built on or none for self, and its delivery; it rebuilds `rightPair` from this seed (the `ρ` for the owner the display names, own `a_0` or the given request's `a_k`) and `deliveryHash` from the given delivery, both equal to the struct's, else `Argument`, nothing signed (the struct alone names no payee).
 
@@ -856,14 +898,17 @@ and the list's form; every dedication refusal is the SDK's.
   changed in `seed`, in `key` and in a dedication entry, the KEM branch intact and `check` as it was, each refused
   beside the genuine export imported; a named `ua`, `chainUid`, `token`, `tier`, `scope` and `version` that differs
   from the bytes', one per case, refused; no `kemRecords` pair refused; in every refusal no handle exists after the
-  call; the box of a shared incoming handle refused by a per-version one and the reverse (after Task 10).
+  call; the box of a shared incoming handle refused by a per-version one and the reverse, and a box sealed by
+  the spend handle refused (`Aead`) by a full and by an incoming handle of the same UA and token (Task 10's box;
+  these rows moved here, where the handles exist: R2-4).
 - [ ] **Steps 2–4:** red, implement, green; G-ua.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=14`): `vk-export-without-confirm`; `vk-export-above-tier`;
   `vk-incoming-carries-fvkseed` (killed by `view_key_fields_by_tier`); `vk-import-kem-unchecked`;
   `vk-count-unbounded`; `vk-scope1-other-version-accepted`; `vk-import-check-unchecked` (the carried `check` not
   compared) killed by the changed-`seed` row; `vk-import-named-field-unchecked` (one named field not compared, one
   mutant per field) killed by that field's row; `vk-import-empty-kemrecords-accepted` killed by the no-pair row;
-  each of the others killed by its test.
+  `box-key-without-tier` killed by the spend-against-full box row and `box-key-without-scope` by the
+  shared-against-per-version one; each of the others killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L3 T14: view keys`.
 
 **Closes:** ZAP-0087 (the signer's part); ZAP-0028's G2 at this layer.
@@ -903,7 +948,8 @@ from it; no command carries the transcript or a key.
 builder lacks a byte-level entry; Test new `tests/` files reading `entries.json` with `entries-fixture.json` and
 `entries-transfer.json`, `transfer_pool.json`, `sigma.json`, `pok.json`, and `tests/sign_scaas.rs`
 
-**Reads:** L2 Tasks 17, 18 and 35 (merged). **Waits for:** Tasks 4, 10, 15 and Task 11's first commit.
+**Reads:** L2 Tasks 17, 18 and 35 (merged). **Waits for:** Tasks 4, 10, 15, Task 11's first commit and G1's end
+(§ Gate recipes).
 
 **Added (plan review U-9; restated from ZAP-0053, ZAP-0074's public-deposit row and ZAP-0075 on `dev`):**
 - *A native id is a public depositor* (Codex L3L4 A-1): unregistered, signing with its own key. The public deposit
@@ -922,6 +968,13 @@ signature, or a group partial, over a struct of ZAP-0074's table either takes th
 them and, for a struct that nests proof hashes, takes the proofs and builds the hashes itself, or refuses the
 struct. This task settles it for the two deposit structs, Task 18 for the ragequit, Task 19 for the rest; the
 existing test's expectations move with it, old → new named in the commit.
+
+**Added (fix round 2, R2-5): the routes that see no struct.** The property above binds a route by what it sees
+(controller call 13). Step 1 first lists, from the tree, every route of `ua-rs` that returns a signature or a
+group partial, with what it takes: a struct, a purpose and a digest, or a finished `uaMessage`. Required here,
+once for every pool struct: each purpose-and-digest route refuses `PURPOSE_ZETHER_POOL` with nothing signed, on a
+UA key and on a native key, and the pool's checked calls sign through a path no caller reaches. A route of class
+(c) is not changed and is named in the task's record with the limit of controller call 13.
 
 **Required properties:** the caller names the entry, the token, the amount or denomination, the payee's checked
 request or "self", and the transfer's public fields; the facade derives the witness itself on the spend handle
@@ -942,7 +995,11 @@ native id and a SIGNING UA of another kind pass (CTR-ZTH-0005's Change of 2026-1
   given with them; a hidden deposit whose `t.beneficiaryUA` is a non-zero native id, beside the derived and the zero
   case (Codex L3L4 A-12); the generic route (U-6): a hidden and a public deposit struct handed to it with typed
   fields and proof hashes and no shown terms: refused, nothing signed, beside the checked call's signature over the
-  same fields;
+  same fields; the digest routes (R2-5): each purpose-and-digest route of the inventory handed
+  `PURPOSE_ZETHER_POOL` and the signed digest of a valid deposit struct: refused, the handle's signature count
+  unchanged, beside the same route signing another purpose's digest (the control) and the checked call's
+  signature over that struct; an existing test that signs under the pool's purpose through such a route moves to
+  the checked call, old → new named in the commit;
   `no_nonce_from_caller` (the product call has no randomness input; two proofs of one statement share no nonce,
   R2-1); `signed_after_proving` (no signing without the proof hashes); a shown amount, payee and fee each changed by
   one: refused, the equal terms signed; `beneficiary_any_ua` (a native id, a SIGNING UA of another kind and a Zether
@@ -954,7 +1011,8 @@ native id and a SIGNING UA of another kind pass (CTR-ZTH-0005's Change of 2026-1
   `beneficiary_any_ua`; `dep-sink-key-unchecked`; `dep-nonce-param`; `dep-native-registry-domain-unchecked` killed
   by the other-domain test; `dep-groupkey-terms-unrequired` killed by the partial's refusal;
   `dep-generic-route-signs` (the generic route left signing the deposit structs) killed by the generic-route
-  negatives; each of the others killed by its test.
+  negatives; one `digest-route-signs-pool-purpose-<route>` per purpose-and-digest route of the inventory, each
+  killed by that route's refusal test; each of the others killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L3 T16: deposits, proving and signing`.
 
 **Closes:** ZAP-0074's deposit rows and the deposit's proving; ZAP-0075's deposit rows.
@@ -971,7 +1029,9 @@ native id and a SIGNING UA of another kind pass (CTR-ZTH-0005's Change of 2026-1
 names the note by its public position, the payout, the relayer and fee, the variant's public fields and the pages
 that give the path; the facade derives `ask`, `nk`, `d`, `ρ`, `ρ′` and the change leaf itself and returns the proof,
 the public inputs and, for a hidden-amount withdraw, the credit, its Σ link and `wMemo`; under `CREATOR` an in-pool
-transfer's delivery is sealed by Task 10. Every one of the 16 variants is served by one path.
+transfer's delivery is sealed by Task 10. Every one of the 16 variants is served by one path. The note's opening
+is never a caller's input: it is the box's entry, or it is rebuilt from the seed and the words at the note's
+trail (Task 22's rule; fix round 2, R2-2), so a note whose `ρ` a full box did not take is still spendable.
 
 - [ ] **Step 1: tests:** under `vectors`, each row of the six files above reproduced byte for byte, each file's
   count asserted against the count on `dev` (8, 3, 7, 1, 2, 2; a loop over an empty list is a failure), a row made
@@ -980,7 +1040,9 @@ transfer's delivery is sealed by Task 10. Every one of the 16 variants is served
   give different masks (R-1); the auditor link built exactly when the token has one, and the hidden withdraw's copy
   following the caller's `auditorCopy` under `OPTIONAL`; a withdraw asked of a view handle does not compile; the
   nonces of the credit's and the auditor link's Σ proofs (plan review U-23; ZAP-0068): two proofs of one statement
-  share no nonce in any coordinate, checked by the core's draw log as for the deposit's.
+  share no nonce in any coordinate, checked by the core's draw log as for the deposit's; a received note whose
+  `ρ` is in no box withdrawn from its trail's words, and refused (`Argument`, no proof) with one trail word
+  changed (R2-2).
 - [ ] **Steps 2–4:** red, implement, green; G-ua.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=17`): `wd-change-rho-reused` (`ρ′` taken from the note's `ρ` under
   `LINEAGE`); `wd-wmemo-mask-constant`; `wd-copy-always`; `wd-credit-nonce-coordinate-reused` and
@@ -1027,7 +1089,7 @@ wallets and `…_sign`'s `HandoffMismatch` are L4's (ZAP-0077).
 **Files:** Modify `src/wallet/policy.rs`, the pool facade; Test a new `tests/` file
 
 **Reads:** L2 Tasks 23, 24, 35 (merged). **Waits for:** PQZ L2 Task 25d merged (the published request's row shows
-the record's `kemPkHash`, and the role-3 custody row decodes that record), and Tasks 13, 14, 16, 18.
+the record's `kemPkHash`, and the role-3 custody row decodes that record), and Tasks 12, 13, 14, 16, 18.
 
 **Added (plan review U-6):** Task 16's property holds for every remaining row of ZAP-0074's table: the ASP root,
 the exclusion, the payment KEM version, the published request and the custody attestation are signed only by the
@@ -1069,7 +1131,7 @@ layer checks the terms and returns the decoded fields.
 `smartcontracts/vectors/zether-pool/state.json`
 
 **Reads:** L2 Tasks 19–22, 24, 26 (merged). No file under `src/` is edited. **Waits for:** Task 5 (the wallets'
-seeds) and Tasks 16–18 (plan review U-14): the history's notes are the seeds' own, so its deposits, withdraws and
+seeds), Tasks 16–18 and G2's end (plan review U-14; R2-4): the history's notes are the seeds' own, so its deposits, withdraws and
 ragequits are proved by those tasks' calls under `vectors` and landed by the writer, in the fixture passes L2's
 entry rows use (forge writes the state a proof is made over, the prover proves, forge lands it).
 
@@ -1090,9 +1152,12 @@ deposit for another owner, a hidden credit from an unrelated note, a hidden cred
 replacement between two spends), the raw storage words at the pinned layout of every page and record the reading
 calls take: leaves, deliveries (SSTORE2 code), `poolDeposits`, `poolSpends` with memos, credits and links and their
 `keyEpoch`, the depositor's transfer records `R`, the auditor key words per epoch. The wallets of the history are
-`derivations.json`'s seeds, so `ua-rs` rebuilds every note. The file names its writer and is compared by CI as
-`zether/state.json` is: the job that regenerates and compares that file gains this one in this task's commit
-(U-20), not at Task 28.
+`derivations.json`'s seeds, so `ua-rs` rebuilds every note. The file names its writer. **Its regeneration is
+compared in CI by a step this task adds** (U-20; fix round 2, R2-9): no step regenerates `zether/state.json` on
+`dev` (its writer writes only under `STATE_VECTORS` and no workflow sets it), so there is none to extend. This
+task's commit adds to the `contract-evm` job a step that runs the pool writer with its switch and then
+`git diff --exit-code` over `zether-pool/state.json`, as the `wallet_state.json` step does for its generator; a
+writer that needs the provers' fixture pass runs that pass in the step.
 
 - [ ] **Steps 1–4:** the writer's own test (the words read back through the views equal the views' answers), run,
   commit the file; G-forge-pool.
@@ -1113,7 +1178,10 @@ dropped, nothing returned that depends on the opening. **The canonical leaf, on 
 10's rule): the scan and the import each rebuild the leaf of every kept entry they use, show or compare for a
 duplicate against `leaves[leafIndex]` of the pages given in that call; an entry whose index now holds another leaf
 is dropped from the returned box, is no duplicate of a new opening at that index, and nothing is returned from it.
-A box at its bound: the import is refused (`Argument`), the box returned unchanged (controller call 12).
+**Capacity is decided after that recheck** (controller call 12; fix round 2, R2-1): a stale entry dropped makes
+room; an import into a full box takes the place of one reopenable entry, whose note the scan opens again from its
+delivery record; an imported opening is never the one replaced; only a box full of irreplaceable entries refuses
+the import (`Argument`, the box returned unchanged).
 
 - [ ] **Step 1: tests:** the received notes of `state.json` found; a record for another UA skipped with no output;
   an incoming handle's scan with no nullifier; a valid, a wrong (amount; position), a spent and a duplicate
@@ -1123,13 +1191,21 @@ A box at its bound: the import is refused (`Argument`), the box returned unchang
   and a refused import returning the box unchanged; the replaced leaf (`state.json`'s two page sets): an entry
   imported under the first set, then a scan and an import under the second, where the index holds another leaf: the
   old entry is absent from the returned box and from the output, the new leaf's valid opening at that index is
-  accepted and not called a duplicate, and under the first set again the control (the entry used); an import into a
-  full box refused.
+  accepted and not called a duplicate, and under the first set again the control (the entry used); the full box
+  (R2-1): into a box full of kept `ρ`s a valid import accepted, one kept `ρ` gone from the returned box, its note
+  still found by the next scan from its record, the imported entry used by a proving call; a full box holding
+  all but one imported openings: the import replaces the one kept `ρ` and every imported opening stays; a full
+  box with a stale entry at the import's index: the stale one dropped, the import accepted, nothing else
+  replaced; a box full of imported openings: a further import refused, the box unchanged, beside the same import
+  into that box with one entry fewer; `state.json`'s dummy history: the scan shows nothing for the dummy's record
+  (R2-4).
 - [ ] **Steps 2–4:** red, implement, green; G-ua, G-oracle.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=21`): `scan-nullifier-on-incoming`; `scan-accept-without-leaf-equality`;
   `imp-leaf-unchecked`; `imp-other-pool-accepted`; `scan-kept-entry-not-rechecked` and
   `imp-duplicate-before-recheck` (the duplicate test made before the leaf comparison), each killed by the
-  replaced-leaf test; each of the others killed by its test.
+  replaced-leaf test; `imp-full-box-always-refused` killed by the full-of-kept test; `imp-capacity-before-recheck`
+  killed by the stale-at-index test; `imp-replaces-imported-entry` killed by the all-but-one test; each of the
+  others killed by its test.
 - [ ] **Step 6: Commit** `zether-pool L3 T21: poolScan and poolImport`.
 
 **Closes:** ZAP-0074's `poolScan`, `poolImport`. Which pages are read, at which block, the merge with the sealed
@@ -1155,9 +1231,27 @@ distinct from `outgoing`, `own`, `unknown` and a read fault:
   is followed to its last known opening, the verified history kept, that spend returned by its record's public
   values and its successor marked `not followed`. The traversal goes on only where `ρ′` derives (a chained one, or
   a `ρ′_free` of this seed's own `fvkSeed`) or its opening is held.
-A deposit is `outgoing` only where this seed rebuilds it for another owner, the box holds its record, or (under
-`CREATOR`) its creator memo opens: member B's deposit on member A's request is outgoing for B on those grounds and
-`unattributed` from B's seed alone under `LINEAGE`.
+**On a group UA only** (fix round 2, R2-3; its counters are shared), a deposit is `outgoing` only where this seed
+rebuilds it for another owner, the box holds its record, or (under `CREATOR`) its creator memo opens: member B's
+deposit on member A's request is outgoing for B on those grounds and `unattributed` from B's seed alone under
+`LINEAGE`. A single-seed UA's counters are its seed's alone, so no attribution is needed: under `LINEAGE` its
+deposit whose leaf does not rebuild with `a_0` is `outgoing`, restored by its public identity (label, value, leaf
+index) with the payee `unknown`, with no box and no payee given, and never `unattributed` (ZAP-0053 "An outgoing
+deposit"; the full handle's undetermined hidden deposit above is the one exception).
+
+**Added (fix round 2, R2-2): how a line crosses two page runs.** A line's head opening is a secret and is no
+output, and the box may not hold it (a full box, controller call 12; a box the caller lost). A run that ends with
+a line unfinished returns the line's **trail**, a named public output: the positions of the records its head is
+rebuilt from (the deposit or delivery record at its root, each spend record followed, the head's leaf index). The
+next run takes the trail and, beside its new pages, the words at the trail's positions, which the caller holds in
+its canonical pages; the facade rebuilds the head from the seed and those words (`ρ` derived or the delivery and
+the creator memo opened again, each spend followed), requires every leaf it rebuilds equal to `leaves[leafIndex]`
+of the words given, and goes on. An opening no record rebuilds (an imported one) reaches a later run through the
+box alone, where it is never the entry replaced. A trail position whose words no longer rebuild (a checkpoint
+discarded between the runs) ends that replay with nothing derived from it: the line is restored from the pages
+now given as a whole run over them would restore it. A trail has a bound per command (a count in the allow-list,
+Task 24); a trail over it is `Argument`, never a shorter history, and the measured bound (how many spends one
+line may have) is recorded and, if a test history of Task 20 exceeds it, goes to the owner with the number.
 
 **Added (plan review U-11; restated from ZAP-0053 (1) and (3) on `dev`, Codex L3L4 D-4, D-10):**
 - *The pool branch of the transfer recovery.* `zether-prover`'s recovery of a commit-reveal transfer compares the
@@ -1194,9 +1288,17 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   refused with a non-zero marker and with one ciphertext word changed, and an ordinary transfer still recovered by
   the ordinary branch; an amount at the bound recovered and one above it returned `above bound` with its record;
   an outgoing `LINEAGE`
-  deposit restored with its payee `unknown` and no fault; `recover_returns_no_secret` (the output's field set is
-  closed and listed, the outcome values above among them); a recovery over the pages in runs of one page equal to
-  the recovery over one whole run (Task 24's bound; no state in `ua-rs` between the calls).
+  deposit of a single-seed UA restored from the seed alone, with no box and no payee: `outgoing`, payee
+  `unknown`, no fault, never `unattributed` (R2-3); `recover_returns_no_secret` (the output's field set is
+  closed and listed, the outcome values above and the trail among them); a recovery over the pages in runs of
+  one page equal to the recovery over one whole run (Task 24's bound; no state in `ua-rs` between the calls);
+  the runs (R2-2): a received note found in one run with a full box that did not take its `ρ`, its spend and
+  its change in later runs: equal to the whole run (red while the head comes from the box alone); the same with
+  no box given; an imported opening's note spent in a later run, followed from the box; a trail word changed
+  between two runs, and `state.json`'s second page set given for a trail made over the first: nothing derived
+  from the old words, the result equal to a whole run over the pages now given; a trail one position over the
+  bound refused beside the trail at the bound; `state.json`'s dummy history: scan plus recovery show the
+  self-deposit's note exactly once (R2-4).
 - [ ] **Steps 2–4:** red, implement, green; G-ua, G-oracle, G-zp.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=22`): `rec-change-index-from-deposit-record`; `rec-lineage-follows-payee-note`
   (an outgoing deposit traversed without the payee's `nk`); `rec-full-handle-opens-own-hidden-value`;
@@ -1205,8 +1307,11 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   or a guessed successor, past the other seed's spend) killed by the `not followed` row;
   `rec-pool-branch-marker-unchecked` killed by the non-zero-marker row; `rec-pool-branch-record-unchecked` killed
   by the changed-ciphertext row; `rec-pool-branch-for-any-receiver` (the branch taken without the `H_pool` test)
-  killed by the ordinary-transfer control; `rec-above-bound-as-unknown` killed by the above-bound row; each of
-  the others killed by its row.
+  killed by the ordinary-transfer control; `rec-above-bound-as-unknown` killed by the above-bound row;
+  `rec-single-seed-unrebuilt-as-unattributed` killed by the single-seed outgoing row; `rec-head-from-box-only`
+  (no replay from the trail) killed by the full-box runs test; `rec-trail-leaf-unchecked` killed by the
+  changed-trail-word test; `rec-trail-over-bound-truncated` killed by the over-bound trail test; each of the
+  others killed by its row.
 - [ ] **Step 6: Commit** `zether-pool L3 T22: poolRecover`.
 
 **Closes:** ZAP-0053's recovery (the computation); ZAP-0074's `poolRecover`. The log-less node, its request record
@@ -1255,20 +1360,26 @@ go through the prover's existing constant-time multiplication for a secret scala
 **Files:** Modify `src/facade/zether.rs` (`COMMANDS`), the pool facade, `tests/fndsa/wasm/` (the harness reused);
 Test new `tests/` files, `tests/json.rs`
 
-**Waits for:** Tasks 19, 22 and 23 (plan review U-14: the surface is closed over every call of Parts A–E).
+**Waits for:** Tasks 19, 22 and 23 and the ends of G3 and G4 (plan review U-14; R2-4: the surface is closed over
+every call of Parts A–E).
 
 **Added (plan review U-13): what a command carries.** The reader's cap stays (`CMD_MAX`, 1,048,576 bytes). The
 transcript is not a command field (Task 15's own input). A command's run of pages and the box are bounded
 (controller call 12) so that the largest command fits the cap; the bound of a page run is a count in the
 command's allow-list, measured in Step 1 and recorded. A call over more pages than one run takes them as
 successive runs: what one call returns that the next needs is a named public output (a frontier, the positions
-reached) or the box, `ua-rs` keeps no state between the calls, and the result of the runs equals the result of
-one whole run.
+reached, a line's trail) or the box, `ua-rs` keeps no state between the calls, and the result of the runs equals
+the result of one whole run. No opening crosses two runs in clear, and none needs the box to cross: Task 22's
+trail rule (fix round 2, R2-2); the trail's bound is a count in the command's allow-list, measured in Step 1
+with the page run's.
 
 **Added (plan review U-6): the signing surface is closed too.** The surface test covers every route of `ua-rs`
 that signs, the generic one (`sign_scaas`) included, not the pool module alone: a table in the test lists, per
 struct of ZAP-0074's table, the routes that sign it, and a route outside the table that accepts the struct fails
-the test.
+the test. The table also lists every route that sees no struct, with its class of controller call 13 (fix round
+2, R2-5): the test takes the signing items from the library, as `pool_surface_is_closed` takes the pool
+module's, so a signing route absent from the table fails it; a class (b) route must refuse
+`PURPOSE_ZETHER_POOL`; a class (c) route carries the words "sees no struct".
 
 **Required properties:** every call of Parts A–E a wrapper reaches is a command with its own allow-list, read by the
 bounded reader (the existing caps), a nested object against its own list; no command takes a `key` object, a nonce
@@ -1288,7 +1399,8 @@ FN-DSA gate's harness.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=24`): `cmd-allowlist-dropped` for one command; `surface-extra-secret-getter`
   (a public accessor added) killed by `pool_surface_is_closed`; `cmd-page-run-unbounded` killed by the
   one-page-more test; `surface-generic-route-reopened` (a pool struct accepted again by the generic route) killed
-  by `pool_signing_routes_are_closed`.
+  by `pool_signing_routes_are_closed`; `surface-signing-route-unlisted` (a new public purpose-and-digest
+  signing call added outside the table) killed by the same test.
 - [ ] **Step 6: Commit** `zether-pool L3 T24: pool commands and the closed surface`.
 
 **Closes:** ZAP-0076's first paragraph and its wasm32 sentence; S4 at this layer (nothing else of S4 is L3's).
@@ -1332,7 +1444,10 @@ with `vectors`.
 - [ ] **Step 5: Mutants** (`ZPL3_TASK=25`), per wrapper: one row's outcome replaced by another valid code in a
   scratch copy of the list (S6 §6): the wrapper's reader must go red; one pool command dropped from the wrapper:
   `surface_is_full` red.
-- [ ] **Step 6: Commits** `zether-pool L3 T25: <wrapper> pool calls and rows`.
+- [ ] **Step 6: Commits** `zether-pool L3 T25: <wrapper> pool calls and rows`. A wrapper's commit also adds to
+  `.github/workflows/mutants.yml` the toolchain its mutant shard needs, as the wrapper's own CI job provisions
+  it (on `dev` that workflow sets up Foundry, Rust, Python and Node only; fix round 2, R2-8): a shard without
+  its toolchain is red, never skipped.
 
 **Closes:** ZAP-0076's wrapper paragraph for seven wrappers. The SDK's generated bindings are L6's (ZAP-0086).
 
@@ -1375,7 +1490,10 @@ point" and names `ua-dart-frb`'s reader (the exception ZAP-0076's Change of 2026
   `ua-dart` built, and a field changed on the Dart side only giving a digest the signature does not verify over.
 - [ ] **Step 2:** implement, one part per commit (the builders, the digests, the display check), each turning its
   rows green and no other.
-- [ ] **Step 3:** green; G-wrap's `ua-dart` and `ua-dart-frb` commands; G-fmt for Dart.
+- [ ] **Step 3:** green; G-wrap's `ua-dart` and `ua-dart-frb` commands; G-fmt for Dart. The signing-path test in
+  `ua-dart-frb` is written and run only after Task 25's `ua-dart-frb` commit (its signing calls); the Dart-only
+  parts run beside Task 25 (fix round 2, R2-4). The Dart toolchain is added to `mutants.yml` for this task's
+  shard (R2-8).
 - [ ] **Step 4: Mutants** (`ZPL3_TASK=25b`, through `scripts/mutant_guard.py`), in the Dart source: one typehash's
   field order swapped; an unbound `relayer` kept (the canonicalisation dropped); `ctx` left unreduced; a nested
   hash taken from the caller in place of the bytes; the custody digest under the token's domain; the `uaMessage`
@@ -1435,7 +1553,8 @@ row; a `docs/decisions/<ID>.md` entry for each rule that moves from the spec int
 - [ ] **Step 3:** what CI does not run, on the machine: nothing of this layer needs Docker, a localnet or anvil
   beyond CI's own; if Task 20's writer is not in a CI job yet, its forge run here, and the job's line is added.
 - [ ] **Step 4:** record `runs/2026-12-09-zether-pool-l3-summary.txt` (`step | commit | rc | counts`, the CI run's
-  URL). Any edit after it restarts it.
+  URL) and the mutant sweep's summary, in commits that hold only those `runs/` summary files. Any other edit
+  restarts Step 2.
 - [ ] **Step 5:** a `scaas-review` round (skill `scaas-review`; every dimension of `docs/review.md`; one area for
   the signer layer, a cross-layer area (L2 ↔ L3 ↔ the rows L4 will read), a cryptography area, an adversarial area),
   looped until no P0, P1 or P2 is open; each P0–P2 verified before it is fixed
@@ -1443,7 +1562,9 @@ row; a `docs/decisions/<ID>.md` entry for each rule that moves from the spec int
   and the reading calls are audit units of the release's AI audit round; until then **UNAUDITED**.
 - [ ] **Step 6:** report and hand-off, **only if** `gh run view <run id> --json headSha,conclusion` shows, for the
   full matrix's run and for the mutant sweep's run both,
-  `conclusion = success` and `headSha` equal to `git rev-parse HEAD` of the branch; otherwise back to Step 2. No
+  `conclusion = success` and one `headSha`, the branch's last commit before Step 4's summary commits:
+  `git diff --name-only <headSha> HEAD` lists Step 4's summary files and nothing else (a summary commit moves
+  `HEAD` and must not ask for another run; fix round 2, R2-8); otherwise back to Step 2. No
   merge by an agent: the owner merges into `dev`. L4 (the SDK) starts once this layer is merged and reviewed clean
   (ZAP-0071).
 
@@ -1455,14 +1576,17 @@ row; a `docs/decisions/<ID>.md` entry for each rule that moves from the spec int
   PQZ pool's L2 plan Task 25d merged into `dev`). Nothing starts before L2 is merged and reviewed clean (ruling 1).
   Then 1 first. Part A: 2, 3 and 4 side by side. Part B: 5 → 6; 7 after 4, 6 and 25d. Part C, after 5: 8 → 9; 11a
   after 6; 10 after 9 and 11a; 14 after 8, 9 and 10; 11b after 11a, 7 and 25d; 12 after 9, 11b, 14 and 25d; 13 after
-  7 (so after 25d). Part D: 15 after 1; 16 after 4, 10, 11a, 15; 17 after 16; 18 after 17 and 3; 19 after 13, 14,
-  16, 18 and 25d. Part E: 20 after 5, 16, 17 and 18; 21 after 10, 14, 20; 22 after 17, 21; 23 after 20. Part F: 24
-  after 19, 22 and 23; 25 and 25b after 24, side by side; 26 after both; 27; 28 last. **What Task 25d holds back:**
-  7, 11b, 12, 13 and 19, and through 19 the tasks from 24 on; Parts A, the rest of B and C, 15–18 and 20–23 do not
-  wait for it.
+  7 and 12 (so after 25d). Part D: 15 after 1; 16 after 4, 10, 11a, 15 and G1's end (so after 14); 17 after 16; 18
+  after 17 and 3; 19 after 12, 13, 14, 16, 18 and 25d. Part E: 20 after 5, 16, 17, 18 and G2's end; 21 after 10,
+  14, 20; 22 after 17, 21; 23 after 20 and 22. Part F: 24 after 19, 22, 23 and the ends of G3 and G4; 25 and 25b
+  after 24, side by side, 25b's signing-path test after Task 25's `ua-dart-frb` commit; 26 after both and G5's
+  end; 27; 28 last. A test that needs a later task's call is that later task's test (fix round 2, R2-4: Task 10's
+  view-handle, scan and recovery rows went to Tasks 14, 21 and 22). **What Task 25d holds back:**
+  7, 11b, 12, 13 and 19 (G4), and through 19 the tasks from 24 on; Parts A, the rest of B and C, 15–18 and 20–23 do
+  not wait for it.
 - **Gates** (ARCH-POS-0043): each task runs red first, its own tests, its mutants and the build, in its own commit;
-  the group ends after Tasks 14, 19, 23 and 25b run every suite the group reaches and every pin it moved (§ Gate
-  recipes); the full matrix and the whole mutant sweep run once, on CI, at Task 28.
+  each group G1 … G5 (§ Gate recipes) runs, once at its end, every suite the group reaches and every pin it moved;
+  the full matrix and the whole mutant sweep run once, on CI, at Task 28.
 - **No full PQZ gate and no `pqz-gate.yml` run:** nothing under `pqzl`, `pqzh`, `stmt`, `ffi` or the set parameters
   moves. An edit to the pool crate is controller call 5's and runs G-pool.
 - **No `proofSystemId` moves:** this layer changes no transcript and no relation. A task that finds it must is
@@ -1519,6 +1643,19 @@ The open points this plan listed, as ruled; each is applied in the tasks named. 
   on the Dart heap; the derivations, the delivery and every signature go through `ua-dart-frb` (Rust). The same
   rule holds for the PQZ pool (PQP-0115). Recorded as ZAP-0076's Change of 2026-12-14. Applied: Task 25b, Task 26.
   It settles the former open point 1 as well (below).
+- **Rulings of 2026-12-14, stated by the owner directly** (recorded in ZAP-0076's and PQP-0115's Change of that
+  date and in `docs/clients/ua-libraries.md`):
+  - **`ua-dart` neither proves nor reads the pool.** This is the owner's ruling, no longer this plan's inference
+    from "no secret in Dart": open point 1 is settled by it.
+  - **The web.** On the web, for a JS client and for Dart compiled to the web alike, the pool runs through
+    `ua-rs` compiled to wasm: the wasm-bindgen browser binding of `ua-rs`, PLANNED, which Dart reaches through
+    `dart:js_interop`. There is no pure-Dart cryptography and no pure-Dart prover.
+  - **Web secrets.** A secret stays in the wasm linear memory behind an opaque handle; only public data crosses
+    the JS or Dart boundary, in line with `ua-dart-frb`'s Rust-owned `SecretBytes` rule of 2026-11-06
+    ([CLI-UAL-0005](../../clients/ua-libraries.md#CLI-UAL-0005)).
+
+  Applied: Task 25b (no proving or reading call in `ua-dart`). The browser binding is PLANNED and no task of this
+  plan builds it; Task 24's wasm32 run of the derivation and delivery rows is the harness's, not that binding.
 
 Answered by controller calls (grounded in existing rules; the owner may override each): the storage-word rows'
 writer (was open point 2; controller call 6), `clientkeys`' Poseidon `hash2` (was 3; call 7), S6's retrofit (was 5;
@@ -1528,10 +1665,10 @@ call 8), the beneficiary's display (was 8; call 9), ZAP-0074's citation (was 7; 
 
 None open.
 
-1. **`ua-dart` and the proving and reading calls** — settled by the ruling of 2026-12-14. The point asked whether
-   `ua-dart` proves in Dart too (reading A) or leaves the proof lists to `ua-dart-frb` (reading B). With no secret
-   in Dart there is no witness and no decryption key there, so `ua-dart` has no proving call and no reading call:
-   reading B, and beyond it the scan's open is `ua-dart-frb`'s too. Task 25b builds accordingly.
+1. **`ua-dart` and the proving and reading calls** — settled by the owner (2026-12-14, stated directly): `ua-dart`
+   neither proves nor reads the pool. The point asked whether `ua-dart` proves in Dart too (reading A) or leaves
+   the proof lists to `ua-dart-frb` (reading B): reading B, and the scan's open is `ua-dart-frb`'s too; on the
+   web the pool runs through `ua-rs` compiled to wasm (§ Rulings applied). Task 25b builds accordingly.
 
 ## Appendix — rule → task
 
@@ -1551,7 +1688,7 @@ None open.
 | ZAP-0076 wasm32, wrappers | 24, 25, 25b | `ua-dart`: builders, digests and display check only, no secret in Dart (owner 2026-12-14); everything else is `ua-dart-frb`'s |
 | ZAP-0054 (signer's side) | 5, 9, 11 | the registry: Part S, in `dev`; the wallet rule: L4 |
 | ZAP-0054's request `kemPkHash` (owner 2026-12-13) | 7, 11, 12, 13, 19 | the registry's field: the PQZ pool's L2 plan Task 25d, not built |
-| ZAP-0074 the box's key, scope and bound; the canonical leaf; the dummy delivery | 10, 21 | controller call 12 |
+| ZAP-0074 the box's key, scope and bound; the canonical leaf; the dummy delivery | 10, 14, 21, 22 | controller call 12; the view handles' box refusals in Task 14, the trail across page runs in Task 22 |
 | ZAP-0055 (signer's side) | 6, 10, 11 | the contract's checks: L2 Task 15 |
 | ZAP-0079 (this layer's rows) | 2, 4, 5, 6, 7, 9, 20 | L0's and L2's rows are read, not regenerated; Task 2 adds the ASP and older-root rows to `trees.json` by its generator; `transcripts.json` is read by the Σ tests of Tasks 16 and 17 |
 | ZAP-0028 G2, G6 at this layer | 14, 18 | |
