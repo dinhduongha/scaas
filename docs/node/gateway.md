@@ -233,9 +233,12 @@ write needs, each once: named `args` and calldata the node builds ([NODE-JOB-002
 `op.validUntil`, the job's deadline, which a record with none of its own needs; `token`, the generation the registry
 line names for the write (`holderOf(ua)` for a key write, `setPaymentKemKey` and `setPaymentRequest` among them,
 `pqzHomeOf(ua)` for a PQZ write, any other generation refused `UA_WRONG_GENERATION` by name,
-[CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065)); `job_live_call` for a retry (`409 DUPLICATE_CALL {uid}`, the live
-job to follow, [NODE-JOB-0013](job-api.md#NODE-JOB-0013)); and the [call table](job-api.md#call-table)'s allow-list,
-held equal to the registry's entries in both directions. Its sender is a job-API client (server side,
+[CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065)); the job API's idempotency for a retry (the same origin and payload:
+`200` with the existing job, [NODE-JOB-0004](job-api.md#NODE-JOB-0004)) and `job_live_call` for a distinct submission
+of a call live in that namespace (`409 DUPLICATE_CALL {uid}`, the live job to follow,
+[NODE-JOB-0013](job-api.md#NODE-JOB-0013); fix re-read 2, P-R15); and the [call table](job-api.md#call-table)'s
+allow-list, held equal to the registry's entries in both directions (the scoped PQZ writes `setPqzScopedKey` and
+`storePqzScopedPop` are rows of it too, [NODE-JOB-0028](job-api.md#NODE-JOB-0028)). Its sender is a job-API client (server side,
 [NODE-ADM-0006](admin-auth.md#NODE-ADM-0006)) or the holder's own native payer; a client build with neither sends
 nothing (`SubmitPathNone`, [CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)); a signed record is public data,
 anyone's to land. A second door for these writes (`POST /v1/ua/write`, call 303) was specified on 2026-12-14 and

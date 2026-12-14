@@ -824,8 +824,8 @@ the field the announce already has. **(job API)** `GET /v1/info` gains `feeHidde
 `fee0_entries`, from the same source. The form of a token whose verifier the
 configuration cannot reach is Task 12's.
 
-**Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** PQP-0128: `fee_min` is `{fee, feeHidden, feeA, feeB, feeL}`, one named
-minimum per priced entry, and `GET /v1/info` gains `feeHidden` and `feeA` too. Test:
+**Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** PQP-0128's `fee_min`, as the
+required properties above give it (one named minimum per priced entry). Test:
 `fee_min_names_each_withdraw_entry` (the withdraw, the hidden withdraw and step A priced apart: each announced; each
 entry below its own minimum refused `POOL_FEE_BELOW_QUOTE`, at it queued; two token fixtures, one of the merged form
 for `feeHidden` and one of the two-step form for `feeA`, a token having one hidden-withdraw form, PQP-0003; fix
