@@ -6,6 +6,242 @@
 # Sources: git (branches, merges into dev, PR numbers), the layer table and the review records it cites,
 # docs/audit/ (INDEX.md, audited/), the specs' own status lines; checked 2026-12-14.
 
+# The order is by dependency, foundation first (owner 2026-12-14): a feature comes after the features it builds on.
+# groups: the table's headings; each starts at the feature its `first` names and runs to the next.
+groups = [
+  { name = "Accounts and signing", first = "UA registry and its records" },
+  { name = "Factory and governance", first = "Factory, deploy and releases" },
+  { name = "Tokens, pools and the DEX", first = "PQZ tokens" },
+  { name = "Services and chain families", first = "The node" },
+  { name = "SDK and apps", first = "The SDK" },
+  { name = "Across every layer", first = "Across every layer" },
+]
+
+[[feature]]
+name = "UA registry and its records"
+specs = [
+  "2026-11-19-registry-verify-only-kinds.md",
+  "2026-10-20-ua6-encryption-key-attributes.md",
+  "2026-10-25-ua8-portable-registrations.md",
+  "2026-11-02-msig-nested.md",
+]
+plans = [
+  "2026-10-12-ua-roadmap.md",
+  "2026-10-13-p6c-pq-kinds.md",
+  "2026-11-19-registry-verify-only-kinds.md",
+  "2026-10-20-ua6-encryption-key-attributes.md",
+  "2026-10-30-ua8-portable-registrations.md",
+  "2026-10-31-ua8-soroban.md",
+]
+rules = ["contracts/accounts.md"]
+note = "UA-6 and UA-8 specs: ruled by the owner, no AI review recorded. UA-8: EVM and Soroban built, NEAR and Algorand not. Nested `msig`: EVM built; its spec review (2026-11-03) names no reviewer"
+
+[[feature.part]]
+name = "generation 1"
+s = "–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "generation 2, verify-only kinds"
+s = "F◐C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "UA-6 encryption keys"
+s = "F–C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "UA-8 portable registrations"
+s = "F–C–"
+p = "F?C?"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "nested `msig`"
+s = "F?C?"
+p = "–"
+b = "dev◐"
+a = "–"
+
+[[feature]]
+name = "UA kinds: Falcon precompile"
+specs = ["2026-12-08-fndsa-precompile.md"]
+plans = ["2026-12-08-pqz-merkle-hash.md", "2026-12-05-pqz-anonymity-l2.md"]
+note = "Spec: Codex rounds 1 to 7 and Fable rounds on revisions 3 and 5, revision 10 one Codex round, clean not recorded. L1: the plugin side (Tasks 7a to 7d, 9a, 9b, 11a) and the prices merged with PR #87. L2: Part U of the PQZ pool's L2 plan, built on branch `pqz-pool-l2-u`, not merged"
+
+[[feature.part]]
+name = "L1 plugin"
+s = "F◐C◐"
+p = "F?C◐"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "L2 contract and deploy (Part U)"
+s = "F◐C◐"
+p = "F◐C◐"
+b = "branch pqz-pool-l2-u"
+a = "–"
+
+[[feature]]
+name = "UA kinds: `fndsa1024`"
+specs = ["2026-11-04-fndsa1024.md"]
+plans = ["2026-11-04-fndsa1024.md"]
+note = "Spec ruled by the owner (2026-11-04), no AI review recorded"
+
+[[feature.part]]
+s = "F–C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "UA kinds: `fndsa512-multi`"
+specs = ["2026-12-13-fndsa-multi-l01.md"]
+plans = ["2026-12-13-fndsa-multi-l01.md"]
+note = "Spec and plan written by Fable; Codex six passes, a fresh Fable verifier per finding, approve with fixes 2026-12-13 (one P3 open). No Fable review round recorded"
+
+[[feature.part]]
+name = "L0 aggregate proof, L1 precompile"
+s = "F?C✓"
+p = "F?C✓"
+b = "branch fndsa-multi-build"
+a = "–"
+
+[[feature]]
+name = "UA kinds: ML-DSA"
+specs = ["2026-11-04-mldsa87.md", "2026-11-15-mldsa-precompile-cache.md"]
+plans = ["2026-11-04-mldsa87.md"]
+note = "`mldsa87`: spec ruled by the owner (2026-11-04). The precompile or expanded-key cache: built from the spec, no plan"
+
+[[feature.part]]
+name = "`mldsa87`"
+s = "F–C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "L1 precompile or cache"
+s = "F◐C–"
+p = "–"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "UA kinds: `bls12381-multi`"
+specs = ["2026-11-19-bls12381-multi.md"]
+plans = ["2026-11-19-bls12381-multi.md"]
+note = "Fable's spec review answered in revision 2"
+
+[[feature.part]]
+s = "F◐C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "Signers: `ua-rs` and the `ua-*` libraries"
+specs = ["2026-11-05-ua-rs-sign.md", "2026-11-06-no-decryption-oracle.md", "2026-11-17-ua-rs-native.md"]
+plans = ["2026-11-05-ua-rs-sign.md", "2026-11-17-ua-rs-native.md", "2026-10-12-ua-roadmap.md"]
+rules = ["clients/ua-libraries.md"]
+note = "`ua-rs-sign`'s closing review T21 PLANNED; `ua-rs-native`'s T13 pending. No decryption oracle: in the ua-rs-sign plan (T15b to T15m); the reading layer outside this repository SPECIFIED"
+
+[[feature.part]]
+name = "`ua-rs` as the one signer, no decryption oracle"
+s = "F◐C◐"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "native keys"
+s = "F◐C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "`ua-*` kind libraries"
+s = "–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "Meta-transactions"
+specs = ["2026-10-27-metatx-split-design.md", "2026-11-04-ua-mtx-merge.md", "2026-11-09-service-pull.md"]
+plans = ["2026-10-27-metatx-split.md", "2026-11-04-ua-mtx-merge.md"]
+rules = ["contracts/metatx.md"]
+note = "The `ua*` / `mtx*` merge: reviewed by Claude, Fable and Codex. Service pull: in the ua-mtx-merge plan"
+
+[[feature.part]]
+name = "metatx split"
+s = "F?C?"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "`ua*` / `mtx*` merge"
+s = "F◐C◐"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "service pull"
+s = "F◐C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "Factory, deploy and releases"
+specs = [
+  "2026-11-07-factory-contract-index.md",
+  "2026-11-07-chain-neutral-releases.md",
+  "2026-11-09-t66b-library-organisation.md",
+  "2026-11-10-admin-not-owner.md",
+  "2026-11-12-rescue-vault.md",
+]
+plans = ["2026-11-04-ua-mtx-merge.md"]
+note = "Chain-neutral releases: §2 to §4, §4.4, §6.1 to §6.4 built. Admin, not owner: round 3r (`ua-mtx-3r`, in `dev`). Rescue vault: no named spec review"
+
+[[feature.part]]
+name = "factory index, releases, T66b, admin"
+s = "F◐C–"
+p = "F?C?"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "rescue vault"
+s = "F?C?"
+p = "–"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "Governance"
+specs = ["2026-11-02-governance.md", "2026-11-04-governance-ua-identity.md"]
+plans = ["2026-11-03-governance.md"]
+note = "Spec reviewed by Claude, Codex and agy (2026-11-03), then a final Fable review; identity by UA ruled by the owner (2026-11-04)"
+
+[[feature.part]]
+s = "F◐C◐"
+p = "F?C?"
+b = "dev"
+a = "–"
+
 [[feature]]
 name = "PQZ tokens"
 specs = [
@@ -101,6 +337,58 @@ name = "L2 `*_ZETHER` kinds"
 s = "F✓C–"
 p = "F?C?"
 b = "dev"
+a = "–"
+
+[[feature]]
+name = "Wrapped kinds: limits and caps"
+specs = ["2026-11-10-wrap-limits.md", "2026-11-13-burner-wrap-caps.md"]
+rules = ["contracts/token-wrappers.md"]
+note = "Burner and caps: EVM, node and clients built (`burner-wrap-caps`, in `dev`); the other families follow in their rounds"
+
+[[feature.part]]
+s = "F◐C–"
+p = "–"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "Regulated kinds"
+specs = ["2026-11-05-regulated-kinds.md", "2026-11-05-pay-meta-tax.md", "2026-11-10-token-lists.md"]
+plans = ["2026-11-04-ua-mtx-merge.md"]
+note = "Kinds 8 to 13 and payment metadata (3e) in the ua-mtx-merge plan. Token lists: round 3s (`ua-mtx-3s`, in `dev`), Fable only"
+
+[[feature.part]]
+name = "kinds 8 to 13, payment metadata"
+s = "F◐C◐"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "KYC, allow and deny lists"
+s = "F◐C–"
+p = "–"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "Public wraps"
+specs = ["2026-12-04-public-wraps.md"]
+plans = ["2026-12-04-public-wraps.md"]
+note = "Spec and plan join `dev` with branch `docs-to-dev-20261214`. S◐: the publish order PWR-0016 as rewritten by the owner rulings of 2026-12-14 had five Codex rounds (2026-12-14: three P2, then one, one, one and three, each fixed; the last three by the owner ruling of that day: the SDK's approval check withdrawn, the order enforced on-chain by the release's `validateEnv`, SPECIFIED); its re-review is owed. This row is the review record the spec refers to. Part B waits for the pool releases (PWR-0011)"
+
+[[feature.part]]
+name = "Part A: factory entry, node, SDK"
+s = "F◐C◐"
+p = "F◐C◐"
+b = "branch public-wraps-build"
+a = "–"
+
+[[feature.part]]
+name = "Part B: token hook"
+s = "F◐C◐"
+p = "F◐C◐"
+b = "–"
 a = "–"
 
 [[feature]]
@@ -249,237 +537,6 @@ b = "–"
 a = "–"
 
 [[feature]]
-name = "Public wraps"
-specs = ["2026-12-04-public-wraps.md"]
-plans = ["2026-12-04-public-wraps.md"]
-note = "Spec and plan join `dev` with branch `docs-to-dev-20261214`. S◐: the publish order PWR-0016 as rewritten by the owner rulings of 2026-12-14 had five Codex rounds (2026-12-14: three P2, then one, one, one and three, each fixed; the last three by the owner ruling of that day: the SDK's approval check withdrawn, the order enforced on-chain by the release's `validateEnv`, SPECIFIED); its re-review is owed. This row is the review record the spec refers to. Part B waits for the pool releases (PWR-0011)"
-
-[[feature.part]]
-name = "Part A: factory entry, node, SDK"
-s = "F◐C◐"
-p = "F◐C◐"
-b = "branch public-wraps-build"
-a = "–"
-
-[[feature.part]]
-name = "Part B: token hook"
-s = "F◐C◐"
-p = "F◐C◐"
-b = "–"
-a = "–"
-
-[[feature]]
-name = "UA registry and its records"
-specs = [
-  "2026-11-19-registry-verify-only-kinds.md",
-  "2026-10-20-ua6-encryption-key-attributes.md",
-  "2026-10-25-ua8-portable-registrations.md",
-  "2026-11-02-msig-nested.md",
-]
-plans = [
-  "2026-10-12-ua-roadmap.md",
-  "2026-10-13-p6c-pq-kinds.md",
-  "2026-11-19-registry-verify-only-kinds.md",
-  "2026-10-20-ua6-encryption-key-attributes.md",
-  "2026-10-30-ua8-portable-registrations.md",
-  "2026-10-31-ua8-soroban.md",
-]
-rules = ["contracts/accounts.md"]
-note = "UA-6 and UA-8 specs: ruled by the owner, no AI review recorded. UA-8: EVM and Soroban built, NEAR and Algorand not. Nested `msig`: EVM built; its spec review (2026-11-03) names no reviewer"
-
-[[feature.part]]
-name = "generation 1"
-s = "–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "generation 2, verify-only kinds"
-s = "F◐C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "UA-6 encryption keys"
-s = "F–C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "UA-8 portable registrations"
-s = "F–C–"
-p = "F?C?"
-b = "dev◐"
-a = "–"
-
-[[feature.part]]
-name = "nested `msig`"
-s = "F?C?"
-p = "–"
-b = "dev◐"
-a = "–"
-
-[[feature]]
-name = "UA kinds: Falcon precompile"
-specs = ["2026-12-08-fndsa-precompile.md"]
-plans = ["2026-12-08-pqz-merkle-hash.md", "2026-12-05-pqz-anonymity-l2.md"]
-note = "Spec: Codex rounds 1 to 7 and Fable rounds on revisions 3 and 5, revision 10 one Codex round, clean not recorded. L1: the plugin side (Tasks 7a to 7d, 9a, 9b, 11a) and the prices merged with PR #87. L2: Part U of the PQZ pool's L2 plan, built on branch `pqz-pool-l2-u`, not merged"
-
-[[feature.part]]
-name = "L1 plugin"
-s = "F◐C◐"
-p = "F?C◐"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "L2 contract and deploy (Part U)"
-s = "F◐C◐"
-p = "F◐C◐"
-b = "branch pqz-pool-l2-u"
-a = "–"
-
-[[feature]]
-name = "UA kinds: `fndsa1024`"
-specs = ["2026-11-04-fndsa1024.md"]
-plans = ["2026-11-04-fndsa1024.md"]
-note = "Spec ruled by the owner (2026-11-04), no AI review recorded"
-
-[[feature.part]]
-s = "F–C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "UA kinds: `fndsa512-multi`"
-specs = ["2026-12-13-fndsa-multi-l01.md"]
-plans = ["2026-12-13-fndsa-multi-l01.md"]
-note = "Spec and plan written by Fable; Codex six passes, a fresh Fable verifier per finding, approve with fixes 2026-12-13 (one P3 open). No Fable review round recorded"
-
-[[feature.part]]
-name = "L0 aggregate proof, L1 precompile"
-s = "F?C✓"
-p = "F?C✓"
-b = "branch fndsa-multi-build"
-a = "–"
-
-[[feature]]
-name = "UA kinds: ML-DSA"
-specs = ["2026-11-04-mldsa87.md", "2026-11-15-mldsa-precompile-cache.md"]
-plans = ["2026-11-04-mldsa87.md"]
-note = "`mldsa87`: spec ruled by the owner (2026-11-04). The precompile or expanded-key cache: built from the spec, no plan"
-
-[[feature.part]]
-name = "`mldsa87`"
-s = "F–C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "L1 precompile or cache"
-s = "F◐C–"
-p = "–"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "UA kinds: `bls12381-multi`"
-specs = ["2026-11-19-bls12381-multi.md"]
-plans = ["2026-11-19-bls12381-multi.md"]
-note = "Fable's spec review answered in revision 2"
-
-[[feature.part]]
-s = "F◐C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "PqChat"
-specs = [
-  "2026-10-25-ua7-pq-e2e-sessions.md",
-  "2026-11-07-pqchat-public-topics.md",
-  "2026-11-17-pqchat-core.md",
-  "2026-11-23-pqchat-treekem.md",
-  "2026-11-25-treekem-pathless-add.md",
-  "2026-11-27-scaas-matrix.md",
-]
-plans = [
-  "2026-11-04-ua7-pqchat.md",
-  "2026-11-04-ua-mtx-merge.md",
-  "2026-11-17-pqchat-core.md",
-  "2026-11-23-pqchat-treekem.md",
-  "2026-11-23-pqchat-signatures.md",
-  "2026-11-27-scaas-matrix.md",
-]
-rules = ["contracts/pqchat.md"]
-note = "Sessions: the contract built. TreeKEM: T4's whole-set guard and T5 to T10 not built. Path-less Adds: also reviewed by Claude; the delta's §5 not built. `scaas-matrix`: built except wasm32. Public topics: in the ua-mtx-merge plan (3c)"
-
-[[feature.part]]
-name = "sessions (UA-7)"
-s = "F◐C–"
-p = "F?C?"
-b = "dev◐"
-a = "–"
-
-[[feature.part]]
-name = "public topics, `pqchat-core`"
-s = "F◐C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "TreeKEM mode 1"
-s = "F◐C◐"
-p = "F◐C◐"
-b = "dev◐"
-a = "–"
-
-[[feature.part]]
-name = "path-less Adds"
-s = "F◐C–"
-p = "–"
-b = "dev◐"
-a = "–"
-
-[[feature.part]]
-name = "`scaas-matrix`"
-s = "F◐C–"
-p = "F?C?"
-b = "dev◐"
-a = "–"
-
-[[feature]]
-name = "PqVault"
-specs = ["2026-11-17-pqvault.md"]
-plans = ["2026-11-17-pqvault.md"]
-note = "The contract and `pqvault-core`; two Fable review rounds, applied"
-
-[[feature.part]]
-s = "F◐C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "Governance"
-specs = ["2026-11-02-governance.md", "2026-11-04-governance-ua-identity.md"]
-plans = ["2026-11-03-governance.md"]
-note = "Spec reviewed by Claude, Codex and agy (2026-11-03), then a final Fable review; identity by UA ruled by the owner (2026-11-04)"
-
-[[feature.part]]
-s = "F◐C◐"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature]]
 name = "DEX"
 specs = ["2026-10-30-dex-round-design.md", "2026-11-10-dex-liquidity.md"]
 plans = ["2026-10-30-dex-round.md"]
@@ -497,185 +554,6 @@ name = "liquidity"
 s = "F◐C–"
 p = "–"
 b = "dev"
-a = "–"
-
-[[feature]]
-name = "Meta-transactions"
-specs = ["2026-10-27-metatx-split-design.md", "2026-11-04-ua-mtx-merge.md", "2026-11-09-service-pull.md"]
-plans = ["2026-10-27-metatx-split.md", "2026-11-04-ua-mtx-merge.md"]
-rules = ["contracts/metatx.md"]
-note = "The `ua*` / `mtx*` merge: reviewed by Claude, Fable and Codex. Service pull: in the ua-mtx-merge plan"
-
-[[feature.part]]
-name = "metatx split"
-s = "F?C?"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "`ua*` / `mtx*` merge"
-s = "F◐C◐"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "service pull"
-s = "F◐C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "Factory, deploy and releases"
-specs = [
-  "2026-11-07-factory-contract-index.md",
-  "2026-11-07-chain-neutral-releases.md",
-  "2026-11-09-t66b-library-organisation.md",
-  "2026-11-10-admin-not-owner.md",
-  "2026-11-12-rescue-vault.md",
-]
-plans = ["2026-11-04-ua-mtx-merge.md"]
-note = "Chain-neutral releases: §2 to §4, §4.4, §6.1 to §6.4 built. Admin, not owner: round 3r (`ua-mtx-3r`, in `dev`). Rescue vault: no named spec review"
-
-[[feature.part]]
-name = "factory index, releases, T66b, admin"
-s = "F◐C–"
-p = "F?C?"
-b = "dev◐"
-a = "–"
-
-[[feature.part]]
-name = "rescue vault"
-s = "F?C?"
-p = "–"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "Regulated kinds"
-specs = ["2026-11-05-regulated-kinds.md", "2026-11-05-pay-meta-tax.md", "2026-11-10-token-lists.md"]
-plans = ["2026-11-04-ua-mtx-merge.md"]
-note = "Kinds 8 to 13 and payment metadata (3e) in the ua-mtx-merge plan. Token lists: round 3s (`ua-mtx-3s`, in `dev`), Fable only"
-
-[[feature.part]]
-name = "kinds 8 to 13, payment metadata"
-s = "F◐C◐"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "KYC, allow and deny lists"
-s = "F◐C–"
-p = "–"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "Wrapped kinds: limits and caps"
-specs = ["2026-11-10-wrap-limits.md", "2026-11-13-burner-wrap-caps.md"]
-rules = ["contracts/token-wrappers.md"]
-note = "Burner and caps: EVM, node and clients built (`burner-wrap-caps`, in `dev`); the other families follow in their rounds"
-
-[[feature.part]]
-s = "F◐C–"
-p = "–"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "Signers: `ua-rs` and the `ua-*` libraries"
-specs = ["2026-11-05-ua-rs-sign.md", "2026-11-06-no-decryption-oracle.md", "2026-11-17-ua-rs-native.md"]
-plans = ["2026-11-05-ua-rs-sign.md", "2026-11-17-ua-rs-native.md", "2026-10-12-ua-roadmap.md"]
-rules = ["clients/ua-libraries.md"]
-note = "`ua-rs-sign`'s closing review T21 PLANNED; `ua-rs-native`'s T13 pending. No decryption oracle: in the ua-rs-sign plan (T15b to T15m); the reading layer outside this repository SPECIFIED"
-
-[[feature.part]]
-name = "`ua-rs` as the one signer, no decryption oracle"
-s = "F◐C◐"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "native keys"
-s = "F◐C–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature.part]]
-name = "`ua-*` kind libraries"
-s = "–"
-p = "F?C?"
-b = "dev"
-a = "–"
-
-[[feature]]
-name = "The SDK"
-specs = [
-  "2026-11-17-scaas-sdk.md",
-  "2026-11-17-scaas-rpc.md",
-  "2026-11-27-user-profiles.md",
-  "2026-11-28-qr-payloads.md",
-  "2026-11-27-scaas-cli.md",
-  "2026-12-08-confidential-op-lifecycle.md",
-  "2026-12-08-before-confirmation.md",
-]
-plans = ["2026-11-17-scaas-sdk.md", "2026-11-17-scaas-rpc.md", "2026-11-27-user-profiles.md"]
-rules = ["clients/scaas-sdk.md"]
-note = "The bindings (T20 to T20h) and the CLI (T22): in the scaas-sdk plan; the bindings are specified in the scaas-sdk spec. QR payloads: a frame. Lifecycle (S3) and before confirmation (S4): Fable four times, the owner cancelled the Codex review; their BUILT parts are those already on `dev`"
-
-[[feature.part]]
-name = "`scaas-sdk` with its bindings, `scaas-rpc`, profiles"
-s = "F◐C–"
-p = "F?C?"
-b = "dev◐"
-a = "–"
-
-[[feature.part]]
-name = "the CLI `scaas`"
-s = "F–C–"
-p = "F?C?"
-b = "dev◐"
-a = "–"
-
-[[feature.part]]
-name = "QR payloads"
-s = "F◐C–"
-p = "–"
-b = "–"
-a = "–"
-
-[[feature.part]]
-name = "lifecycle, before confirmation"
-s = "F◐C–"
-p = "–"
-b = "dev◐"
-a = "–"
-
-[[feature]]
-name = "`scaas-app`"
-note = "A separate repository (L7); no spec or plan here, its build is not recorded in this repository"
-
-[[feature.part]]
-s = "–"
-p = "–"
-b = "?"
-a = "–"
-
-[[feature]]
-name = "`scaas-tui`"
-specs = ["2026-11-17-scaas-tui.md"]
-plans = ["2026-11-17-scaas-tui.md"]
-note = "Built on branch `scaas-tui`, not merged"
-
-[[feature.part]]
-s = "F◐C–"
-p = "F?C?"
-b = "branch scaas-tui"
 a = "–"
 
 [[feature]]
@@ -753,6 +631,139 @@ name = "ICP"
 s = "F?C?"
 p = "–"
 b = "dev◐"
+a = "–"
+
+[[feature]]
+name = "The SDK"
+specs = [
+  "2026-11-17-scaas-sdk.md",
+  "2026-11-17-scaas-rpc.md",
+  "2026-11-27-user-profiles.md",
+  "2026-11-28-qr-payloads.md",
+  "2026-11-27-scaas-cli.md",
+  "2026-12-08-confidential-op-lifecycle.md",
+  "2026-12-08-before-confirmation.md",
+]
+plans = ["2026-11-17-scaas-sdk.md", "2026-11-17-scaas-rpc.md", "2026-11-27-user-profiles.md"]
+rules = ["clients/scaas-sdk.md"]
+note = "The bindings (T20 to T20h) and the CLI (T22): in the scaas-sdk plan; the bindings are specified in the scaas-sdk spec. QR payloads: a frame. Lifecycle (S3) and before confirmation (S4): Fable four times, the owner cancelled the Codex review; their BUILT parts are those already on `dev`"
+
+[[feature.part]]
+name = "`scaas-sdk` with its bindings, `scaas-rpc`, profiles"
+s = "F◐C–"
+p = "F?C?"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "the CLI `scaas`"
+s = "F–C–"
+p = "F?C?"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "QR payloads"
+s = "F◐C–"
+p = "–"
+b = "–"
+a = "–"
+
+[[feature.part]]
+name = "lifecycle, before confirmation"
+s = "F◐C–"
+p = "–"
+b = "dev◐"
+a = "–"
+
+[[feature]]
+name = "PqVault"
+specs = ["2026-11-17-pqvault.md"]
+plans = ["2026-11-17-pqvault.md"]
+note = "The contract and `pqvault-core`; two Fable review rounds, applied"
+
+[[feature.part]]
+s = "F◐C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature]]
+name = "PqChat"
+specs = [
+  "2026-10-25-ua7-pq-e2e-sessions.md",
+  "2026-11-07-pqchat-public-topics.md",
+  "2026-11-17-pqchat-core.md",
+  "2026-11-23-pqchat-treekem.md",
+  "2026-11-25-treekem-pathless-add.md",
+  "2026-11-27-scaas-matrix.md",
+]
+plans = [
+  "2026-11-04-ua7-pqchat.md",
+  "2026-11-04-ua-mtx-merge.md",
+  "2026-11-17-pqchat-core.md",
+  "2026-11-23-pqchat-treekem.md",
+  "2026-11-23-pqchat-signatures.md",
+  "2026-11-27-scaas-matrix.md",
+]
+rules = ["contracts/pqchat.md"]
+note = "Sessions: the contract built. TreeKEM: T4's whole-set guard and T5 to T10 not built. Path-less Adds: also reviewed by Claude; the delta's §5 not built. `scaas-matrix`: built except wasm32. Public topics: in the ua-mtx-merge plan (3c)"
+
+[[feature.part]]
+name = "sessions (UA-7)"
+s = "F◐C–"
+p = "F?C?"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "public topics, `pqchat-core`"
+s = "F◐C–"
+p = "F?C?"
+b = "dev"
+a = "–"
+
+[[feature.part]]
+name = "TreeKEM mode 1"
+s = "F◐C◐"
+p = "F◐C◐"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "path-less Adds"
+s = "F◐C–"
+p = "–"
+b = "dev◐"
+a = "–"
+
+[[feature.part]]
+name = "`scaas-matrix`"
+s = "F◐C–"
+p = "F?C?"
+b = "dev◐"
+a = "–"
+
+[[feature]]
+name = "`scaas-app`"
+note = "A separate repository (L7); no spec or plan here, its build is not recorded in this repository"
+
+[[feature.part]]
+s = "–"
+p = "–"
+b = "?"
+a = "–"
+
+[[feature]]
+name = "`scaas-tui`"
+specs = ["2026-11-17-scaas-tui.md"]
+plans = ["2026-11-17-scaas-tui.md"]
+note = "Built on branch `scaas-tui`, not merged"
+
+[[feature.part]]
+s = "F◐C–"
+p = "F?C?"
+b = "branch scaas-tui"
 a = "–"
 
 [[feature]]
