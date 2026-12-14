@@ -44,6 +44,7 @@ mod hidden;
 mod issue;
 mod kept;
 mod view;
+mod withdraw;
 pub use custody::{
     custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
     CustodyVerdict,
@@ -75,6 +76,9 @@ pub use view::{
     ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
     POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
+#[cfg(feature = "vectors")]
+pub use withdraw::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
+pub use withdraw::{CreditBytes, LinkBytes, WithdrawBytes, WithdrawStmtBytes};
 
 thread_local! {
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };

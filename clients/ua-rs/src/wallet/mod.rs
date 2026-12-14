@@ -180,12 +180,16 @@ pub use pool::{
     vectors_pool_fs, vectors_pool_key_uses, vectors_pool_views, vectors_record_key_aad,
     vectors_seal_to, vectors_view_key_parse, PoolChain,
 };
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
 #[cfg(feature = "zether")]
 pub use pool::{
     zether_pool_view_import, Dedication, KemRecordPair, ViewFull, ViewIncoming, ViewKeyExport,
     ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
     POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
+#[cfg(feature = "zether")]
+pub use pool::{CreditBytes, LinkBytes, WithdrawBytes, WithdrawStmtBytes};
 #[cfg(feature = "zether")]
 pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 #[cfg(feature = "key-handles")]
