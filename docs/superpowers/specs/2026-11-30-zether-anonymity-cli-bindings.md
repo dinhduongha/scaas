@@ -170,6 +170,11 @@ behaviour is today's, `--yes` answering every confirm but a seed's reveal.
    ZAP-0076's Change): all eight, each reading every pool row of ZAP-0079 with its refusal lists, `ua-dart` in Dart.
    `ua-dart` holds no secret (owner 2026-12-14; ZAP-0076's Change of that date, which replaces "`ua-dart` in
    Dart"): it builds the structs, the digests and the display check in Dart; the derivations, the delivery and
-   every signature are `ua-dart-frb`'s, in Rust.
+   every signature are `ua-dart-frb`'s, in Rust. `ua-dart` neither proves nor reads the pool (owner 2026-12-14).
 8. **The browser.** No figure exists for a pool proof on wasm32 without threads against ZAP-0060's window. Measure
-   with the L4 build, or leave the pool out of the web build until bridge mode?
+   with the L4 build, or leave the pool out of the web build until bridge mode? **Answered in part** (owner
+   2026-12-14; ZAP-0076's Change of that date): where the pool runs on the web is settled. For a JS client and for
+   Dart compiled to the web alike it runs through `ua-rs` compiled to wasm (the PLANNED wasm-bindgen browser
+   binding, Dart through `dart:js_interop`), with no pure-Dart cryptography or prover; a secret stays in the wasm
+   linear memory behind an opaque handle and only public data crosses the JS or Dart boundary. The figure, and
+   with it when the web build takes the pool, stays open.

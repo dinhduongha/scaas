@@ -575,3 +575,16 @@ for each signing row, the signature `ua-dart-frb` returns verifies over the dige
 named fields; the package exports no call that takes, returns or derives a secret (a seed, a derived key, a KEM
 secret, a signing key) and none that signs, derives, seals, opens or proves; mutants on a builder, a digest and the
 display check.
+
+**The same Change: the pool's calls in Dart, and the web** (owner 2026-12-14, stated directly). (1) `ua-dart`
+neither proves nor reads the pool: this is the owner's ruling, not only what follows from "no secret in Dart".
+(2) On the web, for a JS client and for Dart compiled to the web alike, the pool runs through `ua-rs` compiled to
+wasm: the wasm-bindgen browser binding of `ua-rs`, PLANNED
+([ua-libraries](../../clients/ua-libraries.md#wasm-browser-binding)), which Dart reaches through
+`dart:js_interop`. `ua-dart-frb` has no web build (its `SecretBytes` needs `dart:ffi`), so on the web that binding
+stands where `ua-dart-frb` stands elsewhere; beyond `ua-dart`'s public builders, digests and display check there
+is no pure-Dart cryptography and no pure-Dart prover. (3) On the web a secret stays in the wasm linear memory
+behind an opaque handle, and only public data crosses the JS or Dart boundary, in line with `ua-dart-frb`'s
+Rust-owned `SecretBytes` rule of 2026-11-06 ([CLI-UAL-0005](../../clients/ua-libraries.md#CLI-UAL-0005)). The
+binding stays PLANNED: this names where the pool runs on the web and builds nothing, and whether a pool proof fits
+a browser is not claimed (the bindings spec's §28.10). The same holds for the Zether pool (ZAP-0076).
