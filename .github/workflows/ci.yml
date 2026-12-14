@@ -56,7 +56,12 @@
 #                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi, tests/fndsa.rs and fndsa_vectors.rs included; ffi/offchain --test pool); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first); nethermind/mldsa_rows.mjs --check (FP-7);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15,
-#                  pool_merkle (op 13) and the Falcon export's fndsa run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/)
+#                  pool_merkle (op 13), the Falcon export's fndsa and fndsa512-multi's fndsa_multi run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/);
+#                  gate.sh's step fndsa-multi (spec CTR-PQZ-0055), wasm-bindgen-cli 0.2.130: fndsa-multi/backends.sh gate = locks
+#                  (scripts/aerie_lock_check.py sources and lock on the workspaces fndsa-multi, fndsa-multi/wasm32 and fuzz),
+#                  tests (cargo test --locked --release, default and --features test-hooks), native (per back-end of the CPU:
+#                  scalar, avx2; cargo test --test vectors and fndsa-multi-vectors --check), wasm32 (wasm32/run.sh's entropy grid;
+#                  every vector row in wasm32 with and without simd128 under Node = native, kat-8 proved in wasm32 verifies natively)
 #   fndsa-multi-arm64: on ubuntu-24.04-arm (owner 2026-12-14: the NEON path on CI); scripts/vendor.sh install core, then check core;
 #                  in pqz-core/fndsa-multi: ./backends.sh native, the x86-64 run's commands: per back-end of the CPU (scalar,
 #                  neon; AERIE_SIMD_BACKEND, AERIE_KECCAK_BACKEND, --features test-hooks,backend-override) cargo test --locked
@@ -1030,6 +1035,7 @@ jobs:
             pqz-core/pqzh/ligero
             pqz-core/ffi/wallet-wasm
             pqz-core/fuzz
+            pqz-core/fndsa-multi
       # clang 18 as `clang` (Ubuntu 26.04's image carries clang 20 to 22): the C core's compiler of record, and clang-18 /
       # libFuzzer of fuzz/build.sh; LLVM's own bin first on PATH, so cc (gcc) and every other tool stay the image's
       - name: clang 18, lld 18, libFuzzer
@@ -1123,6 +1129,13 @@ jobs:
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
           # the oracle's unit tests (op15_expectation_exact: op 15's digest for exactly 0f00000000, the pool self-test)
           (cd fuzz && cargo test --release)
+      # fndsa512-multi (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10): gate.sh's step fndsa-multi; its wasm32
+      # run needs the CLI at the lock's wasm-bindgen (the glue of getrandom's `js` backend, which Aerie's prover reaches)
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
+        with:
+          tool: wasm-bindgen@0.2.130
+      - name: fndsa512-multi (backends.sh gate - locks, tests, native back-ends, wasm32)
+        run: fndsa-multi/backends.sh gate || { tail -n 60 fndsa-multi/target/backends/*.log; exit 1; }
 
   # fndsa512-multi on AArch64 (plan 2026-12-13-fndsa-multi-l01 Task 9; owner 2026-12-14: the NEON path runs on CI): every
   # vector row and every proof with the scalar and the NEON back-ends, the commands of the x86-64 run

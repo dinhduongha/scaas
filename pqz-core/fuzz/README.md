@@ -161,6 +161,15 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   1,793 + 65,536 bytes, the long timed row of FP-7 revision 10), not the 512 of the edit-script targets; `run.sh`
   refuses, before the campaign, an input longer than that in any directory the campaign reads (the seeds, the work
   corpus, `corpus/fndsa/`, `regress/fndsa/`). `run.sh fndsa <seconds>`.
+- **Target `fndsa_multi`** (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10; UNAUDITED): the fndsa512-multi
+  precompile input (CTR-PQZ-0052) through `fndsa_multi::verify` (the crate `pqz-core/fndsa-multi`, not `pqz-ffi`), over
+  edited valid inputs. Oracle (`pqz_fuzz_fndsa_multi`): the same result twice; never `Fault`; `Ok` only on an unmodified
+  `kat` input and every `kat` input `Ok` (an edited input that verifies is a wrong accept or a malleable encoding). The
+  summary line counts the results per refusal name. Seeds: every `kat` and `negative` input of
+  `smartcontracts/vectors/fndsa-multi/vectors.json`; `fndsa_multi_honest.bin` the `kat` inputs; `seeds.py` reads both
+  back and compares them with the file. `-max_len=552340` (`MAX_INPUT` 548,244 and 4,096 more, so `ProofTooLong` is
+  reachable); `run.sh` refuses a longer input as for `fndsa`. Its inputs are above 512 bytes, so `corpus/fndsa_multi/`
+  stays empty: the seeds come from the vectors at each run. `run.sh fndsa_multi <seconds>`.
 
 `regress/valid/` holds valid inputs from outside the vectors, which the oracle must know as honest. Today it holds one
 file, `fixture-disclose-receiver-rnd33`:

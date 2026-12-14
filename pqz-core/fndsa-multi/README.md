@@ -19,7 +19,7 @@
 | `tests/prove.rs` | feature `test-hooks`: valid records, the message length, counts and keys, a signature valid only under FN-DSA framing, the non-canonical bodies (−0, 2,048, a non-zero tail), the self-verify |
 | `tests/entropy_check.rs` | the integer min-entropy check of Akita patch `0001` against the float oracle |
 | `wasm32/` | the same check natively and in `wasm32-unknown-unknown` under Node (`run.sh`); the vector reports and kat-8 proved in wasm32 (`vectors.mjs`, for `backends.sh`) |
-| `backends.sh` | Task 9: every vector row and proof per back-end of the CPU (`native`: scalar, AVX2; scalar and NEON on CI's arm64 job; AVX-512 path: upstream selection kept, not tested (owner 2026-12-14)), in wasm32 with and without `simd128` (`wasm32`), peak memory at N = 1, 64, 512 (`peak`), the panics before the clock patch (`red`); through `scripts/capped` |
+| `backends.sh` | Task 9: every vector row and proof per back-end of the CPU (`native`: scalar, AVX2; scalar and NEON on CI's arm64 job; AVX-512 path: upstream selection kept, not tested (owner 2026-12-14)), in wasm32 with and without `simd128` (`wasm32`), peak memory at N = 1, 64, 512 (`peak`), the panics before the clock patch (`red`); Task 10: the lock and source checks of CTR-PQZ-0049 on this crate, `wasm32/` and `../fuzz` (`locks`), the crate's tests (`tests`), the entropy grid (`grid`), and `gate` = locks, tests, native, grid, wasm32 (`pqz-core/gate.sh`'s step `fndsa-multi`, CI's `pqz` job); through `scripts/capped` |
 
 ## Inventory of the verify path (plan Task 2)
 

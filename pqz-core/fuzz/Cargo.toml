@@ -21,6 +21,9 @@ pqz-offchain = { path = "../ffi/offchain", default-features = false }
 # the op's optimised code; feature `pool`, which build.sh sets at a set with PQZH (the set feature reaches this crate
 # through pqz-ffi's own `pqzh-ligero?/set-<set>`)
 pqzh-ligero = { path = "../pqzh/ligero", default-features = false, optional = true }
+# target `fndsa_multi` (plan 2026-12-13-fndsa-multi-l01 Task 10): the fndsa512-multi verifier, the crate's `verify` (no
+# `prove`); the vendored Aerie and Akita (scripts/vendor.sh group core)
+fndsa-multi = { path = "../fndsa-multi" }
 
 [features]
 # the parameter set (pqz-core/params/sets/<set>, one per build): n2304-kmax4096 by default (pqz-ffi's); build.sh: PQZ_SET

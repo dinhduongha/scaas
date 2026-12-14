@@ -103,6 +103,11 @@ JOBS = {
         "pqz-core/nethermind/mldsa-rows.json",
         # the @noble/post-quantum version mldsa_rows.mjs --check regenerates with
         "clients/clientkeys/package-lock.json",
+        # fndsa512-multi (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10): gate.sh's step fndsa-multi
+        # (backends.sh gate: the lock and source checks, the crate's tests, every back-end, wasm32) and its fuzz target
+        "pqz-core/fndsa-multi/",
+        "smartcontracts/vectors/fndsa-multi/",
+        "scripts/aerie_lock_check.py",
     ]
     + VENDOR
     + RT,
@@ -316,8 +321,9 @@ VECTORS_READ = {
 
 
 # Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
-# core group the pqz job installs and checks; matched before the Markdown rule
-MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"]}
+# core group the pqz job installs and checks; Aerie's, whose tables of allowed lock differences aerie_lock_check.py reads
+# (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); matched before the Markdown rule
+MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"], "vendor/aerie-49b6c21.VENDORED.md": ["pqz"]}
 
 
 def readers(p):
@@ -570,6 +576,14 @@ if __name__ == "__main__":
         not needed(["pqz-core/ffi/src/x.rs"])["fndsa-multi-arm64"]
         and not needed(["vendor/aerie-49b6c21.VENDORED.md"])["fndsa-multi-arm64"]
     )
+    # the pqz job's fndsa512-multi step (plan 2026-12-13-fndsa-multi-l01 Task 10) and what its lock check reads
+    for p in (
+        "pqz-core/fndsa-multi/backends.sh",
+        "smartcontracts/vectors/fndsa-multi/vectors.json",
+        "scripts/aerie_lock_check.py",
+        "vendor/aerie-49b6c21.VENDORED.md",
+    ):
+        assert needed([p])["pqz"], p
     # Markdown and everything under runs/ start only `docs`; code beside them still counts
     only_docs = {j: j == "docs" for j in JOBS}
     for p in (

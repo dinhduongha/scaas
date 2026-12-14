@@ -123,6 +123,15 @@ FMANIFEST = "pqz-core/fndsa-multi/Cargo.toml"
 WASM_LIB = "pqz-core/fndsa-multi/wasm32/src/lib.rs"
 WASM_JS = "pqz-core/fndsa-multi/wasm32/vectors.mjs"
 BACKENDS_WASM32 = "scripts/capped pqz-core/fndsa-multi/backends.sh wasm32"
+FUZZ_LIB = "pqz-core/fuzz/src/lib.rs"
+FUZZ_SEEDS = "pqz-core/fuzz/seeds.py"
+FUZZ_RUN = "pqz-core/fuzz/run.sh"
+CI_CHANGES = ".github/ci_changes.py"
+# the fuzz targets built apart (build/fuzz-mutant, git-ignored), then 10 s of fndsa_multi; its log there too
+FUZZ_MUTANT = (
+    "scripts/capped bash -c 'export PQZ_BUILD_TAG=mutant CARGO_BUILD_JOBS=2 && pqz-core/fuzz/build.sh >/dev/null && "
+    "pqz-core/fuzz/run.sh fndsa_multi 10 ../../build/fuzz-mutant/log'"
+)
 
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
@@ -504,6 +513,34 @@ TASKS = {
               "Buffer.concat([prefix, Buffer.from(m.kat8_proof()).map((b, i, a) => (i === a.length - 1 ? b ^ 1 : b))])")],
             BACKENDS_WASM32,
             "does not verify natively",
+        ),
+    ],
+    # Task 10 (CTR-PQZ-0055): the fuzz target's oracle, its seeds and length bound; the pqz job's change detection
+    "t10": [
+        (
+            "the fuzz oracle's honest-input match inverted (a kat input counted as edited)",
+            [(FUZZ_LIB, "        .any(|h| h == inp);\n", "        .any(|h| h != inp);\n")],
+            FUZZ_MUTANT,
+            "pqz-fuzz FINDING (fndsa_multi)",
+        ),
+        (
+            "the fuzz seeds' honest file written without its first kat input",
+            [(FUZZ_SEEDS, "        for b in kat:\n", "        for b in kat[1:]:\n")],
+            "bash -c 'T=$(mktemp -d) && trap \"rm -rf $T\" EXIT && python3 -I pqz-core/fuzz/seeds.py $T'",
+            "seeds.py check: seeds/fndsa_multi/",
+        ),
+        (
+            "the fuzz target's -max_len below the longest kat input",
+            [(FUZZ_RUN, "fndsa_multi) ML=552340 ;;", "fndsa_multi) ML=65536 ;;")],
+            FUZZ_MUTANT,
+            "longer than -max_len=65536",
+        ),
+        (
+            "the pqz job not started by a change to the crate, its vectors or the lock check",
+            [(CI_CHANGES, '        "pqz-core/fndsa-multi/",\n        "smartcontracts/vectors/fndsa-multi/",\n'
+              '        "scripts/aerie_lock_check.py",\n', "")],
+            "python3 -I .github/ci_changes.py",
+            "AssertionError",
         ),
     ],
 }

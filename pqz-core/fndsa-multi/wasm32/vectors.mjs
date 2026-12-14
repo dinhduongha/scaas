@@ -14,7 +14,9 @@ let report;
 try {
   report = mode === "verify" ? m.run_verify(json) : m.run_prove(json);
 } catch (err) {
-  process.stderr.write(`wasm32 ${mode}: panic: ${m.panic_message() || "(none)"}\nwasm32 ${mode}: trapped (${err.message})\n`);
+  process.stderr.write(
+    `wasm32 ${mode}: panic: ${m.panic_message() || "(none)"}\nwasm32 ${mode}: trapped (${err.message})\n`,
+  );
   process.exit(2);
 }
 process.stdout.write(report);

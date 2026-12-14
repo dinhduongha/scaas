@@ -305,7 +305,51 @@ def check_fndsa_seeds(out):
     print(f"seeds.py check: fndsa seeds ok ({len(got)} wire rows)")
 
 
+# fndsa512-multi (plan 2026-12-13-fndsa-multi-l01 Task 10): <out>/seeds/fndsa_multi/, every `kat` and `negative` input of
+# smartcontracts/vectors/fndsa-multi/vectors.json; <out>/fndsa_multi_honest.bin, the `kat` inputs (u32 BE length, bytes),
+# the only inputs the oracle lets verify. check_fndsa_multi_seeds reads both back and compares them with the file.
+FNDSA_MULTI = os.path.join(HERE, "../../smartcontracts/vectors/fndsa-multi/vectors.json")
+
+
+def fndsa_multi_rows():
+    with open(FNDSA_MULTI) as f:
+        v = json.load(f)
+    return [bytes.fromhex(r["input"][2:]) for r in v["kat"]], [bytes.fromhex(r["input"][2:]) for r in v["negative"]]
+
+
+def write_fndsa_multi_seeds(out):
+    kat, neg = fndsa_multi_rows()
+    d = os.path.join(out, "seeds", "fndsa_multi")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    for i, b in enumerate(kat + neg):
+        with open(os.path.join(d, f"row-{i:02}"), "wb") as f:
+            f.write(b)
+    with open(os.path.join(out, "fndsa_multi_honest.bin"), "wb") as f:
+        for b in kat:
+            f.write(len(b).to_bytes(4, "big") + b)
+
+
+def check_fndsa_multi_seeds(out):
+    kat, neg = fndsa_multi_rows()
+    d = os.path.join(out, "seeds", "fndsa_multi")
+    got = sorted(open(os.path.join(d, f), "rb").read() for f in os.listdir(d)) if os.path.isdir(d) else []
+    b, honest = open(os.path.join(out, "fndsa_multi_honest.bin"), "rb").read(), []
+    while len(b) >= 4:
+        n = int.from_bytes(b[:4], "big")
+        honest.append(b[4 : 4 + n])
+        b = b[4 + n :]
+    if not kat or got != sorted(kat + neg) or honest != kat:
+        sys.exit(
+            f"seeds.py check: seeds/fndsa_multi/: {len(got)} inputs and {len(honest)} honest, not vectors.json's "
+            f"{len(kat)} kat + {len(neg)} negative"
+        )
+    print(f"seeds.py check: fndsa_multi seeds ok ({len(kat)} kat, {len(neg)} negative)")
+
+
 write_merkle_seeds(out)
 check_seeds(out)
 write_fndsa_seeds(out)
 check_fndsa_seeds(out)
+write_fndsa_multi_seeds(out)
+check_fndsa_multi_seeds(out)

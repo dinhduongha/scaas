@@ -14,6 +14,13 @@
 #   backends.sh peak      peak resident memory of one verify and one prove at N = 1, 64, 512 (/usr/bin/time; not a timing).
 #   backends.sh red       wasm32 without the clock patch of Task 4 (a copy of the tree whose wasm32 clock panics, as
 #                         std's does there, naming its caller): verify, then prove, must panic; prints each first read.
+#   backends.sh locks     spec CTR-PQZ-0049 on every workspace that builds the vendored Aerie (this crate, wasm32/ and
+#                         ../fuzz): no akita-* package from git, and below Aerie / Akita the lock's packages are upstream's
+#                         but for the tables of vendor/aerie-49b6c21.VENDORED.md (scripts/aerie_lock_check.py).
+#   backends.sh tests     the crate's tests (the negatives among them), default features and --features test-hooks.
+#   backends.sh grid      wasm32/run.sh: the Akita entropy grid, native = wasm32.
+#   backends.sh gate      locks, tests, native, grid, wasm32: pqz-core/gate.sh's step fndsa-multi (spec CTR-PQZ-0055;
+#                         gate.sh runs the five as resumable parts) and CI's pqz job.
 #   backends.sh           native, then wasm32.
 # Locally through scripts/capped, foreground: scripts/capped pqz-core/fndsa-multi/backends.sh <mode>. Progress lines here,
 # the full output in target/backends/<mode>.log (git-ignored).
@@ -59,15 +66,15 @@ run() {
 # the back-ends of this CPU: name simd keccak
 backends() {
     case $(uname -m) in
-    x86_64)
-        echo "scalar scalar platform"
-        ! grep -qw avx2 /proc/cpuinfo || echo "avx2 avx2 avx2"
-        ;;
-    aarch64)
-        echo "scalar scalar platform"
-        if grep -qw sha3 /proc/cpuinfo; then echo "neon neon hybrid"; else echo "neon neon platform"; fi
-        ;;
-    *) fail "no back-end list for $(uname -m)" ;;
+        x86_64)
+            echo "scalar scalar platform"
+            ! grep -qw avx2 /proc/cpuinfo || echo "avx2 avx2 avx2"
+            ;;
+        aarch64)
+            echo "scalar scalar platform"
+            if grep -qw sha3 /proc/cpuinfo; then echo "neon neon hybrid"; else echo "neon neon platform"; fi
+            ;;
+        *) fail "no back-end list for $(uname -m)" ;;
     esac
 }
 
@@ -188,17 +195,54 @@ EOF
     step "red: ok, verify and prove panic at a clock read without the patch"
 }
 
+locks() {
+    local log=$here/target/backends/locks.log w
+    : >"$log"
+    for w in . wasm32 ../fuzz; do
+        run "$log" python3 -I ../../scripts/aerie_lock_check.py sources "$w"
+        run "$log" python3 -I ../../scripts/aerie_lock_check.py lock "$w/Cargo.lock"
+        step "locks: $w: $(grep '^lock: ' "$log" | tail -1)"
+    done
+}
+
+grid() {
+    local log=$here/target/backends/grid.log
+    : >"$log"
+    run "$log" wasm32/run.sh
+    step "grid: ok, $(tail -1 "$log")"
+}
+
+tests() {
+    local log=$here/target/backends/tests.log f
+    : >"$log"
+    for f in "" test-hooks; do
+        step "tests: cargo test --locked --release${f:+ --features $f}"
+        run "$log" cargo test --locked --release ${f:+--features "$f"}
+    done
+    step "tests: ok ($(grep -c '^test result: ok' "$log") test binaries passed)"
+}
+
 case ${1:-all} in
-native) native ;;
-wasm32) wasm32 ;;
-peak) peak ;;
-red) red ;;
-all)
-    native
-    wasm32
-    ;;
-*)
-    echo "usage: $0 [native|wasm32|peak|red]" >&2
-    exit 2
-    ;;
+    native) native ;;
+    locks) locks ;;
+    tests) tests ;;
+    grid) grid ;;
+    gate)
+        locks
+        tests
+        native
+        grid
+        wasm32
+        ;;
+    wasm32) wasm32 ;;
+    peak) peak ;;
+    red) red ;;
+    all)
+        native
+        wasm32
+        ;;
+    *)
+        echo "usage: $0 [native|wasm32|peak|red|locks|tests|grid|gate]" >&2
+        exit 2
+        ;;
 esac
