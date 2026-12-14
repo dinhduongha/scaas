@@ -1,0 +1,46 @@
+# fndsa512-multi L0/L1 Task 15 (review fixes): every item's mutants, runs/2026-12-14-fndsa-multi-mutants.py task t15-fixes
+# (scripts/mutant_guard.py: a deadline per mutant, the restore on every exit). Each section is one run's file, its
+# header the HEAD of that run; items 4 (a dependency deletion) and 6 (a comment and a test renamed) have none.
+
+## item 1
+# t15-fixes mutants at commit 8322641dd (name | outcome | test)
+CheckKeys: the keep check skipped for fndsaMulti | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_dropped_refused scripts/capped pqz-core/nethermind/run-tests.sh
+CheckKeys: the no-rise check skipped for fndsaMulti | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_raised_refused scripts/capped pqz-core/nethermind/run-tests.sh
+CheckKeys: the no-rise check compares the self-test price only (the rows dropped) | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_raised_refused scripts/capped pqz-core/nethermind/run-tests.sh
+schedule_rules: the keep check skipped for fndsaMulti | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+schedule_rules: the no-rise check skipped for fndsaMulti | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+schedule_rules: the no-rise check compares the self-test price only (the rows dropped) | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## item 7
+# t15-fixes mutants at commit 5909a0f06 (name | outcome | test)
+the row limit comparison made unreachable (the stop skipped) | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_t_k_over_the_row_limit_stops_the_run scripts/capped pqz-core/nethermind/run-tests.sh
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## item 8
+# t15-fixes mutants at commit 2849b8384 (name | outcome | test)
+add-schedule.py: the type check on k dropped | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## item 2
+# t15-fixes mutants at commit 87cdac962 (name | outcome | test)
+setup_for: the wrapper built for count + 1 at count 300 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test shapes -- --exact every_count_builds_its_shapes_and_a_zero_body_is_a_named_refusal'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## item 3
+# t15-fixes mutants at commit 0cb294556 (name | outcome | test)
+the header check moved back after setup_for | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --features test-hooks --test frame_first -- --exact a_bad_frame_header_is_refused_before_the_setup_is_built'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## item 5
+# t15-fixes mutants at commit 9f9833def (name | outcome | test)
+Aerie's canonical signature parse accepting a non-zero tail | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --features test-hooks --test prove -- --exact the_two_signature_decoders_agree'
+Aerie's canonical signature parse accepting -0 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --features test-hooks --test prove -- --exact the_two_signature_decoders_agree'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## item 8, the Task 14 mutant widened (runs/2026-12-14-fndsa-multi-t14-mutants.txt unchanged)
+# t14 mutants at commit 2849b8384 (name | outcome | test)
+add-schedule.py accepting a calibration output without a row | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+TOTAL 13 mutants (12 of t15-fixes + the widened t14 one), 13 killed, 0 survived, 0 not loaded
