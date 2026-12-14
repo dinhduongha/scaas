@@ -1,9 +1,10 @@
 fndsa-multi L0/L1 Task 3: Aerie's own suite on the vendored pin (the control), 2026-12-14
-Tree: vendor/aerie-49b6c21 as Task 1 installs it (patches 0001-join-akita, 0002-lock-arch-pos-0030; no round-3 change),
-joined to vendor/akita-e023b6a (pristine, no patch). Command: scripts/capped pqz-core/fndsa-multi/upstream-suite.sh t3
+Tree: vendor/aerie-49b6c21 as Task 1 installs it plus the audit patch of the owner's ruling (patches 0001-join-akita,
+0002-lock-arch-pos-0030, 0003-audit-vendored-akita; no round-3 change), joined to vendor/akita-e023b6a (patch
+0001-integer-min-entropy of Task 2, owner 2026-12-14). Command: scripts/capped pqz-core/fndsa-multi/upstream-suite.sh t3
 (cargo test --workspace --locked --profile ci --features aerie-prover/internals --no-fail-fast), rustc 1.100.1,
-CAPPED_MEM=4G (the 3G run was killed by oomd while compiling). Full output: git-ignored target/upstream-suite-t3.log.
-vendor.sh check core after the run: aerie tree 948a04cb, akita tree 9a546099, OK.
+CAPPED_MEM=4G (that command was killed by oomd at 3G while compiling). Full output: git-ignored target/upstream-suite-t3.log.
+vendor.sh check core after the run: aerie sha256 586bab3d, tree 93761f81; akita sha256 955fb9d7, tree 61a114d8; OK.
 
 binary | passed | failed | ignored
 aerie/aerie (src/lib.rs) | 0 | 0 | 0
@@ -20,7 +21,7 @@ aerie-invariants/aerie_invariants (src/lib.rs) | 19 | 0 | 0
 aerie-invariants/invariants (tests/invariants.rs) | 40 | 0 | 0
 aerie-keccak/aerie_keccak (src/lib.rs) | 23 | 0 | 0
 aerie-pcs-config/aerie_pcs_config (src/lib.rs) | 4 | 0 | 0
-aerie-pcs-config/schedule_catalog_regen (tests/schedule_catalog_regen.rs) | 3 | 2 | 4
+aerie-pcs-config/schedule_catalog_regen (tests/schedule_catalog_regen.rs) | 6 | 0 | 4
 aerie-profiling/aerie_profiling (src/lib.rs) | 9 | 0 | 0
 aerie-prover/aerie_prover (src/lib.rs) | 135 | 0 | 5
 aerie-prover/adversarial (tests/adversarial.rs) | 30 | 0 | 0
@@ -40,14 +41,15 @@ aerie_profiling (doc) | 0 | 0 | 0
 aerie_prover (doc) | 0 | 0 | 0
 aerie_simd (doc) | 0 | 0 | 0
 aerie_verifier (doc) | 0 | 0 | 0
-TOTAL 34 binaries | 457 | 2 | 9 | cargo rc 101
+TOTAL 34 binaries | 460 | 0 | 9 | cargo rc 0
 
-The two failures are the join itself (spec CTR-PQZ-0049), not a verdict:
-aerie-pcs-config/schedule_catalog_regen: audit_revision_metadata_is_strict and ledger_audit_matches_catalogs both end
-in audit_akita_revision(), which reads the workspace Cargo.lock and panics "akita-planner must have a canonical Git
-source; path patches are not supported for audits" (tests/schedule_catalog_regen.rs:542). Evidence, both scratch:
-- unjoined pristine pin (git clone at 49b6c21, Akita fetched from git): schedule_catalog_regen 5 passed, 0 failed,
-  4 ignored.
-- joined tree copy with audit_akita_revision() asserting that exact refusal and returning the vendored pin
-  e023b6a4...: 5 passed, 0 failed, 4 ignored (the catalogue audit rebuild and ledger checks after it pass).
-So on the joined tree: 457 passed, 2 failed by provenance check only, 9 ignored (upstream's own #[ignore]).
+Full pass: 460 passed, 0 failed, 9 ignored (upstream's own #[ignore]).
+
+History. The first run (commit 78a290c19, before patch 0003, Akita without patch 0001) was 457 passed, 2 failed,
+9 ignored: schedule_catalog_regen's audit_revision_metadata_is_strict and ledger_audit_matches_catalogs require a git
+source for akita-planner in the workspace lock ("path patches are not supported for audits"), which the join
+(CTR-PQZ-0049) removes. Scratch evidence then: unjoined pristine pin 5/0/4; joined copy with that one check asserted
+and the vendored pin returned 5/0/4. Owner ruling 2026-12-14, option (b): patch 0003 accepts the vendored Akita by a
+pin check (scripts/vendor.sh pin akita-e023b6a: commit e023b6a4, sha256, tree), and adds the test
+vendored_akita_is_accepted_only_at_its_pin: 6/0/4 for the binary (red before the vendor.sh pin command existed:
+3 failed, "UNKNOWN_GROUP: akita-e023b6a").

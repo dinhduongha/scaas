@@ -19,9 +19,17 @@
     `../akita-e023b6a/crates/<name>` instead of the git URL and rev, so every consumer builds the vendored
     [Akita](akita-e023b6a.VENDORED.md); the lock loses the 16 `akita-*` source lines. No version moves.
   - `0002-lock-arch-pos-0030.patch`: the lock moves below.
+  - `0003-audit-vendored-akita.patch` (owner ruling 2026-12-14): the catalog audit of
+    `aerie-pcs-config/tests/schedule_catalog_regen.rs` reads the Akita revision from the workspace lock and refuses a
+    path source, which `0001` makes every Akita package (Task 3's control: 2 failures). It now also accepts the vendored
+    Akita by a pin check, never a bypass: every audited `akita-*` package is one package resolved by path, the workspace
+    points it at `../akita-e023b6a`, and `scripts/vendor.sh pin akita-e023b6a <vendor dir>` passes (commit `e023b6a4…`,
+    sha256 and tree of its row); the revision is then that commit. Any other tree fails by name (`VENDORED_AKITA`,
+    `VENDORED_AKITA_PIN`, `VENDORED_AKITA_COMMIT`). Its test `vendored_akita_is_accepted_only_at_its_pin` holds the
+    joined tree, a git source, another path, and a copy of the tree untouched, with one byte changed and gone.
 - **Installed tree** (the pins `install` and `check` require): commit as above; sha256
-  `484cf497a8803a9097fda472cdc57119d89ef41025cde0f6ff18749cc128a30d`; git tree id
-  `948a04cb2d032669f0b31b1e8e0234e172cc0eaa`.
+  `586bab3db4aa73d7538b21eb1d3cdf80d846aadc02b788bc5a891f2b9c162090`; git tree id
+  `93761f81e418e9bc2789f49e3fdbfc1399c24d39`.
 - **Lock rule** (CTR-PQZ-0049; checked by `scripts/aerie_lock_check.py lock <Cargo.lock>`, which reads the two tables
   below). Every crates.io and git package that an `aerie-*` or `akita-*` package reaches, in this tree's lock and in any
   lock that builds the crate, is the one of Aerie's own `Cargo.lock` at the pin, version and source, except the rows of

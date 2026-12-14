@@ -6,12 +6,13 @@
 #                                          fails its check; the archive's sha256 is checked before it is unpacked
 #   scripts/vendor.sh check [group...]     each installed directory against its pinned git tree id; exit 1 on a mismatch
 #                                          or a missing directory
+#   scripts/vendor.sh pin <directory> [<vendor dir>]   one package (its PINS row) in <vendor dir>, default vendor/
 #   scripts/vendor.sh link <main checkout> [group...]   in a worktree: each package whose copy in <main checkout>/vendor
 #                                          passes this checkout's pin becomes a link to it (no second copy); a package
 #                                          whose pin differs (a branch that moves it) is installed here as a real copy.
 #                                          check reads through a link exactly as through a directory; install never
 #                                          writes through one (SYMLINK_FAILS_CHECK when the linked copy is not the pin)
-# Groups: core (what CI builds: Aerie and Akita (pqz-core/fndsa-multi; aerie-49b6c21 carries patch files, PATCHED below), ua-rs's Falcon sources (falcon-rs 0.4.0 and the 0.3.1 its `round3` re-exports), the forge libraries of smartcontracts/evm), kat (upstream LaZer
+# Groups: core (what CI builds: Aerie and Akita (pqz-core/fndsa-multi; aerie-49b6c21 and akita-e023b6a carry patch files, PATCHED below), ua-rs's Falcon sources (falcon-rs 0.4.0 and the 0.3.1 its `round3` re-exports), the forge libraries of smartcontracts/evm), kat (upstream LaZer
 # for the pqz-core KAT and cross-check scripts), research (the lattice estimators of pqz-core/pqzl/params).
 # The pin of a directory is its git tree id (`git write-tree` over every file under it, ignore rules off): what `git
 # rev-parse <commit>:<dir>` names for a committed tree, so a pin reproduces from the package alone.
@@ -29,7 +30,7 @@ core|falcon-rs-0.3.1|crate|falcon-rs|0.3.1|97afa6b3e692aa0c332b883f18e3f999e99df
 core|falcon-rs-0.4.0|crate|falcon-rs|0.4.0|7efd548cc428112069ef69eb36713d1e9a7bd577aa2b500742777bcb9d3a1d26|ce1881a943e0072ba67d67e697b23d5ee08daa40
 core|openzeppelin-contracts-5.7.0|git|https://github.com/OpenZeppelin/openzeppelin-contracts|cab19933c33c2ad1d4c7a84864a3601dddfd16f3|6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9|81034bc575199aa38658327f1c7643cbb94bd541
 core|forge-std-1.17.0|git|https://github.com/foundry-rs/forge-std|f3dae6e6ee381f25eb6a246f7da9b85c91a68219|4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a|1b681a9fd4f2eb68670e529082b158903abde81e
-core|aerie-49b6c21|git|https://github.com/a16z/aerie|49b6c212c209286c536196f53618823ffdf0e899|484cf497a8803a9097fda472cdc57119d89ef41025cde0f6ff18749cc128a30d|948a04cb2d032669f0b31b1e8e0234e172cc0eaa
+core|aerie-49b6c21|git|https://github.com/a16z/aerie|49b6c212c209286c536196f53618823ffdf0e899|586bab3db4aa73d7538b21eb1d3cdf80d846aadc02b788bc5a891f2b9c162090|93761f81e418e9bc2789f49e3fdbfc1399c24d39
 core|akita-e023b6a|git|https://github.com/LayerZero-Labs/akita|e023b6a46143f7b23199ccecb2684192baf7b640|955fb9d702601185d2c55418389704a5470541ec77ef7da85ae632041a78ea1c|61a114d8226755dca4cb0021a0f79f67565668ce
 kat|lazer-3330e48|git|https://github.com/lazer-crypto/lazer|3330e487228f633eceb322807b13a596b516770f|d84efa27e9da25602dc844e561582c37e79c8c25405350fc3842e8a5dff02d4a|930143bfdf00172100a2c6ca8a0df4f6e7e7d2d2
 research|leaky-LWE-Estimator-0a9caf8|git|https://github.com/lducas/leaky-LWE-Estimator|0a9caf8bf0f80097724e0c6147194c52c6b90f86|200aa5fd0f441e120cf31cd6926789b2ac4b9ff03136709048259f8512fafcf0|ff8f143c948362d60c6c49f8b3be7bc9dfb62bee
@@ -269,6 +270,19 @@ if [ "$cmd" = link ]; then
     [ -d "$M/vendor" ] || die "LINK_SOURCE_MISSING: $M/vendor is not a directory"
     MV=$(cd "$M/vendor" && pwd -P)
     [ "$MV" != "$(cd "$V" && pwd -P)" ] || die "LINK_TO_SELF: $M is this checkout"
+fi
+if [ "$cmd" = pin ]; then
+    # one package by its directory name, in <vendor dir> (default vendor/), against its PINS row: what Aerie's catalog
+    # audit asks of the vendored Akita (vendor/aerie-49b6c21.local/0003-audit-vendored-akita.patch)
+    [ $# -ge 1 ] && [ $# -le 2 ] || die "usage: $0 pin <directory> [<vendor dir>]"
+    r=$(echo "$PINS" | grep "^[a-z]*|$1|" || true)
+    [ -n "$r" ] || die "UNKNOWN_PACKAGE: $1"
+    if [ $# = 2 ]; then V=$(cd "$2" && pwd) || die "NO_VENDOR_DIR: $2"; fi
+    IFS='|' read -r _ dir kind _ ver sha tree <<ROW
+$r
+ROW
+    check_one "$dir" "$tree" "$kind" "$ver" "$sha"
+    exit 0
 fi
 [ $# -gt 0 ] || set -- core
 for grp in "$@"; do
