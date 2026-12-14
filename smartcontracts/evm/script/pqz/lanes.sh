@@ -4,8 +4,8 @@
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] <set|others> [sensitive|list|modules|forge args ...]
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] mutants <command ...>
 # A lane is scratchpad/lanes/<set>/ (LANES_DIR overrides): smartcontracts/evm, smartcontracts/vectors, pqz-core/params/sets
-# and pqz-core/nethermind/chain/eth.py copied from this work tree by `rsync --delete --copy-links` (real files, no hardlink,
-# no symlink back), its own out/ and cache/ kept (incremental). <set>'s PqzSet.sol and its pool hash libraries
+# and pqz-core/nethermind/chain/{eth.py,scaas-testnet/genesis.json} copied from this work tree by `rsync --delete
+# --copy-links` (real files, no hardlink, no symlink back), its own out/ and cache/ kept (incremental). <set>'s PqzSet.sol and its pool hash libraries
 # (src/pqz/pool/PqzPoolPerm*.sol) are installed in the lane only: the work tree's src/pqz/PqzSet.sol and src/pqz/pool/ are
 # never written, so several sets run at once from one work tree. One writer per lane: a run on a
 # busy lane is refused (flock on scratchpad/lanes/<set>.lock). --clean wipes the lane's out/ and cache/ first: the
@@ -222,6 +222,9 @@ rsync -a --delete --copy-links "$SETS/" "$L/pqz-core/params/sets/"
 # `modules` builds the pre-split side with script/modules/legacy_artifacts.py, which imports the chain tools' keccak
 mkdir -p "$L/pqz-core/nethermind/chain"
 cp -p "$ROOT/pqz-core/nethermind/chain/eth.py" "$L/pqz-core/nethermind/chain/eth.py"
+# test/ua/UADeploy.t.sol reads the testnet chain spec (the testnet profile vs its genesis, FP-9; foundry.toml's fs_permissions)
+mkdir -p "$L/pqz-core/nethermind/chain/scaas-testnet"
+cp -p "$ROOT/pqz-core/nethermind/chain/scaas-testnet/genesis.json" "$L/pqz-core/nethermind/chain/scaas-testnet/genesis.json"
 if [ "$S" != mutants ]; then
     # cp only on a change: an unchanged mtime keeps the lane's cache valid
     cmp -s "$L/pqz-core/params/sets/$S/PqzSet.sol" "$LE/src/pqz/PqzSet.sol" ||

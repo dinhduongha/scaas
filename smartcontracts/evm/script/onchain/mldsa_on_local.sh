@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # mldsa_on.py on a local anvil (README-mldsa-on.md "Tests without the testnet"): a fresh anvil (as matrix.sh local), a deploy
-# with MLDSA_PRECOMPILE=off (anvil has no ML-DSA precompile: the cache path runs instead), then `mldsa_on.py --set mldsa-off`.
+# with MLDSA_PRECOMPILE=off and FNDSA_PRECOMPILE=off (the set mldsa-off fixes both; anvil has no ML-DSA precompile: the cache path runs instead), then `mldsa_on.py --set mldsa-off`.
 # Under scripts/capped, foreground, from smartcontracts/evm:
 #   ../../scripts/capped sh script/onchain/mldsa_on_local.sh [groups]
 # MLDSA_ON_STATE=<file>: the first run deploys, keeps the chain there (anvil --dump-state) and stops; the next ones load it
@@ -42,12 +42,12 @@ export ONCHAIN_K2=0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab
 export ONCHAIN_K3=0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6
 export DEPLOY_NAME=local-31337-testnet
 if [ $fresh = 1 ]; then
-    echo "[local] deploy (MLDSA_PRECOMPILE=off, DEPLOY_PQCHAT=1) …"
+    echo "[local] deploy (MLDSA_PRECOMPILE=off, FNDSA_PRECOMPILE=off, DEPLOY_PQCHAT=1) …"
     t0=$(date +%s)
     env FOUNDRY_OUT=out/onchain-deploy FOUNDRY_CACHE_PATH=cache/onchain-deploy RELEASE_GAS_GATE=public CHAIN_CODE_LIMIT=131072 \
         RELEASES_WRITE=true RELEASES_JSON=deployments/local-31337-testnet-releases.json DEPLOY_WRAPPED=1 DEPLOY_REGULATED=1 \
         DEPLOY_ZETHER=1 DEPLOY_PQCHAT=1 NOTICE_PERIOD=0 \
-        DEMO_SUPPLY=1000000000000 MLDSA_PRECOMPILE=off DEPLOY_SALT="$(cast keccak scaas.deploy.mldsa-on.local)" \
+        DEMO_SUPPLY=1000000000000 MLDSA_PRECOMPILE=off FNDSA_PRECOMPILE=off DEPLOY_SALT="$(cast keccak scaas.deploy.mldsa-on.local)" \
         COMPLIANCE_ADMIN=0x0000000000000000000000004e59b44847b379578588920ca78fbf26c0b4956c \
         ../scripts/deploy.sh evm "$RPC" >>"$L" 2>&1 || {
         echo "[local] FAIL deploy: $(grep -E 'Error|FAIL|refus' "$L" | tail -1 | cut -c1-160)"

@@ -141,20 +141,23 @@ per chain, under `pool_tokens`, one object per pool token the gateway serves:
 | `token` | address | the pool token |
 | `design` | string | `"pqz"` |
 | `relayers` | array of address | this chain's lane addresses; a relayer-bound entry names one of them, and the node sends the job from that lane ([NODE-JOB-0008](../../node/job-api.md#NODE-JOB-0008)) |
-| `fee_min` | object | `{"fee", "feeB", "feeL"}`, decimal strings in token units: the least the intake takes for each, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves. An entry that is no fee token (`enabled = false`) has no minimum: none is announced for it |
+| `fee_min` | object | `{"fee", "feeHidden", "feeA", "feeB", "feeL"}`, decimal strings in token units, one named minimum per priced entry (controller call 302, 2026-12-14; owner: no, the owner may override; the twin of the Zether design's Codex full read B-21: three entries carry a `fee` and each resolves through its own `functions` entry): `fee` the least `fee` of `mtxPoolWithdraw`, `feeHidden` of `mtxPoolWithdrawHidden`, `feeA` of `mtxPoolWithdrawStepA`, `feeB` step B's and `feeL` the link's: the least the intake takes for each, by the state of the entry's fee rule as [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) resolves it: `"0"` where no fee is charged; the fixed minimum; for a converted entry the least fee that meets the entry's current quote, a value that moves. An entry that is no fee token (`enabled = false`) has no minimum: none is announced for it |
 | `release_margin_blocks` | number | `pool_release_margin_blocks` ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)) |
 | `fee0_entries` | array of string | the fee-0 entries this gateway takes: step 2, as NODE-GW-0003 already lists it, and the ragequit, the public deposit and the ASP root (PQP-0169) |
 
 The chain's `fee_recipient` is the field the announce already has; a wallet binds its native id (the address
 left-zero-padded to 32 bytes, [accounts.md](../../contracts/accounts.md)) as `feeRecipient`. `GET /v1/info` answers the same values:
 [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) lists there the three minimum fees and the release margin only, so
-this rule amends it too, with `relayers` and `fee0_entries`. Both read one source. The announce is what the intake applies when
+this rule amends it too, with `feeHidden`, `feeA`, `relayers` and `fee0_entries`. Both read one source. The announce is what the intake applies when
 it answers, not a promise: a job is priced at its intake and at each later check NODE-JOB-0030 names. Nothing
 authenticates the announce beyond the gateway's transport, and nothing needs to: a wrong one costs the wallet a refused
 job, never funds (the token pays only the `relayer` and the recipient the proof binds). An unsigned job at fee 0 stays
 under [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule.
 Pins: a pool token listed with every field of a reachable token (PQP-0133); a withdraw bound to a listed lane at `fee_min.fee` queued; the same after
-the fee file's rate was raised refused `POOL_FEE_BELOW_QUOTE`, the announce showing the new rate.
+the fee file's rate was raised refused `POOL_FEE_BELOW_QUOTE`, the announce showing the new rate; a fee file that prices the public withdraw at 2 and
+the hidden one at 5: `fee` "2" and `feeHidden` "5" announced, a hidden withdraw at 2 refused `POOL_FEE_BELOW_QUOTE` and
+at 5 queued, a public one at 2 queued, and the same pair for step A (`feeA`) on a second fixture, a token of the
+two-step form (a token has one hidden-withdraw form, PQP-0003).
 
 <a id="PQP-0129"></a>**PQP-0129 — The identity of a door-A pool job.** Status: **SPECIFIED** (owner 2026-12-08, §8 item 2). An
 unsigned pool entry is a `call` job, and a `call` job has no node digest
@@ -170,9 +173,12 @@ computes it; a client value that differs is `400 BAD_PAYLOAD`. So: the id is kno
 verdict renewed over the same proof keeps the id; two proofs of one operation have two ids, and the claim of
 NODE-JOB-0030 still lets only one of them be live. The id is the job's origin key in `~gateway`. A post whose id names a
 stored row answers `200` with that row's state (PQP-0130 for the one exception); a row `dead` is followed by a first
-post at the next origin generation, as [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) states for the signed entries.
+post at the next origin generation: [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)'s rule, which the staged
+amendment extends to every pool entry of both designs; [ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090) names
+the clauses of `docs/node/` amended with it (PQP-0127; fix re-read 6, P-R35, P-R37).
 A dependent group answers one `intent_id` per member, in chain order. Step 1 keeps its envelope's typed digest
-(NODE-JOB-0030's row): this rule is for the entries that carry no signer.
+(NODE-JOB-0030's row): this rule's formula is for the entries that carry no signer; its answer to a post under a
+stored id is the signed entries' too (PQP-0169).
 Pins: one withdraw posted twice, `202` then `200` with one job; the same proof with another verdict, the same id; a
 second proof of the same nullifier, another id, refused `POOL_NOT_ADMITTED: pending` while the first is live; a client
 `intent_id` that differs refused; the id of an entry on a `PRECOMPILE` token (the empty verdict) pinned too.
@@ -187,8 +193,9 @@ node does with the row it holds. The rule: a post whose `intent_id` names a `~ga
 `POOL_REQUEST_AUTH`, carrying a `pqz_verdict`, is simulated with that verdict (one unit of the namespace's work
 budget). Passing, the verdict replaces the held one in the same transaction that clears the reason, and the answer is
 `200` with the row's state. Failing, the answer is the simulation's refusal by name and the row is unchanged. In every
-other state the post is answered `200` with the stored state and nothing changes (a journaled job is settled by its
-nonce only, [NODE-JOB-0030](../../node/job-api.md#pool-settlement)). The token checks the verdict; the node adds no check
+other state of a live row the post is answered `200` with the stored state and nothing changes (a journaled job is
+settled by its nonce only, [NODE-JOB-0030](../../node/job-api.md#pool-settlement)); a `dead` row is PQP-0129's first
+post (fix re-read 5, P-R29). The token checks the verdict; the node adds no check
 of its own. The wallet obtained the verdict itself from the verifier (PQP-0101), so nothing secret passes the door.
 Pins: a door-A step 2 whose verdict expired while queued: `POOL_REQUEST_AUTH`; the same proof posted with a fresh
 verdict: `200`, leased and sent; with a verdict of another epoch: the token's refusal by name, the row still waiting;
@@ -231,10 +238,13 @@ registered pool token door A takes these three entries as `call` jobs in `~gatew
 - **The identity.** The job's `intent_id` is the typed digest its signature signs, computed by the node from the named
   fields (a client value that differs is `400 BAD_PAYLOAD`), as for the Zether design's signed entries
   ([ZAP-0090](2026-12-08-zether-anonymity-node.md#ZAP-0090)); PQP-0129's formula stays for the entries that carry no
-  signer. A post whose id names a stored row answers `200` with that row's state and never replaces its body.
+  signer. A post whose id names a stored row is answered as PQP-0129 states for every pool entry and never
+  replaces a stored body (fix re-reads 6 and 7, P-R35, P-R42).
 
 Pins: a ragequit, a public deposit and an ASP root each queued on a `private` chain at fee 0 and refused on a `public`
-one without a sponsor policy; a ragequit and a public deposit each with a wrong signature from a cheap-kind UA
+one without a sponsor policy; a public deposit of an `mldsa65` UA whose job ended `dead` before its block bound, its UA nonce unused,
+posted again with the same fields: the same `intent_id`, a first post, inserted at the next origin generation and
+sent, and posted while its row is live: `200`, one job (P-R35); a ragequit and a public deposit each with a wrong signature from a cheap-kind UA
 refused `BAD_SIGNATURE` with no work unit spent and no simulated call, the same entry correctly signed by that UA
 passing the node's signature check and refused by the intake simulation, `SIMULATION_REVERT` with the refusal that
 entry reaches first (the contract spec's §6: the public deposit the holder refusal, `UAPqzHolder`; the ragequit
@@ -291,13 +301,14 @@ token nothing simulates before one exists. For such an entry on an `OFFCHAIN` to
   NODE-JOB-0032's "state at release no longer matches the child's proof". A fee-deferred parent's link keeps
   NODE-JOB-0032's op-14 check before the parent's broadcast, against the statement the parent would create; at the
   link's release that check stands for (1)'s when the view's statement equals the one it checked.
-- **The claim a queued entry holds (a stated limit).** An entry queued here holds its `first_spend` claim
+- **The claim a queued first spend holds (a stated limit).** A first spend queued here holds its `first_spend` claim
   ([NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030)) from intake. A withdraw whose association root left the window
   is answered `202` and then waits under `POOL_ROOT_STALE`, which [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)
   ends only at either bound, since an association root may return; until then a re-proved attempt of the same note at
   this gateway is refused `422 POOL_NOT_ADMITTED: pending`. On a `PRECOMPILE` token, or for an entry carrying a verdict,
-  the same withdraw is refused at intake and holds no claim, so the re-proved attempt can go at once. The wallet sends
-  the re-proved attempt to another relayer, or waits for the bound (PQP-0101, PQP-0093).
+  the same withdraw is refused at intake and holds no claim, so the re-proved attempt can go at once. The wallet builds
+  the next attempt for another relayer, or builds nothing (PQP-0101, PQP-0093; once this job reads `dead`, a new
+  attempt is the caller's new call, PQP-0092).
 
 Pins: an `OFFCHAIN` withdraw posted with no verdict: `202`, one unit and zero simulations at intake, then one request
 signed by the lane key, the verdict, one simulation and the send, in that order, with one proof verify in all when the
@@ -426,7 +437,7 @@ configuration authority already ruled ([NODE-STO-0003](../../node/store.md#NODE-
 | `pool_max_valid_for_secs` | the chain's row | 2,592,000 | [NODE-JOB-0030](../../node/job-api.md#NODE-JOB-0030) |
 | `pool_work_per_minute` | the namespace's row, `~gateway`'s included | 6 | NODE-JOB-0030 |
 | `pool_release_margin_blocks` | the chain's row | none: a chain with a pool token must set it | [NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032) |
-| the rates behind `fee_min` | the fee file, the token's `functions` entries for the pool's withdraw, step B and link | — | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) |
+| the rates behind `fee_min` | the fee file, the token's `functions` entries for the pool's three withdraw entries (the withdraw, the hidden withdraw, step A), step B and the link | — | [NODE-JOB-0037](../../node/job-api.md#NODE-JOB-0037) |
 | the signers' paths and caps | `node.toml` `[pqz_verifier]` | — | PQP-0133 |
 
 The pool entries resolve as every function does (NODE-JOB-0037's resolution). The pool round needs NODE-JOB-0037's per-function entries enforced for the pool entries (PLANNED

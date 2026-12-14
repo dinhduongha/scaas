@@ -951,9 +951,10 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
 
   <a id="request-kem-hash"></a>**`kemPkHash` names the request's key, and is optional** (owner 2026-12-13, owner: yes; Codex L3L4 review, row D-2
   of this design and row D-1 of the PQZ design; this paragraph and the rules below that name the field are its one
-  definition, every other layer links here). Status: **SPECIFIED, not built**: the built registry
-  ([CTR-UA-0075](../../contracts/accounts.md#CTR-UA-0075)) holds the record without the field until Task 25d of the
-  [plan that holds the pieces both pools share](../plans/2026-12-05-pqz-anonymity-l2.md) (its Part S). **Non-zero**, it is `keccak256(kemPk)` of the payment KEM
+  definition, every other layer links here). Status: **BUILT on EVM at the contract, the node and
+  the vectors** ([CTR-UA-0075](../../contracts/accounts.md#CTR-UA-0075), Task 25d of the
+  [plan that holds the pieces both pools share](../plans/2026-12-05-pqz-anonymity-l2.md), its Part S; UNAUDITED); the
+  payer's check and the wallet's default SPECIFIED (L3, L4). **Non-zero**, it is `keccak256(kemPk)` of the payment KEM
   key the request was issued for: a payer by UA accepts only the payment KEM record of `(ua, family, kemVersion)`
   whose key hashes to it (the payer rule below), so no node can pair this request with another key published under
   the same version. **Zero** is absent: the request binds `kemVersion` alone, the behaviour before this field, with
@@ -973,8 +974,10 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   `setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, bytes32
   kemPkHash, uint32 k, bytes aK, IUARegistry.UASig sig)` (selector `0xd25ec809` [computed from this canonical signature];
   `0x55904983` before `kemPkHash`) on the registry,
-  anyone, no fee (as `setPaymentKemKey`: the signature is the authority, so a
-  relayer or the gateway's registry writes send it, NODE-GW-0003, with a fee of 0 allowed). Checks in order: an id this
+  anyone, no fee (as `setPaymentKemKey`: the signature is the authority, so anyone lands it, with a fee of 0
+  allowed; who sends it, and that no gateway route takes it, is the node's rule,
+  [NODE-GW-0003](../../node/gateway.md#ua-standalone-writes) "A registered UA's standalone write"; fix re-read 2 of
+  2026-12-14, Z-R10). Checks in order: an id this
   registry generation holds (`UAUnauthorized`); the family listed by the release (`PaymentKemFamily`); `chainUid` this
   chain's word (`UAPaymentRequestChain`); `token` non-zero (`UAPaymentRequestToken`); `kemVersion` published for `(ua,
   family)` (`UAPaymentRequestVersion`; `UAKemVersion` keeps its one meaning, a version already used, in
@@ -983,7 +986,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   chain does not hold for that version; owner 2026-12-13 for the field, the check a controller call the owner may
   override); `aK` of the family's length (`UAPaymentRequestLength`); `seq` equal to
   `paymentRequestCount(ua, family, token)` (`UAPaymentRequestSeq`): the order is per `(ua, family, chainUid, token)`,
-  `chainUid` this chain's own, so a record signed and never landed (a gateway that answered an error, a relayer that
+  `chainUid` this chain's own, so a record signed and never landed (a sender that answered an error or
   kept it) dies once another lands for that token, and a landed one is never replayed, with no used-key slot
   (controller call 73, review R3-C-1); one with no successor stays landable by anyone, so the SDK keeps it as pending
   until it lands or dies (ZAP-0077, PQP-0116; controller call 80, review R4-C-1); the signature over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)`

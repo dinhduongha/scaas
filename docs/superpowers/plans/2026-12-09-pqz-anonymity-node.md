@@ -285,7 +285,8 @@ and sentences to the same places. Each line is one amendment with the Change it 
 |---|---|---|
 | `D/gateway.md` NODE-GW-0005 | `GET /v1/gateway` lists, per chain, `pool_tokens`: one object per pool token the gateway serves, with `token`, `design`, `fee_min`, `fee0_entries` and the design's own fields; the announce is what the intake applies when it answers; nothing authenticates it beyond the transport | PQP-0128, ZAP-0089 |
 | `D/job-api.md` NODE-JOB-0030 "Payment" | `GET /v1/info` answers the same values from the same source | PQP-0128, ZAP-0089 |
-| `D/gateway.md` NODE-GW-0003 | a door-A pool job's `intent_id` is computed by the node, by the design's own formula; a client value that differs is `400 BAD_PAYLOAD`; the id is the origin key in `~gateway`; a post under a stored id answers `200` with the row's state; a `dead` row is followed by a first post at the next origin generation | PQP-0129, ZAP-0090 |
+| `D/gateway.md` NODE-GW-0003 | a door-A pool job's `intent_id` is computed by the node, by the design's own formula; a client value that differs is `400 BAD_PAYLOAD`; the id is the origin key in `~gateway`; a post under a stored id answers `200` with the row's state; a `dead` row is followed by a first post at the next origin generation, by NODE-JOB-0022 as the next row amends it | PQP-0129, ZAP-0090 |
+| `D/job-api.md` NODE-JOB-0022, and each clause that names when `origin.generation` increments at door A | NODE-JOB-0022 is the one rule: for a row `dead`, its first post at the next origin generation holds for every door-A pool entry of both designs, signed or not, beside the proof-carrying PQZ entry, and its "Other kinds keep generation 0" excepts them. Each other clause then names no kind and points to NODE-JOB-0022: NODE-JOB-0004's sentence "`generation` increments on operator requeue, or on door A's re-post of a `dead` PQZ debit" (the idempotency key unchanged); the `origin.generation` row of the field table; `D/gateway.md`'s sentence "For a proof-carrying PQZ entry whose highest-generation row is `dead` …" at the durable EVM door (the family door's copy stands: no pool entry is posted there). An operator requeue's increment is unchanged | PQP-0129, PQP-0169, ZAP-0090 |
 | `D/gateway.md`, the row of `GET /v1/intents/{intent_id}` | a pool row adds `reason` | PQP-0131, ZAP-0091 |
 | `D/store.md` §4 and §6 | `pool_max_valid_for_secs` in the chain's row (default 2,592,000), `pool_work_per_minute` in the namespace's row, `~gateway`'s included (default 6) | PQP-0135, ZAP-0093 |
 | `D/job-api.md` NODE-JOB-0030 "Payment", NODE-JOB-0037's status line | the pool entries resolve as every function does, and that resolution is enforced for them with the pool round; a pool entry that resolves to a charge on a chain whose `fee_recipient` is unset announces no `fee_min` and is refused `POOL_FEE_BELOW_QUOTE` | PQP-0135, ZAP-0093 |
@@ -306,7 +307,8 @@ them. The EVM door becomes that, not a second mechanism.
 **Required properties** (the Transitional note; NODE-GW-0005's `/v1/ops` paragraph read for the EVM routes):
 - an item of `POST /v1/op` or `POST /v1/ua-metatx` that passes its checks is a `~gateway` job row, committed before
   the `202`; its origin key is its typed digest, which is its `intent_id`;
-- a second post of the same item answers `200` with the stored state and inserts nothing;
+- a second post of the same item is answered by [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022) (as SH-D amends
+  it; a live row: the existing job, nothing inserted; a `dead` row: that rule's generation decision, SH-8);
 - one live job per digest and chain ([NODE-GEN-0004](../../node/README.md#NODE-GEN-0004)), across the door, a pulled
   job and a restart;
 - the EVM lane takes these rows by the store's `queued → leased` step under its lane label, reports by the store's
@@ -499,7 +501,7 @@ left `QUOTA` with nothing simulated; the simulation, a revert refused by name; t
 computed by the node from the pool's formula; a client value that differs is `400 BAD_PAYLOAD`; the id is the
 origin key; a post under a stored id answers `200` with that row's state, is never compared with the stored body
 and never replaces it (the one exception is a pool's own rule, in its plan); a `dead` row is followed by a first
-post at the next origin generation. `GET /v1/intents/{intent_id}` adds `reason` for a pool row: the waiting reason
+post at the next origin generation (NODE-JOB-0022, as SH-D amends it), signed entry or not. `GET /v1/intents/{intent_id}` adds `reason` for a pool row: the waiting reason
 while `queued`, the error of a terminal row, absent otherwise. The answers follow the gateway's error contract
 ([NODE-GW-0006](../../node/gateway.md#NODE-GW-0006)). A pool job is never on the mesh. The node adds no check of what
 the token enforces.
@@ -604,7 +606,7 @@ an amendment replaces.
 | Rule of the spec | Amends | What is written |
 |---|---|---|
 | SH-D | as its table says | the text common to both pools, if the Zether round has not written it |
-| PQP-0128 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the PQZ object of `pool_tokens`: `relayers`, `fee_min` as `{fee, feeB, feeL}`, `release_margin_blocks`, `fee0_entries`; the native id of `fee_recipient` as the wallet's `feeRecipient`; `GET /v1/info` gains `relayers` and `fee0_entries`; the three pins |
+| PQP-0128 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the PQZ object of `pool_tokens`: `relayers`, `fee_min` as `{fee, feeHidden, feeA, feeB, feeL}` (controller call 302), `release_margin_blocks`, `fee0_entries`; the native id of `fee_recipient` as the wallet's `feeRecipient`; `GET /v1/info` gains `feeHidden`, `feeA`, `relayers` and `fee0_entries`; the pins |
 | PQP-0129 | NODE-GW-0003; a note at [NODE-JOB-0013](../../node/job-api.md#NODE-JOB-0013) | the id's formula, the zero-valued verdict argument, one id per member of a group, step 1 keeping its envelope's digest; the pins |
 | PQP-0130 | NODE-GW-0003; NODE-JOB-0031 (what `POOL_REQUEST_AUTH` waits for); NODE-JOB-0034 (how a waiting step 2 resumes); NODE-JOB-0030's answers by state | the second post with a `pqz_verdict`; the pins |
 | PQP-0131 | `D/gateway.md`, the row of `GET /v1/intents/{intent_id}` | `reason`, with NODE-JOB-0031's names and the terminal errors |
@@ -818,10 +820,19 @@ built once by whichever node round comes first.
 **Files:** Modify `N/gateway.rs`, the PQZ rows' file; Test there.
 
 **Required properties:** the PQZ object of `pool_tokens` carries `design` `"pqz"`, `relayers` (this chain's lane
-addresses), `fee_min` as `{fee, feeB, feeL}` in decimal strings, `release_margin_blocks`, `fee0_entries` (step 2
-where this gateway takes it); the chain's `fee_recipient` is the field the announce already has. **(job API)**
-`GET /v1/info` gains `relayers` and `fee0_entries`, from the same source. The form of a token whose verifier the
+addresses), `fee_min` as `{fee, feeHidden, feeA, feeB, feeL}` in decimal strings (controller call 302, the note
+below), `release_margin_blocks`, `fee0_entries` (step 2 where this gateway takes it); the chain's `fee_recipient` is
+the field the announce already has. **(job API)** `GET /v1/info` gains `feeHidden`, `feeA`, `relayers` and
+`fee0_entries`, from the same source. The form of a token whose verifier the
 configuration cannot reach is Task 12's.
+
+**Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** PQP-0128's `fee_min`, as the
+required properties above give it (one named minimum per priced entry). Test:
+`fee_min_names_each_withdraw_entry` (the withdraw, the hidden withdraw and step A priced apart: each announced; each
+entry below its own minimum refused `POOL_FEE_BELOW_QUOTE`, at it queued; two token fixtures, one of the merged form
+for `feeHidden` and one of the two-step form for `feeA`, a token having one hidden-withdraw form, PQP-0003; fix
+re-read P-R9). Mutant: `announce-one-fee-minimum`,
+killed by it.
 
 - [ ] **Step 1: Write the failing tests:** PQP-0128's pins: a pool token listed with every field; a withdraw bound
   to a listed lane at `fee_min.fee` queued; the same after the fee file's rate was raised refused
@@ -868,13 +879,14 @@ failure `BAD_SIGNATURE`, zero sends, no intake simulation; each under
 the fee-0 rule; only when `fee0_entries` lists it for the token; its `intent_id` the signed typed digest (a client
 value that differs `400 BAD_PAYLOAD`). `GET /v1/intents/{intent_id}` answers `reason` with NODE-JOB-0031's names and the terminal errors
 `POOL_REPROVE`, `POOL_PARENT_FAILED` and a contract error by name. S3's send step posts one body to the gateways a
-wallet chose and may post it again: a repeated body never makes a second job (Task 10's pin). A `poolNoteOut`
+wallet chose and may post it again: a repeated body is answered by NODE-JOB-0022 as SH-D amends it (SH-8; Task 10's
+pin is the live row's). A `poolNoteOut`
 entry (a withdraw, a hidden withdraw, a step A, a step B, a link) on an `OFFCHAIN` token without a `pqz_verdict`
 takes [PQP-0170](../specs/2026-12-08-pqz-anonymity-node.md#PQP-0170)'s order (controller call 2026-12-13, round 2
 P-3): NODE-GW-0003's order up to the work unit, then on that unit the node's own `pqz-offchain` check of the proof
 over the statement the token's view returns (`422 POOL_NOT_ADMITTED: proof`, zero queued, no request signed; a pass
-`202`), the simulation moved to the first lease after the verdict; the entry holds its `first_spend` claim from
-intake, so a withdraw waiting under `POOL_ROOT_STALE` for an association root keeps it until its bound (PQP-0170's
+`202`), the simulation moved to the first lease after the verdict; a first spend holds its `first_spend` claim from
+intake (a step B and a link claim nothing there, Task 5), so a withdraw waiting under `POOL_ROOT_STALE` for an association root keeps it until its bound (PQP-0170's
 stated limit). An entry carrying a verdict, and every entry on a `PRECOMPILE` token, keeps NODE-GW-0003's order. The
 first lease's verdict request is Part F's (Tasks 13, 15): this task builds the intake half; every pin of Step 1
 whose path reaches the first lease's verdict request or carries a verdict is written here and marked ignored, its
@@ -895,7 +907,10 @@ reason naming Task 15 Step 2, where it runs; the intake pins run here.
   `wrong_sig_on_mldsa65_ua_costs_one_unit`
   (`BAD_SIGNATURE`, one unit spent); `wrong_sig_on_mldsa65_ua_at_budget_0_is_quota` (`QUOTA`, nothing simulated);
   `correct_sig_on_mldsa65_ua_queued_at_one_unit` (queued, exactly one unit spent); an
-  entry `fee0_entries` does not list refused; `intent_id` equal to the token's digest for the same fields);
+  entry `fee0_entries` does not list refused; `intent_id` equal to the token's digest for the same fields;
+  `signed_entry_reposted_after_dead_is_a_first_post`: a public deposit of an `mldsa65` UA whose job ended `dead` before its block
+  bound, its UA nonce unused, posted again with the same fields: the same `intent_id`, inserted at the next origin
+  generation and sent; posted while its row is live, `200` and one job, the control; fix re-read 6, P-R35);
   PQP-0170's pins (an `OFFCHAIN` withdraw with no verdict: `202`, one unit and zero simulations at intake, then one
   request signed by the lane key, the verdict, one simulation and the send, in that order, one proof verify in all
   when the statement did not move; one proof byte changed: `422 POOL_NOT_ADMITTED: proof`, zero rows, zero requests;
@@ -907,7 +922,7 @@ reason naming Task 15 Step 2, where it runs; the intake pins run here.
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`, `gateway::`).
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `step2-on-public-taken-without-a-policy`;
   `linked-withdraw-alone-taken-at-the-door`; `reason-absent-on-a-terminal-row`; `signed-entry-simulated-before-its-signature`,
-  `non-cheap-signature-check-takes-no-unit` and `client-intent-id-kept` (PQP-0169); `skips-the-intake-check`
+  `non-cheap-signature-check-takes-no-unit`, `client-intent-id-kept` and `dead-signed-row-answered-200` (PQP-0169); `skips-the-intake-check`
   (PQP-0170). PQP-0170's `simulates-before-the-verdict` and `checks-a-proof-carrying-a-verdict` need the ignored
   pins and run in Task 15 Step 6.
 - [ ] **Step 6: Commit** `pqz-pool node T11: the PQZ entries at door A (PQP-0131, PQP-0169, PQP-0170)`.
@@ -1041,16 +1056,20 @@ call).
 **Required properties:** PQP-0130 as written: a post whose `intent_id` names a `~gateway` step 2 `queued` under
 `POOL_REQUEST_AUTH`, carrying a `pqz_verdict`, is simulated with that verdict for one unit of the namespace's work
 budget; passing, the verdict replaces the held one in the transaction that clears the reason, `200` with the row's
-state; failing, the simulation's refusal by name and the row unchanged; in every other state `200` with the stored
-state and nothing changed. The node adds no check of the verdict.
+state; failing, the simulation's refusal by name and the row unchanged; in every other state of a live row `200` with
+the stored state and nothing changed; a `dead` row is PQP-0129's first post, SH-8's generation decision made before
+this rule reads the row (fix re-read 6, P-R34). The node adds no check of the verdict.
 
 - [ ] **Step 1: Write the failing tests:** PQP-0130's pins (a door-A step 2 whose verdict expired while queued,
   `POOL_REQUEST_AUTH`; the same proof posted with a fresh verdict, `200`, leased and sent; with a verdict of
   another epoch, the token's refusal by name, the row still waiting; posted while the job is `broadcast`, `200`,
-  zero changes); `second_post_costs_one_budget_unit`; `second_post_on_another_entry_changes_nothing`.
+  zero changes); `second_post_costs_one_budget_unit`; `second_post_on_another_entry_changes_nothing`;
+  `second_post_on_a_dead_step2_is_a_first_post` (a step 2 whose job ended `dead` at the job's time bound, its
+  struct live: the kept proof posted under the same id with a fresh verdict, a first post, inserted at the next
+  origin generation and sent, never `200` with the dead row; the live-row pins above are its controls).
 - [ ] **Steps 2–4:** red; implement; G-node (`pool::door`).
 - [ ] **Step 5: Mutants** (`POOL_TASK=17`): `verdict-replaced-on-a-broadcast-job`; `verdict-replaced-without-simulation`;
-  `reason-cleared-in-a-second-transaction`.
+  `reason-cleared-in-a-second-transaction`; `dead-step2-answered-200`, killed by the dead step 2's test.
 - [ ] **Step 6: Commit** `pqz-pool node T17: a fresh verdict by a second post (PQP-0130)`.
 
 ### Task 18: The settlement's pins that name a verdict (NODE-JOB-0030, settlement)

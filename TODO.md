@@ -758,6 +758,9 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
   ERP's docker — multi-stage Dockerfile (Rust 1.100.1), `scaas-node` + one-shot `store-init`, store volume, `.env` for
   secrets / chain RPC / chain_uid; default gateway-only config, a second sample with submit + indexer for an ERP by URL
   (legacy pull path until the push cutover). Full note in COMPLETED.md.
+- [ ] **Node + verifier service, one deploy bundle** (owner 2026-12-14; later, not this round): one compose bundle
+  and one config flag start `scaas-node` and `scaas-pqz-verifier` together; they stay two processes, and the verdict key
+  stays in the verifier process only. The node and the verifier service keep separate specs (owner 2026-12-01).
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):

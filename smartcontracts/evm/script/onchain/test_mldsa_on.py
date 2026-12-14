@@ -11,6 +11,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mldsa_on as M  # noqa: E402
+import mldsaalt as A  # noqa: E402
+import gas_rows as G  # noqa: E402
 import mldsa_on_pqz as Q  # noqa: E402
 
 Q.M = M
@@ -36,14 +38,15 @@ def refused(f, name):
 
 def t_sets(se):
     """True iff `se` (set_entries) passes every row."""
-    flat_off = dict(HDR, ua_registry="0xa", mldsa_precompile="off")
+    flat_off = dict(HDR, ua_registry="0xa", mldsa_precompile="off", fndsa_precompile="off")
     two = dict(
         HDR,
         ua_registry="0xa",
         mldsa_precompile="off",
+        fndsa_precompile="off",
         sets={
-            "mldsa-off": {"ua_registry": "0xa", "mldsa_precompile": "off"},
-            "mldsa-on": {"ua_registry": "0xb", "mldsa_precompile": "on"},
+            "mldsa-off": {"ua_registry": "0xa", "mldsa_precompile": "off", "fndsa_precompile": "off"},
+            "mldsa-on": {"ua_registry": "0xb", "mldsa_precompile": "on", "fndsa_precompile": "on"},
         },
     )
     rows = [
@@ -57,6 +60,10 @@ def t_sets(se):
             lambda: se(dict(two, sets=dict(two["sets"], **{"mldsa-on": {"mldsa_precompile": "off"}})), "mldsa-on"),
             "DEPLOY_SET_MISMATCH",
         ),  # a set entry whose mode is not its label's
+        refused(
+            lambda: se(dict(flat_off, fndsa_precompile="on"), "mldsa-off"), "DEPLOY_SET_MISMATCH"
+        ),  # FP-11: Falcon's flag
+        refused(lambda: se(dict(flat_off, fndsa_precompile=None), "mldsa-off"), "DEPLOY_SET_MISMATCH"),
     ]
     return all(rows)
 
@@ -236,7 +243,54 @@ def t_blob(b):
     )
 
 
+def mldsaalt_flips_both_flags(alt):
+    """FP-11: the opposite-mode run flips both flags, so it covers the five kinds; under the set mldsa-off both off."""
+    rows = (
+        ({"mldsa_precompile": "on", "fndsa_precompile": "on"}, "", ("off", "off")),
+        ({"mldsa_precompile": "off", "fndsa_precompile": "off"}, "", ("on", "on")),
+        ({"mldsa_precompile": "on", "fndsa_precompile": "off"}, "", ("off", "on")),
+        ({}, "", ("off", "off")),  # a book from before the flags: on
+        ({"mldsa_precompile": "off", "fndsa_precompile": "off"}, "mldsa-off", ("off", "off")),
+    )
+    for dep, ds, (ml, fn) in rows:
+        if alt(dep, ds) != {"MLDSA_PRECOMPILE": ml, "FNDSA_PRECOMPILE": fn}:
+            return False
+    return True
+
+
+def crossed_registry_no_gas_row(row):
+    """FP-11: two registries on one chain, each with its own fndsa512 wrapper; a book entry that crosses them (registry
+    B's address beside registry A's wrapper) gives no row, named GAS_ROW_CROSSED; the control (A with A's wrapper) gives
+    the keyed row; a local run gives none (GAS_ROW_LOCAL)."""
+    ra, rb, wa, wb = ("0x" + c * 40 for c in "abcd")
+    held = {ra: wa, rb: wb}
+
+    def node(method, params):
+        if method == "eth_getBlockByNumber":
+            return {"result": {"number": "0x10", "hash": "0x" + "11" * 32, "timestamp": "0x1"}}
+        if method == "eth_call" and params[0]["data"][:10] == "0x" + G.VERIFIER_OF:
+            return {"result": "0x" + "00" * 12 + held[params[0]["to"]][2:]}
+        return {"error": {"message": "no answer", "transport": True}}
+
+    def refused(name, *a):
+        try:
+            row(*a)
+        except G.RowError as e:
+            return str(e).startswith(name)
+        return False
+
+    good = row([node], "scaas-testnet", ra, 0x0132, wa, 1_000_000, 4_000)
+    return (
+        good["line"] == {"registry": ra, "path": "precompile", "depth": 0, "write": False}
+        and good["signer"] == 0x0132
+        and refused("GAS_ROW_CROSSED", [node], "scaas-testnet", rb, 0x0132, wa, 1_000_000, 4_000)
+        and refused("GAS_ROW_LOCAL", [node], "local-copy-testnet", ra, 0x0132, wa, 1_000_000, 4_000)
+    )
+
+
 if __name__ == "__main__":
+    check(crossed_registry_no_gas_row(G.keyed_row), "crossed_registry_no_gas_row")
+    check(mldsaalt_flips_both_flags(A.alt_flags), "mldsaalt_flips_both_flags")
     check(t_sets(M.set_entries), "set_entries: every row")
     check(not t_sets(mutant_ignores_mode), "mutant: set_entries without the mode check is caught")
     check(not t_sets(mutant_top_level), "mutant: set_entries reading the book's top level is caught")

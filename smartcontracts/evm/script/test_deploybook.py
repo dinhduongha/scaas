@@ -116,6 +116,21 @@ fails("DEPLOY_SET_UNKNOWN", d.set_label, "")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "on")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "")
 fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-on", "off")
+
+
+def set_label_either_flag_other_refused():
+    """fndsa-precompile FP-11 "The deploy sets": a label fixes both flags; each label with each flag at the other value
+    is refused by name, the control (both at the label's value) passes."""
+    for label, want in (("mldsa-off", "off"), ("mldsa-on", "on")):
+        other = "on" if want == "off" else "off"
+        assert d.set_label(label, want, want) == label
+        fails("DEPLOY_SET_MISMATCH", d.set_label, label, other, want)
+        fails("DEPLOY_SET_MISMATCH", d.set_label, label, want, other)
+    assert d.set_label("mldsa-on", "", "") == "mldsa-on"  # both unset: on (deploy.sh's default)
+    fails("DEPLOY_SET_MISMATCH", d.set_label, "mldsa-off", "off", "")
+
+
+set_label_either_flag_other_refused()
 on = dict(H, ua_registry="0x" + "0a" * 20, mldsa_precompile="on")
 off = dict(H, ua_registry="0x" + "0b" * 20, mldsa_precompile="off")
 b1 = d.set_merge(on, None, "mldsa-on", "deployments/scaas-testnet-mldsa-on-t66b-releases.json")
@@ -265,6 +280,27 @@ def private_genesis_refused():
     fails("CHAIN_ROW_PRIVATE", with_table, lambda t: t["chains"][3].update(private="no"), d.rows)
 
 
+def own_precompiles_checked():
+    """FP-9's profile fields: the SCaaS testnet row passes; a wrong address, a kind outside the five, a negative or missing
+    activation, a non-bool keepsOwnPrecompiles are refused."""
+    assert d.row(*SCAAS)["ownPrecompiles"]["mldsa87"]["activation"] == 0x6AFA7F2A
+    own = lambda f: lambda t: f(t["chains"][0]["ownPrecompiles"])  # noqa: E731
+    fails(
+        "CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa44"].update(address="0x" + "00" * 19 + "12")), d.rows
+    )
+    fails(
+        "CHAIN_ROW_PRECOMPILES",
+        with_table,
+        own(lambda o: o.update(slhdsa={"address": "0x12", "activation": 0})),
+        d.rows,
+    )
+    fails("CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa65"].update(activation=-1)), d.rows)
+    fails("CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa65"].pop("activation")), d.rows)
+    fails("CHAIN_ROW_PRECOMPILES", with_table, own(lambda o: o["mldsa65"].update(activation=True)), d.rows)
+    fails("CHAIN_ROW_PRECOMPILES", with_table, lambda t: t["chains"][0].update(keepsOwnPrecompiles="yes"), d.rows)
+    with_table(own(lambda o: o.update(fndsa512={"address": "0x" + "00" * 16 + "5caa0015", "activation": 7})), d.rows)
+
+
 def block0_required():
     for g in (None, "", "0x", "0x" + "00" * 32, "0x1234"):
         fails("BLOCK0_MISSING", d.resolve, 22779, g, env={})
@@ -354,6 +390,7 @@ for t in (
     derivation_checked,
     pair_taken_refused,
     private_genesis_refused,
+    own_precompiles_checked,
     block0_required,
     kind_check_retired,
     row_finds_by_derived_word,

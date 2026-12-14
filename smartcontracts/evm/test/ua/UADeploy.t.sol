@@ -3,17 +3,15 @@ pragma solidity ^0.8.24;
 
 import {sizeBaseline, sizeBaselineRow} from "../../script/SizeBaseline.sol";
 import {Test} from "forge-std/Test.sol";
+import {Vm, VmSafe} from "forge-std/Vm.sol";
+import {ChainUid} from "../../src/common/ChainUid.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
-import {MldsaKit} from "../helpers/MldsaKit.sol";
 import {PcStandIn} from "./MlDsaVerifyOnly.t.sol";
-import {MldsaVerifyOnly65} from "../../src/ua/MlDsaVerifyOnly.sol";
 import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
-import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {UAPrecompileProbe} from "../../script/UAPrecompileProbe.sol";
 import {Bls12381} from "../../src/common/Bls12381.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
-import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
@@ -28,6 +26,11 @@ import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 contract PqzKeyVerifierGetters {
     address public constant PRECOMPILE = PqzSafety.PQZ;
     bytes32 public constant PROOF_SYSTEM_ID = PqzSafety.PQZL_ID;
+}
+
+/// The verifier getter both PQ verify wrappers carry (`MldsaVerifier`, `FndsaVerifier`): the candidate, 0 on the Solidity path.
+interface IPqPrecompile {
+    function PRECOMPILE() external view returns (address);
 }
 
 contract UADeployTest is Test {
@@ -90,95 +93,10 @@ contract UADeployTest is Test {
         assertEq(reg.verifyCap(0x0134), 8_850_000, "the cached cap");
     }
 
-    /// CTR-UA-0039 as changed by the owner 2026-11-15 (MD-2, MD-6): `mldsa87` on the precompile path (cap 250,000, provisional)
-    /// where a candidate (`0x14`, then the SCaaS testnet's `0x…5caa0014`) answers its EIP-8355 probe in this EVM, else on the
-    /// cache (8,850,000); a candidate that answers 1 to everything does not count; on Hedera's 10.5 M budget the cached cap fails
-    /// the 75 % rule (7,875,000), so there only the precompile path enables it.
-    function test_mldsa87_precompileOrCache() public {
-        string memory kat = vm.readFile("../vectors/ua/pq_kat.json");
-        bytes memory valid = vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_valid");
-        bytes memory invalid = vm.parseJsonBytes(kat, ".kinds.mldsa87.eip8355_probe_invalid");
-        address[2] memory at = [address(0x14), 0x000000000000000000000000000000005caA0014];
-        // CTR-UA-0069 (owner R9, plan Task 14): the Draft 0x14 is not probed without the chain's flag: the cache; the chain's own
-        // 0x…5caa0014: the precompile path (was: both on the precompile, the Draft first)
-        for (uint256 i; i < 2; ++i) {
-            vm.mockCall(at[i], valid, abi.encode(uint256(1)));
-            vm.mockCall(at[i], invalid, abi.encode(uint256(0)));
-            IUARegistry reg = _registry(31337, i == 1);
-            assertTrue(reg.kindEnabled(0x0134));
-            assertEq(
-                reg.verifyCap(0x0134),
-                i == 0 ? 8_850_000 : 250_000,
-                i == 0 ? "a Draft address unprobed: the cache" : "the precompile path's cap (provisional)"
-            );
-            vm.clearMockedCalls();
-        }
-        vm.mockCall(at[1], bytes(""), abi.encode(uint256(1))); // the word 1 to every input
-        assertEq(_registry(31337, false).verifyCap(0x0134), 8_850_000, "no precompile counts: the cache");
-        vm.clearMockedCalls();
-        assertEq(_registry(22779, false).verifyCap(0x0134), 8_850_000, "no precompile in this EVM: the cache");
-    }
-
-    /// `test_mldsa87_precompileOrCache`'s Hedera row, its own test since bls-multi Task 7: five full deploys (each ~1 G of EIP-8037
-    /// state gas for its harness) no longer fit one test's `gas_limit`.
+    /// Hedera's 10.5 M budget: the cached `mldsa87` fails the 75 % rule (its own test since bls-multi Task 7: a full deploy is
+    /// ~1 G of EIP-8037 state gas for its harness).
     function test_mldsa87_hederaCacheFails() public {
         assertFalse(_registry(298, true).kindEnabled(0x0134), "Hedera: 8,850,000 > 75 % of 10.5 M");
-    }
-
-    /// MD-6 (owner 2026-11-15): `MLDSA_PRECOMPILE=off` builds every ML-DSA kind on the cache even where the chain answers the
-    /// probe, and refuses any `MLDSA<x>_VERIFIER`; `on` where the chain answers and no verifier is handed in refuses by name;
-    /// `on` with the CREATE2 verifier takes it (the deploy JSON records each kind's path, MD-15).
-    function test_mldsaPrecompileFlag() public {
-        vm.chainId(22779);
-        DeployHarness h = new DeployHarness();
-        h.setMldsa(false, address(0), address(0));
-        h.forceMl(true, true);
-        h.forcePq(false, true);
-        (, string memory json) = h.deploy(UID, false, ska);
-        IUARegistry reg = IUARegistry(vm.parseJsonAddress(json, ".ua_registry"));
-        assertEq(reg.verifyCap(0x0130), 4_250_000);
-        assertEq(reg.verifyCap(0x0131), 5_950_000);
-        assertEq(reg.verifyCap(0x0134), 8_850_000);
-        assertEq(vm.parseJsonString(json, ".mldsa_precompile"), "off");
-        assertEq(vm.parseJsonString(json, ".mldsa65_path"), "cache");
-        address v65 = MldsaKit.onChain(1, 0x000000000000000000000000000000005CAa0013, keccak256("scaas.deploy.v1"));
-        h = new DeployHarness();
-        h.setMldsa(false, address(0), v65);
-        vm.expectRevert(bytes("MLDSA65_VERIFIER: set with MLDSA_PRECOMPILE=off (pure Solidity with the cache)"));
-        h.deploy(UID, false, ska);
-        h = new DeployHarness(); // on: the chain answers 0x0131's probe, no verifier handed in
-        h.forceMl(false, true);
-        vm.expectRevert(
-            bytes(
-                "gen-1 registry: PQ precompile kind 0x0131 the probe passes is missing (MLDSA65_VERIFIER: deploy.sh evm's pq-verifiers step)"
-            )
-        );
-        h.deploy(UID, false, ska);
-        h = new DeployHarness();
-        h.setMldsa(true, address(0), v65);
-        h.forceMl(false, true);
-        (, json) = h.deploy(UID, false, ska);
-        reg = IUARegistry(vm.parseJsonAddress(json, ".ua_registry"));
-        assertEq(reg.verifyCap(0x0131), 200_000, "the precompile path's cap");
-        assertEq(vm.parseJsonAddress(json, ".mldsa65_verifier"), v65);
-        assertEq(vm.parseJsonString(json, ".mldsa65_path"), "precompile 0x000000000000000000000000000000005CAa0013");
-        assertEq(vm.parseJsonString(json, ".mldsa44_path"), "cache");
-        assertEq(vm.parseJsonString(json, ".mldsa_precompile"), "on");
-    }
-
-    /// MD-15 (owner 2026-11-15, F-7): with `on`, a probe call that fails (no RPC here) refuses the deploy by name; with `off` it
-    /// requires no kind.
-    function test_mldsaProbeFailureRefuses() public {
-        DeployHarness h = new DeployHarness();
-        vm.expectRevert(
-            bytes(
-                "MLDSA_PRECOMPILE=on: the chain's PQ precompile probe (PqPrecompileProbe by eth_call) failed or answered no 128 bytes: refused (MD-15)"
-            )
-        );
-        h.realPq();
-        h.setMldsa(false, address(0), address(0));
-        (bool pqz, bool[3] memory ml) = h.realPq();
-        assertFalse(pqz || ml[0] || ml[1] || ml[2]);
     }
 
     /// MD-5 (owner 2026-11-15, F-5): an ML-DSA kind on the cache is enabled only where each part transaction fits the block
@@ -407,52 +325,31 @@ contract UADeployTest is Test {
         h.checkGen1Kinds(reg, true, false);
     }
 
-    /// Owner 2026-11-15: a gen-1 registry with `pqz-mlwe` 0x0142 / `mldsa87` 0x0134 as given (verifier: any code).
-    function _gen1Pq(bool pqz, bool ml87) internal returns (IUARegistry) {
-        UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](2);
-        uint256 n;
+    /// Owner 2026-11-15: a gen-1 registry with `pqz-mlwe` 0x0142 or not (verifier: any code).
+    function _gen1Pq(bool pqz) internal returns (IUARegistry) {
+        UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](pqz ? 1 : 0);
         if (pqz) {
             // CTR-UA-0043 (core-l0 CPZ-5): the 0x0142 verifier answers the build's PQZL id
             vm.mockCall(address(this), abi.encodeWithSignature("PROOF_SYSTEM_ID()"), abi.encode(PqzSafety.PQZL_ID));
-            k[n++] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(this), 4_500_000, false, 0);
-        }
-        if (ml87) k[n++] = UARegistry.KindConfig(UAKinds.MLDSA87, address(this), 250_000, false, 0);
-        assembly ("memory-safe") {
-            mstore(k, n)
+            k[0] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(this), 4_500_000, false, 0);
         }
         return IUARegistry(address(new UARegistry(UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k)));
     }
 
-    function _missingPq(string memory kind, string memory env) internal pure returns (bytes memory) {
-        return bytes(
-            string.concat(
-                "gen-1 registry: PQ precompile kind ",
-                kind,
-                " the probe passes is missing (",
-                env,
-                ": deploy.sh evm's pq-verifiers step)"
-            )
-        );
-    }
-
-    /// Owner 2026-11-15: the chain answers the `PQZ` self-test / the `mldsa87` probe and the registry lacks `pqz-mlwe` 0x0142
-    /// / `mldsa87` 0x0134: refused, naming the kind; with it: passes; a chain whose probe fails (anvil) requires neither.
+    /// Owner 2026-11-15: the chain answers the `PQZ` self-test and the registry lacks `pqz-mlwe` 0x0142: refused, naming the
+    /// kind; with it: passes; a chain whose probe fails (anvil) requires nothing. The ML-DSA part of this gate (a probe of the
+    /// chain's ML-DSA precompile) is in `legacy/fndsa-precompile/` (FP-9: the chain profile decides each PQ verify kind).
     function test_gen1KindGate_pqKinds() public {
         DeployHarness h = new DeployHarness();
-        IUARegistry none = _gen1Pq(false, false);
-        vm.expectRevert(_missingPq("0x0142", "PQZ_KEY_VERIFIER"));
-        h.checkGen1Kinds(none, false, false, true, false);
-        vm.expectRevert(_missingPq("0x0134", "MLDSA87_VERIFIER"));
-        h.checkGen1Kinds(none, false, false, false, true);
-        IUARegistry onlyPqz = _gen1Pq(true, false);
-        h.checkGen1Kinds(onlyPqz, false, false, true, false);
-        vm.expectRevert(_missingPq("0x0134", "MLDSA87_VERIFIER"));
-        h.checkGen1Kinds(onlyPqz, false, false, true, true);
-        IUARegistry only87 = _gen1Pq(false, true);
-        vm.expectRevert(_missingPq("0x0142", "PQZ_KEY_VERIFIER"));
-        h.checkGen1Kinds(only87, false, false, true, true);
-        h.checkGen1Kinds(_gen1Pq(true, true), false, false, true, true); // control: both there
-        h.checkGen1Kinds(none, false, false, false, false); // the probe fails: nothing required
+        IUARegistry none = _gen1Pq(false);
+        vm.expectRevert(
+            bytes(
+                "gen-1 registry: PQ precompile kind 0x0142 the probe passes is missing (PQZ_KEY_VERIFIER: deploy.sh evm's pq-verifiers step)"
+            )
+        );
+        h.checkGen1Kinds(none, false, false, true);
+        h.checkGen1Kinds(_gen1Pq(true), false, false, true); // control: there
+        h.checkGen1Kinds(none, false, false, false); // the probe fails: nothing required
     }
 
     /// The probe does not pass EIP-2537: nothing is required (Hedera or not).
@@ -602,81 +499,10 @@ contract UADeployTest is Test {
         assertTrue(vm.contains(string(ret), name), name);
     }
 
-    address internal constant CREATE2_DEPLOYER = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
-    uint256 internal constant VO_CALL_GAS = 50_000;
-
-    /// A verify-only ML-DSA verifier of `kind` (key form `form`) as `pq_verifiers.py verify-only` builds it (Task 21 review P2-3):
-    /// CREATE2 with the deploy salt of `_voInit` (this chain's candidates, pq_kat.json's valid row, the flipped row and every
-    /// mutation row); its probe finds a stand-in at the chain's own address (`working`: valid row 1, every other input 0), or none.
-    function _vo(DeployHarness h, uint16 kind, uint8 form, bool working) internal returns (address v) {
-        if (working) _ownStandIn(kind);
-        v = _create2(h.voInit(kind, form, VO_CALL_GAS));
-    }
-
-    function _ownStandIn(uint16 kind) internal {
-        uint256 i = kind == UAKinds.MLDSA44 ? 0 : kind == UAKinds.MLDSA65 ? 1 : 2;
-        address pc = address(uint160(0x5caa0012 + i));
-        string memory k = string.concat(".kinds.mldsa", ["44", "65", "87"][i], ".eip8355_probe_valid");
-        vm.etch(pc, address(new PcStandIn()).code);
-        PcStandIn(pc)
-            .set(keccak256(vm.parseJsonBytes(vm.readFile("../vectors/ua/pq_kat.json"), k)), new bytes[](0), 0, 0);
-    }
-
-    function _create2(bytes memory init) internal returns (address v) {
-        bytes32 s = keccak256("scaas.deploy.v1");
-        v = vm.computeCreate2Address(s, keccak256(init), CREATE2_DEPLOYER);
-        if (v.code.length == 0) {
-            (bool ok,) = CREATE2_DEPLOYER.call(bytes.concat(s, init));
-            require(ok && v.code.length != 0, "CREATE2");
-        }
-    }
-
-    /// The book's `gen_verify_only` list of one entry, with the differential probe's `ok` for its verifier.
-    function _voEntry(uint16 kind, address v, uint64 cap, uint8 form) internal pure returns (string memory) {
-        return _voEntry(kind, v, cap, form, string.concat("ok ", vm.toString(v)));
-    }
-
-    function _voEntry(uint16 kind, address v, uint64 cap, uint8 form, string memory diff)
-        internal
-        pure
-        returns (string memory)
-    {
-        return string.concat(
-            ',"gen_verify_only":[{"kind":',
-            vm.toString(kind),
-            ',"verifier":"',
-            vm.toString(v),
-            '","cap":',
-            vm.toString(cap),
-            ',"keyForm":',
-            vm.toString(form),
-            ',"differential":"',
-            diff,
-            '"}]'
-        );
-    }
-
     /// Gen 1 with `pqz-mlwe` 0x0142 (a stand-in with the getters `DeployBase` checks).
     function _pqzHarness() internal returns (DeployHarness h) {
         h = new DeployHarness();
-        h.setPqz(false, address(new PqzKeyVerifierGetters()), address(0));
-    }
-
-    function test_deploy_gen2_overGen1_fromBook() public {
-        vm.chainId(31337);
-        DeployHarness h = new DeployHarness();
-        address v = _vo(h, UAKinds.MLDSA65, 0, true);
-        (bool ok, bytes memory ret) = _gen(h, _book(h, _voEntry(UAKinds.MLDSA65, v, 250_000, 0)));
-        assertTrue(ok, "deployGen");
-        (address r, string memory json) = abi.decode(ret, (address, string));
-        assertEq(UARegistry(r).generation(), 2);
-        assertEq(UARegistry(r).txGasCap(), 1 << 24, "from the book's probed cap");
-        assertTrue(UARegistry(r).verifyOnly(UAKinds.MLDSA65) && UARegistry(r).verifierOf(UAKinds.MLDSA65) == v);
-        assertTrue(UARegistry(r).kindEnabled(UAKinds.MSIG), "msig re-enabled in full");
-        assertFalse(UARegistry(r).kindEnabled(UAKinds.PQZ_MLWE), "no predecessor enables 0x0142");
-        assertEq(vm.parseJsonUint(json, ".ua_registry_generation"), 2);
-        assertEq(vm.parseJsonBytes32(json, ".ua_registry_codehash"), r.codehash);
-        assertEq(vm.parseJsonAddress(json, ".verify_only.0x0131.verifier"), v);
+        h.setPqz(false, address(new PqzKeyVerifierGetters()));
     }
 
     function test_deploy_notLatest_GEN_NOT_LATEST() public {
@@ -728,78 +554,6 @@ contract UADeployTest is Test {
         assertFalse(UARegistry(r).kindEnabled(UAKinds.PQZ_MLWE));
     }
 
-    /// Key form 1 where the home's `mldsa65` verifier is on a precompile (no cache can exist there); key form 0 passes.
-    function test_deploy_keyForm1_precompileHome_named() public {
-        DeployHarness h = new DeployHarness();
-        h.setMldsa(
-            true,
-            address(0),
-            MldsaKit.onChain(1, 0x000000000000000000000000000000005CAa0013, keccak256("scaas.deploy.v1"))
-        );
-        h.forceMl(false, true);
-        string memory b = _book(h, "");
-        (bool ok,) = _gen(h, _add(b, _voEntry(UAKinds.MLDSA65, _vo(h, UAKinds.MLDSA65, 0, true), 250_000, 0)));
-        assertTrue(ok, "positive control: key form 0");
-        _named(
-            h,
-            _add(b, _voEntry(UAKinds.MLDSA65, _vo(h, UAKinds.MLDSA65, 1, true), 250_000, 1)),
-            "GEN_KEY_FORM_IMPOSSIBLE"
-        );
-    }
-
-    function test_deploy_verifyOnlyNoPrecompile_named() public {
-        DeployHarness h = new DeployHarness();
-        _named(
-            h,
-            _book(h, _voEntry(UAKinds.MLDSA65, _vo(h, UAKinds.MLDSA65, 0, false), 250_000, 0)),
-            "GEN_VERIFY_ONLY_NO_PRECOMPILE"
-        );
-    }
-
-    /// M10 d: with 0x0142 on the line, `mldsa87`'s single-key fallback (this cap, the home's cap, the set's debit) over the cap
-    /// is refused by name. Over the home's cached path (8.85 M) a 4 M cap is refused at every set, and a precompile-sized cap
-    /// fits only where the set's `PQZ_DEBIT_MIN_GAS` leaves room: the test's own figure (the bound spelled out below,
-    /// not read from the code under test), n2304-kmax4096 only, and `voDebitFits` must answer the same; over a home on
-    /// its precompile (250,000) a precompile-sized cap fits at every set.
-    function test_deploy_debitBound_named() public {
-        DeployHarness h = _pqzHarness();
-        string memory b = _book(h, "");
-        address v = _vo(h, UAKinds.MLDSA87, 0, true);
-        assertEq(
-            UARegistry(vm.parseJsonAddress(b, ".ua_registry")).verifyCap(UAKinds.MLDSA87), 8_850_000, "home cached"
-        );
-        _named(h, _add(b, _voEntry(UAKinds.MLDSA87, v, 4_000_000, 0)), "GEN_PQZ_DEBIT_BOUND");
-        string memory small = _add(b, _voEntry(UAKinds.MLDSA87, v, 150_000, 0));
-        // the bound by hand (spec M10 d): w = this cap + one hop (LINE_HOP_GAS 13,100) + VO_READ_GAS 60,000 + the
-        // home's cap and its hold (cap / 63) + GAS_MARGIN 5,000; then the walk's hold w / 63, GAS_MARGIN, the set's
-        // debit and mldsa87's largest signature as calldata (192 + 4,627 rounded up to a word = 4,832 B, 16 gas a byte;
-        // the debit alone at 64 a byte)
-        uint256 hc = 8_850_000;
-        uint256 w = 150_000 + 13_100 + 60_000 + hc + hc / 63 + 5_000;
-        uint256 d = PqzSet.PQZ_DEBIT_MIN_GAS;
-        bool fits = w + w / 63 + 5_000 + d + 16 * 4_832 <= 1 << 24 && d + 64 * 4_832 <= 1 << 24;
-        assertEq(fits, keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096"), "fits at n2304-kmax4096 only");
-        bool lib = UARegistryRegLib.voDebitFits(UAKinds.MLDSA87, 150_000, hc, 1, 1 << 24);
-        assertEq(lib, fits, "voDebitFits as the bound");
-        if (fits) {
-            (bool ok0,) = _gen(h, small);
-            assertTrue(ok0, "a precompile-sized cap over the cached home, where the set leaves room");
-        } else {
-            _named(h, small, "GEN_PQZ_DEBIT_BOUND");
-        }
-        // positive control at every set: the home's mldsa87 on its precompile (the stand-in `_vo` put at the chain's own
-        // address is there before this gen 1 is deployed)
-        DeployHarness hp = _pqzHarness();
-        string memory bp = _book(hp, "");
-        assertEq(
-            UARegistry(vm.parseJsonAddress(bp, ".ua_registry")).verifyCap(UAKinds.MLDSA87),
-            250_000,
-            "home on its precompile"
-        );
-        (bool ok,) = _gen(hp, _add(bp, _voEntry(UAKinds.MLDSA87, _vo(hp, UAKinds.MLDSA87, 0, true), 150_000, 0)));
-        assertTrue(ok, "positive control: a precompile-sized cap over a home on its precompile");
-    }
-
     function test_deploy_txGasCap_fromProbe() public {
         DeployHarness h = new DeployHarness();
         string memory b = vm.replace(_book(h, ""), '"tx_gas_cap":16777216', '"tx_gas_cap":30000000');
@@ -808,116 +562,6 @@ contract UADeployTest is Test {
         (address r,) = abi.decode(ret, (address, string));
         assertEq(UARegistry(r).txGasCap(), 30_000_000);
         _named(h, vm.replace(b, ',"tx_gas_cap":30000000', ""), "GEN_TX_CAP_UNKNOWN");
-    }
-
-    // ----- the Draft precompile probe flag (spec §9 CTR-UA-0069, owner R9, C5; plan Task 14) -----
-
-    /// A precompile stand-in at the Draft address `0x13` answering the mldsa65 KAT probe (valid 1, every other input 0), lax
-    /// (answer 1) on the `lax`-th mutation row (1-based; 0 none).
-    function _draft65(uint256 lax) internal {
-        string memory kat = vm.readFile("../vectors/ua/pq_kat.json");
-        bytes memory valid = vm.parseJsonBytes(kat, ".kinds.mldsa65.eip8355_probe_valid");
-        bytes[] memory rows = new bytes[](lax == 0 ? 0 : 1);
-        if (lax != 0) {
-            string memory m = string.concat(".kinds.mldsa65.mutations[", vm.toString(lax - 1), "]");
-            rows[0] = abi.encodePacked(
-                vm.parseJsonBytes(kat, string.concat(m, ".pk")),
-                vm.parseJsonBytes(kat, string.concat(m, ".sig")),
-                keccak256(
-                    abi.encodePacked(
-                        keccak256("scaas.ua.mldsa65.v1"), vm.parseJsonBytes32(kat, string.concat(m, ".ua_msg"))
-                    )
-                )
-            );
-        }
-        address at = address(0x13);
-        vm.etch(at, address(new PcStandIn()).code);
-        PcStandIn(at).set(keccak256(valid), rows, 0, lax == 0 ? 0 : 1);
-    }
-
-    function test_candidates_default_noDraft() public {
-        DeployHarness h = new DeployHarness();
-        address[] memory c = h.mldsaCandidates(1);
-        assertEq(c.length, 1);
-        assertEq(c[0], address(0x5CAa0013), "the chain's own only");
-        _draft65(0);
-        assertEq(h.mldsaPrecompileOf(1), address(0), "a Draft address that answers is not probed without the flag");
-    }
-
-    function test_candidates_flag_withoutBook_refused() public {
-        DeployHarness h = new DeployHarness();
-        h.setDraft(true, false);
-        vm.expectRevert(
-            bytes(
-                "DRAFT_PROBE_UNCONFIRMED: chain-uids.json sets probe_draft_precompiles, the book has no probe_draft_precompiles_owner (CTR-UA-69)"
-            )
-        );
-        h.mldsaCandidates(1);
-    }
-
-    /// Under the flag and the owner's confirmation the Draft address comes after the chain's own and is taken only when it answers
-    /// every row of the fuller probe; one lax mutation row (each in turn) and it is not taken.
-    function test_candidates_flag_fullerProbe() public {
-        DeployHarness h = new DeployHarness();
-        h.setDraft(true, true);
-        address[] memory c = h.mldsaCandidates(1);
-        assertEq(c.length, 2);
-        assertEq(c[0], address(0x5CAa0013));
-        assertEq(c[1], address(0x13));
-        _draft65(0);
-        assertEq(h.mldsaPrecompileOf(1), address(0x13), "every row answered exactly");
-        for (uint256 r = 1; r <= 8; ++r) {
-            // pq_kat.json's 8 mldsa65 mutation rows
-            _draft65(r);
-            assertEq(h.mldsaPrecompileOf(1), address(0), string.concat("lax on mutation row ", vm.toString(r)));
-        }
-    }
-
-    // ----- Task 21 review P2-3, P2-4: the verify-only verifier bound to its rows and the differential probe, its cap to CALL_GAS -----
-
-    /// A verifier built over the flipped row only (no edge rows) is not this build's CREATE2: GEN_VERIFY_ONLY_UNBOUND; the bound
-    /// one passes (positive control).
-    function test_deploy_voUnbound_named() public {
-        DeployHarness h = new DeployHarness();
-        string memory b = _book(h, "");
-        address good = _vo(h, UAKinds.MLDSA65, 0, true);
-        (bool ok,) = _gen(h, _add(b, _voEntry(UAKinds.MLDSA65, good, 250_000, 0)));
-        assertTrue(ok, "positive control: the bound verifier");
-        string memory kat = vm.readFile("../vectors/ua/pq_kat.json");
-        bytes[] memory rows = new bytes[](1);
-        rows[0] = vm.parseJsonBytes(kat, ".kinds.mldsa65.eip8355_probe_invalid");
-        address[] memory c = new address[](1);
-        c[0] = address(0x5CAa0013);
-        address bad = _create2(
-            abi.encodePacked(
-                type(MldsaVerifyOnly65).creationCode,
-                abi.encode(c, vm.parseJsonBytes(kat, ".kinds.mldsa65.eip8355_probe_valid"), rows, uint8(0), VO_CALL_GAS)
-            )
-        );
-        _named(h, _add(b, _voEntry(UAKinds.MLDSA65, bad, 250_000, 0)), "GEN_VERIFY_ONLY_UNBOUND");
-    }
-
-    /// No differential probe ok for the verifier (absent, or another verifier's): GEN_DIFFERENTIAL_MISSING.
-    function test_deploy_voDifferentialMissing_named() public {
-        DeployHarness h = new DeployHarness();
-        string memory b = _book(h, "");
-        address v = _vo(h, UAKinds.MLDSA65, 0, true);
-        _named(h, _add(b, _voEntry(UAKinds.MLDSA65, v, 250_000, 0, "")), "GEN_DIFFERENTIAL_MISSING");
-        _named(
-            h,
-            _add(b, _voEntry(UAKinds.MLDSA65, v, 250_000, 0, "ok 0x0000000000000000000000000000000000000001")),
-            "GEN_DIFFERENTIAL_MISSING"
-        );
-    }
-
-    /// A cap below 2 x CALL_GAS + the verifier's own work (140,000 at CALL_GAS 50,000): GEN_VERIFY_ONLY_CAP; at it, deployed.
-    function test_deploy_voCapBelowCallGas_named() public {
-        DeployHarness h = new DeployHarness();
-        string memory b = _book(h, "");
-        address v = _vo(h, UAKinds.MLDSA65, 0, true);
-        _named(h, _add(b, _voEntry(UAKinds.MLDSA65, v, 139_999, 0)), "GEN_VERIFY_ONLY_CAP");
-        (bool ok,) = _gen(h, _add(b, _voEntry(UAKinds.MLDSA65, v, 140_000, 0)));
-        assertTrue(ok, "at 2 x CALL_GAS + 40,000");
     }
 
     /// Task 21 review P2-2: the book of the next generation exists (the line moved past this predecessor): GEN_NOT_LATEST without
@@ -929,5 +573,614 @@ contract UADeployTest is Test {
         _named(h, b, "GEN_NOT_LATEST");
         (bool ok,) = _gen(h, _add(b, ',"owner_override_GEN_NOT_LATEST":"owner: reason"'));
         assertTrue(ok, "the owner's override");
+    }
+
+    // ----- fndsa-precompile FP-16 (pool L2 plan Task U2): the Draft probe and the verify-only carry, refused by name -----
+
+    /// A book entry naming a verify-only verifier (its fields as the moved `pq_verifiers.py verify-only` printed them).
+    function _voEntry(uint16 kind) internal pure returns (string memory) {
+        return string.concat(
+            ',"gen_verify_only":[{"kind":',
+            vm.toString(kind),
+            ',"verifier":"0x00000000000000000000000000000000000000aa","cap":250000,"keyForm":0,"differential":"ok 0x00000000000000000000000000000000000000aa"}]'
+        );
+    }
+
+    bytes32 internal constant G_COPY = keccak256("scaas.test.copy-genesis");
+    bytes32 internal constant G_OTHER = keccak256("scaas.test.other-genesis");
+
+    /// A run-time profile row keyed to `chainId` and `genesis`, with `probe_draft_precompiles` set.
+    function _draftProfile(uint256 chainId, bytes32 genesis) internal pure returns (string memory) {
+        return string.concat(
+            '{"chainId":',
+            vm.toString(chainId),
+            ',"genesisHash":"',
+            vm.toString(genesis),
+            '","probe_draft_precompiles":true}'
+        );
+    }
+
+    /// `deployRegistry` on chain `chainId` whose block 0 is `genesis` (its word `ChainUid.derive`), with the run-time profile
+    /// `profile`; whether it succeeded with the revert data, and how many creations the harness made in it, reverted or not
+    /// (forge's own library deployments through the CREATE2 deployer are not the harness's).
+    function _regWithProfile(uint256 chainId, bytes32 genesis, string memory profile)
+        internal
+        returns (bool ok, bytes memory ret, uint256 creates)
+    {
+        vm.chainId(chainId);
+        DeployHarness h = new DeployHarness();
+        h.setRuntimeProfile(profile);
+        vm.startStateDiffRecording();
+        (ok, ret) = address(h).call(abi.encodeCall(DeployHarness.deployRegistry, (ChainUid.derive(genesis, chainId))));
+        creates = _creates(vm.stopAndReturnStateDiff(), address(h));
+    }
+
+    function _creates(Vm.AccountAccess[] memory acc, address by) internal pure returns (uint256 n) {
+        for (uint256 i; i < acc.length; ++i) {
+            if (acc[i].kind == VmSafe.AccountAccessKind.Create && acc[i].accessor == by) ++n;
+        }
+    }
+
+    function _draftRefused(bool ok, bytes memory ret, uint256 creates, string memory what) internal pure {
+        assertFalse(ok, what);
+        assertTrue(vm.contains(string(ret), "DRAFT_PROBE_UNAVAILABLE"), what);
+        assertEq(creates, 0, string.concat(what, ": no registry transaction (no creation before the refusal)"));
+    }
+
+    /// FP-16: a profile with `probe_draft_precompiles` is refused by name before any registry transaction, no Draft address
+    /// called (a stand-in answering the probe at each); the same profile without the flag deploys (positive control).
+    function test_draft_flag_refused_no_registry_tx() public {
+        for (uint256 i; i < 3; ++i) {
+            _ownStandInAt(address(uint160(0x12 + i)), i);
+            vm.expectCall(address(uint160(0x12 + i)), bytes(""), 0);
+        }
+        (bool ok, bytes memory ret, uint256 acc) = _regWithProfile(31337, G_COPY, _draftProfile(31337, G_COPY));
+        _draftRefused(ok, ret, acc, "the Draft flag");
+        string memory clean = vm.replace(_draftProfile(31337, G_COPY), ',"probe_draft_precompiles":true', "");
+        (ok,, acc) = _regWithProfile(31337, G_COPY, clean);
+        assertTrue(ok, "positive control: the profile without the flag");
+        assertGt(acc, 0, "positive control: the registry deployed");
+    }
+
+    /// Controller call 19: a profile with the chain's id and another block-zero hash is not used (the table alone: no flag,
+    /// deployed); the control, the same profile keyed to the chain's own hash, is used (refused by its flag).
+    function test_runtime_profile_other_genesis_unused() public {
+        (bool ok,,) = _regWithProfile(31337, G_COPY, _draftProfile(31337, G_OTHER));
+        assertTrue(ok, "another block-zero hash: not used");
+        (bool ok2, bytes memory ret, uint256 acc) = _regWithProfile(31337, G_COPY, _draftProfile(31337, G_COPY));
+        _draftRefused(ok2, ret, acc, "control: the chain's own hash");
+    }
+
+    /// L-2: a chain `chain-uids.json` lists (the SCaaS testnet, its row without the flag) with a profile keyed to its own id
+    /// and block-zero hash whose content conflicts with the row: the row decides; the control is the unlisted copy, whose
+    /// profile is used.
+    function test_runtime_profile_listed_chain_unused() public {
+        string memory t = vm.readFile("./chain-uids.json");
+        assertEq(vm.parseJsonUint(t, ".chains[0].chainId"), 22779, "the table's first row is the SCaaS testnet");
+        assertFalse(vm.keyExistsJson(t, ".chains[0].probe_draft_precompiles"), "its row sets no Draft flag");
+        bytes32 g = vm.parseJsonBytes32(t, ".chains[0].genesisHash");
+        assertEq(ChainUid.derive(g, 22779), vm.parseJsonBytes32(t, ".chains[0].chainUid"), "the row's word");
+        // the row lists mldsa44 and mldsa65 as active (FP-9): their wrappers as the chain step leaves them (mldsa87's listed
+        // activation is after this block: Solidity)
+        vm.chainId(22779);
+        DeployHarness w = new DeployHarness();
+        _wrap(w, 0);
+        _wrap(w, 1);
+        (bool ok,,) = _regWithProfile(22779, g, _draftProfile(22779, g));
+        assertTrue(ok, "a listed chain: its row alone");
+        (bool ok2, bytes memory ret, uint256 acc) = _regWithProfile(31337, G_COPY, _draftProfile(31337, G_COPY));
+        _draftRefused(ok2, ret, acc, "control: the unlisted copy");
+    }
+
+    /// R-4: a chain id outside `_isTestChain`'s list that `chain-uids.json` does not list, a profile keyed to its own id and
+    /// block-zero hash: not used; the control, the same content keyed to a test chain id, is used.
+    function test_runtime_profile_production_chain_unused() public {
+        uint256 prod = 4_242_424_242;
+        assertFalse(new DeployHarness().isTestChain(prod), "not a test chain");
+        (bool ok,,) = _regWithProfile(prod, G_COPY, _draftProfile(prod, G_COPY));
+        assertTrue(ok, "a production chain id: not used");
+        (bool ok2, bytes memory ret, uint256 acc) = _regWithProfile(31337, G_COPY, _draftProfile(31337, G_COPY));
+        _draftRefused(ok2, ret, acc, "control: a test chain id");
+    }
+
+    /// FP-16: a book with a `gen_verify_only` entry is refused by name before any registry transaction; the same book without
+    /// it deploys (positive control).
+    function test_book_with_gen_verify_only_refused() public {
+        DeployHarness h = new DeployHarness();
+        string memory b = _book(h, "");
+        vm.startStateDiffRecording();
+        (bool ok, bytes memory ret) = _gen(h, _add(b, _voEntry(UAKinds.MLDSA65)));
+        uint256 acc = _creates(vm.stopAndReturnStateDiff(), address(h));
+        assertFalse(ok);
+        assertTrue(vm.contains(string(ret), "VERIFY_ONLY_UNAVAILABLE"), "named");
+        assertEq(acc, 0, "no registry transaction");
+        (ok,) = _gen(h, _add(b, ',"gen_verify_only":[]'));
+        assertTrue(ok, "positive control: an empty list");
+    }
+
+    /// FP-16: a later generation over an ML-DSA holder and over a Falcon holder forwards each kind to it (no verifier of
+    /// its own, the walk's home the predecessor), also where the chain has an eligible own backend (a stand-in answering
+    /// mldsa65's probe at its own address); `msig` is carried in full and `0x0142` from the home, unchanged.
+    function test_later_generation_forwards_falcon_and_mldsa() public {
+        vm.chainId(31337);
+        DeployHarness h = _pqzHarness();
+        string memory b = _book(h, "");
+        address g1 = vm.parseJsonAddress(b, ".ua_registry");
+        _ownStandInAt(address(0x5CAa0013), 1); // an eligible own backend for mldsa65 by the time of the later generation
+        (bool ok, bytes memory ret) = _gen(h, b);
+        assertTrue(ok, "deployGen");
+        (address r, string memory json) = abi.decode(ret, (address, string));
+        uint16[5] memory pq = [UAKinds.MLDSA44, UAKinds.MLDSA65, UAKinds.MLDSA87, UAKinds.FNDSA512, UAKinds.FNDSA1024];
+        for (uint256 i; i < 5; ++i) {
+            if (!UARegistry(g1).kindEnabled(pq[i])) continue;
+            assertFalse(UARegistry(r).kindEnabled(pq[i]), "no verifier here");
+            assertEq(UARegistry(r).verifierOf(pq[i]), address(0), "no verify-only verifier");
+            assertEq(UARegistry(r).kindHome(pq[i]), g1, "forwarded to the holder");
+        }
+        assertTrue(
+            UARegistry(g1).kindEnabled(UAKinds.MLDSA65) && UARegistry(g1).kindEnabled(UAKinds.FNDSA512), "holders"
+        );
+        assertTrue(UARegistry(r).kindEnabled(UAKinds.MSIG) && UARegistry(r).kindHome(UAKinds.MSIG) == r, "msig in full");
+        assertEq(
+            UARegistry(r).verifierOf(UAKinds.PQZ_MLWE),
+            UARegistry(g1).verifierOf(UAKinds.PQZ_MLWE),
+            "0x0142 from the home"
+        );
+        assertTrue(vm.keyExistsJson(json, ".verify_only"), "the book's verify_only field");
+        assertEq(vm.parseJsonKeys(json, ".verify_only").length, 0, "empty");
+    }
+
+    /// A stand-in at `at` answering ML-DSA level `i`'s KAT probe (valid 1, every other input 0).
+    function _ownStandInAt(address a, uint256 i) internal {
+        string memory k = string.concat(".kinds.mldsa", ["44", "65", "87"][i], ".eip8355_probe_valid");
+        vm.etch(a, address(new PcStandIn()).code);
+        PcStandIn(a)
+            .set(keccak256(vm.parseJsonBytes(vm.readFile("../vectors/ua/pq_kat.json"), k)), new bytes[](0), 0, 0);
+    }
+
+    // ---------------------------------------------------------------- Task U3: DeployBase decides each PQ verify kind (FP-9)
+
+    bytes32 internal constant G_U3 = keccak256("scaas.pool-l2.u3.genesis");
+    bytes32 internal constant U3_SALT = keccak256("scaas.deploy.v1");
+    address internal constant U3_DEPLOYER = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
+    /// `DeployBase._pqKinds`' order: the three ML-DSA levels, then the two Falcon degrees.
+    string[5] internal PQN = ["mldsa44", "mldsa65", "mldsa87", "fndsa512", "fndsa1024"];
+    uint16[5] internal PQK = [uint16(0x0130), 0x0131, 0x0134, 0x0132, 0x0135];
+
+    /// NET-EVM-0015: the chain's own precompile of kind `j` (`0x…5caa0012` to `…0014`, `0x…5caa0015`, `…0016`).
+    function _ownPc(uint256 j) internal pure returns (address) {
+        return address(uint160(j < 3 ? 0x5caa0012 + j : 0x5caa0015 + j - 3));
+    }
+
+    function _listing(uint256 j, address a, uint256 act) internal view returns (string memory) {
+        return string.concat('"', PQN[j], '":{"address":"', vm.toString(a), '","activation":', vm.toString(act), "}");
+    }
+
+    /// The kinds of `mask` (bit j) listed at their own address, active from `act`.
+    function _listOwn(uint256 mask, uint256 act) internal view returns (string memory l) {
+        for (uint256 j; j < 5; ++j) {
+            if ((mask >> j) & 1 == 0) continue;
+            l = bytes(l).length == 0 ? _listing(j, _ownPc(j), act) : string.concat(l, ",", _listing(j, _ownPc(j), act));
+        }
+    }
+
+    /// A run-time test profile keyed to `chainId` and `G_U3` (FP-9 "Test profiles"): `keepsOwnPrecompiles` and the listings.
+    function _u3Profile(uint256 chainId, bool keeps, string memory listings) internal pure returns (string memory) {
+        return string.concat(
+            '{"chainId":',
+            vm.toString(chainId),
+            ',"genesisHash":"',
+            vm.toString(G_U3),
+            '","keepsOwnPrecompiles":',
+            keeps ? "true" : "false",
+            ',"ownPrecompiles":{',
+            listings,
+            "}}"
+        );
+    }
+
+    function _u3Harness(uint256 chainId, string memory profile) internal returns (DeployHarness h) {
+        vm.chainId(chainId);
+        h = new DeployHarness();
+        h.setRuntimeProfile(profile);
+    }
+
+    function _u3Reg(DeployHarness h) internal returns (UARegistry) {
+        return UARegistry(h.deployRegistry(ChainUid.derive(G_U3, block.chainid)));
+    }
+
+    function _wrapperOf(DeployHarness h, uint256 j) internal returns (address w) {
+        (w,) = h.pqWrapper(j, _ownPc(j), h.pqPrecompileCap(j));
+    }
+
+    /// Kind `j`'s wrapper on its own precompile at the harness's cap, created as the chain step does (the CREATE2 deployer,
+    /// `DEPLOY_SALT`), its probe answered by a mocked precompile (forge's EVM has none).
+    function _wrap(DeployHarness h, uint256 j) internal returns (address w) {
+        address c = _ownPc(j);
+        bytes memory init;
+        (w, init) = h.pqWrapper(j, c, h.pqPrecompileCap(j));
+        if (w.code.length != 0) return w;
+        (bytes memory valid, bytes memory invalid) = h.pqProbeRows(j);
+        vm.mockCall(c, valid, abi.encode(uint256(1)));
+        vm.mockCall(c, invalid, abi.encode(uint256(0)));
+        (bool ok,) = U3_DEPLOYER.call(bytes.concat(U3_SALT, init));
+        vm.clearMockedCalls();
+        require(ok && w.code.length != 0, "the wrapper's CREATE2");
+        assertEq(IPqPrecompile(w).PRECOMPILE(), c, "the wrapper's candidate");
+    }
+
+    function _wrapAll(DeployHarness h) internal {
+        for (uint256 j; j < 5; ++j) {
+            _wrap(h, j);
+        }
+    }
+
+    /// Kind `j` of `r`: on its wrapper (`pre`: the computed address, `PRECOMPILE()` the own address, the precompile cap) or on
+    /// the Solidity verifier (`PRECOMPILE()` 0, the cached / Solidity cap).
+    function _path(UARegistry r, DeployHarness h, uint256 j, bool pre) internal {
+        address v = r.verifierOf(PQK[j]);
+        assertTrue(v != address(0), string.concat(PQN[j], ": enabled"));
+        if (pre) {
+            assertEq(v, _wrapperOf(h, j), string.concat(PQN[j], ": the computed wrapper"));
+            assertEq(IPqPrecompile(v).PRECOMPILE(), _ownPc(j), string.concat(PQN[j], ": its candidate"));
+            assertEq(r.verifyCap(PQK[j]), h.pqPrecompileCap(j), string.concat(PQN[j], ": the precompile cap"));
+        } else {
+            assertEq(IPqPrecompile(v).PRECOMPILE(), address(0), string.concat(PQN[j], ": the Solidity verifier"));
+            uint64[5] memory sol = [uint64(4_250_000), 5_950_000, 8_850_000, 2_500_000, 5_250_000];
+            assertEq(r.verifyCap(PQK[j]), sol[j], string.concat(PQN[j], ": the Solidity cap"));
+        }
+    }
+
+    /// No call to the own addresses of `mask` during what follows (`vm.expectCall` count 0).
+    function _noCall(uint256 mask) internal {
+        for (uint256 j; j < 5; ++j) {
+            if ((mask >> j) & 1 != 0) vm.expectCall(_ownPc(j), bytes(""), 0);
+        }
+    }
+
+    function _missingWrapper(uint256 j, address w) internal view returns (bytes memory) {
+        return bytes(
+            string.concat(
+                "PQ_WRAPPER_MISSING ",
+                vm.toString(abi.encodePacked(PQK[j])),
+                ": no code at ",
+                vm.toString(w),
+                ", the CREATE2 of its wrapper (deploy.sh evm's chain step; fndsa-precompile FP-9)"
+            )
+        );
+    }
+
+    /// FP-9: a candidate listed and active with its wrapper present: each of the five kinds on that wrapper.
+    function test_wrapper_present_is_precompile() public {
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, true, _listOwn(31, 0)));
+        _wrapAll(h);
+        UARegistry r = _u3Reg(h);
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, true);
+        }
+    }
+
+    /// FP-9: listed and active without code at the computed address: refused by name, no registry, never Solidity. Each kind
+    /// in turn, in the registry's kind order, the earlier kinds' wrappers present; all five present: the control.
+    function test_wrapper_missing_refused() public {
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, true, _listOwn(31, 0)));
+        uint256[5] memory order = [uint256(0), 1, 3, 4, 2];
+        bytes32 u = ChainUid.derive(G_U3, block.chainid);
+        for (uint256 n; n < 5; ++n) {
+            uint256 j = order[n];
+            vm.expectRevert(_missingWrapper(j, _wrapperOf(h, j)));
+            h.deployRegistry(u);
+            _wrap(h, j);
+        }
+        _path(_u3Reg(h), h, 0, true);
+    }
+
+    /// FP-9: the fork block before the listed activation: the Solidity verifier, no precompile address called, the wrappers
+    /// present; at the activation: the wrappers.
+    function test_before_activation_is_solidity() public {
+        uint256 act = block.timestamp + 1000;
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, true, _listOwn(31, act)));
+        _wrapAll(h);
+        _noCall(31);
+        UARegistry r = _u3Reg(h);
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, false);
+        }
+        vm.warp(act);
+        h = _u3Harness(31337, _u3Profile(31337, true, _listOwn(31, act)));
+        r = _u3Reg(h);
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, true);
+        }
+    }
+
+    /// FP-9 (e): `MLDSA_PRECOMPILE` decides the three ML-DSA kinds and `FNDSA_PRECOMPILE` the two Falcon kinds: each `off` in
+    /// turn, every wrapper present: its kinds on Solidity with no call, the other flag's kinds unchanged.
+    function test_one_flag_off_is_solidity_for_its_kinds() public {
+        string memory p = _u3Profile(31337, true, _listOwn(31, 0));
+        DeployHarness h = _u3Harness(31337, p);
+        _wrapAll(h);
+        h.setFlags(false, true);
+        _noCall(7);
+        UARegistry r = _u3Reg(h);
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, j >= 3);
+        }
+        h = _u3Harness(31337, p);
+        h.setFlags(true, false);
+        _noCall(24);
+        r = _u3Reg(h);
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, j < 3);
+        }
+    }
+
+    /// FP-9: a profile that lists no precompile, or does not keep its own: Solidity for every kind whatever answers there (the
+    /// wrappers present), no call.
+    function test_profile_lists_none_or_keeps_none_is_solidity() public {
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, false, _listOwn(31, 0)));
+        _wrapAll(h);
+        _noCall(31);
+        UARegistry r = _u3Reg(h);
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, false);
+        }
+        h = _u3Harness(31337, _u3Profile(31337, true, "")); // `_noCall` above holds for the whole test
+        r = _u3Reg(h);
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, false);
+        }
+    }
+
+    /// CTR-UA-0069, FP-16: a profile that lists the ML-DSA levels at EIP-8355's Draft `0x12` / `0x13` / `0x14`, a stand-in
+    /// answering 1 at each: never a candidate, never called; the Solidity verifier.
+    function test_draft_address_answering_is_solidity() public {
+        string memory l = string.concat(
+            _listing(0, address(0x12), 0), ",", _listing(1, address(0x13), 0), ",", _listing(2, address(0x14), 0)
+        );
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, true, l));
+        for (uint256 i; i < 3; ++i) {
+            address d = address(uint160(0x12 + i));
+            vm.mockCall(d, bytes(""), abi.encode(uint256(1)));
+            vm.expectCall(d, bytes(""), 0);
+        }
+        UARegistry r = _u3Reg(h);
+        vm.clearMockedCalls();
+        for (uint256 j; j < 3; ++j) {
+            _path(r, h, j, false);
+        }
+    }
+
+    /// FP-9: the deploy JSON's path per kind (`precompile <address>`, `cache`, `solidity`) and both flags.
+    function test_book_path_per_kind() public {
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, true, _listOwn(13, 0))); // mldsa44, mldsa87, fndsa512
+        _wrap(h, 0);
+        _wrap(h, 2);
+        _wrap(h, 3);
+        (, string memory json) = h.deployOnGenesis(G_U3, false, ska);
+        UARegistry r = UARegistry(vm.parseJsonAddress(json, ".ua_registry"));
+        string[5] memory want = [
+            string.concat("precompile ", vm.toString(_ownPc(0))),
+            "cache",
+            string.concat("precompile ", vm.toString(_ownPc(2))),
+            string.concat("precompile ", vm.toString(_ownPc(3))),
+            "solidity"
+        ];
+        for (uint256 j; j < 5; ++j) {
+            assertEq(vm.parseJsonString(json, string.concat(".", PQN[j], "_path")), want[j], PQN[j]);
+            assertEq(vm.parseJsonAddress(json, string.concat(".", PQN[j], "_verifier")), r.verifierOf(PQK[j]), PQN[j]);
+        }
+        assertEq(vm.parseJsonString(json, ".mldsa_precompile"), "on");
+        assertEq(vm.parseJsonString(json, ".fndsa_precompile"), "on");
+    }
+
+    /// FP-9: a profile listing one Falcon activation: one precompile-backed and one Solidity Falcon verifier (both wrappers
+    /// present; the unlisted one never called).
+    function test_one_key_schedule_one_of_each() public {
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, true, _listOwn(8, 0)));
+        _wrap(h, 3);
+        _wrap(h, 4);
+        _noCall(16);
+        UARegistry r = _u3Reg(h);
+        _path(r, h, 3, true);
+        _path(r, h, 4, false);
+    }
+
+    /// FP-6 (c), FP-9: the cap is in the wrapper's address: a lowered cap is another address, and with only the larger cap's
+    /// wrapper present a registry at the lowered cap is refused; the control at the larger cap takes it.
+    function test_lowered_cap_other_address() public {
+        DeployHarness h = _u3Harness(31337, _u3Profile(31337, true, _listOwn(8, 0)));
+        (address big,) = h.pqWrapper(3, _ownPc(3), 2_500_000);
+        (address low,) = h.pqWrapper(3, _ownPc(3), 2_000_000);
+        assertTrue(big != low, "another address");
+        assertEq(_wrap(h, 3), big);
+        DeployHarness hl = _u3Harness(31337, _u3Profile(31337, true, _listOwn(8, 0)));
+        hl.setPqCap(3, 2_000_000);
+        vm.expectRevert(_missingWrapper(3, low));
+        _u3Reg(hl);
+        _path(_u3Reg(h), h, 3, true);
+    }
+
+    /// FP-9: each flag `on|off`; another value refused by name.
+    function test_flag_value_refused() public {
+        DeployHarness h = new DeployHarness();
+        string[2] memory names = ["MLDSA_PRECOMPILE", "FNDSA_PRECOMPILE"];
+        for (uint256 i; i < 2; ++i) {
+            assertTrue(h.onOff(names[i], "on"));
+            assertFalse(h.onOff(names[i], "off"));
+            string[3] memory bad = ["maybe", "ON", ""];
+            for (uint256 b; b < 3; ++b) {
+                vm.expectRevert(bytes(string.concat(names[i], ": on or off")));
+                h.onOff(names[i], bad[b]);
+            }
+        }
+    }
+
+    /// The SCaaS testnet profile's listings against `scaas-testnet/genesis.json`'s schedules: per kind, listed iff a schedule
+    /// carries its gas key, the address its own one, the activation the first such schedule's timestamp; "" when they agree.
+    function _specMismatch(string memory tbl, string memory p, string memory gen)
+        internal
+        view
+        returns (string memory bad)
+    {
+        if (!vm.parseJsonBool(tbl, string.concat(p, ".keepsOwnPrecompiles"))) bad = " keepsOwnPrecompiles";
+        for (uint256 j; j < 5; ++j) {
+            bool found;
+            uint256 ts;
+            for (uint256 s;; ++s) {
+                string memory sp = string.concat(".engine.Pqz.schedules[", vm.toString(s), "]");
+                if (!vm.keyExistsJson(gen, sp)) break;
+                if (vm.keyExistsJson(gen, string.concat(sp, ".", PQN[j], "Gas"))) {
+                    (found, ts) = (true, vm.parseJsonUint(gen, string.concat(sp, ".timestamp")));
+                    break;
+                }
+            }
+            string memory lp = string.concat(p, ".ownPrecompiles.", PQN[j]);
+            bool listed = vm.keyExistsJson(tbl, lp);
+            if (listed != found) {
+                bad = string.concat(bad, " ", PQN[j], listed ? " listed, absent from the chain spec" : " not listed");
+            } else if (
+                listed
+                    && (vm.parseJsonUint(tbl, string.concat(lp, ".activation")) != ts
+                        || vm.parseJsonAddress(tbl, string.concat(lp, ".address")) != _ownPc(j))
+            ) {
+                bad = string.concat(bad, " ", PQN[j], " activation or address");
+            }
+        }
+    }
+
+    /// FP-9: the SCaaS testnet profile (`chain-uids.json`) against its chain spec; controls: one timestamp changed, a gas key
+    /// renamed (one kind absent, another present).
+    function test_profile_matches_testnet_chainspec() public {
+        string memory tbl = vm.readFile("chain-uids.json");
+        string memory p;
+        for (uint256 i;; ++i) {
+            p = string.concat(".chains[", vm.toString(i), "]");
+            if (keccak256(bytes(vm.parseJsonString(tbl, string.concat(p, ".key")))) == keccak256("scaas-testnet")) {
+                break;
+            }
+        }
+        string memory gen = vm.readFile("../../pqz-core/nethermind/chain/scaas-testnet/genesis.json");
+        assertEq(_specMismatch(tbl, p, gen), "", "the SCaaS testnet profile");
+        assertEq(
+            _specMismatch(tbl, p, vm.replace(gen, '"0x6afa7f2a"', '"0x6afa7f2b"')),
+            " mldsa87 activation or address",
+            "control: a timestamp"
+        );
+        assertEq(
+            _specMismatch(tbl, p, vm.replace(gen, '"mldsa87Gas"', '"fndsa512Gas"')),
+            " mldsa87 listed, absent from the chain spec fndsa512 not listed",
+            "control: a key"
+        );
+    }
+
+    /// FP-9 "Test profiles" (re-review R-4): a chain id outside `_isTestChain`'s list that `chain-uids.json` does not list, a
+    /// run-time profile keyed to it listing the five addresses as active, a stand-in answering at each: every kind on its
+    /// Solidity verifier, no listed address called. The control is `test_wrapper_present_is_precompile` on the test chain.
+    function test_production_chain_profile_is_solidity() public {
+        uint256 c = 4_242_424_242;
+        DeployHarness h = _u3Harness(c, _u3Profile(c, true, _listOwn(31, 0)));
+        assertFalse(h.isTestChain(c));
+        for (uint256 j; j < 5; ++j) {
+            vm.mockCall(_ownPc(j), bytes(""), abi.encode(uint256(1)));
+        }
+        _noCall(31);
+        UARegistry r = _u3Reg(h);
+        vm.clearMockedCalls();
+        for (uint256 j; j < 5; ++j) {
+            _path(r, h, j, false);
+        }
+    }
+
+    // ----- Task U4: the chain step (script/pq_verifiers.py) against DeployBase, through `vm.ffi` (forge test --ffi; without
+    // it these two tests skip by name; CI's evm job runs them with --ffi beside the script tests)
+
+    /// `script/pq_verifiers.py <args>` through `vm.ffi`; (output, false) when ffi is off.
+    function _sender(string memory args) internal returns (bytes memory out, bool on) {
+        string[] memory c = new string[](3);
+        (c[0], c[1], c[2]) = ("sh", "-c", string.concat("python3 -I script/pq_verifiers.py ", args));
+        try this.ffiRun(c) returns (bytes memory o) {
+            return (o, true);
+        } catch (bytes memory e) {
+            if (vm.contains(string(e), "FFI is disabled")) {
+                vm.skip(true, "the sender's comparison needs forge test --ffi");
+                return ("", false);
+            }
+            assembly {
+                revert(add(e, 32), mload(e))
+            }
+        }
+    }
+
+    function ffiRun(string[] calldata c) external returns (bytes memory) {
+        return vm.ffi(c);
+    }
+
+    /// FP-9 "The chain step is a sender": its address function equals DeployBase's (`_pqWrapper`), per kind, at the
+    /// installed precompile cap and at a lowered one (the cap is part of the address); a candidate that is not the kind's
+    /// own address gives another address on both sides.
+    function test_sender_address_equals_deploybase() public {
+        DeployHarness h = new DeployHarness();
+        for (uint256 j; j < 5; ++j) {
+            uint64 cap = h.pqPrecompileCap(j);
+            uint64[2] memory caps = [cap, cap - cap / 10];
+            for (uint256 k; k < 2; ++k) {
+                (address w,) = h.pqWrapper(j, _ownPc(j), caps[k]);
+                (bytes memory out, bool on) = _sender(
+                    string.concat("address ", vm.toString(j), " ", vm.toString(_ownPc(j)), " ", vm.toString(caps[k]))
+                );
+                if (!on) return;
+                assertEq(
+                    address(bytes20(out)), w, string.concat("kind ", vm.toString(j), " cap ", vm.toString(caps[k]))
+                );
+            }
+        }
+    }
+
+    /// FP-9 "Test profiles" (R2-1): the sender's test-chain list equals `_isTestChain` over every listed id and each
+    /// range's edges and their neighbours.
+    function test_sender_test_chain_list_equals_deploybase() public {
+        uint256[30] memory ids = [
+            uint256(31337),
+            1337,
+            22779,
+            11155111,
+            560048,
+            17000,
+            63,
+            97,
+            10200,
+            80002,
+            84532,
+            11142220,
+            44787,
+            11155420,
+            421614,
+            43113,
+            59141,
+            31899,
+            31900,
+            31901,
+            31998,
+            31999,
+            32000,
+            295,
+            296,
+            297,
+            298,
+            299,
+            1,
+            4_242_424_242
+        ];
+        DeployHarness h = new DeployHarness();
+        string memory args = "is-test-chain";
+        string memory want;
+        for (uint256 i; i < ids.length; ++i) {
+            args = string.concat(args, " ", vm.toString(ids[i]));
+            want = string.concat(want, h.isTestChain(ids[i]) ? "y" : "n");
+        }
+        (bytes memory out, bool on) = _sender(args);
+        if (!on) return;
+        assertEq(string(out), want);
     }
 }
