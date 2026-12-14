@@ -1294,8 +1294,10 @@ node).
   factory (`_enabled` holds kinds 0 and 1): the deploy enables them (`setTokenKindEnabled`), else the entry reverts
   `KindDisabled`. **Publish order for the pool release of kinds 4 / 5** (the one statement of it: PWR-0002, PQP-0002,
   PQP-0120 and the plans refer here). Owner rulings of 2026-12-14; they replace the text of two fix rounds (Codex
-  review of 2026-12-07, K-4; pool review of 2026-12-13, S-7), and the text as rewritten has had no review yet. The
-  order has two inputs, the release's env and the PQZ precompile of the chain the release is published on:
+  review of 2026-12-07, K-4; pool review of 2026-12-13, S-7); the review record of the text as rewritten is the
+  [specs README](README.md)'s public wraps row (re-review 2 of 2026-12-14, D-7). The order binds pool releases
+  only, and a pool release exists only at a set with a pool (`PqzSet.HAS_POOL`; "What a pool release is", below).
+  It has two inputs, the release's env and the PQZ precompile of the chain the release is published on:
 
   | The release's env | The PQZ precompile on the chain | Publish |
   |---|---|---|
@@ -1365,8 +1367,15 @@ node).
   come before that deploy too: every script that publishes as the admin, the deploy script and the standalone
   `script/pqz/e2e.py` alike, makes them before its publishing send, and a refusal leaves no approval and no
   catalogue row. **What a pool release is** (re-review of 2026-12-14, B-1; controller call, the owner may
-  override; owner: no): a kind 4 / 5 release whose env names a `PqzKeyVerifier` or carries the sink slot
-  (`deps[ENV_PQZ_POOL_SINK]`, PQP-0005). A release under an env of exactly one dependency, zero, is none: without
+  override; owner: no): a kind 4 / 5 release at a set with a pool (`PqzSet.HAS_POOL`) whose env names a
+  `PqzKeyVerifier` or carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, PQP-0005). **At a set without a pool**
+  (re-review 2 of 2026-12-14, B-5; `HAS_POOL` false, at `n2816-kmax65536` only, read from the flag and never from
+  the set's name) no release is a pool release and no row above applies. The plugin refuses there a schedule that
+  mentions the pool ([PQP-0051](2026-11-30-pqz-anonymity-verify.md#PQP-0051)), so the second row's schedule never
+  comes; and `POOL_SELFTEST` is the zero word there, which is op 15's answer without a row, so the comparison
+  would pass and show nothing. Kinds 4 and 5 are published there as before this rule, under an env that names a
+  verifier too: no pool schedule waited for, no op 15 read, no sink pointer, and no key asked for kind 5 (a public
+  PQZ wrap is not creatable at that set, `PublicWrapNeedsPool()`). A release under an env of exactly one dependency, zero, is none: without
   a verifier it has no silent case (the first row's reason), and without the slot every creation with the pool on
   reverts `PoolSinkKeyMismatch()` by the token's own check, so no token of it holds a pool and none lacks one
   silently. The on-chain run's scripts publish such releases on factories of their own; they check that env shape
@@ -1383,7 +1392,9 @@ node).
   stand-in with the pre-pool schedule, the read starved below its price: refused `PUBLISH_PRECOMPILE_UNREAD`, never
   `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`, the same stand-in read at its whole price being the row of this set's
   precompile (the control). Mutants: a release published after the sink pointer alone where the precompile is
-  absent or another set's; a failed read taken for "none". The env without a verifier, the kind 5 key rule with its
+  absent or another set's; a failed read taken for "none". At the set without a pool (B-5): a release of kinds 4
+  and 5 under an env that names a verifier is published with no pool schedule and no op 15 read; mutant: the guard
+  entered there. The env without a verifier, the kind 5 key rule with its
   walk of the line, and the admin's own deploy are that Task 27's too, with their tests and mutants (review of
   2026-12-14, B-1 to B-3; was: the build plan's Task B6 rows, a request to Task 27); the build plan's Task B6 shows
   a kind 5 release with the hook passing through the same guard. What a creation does where op 15 answers `…00` is the
@@ -1781,14 +1792,14 @@ the owner.
     wrap and, as built, the creation (PWR-0015); **widened on the review:** with the record set every deposit
     entry of the SDK is refused into any wrap, public or not, with no read of the chain, which is CTR-TOK-0011's
     "the UI refuses them" made the SDK's rule and goes beyond the public wrap this spec is about.
-23. **The publish order by the env and the chain's precompile** (owner rulings 2026-12-14; PWR-0016). A release
-    whose env names a `PqzKeyVerifier` is published only on a chain with this set's precompile, after the pool
+23. **The publish order by the env and the chain's precompile** (owner rulings 2026-12-14; PWR-0016). A pool
+    release (at a set with a pool, `PqzSet.HAS_POOL`; re-review 2 of 2026-12-14, B-5) whose env names a `PqzKeyVerifier` is published only on a chain with this set's precompile, after the pool
     schedule; on a chain with no precompile or another set's it is refused by name
     (`PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`), since the env is wrong for the chain, and the release is published there
     under the zero-dependency env; an unread precompile is refused as `PUBLISH_PRECOMPILE_UNREAD` (old name
     `PUBLISH_OP6_UNREAD`). Old: published after the sink pointer alone where the precompile is absent (pool review
     of 2026-12-13, S-7). The rule is stated by the chain's precompile; op 6 is named once, as how the check is made.
-    Not reviewed yet.
+    Review record: the [specs README](README.md)'s public wraps row.
 
 
 

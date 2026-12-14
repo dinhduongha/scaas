@@ -456,8 +456,11 @@ checks over the whole.
     before each deploy the native admin sends without one, in `DeployBase` and in `script/pqz/e2e.py`; Task 27
     states the properties and tests. **Every publisher is named there with its treatment** (re-review of
     2026-12-14, B-1): those two take the guard; the five that publish a PQZ kind under an env of one dependency,
-    zero (three scripts of the on-chain run on factories of their own, two local anvil tests) publish no pool
-    release and take the shared env-shape check instead; an inventory test fails on a publisher in neither list.
+    zero, publish no pool release: the three scripts of the on-chain run, on factories of their own, take the
+    shared env-shape check instead, and the two local anvil tests keep their literal env and are named, unchanged
+    (re-review 2 of 2026-12-14, B-6); an inventory test fails on an executable publisher that is not listed. **A
+    pool release exists only at a set with a pool** (`PqzSet.HAS_POOL`; re-review 2, B-5): at the set without one
+    the guard is not entered and the PQZ kinds are published as at `dev`.
 16. **The group ends of ARCH-POS-0043 (owner 2026-12-09)** (re-review 2026-12-09, A-3; adjudicated, ARCH-POS-0037):
     after **Task 9** (the last task that edits `pqz-core/` and the shared base `PqzCore`, `PqzStateLib`; Part C
     replays `entries.json` built on that tree), after **Task 24** (the last task that can edit `src/` before Task 26's
@@ -2809,9 +2812,20 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   refusal sends nothing: no approval, no catalogue row (the kind's `latestVersion` unchanged). At a set with a
   pool both publish the PQZ kinds only under an env that carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, the
   pointer this task stores; Task 7 left it 0): they never publish the one-dependency env of the next item.
+- **The set without a pool** (re-review 2 of 2026-12-14, B-5; `PqzSet.HAS_POOL` false, at `n2816-kmax65536` only,
+  read from the flag and never from the set's name). No release is a pool release there, so the guard is not
+  entered and nothing in this list changes that set's publication: kinds 4, 5, 12 and 13 are published as at `dev`
+  `854e3f110`, under the env of one dependency, the verifier, with no wait for a pool schedule, no op 15 read, no
+  sink slot or pointer, and no key asked for kind 5. Reasons: the plugin refuses at that set a schedule that
+  mentions the pool (PQP-0051), so row 2's schedule never comes; and `POOL_SELFTEST` is the zero word there, the
+  answer op 15 gives without a row, so the comparison would pass and show nothing. The items below (the
+  replacement of `DeployBase`'s missing-verifier refusal by row 1, the key rule, the fresh deployment, the adapted
+  readers) are for the three sets with a pool; at this set `DeployBase`, `script/pqz/e2e.py` and their tests keep
+  their `dev` behaviour (controller call, the owner may override: the owner's rows are for the pool release; the
+  other choice is row 1 without the pointer check at this set too, a change to a release that holds no pool).
 - **The inventory: every publisher of a PQZ kind, with its treatment** (re-review of 2026-12-14, B-1; read at `dev`
-  `854e3f110`). A **pool release** is a kind 4 / 5 release whose env names a `PqzKeyVerifier` or carries the sink
-  slot. A release under an env of exactly **one dependency, zero** is not one (controller call, the owner may
+  `854e3f110`). A **pool release** is a kind 4 / 5 release at a set with a pool (`PqzSet.HAS_POOL`; the next
+  item) whose env names a `PqzKeyVerifier` or carries the sink slot. A release under an env of exactly **one dependency, zero** is not one (controller call, the owner may
   override): it names no verifier, so it has no silent case (PWR-0016's first row: a `PRECOMPILE` creation reverts
   `SelfTestFailed(address(0))`, an `OFFCHAIN` token is never `DEFAULT`-eligible), and it has no sink slot, so every
   creation with the pool on reverts `PoolSinkKeyMismatch()` by the token's own check (PQP-0005; Task 7's
@@ -2827,7 +2841,14 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   | `scaas-node/tests/e2e.rs`, `scaas-pqz-verifier/tests/anvil.rs` | a new env version and release of kind 4, on an anvil the test starts | one dependency, zero, a literal of the test | named in the inventory; no change (never a shared chain) |
   | `script/onchain/Misc.s.sol` | kind 0 only (the factory's release paths and their negatives) | no PQZ kind | none |
   | `script/DeploySend.s.sol`, `script/deploy_batch.py` | nothing of their own: they send and account `DeployBase`'s plan | — | `DeployBase`'s guard, before the plan is made |
-  | `test/helpers/Catalogue.sol`, `test/helpers/ProbeModules.sol` | forge tests' catalogues, in forge's EVM | — | none (no chain) |
+  | `test/**`: the forge tests and their helpers (`Catalogue.sol`, `ProbeModules.sol`; several deploy a kind directly, `test/pqz/PqzWrapped.t.sol` kind 5; the selector audit's JSON) | releases in forge's EVM | any | none (no chain); a class, by its directory |
+  | `scaas-node/src/guard.rs` (the relayer refuses the call as a job, `RELEASE_NOT_A_JOB`), `clients/ua-rs/src/admin.rs` (a comment on the release key) | nothing: they name the call and send none | — | none; named in the inventory |
+  | `runs/**`, `pqz-core/nethermind/chain/RUNBOOK.md` | nothing: run records and a runbook, text | — | none; a class (not code: `runs/`, `*.md`) |
+
+  **The inventory's scope** (re-review 2, B-6): an executable publisher is a script, tool or test that builds the
+  release deploy or its approval and sends it to a node. Each is listed by its path, the two classes above are
+  listed as classes, and a file that names the call and is in neither fails the test. About fifty tracked files
+  name the call at `dev`, most of them forge tests and run records.
 
   **The env-shape check:** each of the three on-chain publishers passes its release's env through one shared check
   before its `publishTokenEnv` and its deploy: exactly one dependency and it is zero, else refused by name
@@ -2862,7 +2883,11 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   second (the probe passes and the gen-1 registry would miss the kind) stays as it is. The on-chain group of
   `script/onchain/mldsa_on_pqz.py` asks for kinds 4, 5, 12 and 13 before it registers its holders
   (`PQZ_KINDS_MISSING`): it asks for 4, 12 and 13 there, and for kind 5 after its first proven registration and the
-  deployment's continuation run. Any other reader the group end's suites show is adapted in this task too.
+  deployment's continuation run. **That registration is the registry PQZ key** (`0x0142`, stored and proven,
+  CTR-UA-0016, CTR-UA-0029), not the holders' ML-DSA registration (re-review 2, B-7): at `dev` the group registers
+  its ML-DSA holders, creates its kind 5 token (`confidential()`) and only then stores and proves Carol's registry
+  key (`registry_keys()`), so the `0x0142` lists are still empty where the continuation would run. The group
+  stores and proves one holder's registry PQZ key before the continuation and before its first kind 5 creation. Any other reader the group end's suites show is adapted in this task too.
 
 - [ ] **Step 1: Write the failing tests:** `test_closure_poolRelease_kinds_4_5_12_13` (the release's closure holds
   the six pool libraries and both hash libraries, each with its code hash, the hash libraries one deployment per set
@@ -2899,9 +2924,17 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   control: each publishes in a passing row; the published env carries the pointer in the sink slot);
   `test_publishers_inventory` (re-review B-1, stdlib, beside `script/test_deploybook.py`: every tracked file
   outside `legacy/`, `docs/` and `src/` that names the factory's token release deploy or its approval is on the
-  list the test holds, each with its treatment as the table above; a file under the guard or the env-shape check
-  names the shared helper. Negatives on a temp copy of the tree, one change each: a new script naming the deploy,
-  off the list; a listed on-chain publisher with its call of the check removed; the control: the tree as it is);
+  list the test holds, with its treatment as the table above, or in one of the table's two classes (a forge test
+  under `smartcontracts/evm/test/`; a record that is not code); a file under the guard or the env-shape check
+  calls the shared helper on the env it publishes, before its send: an import or a mention alone does not pass
+  (re-review 2, B-6). Negatives on a temp copy of the tree, one change each: a new script naming the deploy,
+  off the list; a listed on-chain publisher with its call of the check removed, the import kept; the control: the
+  tree as it is);
+  `test_publishOrder_noPoolSet_published` (re-review 2, B-5; at the set without a pool, in that set's lane: kinds
+  4 and 5 under an env that names a verifier, on the priced stand-in with the pre-pool schedule, the only one the
+  plugin loads there: published, the op 15 call count zero, one dependency in the env, the `0x0142` lists empty;
+  the control is `test_publishOrder_refusedBeforeSchedule` at a set with a pool, the same env and schedule
+  refused. The other publish-order tests read the set: they run at the three sets with a pool);
   `test_harnessEnv_shape` (the shared check, in each language: one zero dependency passes; a verifier named, a
   second dependency, an empty list: each refused `PUBLISH_HARNESS_ENV` before any send) and
   `test_harnessRelease_holdsNoPool` (a release of kinds 4 and 5 under the one-dependency zero env, as the three
@@ -2910,7 +2943,9 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   release under an env with the pointer creates the pool);
   the adapted `test_deployPqzPublishesEveryKind` and `test_deployPqzRefusals` of `GovDeploy.t.sol`, and in
   `script/onchain/test_mldsa_on.py` `test_pqzkeys_kind5_after_registration` (the group's order: kinds 4, 12, 13
-  asked before its holders' registration, kind 5 after it and the continuation; a kind 5 still absent then stops
+  asked before its holders' registration; the holders' ML-DSA registration alone leaves every `0x0142` list of the
+  line empty and kind 5 unpublished by the continuation; one holder's registry PQZ key stored and proven, then
+  the continuation, publishes kind 5, before the group's first kind 5 creation; a kind 5 still absent then stops
   by `PQZ_KINDS_MISSING`); `test_freshDeploy_leavesKind5` (a fresh line in row 2: kind 4
   published, kind 5 not, the named line printed, exit 0; rerun after one proven registration: kind 5 published);
   in `script/pqz/test_e2e_linked.py`, `test_e2e_registers_before_kind5` (the standalone run's sends in order: one
@@ -2950,7 +2985,12 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   `e2e-kind5-before-registration` killed by `test_e2e_registers_before_kind5`; `harness-env-unchecked` (the
   check's call removed from one on-chain publisher) and `publisher-off-the-list` (a script that deploys a kind 4
   release, in neither list) killed by `test_publishers_inventory`; `harness-env-accepts-verifier` killed by
-  `test_harnessEnv_shape`; `mldsa-on-kind5-asked-first` killed by `test_pqzkeys_kind5_after_registration`;
+  `test_harnessEnv_shape`; `mldsa-on-kind5-asked-first` and `mldsa-on-key-after-kind5` (the registry
+  PQZ key stored and proven after the group's first kind 5 creation, as at `dev`) killed by
+  `test_pqzkeys_kind5_after_registration`; `guard-entered-without-pool` (the `HAS_POOL` condition dropped: the op
+  15 answer `…00` equals that set's zero constant, so the schedule check passes) killed by
+  `test_publishOrder_noPoolSet_published`'s call count and its published kinds; `harness-helper-imported-only`
+  (the check's call removed, its import kept) killed by `test_publishers_inventory`;
   `closure-omits-hash-lib` killed by
   `test_closure_poolRelease_kinds_4_5_12_13`. **Commit** `pqz-pool L2 T27: pool release,
   LinkClosure pins, deploy scripts, component docs`.
