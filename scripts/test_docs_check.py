@@ -14,6 +14,7 @@ ENTRY = """# Decisions
 
 **Why.** Retries never duplicate.
 """
+PART = '[[feature.part]]\ns = "–"\np = "–"\nb = "–"\na = "–"\n'  # a part of the feature table's data (C13)
 DOC = '# Job API\n\n<a id="NODE-JOB-0001"></a>**NODE-JOB-0001** — Every job carries an idempotency key.\n\nSee [NODE-JOB-0001](job-api.md#NODE-JOB-0001) and [decisions](../decisions.md#node-job-0001--idempotency-key).\n'
 
 
@@ -142,6 +143,62 @@ def main():
     (sd / "features.toml").write_text(data.replace('b = "branch x-build"', 'b = "merged"'))  # not a legend code
     r = check(root)
     assert r.returncode == 1 and "C13 X / : B 'merged' is not a code of the legend" in r.stdout, r.stdout
+    (sd / "features.toml").write_text(data)
+    assert check(root).returncode == 0
+    # C13, review of 2026-12-14 (D-1, D-2): each negative beside the control above, the tree restored after it
+    (sd / "notes.md").write_text("# an undated spec\n")  # D-2: every spec file counts, dated or not
+    r = check(root)
+    assert r.returncode == 1 and "C13 spec notes.md is in no feature" in r.stdout, r.stdout
+    (sd / "notes.md").unlink()
+    (sd / "features.toml").write_text(data.replace("2026-01-01-x.md", "2026-01-09-gone.md"))  # a missing link
+    r = check(root)
+    assert r.returncode == 1 and "C13 X: 2026-01-09-gone.md does not exist" in r.stdout, r.stdout
+    tbl = readme[readme.index("<!-- BEGIN") : readme.index("\n\nAfter.")]
+    stale = tbl.replace("F✓C◐", "F✓C✓")
+    (sd / "features.toml").write_text(data)
+    (sd / "README.md").write_text(readme + "\n" + stale + "\n")  # D-2: a second, hand-edited copy of the table
+    r = check(root)
+    assert r.returncode == 1 and "C13 the README needs exactly one feature-table marker pair" in r.stdout, r.stdout
+    begin, end = tbl.splitlines()[0], tbl.splitlines()[-1]
+    (sd / "README.md").write_text("# Specs\n\n" + end + "\n" + begin + "\n\nAfter.\n")  # D-2: the markers reversed
+    w = subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
+    assert w.returncode == 1 and "exactly one feature-table marker pair" in w.stdout, w.stdout
+    assert (sd / "README.md").read_text().endswith(begin + "\n\nAfter.\n")  # and nothing was written
+    (sd / "README.md").write_text(readme)
+    (sd / "features.toml").unlink()  # D-2: the README without its data is an error, not a pending note
+    r = check(root)
+    assert r.returncode == 1 and "C13 no superpowers/specs/features.toml" in r.stdout, r.stdout
+    # D-1: a reference stays inside its root (the file named exists, outside it), also through a link
+    (root.parent / (root.name + "-out.md")).write_text("# outside\n")
+    for field, ref in (("rules", "../" + root.name + "-out.md"), ("specs", "../plans/2026-01-02-x.md")):
+        (sd / "features.toml").write_text(data + f'[[feature]]\nname = "Y"\n{field} = ["{ref}"]\n' + PART)
+        r = check(root)
+        assert r.returncode == 1 and f"C13 Y: {ref} is outside its directory" in r.stdout, r.stdout
+    (root / "node" / "out.md").symlink_to(root.parent / (root.name + "-out.md"))
+    (sd / "features.toml").write_text(data + '[[feature]]\nname = "Y"\nrules = ["node/out.md"]\n' + PART)
+    r = check(root)
+    assert r.returncode == 1 and "C13 Y: node/out.md is outside its directory" in r.stdout, r.stdout
+    (root / "node" / "out.md").unlink()
+    (sd / "features.toml").write_text(data + '[[feature]]\nname = "Y"\nrules = ["node/job-api.md"]\n' + PART)
+    w = subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
+    assert w.returncode == 0 and check(root).returncode == 0, w.stdout + check(root).stdout  # the control: inside docs/
+    (sd / "README.md").write_text(readme)
+    # D-1: bounded parsing (size, nesting) and a schema; a refusal by name, never a traceback, and no write on an error
+    for bad, msg in (
+        (data + "x = " + "[" * 5000 + "]" * 5000 + "\n", "features.toml does not parse"),
+        (data + "#" * (1 << 20) + "\n", "features.toml is over"),
+        ('feature = "x"\n', "features.toml: feature is not a list of tables"),
+        (data.replace('specs = ["2026-01-01-x.md"]', "specs = [[1]]"), "X: specs is not a list of strings"),
+        (data.replace('s = "F✓C◐"', "s = 1"), "X / : S is not a string"),
+        ('[[feature]]\nname = "X"\nspecs = ["2026-01-01-x.md"]\n', "X: no part"),
+        (data.replace('b = "branch x-build"', 'b = "merged"'), "X / : B 'merged' is not a code of the legend"),
+    ):
+        (sd / "features.toml").write_text(bad)
+        r = check(root)
+        assert r.returncode == 1 and "C13 " + msg in r.stdout and "Traceback" not in r.stderr, r.stdout + r.stderr
+        w = subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
+        assert w.returncode == 1 and msg in w.stdout and "Traceback" not in w.stderr, w.stdout + w.stderr
+        assert (sd / "README.md").read_text() == readme  # an invalid manifest never reaches the README
     (sd / "features.toml").write_text(data)
     assert check(root).returncode == 0
     # paths: the repo is the parent of --docs; only tracked files count, legacy/ is exempt

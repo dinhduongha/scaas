@@ -6,7 +6,9 @@
   features_table.py --check    exit 1 when the README's table differs from the data, or the data is invalid
   --docs DIR                   docs root (default: <repo>/docs; tests use a temp tree)
 
-docs_check.py check runs the same check (C13). Every spec of the directory belongs to at least one feature.
+docs_check.py check runs the same check (C13). Every spec of the directory belongs to at least one feature. The data
+is read under a size bound and a schema, a file it names stays inside its own directory (links resolved), the README
+holds exactly one marker pair, and nothing is written while an error stands (review of 2026-12-14, D-1, D-2).
 """
 
 import re, sys, tomllib
@@ -19,24 +21,73 @@ REVIEW = re.compile(r"–|F[✓◐…–?]C[✓◐…–?]")  # S and P; a bare 
 BUILD = re.compile(r"dev◐?|branch [\w.-]+(, [\w.-]+)*|–|\?")
 AUDIT = re.compile(r"–|e|\?|F[✓◐–]C[✓◐–]")
 STAGES = (("s", "S", REVIEW), ("p", "P", REVIEW), ("b", "B", BUILD), ("a", "A", AUDIT))
+MAX = 1 << 20  # bytes of features.toml and of the README: far above either, and a bound on what is parsed
 
 
 def short(name):
     return re.sub(r"^\d{4}-\d{2}-\d{2}-|\.md$", "", name)
 
 
+def load(sd):
+    """The features of features.toml, schema-checked, and the errors; ([], errors) when it cannot be used."""
+    p = sd / "features.toml"
+    if not p.is_file():
+        return [], ["no superpowers/specs/features.toml beside the specs README"]
+    if p.stat().st_size > MAX:
+        return [], [f"features.toml is over {MAX} bytes"]
+    try:
+        feats = tomllib.loads(p.read_text(encoding="utf-8")).get("feature")
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError, RecursionError) as e:  # RecursionError: nesting too deep
+        return [], [f"features.toml does not parse ({type(e).__name__})"]
+    if not isinstance(feats, list) or not feats or not all(isinstance(f, dict) for f in feats):
+        return [], ["features.toml: feature is not a list of tables"]
+    errs = []
+    for f in feats:
+        n = f.get("name")
+        if not isinstance(n, str) or not n:
+            return [], ["features.toml: a feature has no name"]
+        for k in ("specs", "plans", "rules"):
+            if not isinstance(f.get(k, []), list) or not all(isinstance(x, str) for x in f.get(k, [])):
+                errs.append(f"{n}: {k} is not a list of strings")
+        if not isinstance(f.get("note", ""), str):
+            errs.append(f"{n}: note is not a string")
+        parts = f.get("part")
+        if not isinstance(parts, list) or not parts or not all(isinstance(x, dict) for x in parts):
+            errs.append(f"{n}: no part")
+            continue
+        for part in parts:
+            pn = part.get("name", "")
+            if not isinstance(pn, str):
+                errs.append(f"{n}: a part's name is not a string")
+            errs += [f"{n} / {pn}: {tag} is not a string" for k, tag, _ in STAGES if not isinstance(part.get(k), str)]
+    return ([], errs) if errs else (feats, [])
+
+
+def inside(root, ref):
+    """ref names a file inside root: relative, no '..', and its resolved path (links followed) under root."""
+    if Path(ref).is_absolute() or ".." in Path(ref).parts:
+        return False
+    return (root / ref).resolve().is_relative_to(root.resolve())
+
+
 def table(docs):
     """The table's lines and the data's errors."""
     sd, pd = docs / "superpowers" / "specs", docs / "superpowers" / "plans"
-    feats = tomllib.loads((sd / "features.toml").read_text(encoding="utf-8"))["feature"]
+    feats, errs = load(sd)
     rows = ["| Feature | Specs | Plans | State per part: S P B A | Note |", "|---|---|---|---|---|"]
-    errs, listed = [], set()
+    if errs:
+        return rows, errs
+    listed = set()
     for f in feats:
         n = f["name"]
         listed.update(f.get("specs", []))
-        refs = [(sd / x, x) for x in f.get("specs", [])] + [(pd / x, x) for x in f.get("plans", [])]
-        refs += [(docs / x, x) for x in f.get("rules", [])]
-        errs += [f"{n}: {x} does not exist" for p, x in refs if not p.is_file()]
+        refs = [(sd, x) for x in f.get("specs", [])] + [(pd, x) for x in f.get("plans", [])]
+        refs += [(docs, x) for x in f.get("rules", [])]
+        for root, x in refs:
+            if not inside(root, x):
+                errs.append(f"{n}: {x} is outside its directory")
+            elif not (root / x).is_file():
+                errs.append(f"{n}: {x} does not exist")
         specs = [f"[{short(x)}]({x})" for x in f.get("specs", [])]
         specs += [f"rules: [{Path(x).stem}](../../{x})" for x in f.get("rules", [])]
         plans = [f"[{short(x)}](../plans/{x})" for x in f.get("plans", [])]
@@ -54,7 +105,8 @@ def table(docs):
         cells = [f"**{n}**", ", ".join(specs) or "—", ", ".join(plans) or "—", "<br>".join(state), f.get("note", "")]
         errs += [f"{n}: a cell holds '|'" for c in cells if "|" in c]
         rows.append("| " + " | ".join(cells) + " |")
-    errs += [f"spec {p.name} is in no feature" for p in sorted(sd.glob("2*.md")) if p.name not in listed]
+    # every spec file of the directory, dated or not; README.md is the index itself
+    errs += [f"spec {p.name} is in no feature" for p in sorted(sd.glob("*.md")) if p.name not in listed | {"README.md"}]
     return rows, errs
 
 
@@ -63,12 +115,24 @@ def block(docs):
     return BEGIN + "\n" + "\n".join(rows) + "\n" + END, errs
 
 
+def readme(docs):
+    """The README's text and its one table span (start, end), or the error."""
+    p = docs / "superpowers" / "specs" / "README.md"
+    if p.stat().st_size > MAX:
+        return "", None, f"the README is over {MAX} bytes"
+    s = p.read_text(encoding="utf-8")
+    if s.count(BEGIN) != 1 or s.count(END) != 1 or s.index(BEGIN) > s.index(END):
+        return s, None, "the README needs exactly one feature-table marker pair, BEGIN before END"
+    return s, (s.index(BEGIN), s.index(END) + len(END)), None
+
+
 def check(docs):
     """Errors: the data's, and a README table that differs from the generator's output."""
     want, errs = block(docs)
-    s = (docs / "superpowers" / "specs" / "README.md").read_text(encoding="utf-8")
-    got = BEGIN + s.split(BEGIN)[1].split(END)[0] + END if BEGIN in s and END in s else None
-    if got != want:
+    s, span, e = readme(docs)
+    if e:
+        errs.append(e)
+    elif not errs and s[span[0] : span[1]] != want:
         errs.append("the README's feature table differs from features.toml: run scripts/features_table.py")
     return errs
 
@@ -82,16 +146,16 @@ def main(argv):
         print(f"features_table: {len(errs)} error(s)")
         return 1 if errs else 0
     want, errs = block(docs)
+    s, span, e = readme(docs)
+    errs += [e] if e else []
     for e in errs:
         print("  ERROR:", e)
-    p = docs / "superpowers" / "specs" / "README.md"
-    s = p.read_text(encoding="utf-8")
-    if BEGIN not in s or END not in s:
-        print("  ERROR: the README has no feature-table markers")
+    if errs:  # nothing is written while an error stands
+        print(f"features_table: {len(errs)} error(s), the README not written")
         return 1
-    p.write_text(s.split(BEGIN)[0] + want + s.split(END, 1)[1], encoding="utf-8")
-    print(f"features_table: {len(want.splitlines()) - 4} feature(s) written, {len(errs)} error(s)")
-    return 1 if errs else 0
+    (docs / "superpowers" / "specs" / "README.md").write_text(s[: span[0]] + want + s[span[1] :], encoding="utf-8")
+    print(f"features_table: {len(want.splitlines()) - 4} feature(s) written")
+    return 0
 
 
 if __name__ == "__main__":

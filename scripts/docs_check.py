@@ -599,10 +599,11 @@ def run_checks(area=None):
         notes.append("C5 pending: no docs/decisions.md")
 
     # C13 the feature table of the specs README: generated from features.toml, every spec in a feature
-    if d("superpowers", "specs", "features.toml").exists() and not area:
+    # (a specs README without its features.toml is an error, not a pending note: review of 2026-12-14, D-2)
+    if d("superpowers", "specs", "README.md").exists() and not area:
         errs += ["C13 " + e for e in features_table.check(DOCS)]
     else:
-        notes.append("C13 pending: no superpowers/specs/features.toml (full check only)")
+        notes.append("C13 pending: no superpowers/specs/README.md (full check only)")
 
     # C7 artifacts
     c7 = c7_misses(docs) if docs and not area else None
