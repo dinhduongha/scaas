@@ -63,7 +63,7 @@ hook rewrites), `git diff --cached --name-only` read before each commit, the ses
 | the delivery's seal and open, the creator memo | where a delivery travels; the off-chain resend's transport (L4) |
 | the builders, digests and signatures of PQP-0112 and PQP-0113; the terms checked before each (PQP-0114) | showing the terms to a person; the confirmation of the unsigned spends (L4's CLI-SDK-0009, L7) |
 | proving for ops 1 (to the sink), 8, 9, 10, 11, 12, 14 | the entries' calldata, quotes, gas, sending, the job (L4, the node) |
-| `poolScan`, `poolRecover`, `poolImport`, `poolLinkRead` over raw words | the pages, the traversal, checkpoints, the merge of a resend with a scanned note, balances; under `CREATOR` handing a `poolRecover` run the delivery pages and the delivery count of its read, and a run that answered waiting given again with them (fix round 6, X6-1) (L4, PQP-0091, PQP-0092) |
+| `poolScan`, `poolRecover`, `poolImport`, `poolLinkRead` over raw words | the pages, the traversal, checkpoints, the merge of a resend with a scanned note, balances; handing a `poolRecover` run the leaf word at each followed spend's change position and, under `CREATOR`, the delivery pages, the ordinal of their first record and the delivery count of its read, and a run that answered waiting given again with them (fix round 6, X6-1; fix round 7, X7-1, X7-2) (L4, PQP-0091, PQP-0092) |
 | the public tree calls; the verdict assembly (PQP-0099) as a pure function | the verdict request, its renewal, the `eth_call` that checks an assembled verdict (L4, PQP-0096 … PQP-0105) |
 | every `ua-*` wrapper's calls and row readers | the SDK's generated bindings an app uses (L6, PQP-0125) |
 
@@ -414,8 +414,8 @@ selection in the same commit, with the script's own test (P-27).
     another owner's and does not name it for a full handle's own line: that reading is this call's.
     **The memo gives the value and no owner** (fix round 6, X6-1): the kept candidate is settled by its leaf
     alone; the passed candidate's leaf takes the payee's `a′`, which only the creator memo of the delivery record
-    at the change's position holds, so that run takes the delivery pages and the delivery count of its read, and
-    without them the spend is deferred, never dropped (Task 17).
+    at the change's position holds, so that run takes the delivery pages, the ordinal of their first record and the delivery count of its read
+    (fix round 7, X7-1), and without them the spend is deferred, never dropped (Task 17).
 
 ## Part A — entry
 
@@ -1080,7 +1080,11 @@ come from `entries.json`'s scripted history replayed into words by the test supp
 hand-built fields. Each page set the support replays carries the delivery pages and the delivery count of the same
 read (fix round 6, X6-1): a `CREATOR` passed change has its delivery record, with the creator memo, in those
 pages; the same history is given once more with the delivery pages stopping below that record, and once with a
-pass that carries no delivery, withdraw records before and after its position; kept changes have no record. A box handed to a call is rechecked before any entry of it is used (controller call 11; Tasks 16,
+pass that carries no delivery, withdraw records before and after its position; kept changes have no record. **Added (fix round 7, X7-1, X7-2):**
+the delivery pages of a page set come with the ordinal of their first record, and a continuation run's pages name
+the leaf word at the head's position and the leaf word at the change's position apart, by their indices. Two more
+histories, each with a pass that carries no delivery: a pool whose delivery count is 0, and a pool whose first
+withdraw delivery record lies above that pass's change position. A box handed to a call is rechecked before any entry of it is used (controller call 11; Tasks 16,
 18).
 
 ### Task 16: `poolScan` and the received openings (PQP-0112, PQP-0092's per-record scan)
@@ -1204,14 +1208,19 @@ pass that carries no delivery, withdraw records before and after its position; k
   which `ρ_(i+1) = H_8(ρ_i)`, its nullifier and its memo pad come (PQP-0091). Rebuilding it from the root replays
   every transition before it, which no bound of a command holds for a long line. So the run returns, per line, a
   **head** entry (controller call 11), sealed inside the key worker and of one fixed length whatever the line's
-  length, and its position as a public output. The next call takes the head, its new records and the canonical
-  words at the head's position, rechecks the head against them (Task 16's recheck: the leaf rebuilt from the
+  length, and its position as a public output. The next call takes the head, its new records, the canonical
+  words at the head's position and, named apart by its index, the leaf word at the change position of each spend
+  it follows (the spend record's `changeIndex`; fix round 7, X7-2: every followed spend compares a rebuilt
+  change leaf with that word, and no record holds it), rechecks the head against them (Task 16's recheck: the leaf rebuilt from the
   entry equals `leaves[leafIndex]`) and goes on from it. A head whose position holds other words (an earlier
   transition was replaced on the canonical branch) is unmatched: nothing is derived from it, and the line starts
   again at its root over the records now given. So is a head whose position is at or above the tree's leaf count
   of the call's read (fix round 5, X5-3; Task 16's rule: the spend that made the change was removed and no leaf
   took its place); a head below the count whose words the call was not given is not advanced and is not named
-  unmatched. A call handed no head for a line starts at its root.
+  unmatched. A spend whose change leaf word the call was not given is not followed (X7-2): the head is returned
+  as it was (a line at its root stays at its root), nothing derived, no entry written, the line not dropped and
+  not named unmatched, the change position named in the result as waiting, the outcome of an unsettled delivery
+  below. A call handed no head for a line starts at its root.
 - Required, **a line of unknown value** (owner 2026-12-14; fix round 2, R2-2): on a full handle an own hidden
   deposit's line has no value, so its change leaves cannot be rebuilt and no head as above can be made. It is
   continued by a **head, value unknown** entry: sealed and authenticated as every entry, it holds no value; it
@@ -1253,20 +1262,25 @@ pass that carries no delivery, withdraw records before and after its position; k
     and the value (`v − w` and the fees, or `vMemo − pad` on a line of unknown value); its leaf equal to
     `leaves[changeIndex]` settles the spend with no delivery page read. So does the spend of a `β = 1` note: it
     keeps its owner and its `ρ′` is chained.
-  - **Where the kept candidate's leaf does not match**, the run takes the delivery records of whole ordered
-    pages and the delivery count of the same read, as raw words. The change's position is **settled** in two
-    ways. A record of those pages names it (a withdraw's change: `depositNo = 2^64 − 1` and `leafIndex` the
+  - **Where the kept candidate's leaf does not match**, the run takes one delivery input of three parts, as raw
+    words: the delivery records of whole ordered pages as one run of the list, the ordinal of that run's first
+    record, and the delivery count of the same read (fix round 7, X7-1). Handed without the ordinal or without
+    the count, the records settle nothing. The change's position is **settled** by that input alone, in one of
+    two ways. *Present:* a record of the run names it (a withdraw's change: `depositNo = 2^64 − 1` and `leafIndex` the
     position, PQP-0009): its memo is opened under the creator memo key over the spent note's `nf ‖ salt`
     (PQP-0090, both from the spend record), and the passed candidate's leaf, rebuilt with the `a′` it gives and
     `β′ = 1`, is compared with `leaves[changeIndex]`; equal, the change is passed and is continued by an
     ordinary head; a memo that does not open (another builder's pass, PQP-0033) or a leaf that differs drops
-    the line as every change-leaf mismatch does. Or the pages show that no record names it: a withdraw appends
+    the line as every change-leaf mismatch does. *Absent:* a withdraw appends
     at most one delivery record, in the transaction that inserts its change leaf (PQP-0026's effects, PQP-0009,
-    PQP-0007), so the records of a withdraw's change lie in rising leaf order, and two such records of one page
-    run with none between them, one below and one above the position, or a run that ends at the delivery count
-    with its last such record below it, is canonical absence: no candidate can match, and the line is dropped
-    as above.
-  - A position not settled (no delivery pages or no count handed, or the pages stop before they pass the
+    PQP-0007), so the records of a withdraw's change lie in rising leaf order in the list, and the position has
+    no record exactly when no record of the run names it and the run is closed on both sides of it: below by a
+    withdraw's change record under the position or by starting at the list's first record, above by such a
+    record over the position or by ending at the delivery count. A count of 0 is closed on both sides; a
+    deposit's record closes neither (X7-1: the two forms of round 6, two neighbours or the end with a record
+    below, never settled a pool with no withdraw record or one whose first lies above the position). Absent, no
+    candidate can match, and the line is dropped as above.
+  - A position not settled (no delivery input, a part of it missing, or a run not closed on a side of the
     position) is **deferred**: the run does not follow that spend, returns the head as it was (a line at its
     root stays at its root), derives nothing, writes no entry, and names the position in its result as waiting
     for its delivery pages, an outcome apart from a dropped line, from unmatched and from a fault. A later run
@@ -1283,7 +1297,8 @@ pass that carries no delivery, withdraw records before and after its position; k
   `recover_in_two_runs_equals_one_run` (a kept and a passed line, a received note among them) and
   `recover_run_over_its_bound_refused` (the bound accepted; P-19); `line_longer_than_several_runs` (R2-2: a kept
   and a passed `CREATOR` line, each of more spends than three runs at the bound: every run given the head the
-  run before returned, its own records, the delivery pages and count that settle its passed change (X6-1) and the
+  run before returned, its own records, the delivery records, their first ordinal and the count that settle its passed change (X6-1, X7-1), the leaf
+  word at each followed spend's change position (X7-2) and the
   words at the head's position, and none of the line's earlier
   records: equal to one whole run over a fixture small enough for one, the head's length the same after every
   run; red while a later run rebuilds from the root: the run's bound refuses it);
@@ -1296,7 +1311,8 @@ pass that carries no delivery, withdraw records before and after its position; k
   beside the ordinary head's proof on the spend handle; under `vectors` the entry's fields listed: none is a
   value); `unknown_value_line_three_spends_in_three_runs` (X5-2; the histories built by the test support, as
   `line_longer_than_several_runs`'; a full handle's hidden self-deposit spent three times, every run given only
-  the entry the run before returned, its one spend record and the words and counts at the entry's position.
+  the entry the run before returned, its one spend record, the words and counts at the entry's position and the leaf word at the
+  change's position (a second index, X7-2).
   Under `LINEAGE`: each run returns a `head, value unknown` entry, the third spend is found, the result equals
   the whole run, the entry's fields under `vectors` are the root identity, the position, the leaf word and
   `ρ′`; red while the second run writes no next entry. Under `CREATOR`, three lines: every change kept; the
@@ -1305,20 +1321,31 @@ pass that carries no delivery, withdraw records before and after its position; k
   and the first spend's `w`, `unverified`; every entry returned is an ordinary head and none carries the
   unknown-value mark; red while the first run writes an entry with `ρ′` alone: the third spend is not found on
   the passed line; the every-change-kept line's runs are handed no delivery page, and each run that follows a
-  passed spend is handed the delivery pages and count that settle its change, X6-1);
+  passed spend is handed the delivery records, their first ordinal and the count that settle its change, X6-1,
+  X7-1);
   `passed_change_owner_from_the_delivery_pages` (X6-1; under `CREATOR`, on a line of unknown value and from an
   ordinary head on a line of known value, a `β = 0` note whose spend passes its change, the payee's spend after
   it: the run handed the change's delivery record continues by an ordinary head for the payee's `β = 1` note
   and the next run finds the payee's spend, equal to the whole run (red while a run takes only the head, the
   spend record and the leaf words: the kept candidate fails and the line is dropped); the same run with the
-  delivery pages withheld, with the count withheld, and with pages that stop below the change's position: the
+  delivery records withheld, with their first ordinal withheld, with the count withheld, and with records that
+  stop below the change's position short of the count, each by itself (X7-1): the
   head returned as it was, not advanced, no entry written, the position named as waiting, not dropped, no
   fault; that head handed again with the pages: equal to the whole run; a kept change with the pages withheld:
-  advanced, nothing named waiting; a passed change with no delivery record, over pages that pass its position
-  between two withdraw records and over pages that end at the delivery count: the line dropped, as the whole
-  run, nothing named waiting; a delivery record at the position whose memo is another spend's (sealed under
+  advanced, nothing named waiting; a passed change with no delivery record, canonical absence over each form (X7-1): a withdraw record below and
+  one above its position, a run that ends at the delivery count with its last withdraw record below it, the
+  pool whose delivery count is 0, and a run from the list's first record whose first withdraw record is above
+  the position: each time the line dropped, as the whole run, nothing named waiting (red while absence needs a
+  record below the position: the last two wait for ever); the control: that last run handed with a first
+  ordinal above 0: waiting, not dropped; a delivery record at the position whose memo is another spend's (sealed under
   another `nf ‖ salt`): it does not open and the line is dropped; a deposit's delivery record between the two
   neighbours, its `leafIndex` word `2^32 − 1`: not read as a record above the position);
+  `change_leaf_word_withheld_waits` (X7-2; a kept spend followed from an ordinary head under `LINEAGE` and under
+  `CREATOR`, and from a `head, value unknown` entry: the run given the head, the spend record and the head's
+  leaf word, the change's leaf word withheld: the head returned as it was, no entry written, the change position
+  named as waiting, the line not dropped, not unmatched, no fault; handed again with the word: equal to the
+  whole run; red while a word not given reads as a leaf that differs: the line dropped; the control, the head's
+  word withheld and the change's given: not advanced, not named unmatched, as X5-3);
   `head_past_the_tree_end_unmatched` (X5-3, apart from the replaced leaf: the history
   replayed without its last spend, the tree ending at the removed change's position, given to the run after
   that spend was followed, for an ordinary head and for a `head, value unknown` entry, with no word, zero words
@@ -1347,7 +1374,11 @@ pass that carries no delivery, withdraw records before and after its position; k
   first row, on both kinds of line; `recover-delivery-unsettled-as-mismatch` (a change with no delivery evidence
   dropped as a mismatch) killed by its withheld rows; `recover-kept-change-waits-for-delivery` (a kept change
   deferred without pages) killed by its kept row; `recover-absence-reads-deposit-records` (a deposit's
-  `leafIndex` word taken as a neighbour) killed by its last row (X6-1).
+  `leafIndex` word taken as a neighbour) killed by its last row (X6-1); `recover-delivery-open-run-as-absent` (a
+  run not closed below the position read as absence) killed by the first-ordinal control,
+  `recover-delivery-absence-needs-record-below` (a count of 0, or a first withdraw record above the position,
+  never settled) killed by the absence rows (X7-1); `recover-missing-change-word-as-mismatch` (a change leaf
+  word not given compared as a differing leaf) killed by `change_leaf_word_withheld_waits` (X7-2).
 - [ ] **Step 6: Commit** `pqz-pool L3 T17: poolRecover`.
 
 ### Task 18: `poolImport` (PQP-0112, PQP-0039, PQP-0092)
