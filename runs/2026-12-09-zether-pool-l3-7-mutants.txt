@@ -1,5 +1,3 @@
-# 7 mutants (name | outcome | test)
-none of its own (plan Task 7 Step 5): the rows' guards are killed in Tasks 11, 12 and 13 (the A/B row by pub-request-kemhash-unchecked, the landing-order rows by cus-kept-digest-not-landed, the foreign-seed rows by cus-role<n>-foreign-seed-signed).
-negative controls run instead: typed.json at HEAD read by the new tests | 4 fail (regenerate + 3 custody tests) | node --test test/zether-pool-typed.test.js
-payment_request_state.json with one byte changed | FAIL "payment_request_state.json differs" | forge test --match-path test/ua/PaymentRequestState.t.sol
-0 mutants
+# 7 mutants at commit 8be8c1548 (name | outcome | test)
+cus-role1-digest-left-as-the-deposit-digest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --features wallet,zether,mlock --test zether_pool_typed
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
