@@ -604,7 +604,7 @@ an amendment replaces.
 | Rule of the spec | Amends | What is written |
 |---|---|---|
 | SH-D | as its table says | the text common to both pools, if the Zether round has not written it |
-| PQP-0128 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the PQZ object of `pool_tokens`: `relayers`, `fee_min` as `{fee, feeB, feeL}`, `release_margin_blocks`, `fee0_entries`; the native id of `fee_recipient` as the wallet's `feeRecipient`; `GET /v1/info` gains `relayers` and `fee0_entries`; the three pins |
+| PQP-0128 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the PQZ object of `pool_tokens`: `relayers`, `fee_min` as `{fee, feeHidden, feeA, feeB, feeL}` (controller call 302), `release_margin_blocks`, `fee0_entries`; the native id of `fee_recipient` as the wallet's `feeRecipient`; `GET /v1/info` gains `feeHidden`, `feeA`, `relayers` and `fee0_entries`; the pins |
 | PQP-0129 | NODE-GW-0003; a note at [NODE-JOB-0013](../../node/job-api.md#NODE-JOB-0013) | the id's formula, the zero-valued verdict argument, one id per member of a group, step 1 keeping its envelope's digest; the pins |
 | PQP-0130 | NODE-GW-0003; NODE-JOB-0031 (what `POOL_REQUEST_AUTH` waits for); NODE-JOB-0034 (how a waiting step 2 resumes); NODE-JOB-0030's answers by state | the second post with a `pqz_verdict`; the pins |
 | PQP-0131 | `D/gateway.md`, the row of `GET /v1/intents/{intent_id}` | `reason`, with NODE-JOB-0031's names and the terminal errors |
@@ -818,15 +818,18 @@ built once by whichever node round comes first.
 **Files:** Modify `N/gateway.rs`, the PQZ rows' file; Test there.
 
 **Required properties:** the PQZ object of `pool_tokens` carries `design` `"pqz"`, `relayers` (this chain's lane
-addresses), `fee_min` as `{fee, feeB, feeL}` in decimal strings, `release_margin_blocks`, `fee0_entries` (step 2
-where this gateway takes it); the chain's `fee_recipient` is the field the announce already has. **(job API)**
-`GET /v1/info` gains `relayers` and `fee0_entries`, from the same source. The form of a token whose verifier the
+addresses), `fee_min` as `{fee, feeHidden, feeA, feeB, feeL}` in decimal strings (controller call 302, the note
+below), `release_margin_blocks`, `fee0_entries` (step 2 where this gateway takes it); the chain's `fee_recipient` is
+the field the announce already has. **(job API)** `GET /v1/info` gains `feeHidden`, `feeA`, `relayers` and
+`fee0_entries`, from the same source. The form of a token whose verifier the
 configuration cannot reach is Task 12's.
 
 **Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** PQP-0128: `fee_min` is `{fee, feeHidden, feeA, feeB, feeL}`, one named
 minimum per priced entry, and `GET /v1/info` gains `feeHidden` and `feeA` too. Test:
 `fee_min_names_each_withdraw_entry` (the withdraw, the hidden withdraw and step A priced apart: each announced; each
-entry below its own minimum refused `POOL_FEE_BELOW_QUOTE`, at it queued). Mutant: `announce-one-fee-minimum`,
+entry below its own minimum refused `POOL_FEE_BELOW_QUOTE`, at it queued; two token fixtures, one of the merged form
+for `feeHidden` and one of the two-step form for `feeA`, a token having one hidden-withdraw form, PQP-0003; fix
+re-read P-R9). Mutant: `announce-one-fee-minimum`,
 killed by it.
 
 - [ ] **Step 1: Write the failing tests:** PQP-0128's pins: a pool token listed with every field; a withdraw bound

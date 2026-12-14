@@ -1,16 +1,5 @@
 ### NODE-GW-0010 — One gateway route takes the standalone registry writes of a registered UA
-- old: — · status: current · owner: no · date: 2026-12-14 · normative: node/gateway.md#NODE-GW-0010 · superseded-by: —
+- old: — · status: superseded · owner: no · date: 2026-12-14 · normative: — · superseded-by: NODE-GW-0003
 
-**Rule.** (Summary; normative [gateway.md](../node/gateway.md#NODE-GW-0010).) `POST /v1/ua/write {chain, entry, args}` takes
-the registry writes of NODE-GW-0003 that are no registration (`setKemKey`, `storePqzPop`, `setPqzKey`, `acceptMembership`,
-`updateMsig`, `setPaymentKemKey`, `setPaymentRequest`) with the entry's named fields; the node builds the calldata and
-queues the `call` job, the registry checks the signature; the allow-list equals the registry's non-registration
-selectors both ways; a registration entry and any other entry are refused by name.
-**Status.** SPECIFIED, not built.
-**Why.** `POST /v1/ua/register` takes an unregistered UA only and the job API is server-side, so a registered UA without a
-native payer could not publish a payment KEM version or a payment request (the pool designs' Codex full read of
-2026-12-14, B-22).
-**Cost if wrong.** A wallet without a native payer cannot receive privately; or a door that relays a registry entry the
-contract's list does not hold.
-**Source.** Controller call 303 of the PQZ anonymity spec's §17 (2026-12-14, under the owner's delegation of that day); the
-owner may override.
+It said: `POST /v1/ua/write {chain, entry, args}` takes the registry writes of NODE-GW-0003 that are no registration, the node building the calldata from the entry's named fields and queueing the `call` job (controller call 303 of the PQZ anonymity spec's §17, 2026-12-14; SPECIFIED, never built). Withdrawn the same day by controller call 304 of that list (owner: no, the owner may override): the job API's plain `registry` row already carries these writes with their deadline (`op.validUntil`), target generation ([CTR-UA-0065](CTR-UA-0065.md)), retry rule and allow-list, and the route's review did not converge (the fix re-read's Z-R1 to Z-R5 and P-R2 to P-R6 each named a rule that row already has). The rule that stands is [NODE-GW-0003](NODE-GW-0003.md), "A registered UA's standalone write" in [gateway.md](../node/gateway.md#ua-standalone-writes); the id is not reused.
+**Source.** Controller calls 303 and 304 of the PQZ anonymity spec's §17 (2026-12-14, under the owner's delegation of that day).

@@ -597,7 +597,7 @@ an amendment replaces.
 | Rule of the spec | Amends | What is written |
 |---|---|---|
 | SH-D | as its table says | the text common to both pools, if the PQZ round has not written it |
-| ZAP-0089 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the Zether object of `pool_tokens`: `relayer` (the native id of the chain's `fee_recipient`, 32 zero bytes when it is unset), `fee_min` as `{withdraw, deposit_hidden}`, `fee0_entries`; a withdraw's `relayer` and a hidden deposit's `t.beneficiaryUA` are that id; `GET /v1/info` gains `relayer`, `withdraw` and `deposit_hidden`; the pins |
+| ZAP-0089 | NODE-GW-0005; NODE-JOB-0030 "Payment" | the Zether object of `pool_tokens`: `relayer` (the native id of the chain's `fee_recipient`, 32 zero bytes when it is unset), `fee_min` as `{withdraw, withdraw_hidden, deposit_hidden}` (controller call 302), `fee0_entries`; a withdraw's `relayer` and a hidden deposit's `t.beneficiaryUA` are that id; `GET /v1/info` gains `relayer`, `withdraw`, `withdraw_hidden` and `deposit_hidden`; the pins |
 | ZAP-0090 | NODE-GW-0003; a note at [NODE-JOB-0013](../../node/job-api.md#NODE-JOB-0013) | the table of the six entries' digests; a withdraw's id does not cover its proof bytes; a second post never compared with the stored body; the pins |
 | ZAP-0091 | `D/gateway.md`, the row of `GET /v1/intents/{intent_id}` | `reason`: `POOL_ROOT_STALE`, `POOL_WORK_BUDGET`, and the terminal errors |
 | ZAP-0092 | `D/indexer-feeds.md`, its pool section | a Zether part: the route on a Zether pool token with ZAP-0066's ordered pages and root views; no mode check; the unkeyed scalars and the keyed views not served; the feed rows; the pins |
@@ -743,9 +743,9 @@ built once by whichever node round comes first.
 
 **Required properties:** the Zether object of `pool_tokens` carries `design` `"zether"`, `relayer` as a `bytes32`
 (the native id of the chain's `fee_recipient`; 32 zero bytes when it is unset), `fee_min` as
-`{withdraw, deposit_hidden}` in decimal strings, and `fee0_entries` (the public deposit, the ragequit, the ASP
-root, where this gateway takes them). **(job API)** `GET /v1/info` gains `relayer`, `withdraw` and
-`deposit_hidden`, from the same source.
+`{withdraw, withdraw_hidden, deposit_hidden}` in decimal strings (controller call 302, the note below), and
+`fee0_entries` (the public deposit, the ragequit, the ASP root, where this gateway takes them). **(job API)**
+`GET /v1/info` gains `relayer`, `withdraw`, `withdraw_hidden` and `deposit_hidden`, from the same source.
 
 **Added (spec fix of 2026-12-14, controller call 302; the Codex full read, B-21).** ZAP-0089: `fee_min` is `{withdraw, withdraw_hidden, deposit_hidden}`,
 one named minimum per priced entry, and `GET /v1/info` gains `withdraw_hidden` too. Test:

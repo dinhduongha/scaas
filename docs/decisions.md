@@ -268,7 +268,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [NODE-GW-0007](decisions/NODE-GW-0007.md) | Every SCaaS contract bound to the chain's chain_uid | current | no |
 | [NODE-GW-0008](decisions/NODE-GW-0008.md) | A job submission's body cap fits the largest PQZ debit, on every chain | current | no |
 | [NODE-GW-0080](decisions/NODE-GW-0080.md) | Three intake doors with trust levels | superseded | yes |
-| [NODE-GW-0010](decisions/NODE-GW-0010.md) | One gateway route takes the standalone registry writes of a registered UA | current | no |
+| [NODE-GW-0010](decisions/NODE-GW-0010.md) | One gateway route takes the standalone registry writes of a registered UA | superseded | no |
 
 ## 8. Node — Admin and auth
 

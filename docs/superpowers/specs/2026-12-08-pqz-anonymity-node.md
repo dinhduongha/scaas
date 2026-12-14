@@ -156,7 +156,8 @@ under [NODE-GW-0001](../../node/gateway.md#NODE-GW-0001)'s fee-0 rule.
 Pins: a pool token listed with every field of a reachable token (PQP-0133); a withdraw bound to a listed lane at `fee_min.fee` queued; the same after
 the fee file's rate was raised refused `POOL_FEE_BELOW_QUOTE`, the announce showing the new rate; a fee file that prices the public withdraw at 2 and
 the hidden one at 5: `fee` "2" and `feeHidden` "5" announced, a hidden withdraw at 2 refused `POOL_FEE_BELOW_QUOTE` and
-at 5 queued, a public one at 2 queued, and the same pair for step A (`feeA`).
+at 5 queued, a public one at 2 queued, and the same pair for step A (`feeA`) on a second fixture, a token of the
+two-step form (a token has one hidden-withdraw form, PQP-0003).
 
 <a id="PQP-0129"></a>**PQP-0129 — The identity of a door-A pool job.** Status: **SPECIFIED** (owner 2026-12-08, §8 item 2). An
 unsigned pool entry is a `call` job, and a `call` job has no node digest
