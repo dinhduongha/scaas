@@ -37,10 +37,15 @@ use zeroize::Zeroizing;
 /// A 32-byte big-endian field word.
 pub type Word = [u8; 32];
 
+mod custody;
 mod delivery;
 mod issue;
 mod kept;
 mod view;
+pub use custody::{
+    custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
+    CustodyVerdict,
+};
 #[cfg(feature = "vectors")]
 pub use delivery::{
     vectors_creator_memo_open, vectors_creator_memo_seal, vectors_delivery_aad,

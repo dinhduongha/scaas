@@ -1106,7 +1106,7 @@ pub struct FrostKey {
     pub members: Vec<FrostMember>,
 }
 /// The point length of a MuSig2 / FROST kind (33 B secp256k1, 64 B bn254), 0 for any other kind.
-fn point_size(kind: u16) -> usize {
+pub(crate) fn point_size(kind: u16) -> usize {
     match kind {
         0x0110 | 0x0111 => 33,
         0x0112 | 0x0113 => 64,

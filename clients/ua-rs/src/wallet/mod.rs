@@ -158,6 +158,11 @@ pub use policy::{
     sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
     Invalidate, SubjectKey,
 };
+#[cfg(feature = "zether")]
+pub use pool::{
+    custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
+    CustodyVerdict,
+};
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::{
     vectors_box_key_aad, vectors_creator_memo_open, vectors_creator_memo_seal,

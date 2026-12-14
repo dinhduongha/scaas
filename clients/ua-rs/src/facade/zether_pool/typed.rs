@@ -89,7 +89,7 @@ fn bytes_hash(v: &Value) -> Result<Value> {
 }
 
 /// ZAP-0055: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(delivery))`.
-fn delivery_hash(d: &Value) -> Result<Value> {
+pub(crate) fn delivery_hash(d: &Value) -> Result<Value> {
     let enc = abi_encode(&["ZetherPoolDelivery"], &[d])?;
     let empty = abi_encode(
         &["ZetherPoolDelivery"],
