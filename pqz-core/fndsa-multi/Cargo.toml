@@ -20,3 +20,9 @@ getrandom = { version = "0.2.17", features = ["js"] }
 
 [dev-dependencies]
 akita-challenges = { path = "../../vendor/akita-e023b6a/crates/akita-challenges" }
+# tests/round3_framing.rs (Task 4): the three HashToPoint sites, the record digest and the wire header (`internals`)
+aerie-falcon = { path = "../../vendor/aerie-49b6c21/crates/aerie-falcon", features = ["internals"] }
+aerie-falcon-native = { path = "../../vendor/aerie-49b6c21/crates/aerie-falcon-native" }
+# the registry's round-3 Falcon, as clients/ua-rs takes it: the oracle target and, later, the fixtures
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3"] }
+serde_json = "1"

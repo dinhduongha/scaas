@@ -21,6 +21,11 @@ AUDIT = (
     "cargo test --locked --profile ci -p aerie-pcs-config --test schedule_catalog_regen'"
 )
 
+PRE = "vendor/aerie-49b6c21/crates/aerie-falcon-native/src/preprocess.rs"
+BINDING = "vendor/aerie-49b6c21/crates/aerie-falcon/src/protocol/public_records_binding.rs"
+WIRE = "vendor/aerie-49b6c21/crates/aerie-falcon/src/protocol/wire.rs"
+ROUND3 = "scripts/capped bash -c 'cd pqz-core/fndsa-multi && cargo test --locked --release --test round3_framing'"
+
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
     "t2": [
@@ -105,6 +110,56 @@ TASKS = {
               '    check_one "$dir" "$tree" "$kind" "$ver" "$sha" || true\n    exit 0')],
             AUDIT,
             "vendored_akita_is_accepted_only_at_its_pin ... FAILED",
+        ),
+    ],
+    # Task 4 (CTR-PQZ-0046): the round-3 framing at the three sites, the record digest, the identifiers (Aerie 0004)
+    "t4": [
+        (
+            "hpk restored at the streamed site",
+            [(PRE, "                inputs.salts.get(record).as_slice(),\n                inputs.messages[record].as_ref(),",
+              "                inputs.salts.get(record).as_slice(),\n                inputs.hpks[record].as_bytes().as_slice(),\n"
+              "                &[0, 0],\n                inputs.messages[record].as_ref(),")],
+            ROUND3,
+            "streamed site, record 0: not the round-3 target",
+        ),
+        (
+            "hpk restored at the batched site",
+            [(PRE, "        [salts[lane], messages[lane]]", "        [salts[lane], hpks[lane], &[0_u8, 0_u8], messages[lane]]")],
+            ROUND3,
+            "batched site, record 0: not the round-3 target",
+        ),
+        (
+            "hpk restored at the scalar site",
+            [(PRE, "    hasher.update(salt);\n    hasher.update(message);",
+              "    hasher.update(salt);\n    hasher.update(hpk.as_bytes());\n    hasher.update(&[0]);\n    hasher.update(&[0]);\n"
+              "    hasher.update(message);")],
+            ROUND3,
+            "scalar site, record 0: not the round-3 target",
+        ),
+        (
+            "the salt dropped (scalar site)",
+            [(PRE, "    hasher.update(salt);\n    hasher.update(message);", "    let _ = salt;\n    hasher.update(message);")],
+            ROUND3,
+            "scalar site, record 0: not the round-3 target",
+        ),
+        (
+            "the message dropped (streamed site)",
+            [(PRE, "                inputs.salts.get(record).as_slice(),\n                inputs.messages[record].as_ref(),",
+              "                inputs.salts.get(record).as_slice(),")],
+            ROUND3,
+            "streamed site, record 0: not the round-3 target",
+        ),
+        (
+            "hpk removed from the record digest",
+            [(BINDING, "            let hpk = self.hashed_keys[record].as_bytes();", "            let hpk = &[0_u8; 64];")],
+            ROUND3,
+            "record_digest_is_upstreams ... FAILED",
+        ),
+        (
+            "the per-record magic left as upstream's",
+            [(WIRE, 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/r3p";', 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/v1p";')],
+            ROUND3,
+            "transcript_root_and_frame_magic_are_round3 ... FAILED",
         ),
     ],
 }

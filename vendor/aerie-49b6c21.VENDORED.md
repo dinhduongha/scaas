@@ -27,9 +27,15 @@
     sha256 and tree of its row); the revision is then that commit. Any other tree fails by name (`VENDORED_AKITA`,
     `VENDORED_AKITA_PIN`, `VENDORED_AKITA_COMMIT`). Its test `vendored_akita_is_accepted_only_at_its_pin` holds the
     joined tree, a git source, another path, and a copy of the tree untouched, with one byte changed and gone.
+  - `0004-round3.patch` (CTR-PQZ-0046, 0050): the registry's round-3 Falcon. The three `HashToPoint` framing sites of
+    `aerie-falcon-native/src/preprocess.rs` absorb `salt || message` (upstream FN-DSA's `salt || hpk || 0x00 0x00 ||
+    message`); `hpk` stays in the public-record digest; transcript root `aerie/falcon/r3` and per-record magic
+    `aerie/falcon/r3p` (upstream `v1`, `v1p`). The metrics' clock reads that prove and verify reach go through
+    `aerie_falcon_statement::timing::Instant`: std's clock, a zero clock on `wasm32-unknown-unknown`. Tests:
+    `pqz-core/fndsa-multi/tests/round3_framing.rs`.
 - **Installed tree** (the pins `install` and `check` require): commit as above; sha256
-  `586bab3db4aa73d7538b21eb1d3cdf80d846aadc02b788bc5a891f2b9c162090`; git tree id
-  `93761f81e418e9bc2789f49e3fdbfc1399c24d39`.
+  `e17ebee9f24cb76d99743bcb2c15431b9c6485d8045d267f6ded6fea3674a0fe`; git tree id
+  `e85a631d091dd43726a81512103d607b6367cfc6`.
 - **Lock rule** (CTR-PQZ-0049; checked by `scripts/aerie_lock_check.py lock <Cargo.lock>`, which reads the two tables
   below). Every crates.io and git package that an `aerie-*` or `akita-*` package reaches, in this tree's lock and in any
   lock that builds the crate, is the one of Aerie's own `Cargo.lock` at the pin, version and source, except the rows of
