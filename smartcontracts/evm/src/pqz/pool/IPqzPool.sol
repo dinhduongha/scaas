@@ -7,6 +7,8 @@ import {IPqzToken} from "../IPqzToken.sol";
 import {
     PqzPoolDigest,
     PqzPoolDelivery,
+    PqzPoolLink,
+    PqzPoolLinkOpen,
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
@@ -121,6 +123,18 @@ interface IPqzPool {
     /// @notice PQP-0028: step B of nullifier `nf` landed: the payout a PQZ credit of `recipient`, `feeB` to its fee recipient.
     event PoolStepB(PqzPoolDigest nf, bytes32 recipient, uint64 feeB);
 
+    /// @notice PQP-0029: `mtxPoolLink` names a nullifier without a link record.
+    error PoolLinkUnknown();
+
+    /// @notice PQP-0029: the link of this nullifier has landed.
+    error PoolLinkDone();
+
+    /// @notice PQP-0028, PQP-0036: with the link, step B waits until the link of its nullifier has landed.
+    error PoolLinkPending();
+
+    /// @notice PQP-0029: the link of nullifier `nf` landed: its ciphertext in state, the withdraw's payouts released.
+    event PoolLinked(PqzPoolDigest nf);
+
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
     ///         `auth` over `UAPqzPoolDepositHidden`) is declared on the face only.
@@ -217,6 +231,24 @@ interface IPqzPool {
     /// @notice PQP-0061: step B's statement (core §7.5, `NOTE-OUT`), `out` through the entry's decoder; a view does not
     ///         repeat the entry's other checks (it answers for a consumed or unknown record too).
     function poolStepBStatement(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+        external
+        view
+        returns (bytes memory);
+
+    /// @notice PQP-0029: the link, unsigned, anyone may send it (`relayer ≠ 0` names its one sender): op 14 (`LINK`) over the
+    ///         statement from the link record and `l` (`link` decoded from the stored form, `linkHash` its hash), the
+    ///         ciphertext in state by SSTORE2 as received, then the payouts the withdraw held: a public withdraw's `amount`,
+    ///         its `fee`, step A's `fee`, and `feeL`, out of `SHIELD_POOL`. Open under `PAUSE`.
+    function mtxPoolLink(
+        PqzPoolLinkOpen calldata l,
+        PqzPoolLink calldata link,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+
+    /// @notice PQP-0061: the link's statement (core §7.8, `LINK`), `link` through the entry's decoder; a view does not repeat
+    ///         the entry's other checks (it answers for a landed or unknown record too).
+    function poolLinkStatement(PqzPoolLinkOpen calldata l, PqzPoolLink calldata link)
         external
         view
         returns (bytes memory);

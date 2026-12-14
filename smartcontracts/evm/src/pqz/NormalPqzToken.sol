@@ -86,6 +86,7 @@ interface INormalPqzTokenAbi {
     event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+    event PoolLinked(PqzPoolDigest nf);
     event PoolStepA(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee, uint64 feeB);
     event PoolStepB(PqzPoolDigest nf, bytes32 recipient, uint64 feeB);
     event PoolWithdrawHidden(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee);
@@ -244,6 +245,9 @@ interface INormalPqzTokenAbi {
     error PoolFeeRecipient();
     error PoolFeeTooHigh();
     error PoolFieldForMode();
+    error PoolLinkDone();
+    error PoolLinkPending();
+    error PoolLinkUnknown();
     error PoolNotAdmitted(bytes32 ua);
     error PoolNotCanonical();
     error PoolNotRelayer();
@@ -1187,6 +1191,23 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     }
 
     function poolStepBStatement(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolLink(
+        PqzPoolLinkOpen calldata,
+        PqzPoolLink calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolLinkStatement(PqzPoolLinkOpen calldata, PqzPoolLink calldata)
         external
         view
         returns (bytes memory _p0)

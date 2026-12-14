@@ -21,6 +21,8 @@ import {UAKinds} from "../../ua/UAKinds.sol";
 import {
     PqzPoolDigest,
     PqzPoolDelivery,
+    PqzPoolLink,
+    PqzPoolLinkOpen,
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolPublicDeposit,
@@ -215,7 +217,8 @@ abstract contract PqzPoolLayer is PqzLayer {
     ///         and mode fields, the destination, a free slot, the root, `aspRoot`, the nullifier), the recipient's
     ///         `_regReceiver` when `amount ≠ 0` and the fee recipient's `_regFeeTo` (kinds 12 / 13; Task 20 completes them),
     ///         the delivery's lengths, then op 9's proof or verdict over the token's statement, `PqzPoolWithdrawLib.spend`'s
-    ///         effects, and `amount`, `fee` paid out of `SHIELD_POOL`. The link's effects are Task 16's.
+    ///         effects, and `amount`, `fee` paid out of `SHIELD_POOL`; with the link (PQP-0036) nothing is paid here:
+    ///         `mtxPoolLink` pays.
     function _mtxPoolWithdrawBody(
         PqzPoolWithdraw calldata w,
         bytes calldata proof,
@@ -231,6 +234,7 @@ abstract contract PqzPoolLayer is PqzLayer {
         PqzPoolWithdrawLib.spend(
             w, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
+        if (PqzPoolStore.layout().config.auditorLink) return;
         _fromPool(w.recipient, w.amount);
         _fromPool(w.feeRecipient, w.fee);
     }
@@ -285,7 +289,7 @@ abstract contract PqzPoolLayer is PqzLayer {
     ///         recipient's table, a free slot, the root, `aspRoot`, the nullifier, the recipient's registration and
     ///         `AuditorAsParty`), the recipient's `_regReceiver` and the fee recipient's `_regFeeTo` (kinds 12 / 13), the
     ///         delivery's lengths, op 9's proof or verdict over `WITHDRAW-COMMIT`'s statement, `spendStepA`'s effects and
-    ///         `fee` out of `SHIELD_POOL`. The link's effects are Task 16's.
+    ///         `fee` out of `SHIELD_POOL` (with the link, PQP-0036, `mtxPoolLink` pays it).
     function _mtxPoolWithdrawStepABody(
         PqzPoolWithdrawStepA calldata w,
         bytes calldata proof,
@@ -301,7 +305,7 @@ abstract contract PqzPoolLayer is PqzLayer {
         PqzPoolWithdrawLib.spendStepA(
             w, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
-        _fromPool(w.feeRecipient, w.fee);
+        if (!PqzPoolStore.layout().config.auditorLink) _fromPool(w.feeRecipient, w.fee);
     }
 
     /// @notice PQP-0061: step A's statement (no state check).
@@ -311,7 +315,7 @@ abstract contract PqzPoolLayer is PqzLayer {
     }
 
     /// @notice Step B, in PQP-0028's order, open under `PAUSE`: §6's common checks, `PqzPoolWithdrawLib.checkStepB` (the
-    ///         record, the relayer, the fee rules on `feeB`, the credit checks over the keys and `out`), the fee recipient's
+    ///         record, the link landed (PQP-0036), the relayer, the fee rules on `feeB`, the credit checks over the keys and `out`), the fee recipient's
     ///         `_regFeeTo` (kinds 12 / 13; the recipient's recheck is Task 20's), op 11's proof or verdict over `NOTE-OUT`'s
     ///         statement (`out` decoded there), `spendStepB`'s effects and `feeB` out of `SHIELD_POOL`.
     function _mtxPoolWithdrawStepBBody(
@@ -336,6 +340,42 @@ abstract contract PqzPoolLayer is PqzLayer {
     {
         _poolOn();
         return PqzPoolStmtLib.stepB(b, out);
+    }
+
+    // ------------------------------------------------------------------ the auditor link (PQP-0029, PQP-0036)
+
+    /// @notice The link, in PQP-0029's order, open under `PAUSE`: §6's common checks, `PqzPoolWithdrawLib.checkLink` (the
+    ///         record, the relayer, the fee rules on `feeL`), the recorded recipient's `_regReceiver` when `amount ≠ 0` and the
+    ///         fee recipients' `_regFeeTo` (kinds 12 / 13; Task 20 completes them), `linkHash` the hash of `link`
+    ///         (`BadPayload(0)`), op 14's proof or verdict over `LINK`'s statement (`link` decoded there: `BadPayload`,
+    ///         `PoolNotCanonical`), `spendLink`'s effects, then `amount`, `fee` and `feeL` out of `SHIELD_POOL`.
+    function _mtxPoolLinkBody(
+        PqzPoolLinkOpen calldata o,
+        PqzPoolLink calldata link,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(o.chainUid, o.token, o.validUntilBlock);
+        (bytes32 to, uint64 amount, bytes32 feeTo, uint64 fee, uint64 feeL) = PqzPoolWithdrawLib.checkLink(o);
+        if (amount != 0) _regReceiver(to);
+        _regFeeTo(feeTo, fee);
+        _regFeeTo(o.feeRecipient, feeL);
+        if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);
+        _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
+        PqzPoolWithdrawLib.spendLink(o, link);
+        _fromPool(to, amount);
+        _fromPool(feeTo, fee);
+        _fromPool(o.feeRecipient, feeL);
+    }
+
+    /// @notice PQP-0061: the link's statement, `link` through the entry's decoder; no other check.
+    function _poolLinkStatementBody(PqzPoolLinkOpen calldata o, PqzPoolLink calldata link)
+        internal
+        view
+        returns (bytes memory)
+    {
+        _poolOn();
+        return PqzPoolStmtLib.link(o, link);
     }
 
     /// @notice §6's `PAUSE` of the withdraws (bit 7): a regulated kind (12 / 13) overrides it with its pause check; the

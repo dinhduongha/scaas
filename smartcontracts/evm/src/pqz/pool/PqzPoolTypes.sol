@@ -220,6 +220,13 @@ struct PqzPoolLinkOpen {
     uint64 validUntilBlock;
 }
 
+/// PQP-0029: the auditor link ciphertext `(u_l, v_l)` in PQP-0027's wire form (the token's stored form); `linkHash` its
+/// `keccak256(abi.encode(link))`
+struct PqzPoolLink {
+    bytes u;
+    bytes v;
+}
+
 /// @notice PQP-0109's typehashes and the context word `ctx` of each pool struct (§6): its EIP-712 `hashStruct`, every
 ///         `bytes` member hashed by the token, a struct member by its own `hashStruct`, every digest member canonical
 ///         first (PQP-0008, `PoolNotCanonical()`). **UNAUDITED.**

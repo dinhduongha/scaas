@@ -11,6 +11,8 @@ import {
     PqzPoolDigest,
     PqzPoolDigestLib,
     PqzPoolDelivery,
+    PqzPoolLink,
+    PqzPoolLinkOpen,
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolTyped,
@@ -98,6 +100,7 @@ library PqzPoolStmtLib {
     uint8 internal constant OP_WITHDRAW = 9;
     uint8 internal constant OP_WITHDRAW_HIDDEN = 10;
     uint8 internal constant OP_NOTE_OUT = 11;
+    uint8 internal constant OP_LINK = 14;
 
     /// @notice PQP-0021, core §7.2: `R_NOTE_IN`'s statement (`560 + 16N` bytes): the header (`ctx` the `hashStruct` of `n`),
     ///         `π`, the label `H_6(π; depositNo)` (by the hash at `hash`), the record's commitment `c`, `cm = n.leaf` (the only
@@ -202,6 +205,25 @@ library PqzPoolStmtLib {
         }
         uint256 vk = PqzCt.V / 32;
         s = bytes.concat(s, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));
+    }
+
+    /// @notice PQP-0029, core §7.8: the link's statement (op 14, `LINK`, `432 + 16N` bytes): the header (`ctx` the `hashStruct`
+    ///         of `o`, `linkHash` among its fields), `π`, the link record's `linkCommit`, `pk_a` (the current key of the
+    ///         record's epoch auditor, `PqzCore.auditorAt`), then `u_l`, `v_l` from `link` by `unpack` (`BadPayload`,
+    ///         `PoolNotCanonical`). No other check: the entry's (`PqzPoolWithdrawLib.checkLink`, `linkHash`); an unknown record
+    ///         reads zero.
+    function link(PqzPoolLinkOpen calldata o, PqzPoolLink calldata k) public view returns (bytes memory s) {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        PqzPoolStore.Link storage r = l.links[PqzPoolDigestLib.nfKey(o.nullifier)];
+        (, address ka,) = PqzCore._keyOf(ChainEnvCode.registry(), PqzCore.auditorAt(r.auditorEpoch));
+        s = bytes.concat(
+            header(LINK_TAG, PqzPoolTyped.ctxOfLinkOpen(o)),
+            _pi(l),
+            abi.encode(r.linkCommit),
+            _sinkKey(ka),
+            unpack(k.u, PqzCt.PK / 32),
+            unpack(k.v, PqzCt.V / 32)
+        );
     }
 
     /// @notice PQP-0027's decoder of one packed field (the wire form is the token's stored form): exactly `k` stored groups

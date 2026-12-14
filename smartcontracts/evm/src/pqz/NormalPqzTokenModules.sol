@@ -1176,4 +1176,22 @@ contract NormalPqzTokenO is NormalPqzTokenCore {
     {
         return _poolStepBStatementBody(b, out);
     }
+
+    function mtxPoolLink(
+        PqzPoolLinkOpen calldata o,
+        PqzPoolLink calldata link,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolLinkBody(o, link, proof, pqzVerdict);
+    }
+
+    function poolLinkStatement(PqzPoolLinkOpen calldata o, PqzPoolLink calldata link)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolLinkStatementBody(o, link);
+    }
 }

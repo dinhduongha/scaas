@@ -226,6 +226,11 @@
    "error": ""
   },
   {
+   "sig": "mtxPoolLink((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "PERMISSIONLESS(unsigned; anyone sends it; the proof over the link record is the authority)",
+   "error": ""
+  },
+  {
    "sig": "mtxPrepareAcc((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),bytes32,uint64,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
    "class": "SIGNED",
    "error": ""

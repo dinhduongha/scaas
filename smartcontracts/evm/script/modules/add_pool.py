@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""pqz-pool L2 Tasks 6, 7, 10, 11, 12, 13, 14 and 15 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
+"""pqz-pool L2 Tasks 6, 7, 10, 11, 12, 13, 14, 15 and 16 (plan 2026-12-05-pqz-anonymity-l2, controller call 9; PQP-0001, PQP-0002): the pool's first rows on the
 four PQZ kinds in `entries.json`, group `O` (the pool's module, id 13; `IPqzPool` declares them for callers, the face
 inherits no interface of its own), and the errors a creation reverts with in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them.
 Idempotent. usage (from smartcontracts/evm): python3 script/modules/add_pool.py; then gen_faces.py. UNAUDITED tooling."""
@@ -182,6 +182,22 @@ ROWS += [
         (SBP, OUTP),
     ),
 ]
+# Task 16 (PQP-0029): the link, unsigned, and its statement view
+LO = f"(bytes32,address,{DIGEST},bytes32,address,bytes32,uint64)"
+LK = "(bytes,bytes)"
+LOP, LKP = "PqzPoolLinkOpen calldata o", "PqzPoolLink calldata link"
+ROWS += [
+    row(
+        "dbf647e5",
+        f"mtxPoolLink({LO},{LK},bytes,{VERDICT})",
+        "mtxPoolLink",
+        "",
+        "nonpayable",
+        "nonReentrant",
+        (LOP, LKP, PROOF, V),
+    ),
+    row("f16718b0", f"poolLinkStatement({LO},{LK})", "poolLinkStatement", "bytes memory _p0", "view", "", (LOP, LKP)),
+]
 U256 = {"internalType": "uint256", "name": "gasLeft", "type": "uint256"}
 U64 = {"internalType": "uint64", "name": "depositNo", "type": "uint64"}
 ERRORS = [
@@ -236,6 +252,10 @@ ERRORS = [
     },
     {"inputs": [], "name": "PoolStepAConsumed", "type": "error"},
     {"inputs": [], "name": "PoolStepAUnknown", "type": "error"},
+    # Task 16 (PQP-0029)
+    {"inputs": [], "name": "PoolLinkDone", "type": "error"},
+    {"inputs": [], "name": "PoolLinkPending", "type": "error"},
+    {"inputs": [], "name": "PoolLinkUnknown", "type": "error"},
 ]
 
 B32 = lambda n, i: {"indexed": i, "internalType": "bytes32", "name": n, "type": "bytes32"}
@@ -355,6 +375,8 @@ EVENTS = [
         "name": "PoolStepB",
         "type": "event",
     },
+    # Task 16 (PQP-0029)
+    {"anonymous": False, "inputs": [NF], "name": "PoolLinked", "type": "event"},
 ]
 
 E = json.load(open("script/modules/entries.json"))
@@ -362,10 +384,12 @@ for k in PQZ:
     es = E["kinds"][k]
     have = {e["sig"] for e in es}
     es.extend(r for r in ROWS if r["sig"] not in have)
-# Tasks 10-15: the rows name them
+# Tasks 10-16: the rows name them
 for n in (
     "PqzPoolDelivery",
     "PqzPoolDigest",
+    "PqzPoolLink",
+    "PqzPoolLinkOpen",
     "PqzPoolNoteIn",
     "PqzPoolOutput",
     "PqzPoolPublicDeposit",

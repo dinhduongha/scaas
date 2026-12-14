@@ -147,6 +147,9 @@ const NESTED: &[(&str, &str)] = &[
     // PQP-0028: the two-step hidden withdraw's structs, unsigned (`ctx` binds each; pqz-pool L2 Task 15)
     ("PqzPoolWithdrawStepA", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
     ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    // PQP-0029: the link's open struct, unsigned (`ctx` binds it), and its ciphertext in the stored form (pqz-pool L2 Task 16)
+    ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolLink", "bytes u,bytes v"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -475,6 +478,9 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // by anyone unless `b.relayer` names its one sender); the job kind and the relayer's checks are the node's round
     ("mtxPoolWithdrawStepA", P, "PqzPoolWithdrawStepA w,bytes proof,PqzSignedVerdict pqzVerdict"),
     ("mtxPoolWithdrawStepB", P, "PqzPoolWithdrawStepB b,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0029, PQP-0124 (pqz-pool L2 Task 16): the link, unsigned and PERMISSIONLESS (anyone unless `l.relayer` names its one
+    // sender); the job kind and the relayer's checks are the node's round
+    ("mtxPoolLink", P, "PqzPoolLinkOpen l,PqzPoolLink link,bytes proof,PqzSignedVerdict pqzVerdict"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -3456,10 +3462,11 @@ mod tests {
         // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS); T12 (PQP-0024):
         // 57 -> 58, the PQZ kinds' `mtxPoolDepositPublic` (SIGNED in its arguments); T13 (PQP-0026): 58 -> 59, the PQZ kinds'
         // `mtxPoolWithdraw` (PERMISSIONLESS); T14 (PQP-0027): 59 -> 60, the PQZ kinds' `mtxPoolWithdrawHidden` (PERMISSIONLESS);
-        // T15 (PQP-0028): 60 -> 62, the PQZ kinds' `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` (PERMISSIONLESS)
+        // T15 (PQP-0028): 60 -> 62, the PQZ kinds' `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` (PERMISSIONLESS); T16
+        // (PQP-0029): 62 -> 63, the PQZ kinds' `mtxPoolLink` (PERMISSIONLESS)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            62,
+            63,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }

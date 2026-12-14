@@ -29,17 +29,10 @@ import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PqzPoolWithdrawBase} from "./PqzPoolWithdraw.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
-/// @notice pqz-pool L2 Task 15 (PQP-0028, PQP-0009, PQP-0027, PQP-0061): the two-step hidden withdraw. Step A (op 9,
-///         `WITHDRAW-COMMIT`) spends the note, inserts the change, pays `fee` and keeps the step-A record (`cw`, `recipient`,
-///         `wMemo`, `feeB`, the auditor epoch); step B (op 11, `NOTE-OUT`), unsigned and open under `PAUSE`, credits the
-///         recipient from the record and its own `out` (the packed wire form), at the recipient's current key version and
-///         the record's epoch auditor, and pays `feeB` out of `SHIELD_POOL`. Synthetic withdraws run on `OFFCHAIN` tokens
-///         (the two-step form; the Solidity tree; the verdict over exactly the statement); the `entries.json` rows of the
-///         design set's `OFFCHAIN` tokens replay both steps. The link (Task 16) and the regulated recheck (Task 20) are not
-///         here. UNAUDITED.
-contract PqzPoolTwoStepTest is PqzPoolWithdrawBase {
-    using PqzPoolPackedCases for PqzPoolPackedCases.Case;
-
+/// @notice pqz-pool L2 Tasks 15 and 16: the two-step withdraw's helpers (shared with `PqzPoolLinkTest`): step A and B
+///         builders on `OFFCHAIN` tokens, the verdict or the stand-in over exactly a statement, the step-A record, the
+///         auditor epoch, a key rotation; the `entries.json` row readers. UNAUDITED.
+abstract contract PqzPoolTwoStepBase is PqzPoolWithdrawBase {
     uint64 internal constant FEEB = 7;
     uint256 internal constant S_STEPA = 130; // stepA[keccak256(nf)]: cw (2), recipient, then wMemo ‖ feeB ‖ epoch ‖ consumed
     uint256 internal constant PQZ_UA = 7; // PqzStorage.auditorUA
@@ -174,6 +167,93 @@ contract PqzPoolTwoStepTest is PqzPoolWithdrawBase {
         return _slice(p.code, 1, PqzCt.PK);
     }
 
+    // ------------------------------------------------------------------ the rows (design set, OFFCHAIN fixture tokens)
+
+    /// Fixture token `v` (`OFFCHAIN`) with its script's rows 0–2 landed (step 1, step 2 by the verdict over the row, the
+    /// public deposit): its tree holds the rows' root.
+    function _rowTokenOff(V memory v) internal returns (address t) {
+        string memory n = _name(v);
+        t = _rowToken(v);
+        Row memory s2 = _row2(n);
+        IPqzPool(t).mtxPoolDepositComplete(s2.n, s2.proof, _poolVerdict(t, s2.st, s2.proof));
+        (PqzPoolPublicDeposit memory p,,,,) = _rowPub(n);
+        _give(t, alice, D1 * SCALE);
+        _send(t, p);
+    }
+
+    function _rowAt(string memory variant, uint256 k, string memory entry)
+        internal
+        view
+        returns (string memory j, string memory r, bytes memory st, bytes memory proof)
+    {
+        j = vm.readFile(string.concat(_dir(), "entries.json"));
+        uint256 i;
+        while (
+            keccak256(bytes(vm.parseJsonString(j, string.concat(".tokens[", vm.toString(i), "].variant"))))
+                != keccak256(bytes(variant))
+        ) {
+            ++i;
+        }
+        r = string.concat(".tokens[", vm.toString(i), "].rows[", vm.toString(k), "]");
+        assertEq(vm.parseJsonString(j, string.concat(r, ".entry")), entry);
+        string memory f = vm.readFile(string.concat(_dir(), vm.parseJsonString(j, string.concat(r, ".rowFile"))));
+        st = vm.parseJsonBytes(f, ".stmt");
+        proof = vm.parseJsonBytes(f, ".proof");
+        assertEq(keccak256(st), vm.parseJsonBytes32(j, string.concat(r, ".stmtKeccak")), "the row file's statement");
+        assertEq(keccak256(proof), vm.parseJsonBytes32(j, string.concat(r, ".proofKeccak")), "the row file's proof");
+    }
+
+    function _dg(string memory j, string memory k) internal pure returns (PqzPoolDigest memory d) {
+        (d.w0, d.w1) = (vm.parseJsonUint(j, string.concat(k, ".w0")), vm.parseJsonUint(j, string.concat(k, ".w1")));
+    }
+
+    function _argsA(string memory j, string memory r) internal pure returns (PqzPoolWithdrawStepA memory w) {
+        string memory a = string.concat(r, ".args.");
+        w.chainUid = vm.parseJsonBytes32(j, string.concat(a, "chainUid"));
+        w.token = vm.parseJsonAddress(j, string.concat(a, "token"));
+        w.root = _dg(j, string.concat(a, "root"));
+        w.aspRoot = _dg(j, string.concat(a, "aspRoot"));
+        w.nullifier = _dg(j, string.concat(a, "nullifier"));
+        w.changeLeaf = _dg(j, string.concat(a, "changeLeaf"));
+        w.vMemo = _dg(j, string.concat(a, "vMemo"));
+        w.salt = bytes16(vm.parseJsonBytes(j, string.concat(a, "salt")));
+        w.recipient = vm.parseJsonBytes32(j, string.concat(a, "recipient"));
+        w.cw = _dg(j, string.concat(a, "cw"));
+        w.wMemo = bytes8(vm.parseJsonBytes(j, string.concat(a, "wMemo")));
+        w.relayer = vm.parseJsonAddress(j, string.concat(a, "relayer"));
+        w.fee = uint64(vm.parseJsonUint(j, string.concat(a, "fee")));
+        w.feeRecipient = vm.parseJsonBytes32(j, string.concat(a, "feeRecipient"));
+        w.feeB = uint64(vm.parseJsonUint(j, string.concat(a, "feeB")));
+        w.linkCommit = _dg(j, string.concat(a, "linkCommit"));
+        w.feeL = uint64(vm.parseJsonUint(j, string.concat(a, "feeL")));
+        w.validUntilBlock = uint64(vm.parseJsonUint(j, string.concat(a, "validUntilBlock")));
+        assertEq(vm.parseJsonUint(j, string.concat(a, "delivery.kemScheme")), 0, "the row's empty delivery");
+    }
+
+    function _argsB(string memory j, string memory r) internal pure returns (PqzPoolWithdrawStepB memory b) {
+        string memory a = string.concat(r, ".args.");
+        b.chainUid = vm.parseJsonBytes32(j, string.concat(a, "chainUid"));
+        b.token = vm.parseJsonAddress(j, string.concat(a, "token"));
+        b.nullifier = _dg(j, string.concat(a, "nullifier"));
+        b.recipientKeyVersion = uint64(vm.parseJsonUint(j, string.concat(a, "recipientKeyVersion")));
+        b.openingsHash = vm.parseJsonBytes32(j, string.concat(a, "openingsHash"));
+        b.relayer = vm.parseJsonAddress(j, string.concat(a, "relayer"));
+        b.feeRecipient = vm.parseJsonBytes32(j, string.concat(a, "feeRecipient"));
+        b.validUntilBlock = uint64(vm.parseJsonUint(j, string.concat(a, "validUntilBlock")));
+    }
+}
+
+/// @notice pqz-pool L2 Task 15 (PQP-0028, PQP-0009, PQP-0027, PQP-0061): the two-step hidden withdraw. Step A (op 9,
+///         `WITHDRAW-COMMIT`) spends the note, inserts the change, pays `fee` and keeps the step-A record (`cw`, `recipient`,
+///         `wMemo`, `feeB`, the auditor epoch); step B (op 11, `NOTE-OUT`), unsigned and open under `PAUSE`, credits the
+///         recipient from the record and its own `out` (the packed wire form), at the recipient's current key version and
+///         the record's epoch auditor, and pays `feeB` out of `SHIELD_POOL`. Synthetic withdraws run on `OFFCHAIN` tokens
+///         (the two-step form; the Solidity tree; the verdict over exactly the statement); the `entries.json` rows of the
+///         design set's `OFFCHAIN` tokens replay both steps. The link (Task 16) and the regulated recheck (Task 20) are not
+///         here. UNAUDITED.
+contract PqzPoolTwoStepTest is PqzPoolTwoStepBase {
+    using PqzPoolPackedCases for PqzPoolPackedCases.Case;
+
     // ------------------------------------------------------------------ the statements (core §7.3, §7.5; PQP-0061)
 
     /// Step A's statement built here from the spec (core §7.3 with `cw` for `amount` and `feeB` after `fee`).
@@ -257,81 +337,6 @@ contract PqzPoolTwoStepTest is PqzPoolWithdrawBase {
             PqzPoolWithdrawStepB memory b = _sb(w);
             assertEq(IPqzPool(t).poolStepBStatement(b, x.o), _wantB(t, b, w.cw, bob, aud, x), _name(vs[k]));
         }
-    }
-
-    // ------------------------------------------------------------------ the rows (design set, OFFCHAIN fixture tokens)
-
-    /// Fixture token `v` (`OFFCHAIN`) with its script's rows 0–2 landed (step 1, step 2 by the verdict over the row, the
-    /// public deposit): its tree holds the rows' root.
-    function _rowTokenOff(V memory v) internal returns (address t) {
-        string memory n = _name(v);
-        t = _rowToken(v);
-        Row memory s2 = _row2(n);
-        IPqzPool(t).mtxPoolDepositComplete(s2.n, s2.proof, _poolVerdict(t, s2.st, s2.proof));
-        (PqzPoolPublicDeposit memory p,,,,) = _rowPub(n);
-        _give(t, alice, D1 * SCALE);
-        _send(t, p);
-    }
-
-    function _rowAt(string memory variant, uint256 k, string memory entry)
-        internal
-        view
-        returns (string memory j, string memory r, bytes memory st, bytes memory proof)
-    {
-        j = vm.readFile(string.concat(_dir(), "entries.json"));
-        uint256 i;
-        while (
-            keccak256(bytes(vm.parseJsonString(j, string.concat(".tokens[", vm.toString(i), "].variant"))))
-                != keccak256(bytes(variant))
-        ) {
-            ++i;
-        }
-        r = string.concat(".tokens[", vm.toString(i), "].rows[", vm.toString(k), "]");
-        assertEq(vm.parseJsonString(j, string.concat(r, ".entry")), entry);
-        string memory f = vm.readFile(string.concat(_dir(), vm.parseJsonString(j, string.concat(r, ".rowFile"))));
-        st = vm.parseJsonBytes(f, ".stmt");
-        proof = vm.parseJsonBytes(f, ".proof");
-        assertEq(keccak256(st), vm.parseJsonBytes32(j, string.concat(r, ".stmtKeccak")), "the row file's statement");
-        assertEq(keccak256(proof), vm.parseJsonBytes32(j, string.concat(r, ".proofKeccak")), "the row file's proof");
-    }
-
-    function _dg(string memory j, string memory k) internal pure returns (PqzPoolDigest memory d) {
-        (d.w0, d.w1) = (vm.parseJsonUint(j, string.concat(k, ".w0")), vm.parseJsonUint(j, string.concat(k, ".w1")));
-    }
-
-    function _argsA(string memory j, string memory r) internal pure returns (PqzPoolWithdrawStepA memory w) {
-        string memory a = string.concat(r, ".args.");
-        w.chainUid = vm.parseJsonBytes32(j, string.concat(a, "chainUid"));
-        w.token = vm.parseJsonAddress(j, string.concat(a, "token"));
-        w.root = _dg(j, string.concat(a, "root"));
-        w.aspRoot = _dg(j, string.concat(a, "aspRoot"));
-        w.nullifier = _dg(j, string.concat(a, "nullifier"));
-        w.changeLeaf = _dg(j, string.concat(a, "changeLeaf"));
-        w.vMemo = _dg(j, string.concat(a, "vMemo"));
-        w.salt = bytes16(vm.parseJsonBytes(j, string.concat(a, "salt")));
-        w.recipient = vm.parseJsonBytes32(j, string.concat(a, "recipient"));
-        w.cw = _dg(j, string.concat(a, "cw"));
-        w.wMemo = bytes8(vm.parseJsonBytes(j, string.concat(a, "wMemo")));
-        w.relayer = vm.parseJsonAddress(j, string.concat(a, "relayer"));
-        w.fee = uint64(vm.parseJsonUint(j, string.concat(a, "fee")));
-        w.feeRecipient = vm.parseJsonBytes32(j, string.concat(a, "feeRecipient"));
-        w.feeB = uint64(vm.parseJsonUint(j, string.concat(a, "feeB")));
-        w.linkCommit = _dg(j, string.concat(a, "linkCommit"));
-        w.feeL = uint64(vm.parseJsonUint(j, string.concat(a, "feeL")));
-        w.validUntilBlock = uint64(vm.parseJsonUint(j, string.concat(a, "validUntilBlock")));
-        assertEq(vm.parseJsonUint(j, string.concat(a, "delivery.kemScheme")), 0, "the row's empty delivery");
-    }
-
-    function _argsB(string memory j, string memory r) internal pure returns (PqzPoolWithdrawStepB memory b) {
-        string memory a = string.concat(r, ".args.");
-        b.chainUid = vm.parseJsonBytes32(j, string.concat(a, "chainUid"));
-        b.token = vm.parseJsonAddress(j, string.concat(a, "token"));
-        b.nullifier = _dg(j, string.concat(a, "nullifier"));
-        b.recipientKeyVersion = uint64(vm.parseJsonUint(j, string.concat(a, "recipientKeyVersion")));
-        b.openingsHash = vm.parseJsonBytes32(j, string.concat(a, "openingsHash"));
-        b.relayer = vm.parseJsonAddress(j, string.concat(a, "relayer"));
-        b.feeRecipient = vm.parseJsonBytes32(j, string.concat(a, "feeRecipient"));
-        b.validUntilBlock = uint64(vm.parseJsonUint(j, string.concat(a, "validUntilBlock")));
     }
 
     /// The design set's `OFFCHAIN` fixture tokens with both steps (`A0C0L0U0`, `A0C1L0U1`).

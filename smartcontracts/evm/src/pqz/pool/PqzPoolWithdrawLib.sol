@@ -19,6 +19,8 @@ import {
     PoolNotCanonical,
     PqzPoolDigest,
     PqzPoolDigestLib,
+    PqzPoolLink,
+    PqzPoolLinkOpen,
     PqzPoolOutput,
     PqzPoolTyped,
     PqzPoolWithdraw,
@@ -27,7 +29,7 @@ import {
     PqzPoolWithdrawStepB
 } from "./PqzPoolTypes.sol";
 
-/// @title The pool's spends (PQP-0026, PQP-0027; Tasks 15–17 join it): a linked external library (PQP-0004), reached by `DELEGATECALL`,
+/// @title The pool's spends (PQP-0026 … PQP-0029; Task 17 joins it): a linked external library (PQP-0004), reached by `DELEGATECALL`,
 ///        so `address(this)` is the token, `msg.sender` the entry's sender and the state its `scaas.pqz` and
 ///        `scaas.pqz.pool` namespaces. The token keeps its hooks, the proof and the payments. **UNAUDITED.**
 library PqzPoolWithdrawLib {
@@ -35,9 +37,10 @@ library PqzPoolWithdrawLib {
 
     /// @notice PQP-0026's checks before the token's receiver hook, in order: every digest canonical (§6, `PoolNotCanonical`);
     ///         `relayer ≠ 0` ⇒ `msg.sender == relayer` (`PoolNotRelayer`); the fee rules (`fee`, `feeL` `≤ maxFee`, the fee
-    ///         recipient); `amount + fee + feeL < 2^64` (`PoolAmountRange`); `linkCommit` and `feeL` zero iff the token has
-    ///         no link, `vMemo` and `delivery` by the mode (`PoolFieldForMode`; `CREATOR`'s lanes 2–7 `PoolNotCanonical`); the
-    ///         payout's destination; a free slot (`TreeFull`); `root` known (`UnknownRoot`); `aspRoot` (`UnknownAspRoot`, zero
+    ///         recipient); `amount + fee + feeL < 2^64` (`PoolAmountRange`); the link fields (`_linkFields`), `vMemo` and
+    ///         `delivery` by the mode (`PoolFieldForMode`; `CREATOR`'s lanes 2–7 `PoolNotCanonical`); the payout's destination
+    ///         (with the link the recipient takes every fee a refused fee recipient forfeits, so a positive `fee` or `feeL`
+    ///         needs it too: §6, S-1); a free slot (`TreeFull`); `root` known (`UnknownRoot`); `aspRoot` (`UnknownAspRoot`, zero
     ///         under `ALL`, else `PoolNotCanonical`); the nullifier unspent (`NullifierSpent`).
     function check(PqzPoolWithdraw calldata w) public view {
         PqzPoolTyped.canonical(w.root);
@@ -51,21 +54,21 @@ library PqzPoolWithdrawLib {
         _feeRecipient(w.feeRecipient, w.fee);
         if (uint256(w.amount) + w.fee + w.feeL >= 1 << 64) revert IPqzPool.PoolAmountRange();
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
-        bool linkZero = w.linkCommit.w0 == 0 && w.linkCommit.w1 == 0 && w.feeL == 0;
-        if (linkZero == l.config.auditorLink) revert IPqzPool.PoolFieldForMode();
+        _linkFields(l, w.linkCommit, w.feeL);
         _modeFields(l, w.vMemo, w.delivery.kemScheme);
-        _payoutDestination(w.recipient, w.amount);
+        _payoutDestination(w.recipient, l.config.auditorLink ? w.amount + w.fee + w.feeL : w.amount);
         PqzPoolTree.requireFree(l.notes);
         if (!PqzPoolTree.isKnownRoot(l.notes, w.root)) revert IPqzPool.UnknownRoot();
         _aspRoot(l, w.aspRoot);
         if (l.spends[PqzPoolDigestLib.nfKey(w.nullifier)].kind != 0) revert IPqzPool.NullifierSpent();
     }
 
-    /// @notice PQP-0026's effects without the link, after the proof: the change leaf at the note tree's next index (a zero
-    ///         one too; op 13's `APPEND` where `op`, else the hash at `hash`), the nullifier record (kind 1, `changeIndex`,
-    ///         `w = amount`, `fee`, `salt`, `vMemo`'s lanes 0 and 1 under `CREATOR`), the spend log entry (event 1),
-    ///         `totalShielded −= amount + fee`, the delivery record (`depositNo = 2^64 − 1`) if one is given, `PoolWithdrawn`.
-    ///         The token pays `amount` and `fee` out of `SHIELD_POOL`.
+    /// @notice PQP-0026's effects after the proof: the change leaf at the note tree's next index (a zero one too; op 13's
+    ///         `APPEND` where `op`, else the hash at `hash`), the nullifier record (kind 1, `changeIndex`, `w = amount`, `fee`,
+    ///         `salt`, `vMemo`'s lanes 0 and 1 under `CREATOR`), the spend log entry (event 1), the delivery record
+    ///         (`depositNo = 2^64 − 1`) if one is given, `PoolWithdrawn`. Without the link `totalShielded −= amount + fee` and the
+    ///         token pays both out of `SHIELD_POOL`; with it (PQP-0036) nothing moves: the record keeps `recipient` and
+    ///         `feeRecipient`, the link record `linkCommit`, `feeL` and the epoch, and `mtxPoolLink` pays.
     function spend(PqzPoolWithdraw calldata w, bool op, address hash) public {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         uint32 ci = uint32(PqzPoolTree.insert(l.notes, w.changeLeaf, l.config.hashMatrix, op, hash));
@@ -75,7 +78,12 @@ library PqzPoolWithdrawLib {
         if (l.config.ragequitMode == 1) s.vMemo = [uint64(w.vMemo.w0 >> 192), uint64(w.vMemo.w0 >> 128)];
         l.spendKey.push(k);
         l.spendEvent.push(1);
-        PqzCore.$().totalShielded -= uint256(w.amount) + w.fee;
+        if (l.config.auditorLink) {
+            (s.recipient, s.feeRecipient) = (w.recipient, w.feeRecipient);
+            _linkRecord(l, k, w.linkCommit, w.feeL);
+        } else {
+            PqzCore.$().totalShielded -= uint256(w.amount) + w.fee;
+        }
         PqzPoolDepositLib._deliver(w.delivery, ci, type(uint64).max);
         emit IPqzPool.PoolWithdrawn(w.nullifier, ci, w.recipient, w.amount, w.fee);
     }
@@ -145,8 +153,7 @@ library PqzPoolWithdrawLib {
         _feeAmounts(w.fee, w.feeB, w.feeL);
         _feeRecipient(w.feeRecipient, w.fee);
         if (uint256(w.fee) + w.feeB + w.feeL >= 1 << 64) revert IPqzPool.PoolAmountRange();
-        bool linkZero = w.linkCommit.w0 == 0 && w.linkCommit.w1 == 0 && w.feeL == 0;
-        if (linkZero == l.config.auditorLink) revert IPqzPool.PoolFieldForMode();
+        _linkFields(l, w.linkCommit, w.feeL);
         _modeFields(l, w.vMemo, w.delivery.kemScheme);
         _payoutDestination(w.recipient, 1);
         PqzPoolTree.requireFree(l.notes);
@@ -163,7 +170,9 @@ library PqzPoolWithdrawLib {
     /// @notice PQP-0028's step A effects after the proof: the change leaf (as `spend`), the nullifier record (kind 3,
     ///         `changeIndex`, `fee`, `salt`, `CREATOR`'s `vMemo` lanes), the step-A record (`cw`, `recipient`, `wMemo`, `feeB`,
     ///         the current `auditorEpoch`), the spend log entry (event 3), `totalShielded −= fee`, the delivery record,
-    ///         `PoolStepA`. The token pays `fee` out of `SHIELD_POOL`; `feeB` stays there for step B.
+    ///         `PoolStepA`. Without the link `totalShielded −= fee` and the token pays `fee` out of `SHIELD_POOL`; with it
+    ///         (PQP-0036) the nullifier record keeps `feeRecipient`, the link record `linkCommit`, `feeL` and the epoch, and
+    ///         `mtxPoolLink` pays `fee` and `feeL`. `feeB` stays in `SHIELD_POOL` for step B.
     function spendStepA(PqzPoolWithdrawStepA calldata w, bool op, address hash) public {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         uint32 ci = uint32(PqzPoolTree.insert(l.notes, w.changeLeaf, l.config.hashMatrix, op, hash));
@@ -176,13 +185,19 @@ library PqzPoolWithdrawLib {
         (a.cw, a.recipient, a.wMemo, a.feeB, a.auditorEpoch) = (w.cw, w.recipient, w.wMemo, w.feeB, c.auditorEpoch);
         l.spendKey.push(k);
         l.spendEvent.push(3);
-        c.totalShielded -= w.fee;
+        if (l.config.auditorLink) {
+            s.feeRecipient = w.feeRecipient;
+            _linkRecord(l, k, w.linkCommit, w.feeL);
+        } else {
+            c.totalShielded -= w.fee;
+        }
         PqzPoolDepositLib._deliver(w.delivery, ci, type(uint64).max);
         emit IPqzPool.PoolStepA(w.nullifier, ci, w.recipient, w.fee, w.feeB);
     }
 
     /// @notice PQP-0028's step B checks before the token's hooks, in order: `nullifier` canonical; the step-A record known and
-    ///         not consumed (`PoolStepAUnknown`, `PoolStepAConsumed`); the relayer bound; the fee rules on the record's `feeB`
+    ///         not consumed (`PoolStepAUnknown`, `PoolStepAConsumed`); with the link, its link landed (`PoolLinkPending`,
+    ///         PQP-0036); the relayer bound; the fee rules on the record's `feeB`
     ///         with `b.feeRecipient`; then of op 1's credit checks those over the keys and the ciphertext (`_creditChecks`
     ///         with the record's epoch auditor, `PqzCore.auditorAt`: `StaleKeyVersion` at the recipient's current version,
     ///         `ZeroU`, the openings) and `KeyReused` when `pk_R` and `pk_a` are the same bytes. Returns `feeB`.
@@ -193,6 +208,7 @@ library PqzPoolWithdrawLib {
         if (l.spends[k].kind != 3) revert IPqzPool.PoolStepAUnknown();
         PqzPoolStore.StepA storage r = l.stepA[k];
         if (r.consumed) revert IPqzPool.PoolStepAConsumed();
+        if (l.config.auditorLink && !l.links[k].linked) revert IPqzPool.PoolLinkPending();
         if (b.relayer != address(0) && msg.sender != b.relayer) revert IPqzPool.PoolNotRelayer();
         feeB = r.feeB;
         _feeRecipient(b.feeRecipient, feeB);
@@ -224,6 +240,61 @@ library PqzPoolWithdrawLib {
         l.spendEvent.push(5);
         c.totalShielded -= r.feeB;
         emit IPqzPool.PoolStepB(b.nullifier, r.recipient, r.feeB);
+    }
+
+    /// @notice PQP-0029's checks before the token's hooks, in order: `nullifier` canonical; the link record known and not landed
+    ///         (`PoolLinkUnknown`, `PoolLinkDone`); the relayer bound; the fee rules on the record's `feeL` with
+    ///         `l.feeRecipient`. Returns what the link pays: the recorded recipient and `amount` (a public withdraw's; zero for
+    ///         step A), the recorded fee recipient and `fee`, and `feeL`. The ciphertext's lengths and coefficients are the
+    ///         statement's decoder's (`PqzPoolStmtLib.link`), `linkHash` the token's.
+    function checkLink(PqzPoolLinkOpen calldata o)
+        public
+        view
+        returns (bytes32 to, uint64 amount, bytes32 feeTo, uint64 fee, uint64 feeL)
+    {
+        PqzPoolTyped.canonical(o.nullifier);
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        bytes32 k = PqzPoolDigestLib.nfKey(o.nullifier);
+        PqzPoolStore.Link storage r = l.links[k];
+        if (r.linkCommit.w0 == 0 && r.linkCommit.w1 == 0) revert IPqzPool.PoolLinkUnknown();
+        if (r.linked) revert IPqzPool.PoolLinkDone();
+        if (o.relayer != address(0) && msg.sender != o.relayer) revert IPqzPool.PoolNotRelayer();
+        feeL = r.feeL;
+        _feeRecipient(o.feeRecipient, feeL);
+        PqzPoolStore.Spend storage s = l.spends[k];
+        (to, amount, feeTo, fee) = (s.recipient, s.w, s.feeRecipient, s.fee);
+    }
+
+    /// @notice PQP-0029's effects after the proof: `link`'s two fields by SSTORE2 as received (`u ‖ v`, the stored form), the
+    ///         key version of the record's epoch auditor it is encrypted to, `linked`, the spend log entry (event 4),
+    ///         `totalShielded −= amount + fee + feeL` (a public withdraw's; step A's `w` is 0), `PoolLinked`. The token pays.
+    function spendLink(PqzPoolLinkOpen calldata o, PqzPoolLink calldata link) public {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        bytes32 k = PqzPoolDigestLib.nfKey(o.nullifier);
+        PqzPoolStore.Link storage r = l.links[k];
+        PqzPoolStore.Spend storage s = l.spends[k];
+        (, uint64 kv) = PqzCore._keyPtrV(ChainEnvCode.registry(), PqzCore.auditorAt(r.auditorEpoch));
+        (r.blob, r.keyVersion, r.linked) = (SSTORE2.write(bytes.concat(link.u, link.v)), kv, true);
+        l.spendKey.push(k);
+        l.spendEvent.push(4);
+        PqzCore.$().totalShielded -= uint256(s.w) + s.fee + r.feeL;
+        emit IPqzPool.PoolLinked(o.nullifier);
+    }
+
+    /// @dev PQP-0036's link record at a withdraw or step A with the link: `linkCommit`, `feeL`, the current auditor epoch.
+    function _linkRecord(PqzPoolStore.Layout storage l, bytes32 k, PqzPoolDigest calldata linkCommit, uint64 feeL)
+        private
+    {
+        PqzPoolStore.Link storage r = l.links[k];
+        r.linkCommit = linkCommit;
+        (r.feeL, r.auditorEpoch) = (feeL, PqzCore.$().auditorEpoch);
+    }
+
+    /// @dev PQP-0026, PQP-0036's link fields: with the link `linkCommit` not zero; without it `linkCommit` and `feeL` zero
+    ///      (`PoolFieldForMode`).
+    function _linkFields(PqzPoolStore.Layout storage l, PqzPoolDigest calldata linkCommit, uint64 feeL) internal view {
+        bool zero = linkCommit.w0 == 0 && linkCommit.w1 == 0;
+        if (l.config.auditorLink ? zero : (!zero || feeL != 0)) revert IPqzPool.PoolFieldForMode();
     }
 
     /// @dev Op 1's credit checks for a hidden payout's recipient `to` (PQP-0027; step B and the hidden ragequit too): its

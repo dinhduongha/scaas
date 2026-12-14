@@ -1357,6 +1357,21 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -3044,6 +3059,31 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
      "type": "event"
     },
     {
@@ -5123,6 +5163,21 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -6465,6 +6520,31 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
      "type": "event"
     },
     {
@@ -19439,6 +19519,21 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -21371,6 +21466,31 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
      "type": "event"
     },
     {
@@ -23877,6 +23997,21 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -25464,6 +25599,31 @@
       }
      ],
      "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
      "type": "event"
     },
     {
