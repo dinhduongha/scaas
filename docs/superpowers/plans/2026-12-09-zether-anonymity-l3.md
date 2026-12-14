@@ -1326,6 +1326,13 @@ history is given once more with the delivery pages stopping below that record (t
 unpassed own line's changes have no delivery record, with records before and after their positions. A line of a
 value under the bound whose second spend is an in-pool transfer stands beside the above-bound one.
 
+**Added (fix round 7, R7-1 .. R7-3):** a page set's delivery pages come with the ordinal of their first record.
+Three more histories: a pool whose delivery count is 0 (an above-bound self-deposit with no dummy and its own
+partial withdraw, nothing else); a pool whose first delivery record lies above an own change's position; and an
+in-pool transfer whose delivery record has valid lengths and a creator memo that does not open under the
+spender's creator memo key, on the above-bound line and on the line under the bound. The pages of a continuation
+run name the leaf word at the head's position and the leaf word at the change's position apart, by their indices.
+
 **Required properties of the rows:** from one fixed history on a BUNDLE and on a COMPACT token (ZAP-0053's recovery
 list: a hidden and a public self-deposit, two partial withdraws, one hidden-amount, a ragequit, a received note, a
 `CREATOR` deposit for another owner with the payee's withdraw and the creator's ragequit of the change, a `LINEAGE`
@@ -1465,7 +1472,8 @@ authenticated under the handle's key and of one fixed length whatever the line's
   those positions, rechecks each head against `leaves[leafIndex]` (Task 10's rule) and goes on from it. A run
   needs of a line its head and the spend records of the pages given, never its earlier spends: a line takes any
   number of runs, and each run has the page run's bound (Task 24). Under `CREATOR` the change of an unpassed
-  note's spend also takes the delivery pages (fix round 6, R6-1, below).
+  note's spend also takes the leaf word at the change's position and the delivery pages (fix round 6, R6-1;
+  fix round 7, below).
 - A line starts at its root: the seed and its deposit record, its delivery record, or an imported entry. The
   head that follows a spend supersedes its line's earlier head; a root entry (reopenable, imported) is never
   replaced and stays beside its line's head (controller call 12: nothing is displaced).
@@ -1503,28 +1511,47 @@ head: the next nullifier matched in the spend pages, each spend by its record's 
 `unverified`, every value that takes `v` returned `unknown` or `above bound` (ZAP-0078's display states). It is
 barred from proving: Task 17's call refuses it.
 
-**Added (fix round 6, R6-1): under `CREATOR` the delivery pages settle a change's owner.** The spend of an
-unpassed note may be an in-pool transfer (ZAP-0033: `x·passed = 0`): its change is then the payee's, at `a_k`
-and passed, and its `ρ′_free` takes that address (ZAP-0053). No spend record says which it was and the head
-holds the old owner. The new owner and flag are in the creator memo, a field of the change leaf's delivery
-record (ZAP-0055; ZAP-0053 (2): "the owner first"), which the whole run reads in the delivery pages. A
-continuation reads them too. Required, for an ordinary head and for a `head, value unknown` entry alike:
-- A run that follows the spend of an unpassed note is handed the delivery records of whole ordered pages and
-  the delivery count of the same read. A passed note's spend takes none: it cannot transfer and its `ρ′` is
-  chained.
-- The change's position is **settled** in two ways. A record of those pages names it: its memo is opened under
-  the creator memo key of the leaf word the run reads at that position, so a record of a discarded checkpoint
-  does not open; a memo that opens gives the owner and the flag, and one that does not (a dummy, another
-  seed's) leaves the change as own. Or the pages show that no record names it: the contract keeps at most one
-  delivery record per leaf, in rising leaf order (`ZetherPoolLib._storeDelivery`), so two neighbouring records
-  of one page run below and above the position, or a run that ends at the delivery count with its last record
-  below it, is canonical absence, and the change is own.
-- A position not settled (no delivery pages or no count given, or the pages stop before they pass the
-  position) is **deferred**: the run does not follow that spend, returns the head as it was, derives nothing,
-  writes no entry, and names the position in its result as waiting for its delivery pages, an outcome apart
-  from `not followed` and from a fault. A later run handed the evidence goes on from the same head. The run
-  never takes a missing record for an own change: that would seal an entry with the old owner, and the line
-  would end at its next spend with nothing reported.
+**Added (fix round 6, R6-1; restated by fix round 7, R7-1, R7-2): under `CREATOR` the delivery pages settle a
+change's owner.** The spend of an unpassed note may be an in-pool transfer (ZAP-0033: `x·passed = 0`): its change
+is then the payee's, at `a_k` and passed, and its `ρ′_free` takes that address (ZAP-0053). No spend record says
+which it was and the head holds the old owner. The new owner and flag are in the creator memo, a field of the
+change leaf's delivery record (ZAP-0055; ZAP-0053 (2): "the owner first"), which the whole run reads in the
+delivery pages. A continuation reads them too. An owner is taken only from evidence that establishes it: the
+change leaf, a memo that opens, or the canonical absence of a record; a memo that does not open establishes
+nothing (R7-2: the contract checks a delivery's lengths only and the withdraw circuit does not bind the memo).
+Required:
+- **Which spends.** The spend of an unpassed note at an address of this seed. A passed note's spend reads no
+  delivery record: it cannot transfer and its `ρ′` is chained. An unpassed note of another owner (a `passed = 0`
+  deposit built for it) is spent by its holder under that holder's `ρ′_free`: its successor is `not followed`
+  as above, whatever its value, and no delivery record is read for it.
+- **The input.** With its other pages the run is handed the leaf word at the change's position and one input of
+  three parts: the delivery records of whole ordered pages as one run of the list, the ordinal of that run's
+  first record, and the delivery count of the same read. Handed without the ordinal or without the count, the
+  records settle nothing.
+- **Settled.** The change's position is settled by that input alone, in one of two ways. *Present:* a record of
+  the run names it. *Absent:* the contract keeps at most one delivery record per leaf, in rising leaf order, and
+  none for an empty delivery (`ZetherPoolLib._storeDelivery`), so the position has no record exactly when no
+  record of the run names it and the run is closed on both sides of it: below by a record under the position or
+  by starting at the list's first record, above by a record over the position or by ending at the count. A count
+  of 0 is closed on both sides (R7-1).
+- **An ordinary head** (the value known). The change leaf rebuilt as own change (owner and flag kept, this
+  seed's `ρ′_free`) equal to the leaf word is own change, with or without a delivery input: the leaf binds its
+  owner. Otherwise the record at the position decides: its memo opened under the creator memo key of that leaf
+  word, and the leaf rebuilt with the owner and the flag the memo gives equal to the leaf word, is the
+  transfer. A settled position that gives neither (no record, a memo that does not open, a rebuilt leaf that
+  differs) is a change this seed cannot derive: successor `not followed`, no entry (ZAP-0053).
+- **A `head, value unknown` entry.** No leaf can be rebuilt, so the record alone decides. A record at the
+  position whose memo opens under the creator memo key of the leaf word gives the owner and the flag: the key
+  is this seed's and takes the leaf, so a record of a discarded checkpoint does not open. Absent, the change is
+  own (ZAP-0055: an own change carries no record). A record at the position whose memo does not open is never
+  own change: the spend is returned by its record's public values, its successor is `not followed`, and no
+  entry is written.
+- A position not settled where the rule above needs it (no delivery input, a part of it missing, a run not
+  closed on a side, or the change's leaf word not given) is **deferred**: the run does not follow that spend,
+  returns the head as it was, derives nothing, writes no entry, and names the position in its result as
+  waiting for its delivery pages, an outcome apart from `not followed` and from a fault. A later run handed
+  the evidence goes on from the same head. The run never takes a missing record for an own change: that would
+  seal an entry with the old owner, and the line would end at its next spend with nothing reported.
 - A settled run's result equals the whole run's over the same pages.
 
 **Added (plan review U-11; restated from ZAP-0053 (1) and (3) on `dev`, Codex L3L4 D-4, D-10):**
@@ -1592,18 +1619,30 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   stale, nothing derived, the line again from its root; that entry handed to Task 17's call: `Argument`, no
   proof, beside the ordinary head's proof; under `vectors` the entry's fields listed: none is a value; the `CREATOR` lines of unknown value (R5-2),
   each of three spends followed in three runs of one spend record, every run given only the entry the run
-  before returned, its one record, the leaf word and the delivery pages that settle the change's position
-  (R6-1): the unpassed own line, the passed line read by its
+  before returned, its one spend record, the leaf word at that entry's position and the leaf word at the
+  change's position (two indices), the tree's leaf count, and the delivery records, their first ordinal and
+  the delivery count of the same read (R6-1; fix round 7, R7-3): the unpassed own line, the passed line read by its
   creator and the line whose second spend is an in-pool transfer each equal to the whole run, the third spend
   found (red while the entry holds `ρ′` alone: the second run cannot write the next entry and the third finds
   nothing); the delivery pages (R6-1): the transfer line's second run handed the change's delivery record
   writes an entry for the payee's passed note and the third run finds the payee's spend (red while a run takes
-  only the entry, the record and the leaf word: no entry, or one with the old owner); the same run with the
-  delivery pages withheld, and with pages that stop below the change's position: the head returned as it was,
-  not advanced, no entry written, the position named as waiting, no fault; that head handed again with the
-  pages: equal to the whole run; the unpassed own line's run over pages that pass its change with no record:
-  advanced as own change; the same three rows from an ordinary head on the line under the bound; a delivery
-  record of the discarded checkpoint at the change's position: its memo does not open; the unpassed delivery spent by another seed: its builder's runs end at that spend, successor `not
+  only the entry, the record and the leaf word: no entry, or one with the old owner); on the line of unknown
+  value each input of a continuation withheld by itself (R7-3): the leaf word at the entry's position: the
+  entry returned as it was; the leaf count: `Argument`; the leaf word at the change's position, the delivery
+  records, their first ordinal, the delivery count, and records that stop below the change's position short of
+  the count: each time the head returned as it was, not advanced, no entry written, the position named as
+  waiting, no fault; that head handed again with the whole input: equal to the whole run; canonical absence
+  (R7-1), the unpassed own line of unknown value advanced as own change over each form: a record below and one
+  above the change, a run that ends at the count with its last record below it, the pool whose delivery count
+  is 0, and a run from the list's first record whose first leaf is above the change (red while absence needs a
+  record below the position: the last two never settle); the control: that last run handed with a first ordinal
+  above 0: waiting, not own change; the memo that does not open (R7-2), a genuine in-pool transfer on the line
+  of unknown value: the spend by its record's public values, successor `not followed`, no entry returned, the
+  head not advanced as own change, no fault (red while a memo that does not open reads as own change: an entry
+  with the old owner); a delivery record of the discarded checkpoint at the change's position: the same; from an
+  ordinary head on the line under the bound: the own change advanced with the delivery input withheld (the
+  leaf decides), the transfer advanced with its record and waiting without it, and the transfer whose memo does
+  not open `not followed`; the unpassed delivery spent by another seed: its builder's runs end at that spend, successor `not
   followed`, no entry returned for it, no fault; the shortened tree (R5-3), apart from the replaced leaf: the
   page set whose tree ends at the removed change's position given to the run after that spend was followed,
   for an ordinary head and for a `head, value unknown` entry: each stale, nothing derived, the result equal to
@@ -1640,7 +1679,11 @@ returns positions, values, labels, `passed`, `k`, the nullifiers the traversal m
   `rec-unknown-head-always-free` (the reverse) killed by the passed line's (R5-2);
   `rec-transfer-keeps-old-owner` (the memo's owner and flag not taken into the next head) killed by the
   transfer line's three runs, on both kinds of head, and `rec-delivery-unsettled-as-own` (a change with no
-  delivery evidence advanced as own) killed by the withheld-pages rows (R6-1); `rec-head-past-tree-end-kept`
+  delivery evidence advanced as own) killed by the withheld-pages rows (R6-1); `rec-delivery-open-run-as-absent`
+  (a run not closed below the position read as absence) killed by the first-ordinal control,
+  `rec-delivery-absence-needs-record-below` (a count of 0, or a first record above the position, never
+  settled) killed by the absence rows (R7-1), and `rec-unopened-memo-as-own` killed by the row of the memo that
+  does not open (R7-2); `rec-head-past-tree-end-kept`
   (a head at or above the leaf count returned as it was) killed by the shortened-tree row, on both kinds of
   head (R5-3); `rec-above-bound-unrebuilt-as-outgoing` killed by the above-bound self-deposit row (R3-3); each
   of the others killed by its row.
@@ -1957,8 +2000,9 @@ Named so that no task above grows into it; none of it is built here.
   2026-12-14), dropping a superseded head, the payee's UA and paid request kept beside an outgoing deposit and
   the choice to resend, what is shown for a line of unknown value, passing each run the leaf words at the
   positions the run before returned and the tree's leaf count of the same read, and under `CREATOR` the
-  delivery pages and delivery count of that read, a run that answered waiting given again with them (fix round
-  3, R3-1, R3-2; fix round 4, R4-2, R4-4; fix round 5, R5-3; fix round 6, R6-1), the view-key `check`'s confirmation (`ViewKeyCheckUnconfirmed`), every read (which pages, which block,
+  leaf word at each change's position, the delivery pages, the ordinal of their first record and the delivery
+  count of that read, a run that answered waiting given again with them (fix round
+  3, R3-1, R3-2; fix round 4, R4-2, R4-4; fix round 5, R5-3; fix round 6, R6-1; fix round 7, R7-1, R7-3), the view-key `check`'s confirmation (`ViewKeyCheckUnconfirmed`), every read (which pages, which block,
   which nodes; ZAP-0056), the reference string's download,
   the wallet rule of ZAP-0054 (on by default, the per-family switch, the auto-split, the first receive), the
   warnings of ZAP-0052 and ZAP-0059, quotes and events.
