@@ -571,6 +571,10 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0092 (A-2): a first-scanned `CREATOR` pass on an opening token takes `poolScan`'s two calls; the second is fed from the held pages and pointer bytes, with no read the returned number chooses (test: the counting RPC list unchanged between the calls). PQP-0092, PQP-0117 (B-4): a note's `NAMED_ASP` state is PQP-0038's over every verified list of the window, a dropped list counting as unavailable; "spendable using an older root" is a shown state with its warning. Test: `rejected_newer_list_beside_usable_older_one_is_spendable_by_older_root`. PQP-0092 (fix re-read P-4): the scan reads the head's ring (roots only) and keeps a verified list whose root is the head's alone, for the proof and nothing else, at most the ring's 30, dropped once its root has left both rings; `pqz_anon_withdraw` takes no list and proves from the kept ones. Tests: `head_only_list_kept_for_the_proof_alone` (Task 7's `asp_root_at_the_head_after_30_posts` run through `pqz_anon_scan` and `pqz_anon_withdraw`; the note's shown state unchanged), `list_in_neither_ring_refused`, `head_only_list_dropped_after_its_root_left_the_ring`; mutant `scan-drops-head-only-lists`.
 
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-5).** The facade's ASP root call is sparse (L3 Task 10). Test: `asp_list_at_the_last_position`
+(a one-record list at position `2^32 − 1`: used when its root is in the ring, refused when it is not, within the
+memory bound of L3's row).
+
 - [ ] **Step 1: Write the failing tests:** `delivered_note_found_and_shown`, `unopenable_record_leaves_no_trace`
   (request list, events and state equal to a scan without it), `pending_deposit_record_kept_until_its_leaf`,
   `excluded_note_kept_apart_with_its_exit`, `label_out_of_the_association_root_not_shown_as_money`,
@@ -597,6 +601,11 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   hidden deposit's amount `unknown` on a view handle and a later `w` on that line `unverified`; the incoming tier
   "received; this handle does not report spend status", never a balance; an unpassed `CREATOR` delivery shown
   "unpassed".
+
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, A-2).** PQP-0091: a zero change does not end a line; the traversal ends at a ragequit or at a note
+whose nullifier is not in the spend pages. Tests: `line_goes_through_a_zero_change` (a full withdraw, then a spend of
+its zero change: both in the restored line); `unspent_zero_change_is_the_live_note`. Mutant:
+`line-stops-at-zero-change`, killed by the first.
 
 - [ ] **Step 1: Write the failing tests** (the spec's recovery tests by name): `payee_restore_finds_change_7_after_withdraw_3_of_10`,
   `creator_and_payee_restores_after_a_hidden_partial_spend_of_a_passed_note`, `payee_reproves_its_pending_step_b`,
@@ -951,6 +960,12 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
   attesting member with who can spend, recover and ragequit; an approved role-2 attestation kept in the sealed
   store; `CustodyAttestationRefused` for PQP-0090's vectors; with no kept role-2 attestation for the version, "the
   version's member is not verified" and no approval by default.
+
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-1; controller call 298).** PQP-0116's row: for role 1 `pqz_anon_custody_check` takes the payee the
+cosigner is shown (the proposal's request, or self) with the record and the attestation; a request replaced in the
+proposal alone is `CustodyAttestationRefused`, and the payee shown is the attested one (L3 Task 9). Test:
+`role1_check_refuses_a_swapped_request` (another payee's valid request, then self; the builder's request approved and
+its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by it.
 
 - [ ] **Step 1: Write the failing tests:** PQP-0118's custody items, one each (another member; another digest;
   a role-3 attestation by a member other than the version's; one handed with that member's own role-2 attestation
@@ -1374,6 +1389,13 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
 **Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt goes to another relayer, or waits for that bound when there is none. Test: one relayer holding such a job: the next attempt held until the bound; two relayers: sent to the second.
 
 **Restated from the spec (fix re-read of 2026-12-14; the Zether row Z-1, checked here):** PQP-0093: a build for the next relayer and a rebuild on a stale root hand the proving call the payee terms and the request the user confirmed, kept with the operation, never ones taken again from the caller; a request the caller replaces between two attempts is not read, and one that reaches the proving call other than the confirmed terms is `Argument` at PQP-0114's comparison, no proof, zero sends. Tests (re-read 3, P-9: two cases, each a `CREATOR` pass, with `kemPk` and its matching `kemPkHash` replaced, then `k` alone, after a relayer's refusal and after a stale root): `second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends), `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first.
+
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, B-23).** PQP-0092 "A `dead` job seen first": a job read `dead` with `POOL_REPROVE` is handled as the
+stale-root refusal whether or not `queued` / `POOL_ROOT_STALE` was read before: the operation's terminal facts at a
+final block, the attempt's bounds, both root windows at the head; then nothing proved (landed, consumed, expired), a
+new proof (a root gone), or the next relayer (both roots held). Tests: `dead_reprove_seen_first_reproves`;
+`dead_reprove_past_the_bound_expires`; `dead_reprove_with_the_note_spent_proves_nothing`. Mutant:
+`reprove-only-after-queued-stale`, killed by the first.
 
 - [ ] **Step 1: Write the failing tests:** `withdraw_goes_through_a_relayer_by_default`;
   `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`; `through_a_gateway_no_such_row`;

@@ -837,6 +837,18 @@ its `kemPkHash` word; P-1, P-17).
 
 **Restated from the spec (round 2):** PQP-0090 and PQP-0112 (round-2 review P-15): the attesting call takes the record, never a bare digest; a record another member's seed built, handed as the record, is refused with nothing signed (role 1 another builder's commitment, role 2 another seed's `kemPkHash`, role 3 another seed's `a_k`), the own role shown and attested as the control; mutant: one that skips the seed check and attests the digest it rebuilds from the record it is handed, killed by the role-2 case.
 
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-1; controller call 298).** PQP-0112 "Role 1 binds the payee": the role-1 attesting call builds
+`recordDigest` as the hash of `PqzPoolCustodyDeposit` over the deposit's signed digest and the five terms of the
+request its role-1 check used (zero and empty for self); the cosigner's check takes, beside the record and the
+attestation, the payee the cosigner is about to show (a request, or self) and rebuilds the record with it; the payee
+returned for the display is the one the verified attestation binds. The custody rows gain the record's type string
+and typehash, a payee row and a self row, and every role-1 custody row takes that hash as `recordDigest`;
+`PqzPoolCustody`'s own type string and the role-2 and role-3 rows do not move. Tests, for a hidden and for a public
+deposit: `role1_payee_swapped_in_the_proposal_refused` (X's deposit and attestation beside Y's request, then beside
+self; X's request approved, the control); `role1_self_attestation_refused_beside_a_request`;
+`role1_each_term_changed_alone_refused`. Mutant: `cus-role1-payee-unbound` (the record rebuilt from the deposit digest
+alone), killed by the swap.
+
 - [ ] **Step 1: Write the failing tests:** `custody_rows` (digest and message per role, both member forms);
   `proposal_names_c_attested_by_a_shows_a`; `attestation_naming_c_signed_by_a_refused`;
   `attestation_for_other_record_digest_refused` (roles 1, 2, 3); `role3_under_other_members_version_refused`;
@@ -874,6 +886,12 @@ its `kemPkHash` word; P-1, P-17).
   frontier and the count, or the stored nodes a path needs), and answers the next carry; two runs equal one whole run;
   a changed carry gives another root, which the caller's comparison with the token's root shows (public data: nothing
   is trusted).
+
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-5).** PQP-0115: the ASP list's root and path calls are sparse: computed from the listed leaves and
+the empty-subtree hashes for every absent node, in work and memory bounded by the record count times the depth,
+never by the highest position. Row: a one-record list at position `2^32 − 1`. Test: `asp_root_at_the_last_position`
+(the root equal to the row, a wrong root refused, under a fixed memory bound). Mutant: `tree-asp-dense`, killed by
+the bound.
 
 - [ ] **Step 1: Write the failing tests:** `roots_after_0_to_5_inserts` and `empty_root` (the hash rows);
   `index_bounds` (the last valid and the first invalid index); `membership_path_verifies_against_root`;
@@ -1920,6 +1938,13 @@ through `ua-dart-frb`:** for every signing row, the digest `ua-dart` builds from
 over `ua-dart`'s digest). The derivation, delivery, proving and reading rows are read by `ua-dart-frb`'s readers of
 Task 23 and by none in `ua-dart`: `ua-dart`'s line in RFP-0008's table for such a list says "no entry point" and names
 `ua-dart-frb`'s reader, the one exception PQP-0115's Change of 2026-12-14 allows.
+
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, A-3).** PQP-0115's Change of 2026-12-14: the Dart builders and both digests also cover the two
+payment records PQP-0112's table signs, `UAPaymentKemRecord` and `UAPaymentRequestRecord` (rows
+`smartcontracts/vectors/ua/payment_request.json`, family 2, the zero and the non-zero `kemPkHash` among them), and
+`PqzPoolCustodyDeposit`. Test: `payment_record_digests_built_in_dart` (byte-equal to the rows; the signature
+`ua-dart-frb` returns verifies over them). Mutant: one on the request record's `kemPkHash` word, killed by the
+non-zero row.
 
 - [ ] **Step 1: red first.** One reader test per list, written before any implementation and shown failing on the
   missing call (the failing output kept in the task's record): the typed rows (every struct's typehash and every row's
