@@ -699,8 +699,9 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
 **Files:** Modify `P/request.rs`, `P/records.rs`; Create `T/pqz_pool_publish.rs`.
 
 **Interfaces:**
-- Consumes: the registry's `setPaymentKemKey` / `setPaymentRequest` rows; L3's published-request check; the
-  gateway's registry writes (NODE-GW-0003), fee 0 allowed.
+- Consumes: the registry's `setPaymentKemKey` / `setPaymentRequest` rows; L3's published-request check; Task 31's
+  rule for a standalone registry write (a native payer's self-relay, no gateway route: NODE-GW-0003 "A registered
+  UA's standalone write", controller call 304; fix re-read 2, P-R12), fee 0 allowed.
 - Produces: each publication an operation of `src/op/`; a signed `setPaymentRequest` kept pending until it lands
   or is dead (the token's count passed its `seq`), its display saying anyone may land it; after a dedication of a
   pool with a published or pending request, its republication under the version, confirmed by the user, signed and
@@ -1391,22 +1392,27 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
 
 **Restated from the spec (fix re-read of 2026-12-14; the Zether row Z-1, checked here):** PQP-0093: a build for the next relayer and a rebuild on a stale root hand the proving call the payee terms and the request the user confirmed, kept with the operation, never ones taken again from the caller; a request the caller replaces between two attempts is not read, and one that reaches the proving call other than the confirmed terms is `Argument` at PQP-0114's comparison, no proof, zero sends. Tests (re-read 3, P-9: two cases, each a `CREATOR` pass, with `kemPk` and its matching `kemPkHash` replaced, then `k` alone, after a relayer's refusal and after a stale root): `second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends), `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first.
 
-**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, B-23).** PQP-0092 "A `dead` job seen first": a job read `dead` with `POOL_REPROVE` is handled as the
-stale-root refusal whether or not `queued` / `POOL_ROOT_STALE` was read before: the operation's terminal facts at a
-final block, the attempt's bounds, both root windows at the head; then nothing proved (landed, consumed, expired), a
-new proof (a root gone), or the next relayer (both roots held). Tests: `dead_reprove_seen_first_reproves`;
-`dead_reprove_past_the_bound_expires`; `dead_reprove_with_the_note_spent_proves_nothing`. Mutant:
-`reprove-only-after-queued-stale`, killed by the first. **Added (fix re-read of 2026-12-14, P-R8; controller call
-305).** `POOL_REPROVE` names no cause: the reads are the terminal facts, the bounds and each input the entry's proof
-binds (the root windows where it binds any, the key version its statement reads), and a changed input is rebuilt by
-its own rule (a rotated recipient key: PQP-0028's step B at the current version). Test:
-`dead_reprove_after_a_final_recipient_rotation_reproves_step_b` (the first poll `dead`, the first relayer still
-listed: one new step B at the current version, the stale proof sent to no relayer). Mutant:
-`dead-reprove-reads-roots-alone`, killed by it.
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, B-23; fix re-reads P-R8, P-R13,
+P-R14; controller call 306, replacing 305).** PQP-0092 "A `dead` job seen first", the rule stated there once: a job
+read `dead` with `POOL_REPROVE` names no cause and is read whether or not a waiting reason was read before. The reads:
+the operation's terminal facts at a final block, the attempt's bounds, and each input the entry's proof binds (the
+root windows where it binds any, the key version its statement reads). Landed or consumed: nothing proved. Expired:
+an entry that completes a record in state (step 2, step B, a link) is proved again by its own rule; any other proves
+nothing. An input changed: that input's rule (a root gone: each path the entry has rebuilt; a rotated recipient key:
+PQP-0028's step B at the current version on the two-step form, the attempt ended on the merged form). None changed:
+the next relayer. Tests: `dead_reprove_seen_first_reproves`; `dead_reprove_past_the_bound_expires` (a withdraw);
+`dead_reprove_with_the_note_spent_proves_nothing`; `dead_reprove_after_a_final_recipient_rotation_reproves_step_b`
+(the first poll `dead`, the first relayer still listed: one new step B at the current version, the stale proof sent
+to no relayer); `dead_reprove_of_an_expired_step2_proves_again` (the bound passed at a final block, the credit
+unconsumed: one new proof, sent; beside Task 28's `expired_struct_reproves`);
+`dead_reprove_of_a_merged_withdraw_rebuilds_the_note_path_alone` (one proof, no association read);
+`dead_reprove_of_a_rotated_merged_withdraw_ends_the_attempt` (no proof, no step B, zero sends). Mutants:
+`reprove-only-after-queued-stale`, killed by the first; `dead-reprove-reads-roots-alone`, killed by the fourth;
+`dead-expired-step2-ends`, killed by the fifth; `dead-rotated-merged-withdraw-to-step-b`, killed by the seventh.
 
 **Added (spec fix of 2026-12-14, controller calls 302, 304, the second replacing 303).** The announce's `fee_min` is read by entry (`fee`,
 `feeHidden`, `feeA`, `feeB`, `feeL`; PQP-0128); test: `fee_minimum_selected_by_entry`; mutant:
-`fee-min-fee-for-every-entry`. The standalone registry writes take no gateway route: a native payer self-relays them to `holderOf(ua)` (NODE-GW-0003
+`fee-min-fee-for-every-entry`. The SDK's two standalone registry writes (`setPaymentKemKey`, `setPaymentRequest`; Task 14) take no gateway route: a native payer self-relays them to `holderOf(ua)` (NODE-GW-0003
 "A registered UA's standalone write"); test: `standalone_registry_write_has_no_gateway_route` (no native payer beside a
 gateway announcing every route: `SubmitPathNone`, zero sends, zero posts; with a payer, self-relayed, the control).
 Mutant: `standalone-write-posted-to-ua-register`, killed by it.

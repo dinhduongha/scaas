@@ -2076,17 +2076,29 @@ next audit round). The owner closed the L0 review loop after this round:
      with named `args`, the job's deadline `op.validUntil`, the target generation by CTR-UA-0065 (`holderOf(ua)` for
      a key write, `pqzHomeOf(ua)` for a PQZ write, `UA_WRONG_GENERATION` otherwise), `job_live_call` for a retry and
      the call table's allow-list; the route's review did not converge, each open row (the fix re-read's Z-R1 to Z-R5,
-     P-R2 to P-R6) being a rule that row already has, so the mechanism is removed. The SDK self-relays such a write
-     from a native payer to `holderOf(ua)`; with no payer it sends nothing (`SubmitPathNone`), and a record signed
+     P-R2 to P-R6) being a rule that row already has, so the mechanism is removed. The SDK's own two standalone writes
+     (`setPaymentKemKey`, `setPaymentRequest`, both holder writes) it self-relays from a native payer to `holderOf(ua)`
+     (fix re-read 2, P-R16); with no payer it sends nothing (`SubmitPathNone`), and a record signed
      with `ua-rs` is anyone's to land, a server-side client through that row. Stated limit: an end-user wallet with
      no native payer publishes no payment KEM version or request by itself (the node's rule: NODE-GW-0003 "A
      registered UA's standalone write"; ZAP-0077, PQP-0116; owner: no, the owner may override).
-305. Both designs, amending the `dead`-job reading of the same day (B-23): Zether, on `dead` with `POOL_REPROVE` the
-     attempt already re-proved and held for that job's end is the one sent, a build only with none held or its root
-     gone (ZAP-0060; fix re-read Z-R6); this design, `POOL_REPROVE` names no cause, so the SDK reads each input the
-     entry's proof binds (the root windows where it binds any, the key version its statement reads) and rebuilds by
-     that input's own rule, a rotated recipient key by PQP-0028's step B (PQP-0092; fix re-read P-R8; owner: no, the
-     owner may override; SPECIFIED).
+305. Withdrawn by call 306. It said: Zether, on `dead` with `POOL_REPROVE` the attempt already re-proved and held for
+     that job's end is the one sent (fix re-read Z-R6); this design, `POOL_REPROVE` names no cause and the SDK reads
+     each input the entry's proof binds (fix re-read P-R8).
+306. Both designs, replacing call 305 (the `dead`-job reading, B-23). Zether: no attempt is proved ahead and held
+     unsent. A re-prove is built only for a relayer of the list that holds no job of the operation and is sent when
+     built; with no such relayer nothing is built until a job reads `dead`. A `dead / POOL_REPROVE` job is read by
+     its own attempt's facts (consumption at a final block, that attempt's bound, both windows at the head) and gets
+     at most one build, from those reads; the dead attempt's expiry is its own row's. Why: the held attempt's review
+     did not converge (Z-R6, then fix re-read 2's Z-R11, a restart's `resume` sends a held Ready row, and Z-R12, two
+     attempts' bounds read against each other), and the owner's lean-spec rule removes such a mechanism; the cost is
+     a proof made later or once more, no funds (ZAP-0060). This design: call 305's reading stays, stated once in
+     PQP-0092 (`POOL_REPROVE` names no cause; the SDK reads each input the entry's proof binds and rebuilds by that
+     input's own rule), with two corrections of fix re-read 2: an attempt's expiry ends the attempt and never an
+     obligation in contract state, so an expired step 2, step B or link is proved again by its own rule (P-R13); the
+     paths rebuilt are the ones the entry has, and a merged hidden withdraw, which has no step B and has spent
+     nothing, ends its attempt on a rotated recipient key (P-R14) (PQP-0092; owner: no, the owner may override;
+     SPECIFIED).
 
 ## 18. Open questions for the owner
 
@@ -2271,8 +2283,9 @@ node's job API (PQP-0094).
 
 <a id="PQP-0094"></a>**PQP-0094 — Node** (its own round): `typed.rs` rows and `guard.rs` per-kind rules for every pool entry,
 equal to PQP-0124's relay table both ways (its `mtxSelectors()` / `_uaAllowed` column and `selector_audit/` class;
-no `mtxPoolDeliver` row: PQP-0039; the payment KEM record's write `setPaymentKemKey`, PQP-0080, is one of the gateway's
-registry writes, [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), review X-8); the withdraw jobs, step 2, step B
+no `mtxPoolDeliver` row: PQP-0039; the payment KEM record's write `setPaymentKemKey`, PQP-0080, is a plain `registry`
+row of the job API and no gateway route's, [NODE-GW-0003](../../node/gateway.md#ua-standalone-writes) "A registered
+UA's standalone write", review X-8, controller call 304, fix re-read 2 P-R12); the withdraw jobs, step 2, step B
 and the link carry no signer:
 the node builds their bytes from named fields, refuses hex forms (`HEX_ARGS_REFUSED`), bounds every decode by length and
 depth; it simulates every pool job and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` /
