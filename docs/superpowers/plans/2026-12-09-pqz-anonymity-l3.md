@@ -1023,6 +1023,8 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
   memo key from the depositor's own `poolSeed` and seals the delivery (Task 8). The commitment's derivation is
   Task 9's (P-17).
 
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0114 (A-1): the payee shown for a deposit from a request names `kemPkHash` and `k` beside the UA, the KEM version and `a_k`. Test: `step1_refused_on_changed_term` also with the request's `kemPk` and its matching `kemPkHash` alone replaced, and with `k` alone replaced: not signed.
+
 - [ ] **Step 1: Write the failing tests:** the common four per command; `step1_statement_rows` (`step1.json`, per
   class); `step1_memohash_folds_commitment_and_delivery` (each changed: another word, the row from `typed.json`);
   `step1_carries_no_opening_to`; `step1_auth_signed_after_proof` and `step1_refused_on_changed_term` (the payee,
@@ -1048,7 +1050,7 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
   Task 12. Step B takes its salt and plaintext from the step-A record's words and re-derives `ρ_w`. None is
   signed: the authority is the proof (ruling 4).
 - Required, **the confirmed pass** (P-3; PQP-0114): a command that passes the change takes the payee the user was
-  shown (its request's recipient UA, KEM version and `a_k`) and the shown change value as named fields, and compares
+  shown (its request's recipient UA, KEM version, `kemPkHash`, `k` and `a_k`; Codex re-read of 2026-12-14, A-1) and the shown change value as named fields, and compares
   them with the request it is handed and with the change it builds (`v − w − fee − feeB − feeL`). A difference is
   `Argument`: no proof, the prover-call counter at 0. The proof is the spend's whole authority, so a request replaced
   after the confirmation would otherwise pay another payee.
@@ -1069,7 +1071,7 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
   `step_b_after_rotation_reproved_at_new_version`; `two_step_b_builds_differ_only_in_auditor_key`;
   `merged_form_refused_where_set_has_none` (by the token's form word: a token whose form refuses it at a set
   whose constant allows it among the cases); `hidden_payout_to_note_only_request_refused` (Task 6's guard reached
-  from here); `pass_as_confirmed` (the control), `pass_refused_on_replaced_payee` (the UA, the KEM version, `a_k`:
+  from here); `pass_as_confirmed` (the control), `pass_refused_on_replaced_payee` (the UA, the KEM version, `kemPkHash` with its matching `kemPk`, `k`, `a_k`:
   one at a time, the request replaced after the confirmation) and `pass_refused_on_other_change_value` (P-3); the
   packed-form tests of this part's head for ops 10 and 11.
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets.
@@ -1191,6 +1193,8 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   its root rebuilds that version's `kemPkHash`, as at import.
 
 **Restated from the spec (round 2):** PQP-0112 (round-2 review P-11): the box carries no counter (no rollback detection, by design): an older box handed back loses the entries added since; re-opening from the delivery records restores the opened deliveries' entries (`ρ`, `seedLeg`), the rest added since is gone as after a restore from the seed; PQP-0117's issuance rule keeps an older box from issuing a paid `k` again. Tests (round-2 review P-15), in separate fixtures each reachable under PQP-0007's capacity rule: a change delivered at leaf `2^32 − 1` with no reservation outstanding kept under `(pool, leafIndex)`, and a pending deposit kept beside a change at a lower leaf.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0112 (A-2): on an opening token a `CREATOR` pass's record is scanned in two calls. The first, after the leaf rebuilds, accepts and keeps nothing and returns only the sealed deposit number, marked as needing its record; the second takes the deposit record at that number, the read's deposit count and, for a hidden deposit's record, the step-1 credit's words, then runs the sink check. No number is returned before the leaf check; a number at or above the count is a bad record. Tests: `pass_first_scan_two_calls` (a label 10,000 deposits earlier; no RPC call between the calls), `pass_second_call_without_words_accepts_nothing`, `pass_with_other_deposits_credit_dropped`, `pass_on_public_line_accepted_on_the_record_alone`, `no_number_before_the_leaf_check` (its mutant). PQP-0112 (A-4; the overview's controller call 294): the SDK's own records are sealed in a second form (the box key and outer form; associated data `"pqz-pool-record"`, a record type and a scope, one pool or the UA; the encodings fixed here beside controller call 11's) whose call returns the plaintext to the SDK; a kept entry and a record never cross; a record of another UA, tier, type or scope, or changed in one byte, is `Argument`. Tests: `record_round_trip_after_restart` (a role-2 attestation, the UA's scope), `record_refused_under_other_ua_type_or_scope`, `entry_refused_by_the_record_call`, `record_refused_as_an_entry`; mutant `record-ad-omits-type`.
 
 - [ ] **Step 1: Write the failing tests:** `scan_finds_received_notes` (the history's deliveries);
   `scan_incoming_handle_returns_no_nullifier` (both modes; the spend handle as control);
@@ -1537,6 +1541,8 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   holds, and whether a spent note is shown, are L4's.
 
 **Restated from the spec (round 2):** PQP-0112 (round-2 review P-10): `poolImport` refuses a sealed `k = 0` (`Argument`, as the scan drops it) and returns the opening's position, `v`, `k` and the payment KEM version of the key that opened it. Tests: a sealed `k = 0` refused beside an accepted opening; the returned `k` and version equal to the fixture's.
+
+**Restated from the spec (Codex re-read of 2026-12-14):** PQP-0112 (A-3): `poolImport` returns what `poolScan` returns for an accepted note: beside the position, `v`, `k` and the version, `β`, the deposit number (for a pass the sealed one, by Task 16's two calls) and, on a handle that returns it, the nullifier. Tests: `import_of_unreadable_pass_returns_deposit_number_and_beta`, `import_on_incoming_handle_returns_no_nullifier_rho_or_seedleg`.
 
 - [ ] **Step 1: Write the failing tests:** `valid_replacement_accepted`; `wrong_amount_refused` and
   `wrong_position_refused`; `same_opening_twice_one_kept_entry`; `imported_entry_used_from_the_box` (the box handed to a proving

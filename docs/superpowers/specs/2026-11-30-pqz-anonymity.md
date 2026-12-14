@@ -688,6 +688,11 @@ them, by `clientkeys` under `pqz-pool/`; they do not wait for the verifier-servi
 verifier-service round's. (b) Every signer wrapper reads every row above, `ua-py`, `ua-go`, `ua-cs`, `ua-qt` and
 `ua-dart` included ([PQP-0115](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)'s Change of the same day).
 
+**Change (owner 2026-12-14).** For `ua-dart` alone, (b) and the sentence before this Change read with PQP-0115's
+Change of 2026-12-14 (no secret in Dart): `ua-dart` reads the typed rows through its own builders, digests and
+display check; for a derivation, a delivery or a signing row it answers "no entry point" and names `ua-dart-frb`'s
+reader, which reads that row through `ua-rs` (Codex re-read of 2026-12-14, A-5).
+
 **The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
 statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
 layouts, the lengths, the verifier. L0 is not required to make that state reachable through the token's entries, and
@@ -1986,6 +1991,20 @@ next audit round). The owner closed the L0 review loop after this round:
      cost every reader a page at every incremental read, for good, since a credit never expires. An excluded pending
      deposit is shown up to a day late; ALL-12's vector follows (Codex L3L4 round 2, P-12; PQP-0092; owner: no;
      SPECIFIED).
+293. PQZ only: call 66 holds for both roots a proof names. The association path of a proof is built at the same
+     head as its note path (`CHAIN_DERIVED`: the pages and the completion log up to the head against the newest of
+     `poolAssocRoots()`; `NAMED_ASP`: the head's newest root whose verified list includes the label), since 30
+     inserts or posts inside the finality lag put the final block's association root outside the window. What is
+     read at the head serves the proof alone; a note's shown state stays the final block's (Codex re-read of 2026-12-14, B-3;
+     SDK PQP-0092; owner: no; SPECIFIED).
+294. PQZ only: the SDK's kept records that are no opening are sealed by `ua-rs` in a second form of the box (the
+     same key and outer form; a record type and a scope, one pool or the UA, in the associated data) and opened to
+     the SDK, which holds no sealing key; a kept entry stays opaque and the two forms never cross. SDK PQP-0117's
+     Change of 2026-12-09 already had `ua-rs` seal them; `ua-rs` PQP-0112 lacked the call (Codex re-read of 2026-12-14, A-4; owner: no,
+     the owner may override; SPECIFIED).
+295. PQZ only: a verifier signer is counted only when its `valid_max_secs` is at least the verdict margin plus
+     120 s (was plus 60 s), so that a multiple of 60 at or above head time + margin + 60 s exists at every head
+     time (Codex re-read of 2026-12-14, B-6, C-5; SDK PQP-0098 (d), PQP-0105; owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 
@@ -2501,12 +2520,17 @@ Codex review unless marked) it came from.
   | `mtxPoolDepositHidden` and its `UAEnvelope` twin | op-1 class (PQZL, split PQZL, PQZH value), auditor leg, delivery empty or populated, `poolAssocStep()` 1 under `CHAIN_DERIVED`, depositor key class |
   | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, the slots it may create wherever it lands (the contract layer's §10, fresh slots), verification path and verifier shape |
   | `mtxPoolDepositPublic` | `CHAIN_DERIVED`, delivery, depositor key class |
-  | `mtxPoolWithdraw` | flags `A`, `C`, `L` |
-  | `mtxPoolWithdrawHidden` (`PRECOMPILE` only: openings need `OFFCHAIN`, which takes the two-step form) | `C`, `U`, the delivery empty on every merged shape and populated on a `CREATOR` pass shape |
-  | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, verification path and verifier shape; the opening-payout rows on step B |
-  | `mtxPoolRagequit` | payout public or hidden, `C`, `U`, the opening-payout rows on the hidden payout, depositor key class |
+  | `mtxPoolWithdraw` | flags `A`, `C`, `L`, `hashMatrix`, the delivery empty (a kept change) or populated (a `CREATOR` pass) |
+  | `mtxPoolWithdrawHidden` (`PRECOMPILE` only: openings need `OFFCHAIN`, which takes the two-step form) | `C`, `U`, `hashMatrix`, the delivery empty on every merged shape and populated on a `CREATOR` pass shape |
+  | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, `hashMatrix`, verification path and verifier shape; on step A the delivery empty or populated (a `CREATOR` pass); the opening-payout rows on step B |
+  | `mtxPoolRagequit` | payout public or hidden, `C`, `U`, `hashMatrix`, the opening-payout rows on the hidden payout, depositor key class |
   | `poolExclude` (direct, and by the router's `mtxPqzPoolExclude`), `mtxPoolPostAspRoot` | `poolAssocStep()`, signer key class |
   | the token's creation with the property; the family-2 payment KEM record | per set |
+
+  `hashMatrix` on every entry that carries a pool proof, and a pass's delivery on the public withdraw and step A
+  (Codex re-read of 2026-12-14, B-8): the contract layer's §10 gives other figures for each (step A `A1C1L1U0` at the floor: 13,505,432
+  kept and 13,624,216 passed under Cauchy, 14,334,872 under Poseidon2, and a populated delivery's state gas beside
+  them), so each has a row and a key of its own (PQP-0118).
 
   Until a row is measured the SDK quotes by its estimate rule (PQP-0118); a pin moves only with old → new figures in the
   commit.
