@@ -242,6 +242,37 @@ def main():
         assert (sd / "README.md").read_text() == readme  # the refusal leaves the README as it was
     (sd / "features.toml").write_text(data)
     assert gen().returncode == 0 and check(root).returncode == 0  # the control
+    # C13, re-review 2 of 2026-12-14. D-6: a line break in a cell (TOML's "\r" or "\n") is refused before the write:
+    # a written "\r" reads back as a newline, so the next check would differ for ever
+    cap = dict(capture_output=True, text=True)
+    for esc in ("\\r", "\\n"):
+        (sd / "features.toml").write_text(data + f'[[feature]]\nname = "Y"\nnote = "a{esc}b"\n' + PART)
+        for r in (check(root), gen()):
+            assert r.returncode == 1 and "Y: a cell holds a line break" in r.stdout, r.stdout + r.stderr
+        assert (sd / "README.md").read_text() == readme
+    # D-1: a file error is a named refusal, never a traceback (an overlong name; the README gone)
+    (sd / "features.toml").write_text(data + '[[feature]]\nname = "Y"\nrules = ["' + "a" * 300 + '.md"]\n' + PART)
+    for r in (check(root), gen()):
+        assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+        assert "cannot be read (OSError)" in r.stdout or ".md does not exist" in r.stdout, r.stdout
+    assert (sd / "README.md").read_text() == readme
+    (sd / "features.toml").write_text(data)
+    (sd / "README.md").unlink()
+    for r in (gen(), subprocess.run([sys.executable, str(ft), "--docs", str(root), "--check"], **cap)):
+        assert r.returncode == 1 and "cannot be read (FileNotFoundError)" in r.stdout, r.stdout + r.stderr
+    (sd / "README.md").write_text(readme)
+    # D-1: the specs directory is a directory of the docs root: a link out of it is not its own trusted root
+    real = root.parent / (root.name + "-specs")
+    (sd / "features.toml").write_text(data.replace("F✓C◐", "F✓C✓"))  # the table would change
+    sd.rename(real)
+    sd.symlink_to(real, target_is_directory=True)
+    for r in (check(root), gen()):
+        assert r.returncode == 1 and "superpowers/specs is not a directory of the docs root" in r.stdout, r.stdout
+    assert (real / "README.md").read_text() == readme  # nothing written through the link
+    sd.unlink()
+    real.rename(sd)
+    (sd / "features.toml").write_text(data)
+    assert gen().returncode == 0 and check(root).returncode == 0  # the control
     # paths: the repo is the parent of --docs; only tracked files count, legacy/ is exempt
     repo = Path(tempfile.mkdtemp())
     (repo / "x" / "legacy").mkdir(parents=True)

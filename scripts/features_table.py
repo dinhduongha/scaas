@@ -11,6 +11,8 @@ is read under a size bound and a schema, a file it names stays inside its own di
 holds exactly one marker pair, and nothing is written while an error stands (review of 2026-12-14, D-1, D-2).
 features.toml and the README are files of the specs directory themselves (no link out of it), the data's nesting is
 bounded, and the document to write is checked (size, marker pair) before the write (re-review, D-1, D-5).
+The specs and plans directories resolve inside the docs root, a file or decoding error is a named error, and a cell
+holds no line break (re-review 2, D-1, D-6).
 """
 
 import re, sys, tomllib
@@ -96,8 +98,11 @@ def own(sd, name):
 def table(docs):
     """The table's lines and the data's errors."""
     sd, pd = docs / "superpowers" / "specs", docs / "superpowers" / "plans"
-    feats, errs = load(sd)
     rows = ["| Feature | Specs | Plans | State per part: S P B A | Note |", "|---|---|---|---|---|"]
+    for d in (sd, pd):  # a linked directory is not its own trusted root: inside() below compares against it
+        if not d.resolve().is_relative_to(docs.resolve()):
+            return rows, [f"superpowers/{d.name} is not a directory of the docs root (a link out of it)"]
+    feats, errs = load(sd)
     if errs:
         return rows, errs
     listed = set()
@@ -127,6 +132,8 @@ def table(docs):
             state.append((f"**{part['name']}** " if part.get("name") else "") + " ".join(codes))
         cells = [f"**{n}**", ", ".join(specs) or "—", ", ".join(plans) or "—", "<br>".join(state), f.get("note", "")]
         errs += [f"{n}: a cell holds '|'" for c in cells if "|" in c]
+        # a written "\r" reads back as "\n" (universal newlines), so the check would differ for ever
+        errs += [f"{n}: a cell holds a line break" for c in cells if "\r" in c or "\n" in c]
         rows.append("| " + " | ".join(cells) + " |")
     # every spec file of the directory, dated or not; README.md is the index itself
     errs += [f"spec {p.name} is in no feature" for p in sorted(sd.glob("*.md")) if p.name not in listed | {"README.md"}]
@@ -156,13 +163,20 @@ def readme(docs):
     return s, *span(s)
 
 
+def read(docs):
+    """The block to write, the README's text and span, and every error; a file or decoding error is one of them."""
+    try:
+        want, errs = block(docs)
+        s, at, e = readme(docs)
+    except (OSError, ValueError) as x:  # an overlong name, a missing or unreadable file, bytes that are not UTF-8
+        return "", "", None, [f"the feature table's files cannot be read ({type(x).__name__})"]
+    return want, s, at, errs + ([e] if e else [])
+
+
 def check(docs):
     """Errors: the data's, and a README table that differs from the generator's output."""
-    want, errs = block(docs)
-    s, at, e = readme(docs)
-    if e:
-        errs.append(e)
-    elif not errs and s[at[0] : at[1]] != want:
+    want, s, at, errs = read(docs)
+    if not errs and s[at[0] : at[1]] != want:
         errs.append("the README's feature table differs from features.toml: run scripts/features_table.py")
     return errs
 
@@ -175,9 +189,7 @@ def main(argv):
             print("  ERROR:", e)
         print(f"features_table: {len(errs)} error(s)")
         return 1 if errs else 0
-    want, errs = block(docs)
-    s, at, e = readme(docs)
-    errs += [e] if e else []
+    want, s, at, errs = read(docs)
     for e in errs:
         print("  ERROR:", e)
     if errs:  # nothing is written while an error stands
@@ -188,7 +200,11 @@ def main(argv):
     if e:
         print(f"  ERROR: {e}\nfeatures_table: 1 error(s), the README not written")
         return 1
-    (docs / "superpowers" / "specs" / "README.md").write_text(new, encoding="utf-8")
+    try:
+        (docs / "superpowers" / "specs" / "README.md").write_text(new, encoding="utf-8")
+    except OSError as x:
+        print(f"  ERROR: the README cannot be written ({type(x).__name__})\nfeatures_table: 1 error(s)")
+        return 1
     print(f"features_table: {len(want.splitlines()) - 4} feature(s) written")
     return 0
 
