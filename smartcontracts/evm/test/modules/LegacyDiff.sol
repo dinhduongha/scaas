@@ -10,11 +10,30 @@ import {IMetaTokenV2} from "../../src/metatx/IMetaTokenV2.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {MtxHash} from "../helpers/MtxHash.sol";
 import {Erc7739Kit} from "../helpers/Erc7739Kit.sol";
+import {IZetherToken} from "../../src/zether/IZetherToken.sol";
+import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
+import {IUALedger} from "../../src/metatx/IUALedger.sol";
+import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
+import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
 
 interface ILive {
     function kind() external view returns (uint8);
     function factory() external view returns (address);
     function COMPLIANCE_REGISTRY_CODEHASH() external view returns (bytes32);
+}
+
+/// @dev The direct (unsigned) Zether entries that check `beneficiaryUA` first (`_intendedBeneficiary`), one name each.
+interface IZetherDirect {
+    function mtxConfidentialTransfer(IZetherToken.ZetherMulti calldata, bytes calldata) external;
+    function mtxConfidentialTransferCompact(IZetherToken.ZetherMulti calldata, bytes calldata) external;
+    function mtxConfidentialTransferSingle(IZetherToken.ZetherSingle calldata, bytes calldata) external;
+    function mtxUnshield(IZetherToken.ZetherBurn calldata, uint256, bytes32, bytes calldata) external;
+    function mtxUnshieldUnwrap(
+        IZetherToken.ZetherBurn calldata,
+        IConfidentialWrappedToken.Unwrap calldata,
+        bytes calldata
+    ) external;
 }
 
 /// @notice T66b §10, the differential test per entry (the registry's R2 `test_diff` pattern): the pre-split body (the
@@ -187,6 +206,8 @@ abstract contract LegacyDiff is Test {
         vm.revertToStateAndDelete(snap);
         o.ret = _intended(token, data, o);
         _r3Old(o);
+        _intendedBeneficiary(token, data, n, o);
+        _intendedWrapTooSmall(token, data, n, o);
         assertEq(n.ok, o.ok, string.concat(what, ": outcome"));
         assertEq(n.ret, o.ret, string.concat(what, ": return / revert data"));
         assertEq(n.logs.length, o.logs.length, string.concat(what, ": log count"));
@@ -313,6 +334,111 @@ abstract contract LegacyDiff is Test {
         // set-auditor A1 (CTR-GOV-0031): bit 32 `AUDITOR` on the confidential kinds 2-5 and 10-13
         if ((k >= 2 && k <= 5) || (k >= 10 && k <= 13)) b |= GovernanceBits.AUDITOR_BITS;
         return abi.encode(b);
+    }
+
+    /// @dev CTR-ZTH-0005's Change of 2026-12-08 (owner 2026-12-15, on the fuzz counterexample `DiffZetherReg10Test.
+    ///      test_diff_unregisteredBeneficiary`): the direct Zether transfer and unshield entries check a non-zero
+    ///      `beneficiaryUA` under the unshield's recipient rule (`ZetherLayer._requireBeneficiary`) before the library;
+    ///      d142b57c went on to the library (and `mtxUnshield` to its recipient's checks). Where both sides reverted and the
+    ///      new side's revert is that rule's error on `beneficiaryUA`, the expected side is that error, the old side's calls
+    ///      out before the check, then the check's own `kindOf(beneficiaryUA)` read of the UA registry (a derived id only).
+    ///      Every other run is compared as before.
+    function _intendedBeneficiary(address token, bytes memory data, Run memory n, Run memory o) internal view {
+        if (o.ok || n.ok || data.length < 4 + 5 * 32) return;
+        bytes4 s = bytes4(data);
+        uint256 at; // the byte offset of `beneficiaryUA` in `data`: word 4 of ZetherMulti / ZetherSingle, word 3 of ZetherBurn
+        if (
+            s == IZetherDirect.mtxConfidentialTransfer.selector
+                || s == IZetherDirect.mtxConfidentialTransferCompact.selector
+        ) {
+            uint256 off = uint256(_wordAt(data, 4)); // ZetherMulti is dynamic: its head at the offset in word 0
+            if (off > data.length) return;
+            at = 4 + off + 4 * 32;
+        } else if (s == IZetherDirect.mtxConfidentialTransferSingle.selector) {
+            at = 4 + 4 * 32;
+        } else if (s == IZetherDirect.mtxUnshield.selector || s == IZetherDirect.mtxUnshieldUnwrap.selector) {
+            at = 4 + 3 * 32;
+        } else {
+            return;
+        }
+        if (at + 32 > data.length) return;
+        bytes32 b = _wordAt(data, at);
+        if (b == 0) return;
+        address reg = IUALedger(token).registry();
+        bytes memory err;
+        bool read = !UAKinds.inNativeSpace(b);
+        if (!read) {
+            address a = address(uint160(uint256(b)));
+            if (a == MetaTxLib.SHIELD_POOL) err = abi.encodeWithSelector(IUALedger.ShieldPoolNotPayable.selector);
+            else if (a == MetaTxLib.UA_POOL) err = abi.encodeWithSelector(IUALedger.UAPoolNotPayable.selector);
+            else return;
+        } else {
+            uint16 k = IUARegistry(reg).kindOf(b);
+            if (k == 0) err = abi.encodeWithSelector(IUALedger.UANotRegistered.selector, b);
+            else if (!UAKinds.isSigning(k)) err = abi.encodeWithSelector(IUALedger.UAKindNotAccepted.selector, b, k);
+            else return;
+        }
+        if (keccak256(n.ret) != keccak256(err)) return;
+        uint256 m = n.calls.length;
+        if (read) {
+            if (m == 0) return;
+            --m;
+        }
+        if (o.calls.length < m) return;
+        bytes[] memory c = new bytes[](n.calls.length);
+        for (uint256 i; i < m; ++i) {
+            c[i] = o.calls[i];
+        }
+        if (read) {
+            c[m] = abi.encode(
+                VmSafe.AccountAccessKind.StaticCall, reg, uint256(0), abi.encodeCall(IUARegistry.kindOf, (b)), true
+            );
+        }
+        (o.ret, o.calls) = (err, c);
+    }
+
+    /// @dev CTR-TOK-0004's Change of 2026-12-04 (owner; on the fuzz counterexample `DiffRegulatedTest.test_diff_wrapZero`):
+    ///      a wrap pulls only `used`, the least amount that mints `⌊amount·num/den⌋`, and `used == 0` is `WrapTooSmall`
+    ///      before any transfer (`WrappedLib._used`); d142b57c pulled `amount` first (its reserve check, `transferFrom`, the
+    ///      measured delta) and refused a zero mint after the pull. For the direct wraps (`wrap` both forms, `wrapToUA`,
+    ///      `mtxWrapShield`) where both sides reverted, the new side's revert is `WrapTooSmall` and the amount's nominal mint
+    ///      is 0 (`previewWrap`), the expected side is that error and the old side's calls out before its first call to the
+    ///      leg's underlying. Every other run is compared as before.
+    function _intendedWrapTooSmall(address token, bytes memory data, Run memory n, Run memory o) internal view {
+        bytes memory err = abi.encodeWithSelector(IWrappedToken.WrapTooSmall.selector);
+        if (o.ok || n.ok || keccak256(n.ret) != keccak256(err) || data.length < 4 + 32) return;
+        bytes4 s = bytes4(data);
+        address u;
+        uint256 amount;
+        if (s == bytes4(keccak256("wrap(uint256)"))) {
+            (u, amount) = (IWrappedToken(token).underlying(), uint256(_wordAt(data, 4)));
+        } else if (
+            s == bytes4(keccak256("wrap(address,uint256)")) || s == IWrappedToken.wrapToUA.selector
+                || s == IConfidentialWrappedToken.mtxWrapShield.selector
+        ) {
+            if (data.length < 4 + 2 * 32) return;
+            (u, amount) = (address(uint160(uint256(_wordAt(data, 4)))), uint256(_wordAt(data, 4 + 32)));
+        } else {
+            return;
+        }
+        (bool ok, bytes memory r) = token.staticcall(abi.encodeCall(IWrappedToken.previewWrap, (u, amount)));
+        if (!ok || abi.decode(r, (uint256)) != 0) return;
+        uint256 m;
+        for (; m < o.calls.length; ++m) {
+            (, address a,,,) = abi.decode(o.calls[m], (VmSafe.AccountAccessKind, address, uint256, bytes, bool));
+            if (a == u) break;
+        }
+        bytes[] memory c = new bytes[](m);
+        for (uint256 i; i < m; ++i) {
+            c[i] = o.calls[i];
+        }
+        (o.ret, o.calls) = (err, c);
+    }
+
+    function _wordAt(bytes memory d, uint256 at) internal pure returns (bytes32 w) {
+        assembly ("memory-safe") {
+            w := mload(add(add(d, 32), at))
+        }
     }
 
     /// @dev Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.3): every wrap and unwrap writes the counter
