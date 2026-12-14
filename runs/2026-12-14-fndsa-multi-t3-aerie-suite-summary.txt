@@ -1,0 +1,53 @@
+fndsa-multi L0/L1 Task 3: Aerie's own suite on the vendored pin (the control), 2026-12-14
+Tree: vendor/aerie-49b6c21 as Task 1 installs it (patches 0001-join-akita, 0002-lock-arch-pos-0030; no round-3 change),
+joined to vendor/akita-e023b6a (pristine, no patch). Command: scripts/capped pqz-core/fndsa-multi/upstream-suite.sh t3
+(cargo test --workspace --locked --profile ci --features aerie-prover/internals --no-fail-fast), rustc 1.100.1,
+CAPPED_MEM=4G (the 3G run was killed by oomd while compiling). Full output: git-ignored target/upstream-suite-t3.log.
+vendor.sh check core after the run: aerie tree 948a04cb, akita tree 9a546099, OK.
+
+binary | passed | failed | ignored
+aerie/aerie (src/lib.rs) | 0 | 0 | 0
+aerie/facade (tests/facade.rs) | 1 | 0 | 0
+aerie-bench/aerie_bench (src/lib.rs) | 0 | 0 | 0
+aerie-bench/falcon_args (tests/falcon_args.rs) | 0 | 0 | 0
+aerie-falcon/aerie_falcon (src/lib.rs) | 80 | 0 | 0
+aerie-falcon-native/aerie_falcon_native (src/lib.rs) | 18 | 0 | 0
+aerie-falcon-native/fn_dsa_differential (tests/fn_dsa_differential.rs) | 3 | 0 | 0
+aerie-falcon-statement/aerie_falcon_statement (src/lib.rs) | 3 | 0 | 0
+aerie-falcon-witness/aerie_falcon_witness (src/lib.rs) | 61 | 0 | 0
+aerie-falcon-witness/fn_dsa_differential (tests/fn_dsa_differential.rs) | 7 | 0 | 0
+aerie-invariants/aerie_invariants (src/lib.rs) | 19 | 0 | 0
+aerie-invariants/invariants (tests/invariants.rs) | 40 | 0 | 0
+aerie-keccak/aerie_keccak (src/lib.rs) | 23 | 0 | 0
+aerie-pcs-config/aerie_pcs_config (src/lib.rs) | 4 | 0 | 0
+aerie-pcs-config/schedule_catalog_regen (tests/schedule_catalog_regen.rs) | 3 | 2 | 4
+aerie-profiling/aerie_profiling (src/lib.rs) | 9 | 0 | 0
+aerie-prover/aerie_prover (src/lib.rs) | 135 | 0 | 5
+aerie-prover/adversarial (tests/adversarial.rs) | 30 | 0 | 0
+aerie-prover/protocol_roundtrips (tests/protocol_roundtrips.rs) | 9 | 0 | 0
+aerie-simd/aerie_simd (src/lib.rs) | 11 | 0 | 0
+aerie-verifier/aerie_verifier (src/lib.rs) | 0 | 0 | 0
+aerie (doc) | 1 | 0 | 0
+aerie_bench (doc) | 0 | 0 | 0
+aerie_falcon (doc) | 0 | 0 | 0
+aerie_falcon_native (doc) | 0 | 0 | 0
+aerie_falcon_statement (doc) | 0 | 0 | 0
+aerie_falcon_witness (doc) | 0 | 0 | 0
+aerie_invariants (doc) | 0 | 0 | 0
+aerie_keccak (doc) | 0 | 0 | 0
+aerie_pcs_config (doc) | 0 | 0 | 0
+aerie_profiling (doc) | 0 | 0 | 0
+aerie_prover (doc) | 0 | 0 | 0
+aerie_simd (doc) | 0 | 0 | 0
+aerie_verifier (doc) | 0 | 0 | 0
+TOTAL 34 binaries | 457 | 2 | 9 | cargo rc 101
+
+The two failures are the join itself (spec CTR-PQZ-0049), not a verdict:
+aerie-pcs-config/schedule_catalog_regen: audit_revision_metadata_is_strict and ledger_audit_matches_catalogs both end
+in audit_akita_revision(), which reads the workspace Cargo.lock and panics "akita-planner must have a canonical Git
+source; path patches are not supported for audits" (tests/schedule_catalog_regen.rs:542). Evidence, both scratch:
+- unjoined pristine pin (git clone at 49b6c21, Akita fetched from git): schedule_catalog_regen 5 passed, 0 failed,
+  4 ignored.
+- joined tree copy with audit_akita_revision() asserting that exact refusal and returning the vendored pin
+  e023b6a4...: 5 passed, 0 failed, 4 ignored (the catalogue audit rebuild and ledger checks after it pass).
+So on the joined tree: 457 passed, 2 failed by provenance check only, 9 ignored (upstream's own #[ignore]).
