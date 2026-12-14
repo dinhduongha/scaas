@@ -8,6 +8,7 @@ pub mod keys;
 pub mod ragequit;
 pub mod tree;
 pub mod typed;
+pub mod wire;
 
 /// The pool crate's version, as linked (Task 1: the link under feature `zether`).
 pub fn pool_crate_version() -> &'static str {

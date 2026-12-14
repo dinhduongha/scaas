@@ -336,6 +336,10 @@ pub enum Error {
     /// A Zether pool proof refused by the strict entry: its length, a scalar `>= r`, a point's encoding, curve, subgroup
     /// or identity, or the reference verifier (ZAP-0036, ZAP-0073).
     PoolProof,
+    /// A payment request whose `kemPk` does not hash to its `kemPkHash` (ZAP-0076's payer check): nothing built.
+    KemHashMismatch,
+    /// A payment request of another chain word or token than the pool paid (ZAP-0055's payer refusal): nothing built.
+    AnonRequestForeign,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -389,6 +393,8 @@ impl Error {
             Error::PoolCircuit => "PoolCircuit",
             Error::PoolKeyMismatch => "PoolKeyMismatch",
             Error::PoolProof => "PoolProof",
+            Error::KemHashMismatch => "KemHashMismatch",
+            Error::AnonRequestForeign => "AnonRequestForeign",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),
