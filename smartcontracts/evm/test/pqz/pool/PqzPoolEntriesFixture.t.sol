@@ -5,6 +5,7 @@ import {IERC5267} from "@openzeppelin/contracts/interfaces/IERC5267.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
@@ -15,6 +16,8 @@ import {nid} from "../../helpers/Ids.sol";
 import {PqzRegFixture} from "../../as/confidential/PqzRegFixture.sol";
 import {PoolSinkKey} from "../../../script/pqz/PoolSinkKey.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
+import {PqzPoolPrecompile, PqzPoolPrecompileKit} from "./PqzPoolPrecompile.sol";
+import {PqzSafety} from "../../../src/pqz/PqzSafety.sol";
 
 /// @notice pqz-pool L2 Task 9 Step 3b (controller call 5; controller Q2 / Q3 of 2026-12-14): the fixture tokens the
 ///         entry-bound rows are made for, and the writer of `smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json`
@@ -27,7 +30,7 @@ import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 ///         association leaf); under `p2`, and at the two other pool sets under both matrices, the three tokens of the
 ///         dearest variant per op (L0 / L1's controller call 12). The depositor (alice) holds `FUND` shielded units on every
 ///         token as one TRIVIAL entry: the stage reads that account from the file (Q3), it never rebuilds it. UNAUDITED.
-contract PqzPoolEntriesFixtureTest is PqzRegFixture {
+contract PqzPoolEntriesFixtureTest is PqzRegFixture, PqzPoolPrecompileKit {
     string internal constant SCHEMA = "/../vectors/pqz-pool/entries-fixture.schema.json";
     uint256 internal constant MAX_SHIELDED = 1 << 60;
     uint256 internal constant FUND = 1 << 50;
@@ -70,7 +73,7 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
 
     function _variants() internal pure returns (V[] memory r) {
         bool full = keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096");
-        r = new V[](full ? 15 : 6);
+        r = new V[](full ? 16 : 8);
         uint256 n;
         if (full) {
             // form 1 (ALL, no link, Cauchy, PRECOMPILE): WITHDRAW-HIDDEN C x U, WITHDRAW A0 C L0, RAGEQUIT C x U, NOTE-IN C
@@ -92,8 +95,14 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
             r[n++] = V(12, false, 0, CHAIN, true, true, true);
         } else {
             n = _dearest(r, n, 0);
+            // CHAIN_DERIVED at the other sets too (controller 2026-12-14, item 4): the association leaf on two tokens
+            r[n++] = V(12, false, 0, CHAIN, true, false, true);
+            r[n++] = V(12, false, 0, CHAIN, true, true, true);
         }
         n = _dearest(r, n, 1);
+        // poolAssocStep() = 2 (controller 2026-12-14, item 4): CHAIN_DERIVED under p2 is made where the registry's
+        // mldsa65 verifier answers no PRECOMPILE() (a chain without it; `_make`), the stored-node association tree
+        if (full) r[n++] = V(12, false, 1, CHAIN, true, false, true);
         assert(n == r.length);
     }
 
@@ -132,7 +141,16 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
         c.conf.pqzPool = p;
         IOpenFactory.TokenKind k =
             v.kind == 12 ? IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED : IOpenFactory.TokenKind.NORMAL_PQZ;
+        // CHAIN_DERIVED under p2: the token reads poolAssocStep() = 2 at creation (PqzPoolInitLib._assocStep), then
+        // the verifier's own answer comes back
+        bytes memory pc = abi.encodeWithSignature("PRECOMPILE()");
+        bool two = v.assoc == CHAIN && v.matrix == 1;
+        address mv = IUARegistry(address(reg)).verifierOf(UAKinds.MLDSA65);
+        (, bytes memory real) = mv.staticcall(pc);
+        if (two) vm.mockCallRevert(mv, pc, "");
         t = factory.createToken(k, 1, abi.encode(c), keccak256(bytes(_name(v))));
+        if (two) vm.mockCall(mv, pc, real);
+        assertEq(IPqzPool(t).poolAssocStep(), v.assoc != CHAIN ? 0 : two ? 2 : 1, _name(v));
         _holders(t);
         aMode = uint8(ZetherTypes.AuditorMode.OPTIONAL);
         (vMode, vUA, vOwnKey) = (0, bytes32(0), false);
@@ -349,10 +367,12 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
         uint256 nt = _len(j, ".tokens");
         assertEq(nt, toks.length, "one row per fixture token");
         for (uint256 i; i < nt; ++i) {
+            uint256 fmp = _mark();
             string memory at = string.concat(".tokens[", vm.toString(i), "]");
             _section(j, at, s, "Token");
             _section(j, string.concat(at, ".poolConfig"), s, "PoolConfig");
             _section(j, string.concat(at, ".depositor"), s, "Account");
+            _release(fmp);
         }
         uint256 nu = _len(j, ".uas");
         for (uint256 i; i < nu; ++i) {
@@ -390,7 +410,7 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
     }
 
     /// The object at `at` has exactly the field names of the schema's section `sec` (none missing, none unknown) and each
-    /// value parses as its type (`typed`, through an external call so a parse failure names the field). A number written
+    /// value parses as its type (`_typed`, a failure named by the field). A number written
     /// as a string, or the reverse, is the byte comparison's (`test_fixtureFile_equalsTokens`) and the stage's to refuse.
     function _section(string memory j, string memory at, string memory s, string memory sec) internal view {
         string[] memory names = abi.decode(vm.parseJson(s, string.concat(".", sec, "[*].name")), (string[]));
@@ -403,45 +423,179 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
                 found = found || keccak256(bytes(keys[k])) == keccak256(bytes(names[i]));
             }
             assertTrue(found, string.concat(sec, ": field ", names[i], " missing"));
-            try this.typed(j, string.concat(at, ".", names[i]), types[i]) {}
+            uint256 fmp = _mark();
+            bool ok = _typed(j, string.concat(at, ".", names[i]), types[i]);
+            _release(fmp);
+            if (!ok) revert(string.concat(sec, ".", names[i], ": not of type ", types[i]));
+        }
+    }
+
+    /// The free memory pointer, and its reset: each cheatcode and external call copies the whole file into fresh
+    /// memory, which a loop over every field of 16 tokens would otherwise never free (the memory limit, then a
+    /// failed call); nothing allocated between the two is read after.
+    function _mark() internal pure returns (uint256 fmp) {
+        assembly ("memory-safe") {
+            fmp := mload(0x40)
+        }
+    }
+
+    function _release(uint256 fmp) internal pure {
+        assembly ("memory-safe") {
+            mstore(0x40, fmp)
+        }
+    }
+
+    /// Whether the value at `key` is of `ty` (schema types; an object type is checked by its own section). Each parse is a
+    /// `try` on the cheatcode itself, no external frame of ours: one would copy the whole file per field.
+    function _typed(string memory j, string memory key, string memory ty) internal view returns (bool) {
+        bytes32 t = keccak256(bytes(ty));
+        if (t == keccak256("string")) {
+            try vm.parseJsonString(j, key) {}
             catch {
-                revert(string.concat(sec, ".", names[i], ": not of type ", types[i]));
+                return false;
+            }
+        } else if (
+            t == keccak256("uint8") || t == keccak256("uint16") || t == keccak256("uint32") || t == keccak256("uint64")
+        ) {
+            uint256 bits =
+                t == keccak256("uint8") ? 8 : t == keccak256("uint16") ? 16 : t == keccak256("uint32") ? 32 : 64;
+            try vm.parseJsonUint(j, key) returns (uint256 x) {
+                return x < (1 << bits);
+            } catch {
+                return false;
+            }
+        } else if (t == keccak256("uint256")) {
+            try vm.parseJsonUint(j, key) {}
+            catch {
+                return false;
+            }
+        } else if (t == keccak256("bytes32")) {
+            try vm.parseJsonBytes32(j, key) {}
+            catch {
+                return false;
+            }
+        } else if (t == keccak256("address")) {
+            try vm.parseJsonAddress(j, key) {}
+            catch {
+                return false;
+            }
+        } else if (t == keccak256("bytes")) {
+            try vm.parseJsonBytes(j, key) {}
+            catch {
+                return false;
+            }
+        } else if (t == keccak256("bool")) {
+            try vm.parseJsonBool(j, key) {}
+            catch {
+                return false;
+            }
+        } else if (t == keccak256("uint64[]")) {
+            try vm.parseJsonUintArray(j, key) {}
+            catch {
+                return false;
+            }
+        } else if (t == keccak256("uint256[]")) {
+            try vm.parseJsonStringArray(j, key) returns (string[] memory w) {
+                return w.length == 6;
+            } catch {
+                return false;
+            }
+        } else if (t == keccak256("bytes[]")) {
+            try vm.parseJsonBytesArray(j, key) {}
+            catch {
+                return false;
+            }
+        } else if (t == keccak256("Token[]") || t == keccak256("UA[]")) {
+            return _len(j, key) != 0;
+        } else if (t != keccak256("PoolConfig") && t != keccak256("Account")) {
+            return false;
+        }
+        return true;
+    }
+
+    /// Task 9 Step 3b (mutant `entries-ignores-fixture-token`): `entries.json` (the stage `pqz-pool-vectors entries`) lists
+    /// the fixture tokens in order; the header words `proofSystemId`, `chainId`, `token`, `chainUid` of each token's first
+    /// pool-op row (ops 8-12, 14) are that live token's `poolPsid()`, chain id, address and chain uid, and its step-1 row
+    /// (op 1) carries the token's own op-1 id `proofSystemId()` (PQP-0061), never `poolPsid()`.
+    function test_fixtureRow_headerIsTokens() public view {
+        string memory dir = string.concat(vm.projectRoot(), "/../vectors/pqz-pool/", PqzSet.NAME, "/");
+        string memory j = vm.readFile(string.concat(dir, "entries.json"));
+        for (uint256 i; i < toks.length; ++i) {
+            string memory tk = string.concat(".tokens[", vm.toString(i), "]");
+            assertEq(vm.parseJsonString(j, string.concat(tk, ".variant")), _name(vs[i]), "the fixture's order");
+            uint256 seen; // bit 0 a step-1 row checked, bit 1 a pool-op row
+            for (uint256 k; seen != 3; ++k) {
+                seen |= _rowHeader(j, dir, string.concat(tk, ".rows[", vm.toString(k), "]"), toks[i], seen);
             }
         }
     }
 
-    /// Reverts unless the value at `key` is of `ty` (schema types; an object type is checked by its own section).
-    function typed(string memory j, string memory key, string memory ty) external view {
-        bytes32 t = keccak256(bytes(ty));
-        if (t == keccak256("string")) {
-            vm.parseJsonString(j, key);
-        } else if (
-            t == keccak256("uint8") || t == keccak256("uint16") || t == keccak256("uint32") || t == keccak256("uint64")
-        ) {
-            uint256 x = vm.parseJsonUint(j, key);
-            uint256 bits =
-                t == keccak256("uint8") ? 8 : t == keccak256("uint16") ? 16 : t == keccak256("uint32") ? 32 : 64;
-            require(x < (1 << bits), "range");
-        } else if (t == keccak256("uint256")) {
-            vm.parseJsonUint(j, key);
-        } else if (t == keccak256("bytes32")) {
-            vm.parseJsonBytes32(j, key);
-        } else if (t == keccak256("address")) {
-            vm.parseJsonAddress(j, key);
-        } else if (t == keccak256("bytes")) {
-            vm.parseJsonBytes(j, key);
-        } else if (t == keccak256("bool")) {
-            vm.parseJsonBool(j, key);
-        } else if (t == keccak256("uint64[]")) {
-            vm.parseJsonUintArray(j, key);
-        } else if (t == keccak256("uint256[]")) {
-            require(vm.parseJsonStringArray(j, key).length == 6, "six words");
-        } else if (t == keccak256("bytes[]")) {
-            vm.parseJsonBytesArray(j, key);
-        } else if (t == keccak256("Token[]") || t == keccak256("UA[]")) {
-            require(_len(j, key) != 0, "a non-empty array of objects");
-        } else if (t != keccak256("PoolConfig") && t != keccak256("Account")) {
-            revert("an unknown schema type");
+    /// the row's header checked when it is the token's first of its class (bit 0 op 1, bit 1 a pool op); the bit
+    function _rowHeader(string memory j, string memory dir, string memory row, address t, uint256 seen)
+        internal
+        view
+        returns (uint256 bit)
+    {
+        uint256 op = vm.parseJsonUint(j, string.concat(row, ".op"));
+        bit = op == 1 ? 1 : (op >= 8 && op <= 12) || op == 14 ? 2 : 0;
+        if (bit == 0 || seen & bit != 0) return 0;
+        string memory file = string.concat(dir, vm.parseJsonString(j, string.concat(row, ".rowFile")));
+        bytes memory st = vm.parseJsonBytes(vm.readFile(file), ".stmt");
+        _headerIs(st, t, op == 1 ? NormalPqzToken(t).proofSystemId() : IPqzPool(t).poolPsid(), op == 1);
+    }
+
+    function _headerIs(bytes memory st, address t, bytes32 id, bool op1) internal view {
+        bytes32[5] memory w;
+        for (uint256 x; x < 5; ++x) {
+            bytes32 v;
+            assembly ("memory-safe") { v := mload(add(st, add(32, mul(32, x)))) }
+            w[x] = v;
         }
+        assertEq(w[1], id, "proofSystemId");
+        assertEq(uint256(w[2]), block.chainid, "chainId");
+        assertEq(w[3], bytes32(uint256(uint160(t))), "token");
+        bytes32 uid;
+        // op 1: chainUid is header word 16; a pool op: word 4
+        uint256 off = op1 ? 32 + 32 * 16 : 32 + 32 * 4;
+        assembly ("memory-safe") { uid := mload(add(st, off)) }
+        assertEq(uid, PQZ_UID, "chainUid");
+    }
+
+    /// an op 13 call `entries.json` records (forge reads its `0x` fields as bytes; the keys in alphabetical order)
+    struct EntryCall {
+        bytes input;
+        uint256 len;
+        string mode;
+        bytes output;
+        uint256 status;
+        string tree;
+    }
+
+    /// Task 9 Step 3c: every op 13 call `entries.json` records loads into the stand-in beside `merkle-op.json`'s rows, and
+    /// each recorded input sent to it answers its recorded bytes (status 0, `len` bytes); the control, a recorded call
+    /// with its row left out, is a miss by Task 5's rule (the failed flag set).
+    function test_fixtureRows_op13Loaded() public {
+        PqzPoolPrecompile s = _standIn();
+        _load(s, _merkleRows(PqzSet.NAME, "append-seq", "mds"), 4);
+        string memory j =
+            vm.readFile(string.concat(vm.projectRoot(), "/../vectors/pqz-pool/", PqzSet.NAME, "/entries.json"));
+        EntryCall[] memory c = abi.decode(vm.parseJson(j, "$.tokens[*].rows[*].merkle[*]"), (EntryCall[]));
+        assertGt(c.length, 0, "recorded calls");
+        for (uint256 i; i < c.length; ++i) {
+            s.loadRow(c[i].input, c[i].output);
+        }
+        for (uint256 i; i < c.length; ++i) {
+            (bool ok, bytes memory r) = PqzSafety.PQZ.call(c[i].input);
+            assertTrue(ok);
+            assertEq(c[i].status, 0);
+            assertEq(r.length, c[i].len, "len");
+            assertEq(r, c[i].output, "the recorded bytes");
+        }
+        assertEq(uint256(vm.load(address(vm), bytes32("failed"))), 0, "no miss");
+        // control: one recorded call left out is a miss
+        s.unloadRow(c[0].input);
+        PqzSafety.PQZ.call(c[0].input);
+        assertEq(uint256(vm.load(address(vm), bytes32("failed"))), 1, "the left-out row misses");
+        vm.store(address(vm), bytes32("failed"), bytes32(0)); // this test's own miss, on purpose
     }
 }

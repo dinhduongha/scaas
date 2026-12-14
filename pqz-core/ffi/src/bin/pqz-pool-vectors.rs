@@ -22,6 +22,9 @@
 //!                                        then notes.json regenerated in memory, byte for byte; exit 1 on a difference;
 //!                                        the same for merkle-op.json and the proofs stage's files (`--check notes`,
 //!                                        `--check merkle`: that stage alone)
+//!   pqz-pool-vectors entries [--tokens V,V] [--dir DIR]  write DIR/<set>/entries.json and entries/: the entry-bound
+//!                                        rows of the forge fixture's tokens (L2 Task 9 Step 3b; `--tokens` the rows
+//!                                        of those fixture variants only, for the tests); a full `--check` checks them
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -31,8 +34,8 @@ use pqz_stmt::SET;
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::merkle::keccak;
 use pqzh_ligero::pool::fixture::{
-    canon, digits_of, honest, leaf, msg, out, sink_seed, small, v16, w8, CHANGE, IDX, N_DEP, N_IN,
-    SALT, SALT16, VALUE, W,
+    canon, digits_of, honest, honest_at, leaf, msg, out, sink_key, sink_seed, small, spent_note,
+    v16, w8, words, At, NoteInAt, CHANGE, IDX, N_DEP, N_IN, SALT, SALT16, VALUE, W,
 };
 use pqzh_ligero::pool::hash::{self as h, empty_subtrees, PoolMatrix, Tree, D8, DEPTH};
 use pqzh_ligero::ring::{centre, encrypt, polys, Poly, N};
@@ -2199,6 +2202,1715 @@ fn check_proofs(dir: &Path) -> Vec<String> {
     bad
 }
 
+// ------------------------------------------------------------------ stage `entries` (pqz-pool L2 Task 9 Step 3b)
+//
+// The plan's controller call 5, second step: reads `<set>/entries-fixture.json` (the forge fixture's tokens, written by
+// smartcontracts/evm/test/pqz/pool/PqzPoolEntriesFixture.t.sol; its fields `entries-fixture.schema.json`, checked here
+// both ways), and writes `<set>/entries.json` (per fixture token an ordered script of calls, deposits first, each row
+// with its named arguments, the statement and the proof) and the row files `<set>/entries/<token>-<k>.json`. Every
+// statement is built from the fixture (the token's chain words, address, π, sink key, the depositor's op-1 account, the
+// UAs' keys) and the script's own state (its note tree, deposit numbers, the depositor's account after each step 1);
+// each proof is made under the fixed seed and verified by pqz-ffi's verify. `ctx` is the EIP-712 hashStruct of the
+// entry's struct (PQP-0109), its type string read from typed.json (clientkeys' stage, whose ctx rows check this
+// encoder first). UNAUDITED.
+
+/// a parsed JSON value (the fixture's subset: no escapes, integers only; object keys in file order)
+#[derive(Clone, Debug, PartialEq)]
+enum J {
+    Null,
+    Bool(bool),
+    Num(String),
+    Str(String),
+    Arr(Vec<J>),
+    Obj(Vec<(String, J)>),
+}
+
+impl J {
+    fn get(&self, k: &str) -> Option<&J> {
+        match self {
+            J::Obj(o) => o.iter().find(|(x, _)| x == k).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+    fn at(&self, k: &str) -> Result<&J, String> {
+        self.get(k).ok_or(format!("MISSING {k}"))
+    }
+    fn s(&self, k: &str) -> Result<&str, String> {
+        match self.at(k)? {
+            J::Str(s) => Ok(s),
+            _ => Err(format!("{k}: not a string")),
+        }
+    }
+    fn n(&self, k: &str) -> Result<u64, String> {
+        match self.at(k)? {
+            J::Num(s) | J::Str(s) => s.parse().map_err(|_| format!("{k}: not a u64")),
+            _ => Err(format!("{k}: not a number")),
+        }
+    }
+    fn arr(&self, k: &str) -> Result<&[J], String> {
+        match self.at(k)? {
+            J::Arr(a) => Ok(a),
+            _ => Err(format!("{k}: not an array")),
+        }
+    }
+    fn b(&self, k: &str) -> Result<Vec<u8>, String> {
+        let s = self.s(k)?;
+        let h = s.strip_prefix("0x").ok_or(format!("{k}: not 0x hex"))?;
+        if h.len() % 2 != 0 || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err(format!("{k}: not hex"));
+        }
+        Ok(unhexv(h))
+    }
+    fn w(&self, k: &str) -> Result<[u8; 32], String> {
+        self.b(k)?
+            .try_into()
+            .map_err(|_| format!("{k}: not 32 bytes"))
+    }
+}
+
+/// JSON text: a value, at most 16 levels deep (a decode bounded by length and depth)
+fn jparse(s: &str) -> Result<J, String> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    let v = jval(b, &mut i, 0)?;
+    jws(b, &mut i);
+    if i != b.len() {
+        return Err(format!("JSON: trailing bytes at {i}"));
+    }
+    Ok(v)
+}
+
+fn jws(b: &[u8], i: &mut usize) {
+    while *i < b.len() && b" \n\r\t".contains(&b[*i]) {
+        *i += 1;
+    }
+}
+
+fn jval(b: &[u8], i: &mut usize, depth: usize) -> Result<J, String> {
+    if depth > 16 {
+        return Err("JSON: deeper than 16".into());
+    }
+    jws(b, i);
+    let lit = |i: &mut usize, w: &[u8], v: J| -> Result<J, String> {
+        if b[*i..].starts_with(w) {
+            *i += w.len();
+            Ok(v)
+        } else {
+            Err(format!("JSON: bad literal at {i}"))
+        }
+    };
+    match b.get(*i).copied() {
+        Some(b'{') | Some(b'[') => {
+            let obj = b[*i] == b'{';
+            *i += 1;
+            let (mut o, mut a) = (Vec::new(), Vec::new());
+            jws(b, i);
+            let close = if obj { b'}' } else { b']' };
+            if b.get(*i) == Some(&close) {
+                *i += 1;
+            } else {
+                loop {
+                    if obj {
+                        let J::Str(k) = jval(b, i, depth + 1)? else {
+                            return Err(format!("JSON: a key at {i}"));
+                        };
+                        jws(b, i);
+                        if b.get(*i) != Some(&b':') {
+                            return Err(format!("JSON: ':' at {i}"));
+                        }
+                        *i += 1;
+                        let v = jval(b, i, depth + 1)?;
+                        if o.iter().any(|(x, _)| *x == k) {
+                            return Err(format!("JSON: duplicate key {k}"));
+                        }
+                        o.push((k, v));
+                    } else {
+                        a.push(jval(b, i, depth + 1)?);
+                    }
+                    jws(b, i);
+                    match b.get(*i) {
+                        Some(b',') => *i += 1,
+                        Some(&c) if c == close => {
+                            *i += 1;
+                            break;
+                        }
+                        _ => return Err(format!("JSON: ',' or close at {i}")),
+                    }
+                }
+            }
+            Ok(if obj { J::Obj(o) } else { J::Arr(a) })
+        }
+        Some(b'"') => {
+            *i += 1;
+            let st = *i;
+            while *i < b.len() && b[*i] != b'"' {
+                if b[*i] == b'\\' {
+                    return Err(format!("JSON: an escape at {i} (none in these files)"));
+                }
+                *i += 1;
+            }
+            if *i == b.len() {
+                return Err("JSON: an unterminated string".into());
+            }
+            let s = std::str::from_utf8(&b[st..*i]).map_err(|_| "JSON: not UTF-8")?;
+            *i += 1;
+            Ok(J::Str(s.to_string()))
+        }
+        Some(b't') => lit(i, b"true", J::Bool(true)),
+        Some(b'f') => lit(i, b"false", J::Bool(false)),
+        Some(b'n') => lit(i, b"null", J::Null),
+        Some(c) if c.is_ascii_digit() => {
+            let st = *i;
+            while *i < b.len() && b[*i].is_ascii_digit() {
+                *i += 1;
+            }
+            Ok(J::Num(String::from_utf8_lossy(&b[st..*i]).into()))
+        }
+        _ => Err(format!("JSON: a value at {i}")),
+    }
+}
+
+/// `v` as JSON text (compact; the writer of the row files' args)
+fn jtext(v: &J) -> String {
+    match v {
+        J::Null => "null".into(),
+        J::Bool(x) => x.to_string(),
+        J::Num(s) => s.clone(),
+        J::Str(s) => q(s),
+        J::Arr(a) => format!("[{}]", a.iter().map(jtext).collect::<Vec<_>>().join(",")),
+        J::Obj(o) => format!(
+            "{{{}}}",
+            o.iter()
+                .map(|(k, x)| format!("\"{k}\":{}", jtext(x)))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+    }
+}
+
+// ------------------------------------------------------------------ the fixture's schema (both ways)
+
+fn is_hex(s: &str, bytes: Option<usize>) -> bool {
+    s.strip_prefix("0x").is_some_and(|h| {
+        h.len() % 2 == 0
+            && h.bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+            && bytes.is_none_or(|n| h.len() == 2 * n)
+    })
+}
+
+fn type_ok(v: &J, ty: &str) -> bool {
+    let uint = |s: &str, bits: u32| s.parse::<u128>().is_ok_and(|x| x < 1u128 << bits);
+    let dec = |s: &str| {
+        !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) && (s == "0" || !s.starts_with('0'))
+    };
+    match (ty, v) {
+        ("uint8", J::Num(s)) => uint(s, 8),
+        ("uint16", J::Num(s)) => uint(s, 16),
+        ("uint32", J::Num(s)) => uint(s, 32),
+        ("uint64", J::Num(s)) => uint(s, 64),
+        ("uint256", J::Str(s)) => dec(s) && s.len() <= 78,
+        ("bytes32", J::Str(s)) => is_hex(s, Some(32)),
+        ("address", J::Str(s)) => is_hex(s, Some(20)),
+        ("bytes", J::Str(s)) => is_hex(s, None),
+        ("bool", J::Bool(_)) | ("string", J::Str(_)) => true,
+        ("uint64[]", J::Arr(a)) => a.iter().all(|x| type_ok(x, "uint64")),
+        ("uint256[]", J::Arr(a)) => a.len() == 6 && a.iter().all(|x| type_ok(x, "uint256")),
+        ("bytes[]", J::Arr(a)) => a.iter().all(|x| type_ok(x, "bytes")),
+        ("Token[]" | "UA[]", J::Arr(a)) => {
+            !a.is_empty() && a.iter().all(|x| matches!(x, J::Obj(_)))
+        }
+        ("PoolConfig" | "Account", J::Obj(_)) => true,
+        _ => false,
+    }
+}
+
+/// `o` holds exactly the fields of the schema's section `sec` (none missing, none unknown), each of its type
+fn schema_obj(o: &J, sch: &J, sec: &str, at: &str) -> Result<(), String> {
+    let rows = sch.arr(sec)?;
+    let J::Obj(fields) = o else {
+        return Err(format!("SCHEMA {at}: not an object"));
+    };
+    let names: Vec<&str> = rows.iter().map(|r| r.s("name")).collect::<Result<_, _>>()?;
+    if let Some((k, _)) = fields.iter().find(|(k, _)| !names.contains(&k.as_str())) {
+        return Err(format!("SCHEMA {at}.{k}: unknown field"));
+    }
+    for r in rows {
+        let (name, ty) = (r.s("name")?, r.s("type")?);
+        let v = o.get(name).ok_or(format!("SCHEMA {at}.{name}: missing"))?;
+        if !type_ok(v, ty) {
+            return Err(format!("SCHEMA {at}.{name}: not of type {ty}"));
+        }
+    }
+    Ok(())
+}
+
+/// the whole fixture against the schema file
+fn schema_check(fix: &J, sch: &J) -> Result<(), String> {
+    schema_obj(fix, sch, "top", "top")?;
+    for (i, t) in fix.arr("tokens")?.iter().enumerate() {
+        let at = format!("tokens[{i}]");
+        schema_obj(t, sch, "Token", &at)?;
+        schema_obj(
+            t.at("poolConfig")?,
+            sch,
+            "PoolConfig",
+            &format!("{at}.poolConfig"),
+        )?;
+        schema_obj(
+            t.at("depositor")?,
+            sch,
+            "Account",
+            &format!("{at}.depositor"),
+        )?;
+    }
+    for (i, u) in fix.arr("uas")?.iter().enumerate() {
+        schema_obj(u, sch, "UA", &format!("uas[{i}]"))?;
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------ EIP-712 (PQP-0109), driven by the type strings
+
+/// a type string's structs: name -> its fields `(type, name)`
+struct Types(Vec<(String, Vec<(String, String)>)>);
+
+impl Types {
+    /// every struct of typed.json's type strings
+    fn of(typed: &J) -> Result<Types, String> {
+        let mut t: Vec<(String, Vec<(String, String)>)> = Vec::new();
+        for row in typed.arr("typehashes")? {
+            let mut s = row.s("typeString")?;
+            while let Some(open) = s.find('(') {
+                let close = s.find(')').ok_or("typeString: no ')'")?;
+                let name = s[..open].to_string();
+                let fields = s[open + 1..close]
+                    .split(',')
+                    .filter(|f| !f.is_empty())
+                    .map(|f| {
+                        let (ty, n) = f.split_once(' ').ok_or("typeString: a field")?;
+                        Ok((ty.to_string(), n.to_string()))
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
+                if !t.iter().any(|(x, _)| *x == name) {
+                    t.push((name, fields));
+                }
+                s = &s[close + 1..];
+            }
+        }
+        Ok(Types(t))
+    }
+    fn fields(&self, name: &str) -> Option<&[(String, String)]> {
+        self.0
+            .iter()
+            .find(|(x, _)| x == name)
+            .map(|(_, f)| f.as_slice())
+    }
+    /// the type string of `name`: its fields, then every struct it references (transitively), sorted by name
+    fn type_string(&self, name: &str) -> Result<String, String> {
+        let mut refs = Vec::new();
+        self.refs(name, &mut refs)?;
+        refs.retain(|r| r != name);
+        refs.sort();
+        let one = |n: &str| -> Result<String, String> {
+            let f = self.fields(n).ok_or(format!("EIP-712: no struct {n}"))?;
+            let list: Vec<String> = f.iter().map(|(t, x)| format!("{t} {x}")).collect();
+            Ok(format!("{n}({})", list.join(",")))
+        };
+        let mut s = one(name)?;
+        for r in refs {
+            s.push_str(&one(&r)?);
+        }
+        Ok(s)
+    }
+    fn refs(&self, name: &str, out: &mut Vec<String>) -> Result<(), String> {
+        if out.iter().any(|x| x == name) {
+            return Ok(());
+        }
+        out.push(name.to_string());
+        let f = self
+            .fields(name)
+            .ok_or(format!("EIP-712: no struct {name}"))?;
+        for (t, _) in f {
+            if self.fields(t).is_some() {
+                self.refs(t, out)?;
+            }
+        }
+        Ok(())
+    }
+    /// `hashStruct(name, v)`: `v` the struct's value as typed.json writes it (field names, numbers as JSON numbers or
+    /// decimal strings, hex strings, nested objects)
+    fn hash_struct(&self, name: &str, v: &J) -> Result<[u8; 32], String> {
+        let th = keccak(&[self.type_string(name)?.as_bytes()]);
+        let mut enc = th.to_vec();
+        for (ty, f) in self
+            .fields(name)
+            .ok_or(format!("EIP-712: no struct {name}"))?
+        {
+            enc.extend(self.enc_field(ty, v.at(f).map_err(|e| format!("{name}: {e}"))?, f)?);
+        }
+        Ok(keccak(&[&enc]))
+    }
+    fn enc_field(&self, ty: &str, v: &J, f: &str) -> Result<[u8; 32], String> {
+        if self.fields(ty).is_some() {
+            return self.hash_struct(ty, v);
+        }
+        let mut w = [0u8; 32];
+        let hexs = |v: &J| -> Result<Vec<u8>, String> {
+            match v {
+                J::Str(s) if is_hex(s, None) => Ok(unhexv(s)),
+                _ => Err(format!("{f}: not hex")),
+            }
+        };
+        match ty {
+            "bytes" => return Ok(keccak(&[&hexs(v)?])),
+            "string" => match v {
+                J::Str(s) => return Ok(keccak(&[s.as_bytes()])),
+                _ => return Err(format!("{f}: not a string")),
+            },
+            "bool" => w[31] = u8::from(*v == J::Bool(true)),
+            "address" => {
+                let b = hexs(v)?;
+                if b.len() != 20 {
+                    return Err(format!("{f}: not an address"));
+                }
+                w[12..].copy_from_slice(&b);
+            }
+            t if t.starts_with("bytes") => {
+                let b = hexs(v)?;
+                let n: usize = t[5..].parse().map_err(|_| format!("{f}: {t}"))?;
+                if b.len() != n || n > 32 {
+                    return Err(format!("{f}: not {t}"));
+                }
+                w[..n].copy_from_slice(&b);
+            }
+            t if t.starts_with("uint") => match v {
+                J::Num(s) | J::Str(s) if !s.starts_with("0x") => {
+                    let x: u128 = s.parse().map_err(|_| format!("{f}: not a number"))?;
+                    w[16..].copy_from_slice(&x.to_be_bytes());
+                }
+                J::Str(s) => {
+                    let b = hexs(&J::Str(s.clone()))?;
+                    w[32 - b.len()..].copy_from_slice(&b);
+                }
+                _ => return Err(format!("{f}: not a number")),
+            },
+            _ => return Err(format!("{f}: type {ty} unsupported")),
+        }
+        Ok(w)
+    }
+}
+
+// ------------------------------------------------------------------ the fixture tokens and the script
+
+const ENTRY_VALID_UNTIL: u64 = 1_000_000;
+/// `POOL_SINK` (PQP-0005)
+fn pool_sink() -> [u8; 32] {
+    keccak(&[b"scaas.pqz.pool.sink.v1"])
+}
+/// `POOL_DEPOSIT_TAG` (PQP-0020)
+fn pool_deposit_tag() -> [u8; 32] {
+    keccak(&[b"SCAAS-PQZ-POOL-DEPOSIT-V1"])
+}
+
+/// the depositor's op-1 account as the script carries it (controller Q3: read from the fixture, then moved by the
+/// script's own step-1 debits): `T` at `p` (`acc` plus the pending window `[rolled, p)`), its value, the counter
+struct Acct {
+    ua: [u8; 32],
+    kv: u64,
+    counter: u64,
+    p: u64,
+    t: Vec<u8>,
+    bal: u64,
+}
+
+/// one fixture token as the stage reads it
+struct Tok {
+    variant: String,
+    addr: [u8; 20],
+    off: bool,
+    m: PoolMatrix,
+    mname: &'static str,
+    f: Flags,
+    form: u8,
+    assoc: u8,
+    assoc_step: u8,
+    denom: u64,
+    pi: h::Dom,
+    psid: [u8; 32],
+    value_psid: [u8; 32],
+    verifier_fee: u64,
+    auditor: [u8; 32],
+    dep: Acct,
+}
+
+/// the fixture's chain words and UAs
+struct Fx {
+    chain_id: u64,
+    chain_uid: [u8; 32],
+    registry: [u8; 20],
+    tokens: Vec<Tok>,
+    /// `(ua, PQZ key bytes, key version)`
+    uas: Vec<([u8; 32], Vec<u8>, u64)>,
+}
+
+impl Fx {
+    fn key(&self, ua: &[u8; 32]) -> Result<(&[u8], u64), String> {
+        self.uas
+            .iter()
+            .find(|(u, _, _)| u == ua)
+            .map(|(_, k, v)| (k.as_slice(), *v))
+            .ok_or(format!("FIXTURE: no UA {}", hex(ua)))
+    }
+    /// the payout recipient: the first UA that is no token's depositor, auditor or ASP
+    fn recipient(&self, fix: &J) -> Result<[u8; 32], String> {
+        let mut busy: Vec<[u8; 32]> = Vec::new();
+        for t in fix.arr("tokens")? {
+            busy.push(t.at("depositor")?.w("ua")?);
+            busy.push(t.w("auditorUA")?);
+            busy.push(t.at("poolConfig")?.w("aspUA")?);
+        }
+        self.uas
+            .iter()
+            .map(|(u, _, _)| *u)
+            .find(|u| !busy.contains(u))
+            .ok_or("FIXTURE: no UA free to receive".into())
+    }
+}
+
+fn be8s(b: &[u8]) -> Vec<u64> {
+    b.chunks(8)
+        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+        .collect()
+}
+
+fn from_be8s(c: &[u64]) -> Vec<u8> {
+    c.iter().flat_map(|x| x.to_be_bytes()).collect()
+}
+
+/// a ± b mod q of two `u ‖ v` ciphertexts
+fn ct_sum(a: &[u8], b: &[u8]) -> Vec<u8> {
+    let c: Vec<u64> = be8s(a)
+        .iter()
+        .zip(be8s(b))
+        .map(|(&x, y)| (x + y) % Q)
+        .collect();
+    from_be8s(&c)
+}
+
+/// the value of a `u = 0` ciphertext (a sum of TRIVIAL entries: `v_i = Δ·c_i`); any other needs the owner's key
+fn trivial_value(t: &[u8]) -> Result<u64, String> {
+    let c = be8s(t);
+    let (u, v) = c.split_at(c.len() - 16);
+    if u.iter().any(|&x| x != 0) {
+        return Err(
+            "NONTRIVIAL_T: the depositor's T has u != 0; its value needs the depositor's key"
+                .into(),
+        );
+    }
+    let delta = pqz_stmt::DELTA as u64;
+    let mut x: u128 = 0;
+    for (i, &vi) in v.iter().enumerate() {
+        if vi % delta != 0 {
+            return Err("NONTRIVIAL_T: a v lane is not a multiple of Δ".into());
+        }
+        x += u128::from(vi / delta) << (4 * i);
+    }
+    u64::try_from(x).map_err(|_| "NONTRIVIAL_T: the value is over 2^64".into())
+}
+
+/// the fixture: its schema, then every token's words checked against what they must be (π of its chain uid and address,
+/// the sink key of its chain uid, the set's pool id of its matrix)
+fn fixture_of(fix: &J) -> Result<Fx, String> {
+    if fix.s("set")? != SET {
+        return Err(format!("FIXTURE: set {} is not {SET}", fix.s("set")?));
+    }
+    let chain_uid = fix.w("chainUid")?;
+    let registry: [u8; 20] = fix.b("registry")?.try_into().map_err(|_| "registry")?;
+    let mut uas = Vec::new();
+    for u in fix.arr("uas")? {
+        uas.push((u.w("ua")?, u.b("pqzKey")?, u.n("pqzKeyVersion")?));
+    }
+    let sink: Vec<u8> = from_be8s(&canon(&sink_key(&chain_uid)));
+    let mut tokens = Vec::new();
+    for t in fix.arr("tokens")? {
+        let variant = t.s("variant")?.to_string();
+        let e = |m: &str| format!("FIXTURE {variant}: {m}");
+        let addr: [u8; 20] = t.b("address")?.try_into().map_err(|_| e("address"))?;
+        let c = t.at("poolConfig")?;
+        let m = match c.n("hashMatrix")? {
+            0 => PoolMatrix::Mds,
+            1 => PoolMatrix::P2,
+            _ => return Err(e("hashMatrix")),
+        };
+        let pi = h::pool_dom(&chain_uid, &addr);
+        let pis = t.arr("pi")?;
+        for (i, w) in pis.iter().enumerate() {
+            let J::Str(s) = w else { return Err(e("pi")) };
+            if s.parse::<u64>().ok() != Some(pi[i].0) {
+                return Err(e("pi is not pool_dom(chainUid, address)"));
+            }
+        }
+        if t.w("sinkPointerDataHash")? != keccak(&[&sink]) {
+            return Err(e("the sink key is not sink_key(chainUid)"));
+        }
+        let psid = t.w("poolPsid")?;
+        let want = match m {
+            PoolMatrix::Mds => pqz_stmt::pool::PQZH_POOL_ID_MDS,
+            PoolMatrix::P2 => pqz_stmt::pool::PQZH_POOL_ID_P2,
+        };
+        if psid != want {
+            return Err(e("poolPsid is not the set's pool id of its matrix"));
+        }
+        let d = t.at("depositor")?;
+        let (rolled, pc) = (d.n("rolled")?, d.n("pendingCount")?);
+        let pend = d.arr("pending")?;
+        if pend.len() as u64 != pc - rolled {
+            return Err(e("depositor.pending is not [rolled, pendingCount)"));
+        }
+        let ct = pqz_stmt::CT_BYTES;
+        let mut tt = d.b("acc")?;
+        if tt.is_empty() {
+            tt = vec![0; ct];
+        }
+        for x in pend {
+            let J::Str(s) = x else {
+                return Err(e("pending"));
+            };
+            tt = ct_sum(&tt, &unhexv(s));
+        }
+        if tt.len() != ct {
+            return Err(e("depositor: acc or a pending entry is not a ciphertext"));
+        }
+        let aud_mode = t.n("auditorMode")?;
+        // an opening token's step 1 is R_TXS with its split randomness and openings: not scripted here (fail closed)
+        if t.at("opening")? != &J::Bool(false) {
+            return Err(e(
+                "STEP1_OPENING_TOKEN: an opening token's step 1 (R_TXS) is not scripted",
+            ));
+        }
+        tokens.push(Tok {
+            addr,
+            off: t.n("verifyMode")? == 1,
+            m,
+            mname: if m == PoolMatrix::Mds { "mds" } else { "p2" },
+            f: Flags {
+                a: c.n("associationMode")? != 0,
+                c: c.n("ragequitMode")? == 1,
+                l: c.at("auditorLink")? == &J::Bool(true),
+                u: aud_mode != 0,
+            },
+            form: t.n("withdrawForm")? as u8,
+            assoc: c.n("associationMode")? as u8,
+            assoc_step: t.n("assocStep")? as u8,
+            denom: match c.arr("denominations")?.first() {
+                Some(J::Num(x)) => x.parse().map_err(|_| e("denominations"))?,
+                _ => return Err(e("no denomination: the public deposit needs one")),
+            },
+            pi,
+            psid,
+            value_psid: t.w("valuePsid")?,
+            verifier_fee: t.n("verifierFee")?,
+            auditor: t.w("auditorUA")?,
+            dep: Acct {
+                ua: d.w("ua")?,
+                kv: d.n("keyVersion")?,
+                counter: d.n("sendCounter")?,
+                p: pc,
+                bal: trivial_value(&tt).map_err(|x| e(&x))?,
+                t: tt,
+            },
+            variant,
+        });
+    }
+    Ok(Fx {
+        chain_id: fix.n("chainId")?,
+        chain_uid,
+        registry,
+        tokens,
+        uas,
+    })
+}
+
+fn takes(t: &Tok, n: PoolName) -> bool {
+    match n {
+        PoolName::WithdrawHidden => t.form == 1,
+        PoolName::WithdrawCommit | PoolName::NoteOut => t.form == 2,
+        PoolName::Link => t.f.l,
+        _ => true,
+    }
+}
+
+/// a token's spends and its named refusals
+type Spends = (Vec<PoolName>, Vec<PoolName>);
+
+/// per token: its one spend and its named refusal (owner 2026-12-14: one row per entry kind per token, the minimum the
+/// forge tests, the clients and `--check` need). Within each matrix, a token takes the first spend kind of
+/// [`SPEND_KINDS`] its form takes and no earlier token of the matrix took; a linked token takes a withdraw while the link
+/// is not yet on a token of the matrix (its link follows); a token left with every kind taken takes its form's hidden
+/// withdraw. Its refusal: the other form's hidden withdraw (`PoolWithdrawForm`).
+fn plan(toks: &[Tok]) -> Result<Vec<Spends>, String> {
+    let mut out = Vec::new();
+    let mut seen: Vec<(PoolMatrix, PoolName)> = Vec::new();
+    for t in toks {
+        let free =
+            |n: PoolName, seen: &[(PoolMatrix, PoolName)]| takes(t, n) && !seen.contains(&(t.m, n));
+        let link_free = t.f.l && !seen.contains(&(t.m, PoolName::Link));
+        let n = if link_free {
+            [PoolName::Withdraw, PoolName::WithdrawCommit]
+                .into_iter()
+                .find(|&n| free(n, &seen))
+                .unwrap_or(PoolName::WithdrawCommit)
+        } else {
+            SPEND_KINDS
+                .into_iter()
+                .find(|&n| free(n, &seen))
+                .unwrap_or(if t.form == 1 {
+                    PoolName::WithdrawHidden
+                } else {
+                    PoolName::WithdrawCommit
+                })
+        };
+        seen.push((t.m, n));
+        if t.f.l {
+            seen.push((t.m, PoolName::Link));
+        }
+        let refusal = if t.form == 1 {
+            PoolName::WithdrawCommit
+        } else {
+            PoolName::WithdrawHidden
+        };
+        out.push((vec![n], vec![refusal]));
+    }
+    Ok(out)
+}
+
+/// the spend kinds in the order tokens take them
+const SPEND_KINDS: [PoolName; 5] = [
+    PoolName::WithdrawHidden,
+    PoolName::RagequitHid,
+    PoolName::RagequitPub,
+    PoolName::Withdraw,
+    PoolName::WithdrawCommit,
+];
+
+fn digest_j(d: &[u64; 8]) -> J {
+    let w = |s: &[u64]| {
+        let mut b = [0u8; 32];
+        for (i, x) in s.iter().enumerate() {
+            b[8 * i..8 * i + 8].copy_from_slice(&x.to_be_bytes());
+        }
+        J::Str(hex(&b))
+    };
+    J::Obj(vec![("w0".into(), w(&d[..4])), ("w1".into(), w(&d[4..]))])
+}
+
+fn obj_j(f: &[(&str, J)]) -> J {
+    J::Obj(f.iter().map(|(k, v)| (k.to_string(), v.clone())).collect())
+}
+
+fn num_j(x: u64) -> J {
+    J::Num(x.to_string())
+}
+
+fn hex_j(b: &[u8]) -> J {
+    J::Str(hex(b))
+}
+
+fn empty_delivery() -> J {
+    obj_j(&[
+        ("kemScheme", num_j(0)),
+        ("kemCt", hex_j(&[])),
+        ("sealedNote", hex_j(&[])),
+        ("creatorMemo", hex_j(&[])),
+    ])
+}
+
+/// `keccak256(abi.encode(delivery))` of the empty delivery: the tuple's offset, its head and three empty `bytes`
+fn empty_delivery_hash() -> [u8; 32] {
+    let mut b = vec![0u8; 32 * 8];
+    for (i, x) in [0x20u8, 0, 0x80, 0xa0, 0xc0].iter().enumerate() {
+        b[32 * i + 31] = *x;
+    }
+    keccak(&[&b])
+}
+
+/// PQP-0020's folded `memoHash`: `keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))`
+fn fold_memo(m1: &[u8; 32], commitment: &[u64; 8], delivery: &[u8; 32]) -> [u8; 32] {
+    let c: Vec<u8> = commitment.iter().flat_map(|x| x.to_be_bytes()).collect();
+    keccak(&[m1, &pool_deposit_tag(), &c, delivery])
+}
+
+/// a direct call's binding word (`PqzCore._bindMode` with binding 0, mode BUNDLE: a single transfer runs on a BUNDLE
+/// token only): `PRECOMPILE` `keccak256(abi.encode(TAG_DIRECT_MODE, 1))`, `OFFCHAIN` `keccak256(abi.encode(TAG_DIRECT_MODE_VF,
+/// 1, verifierFee))`
+fn direct_binding(off: bool, fee: u64) -> [u8; 32] {
+    let w = |x: u64| {
+        let mut b = [0u8; 32];
+        b[24..].copy_from_slice(&x.to_be_bytes());
+        b
+    };
+    if off {
+        keccak(&[&keccak(&[b"SCAAS-PQZ-DIRECT-MODE-VF-V1"]), &w(1), &w(fee)])
+    } else {
+        keccak(&[&keccak(&[b"SCAAS-PQZ-DIRECT-MODE-V1"]), &w(1)])
+    }
+}
+
+/// `keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; }))` of two packed parts (PQP-0029)
+fn link_hash(u: &[u8], v: &[u8]) -> [u8; 32] {
+    let pad = |n: usize| n.div_ceil(32) * 32;
+    let word = |x: usize| {
+        let mut w = [0u8; 32];
+        w[24..].copy_from_slice(&(x as u64).to_be_bytes());
+        w
+    };
+    let mut b = Vec::new();
+    b.extend(word(0x20));
+    b.extend(word(0x40));
+    b.extend(word(0x40 + 32 + pad(u.len())));
+    for x in [u, v] {
+        b.extend(word(x.len()));
+        b.extend(x);
+        b.extend(vec![0u8; pad(x.len()) - x.len()]);
+    }
+    keccak(&[&b])
+}
+
+fn polys_of(key: &[u8]) -> Vec<Poly> {
+    polys(&be8s(key).iter().map(|&c| centre(c)).collect::<Vec<_>>())
+}
+
+/// a token's depth-32 tree as the token writes it (PQP-0007; Step 3c): on a `PRECOMPILE` token by op 13, `APPEND` over
+/// its frontier (the lazy rule: the returned node stored at the lowest zero bit) and `PATH` over the siblings, each call
+/// answered by pqz-ffi's precompile entry (`answer`, never a second implementation of the hash) and recorded; the
+/// reference `Tree` of its leaves beside it, every returned root required equal to the reference's
+struct Tr {
+    m: PoolMatrix,
+    name: &'static str,
+    leaves: Vec<D8>,
+    tree: Tree,
+    front: [D8; DEPTH],
+    /// a leaf was set after it was appended (an exclusion): the frontier is not repaired here, no later APPEND
+    set: bool,
+}
+
+impl Tr {
+    fn new(m: PoolMatrix, name: &'static str) -> Tr {
+        Tr {
+            m,
+            name,
+            leaves: vec![],
+            tree: Tree::new(m),
+            front: [ZERO8; DEPTH],
+            set: false,
+        }
+    }
+    fn root(&self) -> D8 {
+        self.tree.root()
+    }
+    fn path(&self, i: u32) -> [D8; DEPTH] {
+        self.tree.path(i)
+    }
+    /// the reference only (the ASP's off-chain tree, or an `OFFCHAIN` token's)
+    fn insert(&mut self, leaf: D8) -> Result<u32, String> {
+        self.leaves.push(leaf);
+        self.tree
+            .insert(leaf)
+            .map_err(|_| format!("{}: tree full", self.name))
+    }
+    fn call(&self, mode: &str, inp: &[u8], calls: &mut Vec<J>) -> Result<Vec<u8>, String> {
+        let (rc, out) = answer(inp);
+        if rc != 0 {
+            return Err(format!("{} {mode}: op 13 refused (status {rc})", self.name));
+        }
+        calls.push(obj_j(&[
+            ("tree", J::Str(self.name.into())),
+            ("mode", J::Str(mode.into())),
+            ("input", hex_j(inp)),
+            ("status", num_j(0)),
+            ("len", num_j(out.len() as u64)),
+            ("output", hex_j(&out)),
+        ]));
+        Ok(out)
+    }
+    fn mx(&self) -> u8 {
+        u8::from(self.m != PoolMatrix::Mds)
+    }
+    /// one `APPEND` at the next index
+    fn append(&mut self, leaf: D8, calls: &mut Vec<J>, rec: bool) -> Result<u32, String> {
+        if self.set {
+            return Err(format!(
+                "{}: an APPEND after an exclusion (no frontier repair here)",
+                self.name
+            ));
+        }
+        let idx = self.leaves.len() as u32;
+        let inp = append_in(self.mx(), idx, &leaf, &self.front);
+        self.insert(leaf)?;
+        if rec {
+            let out = self.call("APPEND", &inp, calls)?;
+            if dec8(&out) != self.root() {
+                return Err(format!(
+                    "{} APPEND {idx}: the op's root is not the tree's",
+                    self.name
+                ));
+            }
+            let t = (!idx).trailing_zeros() as usize;
+            if t < DEPTH {
+                self.front[t] = dec8(&out[64..]);
+            }
+        }
+        Ok(idx)
+    }
+    /// `PATH` of `leaf` at `i` over the stored siblings; its last node, required to be `want`
+    fn path_call(&self, i: u32, leaf: &D8, want: &D8, calls: &mut Vec<J>) -> Result<(), String> {
+        let out = self.call("PATH", &path_in(self.mx(), i, leaf, &self.path(i)), calls)?;
+        if dec8(&out[64 * (DEPTH - 1)..]) != *want {
+            return Err(format!(
+                "{} PATH {i}: the op's root is not the tree's",
+                self.name
+            ));
+        }
+        Ok(())
+    }
+    /// the next leaf inserted by one `PATH` over its stored siblings (`poolAssocStep` 2)
+    fn path_insert(&mut self, leaf: D8, calls: &mut Vec<J>, rec: bool) -> Result<u32, String> {
+        let i = self.insert(leaf)?;
+        if rec {
+            self.path_call(i, &leaf, &self.root(), calls)?;
+        }
+        Ok(i)
+    }
+    /// the exclusion of the leaf at `i` (PQP-0037): `two` (poolAssocStep 1) first `PATH` of `leaf` against the current
+    /// root, then `PATH` of `0^8` (the new root); else the one `PATH` of `0^8`
+    fn exclude(
+        &mut self,
+        i: u32,
+        leaf: D8,
+        two: bool,
+        calls: &mut Vec<J>,
+        rec: bool,
+    ) -> Result<(), String> {
+        if self.leaves.get(i as usize) != Some(&leaf) {
+            return Err(format!("{}: no leaf at {i} to exclude", self.name));
+        }
+        if rec && two {
+            self.path_call(i, &leaf, &self.root(), calls)?;
+        }
+        self.leaves[i as usize] = ZERO8;
+        self.tree = Tree::new(self.m);
+        for l in &self.leaves {
+            self.tree.insert(*l).map_err(|_| "tree full")?;
+        }
+        self.set = true;
+        if rec {
+            self.path_call(i, &ZERO8, &self.root(), calls)?;
+        }
+        Ok(())
+    }
+}
+
+/// one row of the script: the entry, its named arguments, the statement and proof (none for a refusal or step 1's op 1)
+struct Row {
+    entry: &'static str,
+    relation: String,
+    op: u8,
+    args: J,
+    stmt: Option<Vec<u8>>,
+    wit: Option<pqzh_ligero::pool::rel::Wit>,
+    after: Vec<(&'static str, J)>,
+    /// the op 13 calls the token makes for this entry, in order (Step 3c; none on an `OFFCHAIN` token)
+    calls: Vec<J>,
+}
+
+/// every row of one token's script (deposits first), statements built, no proof yet
+fn script(
+    fx: &Fx,
+    t: &Tok,
+    spends: &[PoolName],
+    refusals: &[PoolName],
+    types: &Types,
+    recipient: &[u8; 32],
+) -> Result<Vec<Row>, String> {
+    let e = |m: String| format!("{}: {m}", t.variant);
+    let (m, mname) = (t.m, t.mname);
+    let mut cid = [0u8; 32];
+    cid[24..].copy_from_slice(&fx.chain_id.to_be_bytes());
+    let at0 = At::of(cid, t.addr, fx.chain_uid);
+    let common = |name: &'static str, f: Vec<(&str, J)>| -> J {
+        let mut v = vec![
+            ("chainUid", hex_j(&fx.chain_uid)),
+            ("token", hex_j(&t.addr)),
+        ];
+        v.extend(f);
+        let _ = name;
+        obj_j(&v)
+    };
+    let with_until = |mut j: J| {
+        if let J::Obj(o) = &mut j {
+            o.push(("validUntilBlock".into(), num_j(ENTRY_VALID_UNTIL)));
+        }
+        j
+    };
+    let ctx = |name: &str, v: &J| types.hash_struct(name, v).map_err(e);
+    let (pk_f, _) = fx.key(&t.dep.ua)?;
+    let (pk_rec, kv_rec) = fx.key(recipient)?;
+    let pk_aud = if t.f.u {
+        Some(fx.key(&t.auditor)?.0.to_vec())
+    } else {
+        None
+    };
+    let pk_pool = from_be8s(&canon(&at0.pk_pool));
+    let mut rows = Vec::new();
+    // the note tree and the association tree as the token writes them (op 13 on a PRECOMPILE token, recorded); under
+    // NAMED_ASP the association tree is the ASP's, off chain (no call)
+    let rec = !t.off;
+    let mut tree = Tr::new(m, "note");
+    let mut asp = Tr::new(m, "assoc");
+    let mut calls: Vec<J> = Vec::new();
+    let asp_leaf = |n: u64| {
+        let label = h::sponge(m, h::TAG_LABEL, &t.pi, &[Fq(n)]);
+        h::sponge(m, h::TAG_ASP, &t.pi, &label)
+    };
+    let chain1 = t.assoc == 1 && t.assoc_step == 1;
+    let chain2 = t.assoc == 1 && t.assoc_step == 2;
+    let mut acct = Acct {
+        ua: t.dep.ua,
+        kv: t.dep.kv,
+        counter: t.dep.counter,
+        p: t.dep.p,
+        t: t.dep.t.clone(),
+        bal: t.dep.bal,
+    };
+    // the deposits: one per spend, step 1 (op 1 to the sink) then step 2 (op 8)
+    let mut notes = Vec::new();
+    for (k, &n) in spends.iter().enumerate() {
+        let (v, p) = spent_note(n, t.f, m, &at0).ok_or(e("a spend without a note".into()))?;
+        let dep_no = k as u64;
+        // step 1: the debit's outputs to [pk_pool, pk_f, (pk_a)] from a seed per deposit
+        let seed = keccak(&[
+            b"SCAAS-PQZ-L2-ENTRIES-STEP1",
+            &t.addr,
+            &dep_no.to_be_bytes(),
+        ]);
+        let aud_on = t.f.u;
+        let mut pks: Vec<&[u8; pqz_stmt::PK_BYTES]> = vec![
+            pk_pool.as_slice().try_into().unwrap(),
+            pk_f.try_into().map_err(|_| e("pk_f".into()))?,
+        ];
+        if let Some(a) = &pk_aud {
+            pks.push(a.as_slice().try_into().map_err(|_| e("pk_a".into()))?);
+        }
+        if acct.bal < v {
+            return Err(e(format!(
+                "the depositor's balance {} is below the deposit {v}",
+                acct.bal
+            )));
+        }
+        let mut vals = vec![op1_digits(v), op1_digits(acct.bal - v)];
+        if aud_on {
+            vals.push(op1_digits(v));
+        }
+        let enc = pqz_ffi::pqzl::enc(&pks, &vals, &seed).ok_or(e("step 1: enc".into()))?;
+        // step 2's note: its value and p, the step-1 sink leg's (r, e1, e2)
+        let mut at = at0.clone();
+        at.n_in = dep_no as u32;
+        at.note_in = NoteInAt {
+            value: v,
+            p,
+            r: enc.r.iter().map(|&x| i64::from(x)).collect(),
+            e1: enc.e1.iter().map(|&x| i64::from(x)).collect(),
+            e2: enc.e2[0].iter().map(|&x| i64::from(x)).collect(),
+        };
+        let mut x2 = honest_at(PoolName::NoteIn, t.f, m, &at);
+        let Body::NoteIn(b2) = &x2.stmt.body else {
+            unreachable!()
+        };
+        if b2.u != be8s(&enc.u[..])
+            || b2.v_t.to_vec() != be8s(&enc.vs[0])
+            || b2.pk_pool != be8s(&pk_pool)
+        {
+            return Err(e(format!(
+                "deposit {dep_no}: op 8's u, v_t or pk_pool is not step 1's"
+            )));
+        }
+        let (commitment, cm) = (b2.c, b2.cm);
+        // step 1's statement: op 1's (R_TX / R_TX0) with `to = POOL_SINK`, `pk_t = pk_pool` and the folded memoHash
+        let form = if aud_on {
+            pqz_stmt::Form::Transfer
+        } else {
+            pqz_stmt::Form::Transfer0
+        };
+        let mut hd = pqz_stmt::Debit::header(form, &t.value_psid);
+        let u64w = |x: u64| {
+            let mut w = [0u8; 32];
+            w[24..].copy_from_slice(&x.to_be_bytes());
+            w
+        };
+        let a20 = |a: &[u8; 20]| {
+            let mut w = [0u8; 32];
+            w[12..].copy_from_slice(a);
+            w
+        };
+        let salt16: [u8; 16] = keccak(&[b"SCAAS-PQZ-L2-ENTRIES-SALT", &seed])[..16]
+            .try_into()
+            .unwrap();
+        let mut saltw = [0u8; 32];
+        saltw[16..].copy_from_slice(&salt16);
+        let own_tag = [0u8; 32];
+        let m1 = keccak(&[&own_tag]);
+        let memo = fold_memo(&m1, &commitment, &empty_delivery_hash());
+        hd[pqz_stmt::H_CHAIN_ID] = u64w(fx.chain_id);
+        hd[pqz_stmt::H_TOKEN] = a20(&t.addr);
+        hd[pqz_stmt::H_REGISTRY] = a20(&fx.registry);
+        hd[pqz_stmt::H_FROM] = acct.ua;
+        hd[pqz_stmt::H_TO] = pool_sink();
+        hd[pqz_stmt::H_SEND_COUNTER] = u64w(acct.counter);
+        hd[pqz_stmt::H_P] = u64w(acct.p);
+        hd[pqz_stmt::H_VALID_UNTIL] = u64w(ENTRY_VALID_UNTIL);
+        hd[pqz_stmt::H_CHAIN_UID] = fx.chain_uid;
+        hd[pqz_stmt::H_ENVELOPE] = direct_binding(t.off, t.verifier_fee);
+        hd[pqz_stmt::H_SALT] = saltw;
+        hd[pqz_stmt::H_MEMO_HASH] = memo;
+        let st1 = pqz_stmt::Stmt::Debit(pqz_stmt::Debit {
+            form,
+            header: hd,
+            pk_f,
+            pk_t: Some(&pk_pool),
+            pk_a: pk_aud.as_deref(),
+            t: &acct.t,
+            u: &enc.u[..],
+            v_t: Some(&enc.vs[0]),
+            v_f: &enc.vs[1],
+            v_a: if aud_on { Some(&enc.vs[2]) } else { None },
+            u_f: None,
+        })
+        .encode()
+        .map_err(|x| e(format!("step 1: {x:?}")))?;
+        pqz_stmt::parse(1, &st1)
+            .map_err(|x| e(format!("step 1: the decoder refuses it: {x:?}")))?;
+        let args = obj_j(&[
+            (
+                "t",
+                obj_j(&[
+                    ("p", num_j(acct.p)),
+                    ("validUntilBlock", num_j(ENTRY_VALID_UNTIL)),
+                    ("shieldIn", num_j(0)),
+                    ("fromUA", hex_j(&acct.ua)),
+                    ("keyVersion", num_j(acct.kv)),
+                    ("toUA", hex_j(&pool_sink())),
+                    ("beneficiaryUA", hex_j(&[0; 32])),
+                    ("salt", hex_j(&salt16)),
+                    ("ownTag", hex_j(&own_tag)),
+                    ("u", hex_j(&enc.u[..])),
+                    ("vTo", hex_j(&enc.vs[0])),
+                    ("vFrom", hex_j(&enc.vs[1])),
+                    ("vAuditor", hex_j(if aud_on { &enc.vs[2][..] } else { &[] })),
+                    ("uFrom", hex_j(&[])),
+                    ("sealedMemo", hex_j(&[])),
+                ]),
+            ),
+            ("commitment", digest_j(&commitment)),
+            ("delivery", empty_delivery()),
+        ]);
+        // step 1's association write (CHAIN_DERIVED, poolAssocStep 1: APPEND); NAMED_ASP's leaf in the ASP's tree
+        let mut after1 = vec![];
+        if chain1 {
+            asp.append(asp_leaf(dep_no), &mut calls, rec)?;
+            after1.push(("assocRoot", digest_j(&words(&asp.root()))));
+        } else if t.assoc == 2 {
+            asp.insert(asp_leaf(dep_no))?;
+        }
+        rows.push(Row {
+            calls: std::mem::take(&mut calls),
+            entry: "mtxPoolDepositHidden",
+            relation: "op 1".into(),
+            op: 1,
+            args,
+            stmt: Some(st1),
+            wit: None,
+            after: vec![
+                ("depositNo", num_j(dep_no)),
+                ("m1", hex_j(&m1)),
+                ("memoHash", hex_j(&memo)),
+            ]
+            .into_iter()
+            .chain(after1)
+            .collect(),
+        });
+        // the account after the debit: acc = (u, v_f), rolled = p, the counter advanced
+        acct.t = [&enc.u[..], &enc.vs[1][..]].concat();
+        acct.bal -= v;
+        acct.counter += 1;
+        // step 2: the note APPEND; CHAIN_DERIVED at poolAssocStep 2 its association PATH
+        let leaf_ix = tree.append(cm.map(Fq), &mut calls, rec)?;
+        let mut after2 = vec![];
+        if chain2 {
+            asp.path_insert(asp_leaf(dep_no), &mut calls, rec)?;
+            after2.push(("assocRoot", digest_j(&words(&asp.root()))));
+        }
+        let args = with_until(common(
+            "PqzPoolNoteIn",
+            vec![("depositNo", num_j(dep_no)), ("leaf", digest_j(&cm))],
+        ));
+        x2.stmt.header.ctx = ctx("PqzPoolNoteIn", &args)?;
+        rows.push(Row {
+            calls: std::mem::take(&mut calls),
+            entry: "mtxPoolDepositComplete",
+            relation: "NOTE-IN".into(),
+            op: 8,
+            args,
+            stmt: Some(x2.bytes()),
+            wit: Some(x2.wit),
+            after: vec![
+                ("leafIndex", num_j(u64::from(leaf_ix))),
+                ("root", digest_j(&words(&tree.root()))),
+            ]
+            .into_iter()
+            .chain(after2)
+            .collect(),
+        });
+        notes.push((n, dep_no, leaf_ix));
+    }
+    // the public deposit (PQP-0024, no proof): the first denomination, passed 0, a fixed precommitment; the note APPEND
+    // and the association write of its kind
+    let pub_no = notes.len() as u64;
+    {
+        let label = h::sponge(m, h::TAG_LABEL, &t.pi, &[Fq(pub_no)]);
+        let pre = w8("entries-public-precommitment");
+        let leaf_d = leaf(m, &t.pi, &label, t.denom, 0, &pre);
+        let mut after = vec![("depositNo", num_j(pub_no))];
+        if chain1 {
+            asp.append(asp_leaf(pub_no), &mut calls, rec)?;
+        } else if t.assoc == 2 {
+            asp.insert(asp_leaf(pub_no))?;
+        }
+        let ix = tree.append(leaf_d, &mut calls, rec)?;
+        if chain2 {
+            asp.path_insert(asp_leaf(pub_no), &mut calls, rec)?;
+        }
+        after.push(("leafIndex", num_j(u64::from(ix))));
+        after.push(("leaf", digest_j(&words(&leaf_d))));
+        after.push(("root", digest_j(&words(&tree.root()))));
+        if t.assoc == 1 {
+            after.push(("assocRoot", digest_j(&words(&asp.root()))));
+        }
+        rows.push(Row {
+            calls: std::mem::take(&mut calls),
+            entry: "mtxPoolDepositPublic",
+            relation: "none".into(),
+            op: 0,
+            args: with_until(common(
+                "PqzPoolPublicDeposit",
+                vec![
+                    ("depositor", hex_j(&acct.ua)),
+                    ("denomination", num_j(t.denom)),
+                    ("passed", num_j(0)),
+                    ("precommitment", digest_j(&words(&pre))),
+                    ("salt", hex_j(&[0; 16])),
+                    ("delivery", empty_delivery()),
+                    ("batch", num_j(0)),
+                    ("nonce", num_j(0)),
+                ],
+            )),
+            stmt: None,
+            wit: None,
+            after,
+        });
+    }
+    // NAMED_ASP: the ASP posts its tree's root (the deposits' association leaves at their numbers)
+    if t.assoc == 2 {
+        rows.push(Row {
+            calls: std::mem::take(&mut calls),
+            entry: "mtxPoolPostAspRoot",
+            relation: "none".into(),
+            op: 0,
+            args: with_until(common(
+                "PqzPoolAspRoot",
+                vec![
+                    ("root", digest_j(&words(&asp.root()))),
+                    ("batch", num_j(0)),
+                    ("nonce", num_j(0)),
+                ],
+            )),
+            stmt: None,
+            wit: None,
+            after: vec![],
+        });
+    }
+    // the spends, step B after step A, the link after the first linked withdraw
+    let zero = [0u64; 8];
+    let mut linked = false;
+    for &(n, dep_no, leaf_ix) in &notes {
+        let mut at = at0.clone();
+        (at.idx, at.n_dep, at.path) = (leaf_ix, dep_no as u32, tree.path(leaf_ix));
+        if t.assoc != 0 {
+            at.asp = (dep_no as u32, asp.path(dep_no as u32));
+        }
+        at.depositor = acct.ua;
+        at.pk_r = polys_of(if matches!(n, PoolName::RagequitHid) {
+            pk_f
+        } else {
+            pk_rec
+        });
+        if let Some(a) = &pk_aud {
+            at.pk_a = polys_of(a);
+        }
+        let mut x = honest_at(n, t.f, m, &at);
+        let rel = n.name().to_string();
+        let (entry, name, args, after) = match &x.stmt.body {
+            Body::Withdraw(b) => {
+                if b.root != words(&tree.root()) {
+                    return Err(e(format!("{rel}: the root is not the tree's")));
+                }
+                if b.asp_root.is_some_and(|r| r != words(&asp.root())) {
+                    return Err(e(format!("{rel}: the association root is not the tree's")));
+                }
+                let (vmemo, salt) = match b.v_memo_salt {
+                    Some((mm, _)) => ([mm[0], mm[1], 0, 0, 0, 0, 0, 0], SALT16.to_vec()),
+                    None => (zero, vec![0u8; 16]),
+                };
+                let (lc, fee_l) = b.link.unwrap_or((zero, 0));
+                let mut f = vec![
+                    ("root", digest_j(&b.root)),
+                    ("aspRoot", digest_j(&b.asp_root.unwrap_or(zero))),
+                    ("nullifier", digest_j(&b.nf)),
+                    ("changeLeaf", digest_j(&b.change_leaf)),
+                    ("vMemo", digest_j(&vmemo)),
+                    ("salt", hex_j(&salt)),
+                    ("recipient", hex_j(recipient)),
+                ];
+                let step_a = matches!(b.amount, Amount::Commit { .. });
+                match b.amount {
+                    Amount::Public(w) => {
+                        f.push(("amount", num_j(w)));
+                        f.extend([
+                            ("relayer", hex_j(&[0; 20])),
+                            ("fee", num_j(b.fee)),
+                            ("feeRecipient", hex_j(recipient)),
+                        ]);
+                    }
+                    Amount::Commit { cw, fee_b } => {
+                        f.push(("cw", digest_j(&cw)));
+                        f.push(("wMemo", hex_j(&W.to_be_bytes())));
+                        f.extend([
+                            ("relayer", hex_j(&[0; 20])),
+                            ("fee", num_j(b.fee)),
+                            ("feeRecipient", hex_j(recipient)),
+                        ]);
+                        f.push(("feeB", num_j(fee_b)));
+                    }
+                }
+                f.extend([
+                    ("delivery", empty_delivery()),
+                    ("linkCommit", digest_j(&lc)),
+                    ("feeL", num_j(fee_l)),
+                ]);
+                let name = if step_a {
+                    "PqzPoolWithdrawStepA"
+                } else {
+                    "PqzPoolWithdraw"
+                };
+                let entry = if step_a {
+                    "mtxPoolWithdrawStepA"
+                } else {
+                    "mtxPoolWithdraw"
+                };
+                let ix = tree.append(b.change_leaf.map(Fq), &mut calls, rec)?;
+                (
+                    entry,
+                    name,
+                    with_until(common(name, f)),
+                    vec![
+                        ("changeIndex", num_j(u64::from(ix))),
+                        ("root", digest_j(&words(&tree.root()))),
+                    ],
+                )
+            }
+            Body::WithdrawHidden(b) => {
+                if b.root != words(&tree.root()) {
+                    return Err(e(format!("{rel}: the root is not the tree's")));
+                }
+                let (vmemo, salt) = match b.v_memo_salt {
+                    Some((mm, _)) => ([mm[0], mm[1], 0, 0, 0, 0, 0, 0], SALT16.to_vec()),
+                    None => (zero, vec![0u8; 16]),
+                };
+                let f = vec![
+                    ("root", digest_j(&b.root)),
+                    ("nullifier", digest_j(&b.nf)),
+                    ("changeLeaf", digest_j(&b.change_leaf)),
+                    ("vMemo", digest_j(&vmemo)),
+                    ("salt", hex_j(&salt)),
+                    ("recipient", hex_j(recipient)),
+                    ("recipientKeyVersion", num_j(kv_rec)),
+                    ("relayer", hex_j(&[0; 20])),
+                    ("fee", num_j(b.fee)),
+                    ("feeRecipient", hex_j(recipient)),
+                    ("openingsHash", hex_j(&[0; 32])),
+                    ("delivery", empty_delivery()),
+                ];
+                let ix = tree.append(b.change_leaf.map(Fq), &mut calls, rec)?;
+                (
+                    "mtxPoolWithdrawHidden",
+                    "PqzPoolWithdrawHidden",
+                    with_until(common("PqzPoolWithdrawHidden", f)),
+                    vec![
+                        ("changeIndex", num_j(u64::from(ix))),
+                        ("root", digest_j(&words(&tree.root()))),
+                    ],
+                )
+            }
+            Body::Ragequit(b) => {
+                let (payout, amount) = match b.payout {
+                    Payout::Public(a) => (1, a),
+                    Payout::Hidden { .. } => (2, 0),
+                };
+                let f = vec![
+                    ("depositor", hex_j(&b.depositor)),
+                    ("depositNo", num_j(dep_no)),
+                    ("leafIndex", num_j(u64::from(b.idx))),
+                    ("nullifier", digest_j(&b.nf)),
+                    ("payout", num_j(payout)),
+                    ("amount", num_j(amount)),
+                    ("keyVersion", num_j(acct.kv)),
+                    ("salt", hex_j(&[0; 16])),
+                    ("openingsHash", hex_j(&[0; 32])),
+                ];
+                (
+                    "mtxPoolRagequit",
+                    "PqzPoolRagequit",
+                    with_until(common("PqzPoolRagequit", f)),
+                    vec![],
+                )
+            }
+            _ => return Err(e(format!("{rel}: not a spend"))),
+        };
+        x.stmt.header.ctx = ctx(name, &args)?;
+        let nf = args.at("nullifier")?.clone();
+        rows.push(Row {
+            calls: std::mem::take(&mut calls),
+            entry,
+            relation: rel.clone(),
+            op: x.op,
+            args,
+            stmt: Some(x.bytes()),
+            wit: Some(x.wit),
+            after,
+        });
+        // step B completes step A's commitment
+        if n == PoolName::WithdrawCommit {
+            let mut y = honest_at(PoolName::NoteOut, t.f, m, &at);
+            let Body::NoteOut(b) = &y.stmt.body else {
+                unreachable!()
+            };
+            let Body::Withdraw(a) = &honest_at(n, t.f, m, &at).stmt.body else {
+                unreachable!()
+            };
+            if let Amount::Commit { cw, .. } = a.amount {
+                if cw != b.cw {
+                    return Err(e("step B's cw is not step A's".into()));
+                }
+            }
+            let args = with_until(common(
+                "PqzPoolWithdrawStepB",
+                vec![
+                    ("nullifier", nf.clone()),
+                    ("recipientKeyVersion", num_j(kv_rec)),
+                    ("openingsHash", hex_j(&[0; 32])),
+                    ("relayer", hex_j(&[0; 20])),
+                    ("feeRecipient", hex_j(recipient)),
+                ],
+            ));
+            y.stmt.header.ctx = ctx("PqzPoolWithdrawStepB", &args)?;
+            rows.push(Row {
+                calls: std::mem::take(&mut calls),
+                entry: "mtxPoolWithdrawStepB",
+                relation: "NOTE-OUT".into(),
+                op: y.op,
+                args,
+                stmt: Some(y.bytes()),
+                wit: Some(y.wit),
+                after: vec![],
+            });
+        }
+        // the link of the first linked withdraw
+        if t.f.l && !linked && matches!(n, PoolName::Withdraw | PoolName::WithdrawCommit) {
+            linked = true;
+            let mut z = honest_at(PoolName::Link, t.f, m, &at);
+            let Body::Link(b) = &z.stmt.body else {
+                unreachable!()
+            };
+            let lh = link_hash(
+                &pqz_ffi::opening::pack(&from_be8s(&b.u_l)),
+                &pqz_ffi::opening::pack(&from_be8s(&b.v_l)),
+            );
+            let args = with_until(common(
+                "PqzPoolLinkOpen",
+                vec![
+                    ("nullifier", nf),
+                    ("linkHash", hex_j(&lh)),
+                    ("relayer", hex_j(&[0; 20])),
+                    ("feeRecipient", hex_j(recipient)),
+                ],
+            ));
+            z.stmt.header.ctx = ctx("PqzPoolLinkOpen", &args)?;
+            rows.push(Row {
+                calls: std::mem::take(&mut calls),
+                entry: "mtxPoolLink",
+                relation: "LINK".into(),
+                op: z.op,
+                args,
+                stmt: Some(z.bytes()),
+                wit: Some(z.wit),
+                after: vec![],
+            });
+        }
+    }
+    // CHAIN_DERIVED: the exclusions (PQP-0037, no proof), direct of deposit 0, relayed (the GovernanceRouter's
+    // mtxPqzPoolExclude) of the public deposit; poolAssocStep 1 sends the 32 siblings and makes two PATH calls (the
+    // leaf against the stored root, then 0^8), 2 none and one PATH over its stored nodes
+    if t.assoc == 1 {
+        for (entry, n) in [("poolExclude", 0u64), ("mtxPqzPoolExclude", pub_no)] {
+            let sib = asp.path(n as u32);
+            let path: Vec<J> = if chain1 {
+                sib.iter().map(|d| digest_j(&words(d))).collect()
+            } else {
+                vec![]
+            };
+            asp.exclude(n as u32, asp_leaf(n), chain1, &mut calls, rec)?;
+            rows.push(Row {
+                calls: std::mem::take(&mut calls),
+                entry,
+                relation: "none".into(),
+                op: 0,
+                args: obj_j(&[
+                    ("depositNo", num_j(n)),
+                    (
+                        "ref",
+                        hex_j(&keccak(&[
+                            b"SCAAS-PQZ-L2-ENTRIES-EXCLUDE",
+                            &n.to_be_bytes(),
+                        ])),
+                    ),
+                    ("path", J::Arr(path)),
+                    ("chainUid_", hex_j(&fx.chain_uid)),
+                ]),
+                stmt: None,
+                wit: None,
+                after: vec![("assocRoot", digest_j(&words(&asp.root())))],
+            });
+        }
+    }
+    // the named refusals: the entry the form refuses (no statement, no proof)
+    for &n in refusals {
+        let entry = match n {
+            PoolName::WithdrawHidden => "mtxPoolWithdrawHidden",
+            PoolName::WithdrawCommit => "mtxPoolWithdrawStepA",
+            PoolName::NoteOut => "mtxPoolWithdrawStepB",
+            _ => {
+                return Err(e(format!(
+                    "{}: a refusal of an op no form refuses",
+                    n.name()
+                )))
+            }
+        };
+        rows.push(Row {
+            calls: std::mem::take(&mut calls),
+            entry,
+            relation: n.name().into(),
+            op: n.op(),
+            args: J::Null,
+            stmt: None,
+            wit: None,
+            after: vec![("refusal", J::Str(format!("PoolWithdrawForm({})", t.form)))],
+        });
+    }
+    let _ = (mname, &t.psid, t.off);
+    Ok(rows)
+}
+
+const ENTRY_INPUTS: [&str; 3] = [
+    "entries-fixture.json",
+    "../entries-fixture.schema.json",
+    "typed.json",
+];
+
+/// the row file of token `v`'s row `k`
+fn entry_file(v: &str, k: usize) -> String {
+    format!("entries/{}-{k}.json", cheat_file(v))
+}
+
+/// the stage: `entries.json` and the row files; `only` (the tests' `--tokens`) restricts the rows written to those
+/// variants, the assignment of variants to tokens made over the whole fixture as without it
+fn entries(dir: &Path, only: Option<&[String]>) -> Result<Vec<(String, String)>, String> {
+    let read = |f: &str| fs::read(dir.join(f)).map_err(|_| format!("MISSING {f}"));
+    let mut inputs = Vec::new();
+    for f in ENTRY_INPUTS {
+        inputs.push(format!("\"{f}\":\"{}\"", sha256(&read(f)?)));
+    }
+    let text = |f: &str| -> Result<J, String> {
+        jparse(&String::from_utf8(read(f)?).map_err(|_| format!("{f}: not UTF-8"))?)
+            .map_err(|e| format!("{f}: {e}"))
+    };
+    let (fix, sch, typed) = (
+        text(ENTRY_INPUTS[0])?,
+        text(ENTRY_INPUTS[1])?,
+        text(ENTRY_INPUTS[2])?,
+    );
+    schema_check(&fix, &sch)?;
+    let types = Types::of(&typed)?;
+    // the encoder first reproduces every ctx row of typed.json (clientkeys' stage)
+    for r in typed.arr("ctx")? {
+        if types.hash_struct(r.s("struct")?, r.at("value")?)? != r.w("ctx")? {
+            return Err(format!(
+                "EIP-712: typed.json's ctx row {} {} differs",
+                r.s("relation")?,
+                r.s("flags")?
+            ));
+        }
+    }
+    let fx = fixture_of(&fix)?;
+    let recipient = fx.recipient(&fix)?;
+    let plans = plan(&fx.tokens)?;
+    if let Some(o) = only {
+        if let Some(v) = o
+            .iter()
+            .find(|v| !fx.tokens.iter().any(|t| t.variant == **v))
+        {
+            return Err(format!("--tokens: no fixture token {v}"));
+        }
+    }
+    let mut files = Vec::new();
+    let mut toks = Vec::new();
+    for (t, (spends, refusals)) in fx.tokens.iter().zip(&plans) {
+        if only.is_some_and(|o| !o.contains(&t.variant)) {
+            continue;
+        }
+        let rows = script(&fx, t, spends, refusals, &types, &recipient)?;
+        let mut out = Vec::new();
+        for (k, r) in rows.into_iter().enumerate() {
+            let mut f: Vec<(&str, String)> = vec![
+                ("k", k.to_string()),
+                ("entry", q(r.entry)),
+                ("relation", q(&r.relation)),
+                ("op", r.op.to_string()),
+                ("args", jtext(&r.args)),
+            ];
+            for (name, v) in &r.after {
+                f.push((name, jtext(v)));
+            }
+            f.push(("merkle", jtext(&J::Arr(r.calls))));
+            if let Some(st) = &r.stmt {
+                let file = entry_file(&t.variant, k);
+                let mut body = vec![
+                    format!("  \"variant\": \"{}\"", t.variant),
+                    format!("  \"k\": {k}"),
+                    format!("  \"stmt\": \"{}\"", hex(st)),
+                ];
+                f.push(("stmtLen", st.len().to_string()));
+                f.push(("stmtKeccak", q(&hex(&keccak(&[st])))));
+                if let Some(w) = &r.wit {
+                    let pf = pqz_ffi::pool::prove_seeded(r.op, st, w, SEED).map_err(|_| {
+                        format!(
+                            "{} row {k} {}: the honest prover refused",
+                            t.variant, r.relation
+                        )
+                    })?;
+                    if !pqz_ffi::pool::verify(r.op, st, &pf).unwrap_or(false) {
+                        return Err(format!(
+                            "{} row {k} {}: its proof does not verify",
+                            t.variant, r.relation
+                        ));
+                    }
+                    f.push(("proofLen", pf.len().to_string()));
+                    f.push(("proofKeccak", q(&hex(&keccak(&[&pf])))));
+                    body.push(format!("  \"proof\": \"{}\"", hex(&pf)));
+                } else {
+                    // step 1's op-1 statement only (as step1.json): its proof is op 1's, under the depositor's key
+                    f.push(("proof", "null".into()));
+                }
+                f.push(("rowFile", q(&file)));
+                files.push((file, format!("{{\n{}\n}}\n", body.join(",\n"))));
+            }
+            out.push(obj(&f));
+        }
+        toks.push(format!(
+            "    {{\"variant\":\"{}\",\"address\":\"{}\",\"verifyMode\":{},\"associationMode\":{},\"assocStep\":{},\"spends\":[{}],\"refusals\":[{}],\"rows\":[\n      {}\n    ]}}",
+            t.variant,
+            hex(&t.addr),
+            u8::from(t.off),
+            t.assoc,
+            t.assoc_step,
+            spends.iter().map(|n| q(n.name())).collect::<Vec<_>>().join(","),
+            refusals.iter().map(|n| q(n.name())).collect::<Vec<_>>().join(","),
+            out.join(",\n      ")
+        ));
+    }
+    let doc = format!(
+        "{{\n{}\n}}\n",
+        [
+            "  \"generator\": \"pqz-core/ffi/src/bin/pqz-pool-vectors.rs entries (pqz-pool L2 Task 9 Step 3b)\"".to_string(),
+            "  \"status\": \"UNAUDITED; fixed prover seed 32 x 0x03 under test-hooks: no proof here is zero knowledge\"".into(),
+            format!("  \"inputs\": {{{}}}", inputs.join(",")),
+            format!("  \"set\": \"{SET}\""),
+            format!(
+                "  \"comment\": \"Per fixture token an ordered script of entries on a fresh token (empty trees, deposit count 0): \
+                 one hidden deposit for its one spend (step 1, the token's op-1 statement to POOL_SINK from the fixture's depositor \
+                 account, direct call, BUNDLE, the folded memoHash, no proof here; step 2, NOTE-IN), one public deposit (the first \
+                 denomination), the ASP root under NAMED_ASP, then the spend (step B after step A, the link after a linked \
+                 withdraw), under CHAIN_DERIVED the exclusions (direct of deposit 0, relayed of the public \
+                 one), then the entries the token's form refuses. Each row's merkle list: the op 13 calls a PRECOMPILE \
+                 token makes for it (contract spec section 10.1), in order, each answered by pqz-ffi's precompile entry \
+                 (status, len, output); none on an OFFCHAIN token. One row per entry kind per token (owner 2026-12-14): the spend \
+                 kinds spread over each matrix's tokens, the token's own letters. Payout recipient and fee recipient {}, relayer 0, validUntilBlock {ENTRY_VALID_UNTIL}, empty \
+                 delivery. ctx is the EIP-712 hashStruct of the entry's struct (PQP-0109).\"",
+                hex(&recipient)
+            ),
+            format!("  \"tokens\": [\n{}\n  ]", toks.join(",\n")),
+        ]
+        .join(",\n")
+    );
+    files.push(("entries.json".into(), doc));
+    Ok(files)
+}
+
+/// the stage's problems in `dir`, [] if none (its inputs' sha256 first: STALE_INPUT)
+fn check_entries(dir: &Path) -> Vec<String> {
+    let Ok(have) = fs::read_to_string(dir.join("entries.json")) else {
+        return vec!["MISSING entries.json".into()];
+    };
+    let mut bad = Vec::new();
+    for f in ENTRY_INPUTS {
+        let want = field(&have, f).unwrap_or("");
+        match fs::read(dir.join(f)) {
+            Ok(b) if sha256(&b) == want => {}
+            _ => bad.push(format!("STALE_INPUT {f}")),
+        }
+    }
+    if !bad.is_empty() {
+        return bad;
+    }
+    let files = match entries(dir, None) {
+        Ok(x) => x,
+        Err(e) => return vec![e],
+    };
+    for (path, text) in &files {
+        if fs::read_to_string(dir.join(path)).ok().as_deref() != Some(text.as_str()) {
+            bad.push(format!("{path} differs"));
+        }
+    }
+    if let Ok(rd) = fs::read_dir(dir.join("entries")) {
+        for e in rd.flatten() {
+            let p = format!("entries/{}", e.file_name().to_string_lossy());
+            if !files.iter().any(|(x, _)| *x == p) {
+                bad.push(format!("{p} not written by this stage"));
+            }
+        }
+    }
+    bad
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let base = match args.iter().position(|a| a == "--dir") {
@@ -2259,6 +3971,29 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("entries") => {
+            let only: Option<Vec<String>> = args
+                .iter()
+                .position(|a| a == "--tokens")
+                .map(|i| args[i + 1].split(',').map(String::from).collect());
+            match entries(&dir, only.as_deref()) {
+                Ok(files) => {
+                    fs::create_dir_all(dir.join("entries")).expect("the entries directory");
+                    for (path, text) in &files {
+                        fs::write(dir.join(path), text).expect("write an entries-stage file");
+                    }
+                    println!(
+                        "pqz-pool-vectors entries: wrote {} files under {SET}/",
+                        files.len()
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    println!("pqz-pool-vectors entries: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("--check") => {
             let only = args
                 .get(1)
@@ -2294,6 +4029,9 @@ fn main() -> ExitCode {
                 if SET == "n2304-kmax4096" {
                     done.extend(["cheat.json", "cheats/"]);
                 }
+                // stage entries (L2 Task 9 Step 3b): from the forge fixture of this set
+                bad.extend(check_entries(&dir));
+                done.extend(["entries.json", "entries/"]);
             }
             if bad.is_empty() {
                 println!(
@@ -2308,7 +4046,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "usage: pqz-pool-vectors notes | merkle | proofs | dearest | --check [notes | merkle] [--dir DIR]"
+                "usage: pqz-pool-vectors notes | merkle | proofs | entries [--tokens V,V] | dearest | --check [notes | merkle] [--dir DIR]"
             );
             ExitCode::from(2)
         }

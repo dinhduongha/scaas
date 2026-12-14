@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Task 9's mutants (plan 2026-12-05-pqz-anonymity-l2): the two verification paths of a pool proof (PQP-0060, PQP-0061),
-the opTags (PQP-0041) and the id op 1's verdict keeps. Loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers
-in scope. UNAUDITED tooling."""
+the opTags (PQP-0041), the id op 1's verdict keeps, the fixture builders (Q1) and the stage `entries` (Step 3b). Loaded
+by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in scope. UNAUDITED tooling."""
 
 CORE = "smartcontracts/evm/src/pqz/PqzCore.sol"
 LAYER = "smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol"
@@ -23,6 +23,18 @@ def r(name, old, new, test):
         f"set-n2304-kmax4096,test-hooks --test pool_fixture -- {test} --exact"
     )
     return (name, [(FIX, old, new)], cmd, test)
+
+
+GEN = "pqz-core/ffi/src/bin/pqz-pool-vectors.rs"
+
+
+def e(name, old, new, test):
+    """A stage `entries` mutant (Step 3b): the one test of pqz-ffi's tests/pool_entries.rs at the default set."""
+    cmd = (
+        'cd pqz-core/ffi && "$CAPPED" cargo test --release --offline -j2 --no-default-features --features '
+        f"pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- {test} --exact"
+    )
+    return (name, [(GEN, old, new)], cmd, test)
 
 
 MUTANTS = [
@@ -103,5 +115,44 @@ MUTANTS = [
         "            pi: h::pool_dom(&chain_uid, &token),\n",
         "            pi: pi(),\n",
         "honest_at_takes_the_tokens_values",
+    ),
+    # Step 3b: the stage `entries` (pqz-ffi, feature test-hooks)
+    e(
+        "entries-ignores-fixture-token",
+        "    let at0 = At::of(cid, t.addr, fx.chain_uid);\n",
+        "    let at0 = At::of(cid, [0x11; 20], fx.chain_uid);\n",
+        "entries_two_tokens_two_statements",
+    ),
+    e(
+        "entries-schema-unchecked",
+        "    schema_check(&fix, &sch)?;\n",
+        "    let _ = (&fix, &sch);\n",
+        "entries_refuses_schema_violation",
+    ),
+    # Step 3c: the op 13 calls the stage records
+    e(
+        "entries-merkle-call-dropped",
+        "        if rec {\n            self.path_call(i, &ZERO8, &self.root(), calls)?;\n        }\n",
+        "",
+        "entries_records_merkle_calls",
+    ),
+    e(
+        "entries-merkle-root-not-chained",
+        "                self.front[t] = dec8(&out[64..]);\n",
+        "                let _ = t;\n",
+        "entries_merkle_calls_chain",
+    ),
+    e(
+        "entries-assoc-leaf-constant-pi",
+        "        h::sponge(m, h::TAG_ASP, &t.pi, &label)\n",
+        "        h::sponge(m, h::TAG_ASP, &pqzh_ligero::pool::fixture::pi(), &label)\n",
+        "entries_assoc_leaf_takes_token_pi",
+    ),
+    # slim rows (controller 2026-12-14, item 4): the poolAssocStep 2 token's step-2 association PATH
+    e(
+        "entries-step2-assoc-path-dropped",
+        "            asp.path_insert(asp_leaf(dep_no), &mut calls, rec)?;\n",
+        "            let _ = dep_no;\n",
+        "entries_records_merkle_calls",
     ),
 ]
