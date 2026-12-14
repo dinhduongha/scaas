@@ -139,10 +139,17 @@ def main(src, cal, ts, out, *flags):
     multi = "--fndsa-multi" in flags
     if multi:
         m, mst = cs.get("fndsaMulti"), cs.get("fndsaMultiSelftestGas")
+        # review B-3: the shape first (a list of seven objects of exactly k and gas, each an int, never a bool or a
+        # float), then the values (k 3 .. 9 each once, gas positive): a named refusal, never a trace
         if (
             type(m) is not list
-            or sorted(r.get("k") for r in m if type(r) is dict and set(r) == {"k", "gas"}) != list(MULTI_K)
-            or any(type(r["gas"]) is not int or r["gas"] <= 0 for r in m)
+            or len(m) != len(MULTI_K)
+            or any(
+                type(r) is not dict or set(r) != {"k", "gas"} or type(r["k"]) is not int or type(r["gas"]) is not int
+                for r in m
+            )
+            or sorted(r["k"] for r in m) != list(MULTI_K)
+            or any(r["gas"] <= 0 for r in m)
             or type(mst) is not int
             or mst <= 0
         ):
@@ -403,6 +410,12 @@ def check():
             ("gas 0", dict(fndsaMulti=[dict(mrows[0], gas=0)] + mrows[1:])),
             ("no self-test price", dict(fndsaMultiSelftestGas=None)),
             ("self-test price 0", dict(fndsaMultiSelftestGas=0)),
+            # review B-3: the rows' shape checked before any row is read further
+            ("an eighth row 'x'", dict(fndsaMulti=mrows + ["x"])),
+            ("k 3.0", dict(fndsaMulti=[dict(mrows[0], k=3.0)] + mrows[1:])),
+            ("k true", dict(fndsaMulti=[dict(mrows[0], k=True)] + mrows[1:])),
+            ("gas 1.0", dict(fndsaMulti=[dict(mrows[0], gas=1.0)] + mrows[1:])),
+            ("an extra key", dict(fndsaMulti=[dict(mrows[0], x=1)] + mrows[1:])),
         ):
             mcal(**bad)
             if bad.get("fndsaMultiSelftestGas", 1) is None:

@@ -689,7 +689,8 @@ TASKS = {
         ),
         (
             "add-schedule.py accepting a calibration output without a row",
-            [(ADD_SCHED, "!= list(MULTI_K)", "!= list(MULTI_K)[: len(m)]")],
+            [(ADD_SCHED, "            or len(m) != len(MULTI_K)\n", ""),  # Task 15 item 8's length check, too
+             (ADD_SCHED, "!= list(MULTI_K)", "!= list(MULTI_K)[: len(m)]")],
             "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
             "AssertionError: --fndsa-multi a missing row",
         ),
@@ -748,6 +749,13 @@ TASKS = {
             [(CAL_MULTI, "kv.Value > RowLimitMs", "kv.Value > double.MaxValue")],
             plugin_test("FnDsaMulti_t_k_over_the_row_limit_stops_the_run"),
             "  Failed FnDsaMulti_t_k_over_the_row_limit_stops_the_run",
+        ),
+        # item 8 (B-3, CTR-PQZ-0053): add-schedule.py checks the rows' shape before it reads them
+        (
+            "add-schedule.py: the type check on k dropped",
+            [(ADD_SCHED, ' or type(r["k"]) is not int', "")],
+            "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
+            "AssertionError: --fndsa-multi k 3.0",
         ),
     ],
 }
