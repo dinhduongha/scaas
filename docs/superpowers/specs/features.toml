@@ -252,7 +252,7 @@ a = "–"
 name = "Public wraps"
 specs = ["2026-12-04-public-wraps.md"]
 plans = ["2026-12-04-public-wraps.md"]
-note = "Spec and plan join `dev` with branch `docs-to-dev-20261214`. S◐: the publish order PWR-0016 as rewritten by the owner rulings of 2026-12-14 had three Codex rounds (2026-12-14: three P2, then one, then one, each fixed); its re-review is owed. This row is the review record the spec refers to. Part B waits for the pool releases (PWR-0011)"
+note = "Spec and plan join `dev` with branch `docs-to-dev-20261214`. S◐: the publish order PWR-0016 as rewritten by the owner rulings of 2026-12-14 had four Codex rounds (2026-12-14: three P2, then one, one and one, each fixed); its re-review is owed. This row is the review record the spec refers to. Part B waits for the pool releases (PWR-0011)"
 
 [[feature.part]]
 name = "Part A: factory entry, node, SDK"

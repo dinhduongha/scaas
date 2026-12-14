@@ -460,7 +460,10 @@ checks over the whole.
     shared env-shape check instead, and the two local anvil tests keep their literal env and are named, unchanged
     (re-review 2 of 2026-12-14, B-6); an inventory test fails on an executable publisher that is not listed. **A
     pool release exists only at a set with a pool** (`PqzSet.HAS_POOL`; re-review 2, B-5): at the set without one
-    the guard is not entered and the PQZ kinds are published as at `dev`.
+    the guard is not entered and the PQZ kinds are published as at `dev`. **The SDK's approval entry is a publishing
+    path too** (re-review 3 of 2026-12-14, B-8): `UAApproveTokenRelease` of kinds 4 / 5, which the CLI and every
+    generated binding reach, takes the same rows before its signature is made; Task 27 states its properties, its
+    inputs and its tests.
 16. **The group ends of ARCH-POS-0043 (owner 2026-12-09)** (re-review 2026-12-09, A-3; adjudicated, ARCH-POS-0037):
     after **Task 9** (the last task that edits `pqz-core/` and the shared base `PqzCore`, `PqzStateLib`; Part C
     replays `entries.json` built on that tree), after **Task 24** (the last task that can edit `src/` before Task 26's
@@ -2797,6 +2800,8 @@ Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measure
 **Files:** Modify `smartcontracts/evm/script/DeployBase.sol`, `script/pqz/e2e.py` (the standalone publisher: its
 release loop and the order of its first registration), `script/onchain/pq.py`, `script/onchain/PqzKeys.s.sol`,
 `script/onchain/WrapLimits.s.sol` (the on-chain run's three publishers: the env-shape check before their sends),
+`clients/scaas-sdk` (the approval entry's check in the one preparation path of `src/admin.rs`, with its tests) and
+`clients/scaas-cli` (no check of its own: a test of its command; re-review 3, B-8),
 `script/onchain/mldsa_on_pqz.py` with `script/onchain/test_mldsa_on.py` and `test/governance/GovDeploy.t.sol` (the
 two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.sol`, `script/deploybook.py`,
 `script/verify-blockscout.sh`, `test/helpers/Catalogue.sol` (`closureLibs`), `test/v2/LinkClosure.t.sol`,
@@ -2808,7 +2813,8 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
 - **Every path that publishes passes it** (B-1). A kind 4 / 5 pool release reaches the catalogue two ways: through
   an approval, or by the native admin's own `deployTokenImplementation`, which needs none (`OpenFactory`'s deploy
   gate passes the admin's own call). Both are in this tree: `DeployBase`'s PQZ release path and `script/pqz/e2e.py`'s
-  release loop deploy as the admin. The guard runs before each approval is created and before each such deploy; a
+  release loop deploy as the admin, and the SDK signs and self-relays an approval (the item "The approval route
+  of the SDK and the CLI", below). The guard runs before each approval is created and before each such deploy; a
   refusal sends nothing: no approval, no catalogue row (the kind's `latestVersion` unchanged). At a set with a
   pool both publish the PQZ kinds only under an env that carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, the
   pointer this task stores; Task 7 left it 0): they never publish the one-dependency env of the next item.
@@ -2842,19 +2848,65 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   | `script/onchain/Misc.s.sol` | kind 0 only (the factory's release paths and their negatives) | no PQZ kind | none |
   | `script/DeploySend.s.sol`, `script/deploy_batch.py` | nothing of their own: they send and account `DeployBase`'s plan | — | `DeployBase`'s guard, before the plan is made |
   | `test/**`: the forge tests and their helpers (`Catalogue.sol`, `ProbeModules.sol`; several deploy a kind directly, `test/pqz/PqzWrapped.t.sol` kind 5; the selector audit's JSON) | releases in forge's EVM | any | none (no chain); a class, by its directory |
-  | `scaas-node/src/guard.rs` (the relayer refuses the call as a job, `RELEASE_NOT_A_JOB`), `clients/ua-rs/src/admin.rs` (a comment on the release key) | nothing: they name the call and send none | — | none; named in the inventory |
-  | `runs/**`, `pqz-core/nethermind/chain/RUNBOOK.md` | nothing: run records and a runbook, text | — | none; a class (not code: `runs/`, `*.md`) |
+  | `clients/scaas-sdk/src/admin.rs` (`UAApproveTokenRelease`: prepared by the one router path, signed, then self-relayed by `src/op/`; no node row, CTR-GOV-0023), with the SDK's own tables that name the entry (`src/op/prepared.rs`, `src/surface.rs`, `src/binding_list.rs`) | the approval of any token kind, on the factory the request names | whatever env the factory holds at the request's `envVersion` | the guard, before the signature ("The approval route", below) |
+  | `clients/scaas-cli/src/calls.rs` (`admin ua-approve-token-release`), the generated bindings (`clients/scaas-sdk/bindings/**`, `clients/scaas-sdk/ffi/src/frb_generated.rs`) | the same approval: each calls the SDK's entry and holds no path of its own | the SDK's | the SDK's guard; no copy. The CLI by its path, the bindings a class, by their directories |
+  | `scaas-node/src/guard.rs` (the relayer refuses the call as a job, `RELEASE_NOT_A_JOB`), `scaas-node/src/typed.rs`, `clients/ua-rs/src/admin.rs`, `clients/ua-rs/src/wallet/{eip712.rs,entries/router.rs}`, `clients/ua-rs/tests/{admin,entries}.rs`, `clients/clientkeys/{src/evm.js,scripts/typed-ops-vectors.mjs,test/typed-ops.test.js}`, `clients/zether-prover/tests/typed_ops.rs`, `smartcontracts/vectors/typed/typed_ops.json`, `clients/scaas-sdk/gas/{inputs.json,gas-8037-table.json,reference/GovernanceRouter.json}` | nothing: the typed struct, its digest, the calldata, vectors and gas rows; none sends to a node | — | none; named in the inventory, each by its path |
+  | `runs/**`, `pqz-core/nethermind/chain/RUNBOOK.md` | nothing: run records and a runbook, text, and three files kept with a record (a forge probe, a mutant list, a gas reader) that send nothing | — | none; a class (`runs/`, `*.md`) |
 
   **The inventory's scope** (re-review 2, B-6): an executable publisher is a script, tool or test that builds the
-  release deploy or its approval and sends it to a node. Each is listed by its path, the two classes above are
-  listed as classes, and a file that names the call and is in neither fails the test. About fifty tracked files
-  name the call at `dev`, most of them forge tests and run records.
+  release deploy or its approval and sends it to a node. Each is listed by its path, the classes above (the forge
+  tests, the records, the SDK's generated bindings) are listed as classes, and a file that names the call and is in
+  none fails the test. **The names are matched in every spelling the tree uses** (re-review 3, B-8):
+  `deployTokenImplementation`, and the approval without regard to case and to `_` or `-` between its words
+  (`approveTokenRelease`, `UAApproveTokenRelease`, `mtxApproveTokenRelease`, `approve_token_release`,
+  `approve-token-release`). Read that way 97 tracked files name the call at `dev` `854e3f110`: 22 forge tests, 24
+  run records and runbooks, 21 generated bindings and 30 others, each of the 30 a row above. Old: "about fifty",
+  from a search for the two camel-case names alone, which did not see the SDK, the CLI or any `UAApproveTokenRelease`.
+  The generic `UAApproveRelease` approves no token kind (`OpenFactory._domain` refuses the token and DEX classes,
+  `ClassReserved`), and `UAApproveDexRelease` no PQZ kind: neither is a publisher of this inventory.
 
   **The env-shape check:** each of the three on-chain publishers passes its release's env through one shared check
   before its `publishTokenEnv` and its deploy: exactly one dependency and it is zero, else refused by name
   (`PUBLISH_HARNESS_ENV`) with nothing sent. A harness that wants a pool on its tokens, or a verifier in its env,
   moves to the guard. One helper per language holds the guard and this check (the Solidity scripts import it, `pq.py`
   takes it from the module `e2e.py` uses); no script carries a copy.
+- **The approval route of the SDK and the CLI** (re-review 3 of 2026-12-14, B-8; read at `dev` `854e3f110`).
+  `Admin`'s `UAApproveTokenRelease` entry prepares the approval from named fields through the router path every
+  admin row shares, the signer's key signs it, and `Op::submit` simulates and broadcasts it from a payer's own key
+  (CTR-GOV-0023: release management is no node job, so self-relay is its one way). The factory then holds a live
+  approval and anyone deploys under it. PWR-0016 binds the order to the approval, so this route takes the guard:
+  - **Scope:** `UAApproveTokenRelease` whose `kind` is 4 or 5. Every other kind and every other admin row is
+    prepared as at `dev`, with no read added.
+  - **Inputs** (nothing new is asked of the caller): the request's own fields, namely the chain, the factory
+    (`target`), `kind` and `envVersion`; and reads at the chain's nodes (the SDK's node list,
+    [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)): the env the factory holds for that kind and version
+    (`tokenEnvOf`), the precompile's op 6 and op 15 answers, the sink pointer's data, and the `0x0142` lists of the
+    line that starts at the env's registry. An env version is write-once on the factory (`EnvAlreadyPublished`), so
+    the env judged is the env the deploy will use. **The env is published first:** a version the factory does not
+    hold yet, or an env with no dependency (no PQZ kind validates without one), is refused by name
+    (`PUBLISH_ENV_UNPUBLISHED`): the hashes of an approval do not name an env, and an approval made ahead of its env
+    would bind whatever is published there later.
+  - **The rows are the guard's**, with the same names and the same reads: the env without a verifier (the pointer
+    alone, no call to the precompile's address), this set's precompile (the schedule, the pointer, kind 5's key on
+    the line), `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`, `PUBLISH_PRECOMPILE_UNREAD` (a read that fails or does not
+    complete at the nodes is this row, never an absence). The Rust helper is the third holder of the guard beside
+    the Solidity and the Python one; the refusal names are the same strings in the three.
+  - **The set is the build's** (controller call, the owner may override). The approval's hashes do not name the
+    release's set, and an SDK build carries one set, as the deploy script is compiled at one. With an env that
+    names a verifier the route therefore reads op 6 at every build, the one whose set has no pool included: an
+    answer other than this build's `SELFTEST` is row 3 or row 4, and the refusal's text names both origins (the env
+    is wrong for the chain, or this build's set is not the chain's). A build at the set without a pool whose own
+    word is answered, or whose env names no verifier, approves as at `dev`: no schedule, no op 15, no pointer, no
+    key. Reason: without the read, a build at that set pointed at a chain of a set with a pool would approve its
+    pool release before the schedule. The other choice: the guard not entered at that build, as in `DeployBase`,
+    with that case a stated limit.
+  - **Before the signature, on every signing path.** In a refused row no signature over the struct is made and
+    nothing is sent: a single signer, each member's part of an `msig` or `bls12381-multi` signer, and an operation
+    signed again all start from the same prepared request, and the check precedes it. A passing row leaves the
+    route as it is: the signed approval is self-relayed by any payer and consumed by an open deploy.
+  - **Stated limit.** The check binds what this tree signs. A signature made by another tool over the same struct
+    is the holders' own act: the contract authorizes it, any payer relays it (the SDK's import path included,
+    which relays a signed call and authorizes none), and no tool of this tree sees it first.
 - **The env that names no `PqzKeyVerifier`** (B-2; row 1): published after the sink pointer check alone, with no
   call to the precompile's address and no key asked, kind 5 included. Today `DeployBase`'s PQZ path refuses a
   missing `PQZ_KEY_VERIFIER` outright, so the row cannot be reached from `deploy.sh evm`: this task replaces that
@@ -2897,7 +2949,11 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   rulings 2026-12-14; the one guard, controller call 15; the precompile is read by the call `06 00000000`):
   `test_publishOrder_refusedBeforeSchedule` (this set's precompile, the call succeeds with `PqzSet.SELFTEST`: the
   script checks that op 15 answers `POOL_SELFTEST` at the head block and that the pointer is stored, before the
-  approval; the control, the same chain with the pool rows and the pointer, passes);
+  approval. The refused case and its control differ in the schedule alone (re-review 3, B-9): the same env of two
+  dependencies, the verifier and the sink slot holding the correct stored pointer, on the priced stand-in; under
+  the pre-pool schedule it is refused for the schedule, with the op 15 call count one, the refusal's line naming
+  the schedule and not the pointer, and nothing approved or published; with the complete schedule activated on the
+  same chain it is published);
   `test_publishOrder_envVerifierNoPrecompile_refused` (no precompile, the call succeeds with no data, and a second
   row with another set's word, the pointer stored in both: refused `PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`, nothing
   approved or published, no op 15 read; the control: the same chain answering `PqzSet.SELFTEST` with the pool rows
@@ -2927,14 +2983,39 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   list the test holds, with its treatment as the table above, or in one of the table's two classes (a forge test
   under `smartcontracts/evm/test/`; a record that is not code); a file under the guard or the env-shape check
   calls the shared helper on the env it publishes, before its send: an import or a mention alone does not pass
-  (re-review 2, B-6). Negatives on a temp copy of the tree, one change each: a new script naming the deploy,
-  off the list; a listed on-chain publisher with its call of the check removed, the import kept; the control: the
-  tree as it is);
+  (re-review 2, B-6). The names are matched in every spelling the inventory's scope lists (re-review 3, B-8).
+  Negatives on a temp copy of the tree, one change each: a new script naming the deploy,
+  off the list; a new Rust file naming `approve_token_release`, off the list; a listed on-chain publisher with its
+  call of the check removed, the import kept; the control: the tree as it is);
   `test_publishOrder_noPoolSet_published` (re-review 2, B-5; at the set without a pool, in that set's lane: kinds
   4 and 5 under an env that names a verifier, on the priced stand-in with the pre-pool schedule, the only one the
   plugin loads there: published, the op 15 call count zero, one dependency in the env, the `0x0142` lists empty;
-  the control is `test_publishOrder_refusedBeforeSchedule` at a set with a pool, the same env and schedule
-  refused. The other publish-order tests read the set: they run at the three sets with a pool);
+  the control is `test_publishOrder_refusedBeforeSchedule` at a set with a pool: the same verifier and the same
+  pre-pool schedule, and the env that set requires, a second dependency holding the correct stored sink pointer
+  (re-review 3, B-9; was "the same env and schedule", under which the control could refuse for the missing pointer
+  and show nothing of the schedule check): refused for the schedule with one op 15 call, then published once the
+  complete schedule is active. The other publish-order tests read the set: they run at the three sets with a pool);
+  the approval route (re-review 3, B-8; in `clients/scaas-sdk`, on a local chain whose precompile address holds
+  the priced stand-in, a factory with the env published and a registry line): `test_approvalRoute_refusedBeforeSchedule`
+  (kind 4, a set with a pool, the env naming the verifier and the correct stored pointer, the pre-pool schedule:
+  the entry refuses for the schedule, the signer's key is asked for no signature, no transaction is sent and the
+  factory's approval of that key is not live; then the complete schedule is activated and nothing else changes:
+  the same request is prepared, self-relayed by a payer that is not the signer, the approval is live, and a deploy
+  sent by an account that is not the admin consumes it); `test_approvalRoute_rows` (row 1: approved on the pointer
+  alone, the call count at the precompile's address zero, and refused on a pointer whose data differs; rows 3 and
+  4 by their names; kind 5 refused while the line holds no proven key and approved after one; an `envVersion` the
+  factory does not hold and an env of no dependency refused `PUBLISH_ENV_UNPUBLISHED`; the control that the guard
+  is kinds 4 / 5's: a kind 0 approval on the same chain under the pre-pool schedule is prepared with no read of
+  the env or the precompile); `test_approvalRoute_everySigner` (in a refused row, each signing path the SDK has
+  for the struct, a single signer, a member's part of an `msig` and of a `bls12381-multi` signer, an operation
+  signed again, makes no signature; the list of paths is read from the SDK's signing entries, so a new one fails
+  the test until it is on it); `test_approvalRoute_noPoolSetBuild` (a build at the set without a pool: the env
+  naming a verifier and the stand-in answering that set's `SELFTEST` under the pre-pool schedule is approved with
+  the op 15 call count zero; the same build against a stand-in answering another set's word is refused row 3);
+  in `clients/scaas-cli`, `test_cli_approveTokenRelease_refused` (`admin ua-approve-token-release` in a refused
+  row exits non-zero with the refusal's name and sends nothing; in the passing row it submits);
+  `test_publishOrder_namesAgree` (stdlib: the refusal names of the Solidity, the Python and the Rust helper are one
+  set of strings);
   `test_harnessEnv_shape` (the shared check, in each language: one zero dependency passes; a verifier named, a
   second dependency, an empty list: each refused `PUBLISH_HARNESS_ENV` before any send) and
   `test_harnessRelease_holdsNoPool` (a release of kinds 4 and 5 under the one-dependency zero env, as the three
@@ -2962,7 +3043,10 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   verification of every deployed contract, the libraries and the four `<Kind>O` modules included.
 - [ ] **Step 4:** its own tests, G-size (every new row with its form; the ratchet's moved rows old → new),
   `python3 script/test_*.py`, the anvil deploy of the node e2e (`cd scaas-node && ../scripts/capped cargo test
-  --test e2e -- --ignored`).
+  --test e2e -- --ignored`); for the approval route, the SDK job's and the CLI's commands as the header of
+  `.github/workflows/ci.yml` lists them, each through `scripts/capped`, the SDK's anvil e2e (the local gate
+  `sdk-e2e`) where the route's tests need a chain, and the bindings' `--check` if the refusals change the SDK's
+  error surface (the generated files and `surface.rs` then move with it, in this task).
 - [ ] **Step 5: Docs:** the component-doc text of each rule the overview's §2 lists as changed (`ConfidentialConfig`;
   CTR-TOK-0030's group table in `docs/contracts/token-wrappers.md`: the row **O**, id 13, on kinds 4, 5, 12, 13 with
   the pool libraries it links;
@@ -2991,6 +3075,13 @@ two readers that expect kind 5 on a fresh deployment, B-4), `script/KindModules.
   15 answer `…00` equals that set's zero constant, so the schedule check passes) killed by
   `test_publishOrder_noPoolSet_published`'s call count and its published kinds; `harness-helper-imported-only`
   (the check's call removed, its import kept) killed by `test_publishers_inventory`;
+  `approval-route-unguarded` (the check left out of the SDK's entry) and `approval-route-check-after-signature`
+  killed by `test_approvalRoute_refusedBeforeSchedule` (the approval live before the schedule; the signature
+  count); `approval-route-env-unread` (an unpublished env version taken for the env without a verifier) killed by
+  `test_approvalRoute_rows`; `approval-route-single-signer-only` (the check on one signing path) killed by
+  `test_approvalRoute_everySigner`; `approval-route-no-pool-build-unread` (op 6 not read at the build without a
+  pool) killed by `test_approvalRoute_noPoolSetBuild`; `publisher-rust-off-the-list` killed by
+  `test_publishers_inventory`;
   `closure-omits-hash-lib` killed by
   `test_closure_poolRelease_kinds_4_5_12_13`. **Commit** `pqz-pool L2 T27: pool release,
   LinkClosure pins, deploy scripts, component docs`.

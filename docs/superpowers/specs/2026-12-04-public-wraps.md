@@ -1366,7 +1366,14 @@ node).
   needs no approval** (the factory's deploy gate passes its call; review of 2026-12-14, B-1), so the same checks
   come before that deploy too: every script that publishes as the admin, the deploy script and the standalone
   `script/pqz/e2e.py` alike, makes them before its publishing send, and a refusal leaves no approval and no
-  catalogue row. **What a pool release is** (re-review of 2026-12-14, B-1; controller call, the owner may
+  catalogue row. **The SDK's approval entry signs the same approval** (re-review 3 of 2026-12-14, B-8):
+  `UAApproveTokenRelease`, which the CLI and the generated bindings reach and a payer self-relays
+  ([CTR-GOV-0023](../../decisions/CTR-GOV-0023.md): release management is no node job). For kinds 4 / 5 it makes
+  the same checks before the signature, on the env the factory holds at the approval's `envVersion`; an env not
+  yet published is refused by name (`PUBLISH_ENV_UNPUBLISHED`), since the approval's hashes name no env. It judges
+  by the set its build carries, so with an env that names a verifier it reads op 6 at every build (controller
+  call, the owner may override; owner: no). A signature made by another tool is the holders' own act and outside
+  this check. **What a pool release is** (re-review of 2026-12-14, B-1; controller call, the owner may
   override; owner: no): a kind 4 / 5 release at a set with a pool (`PqzSet.HAS_POOL`) whose env names a
   `PqzKeyVerifier` or carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, PQP-0005). **At a set without a pool**
   (re-review 2 of 2026-12-14, B-5; `HAS_POOL` false, at `n2816-kmax65536` only, read from the flag and never from
@@ -1381,8 +1388,8 @@ node).
   silently. The on-chain run's scripts publish such releases on factories of their own; they check that env shape
   before they send (`PUBLISH_HARNESS_ENV`) in place of the rows above. The deploy script and `script/pqz/e2e.py`
   never publish that shape at a set with a pool, so a chain without the precompile still gets its pool from the
-  first row. The pool L2 plan's Task 27 lists every publisher with its treatment, under a test that fails on one
-  it does not list. A deployment whose registry line is new holds no proven key: its kind 5 release under a verifier
+  first row. The pool L2 plan's Task 27 lists every publisher with its treatment, the SDK's approval entry among them,
+  under a test that fails on one it does not list. A deployment whose registry line is new holds no proven key: its kind 5 release under a verifier
   env is published in a later run, after the first proven registration. The deploy script makes the same
   checks (the env's verifier; then the precompile's row, op 15's answer and, for kind 5, the `0x0142` list; the sink
   pointer always) as the second guard, and refuses to publish otherwise. Tests (the pool L2 plan's Task 27): this
