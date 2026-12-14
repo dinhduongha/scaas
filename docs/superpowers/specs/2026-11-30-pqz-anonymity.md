@@ -2493,9 +2493,9 @@ Codex review unless marked) it came from.
   Blockscout-verify every deployed contract, the libraries included.
 - **Gas rows** (ARCH-POS-0033: regular and state apart, per chain profile and signer key class, in `reference/` and
   `sdk_gas/`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
-  sets that have a pool as built and at `n2816-kmax65536` once it is a pool set (SPECIFIED, CTR-PQZ-0010; there the
-  hidden deposit's two steps have no row: step 1 is refused `PoolDepositorKindUnfit()` and step 2 is not
-  reachable), for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
+  sets that have a pool as built and at `n2816-kmax65536` once it is a pool set (SPECIFIED, CTR-PQZ-0010; there, for
+  each depositor kind on the set's generated list, step 1's row is the refusal `PoolDepositorKindUnfit()`; step 2
+  has no row only while every kind is listed, and a kind the list no longer holds has both landing rows), for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
 
   | Entry | Variants with a row of their own |
   |---|---|

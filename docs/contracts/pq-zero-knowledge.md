@@ -284,7 +284,9 @@ module form matches the LNP22 proof ring.
 > hidden deposits are off, measured (the entry's second Change of that date: `PoolDepositorKindUnfit()` for
 > every depositor key kind until a kind's hidden ragequit, `C0` and `C1`, is measured to fit 2^24 with regular +
 > state gas within the block; the list is one more constant of every set's block, so `SET_DIGEST` changes at
-> the four sets). Until it is
+> the four sets), and a pool token there refuses an `OFFCHAIN` verifier of a key kind whose verdict puts step B
+> or the link over 2^24 (the third Change of that date: `PoolVerifierKindUnfit()` at pool creation and at every
+> verifier change, a second generated list). Until it is
 > built, every figure and every "no PQZH at `n2816-kmax65536`" of this document states the set as built.
 
 > **Built per parameter set (plan 5h Task 8b–8d):** the sets are `pqz-core/params/sets/<set>/` (`n2048-kmax1024` the frozen

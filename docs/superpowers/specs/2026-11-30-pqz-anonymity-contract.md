@@ -126,7 +126,8 @@ precompile's pool self-test (op 15, PQP-0051) answers another word than `POOL_SE
 `PoolUnsupportedOnThisChain()`, and one whose call fails or returns no word reverts `ProbeGasLow` (above); a
 `CHAIN_DERIVED` token with `hashMatrix = 0` where `poolAssocStep()` is 2 (PQP-0003) reverts `PoolConfigInvalid(2)` (owner
 2026-11-30: such a token takes the Poseidon2-matrix variant). An `OFFCHAIN` token takes the pool under `CUSTOM` only
-(PQP-0060). Creation vectors: `DEFAULT` on kinds 4 / 5 eligible (pool on, the default form) and on each ineligible case
+(PQP-0060), and at a set with unfit verifier kinds only with a verifier off that set's list
+([below](#pool-verifier-kinds)). Creation vectors: `DEFAULT` on kinds 4 / 5 eligible (pool on, the default form) and on each ineligible case
 above (accepted, `poolOn()` false), among them "op 6 passes, op 15 answers `…00`"; `DEFAULT` on a chain without the
 precompile (`SelfTestFailed`, the token's own refusal); `DEFAULT` with a wrong sink pointer (`PoolSinkKeyMismatch`);
 `DEFAULT` and `CUSTOM` with the op 15 call starved (`ProbeGasLow`); `DEFAULT` on kinds 12 / 13 (accepted, off); `OFF`
@@ -146,6 +147,21 @@ each `denominations` case 8, `maxFee` zero on kinds 12 / 13 9. The two stated ex
 `LINEAGE` is 4, and `CHAIN_DERIVED` with the Cauchy matrix where `poolAssocStep()` is 2 is 2. The order of the list is
 the order of the checks, pinned by two-fault rows: `CHAIN_DERIVED` with `LINEAGE` on kind 4 reports 5, the earlier
 check. `OFF` and `DEFAULT` report "the first non-zero one" by the same numbers.
+
+<a id="pool-verifier-kinds"></a>**At a set with unfit verifier kinds** (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md), its third
+Change of that date; SPECIFIED; today `n2816-kmax65536` only, [§10](#n2816-limit)): a token whose pool is on refuses
+`PoolVerifierKindUnfit()`, before any effect, a verifier of a key kind on the set's list. It is checked wherever the
+token checks its verifier's kinds (CTR-PQZ-0028): at `initialize` of an `OFFCHAIN` token with the pool on, after the
+set check above (`PoolUnsupportedSet()`), and at every verifier change, `pqzSetVerifier`'s proposal and its confirm,
+direct and through the router's `mtxPqzSetVerifier` (no pending verifier is written by a refused proposal). The kinds
+read are that check's: the verifier's own, and each member's of an `msig`, so an `msig` with a member of a listed
+kind is refused. The list is a generated constant of `PqzSet`, written by `gen_set.py` from the set's `set.toml` as
+the list of unfit depositor kinds is (PQP-0020), naming each kind; the token reads the list, never the set's name.
+It is empty at the three other pool sets; at `n2816-kmax65536` it holds every verifier kind whose single-key
+verdict puts step B or the link over 2^24, and a kind leaves it only by the measurement §10 states. A token without
+a pool reads it at neither place; a `PRECOMPILE` token has no verifier. The constant is part of the set's generated
+block, so of `SET_DIGEST` (CTR-PQZ-0042), at every set. The count of signatures an `msig`'s quorum signs with is not
+this rule's: it stays the SDK's fit check and §18 Q9 (a) of the overview, as at every set.
 
 <a id="PQP-0003"></a>**PQP-0003 — Fixed at `initialize`:** the pool constant `π` (PQP-0006), the sink key's shared pointer, checked against the expansion (PQP-0005), the
 pool's proof-system id `poolPsid` (the set's id for `hashMatrix`, PQP-0051), the empty-tree root pushed into the root
@@ -1292,9 +1308,9 @@ rules below follow the measured figures]:
 | Shape | Model proof bound | Floor | Against 2^24 |
 |---|---|---|---|
 | Step B, the empty verdict | 239,404 B | 16,663,448 | 113,768 under |
-| Step B, one single-key `mldsa65` verdict | 239,404 B | 16,876,440 | **99,224 over** |
+| Step B, one single-key `mldsa65` verdict (a listed kind: no such token) | 239,404 B | 16,876,440 | **99,224 over** |
 | The link (op 14), the empty verdict | 239,404 B | 16,624,536 | 152,680 under |
-| The link, one single-key `mldsa65` verdict | 239,404 B | 16,837,528 | **60,312 over** |
+| The link, one single-key `mldsa65` verdict (a listed kind: no such token) | 239,404 B | 16,837,528 | **60,312 over** |
 | Hidden ragequit `C1` | 241,966 B | 17,062,808 | **285,592 over** |
 | Hidden ragequit `C0` | 244,528 B | 17,226,648 | **449,432 over** |
 
@@ -1309,26 +1325,29 @@ rules below follow the measured figures]:
   depositor of every note, with its own fit check, proof and depositor authorization; its fit per holder kind at
   this set is measured in the L2 plan's Task 26. The hidden-payout ragequit of a public deposit's note that does
   not fit is refused by the SDK as at every set (`AnonExitUnfit`, zero sends).
-- **A consequence for step B** (not a rule of its own): it fits with the empty verdict and, by the model, not with
-  one single-key `mldsa65` verdict. On an `OFFCHAIN` token whose verifier signs with one ML-DSA-65 key the SDK
-  refuses the hidden withdraw before step A (`AnonContinuationUnfit`, zero sends), so no step A lands whose step B
-  cannot; the public withdraw stays.
-- **The same consequence for the link** (PQP-0036, PQP-0029; not a rule of its own): on a token with the auditor
-  link on, the link transaction releases every withdraw's payout, and by the model it fits with the empty verdict
-  and not with one single-key `mldsa65` verdict. On an `OFFCHAIN` token with the link on whose verifier signs
-  with one ML-DSA-65 key the SDK refuses a linked withdraw, public or hidden, before its first transaction
-  (`AnonContinuationUnfit`, zero sends), so no withdraw lands whose link cannot. By the model such a token has no
-  withdraw that fits at this set; a note leaves it by the ragequit (PQP-0030, which takes no link), whose fit is
-  measured in the L2 plan's Task 26. The link's bound is reported by that plan's Task 4c and measured and
-  recorded in its Task 26, which does not stop for a link row over 2^24 (controller call of 2026-12-14,
-  CTR-PQZ-0010: as step B). It stops in one case: the measured public ragequit does not fit for a token
-  configuration that has no fitting withdraw, where value could be stuck.
+- **A verifier whose verdict does not fit is refused at the entry** ([PQP-0002](#pool-verifier-kinds),
+  `PoolVerifierKindUnfit()`): at pool creation and at every verifier change, so no pool token of this set has a
+  verifier whose step B or link cannot land. The set's list holds every CTR-PQZ-0028 verifier key kind whose
+  single-key verdict puts step B or the link over 2^24 by the model: `mldsa65` (the two rows above); `mldsa44`
+  [computed by the same rule: a 2,420 B signature is 2,432 B of verdict, step B 16,819,096, 41,880 over, the link
+  16,780,184, 2,968 over]; `webauthn-p256`, whose verdict has no fixed length and is counted at the SDK's bound
+  (64,416 B, ≈ 4.1 M at the floor; the SDK file's §10). A native EOA (step B 16,669,592), `secp256k1` and `p256`
+  stay. The L2 plan's Task 4c commits that list, reports each kind's floors at the crate's bounds, adds a kind
+  whose floor there is over and drops none; a kind is dropped only by its Task 26, when the kind's measured step B
+  and link, each with its verdict, fit 2^24 with regular + state gas within the block.
+- **One disposition for every other row** (CTR-PQZ-0010's third Change): no row of a configuration the contract
+  accepts at this set is expected over 2^24; the L2 plan's Task 26 measures them and stops, with the numbers, on
+  any that is over or that no block takes. The hidden-payout ragequit of a listed depositor kind, above, is the
+  one row ruled apart.
 - **The SDK refuses before any irreversible send:** a hidden deposit by a depositor of a listed kind is refused
   before step 1 (`AnonDepositUnavailable`, zero sends). The list is never kept by hand: the SDK reads it from the
   set's generated data (`gen_set.py`'s outputs, written in the same run and from the same `set.toml` field as
   the `PqzSet` constant, beside the set's `SET_DIGEST`) and uses it only for a token whose `pqzSet()` returns
   that digest. With the data missing, or of another digest than the token's, the hidden deposit is refused
-  `AnonDepositUnavailable` with zero sends.
+  `AnonDepositUnavailable` with zero sends. The list of unfit verifier kinds is read from the same data under the
+  same binding (the token's `pqzSet()` for a verifier change, the kind's implementation's for a creation): a pool
+  creation or a verifier change the token would refuse, or one whose data is missing or of another digest, is
+  refused `AnonVerifierKindUnfit` with zero sends.
 - **Every other pool path of this set stays on.** The merged hidden withdraw is off at this set by its own flag
   (PQP-0003), not by this rule.
 

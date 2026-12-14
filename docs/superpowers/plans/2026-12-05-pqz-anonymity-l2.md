@@ -402,12 +402,16 @@ checks over the whole.
    controller call 12), **less the ops the fixture token's `poolWithdrawForm()` refuses**: no token takes an op-10
    row under `p2` or at a set whose `POOL_MERGED_WITHDRAW` is false (nor an op-9 `WITHDRAW-COMMIT` / op-11 row where
    the form is 1), so for those the script's row is the named refusal (`PoolWithdrawForm(uint8)`, no statement and
-   no proof), and L0's own positives of such an op stay L0's and go to the precompile in Task 28. **Less the
-   hidden deposit at a set with unfit depositor kinds** too (today `n2816-kmax65536`; review of 2026-12-14, round
-   2, D-5): step 1's row is the named refusal `PoolDepositorKindUnfit()`, step 2 (op 8) has no entry row since
-   no pending credit exists there, L0's op-8 positives stay L0's and go to the precompile in Task 28, and every
-   note the set's other rows spend comes from the script's public deposits (a `CUSTOM` fixture token with
-   denominations; a `DEFAULT` pool has none, PQP-0002). **The fixture's
+   no proof), and L0's own positives of such an op stay L0's and go to the precompile in Task 28. **The
+   hidden deposit at a set with unfit depositor kinds, by list membership** (today `n2816-kmax65536`; review of
+   2026-12-14, round 2, D-5, and round 3, D-8): the script reads the set's generated list. For a depositor of a
+   listed kind step 1's row is the named refusal `PoolDepositorKindUnfit()`; for a kind the list does not hold,
+   step 1 and step 2 (op 8) are landing rows as at the other pool sets. Step 2 has no entry row only while the
+   list holds every kind (no pending credit exists then): L0's op-8 positives stay L0's and go to the precompile
+   in Task 28, and every note the set's other rows spend comes from the script's public deposits (a `CUSTOM`
+   fixture token with denominations; a `DEFAULT` pool has none, PQP-0002). When Task 26 drops a kind, the fixture
+   is regenerated with that kind's two landing rows. The `OFFCHAIN` fixture token of such a set has a verifier of
+   a kind off the set's list of unfit verifier kinds (Task 4c's property 13). **The fixture's
    fields are a schema**,
    `smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`
    (one row per field: name, type, the token or registry view it is read from): top level `set`, `chainId`,
@@ -1568,9 +1572,10 @@ Both land on the core tree before the one pqz gate (Execution notes).
 **Files** (what changes, and where):
 - **The set's input:** `pqz-core/params/sets/n2816-kmax65536/set.toml`: q, `pqzh = true`, the `[pqzh_preset]`
   block (radices 2 / 5 / 19 / 43 / 431 and the preset), the bumped PQZL labels, the PQZH label, the description
-  and approval lines. `pool_merged_withdraw` stays false. The list of unfit depositor key kinds (property 12; the
-  generator gains the field for every set, empty at the others, and writes it into `PqzSet.sol` and, with the
-  set's `SET_DIGEST`, into the generated outputs the SDK reads: `set.json` and the Rust set constants). The set's
+  and approval lines. `pool_merged_withdraw` stays false. The lists of unfit depositor key kinds (property 12) and of
+  unfit verifier key kinds (property 13): the generator gains both fields for every set, empty at the others,
+  and writes each into `PqzSet.sol` and, with the set's `SET_DIGEST`, into the generated outputs the SDK reads
+  (`set.json` and the Rust set constants). The set's
   present directory is first copied to
   `pqz-core/params/sets/legacy/` (backup, not delete).
 - **Everything generated, by the generators only:** `make.sh n2816-kmax65536 all` (specs, `e_s1`, codegen, rust,
@@ -1639,11 +1644,11 @@ Both land on the core tree before the one pqz gate (Execution notes).
    withdraw form to Task 7, the merged entry's refusal to Task 14 (the two-step form, Task 15, is the path).
 7. **Nothing else moved.** At `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024` every generated file, vector,
    id and pin is byte-identical to before the task, but for exactly these (review of 2026-12-14, round 2, E-3):
-   the generated constant of property 12 (the empty list), its field in `set.json` and the Rust set constants,
-   and **`SET_DIGEST`**. The set identity stays the whole generated block (CTR-PQZ-0042; `gen_set.py`'s
-   `set_digest` takes every constant, as its test of `POOL_MERGED_WITHDRAW` requires), so the new constant is an
+   the generated constants of properties 12 and 13 (two empty lists), their fields in `set.json` and the Rust set
+   constants, and **`SET_DIGEST`**. The set identity stays the whole generated block (CTR-PQZ-0042; `gen_set.py`'s
+   `set_digest` takes every constant, as its test of `POOL_MERGED_WITHDRAW` requires), so each new constant is an
    input of it and the digest of each of the four sets changes: recorded old → new, per set, in the commit
-   (CTR-PQZ-0010's second Change; every chain is test-only, nothing is migrated). No proof id, id digest,
+   (CTR-PQZ-0010's second and third Changes; every chain is test-only, nothing is migrated). No proof id, id digest,
    self-test word, vector or proof length of those three sets moves; a pin that holds their bytecode (a gas pin
    that reads the digest's bytes) moves only as a listed old → new. The comparison is against a
    **manifest captured before the first edit** (review of 2026-12-14, E-1; a `--check` after the change compares
@@ -1672,9 +1677,12 @@ Both land on the core tree before the one pqz gate (Execution notes).
    the four op 13 prices. `check-provisional-ids.py` passes, and the plugin built at this set starts on the file
    and answers ops 6 and 15. The file's prices are named provisional; they are the prices Task 26's stand-in
    charges at this set (Task 0's calibrated schedule is the design set's and predates this set's pool).
-   Required of the two tools (round 2, B-1): the generator writes the complete schedule in one run, the pool
-   rows and the five pool scalars derived from the live schedule's as its PQZL rows are, and **the 14 PQZL
-   prices of today's file unchanged** (only their id moves); the checker accepts in a provisional file a pool-op
+   Required of the two tools (round 2, B-1): the generator writes the complete schedule in one run. **The 14
+   PQZL prices are those of the parent commit's `engine-pqz-provisional-n2816.json`**, read from the manifest
+   property 7 captures there, and only their id moves (round 3, B-9: the live schedule and the generator's
+   default factor do not reproduce them). The new rows (PQZH, the pool rows, the five pool scalars) are derived
+   from the live schedule `chain/engine-pqz.json` by the generator's rule; the checker accepts in a
+   provisional file a pool-op
    row under the set's pool ids and only there (a pool id on another op, another id on a pool op, a pool row at
    a set without a pool: each refused, as `CheckPool` refuses them), requires the pool rows complete with the
    five scalars wherever one is present, and both tools' `--check` self-checks cover the new cases. The file the
@@ -1690,8 +1698,8 @@ Both land on the core tree before the one pqz gate (Execution notes).
    [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)). The list is a generated constant, present at
    every set, empty at the three other pool sets and the harness set, and at this set every CTR-PQZ-0012 holder
    key kind. With the crate's exact bounds of property 5 the task measures the set's floors (the hidden-payout
-   ragequit `C0` and `C1` per holder kind, step B and the link, op 14, per verdict: round 2, B-7) and reports
-   them beside the model's. **This task drops no kind** (controller call of 2026-12-14; round 2, B-4): a floor
+   ragequit `C0` and `C1` per holder kind) and reports them beside the model's. **This task drops no kind**
+   (controller call of 2026-12-14; round 2, B-4): a floor
    is calldata only and shows neither the standard side nor the block, and one row under 2^24 says nothing of
    the other. The list this task commits is every holder kind, whatever the floors. A kind is dropped only in
    Task 26, when its measured hidden ragequit, `C0` and `C1` both, fits 2^24 with regular + state gas within
@@ -1699,6 +1707,18 @@ Both land on the core tree before the one pqz gate (Execution notes).
    `PqzSet` constant, `set.json` and the Rust set constants state the same kinds, and the latter two state the
    `SET_DIGEST` of the `PqzSet.sol` written in the same run (round 2, D-6: the SDK's input, bound to the token
    by `pqzSet()`).
+13. **The unfit verifier kinds: the model's list, until a kind is measured to fit** (owner 2026-12-14,
+   [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s third Change; the contract spec's
+   [PQP-0002](../specs/2026-11-30-pqz-anonymity-contract.md#pool-verifier-kinds)). A second generated list, by
+   property 12's pattern: present at every set, empty at the three other pool sets and the harness set, one
+   source (`set.toml`'s field), the same kinds in the `PqzSet` constant, `set.json` and the Rust set constants,
+   the latter two beside the `SET_DIGEST` of the same run, and inside the block that digest covers. At this set
+   it holds every CTR-PQZ-0028 verifier key kind whose single-key verdict puts step B or the link (op 14) over
+   2^24: by the model `mldsa44`, `mldsa65` and `webauthn-p256` (counted at the SDK's bound). With the crate's
+   exact bounds of property 5 the task computes step B's and the link's floor per verifier kind and reports
+   them beside the model's; a kind whose floor there is over is added. **This task drops no kind.** A kind is
+   dropped only in Task 26, when its measured step B and link, each with that kind's verdict, fit 2^24 with
+   regular + state gas within the block.
 
 - [ ] **Step 1: Write the failing tests** (names are the tests', the means the builder's):
   `set_states_ruled_parameters` (property 1, on the generated `set.json` and `PqzSet.sol`);
@@ -1718,11 +1738,11 @@ Both land on the core tree before the one pqz gate (Execution notes).
   manifest, beside `gen_set.py --check`, `gen_pool_hash.py --check`, `pqz-vectors --check`, `pqz_kat.py --check`
   and `pqz-pool-vectors --check` there; the control: one row of another set regenerated consistently with a
   changed input, so that every `--check` passes, fails the manifest comparison; the exceptions are a list the
-  test holds, the new constant, its two generated fields and `SET_DIGEST` per set, and a file outside it that
+  test holds, the two new constants, their generated fields and `SET_DIGEST` per set, and a file outside it that
   differs fails);
   `set_digest_covers_unfit_list` (property 7: at each of the four sets the committed `SET_DIGEST` is the digest
-  of the whole block with the new constant in it, differs from the manifest's, and the old → new pair is the
-  one the run record states; flipping one kind of the list in `set.toml` moves the digest and no id digest, as
+  of the whole block with the two new constants in it, differs from the manifest's, and the old → new pair is
+  the one the run record states; flipping one kind of either list in `set.toml` moves the digest and no id digest, as
   `pool_merged_withdraw_contract_only` shows for its flag);
   `pqzl_proofs_not_longer` (property 8: each relation's length against the manifest's; the control: one manifest
   length lowered by a byte fails it);
@@ -1742,8 +1762,14 @@ Both land on the core tree before the one pqz gate (Execution notes).
   both fitting, and at this task's commit no such record exists, so every kind is listed whatever its floor; the
   controls: a kind removed from the list fails it, and so does a kind removed with a record that holds one
   fitting row and one over 2^24, or two rows under 2^24 whose regular + state is over the block);
-  `floors_reported` (property 12: the run record holds, per holder kind, the crate's `C0` and `C1` floors and,
-  per verdict, step B's and the link's, each beside the model's figure and against 2^24).
+  `unfit_verifier_kinds_listed` (property 13: at this set the list is every verifier kind whose step B or link
+  floor is over 2^24 at the model's or at the crate's bounds, and it is empty at the others; the same kinds in
+  `PqzSet.sol`, `set.json` and the Rust set constants, the two latter with the committed `SET_DIGEST`; a kind
+  with a floor over is absent only with a Task 26 record of its measured step B and link, regular and state,
+  both fitting; the controls: `mldsa65` removed from the list fails it, and so does a kind removed with a record
+  whose step B fits and whose link is over 2^24);
+  `floors_reported` (properties 12 and 13: the run record holds, per holder kind, the crate's `C0` and `C1`
+  floors and, per verifier kind, step B's and the link's, each beside the model's figure and against 2^24).
 - [ ] **Step 2: Red.** With the present set: the generator refuses the new `set.toml` under the old hint section;
   no PQZH feature, no preset and no pool constants exist for the set; the pool tests at this set's lane meet
   `PoolUnsupportedSet()`. Record each red.
@@ -1775,7 +1801,10 @@ Both land on the core tree before the one pqz gate (Execution notes).
   whose `C1` alone fits) and `unfit-kind-dropped-over-block` (the rule ignoring regular + state against the
   block) killed by that test's two record controls; `unfit-list-outside-digest` (`set_digest` skipping the new
   constant) killed by `set_digest_covers_unfit_list`; `unfit-list-json-differs` (`set.json`'s list written from
-  another value than the constant's) killed by `unfit_depositor_kinds_listed`; `schedule-no-pool-scalars` (the
+  another value than the constant's) killed by `unfit_depositor_kinds_listed`; `unfit-verifier-list-empty` (the
+  second list left empty at this set) and `unfit-verifier-kind-dropped-on-stepB-alone` (the rule dropping a kind
+  whose link is over) killed by `unfit_verifier_kinds_listed` and its record control;
+  `unfit-verifier-list-outside-digest` killed by `set_digest_covers_unfit_list`; `schedule-no-pool-scalars` (the
   generator as built, writing no pool scalar) and `checker-takes-pool-id-anywhere` (a pool id accepted on a PQZL
   op) killed by `provisional_tools_write_and_accept_pool_rows`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T4c: n2816-kmax65536 at q = 2^54 - 9,335,783, with PQZH and the pool
@@ -1789,10 +1818,11 @@ Both land on the core tree before the one pqz gate (Execution notes).
 | Gas pins that read a PQZL proof length at this set (calldata, the proof hash, the proof store; `PQZ_DEBIT_MIN_GAS` by its rule "at least the measured, rounded up to 1,000") | down or equal |
 | `SET_DIGEST`, the self-test word, the id digests, Δ, the NTT constants, every PQZL vector | replaced (new values, no direction) |
 | PQZH rows (bounds, largest input, the PQZH id), pool rows (ids, `POOL_SELFTEST`, lengths, gas rows), the provisional schedule's PQZH and pool rows | new rows |
-| The provisional schedule's 14 PQZL rows | the id replaced (retired → new); the provisional prices unchanged |
+| The provisional schedule's 14 PQZL rows | the id replaced (retired → new); the prices those of the parent commit's file, by the manifest |
 | `SelfTest.ExpectedLibrarySha256` of each set whose library changed | replaced, old → new (property 11) |
 | The list of unfit depositor kinds | a new generated constant: empty at the three other pool sets, every holder kind here (property 12; only Task 26 drops one) |
-| `SET_DIGEST` of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024` | replaced, old → new per set: the new constant is in the block (property 7, CTR-PQZ-0042) |
+| The list of unfit verifier kinds | a new generated constant: empty at the three other pool sets; here the kinds whose verdict puts step B or the link over 2^24 (property 13; only Task 26 drops one) |
+| `SET_DIGEST` of `n2304-kmax4096`, `n2560-kmax16384` and `n2048-kmax1024` | replaced, old → new per set: the two new constants are in the block (property 7, CTR-PQZ-0042) |
 | The two pool permutation libraries at this set's lane | a stub becomes the generated library, as at the other pool sets |
 | `MAX_PROOF_PQZL` 98,304, `MAX_INPUT` 524,288, key and ciphertext sizes, the stored blob, `ROLL_MAX` 32, the 73.32 M block condition (CTR-PQZ-0037) | expected unchanged; measured again |
 
@@ -2010,6 +2040,35 @@ set's lane as at the other pool sets. Required there: a `DEFAULT`-eligible creat
 `CUSTOM` one is accepted (the control of the harness set's `PoolUnsupportedSet()`: the same call, a set with the
 flag true); the mutant `init-set-condition-inverted` (the pool refused where `HAS_POOL` is true), run at this
 set's lane, is killed by the `DEFAULT`-eligible test there.
+
+**The unfit verifier kinds** (owner 2026-12-14, [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s third Change;
+the contract spec's [PQP-0002](../specs/2026-11-30-pqz-anonymity-contract.md#pool-verifier-kinds); the list is
+Task 4c's property 13), at `n2816-kmax65536`'s lane. One check, used at the three places the token checks its
+verifier's kinds (`initialize`, a proposal, a confirm); this task also modifies the files that hold the
+verifier change's body and `IPqzToken` (error `PoolVerifierKindUnfit()`). Required, each with its test:
+- `test_create_offchainPool_unfitVerifier_reverts`: `CUSTOM` on an `OFFCHAIN` token with a verifier of each
+  listed kind, and with an `msig` verifier holding one member of a listed kind, direct and through
+  `mtxCreateToken`: `PoolVerifierKindUnfit()`, no token created. The control, so that the revert can fail:
+  `test_create_offchainPool_unlistedVerifier_accepted` (an EOA verifier, and an `msig` of unlisted members:
+  `poolOn()` true).
+- `test_setVerifier_unfitKind_reverts`: on a pool token with a transferable verifier, a proposal of each listed
+  kind, direct and through `mtxPqzSetVerifier`, with a notice period and with `noticePeriod = 0`:
+  `PoolVerifierKindUnfit()`, before any effect (the recording of attempted writes, as Task 10's: no pending
+  verifier, no shape, no epoch written). The confirm: a proposal of an `msig` of unlisted members, then a member
+  of a listed kind in that `msig` before the confirm (where the registry lets its members change): the confirm
+  reverts by the same name and the verifier is unchanged. The control: the same proposal and confirm of an
+  unlisted kind lands.
+- `test_unfitVerifier_poolOffToken_notChecked`: a token of this set without a pool (`OFF`; `DEFAULT` on an
+  `OFFCHAIN` token, which resolves off) takes a listed kind at creation and by a change.
+- `test_unfitVerifierList_emptyAtOtherSets` (at each other pool set's lane an `mldsa65` verifier is accepted at
+  creation and by a change) and `test_unfitVerifierCheck_readsListNotName` (no comparison of `PqzSet.NAME`).
+
+Mutants (`POOL_TASK=6`, `set=n2816-kmax65536`): `unfit-verifier-check-dropped-at-create`,
+`unfit-verifier-check-dropped-at-proposal`, `unfit-verifier-check-dropped-at-confirm`,
+`unfit-verifier-check-skips-msig-members`, `unfit-verifier-check-after-effects` and
+`unfit-verifier-check-on-pool-off-token`, each killed by the test of its place;
+`unfit-verifier-check-every-kind` (the check refusing whatever the list holds; run at the default set) killed by
+`test_unfitVerifierList_emptyAtOtherSets`.
 
 Closes: PQP-0001 (resolution, `poolOn()`), PQP-0002 (all but the sink and `poolAssocStep` rows, Task 7); PWR-0001 and PWR-0002's
 PQZ half, so the public-wraps plan's Task B1 keeps only its own tests for PQZ.
@@ -2299,7 +2358,10 @@ reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t
   A revert undoes every write, so unchanged state shows nothing of the order (round 2, E-4): the test records
   what the reverted call attempted, by a recording that keeps reverted accesses, and requires no storage write
   of the token or the registry and no call of the precompile before the revert; its control is the same
-  recording over a call refused later, `PoolDepositsFull()`, which shows the verifier call);
+  recording over a call refused later, `PoolDepositsFull()`, which shows the verifier call. No valid holder
+  reaches a later refusal where the list holds every kind, so that control runs on a fixture where the
+  depositor's kind is unlisted, the default set's lane (round 3, E-6), and first asserts that its recording
+  holds the entry's call and its attempted writes, before their absence above is relied on);
   `test_depositHidden_unlistedKind_lands` (the control, so that the revert can fail: the same call by a depositor
   of a kind not on the list; where the set's list holds every kind, the same depositor and call at the default
   set's lane, whose list is empty); `test_unfitList_emptyAtOtherSets` (at each other pool set's lane a depositor
@@ -3066,8 +3128,12 @@ Closes: PQP-0009's accounting paragraph.
   CTR-PQZ-0040. **At `n2816-kmax65536`'s lane** (PQP-0020's entry check; review of 2026-12-14, round 2, E-4):
   `test_offchain_depositHidden_unfitKind_beforeVerdict` (Task 10's `test_depositHidden_unfitKind_reverts` on an
   `OFFCHAIN` token: the recorded reverted call holds no storage write and no call of the verdict's signature
-  check; the control, a call refused after the verdict, shows that call); its mutant
-  `unfit-kind-check-after-verdict` is killed by it.
+  check; the control, a call refused after the verdict, shows that call, and runs on a fixture where the
+  depositor's kind is unlisted, the default set's lane, its recording first asserted to hold the entry's call
+  and the signature check: round 3, E-6); its mutant `unfit-kind-check-after-verdict` is killed by it. **The
+  verifier at this set's lane** (CTR-PQZ-0010's third Change): every entry test of this step runs there on a
+  token whose verifier is of a kind off the set's list of unfit verifier kinds (the EOA verifier); for a listed
+  kind (`mldsa65`) the row at this lane is the creation's refusal, Task 6's test, and no entry test.
 - [ ] **Steps 2–4:** red where an entry mishandles the verdict (each such test names its entry); fix in the owning
   file, as a commit under that task's title; its own tests, G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=24`): `offchain-ragequit-no-verdict-needed` killed by
@@ -3213,11 +3279,18 @@ figures enter it is fix-round question 2) and
 - [ ] **Step 1: Write the pins** (`test_gas_<entry>_<variant>`; `test_rows_regularAndStateApart` over the
   generated table), one per row of PQP-0120's variant table, at each of the four pool sets, for a
   `PRECOMPILE` and an `OFFCHAIN` token where both exist: regular and state gas apart (ARCH-POS-0033), the worst row
-  per set named. **At `n2816-kmax65536` the hidden deposit has no landing row** (review of 2026-12-14, round 2,
-  D-5): step 1's row is the refusal `PoolDepositorKindUnfit()` (`test_gas_depositHidden_n2816_isRefusal`, the
-  table's row marked refused, no figure) and step 2 is unreachable (no pending credit; no row); every exit row
-  of that set is measured on notes of public deposits, on a `CUSTOM` token with denominations, one fresh note
-  per exit. **The first-insert rows, as the lazy rule leaves them** (PQP-0007; §10's "Fresh slots at
+  per set named. **At `n2816-kmax65536` the hidden deposit's rows follow the set's generated list** (review of
+  2026-12-14, round 2, D-5, and round 3, D-8): for each depositor kind on the list step 1's row is the refusal
+  `PoolDepositorKindUnfit()` (the table's row marked refused, no figure); for each kind off the list step 1 and
+  step 2 are landing rows with their gas, as at the other sets. Step 2 has no row only while every kind is
+  listed (no pending credit exists then). `test_gas_depositRows_matchList`: the refused rows and the landing
+  rows of the table are exactly the list's members and the other holder kinds (the controls: a copy of the list
+  with one kind removed, and one with a kind added, each fails it). Every exit row of that set is measured on
+  notes of public deposits, on a `CUSTOM` token with denominations, one fresh note per exit, while no kind can
+  deposit hidden. **The `OFFCHAIN` rows of that set** are measured on a token whose verifier is of a kind off
+  the set's list of unfit verifier kinds, each such single-key kind with its own verdict; a listed kind has no
+  entry row there (its row is the creation's refusal, Task 6).
+  **The first-insert rows, as the lazy rule leaves them** (PQP-0007; §10's "Fresh slots at
   landing"): an insert writes one frontier entry, two slots, and they are new only at an index that first uses its
   level (`n = 2^t − 1`); so each entry that inserts is pinned at index 0 (level 0's first use, the ring and the
   counters fresh), at an index that writes a level already written, and, the tree's state set by `vm.store`, at an
@@ -3253,31 +3326,36 @@ figures enter it is fix-round question 2) and
   (review of 2026-12-13, L-3). The figures §10.1's open items
   5 and 6 wait for (the Poseidon2 merged form at `n2304-kmax4096` and `n2048-kmax1024`; `poolAssocStep()` and its
   `hashMatrix = 1` requirement) go to the owner with these rows; no form and no rule moves in this task.
-  **The rows already ruled at `n2816-kmax65536`** (owner 2026-12-14, the contract spec's
-  [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)) do not stop the task: step B with a verdict
-  that puts it over 2^24 (the SDK refuses before step A) and the hidden-payout ragequit of a depositor kind on the
-  set's list (the hidden deposit is refused, PQP-0020). `test_n2816_ruledRows` measures step B per verdict and
-  every holder kind's hidden ragequit, `C0` and `C1`, records model, crate floor and measured gas (regular and
-  state) side by side, and requires that no kind off the list has a row that does not fit. A kind on the list
-  whose measured `C0` and `C1` both fit 2^24 with regular + state within the block may be dropped: by a change of
+  **At `n2816-kmax65536`, one disposition** (owner 2026-12-14,
+  [CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)'s third Change; the contract spec's
+  [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)): a measured row of a configuration the
+  contract accepts at this set that is over 2^24, or that no profile's block takes, stops the task as every row
+  does, with its numbers. What the contract refuses there has no landing row: a hidden deposit of a listed
+  depositor kind (PQP-0020) and a pool token with a verifier of a listed kind (PQP-0002). One row is ruled
+  apart and does not stop the task (the second Change): the hidden-payout ragequit of a depositor kind on the
+  set's list, whose hidden deposit is refused and which, for a public deposit's note, the SDK refuses as at
+  every set (`AnonExitUnfit`). `test_n2816_rows` measures, and records model, crate floor and measured gas
+  (regular and state) side by side: every holder kind's hidden ragequit, `C0` and `C1`; every holder kind's
+  public ragequit; step B, and the link (op 14) on a token with the auditor link on, each with the empty
+  verdict and with the verdict of every single-key verifier kind. A listed verifier kind's two rows are measured
+  on a test-only token that holds such a verifier past the entry check (the means are the builder's; no release
+  build holds one) and are marked so. It requires: no row of a verifier kind off the list, no public ragequit
+  and no other accepted row is over (each stops the task); no depositor kind off the list has a hidden ragequit
+  that does not fit (it stops the task). Its control: a record with one step B row of an unlisted verifier kind
+  set over 2^24 fails it.
+  **Dropping a kind.** A depositor kind on the list whose measured `C0` and `C1` both fit 2^24 with regular +
+  state within the block may be dropped; a verifier kind on its list whose measured step B and link, each with
+  that kind's verdict, both fit 2^24 with regular + state within the block may be dropped: by a change of
   `set.toml` and the generator, which restarts the pqz gate, old → new in the commit (the list, the set's
   `SET_DIGEST` and the SDK's generated data move together), with the measured rows. **This task alone drops a
-  kind** (round 2, B-4), and the record it writes per kind is what Task 4c's `unfit_depositor_kinds_listed`
-  reads: one row that fits beside one that does not, or both under 2^24 with regular + state over the block,
-  drops nothing (that test's two controls).
-  **A kind off the list that does not fit stops the task.** Any other row of this set over 2^24 stops as every
-  row does. The public ragequit of every holder kind at this set is measured here too: one that does not fit
-  stops the task with its numbers. **The link** (op 14, round 2, B-7) is measured per verdict as step B is, on a
-  token with the auditor link on, beside its model and crate floor (model: 16,624,536 with the empty verdict,
-  16,837,528 with one single-key ML-DSA-65 verdict). A link row over 2^24 passes as step B's does (controller
-  call of 2026-12-14, CTR-PQZ-0010; the SDK refuses before the first transaction): it is recorded and does not
-  stop the task. **The one stop** is `test_n2816_noWithdrawConfig_publicRagequitFits`: for every token
-  configuration whose measured rows leave no fitting withdraw (by the model an `OFFCHAIN` token with the link
-  on and one ML-DSA-65 verifier key), the public-payout ragequit of every holder kind, measured on that
-  configuration with its own verdict, fits 2^24 with regular + state within the block; a row that does not fit
-  stops the task with its numbers, since value could be stuck there. The test asserts the set of such
-  configurations is derived from the measured link and step B rows and that each measured ragequit carries its
-  configuration's verdict.
+  kind** (round 2, B-4), from either list, and the record it writes per kind is what Task 4c's
+  `unfit_depositor_kinds_listed` and `unfit_verifier_kinds_listed` read: one row that fits beside one that does
+  not, or both under 2^24 with regular + state over the block, drops nothing (those tests' controls).
+  **When a list changes** (round 3, D-8) the kind it no longer holds gets its coverage before the commit: the
+  fixture (Global Constraints) and Step 1's rows are regenerated by list membership; a depositor kind's step 1
+  and step 2 land at this set's lane (Tasks 10 and 11's landing tests) with their two gas rows; a verifier
+  kind's `OFFCHAIN` entries land there with its verdict (Task 24's entry tests) with their gas rows; the L4
+  plan's G-sets rows follow the same generated data.
 - [ ] **Step 4:** regenerate `reference/<Contract>.json` and `sdk_gas/<Contract>.json`; `python3 -I
   smartcontracts/evm/script/pqz/gas-inputs.py --check`; the SDK's gas tests through `scripts/capped`.
 - [ ] **Step 4b:** L2's measured EVM side of each tree write and of the codec replaces the bounds of
@@ -3300,9 +3378,12 @@ figures enter it is fix-round question 2) and
   by `test_gas_mtxPqzPoolExclude_realToken`'s compare with the table; `standin-op13-length-term` (the stand-in
   charging an op 13 call `3 · ⌈len / 32⌉` more) killed by `test_standIn_op13_fixedPrice`;
   `step2-assoc-path-called-when-excluded` (step 2 of an excluded record still making its `PATH` call) killed by
-  `test_treeWrites_callsPerEntry`; `no-withdraw-ragequit-priced-with-empty-verdict` (`set=n2816-kmax65536`: the
-  ragequit of a configuration without a fitting withdraw measured with the empty verdict) killed by
-  `test_n2816_noWithdrawConfig_publicRagequitFits`.
+  `test_treeWrites_callsPerEntry`; at `set=n2816-kmax65536`: `n2816-stop-skips-verifier-rows` (the stop not
+  reading step B's and the link's rows of an unlisted verifier kind) killed by `test_n2816_rows`' control;
+  `n2816-rows-priced-with-empty-verdict` (step B and the link of an `OFFCHAIN` token measured with the empty
+  verdict) killed by `test_n2816_rows` (each row's calldata holds its kind's signature bytes);
+  `gas-deposit-rows-by-set-name` (the refused rows chosen by the set's name, not the list) killed by
+  `test_gas_depositRows_matchList`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T26: pool gas pins and rows`, every pin new or old → new in the body.
 
 Closes: §10's pins; PQP-0120's gas rows; PQP-0003's headroom condition, measured.
