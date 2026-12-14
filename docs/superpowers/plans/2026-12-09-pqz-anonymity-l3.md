@@ -63,7 +63,7 @@ hook rewrites), `git diff --cached --name-only` read before each commit, the ses
 | the delivery's seal and open, the creator memo | where a delivery travels; the off-chain resend's transport (L4) |
 | the builders, digests and signatures of PQP-0112 and PQP-0113; the terms checked before each (PQP-0114) | showing the terms to a person; the confirmation of the unsigned spends (L4's CLI-SDK-0009, L7) |
 | proving for ops 1 (to the sink), 8, 9, 10, 11, 12, 14 | the entries' calldata, quotes, gas, sending, the job (L4, the node) |
-| `poolScan`, `poolRecover`, `poolImport`, `poolLinkRead` over raw words | the pages, the traversal, checkpoints, the merge of a resend with a scanned note, balances; handing a `poolRecover` run the leaf word at each followed spend's change position and, under `CREATOR`, the delivery pages, the ordinal of their first record and the delivery count of its read, and a run that answered waiting given again with them (fix round 6, X6-1; fix round 7, X7-1, X7-2) (L4, PQP-0091, PQP-0092) |
+| `poolScan`, `poolRecover`, `poolImport`, `poolLinkRead` over raw words | the pages, the traversal, checkpoints, the merge of a resend with a scanned note, balances; handing a `poolRecover` run the leaf word at each followed spend's change position and, under `CREATOR`, the delivery pages, the ordinal of their first record and the delivery count of its read, and a run that answered waiting given again with them (fix round 6, X6-1; fix round 7, X7-1, X7-2); the leaf count of the read with every run handed a spend record, and a waiting position's carry handed back with the next fragment of the same read (Codex re-read 2, R3-2, R3-3) (L4, PQP-0091, PQP-0092) |
 | the public tree calls; the verdict assembly (PQP-0099) as a pure function | the verdict request, its renewal, the `eth_call` that checks an assembled verdict (L4, PQP-0096 … PQP-0105) |
 | every `ua-*` wrapper's calls and row readers | the SDK's generated bindings an app uses (L6, PQP-0125) |
 
@@ -87,6 +87,7 @@ assumed.
 | `notes.json` (the key chain's words from fixed test `ask`, `nk`, `d_k`; `nf`, `cm`, roots, `cw`, `linkCommit`; every ciphertext), `stmts.json`, `proofs/`, `step1.json`, `max-proof-len.json` | L0 Tasks 18, 20 | Tasks 1, 12 … 15, 17 |
 | the pool's storage layout (the namespace `scaas.pqz.pool` in `test/v2/layout/namespaces.json`) and PQP-0042's views and pages, as raw words | **L2** Tasks 5, 21 | Tasks 16 … 19 |
 | `PqzPoolDelivery`'s ABI and the delivery record's stored form | **L2** Task 12 | Task 16 |
+| the delivery log (PQP-0009's paragraph of 2026-12-14, owner; PQP-0042, PQP-0081): `poolDeliveries(from, count)` by index in landing order, the count view `poolDeliveryCount()`, `depositNo` rising among the deposits' records, `leafIndex` rising strictly among the records that carry their leaf (a public deposit's, a withdraw's change), a hidden deposit's record keeping `2^32 − 1`, no record for the empty delivery | **L2** Tasks 12, 21 | Task 17 |
 | the token's pinned typehashes equal to `typed.json`'s; the common checks' order | **L2** Task 8 | Task 11's closing step |
 | `UAPqzPoolDepositHidden`'s row in `smartcontracts/vectors/typed/typed_ops.json` and the entry `mtxPoolDepositHidden` | **L2** Task 10 | Task 20 |
 | `vectors/pqz-pool/<set>/{entries-fixture,entries}.json`: per token an ordered script of calls with each call's named arguments, statement, fixed-seed proof, leaf and root | **L2** Task 9 | Tasks 13 … 15 (the entry-bound step), 16 … 19 |
@@ -217,10 +218,14 @@ selection in the same commit, with the script's own test (P-27).
 - **G-facade** (the end of a group that edited `src/facade/pqz.rs`, `pqz_path.rs` or `wallet/{eip712,policy}.rs`;
   per task, only a test file the task itself edited): the existing suites those files hold, `--test facade_pqz --test facade_pqz_state --test facade_pqz_proof --test
   no_oracle --test wallet_typed --test entries --test sign_scaas`, default and `vectors`.
-- **G-ck:** `cd clients/clientkeys && node scripts/pqz-pool-vectors.mjs --check && ../../scripts/capped npm test`.
-- **G-wrappers** (Tasks 22, 23, 23b): each `ua-*` job's commands as the header of `.github/workflows/ci.yml` lists
-  them, each through `scripts/capped`. A wrapper whose build links one set (`ua-c`, `ua-cxx`, `ua-dart-frb`) reads
-  the set-dependent rows in one test build per pool set; no product build takes `vectors` (P-22).
+- **G-ck** (Codex re-read 2, R3-7). Per task: `cd clients/clientkeys && node scripts/pqz-pool-vectors.mjs --check`, then the
+  test files the task added or edited, through `scripts/capped` and the package's own runner. At a group end: the
+  whole `../../scripts/capped npm test`.
+- **G-wrappers** (Tasks 22, 23, 23b; Codex re-read 2, R3-7). Per task: the tests the task added to its wrapper, at
+  the default pool set's rows, through `scripts/capped`. At G4's end: each `ua-*` job's commands as the header of
+  `.github/workflows/ci.yml` lists them, each through `scripts/capped`, and, for a wrapper whose build links one
+  set (`ua-c`, `ua-cxx`, `ua-dart-frb`), the set-dependent rows in one test build per pool set; no product build
+  takes `vectors` (P-22).
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
   **G-feat:** `python3 scripts/check_test_features.py`.
 - **G-round:** Task 26.
@@ -287,7 +292,9 @@ selection in the same commit, with the script's own test (P-27).
    allow-list) **through a door of their own, on a pool handle** (P-18). The existing C door takes a PQZ account key
    handle, which a pool handle is not, so `ua-c` gains, beside the three handles' constructors and frees, the pool's
    call door; what a command needs of a handle is the command's own (Task 22; fix round 2, R2-4): a pool handle of
-   a tier that has the call, the auditor's three-key handle for `poolLinkRead`, or no handle for a public call. A secret that enters or
+   a tier that has the call, the auditor's three-key handle for `poolLinkRead`, or no handle for a public call; `poolViewKeyImport` is a
+   constructor, which takes the view-key bytes and no existing pool handle and returns the handle it makes
+   (Codex re-read 2, R3-6). A secret that enters or
    leaves a command (the view-key bytes) is not a JSON field in a binding whose codec copies it: there it crosses as
    the binding's Rust-owned secret buffer (`ua-dart-frb`'s `SecretBytes`; CLI-UAL-0005; Task 23). New error codes are
    appended to `ua-c`'s status table; no existing number moves.
@@ -416,6 +423,20 @@ selection in the same commit, with the script's own test (P-27).
     alone; the passed candidate's leaf takes the payee's `a′`, which only the creator memo of the delivery record
     at the change's position holds, so that run takes the delivery pages, the ordinal of their first record and the delivery count of its read
     (fix round 7, X7-1), and without them the spend is deferred, never dropped (Task 17).
+15. **The delivery log across commands, and the inconsistent read** (Codex re-read 2, R3-2, R3-3, R3-4; Task 17).
+    The log's order, its count view `poolDeliveryCount()` and the empty form are PQP-0009's (owner 2026-12-14)
+    and no call. Three points no stated rule settles: **(a)** a closed run longer than one command is continued
+    by a public carry of one fixed length (the change position, the delivery count of the read, the index after
+    the last record examined), given only once the examined records are closed below the position. Reason: a
+    hidden deposit's record closes nothing and any number of them can lie between two leaf-carrying records, so
+    a bounded fragment alone never settles absence; the carry is public as the records are, and the facade
+    keeps nothing between calls. **(b)** A carry is continued only under the delivery count it names and by a
+    run that starts at its index. Reason: the count is the one word of the read the facade sees, and fragments
+    of two reads may be of two branches. **(c)** A spend record whose `changeIndex` is at or above the leaf
+    count of its read, and a public deposit's delivery record at a followed spend's change position, are an
+    inconsistent read: `Argument` for the call. Reason: one transaction writes the nullifier record and inserts
+    its change leaf, and one index takes one insert, so no canonical read holds either; waiting would report a
+    state no chain has.
 
 ## Part A — entry
 
@@ -896,7 +917,16 @@ first rows).
   command over its own transcript, verified as that proof and as no signature under a pool tag; a portable app
   route under its app id's purpose, which is no pool tag); `chain_bound_app_route_refuses_the_pool_purposes`
   (X5-4: the route handed each pool tag as its explicit purpose with a typed record: refused, nothing signed,
-  red on `dev`; an app's own purpose signed, the control).
+  red on `dev`; an app's own purpose signed, the control; Codex re-read 2, R3-8: the route is compiled only
+  under `app-core`, which neither the default nor the `vectors` cell enables, so this test and its mutant run
+  with `app-core` enabled, here and at G1's end, and the task adds the test's target to CI's `app-core` cell
+  in the same commit);
+  `record_routes_refuse_an_unchecked_custody_record` (Codex re-read 2, R3-5: a native member signs
+  `PqzPoolCustody` as a portable-domain typed digest, so the record routes reach it; each `msig` route of the
+  inventory that takes a record, for one slot and for a quorum, handed a genuine `PqzPoolCustody` record under
+  a portable record purpose the route accepts, with no attested role's check: refused, the handle's signature
+  count unchanged; that purpose's genuine record signed by the same route, the control; the checked
+  attestation over the same record is Task 20's row, Task 9's call not existing yet).
 - [ ] **Steps 2–4:** red; implement in the existing tables; G-ua, G-facade, G-ck.
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `expect-skips-denomination` (the public deposit) and
   `expect-skips-payout` (the ragequit) each killed by its `…_refused_on_changed_term`;
@@ -907,8 +937,9 @@ first rows).
   single-slot and the quorum route each, killed by `record_routes_refuse_an_unchecked_payment_kem_record`;
   one `record-route-checks-by-purpose-<route>` per such route (the check made only under `PURPOSE_PAYMENT_KEM`)
   killed by that route's other-purpose row (X5-5); the chain-bound app route, a class (b) route with no fixed
-  tag, has `app-route-accepts-pool-purpose`, killed by `chain_bound_app_route_refuses_the_pool_purposes` (R2-7,
-  X5-4).
+  tag, has `app-route-accepts-pool-purpose`, killed by `chain_bound_app_route_refuses_the_pool_purposes` in the
+  `app-core` cell (R2-7, X5-4, R3-8); one `record-route-signs-custody-<route>` per record route (the check kept
+  for the two payment records only), killed by `record_routes_refuse_an_unchecked_custody_record` (R3-5).
 - [ ] **Step 6: Commit** `pqz-pool L3 T11: pool typed builders, signatures and their checked terms (PQP-0112)`.
 - [ ] **Closing step, after L2 Task 8:** `typehash_rows` also asserts each typehash against the token's pinned
   constant as `entries-fixture.json` carries the domain; no code change is expected, a difference is a finding.
@@ -1084,7 +1115,12 @@ pass that carries no delivery, withdraw records before and after its position; k
 the delivery pages of a page set come with the ordinal of their first record, and a continuation run's pages name
 the leaf word at the head's position and the leaf word at the change's position apart, by their indices. Two more
 histories, each with a pass that carries no delivery: a pool whose delivery count is 0, and a pool whose first
-withdraw delivery record lies above that pass's change position. A box handed to a call is rechecked before any entry of it is used (controller call 11; Tasks 16,
+withdraw delivery record lies above that pass's change position. **Added (Codex re-read 2, R3-1 … R3-4):** a page
+set carries `poolDeliveryCount()` and `poolNextIndex` of its read; the histories hold public deposits with a
+delivery and with the empty form (no record), a pass with no delivery under a run of hidden deposits' records
+longer than three runs at the bound, a pool with no leaf-carrying record, a received pass of a hidden-deposit
+line on an opening token replayed with another step-1 credit under its deposit number, and a spend record given
+with a leaf count at and below its `changeIndex`. A box handed to a call is rechecked before any entry of it is used (controller call 11; Tasks 16,
 18).
 
 ### Task 16: `poolScan` and the received openings (PQP-0112, PQP-0092's per-record scan)
@@ -1116,7 +1152,12 @@ withdraw delivery record lies above that pass's change position. A box handed to
   them first (fix round 2, R2-1; PQP-0092: "the replayed canonical leaf and deposit record"): for a deposit's
   delivery, the deposit record at its `depositNo`, pending or completed (its `commitment`, its leaf index once
   step 2 landed and, on an opening token, the sink credit's words the payee's sink check reads), and
-  `leaves[leafIndex]` once the leaf is in the tree; for a change, `leaves[leafIndex]`. A leaf that still matches
+  `leaves[leafIndex]` once the leaf is in the tree; for a change, `leaves[leafIndex]`, and, for a change whose
+  acceptance ran the step-1 check of its label (a received `CREATOR` pass of a hidden-deposit line on an opening
+  token; PQP-0020, PQP-0092), also the deposit record at the entry's sealed `depositNo` and the sink credit's
+  words that check reads, the check run again with the entry's `seedLeg` (Codex re-read 2, R3-1: the change
+  leaf takes the deposit only through its label `H_6(depositNo)`, so a replacement branch can keep the change
+  leaf and hold another step-1 credit, with another auditor opening, under that number). A leaf that still matches
   under a deposit record that does not is no match: a replacement branch can keep the leaf and change the deposit
   it belongs to. An
   entry that no longer rebuilds (a reorganisation put other words there) is not used and not counted; the answer names
@@ -1128,7 +1169,7 @@ withdraw delivery record lies above that pass's change position. A box handed to
   gone or its word was left out. So a call handed an entry takes, with the words, the two counts of the same read:
   the tree's leaf count (the `nextIndex` word, `poolNextIndex`) and the deposit count (`poolDepositCount()`), as
   raw words; without them it is `Argument`, nothing read. An entry whose leaf index is at or above the leaf
-  count, or whose deposit number is at or above the deposit count, is unmatched exactly as one whose position
+  count, or whose deposit number (a pass's sealed one too, R3-1) is at or above the deposit count, is unmatched exactly as one whose position
   holds other words, whatever its mark and whatever word the caller hands for that position, the entry's own
   leaf word included: the count decides, and no word past it is read. An entry below the counts whose words the
   call was not given is not used, not counted and not named unmatched: an absent word is the caller's and says
@@ -1169,7 +1210,12 @@ withdraw delivery record lies above that pass's change position. A box handed to
   still in the box; a pending deposit's entry with the deposit count at its number and then below it: the same;
   red while a missing word reads as a word not given; the controls: the counts above the identity with the
   canonical words, used; the counts above it with the words withheld, not used and not named unmatched; no
-  count given: `Argument`).
+  count given: `Argument`);
+  `kept_pass_with_unchanged_leaf_and_changed_step1_credit_unmatched` (R3-1; a received `CREATOR` pass of a
+  hidden-deposit line on an opening token, kept by the scan: the change leaf word as kept, and the step-1
+  credit at its label's deposit number holding another `O_a`, then another sink leg, then the deposit count at
+  that number: unmatched each time, not used, not counted, still in the box; the canonical credit as the
+  control; a pass on a public-deposit line and one on a token without openings rechecked by the leaf alone).
 - [ ] **Steps 2–4:** red; implement; G-ua, G-sets, `--test no_oracle`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=16`): `scan-skips-leaf-rebuild` killed by
   `note_for_version_v_delivered_under_w_dropped`; `scan-incoming-returns-nullifier` killed by
@@ -1187,6 +1233,8 @@ withdraw delivery record lies above that pass's change position. A box handed to
   `box-recheck-ignores-deposit-count` (the same for a deposit number), each killed by its row of
   `kept_entry_past_the_canonical_end_unmatched`; `box-recheck-reads-word-past-count` (the handed word compared
   although its position is past the count) killed by that test's own-leaf-word row (X5-3);
+  `box-recheck-pass-leaf-only` (a kept pass rechecked without its label's step-1 credit) killed by
+  `kept_pass_with_unchanged_leaf_and_changed_step1_credit_unmatched` (R3-1);
   `scan-omits-opening-version` killed
   by `requested_and_unsolicited_delivery_at_one_k_told_apart`.
 - [ ] **Step 6: Commit** `pqz-pool L3 T16: poolScan`.
@@ -1221,6 +1269,16 @@ withdraw delivery record lies above that pass's change position. A box handed to
   as it was (a line at its root stays at its root), nothing derived, no entry written, the line not dropped and
   not named unmatched, the change position named in the result as waiting, the outcome of an unsettled delivery
   below. A call handed no head for a line starts at its root.
+- Required, **a followed spend's change lies below the leaf count** (Codex re-read 2, R3-3; controller call 15).
+  A withdraw or a step A inserts its change leaf in the transaction that writes its nullifier record (PQP-0026's
+  effects, PQP-0007, PQP-0009; a ragequit inserts none), so no one read holds a spend record whose `changeIndex`
+  is at or above its leaf count (`poolNextIndex`). A run handed a spend record takes the leaf count of the same
+  read as a raw word, whether or not it is handed an entry; without it, `Argument`, nothing read. A handed
+  record of a withdraw or a step A whose `changeIndex` is at or above that count is an inconsistent read:
+  `Argument` for the call, decided on the public words before any key is used, nothing derived, no entry
+  written; the word handed for that position is not read, whatever it is. It is not waiting (no word is
+  missing: two words contradict) and not unmatched (no kept entry is at fault). The rule for a head at or above
+  the count stands as it is: there the entry is old and the read is whole.
 - Required, **a line of unknown value** (owner 2026-12-14; fix round 2, R2-2): on a full handle an own hidden
   deposit's line has no value, so its change leaves cannot be rebuilt and no head as above can be made. It is
   continued by a **head, value unknown** entry: sealed and authenticated as every entry, it holds no value; it
@@ -1271,17 +1329,37 @@ withdraw delivery record lies above that pass's change position. A box handed to
     (PQP-0090, both from the spend record), and the passed candidate's leaf, rebuilt with the `a′` it gives and
     `β′ = 1`, is compared with `leaves[changeIndex]`; equal, the change is passed and is continued by an
     ordinary head; a memo that does not open (another builder's pass, PQP-0033) or a leaf that differs drops
-    the line as every change-leaf mismatch does. *Absent:* a withdraw appends
-    at most one delivery record, in the transaction that inserts its change leaf (PQP-0026's effects, PQP-0009,
-    PQP-0007), so the records of a withdraw's change lie in rising leaf order in the list, and the position has
-    no record exactly when no record of the run names it and the run is closed on both sides of it: below by a
-    withdraw's change record under the position or by starting at the list's first record, above by such a
-    record over the position or by ending at the delivery count. A count of 0 is closed on both sides; a
-    deposit's record closes neither (X7-1: the two forms of round 6, two neighbours or the end with a record
-    below, never settled a pool with no withdraw record or one whose first lies above the position). Absent, no
-    candidate can match, and the line is dropped as above.
+    the line as every change-leaf mismatch does. *Absent:* the log is PQP-0009's (owner 2026-12-14;
+    Codex re-read 2, R3-4): append-only, a record's index the count before its append, so indexes follow landing
+    order from 0; the empty delivery appends no record; and among the records that carry their leaf, a
+    withdraw's change (`depositNo = 2^64 − 1`) and a public deposit's (`depositNo ≠ 2^64 − 1`, `leafIndex ≠
+    2^32 − 1`), `leafIndex` rises strictly with the index, not contiguously. A hidden deposit's record
+    (`depositNo ≠ 2^64 − 1`, `leafIndex = 2^32 − 1`, which its step 2 never rewrites) is outside that order, is
+    found by its `depositNo` and closes nothing: no rule here reads leaf order across one (a public deposit at
+    the tree's last leaf reads as one and closes nothing either; the count closes above it). So the position
+    has no record exactly when no record of the run names it and the run is closed on both sides of it: below
+    by a leaf-carrying record under the position or by starting at index 0, above by a leaf-carrying record
+    over the position or by ending at the delivery count (`poolDeliveryCount()` of the same read). A count of
+    0 is closed on both sides (X7-1). Absent, no candidate can match, and the line is dropped as above. A
+    public deposit's record at the position itself contradicts the spend record, one index taking one insert:
+    the inconsistent read above (`Argument`; controller call 15).
+  - **A closed run may be longer than a command** (Codex re-read 2, R3-2; controller call 15). Any number of
+    hidden deposits' records can lie between two leaf-carrying records, and a pool with none of the latter is
+    closed only by index 0 and the count, so the run that settles a position can pass every bound of a command
+    (Global Constraints), and a fragment alone settles nothing. A deferred position whose examined records are
+    closed below it, none naming it, is therefore answered with a **carry**: public words of one fixed length
+    whatever the run's length, the change position, the delivery count of the read and the index after the
+    last record examined. The next command takes the carry with a run whose first ordinal is the carry's index
+    and whose count is the carry's, examines on from there, and settles the position (a record names it:
+    present; a leaf-carrying record over it, or the run ends at the count: absent) or returns the carry moved
+    on. A run that starts at another index (a page left out, an overlap), a run under another count and a
+    carry of another position are not continued: the position is deferred as with no carry, and the carry is
+    returned as it was. A fragment not closed below gives no carry. The carry holds no secret and shows no more
+    than the records do: it is the caller's read, as they are, and the facade keeps nothing between calls. A
+    command takes at most a stated count of carries, fixed by the build as the count of entries is (controller
+    call 11); one more is `Argument` before any parse. The result over the fragments equals the whole run's.
   - A position not settled (no delivery input, a part of it missing, or a run not closed on a side of the
-    position) is **deferred**: the run does not follow that spend, returns the head as it was (a line at its
+    position, with or without a carry) is **deferred**: the run does not follow that spend, returns the head as it was (a line at its
     root stays at its root), derives nothing, writes no entry, and names the position in its result as waiting
     for its delivery pages, an outcome apart from a dropped line, from unmatched and from a fault. A later run
     handed the evidence goes on from the same head. The run never takes a missing record for a mismatch: that
@@ -1339,7 +1417,24 @@ withdraw delivery record lies above that pass's change position. A box handed to
   record below the position: the last two wait for ever); the control: that last run handed with a first
   ordinal above 0: waiting, not dropped; a delivery record at the position whose memo is another spend's (sealed under
   another `nf ‖ salt`): it does not open and the line is dropped; a deposit's delivery record between the two
-  neighbours, its `leafIndex` word `2^32 − 1`: not read as a record above the position);
+  neighbours, its `leafIndex` word `2^32 − 1`: not read as a record above the position; R3-4: a public
+  deposit's record under the position and one over it, no withdraw record in the run: closed, the line dropped
+  as the whole run; a public deposit's record at the position: `Argument`);
+  `absence_over_a_gap_longer_than_several_runs` (R3-2; a `CREATOR` pass with no delivery, and between the
+  leaf-carrying record under its change position and the next one over it hidden deposits' records of more than
+  three runs at the bound; the same in a pool with no leaf-carrying record at all, closed by index 0 and the
+  count: every run given the head, the carry the run before returned and the next fragment: waiting, the carry
+  moved on and of the same length, then the line dropped, equal to one whole run over a fixture small enough
+  for one; red while a fragment not closed above returns nothing to go on from: every run waits. One change
+  each, the carry returned as it was and the position still waiting, not dropped, no fault: an intermediate
+  fragment left out, a fragment that starts one record early, the carry's count changed by one, the carry of
+  another position. A first fragment not closed below: no carry. The record that names the position placed in
+  the third fragment: present, continued by an ordinary head as the whole run. One carry over the count:
+  `Argument`);
+  `followed_spend_change_past_the_leaf_count_refused` (R3-3; a spend record of a discarded branch with the
+  change leaf word that matches it, from a line's root, an ordinary head and a `head, value unknown` entry:
+  the leaf count equal to its `changeIndex`, then below it: `Argument`, key uses 0, no entry written; no leaf
+  count given: `Argument`; the control: the count one above the `changeIndex`, the spend followed);
   `change_leaf_word_withheld_waits` (X7-2; a kept spend followed from an ordinary head under `LINEAGE` and under
   `CREATOR`, and from a `head, value unknown` entry: the run given the head, the spend record and the head's
   leaf word, the change's leaf word withheld: the head returned as it was, no entry written, the change position
@@ -1373,12 +1468,21 @@ withdraw delivery record lies above that pass's change position. A box handed to
   `a′` not taken into the passed candidate's leaf and head) killed by `passed_change_owner_from_the_delivery_pages`'
   first row, on both kinds of line; `recover-delivery-unsettled-as-mismatch` (a change with no delivery evidence
   dropped as a mismatch) killed by its withheld rows; `recover-kept-change-waits-for-delivery` (a kept change
-  deferred without pages) killed by its kept row; `recover-absence-reads-deposit-records` (a deposit's
+  deferred without pages) killed by its kept row; `recover-absence-reads-deposit-records` (a hidden deposit's
   `leafIndex` word taken as a neighbour) killed by its last row (X6-1); `recover-delivery-open-run-as-absent` (a
   run not closed below the position read as absence) killed by the first-ordinal control,
   `recover-delivery-absence-needs-record-below` (a count of 0, or a first withdraw record above the position,
   never settled) killed by the absence rows (X7-1); `recover-missing-change-word-as-mismatch` (a change leaf
-  word not given compared as a differing leaf) killed by `change_leaf_word_withheld_waits` (X7-2).
+  word not given compared as a differing leaf) killed by `change_leaf_word_withheld_waits` (X7-2);
+  `recover-absence-ignores-public-deposit-records` (only a withdraw's record closes a side) killed by the
+  public-deposit row of `passed_change_owner_from_the_delivery_pages` (R3-4); `recover-no-carry` (a fragment
+  closed below and open above answered without a carry), `recover-carry-skips-ordinal` (a run not starting at
+  the carry's index continued) and `recover-carry-ignores-count`, killed by
+  `absence_over_a_gap_longer_than_several_runs`' main row, its left-out-fragment row and its count row;
+  `recover-carry-on-open-run` (a carry given with no closure below) killed by its first-fragment row (R3-2);
+  `recover-change-ignores-leaf-count` (the `changeIndex` not compared with the count) and
+  `recover-change-count-off-by-one` (only an index above the count refused), killed by the below-count and the
+  equal-count row of `followed_spend_change_past_the_leaf_count_refused` (R3-3).
 - [ ] **Step 6: Commit** `pqz-pool L3 T17: poolRecover`.
 
 ### Task 18: `poolImport` (PQP-0112, PQP-0039, PQP-0092)
@@ -1392,7 +1496,8 @@ withdraw delivery record lies above that pass's change position. A box handed to
   once step 2 lands; on an opening token the payee's sink check. It is kept in Task 16's box under the delivery's
   identity, marked imported (controller call 11: the imported entry is returned; no import is refused for room and
   no entry takes another's place; a refused import returns none; P-4, P-5; fix round 2, R2-6), rechecked as Task
-  16 states, the deposit record with the leaf (R2-1), answered with its position and `v`. The merge with what the scan
+  16 states, the deposit record with the leaf (R2-1) and, for an imported pass of a hidden-deposit line on an
+  opening token, its label's step-1 credit (R3-1), answered with its position and `v`. The merge with what the scan
   holds, and whether a spent note is shown, are L4's.
 
 **Restated from the spec (round 2):** PQP-0112 (round-2 review P-10): `poolImport` refuses a sealed `k = 0` (`Argument`, as the scan drops it) and returns the opening's position, `v`, `k` and the payment KEM version of the key that opened it. Tests: a sealed `k = 0` refused beside an accepted opening; the returned `k` and version equal to the fixture's.
@@ -1409,14 +1514,18 @@ withdraw delivery record lies above that pass's change position. A box handed to
   still used; R2-6) and `imported_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched` (R2-1);
   `imported_entry_past_the_canonical_end_unmatched` (X5-3: Task 16's rows on an imported entry, completed and
   pending: unmatched, not used, still in the box, so the opening no record gives again is not lost and is used
-  again once the canonical branch holds its words).
+  again once the canonical branch holds its words);
+  `imported_pass_with_unchanged_leaf_and_changed_step1_credit_unmatched` (R3-1: Task 16's rows on an imported
+  pass).
 - [ ] **Steps 2–4:** red; implement; G-ua, `--test no_oracle`.
 - [ ] **Step 5: Mutants** (`POOL_TASK=18`): `import-skips-leaf-check` killed by `wrong_amount_refused`;
   `import-position-from-resend-only` killed by `wrong_position_refused`; `import-key-before-length` killed by
   `import_refusal_before_key`; `import-keys-by-leaf-index` killed by
   `two_pending_replacements_completed_in_reverse_order`; `import-recheck-leaf-only` killed by
   `imported_entry_with_unchanged_leaf_and_changed_deposit_record_unmatched` (R2-1);
-  `import-recheck-ignores-the-counts` killed by `imported_entry_past_the_canonical_end_unmatched` (X5-3).
+  `import-recheck-ignores-the-counts` killed by `imported_entry_past_the_canonical_end_unmatched` (X5-3);
+  `import-recheck-pass-leaf-only` killed by
+  `imported_pass_with_unchanged_leaf_and_changed_step1_credit_unmatched` (R3-1).
 - [ ] **Step 6: Commit** `pqz-pool L3 T18: poolImport`.
 
 ### Task 19: `poolLinkRead` and the pool payout's location (PQP-0112; PQP-0029, PQP-0036, PQP-0027)
@@ -1470,8 +1579,11 @@ Modify `T/no_oracle.rs`, `T/facade_pqz_state.rs`; Create `T/pqz_pool_link.rs`.
   payout read as the control), the packed link fields of Part C read back; the sink read (P-6):
   `genuine_sink_credit_read`, `sink_credit_with_altered_oa_unreadable`,
   `sink_credit_with_valid_oa_and_altered_ciphertext_unreadable` (R2-9: `O_a` left as landed, so the authenticated
-  opening passes, and the recipient ciphertext `v_t` changed in one component, then `v_a` alone: `Unreadable`
-  by the re-encryption comparison),
+  opening passes, and the recipient ciphertext `v_t` changed in one component: `Unreadable` by the
+  re-encryption comparison; Codex re-read 2, R3-9: `v_a` is in `O_a`'s authenticated data, so with `v_a` alone
+  changed the landed `O_a` fails its opening before any comparison; the auditor-side row takes an `O_a` made
+  again over the altered `v_a` from the fixture's seed, asserts that it opens, then `Unreadable` by the
+  comparison),
   `first_verification_in_a_fresh_process_succeeds` (R2-10: a fresh process, no fault injected, the landed pair
   read with a verdict; red without the self-test: the unready fault),
   `sink_credit_with_nonzero_recipient_slot_unreadable`, `ordinary_credit_with_zeroed_recipient_opening_unreadable`.
@@ -1515,7 +1627,8 @@ Closes (Tasks 16 … 19): PQP-0112's reading calls and "a pool payout's location
   hash instead: the control; P-1);
   `checked_calls_sign_the_records_the_routes_refused` (moved here from Task 11 by fix round 5, X5-6: beside
   Task 11's refusals and on their fixture, the checked call's signature over the same `UAPaymentKemRecord` and
-  over the same published request with their terms, each with one shown term changed `PolicyRefused`);
+  over the same published request with their terms, each with one shown term changed `PolicyRefused`; and Task
+  9's checked attestation over the `PqzPoolCustody` record Task 11's routes refused, R3-5);
   `table_both_ways("pqz")` green with the row.
 - [ ] **Steps 2–4:** red; implement; G-ua, G-facade.
 - [ ] **Step 5: Mutants** (`POOL_TASK=20`): `envelope-skips-auth-rebuild` killed by
@@ -1621,7 +1734,8 @@ Closes: PQP-0113; PQP-0099's function; PQP-0119's `PqzVerifyRequest` rows per po
   constructors and frees and the pool's call door (controller call 3; P-18); **the handle a command needs is
   listed per command** (fix round 2, R2-4): a pool handle of a tier that has the call (Task 2's table); the
   auditor's three-key handle for `poolLinkRead` (Task 19), which no pool tier is; no handle for the public tree calls (Task 10) and every other call that uses no secret, which the door serves
-  with none. The door tells a handle's class
+  with none; `poolViewKeyImport`, a constructor, takes the view-key bytes as the binding's secret buffer and no
+  pool handle, and returns one (R3-6). The door tells a handle's class
   before it reads through the pointer (on `dev` the C helper checks the pointer for null only): a handle of
   another class is `Argument`, nothing dereferenced as the wrong type; new
   codes appended to the status table with their names. Property: the exported surface is exactly PQP-0115's list.
@@ -1650,7 +1764,9 @@ every policy guard exists (P-17).
   `pool_handle_on_the_pqz_door_and_pqz_key_on_the_pool_door_refused`;
   `each_command_with_its_handle_class` (R2-4: per command of the list, its own class accepted, the positive
   control: a pool handle of the right tier, the auditor's handle for `poolLinkRead`, no handle for a tree call;
-  every other class of handle, and a null one where a handle is needed: `Argument`, no key used);
+  every other class of handle, and a null one where a handle is needed: `Argument`, no key used; R3-6:
+  `poolViewKeyImport` through the C ABI from a process that holds no pool handle, the bytes through the secret
+  buffer: a handle of the imported tier returned and used by one call of that tier);
   `handle_class_told_before_typed_access` (each class of handle passed where another is expected, through the C
   ABI: a refusal that reads no field of the expected type; how the door tells the class is the build's);
   `pool_commands_at_set_without_pool_answer_pqz_set_mismatch` (the `n2816-kmax65536` cell: every pool command of
@@ -1754,7 +1870,8 @@ Task 23 and by none in `ua-dart`: `ua-dart`'s line in RFP-0008's table for such 
   built, and a field changed on the Dart side only giving a digest the signature does not verify over.
 - [ ] **Step 2:** implement, one part per commit (the builders, the digests, the display check), each turning its rows
   green and no other.
-- [ ] **Step 3:** green; G-wrappers' `ua-dart` and `ua-dart-frb` commands, at each pool set's rows; G-fmt for Dart.
+- [ ] **Step 3:** green; G-wrappers' per-task part for `ua-dart` and `ua-dart-frb`, at the default pool set's rows (the
+  other pool sets' rows at G4's end; R3-7); G-fmt for Dart.
   The signing-path test in `ua-dart-frb` is written and run only after Task 23's `ua-dart-frb` commit (its signing
   calls); the Dart-only parts run beside Task 23. The Dart toolchain is added to `.github/workflows/mutants.yml` for
   this task's shard.
