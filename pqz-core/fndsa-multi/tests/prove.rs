@@ -269,15 +269,29 @@ fn proving_the_same_input_twice_gives_the_same_bytes() {
     }
 }
 
-/// Round-3's padded decoding (`falcon-rs` 0.3 `comp_decode` over the body, then every byte after it zero, as
-/// `falcon_verify` reads `FALCON_SIG_PADDED`): the 512 coefficients and the bytes consumed, or `None`.
-fn round3_decode(signature: &[u8]) -> Option<(Vec<i16>, usize)> {
-    if signature.len() != 666 || signature[0] != 0x39 {
+/// Round-3's padded decoding as `falcon_verify` itself does it (`FALCON_SIG_PADDED` under `key`, the call `prove`'s
+/// pre-check makes, review R1-6): `None` when it refuses the string's form (`FALCON_ERR_FORMAT`: the header's format
+/// nibble, the length, `comp_decode`, a non-zero byte after the body); else the string was decoded (accepted, or
+/// `FALCON_ERR_BADSIG` from the signature check after the decode) and the coefficients are those of the `comp_decode`
+/// call it makes over the body. A header of another degree is `FALCON_ERR_BADSIG` before the decode: the callers give
+/// such headers to `round3_accepts` instead.
+fn round3_decode(key: &[u8], message: &[u8], signature: &[u8]) -> Option<Vec<i16>> {
+    let mut tmp = vec![0; r3::falcon_tmpsize_verify(LOGN)];
+    let rc = r3::falcon_verify(signature, r3::FALCON_SIG_PADDED, key, message, &mut tmp);
+    if rc == r3::FALCON_ERR_FORMAT {
         return None;
     }
+    assert!(
+        rc == 0 || rc == r3::FALCON_ERR_BADSIG,
+        "falcon_verify: {rc}"
+    );
     let mut x = vec![0_i16; 512];
-    let v = falcon::round3::codec::comp_decode(&mut x, LOGN, &signature[HEAD..]);
-    (v != 0 && signature[HEAD + v..].iter().all(|&b| b == 0)).then_some((x, v))
+    assert_ne!(
+        falcon::round3::codec::comp_decode(&mut x, LOGN, &signature[HEAD..]),
+        0,
+        "falcon_verify got past comp_decode"
+    );
+    Some(x)
 }
 
 /// Aerie's canonical signature parse (the witness `prove` hands Aerie): the 512 coefficients, or `None`.
@@ -287,34 +301,40 @@ fn aerie_decode(signature: &[u8]) -> Option<Vec<i16>> {
         .map(|s| s.decode().s2().as_ref().to_vec())
 }
 
-/// Both decoders give the same answer on `signature`; where both accept, the same coefficients and a zero tail after
-/// the bytes round-3 consumed (the encoding is a prefix code, so equal coefficients consume equal lengths). Whether
-/// both accepted.
-fn same_decoding(signature: &[u8], what: &str) -> bool {
-    let (r, a) = (round3_decode(signature), aerie_decode(signature));
-    let word = |ok: bool| if ok { "accepts" } else { "refuses" };
-    assert_eq!(
-        r.is_some(),
-        a.is_some(),
-        "{what}: round-3 {} / Aerie {}",
-        word(r.is_some()),
-        word(a.is_some())
-    );
-    if let (Some((x, v)), Some(y)) = (&r, &a) {
-        assert_eq!(x, y, "{what}: the coefficients");
-        assert!(
-            signature[HEAD + v..].iter().all(|&b| b == 0),
-            "{what}: the tail"
-        );
-    }
-    r.is_some()
+/// One signature of the vectors: its key, its message, the padded signature.
+struct Record {
+    key: Vec<u8>,
+    message: Vec<u8>,
+    signature: Vec<u8>,
 }
 
-/// Review D-C1 (CTR-PQZ-0045, 0050): `prove`'s two signature decoders, `falcon-rs` round-3 (the pre-check, as
-/// `FnDsa.sol`) and Aerie's canonical parse (the witness), give the same answer on the same 666-byte strings: the
-/// vectors' signatures; the edge encodings (−0, a coefficient of 2,048, a non-zero tail) at several indices; every
-/// body bit flipped of three signatures; 5,000 random bodies. `FnDsa.sol` refuses the three edge encodings through the
-/// vectors' prove rows (`FnDsaMultiVectors.t.sol`).
+/// Both decoders give the same answer on `signature` (a string made from `r`'s, under `r`'s key and message): where
+/// both accept, the same coefficients. Whether both accepted.
+fn same_decoding(r: &Record, signature: &[u8], what: &str) -> bool {
+    let (x, y) = (
+        round3_decode(&r.key, &r.message, signature),
+        aerie_decode(signature),
+    );
+    let word = |ok: bool| if ok { "accepts" } else { "refuses" };
+    assert_eq!(
+        x.is_some(),
+        y.is_some(),
+        "{what}: round-3 {} / Aerie {}",
+        word(x.is_some()),
+        word(y.is_some())
+    );
+    if let (Some(x), Some(y)) = (&x, &y) {
+        assert_eq!(x, y, "{what}: the coefficients");
+    }
+    x.is_some()
+}
+
+/// Review D-C1 (CTR-PQZ-0045, 0050): `prove`'s two signature decoders, `falcon-rs` round-3's `falcon_verify` (the
+/// pre-check, as `FnDsa.sol`) and Aerie's canonical parse (the witness), give the same answer on the same strings: the
+/// vectors' signatures; the edge encodings (−0, a coefficient of 2,048, a non-zero tail) at several indices; review
+/// D-R1: 665 bytes, 667 bytes (a zero appended) and a wrong header byte, each refused by both; every body bit flipped of
+/// three signatures; 5,000 random bodies. `FnDsa.sol` refuses the three edge encodings through the vectors' prove rows
+/// (`FnDsaMultiVectors.t.sol`) and the two lengths through `FnDsaVectors.t.sol`.
 #[test]
 fn the_two_signature_decoders_agree() {
     let path = concat!(
@@ -330,26 +350,30 @@ fn the_two_signature_decoders_agree() {
             .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
             .collect::<Vec<u8>>()
     };
-    let mut signatures = Vec::new();
+    let mut records = Vec::new();
     for row in file["kat"].as_array().unwrap() {
-        let message = hex(&row["message"]);
         let keys = row["keys"].as_array().unwrap();
         for (i, s) in row["signatures"].as_array().unwrap().iter().enumerate() {
-            let s = hex(s);
+            let r = Record {
+                key: hex(&keys[i]),
+                message: hex(&row["message"]),
+                signature: hex(s),
+            };
             let what = format!("{} #{i}", row["id"].as_str().unwrap());
-            assert!(same_decoding(&s, &what), "{what}: accepted");
+            assert!(same_decoding(&r, &r.signature, &what), "{what}: accepted");
             assert!(
-                round3_accepts(&hex(&keys[i]), &message, &s),
+                round3_accepts(&r.key, &r.message, &r.signature),
                 "{what}: the signature check"
             );
-            signatures.push(s);
+            records.push(r);
         }
     }
-    assert_eq!(signatures.len(), 1 + 8 + 9 + 64);
+    assert_eq!(records.len(), 1 + 8 + 9 + 64);
 
     // the edge encodings, at more than one index, each refused by both
     let mut edges = 0;
-    for s in signatures.iter().take(8) {
+    for r in records.iter().take(8) {
+        let s = &r.signature;
         let (coefficients, end) = decode(&s[HEAD..]);
         assert_eq!(encode(&s[..HEAD], &coefficients), *s, "the re-encoding");
         for zero in coefficients
@@ -362,6 +386,7 @@ fn the_two_signature_decoders_agree() {
             let mut c = coefficients.clone();
             c[zero].0 = true;
             assert!(!same_decoding(
+                r,
                 &encode(&s[..HEAD], &c),
                 &format!("minus zero at coefficient {zero}")
             ));
@@ -371,6 +396,7 @@ fn the_two_signature_decoders_agree() {
             let mut c = coefficients.clone();
             c[at] = (c[at].0, 2048);
             assert!(!same_decoding(
+                r,
                 &encode(&s[..HEAD], &c),
                 &format!("2,048 at coefficient {at}")
             ));
@@ -379,28 +405,62 @@ fn the_two_signature_decoders_agree() {
         for bit in [HEAD * 8 + end, 666 * 8 - 1] {
             let mut t = s.clone();
             t[bit / 8] |= 0x80 >> (bit % 8);
-            assert!(!same_decoding(&t, &format!("a non-zero tail at bit {bit}")));
+            assert!(!same_decoding(
+                r,
+                &t,
+                &format!("a non-zero tail at bit {bit}")
+            ));
+            edges += 1;
+        }
+        // review D-R1: the length (the body ends before byte 665, so the last byte cut and a zero appended both still
+        // decode as a prefix code) and the header byte
+        assert!(end <= 624 * 8, "the body's end at bit {end}");
+        assert!(!same_decoding(r, &s[..665], "665 bytes"));
+        assert!(!same_decoding(
+            r,
+            &[s.as_slice(), &[0_u8][..]].concat(),
+            "667 bytes, a zero appended"
+        ));
+        edges += 2;
+        // a format nibble other than 3 (`FALCON_ERR_FORMAT`), and a degree other than 9, 0x00 among them
+        // (`FALCON_ERR_BADSIG` before the decode)
+        for header in [0x29, 0x59, 0xb9, 0x00, 0x38, 0x3a] {
+            let mut t = s.clone();
+            t[0] = header;
+            let what = format!("header {header:#04x}");
+            if header & 0x0f == 9 {
+                assert!(!same_decoding(r, &t, &what));
+            } else {
+                assert!(
+                    !round3_accepts(&r.key, &r.message, &t),
+                    "{what}: round-3 accepts"
+                );
+                assert!(aerie_decode(&t).is_none(), "{what}: Aerie accepts");
+            }
             edges += 1;
         }
     }
-    assert!(edges >= 8 * 5 + 2, "edge encodings tried: {edges}");
+    assert!(
+        edges >= 8 * (5 + 2 + 6) + 2,
+        "edge encodings tried: {edges}"
+    );
 
     // every body bit flipped, of three signatures
-    for (i, s) in signatures.iter().take(3).enumerate() {
+    for (i, r) in records.iter().take(3).enumerate() {
         for bit in HEAD * 8..666 * 8 {
-            let mut t = s.clone();
+            let mut t = r.signature.clone();
             t[bit / 8] ^= 0x80 >> (bit % 8);
-            same_decoding(&t, &format!("signature {i}, bit {bit} flipped"));
+            same_decoding(r, &t, &format!("signature {i}, bit {bit} flipped"));
         }
     }
 
     // random bodies from a fixed seed
     let mut stream = Stream::new(b"fndsa-multi/test/prove/decoders");
     for i in 0..5000 {
-        let mut t = signatures[0][..HEAD].to_vec();
+        let mut t = records[0].signature[..HEAD].to_vec();
         while t.len() < 666 {
             t.extend_from_slice(&stream.bytes::<25>());
         }
-        same_decoding(&t, &format!("random body {i}"));
+        same_decoding(&records[0], &t, &format!("random body {i}"));
     }
 }

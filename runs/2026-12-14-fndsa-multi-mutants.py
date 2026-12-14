@@ -43,6 +43,7 @@ ROOT_V1 = [(LIB, 'pub const PROTOCOL_DOMAIN: &[u8] = b"aerie/falcon/r3";', 'pub 
 MAGIC_V1P = [(WIRE, 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/r3p";', 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/v1p";')]
 
 FLIB = "pqz-core/fndsa-multi/src/lib.rs"
+FALCON3 = "vendor/falcon-rs-0.3.1/src/falcon.rs"
 SOURCE = "vendor/aerie-49b6c21/crates/aerie-falcon-native/src/source.rs"
 TRANSPORT = "vendor/aerie-49b6c21/crates/aerie-falcon/src/protocol/transport.rs"
 
@@ -797,6 +798,27 @@ TASKS = {
             [(ADD_SCHED, "        why = (m, mst) != (None, None) and multi_refusal(m, mst)\n", "        why = None\n")],
             "python3 -I pqz-core/nethermind/chain/add-schedule.py --check",
             "TypeError: string indices must be integers",
+        ),
+        # R1-6 (round-3's side is falcon_verify itself) and D-R1 (the length and the header): falcon-rs 0.3.1 and Aerie
+        # mutated in the installed tree
+        (
+            "falcon_verify accepting a non-zero byte after the body",
+            [(FALCON3, "                if sig[pos] != 0 {\n                    return FALCON_ERR_FORMAT;",
+              "                if false {\n                    return FALCON_ERR_FORMAT;")],
+            crate(PROVE_TEST, "the_two_signature_decoders_agree"),
+            "a non-zero tail at bit",
+        ),
+        (
+            "falcon_verify's padded length check dropped",
+            [(FALCON3, "            if sig.len() != falcon_sig_padded_size(logn) {", "            if false {")],
+            crate(PROVE_TEST, "the_two_signature_decoders_agree"),
+            "665 bytes: round-3 accepts / Aerie refuses",
+        ),
+        (
+            "Aerie's padded-signature header check dropped",
+            [(SOURCE, "        if encoded.as_ref()[0] != P::PADDED_SIGNATURE_HEADER {", "        if false {")],
+            crate(PROVE_TEST, "the_two_signature_decoders_agree"),
+            "header 0x29: round-3 refuses / Aerie accepts",
         ),
     ],
 }
