@@ -1,0 +1,10 @@
+# U2 mutants at commit 0a3491fc0 (name | outcome | test)
+dr-flag-ignored | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_draft_flag_refused_no_registry_tx
+dr-after-registry | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_draft_flag_refused_no_registry_tx
+vo-book-ignored | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_book_with_gen_verify_only_refused
+vo-forwards-0142 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_later_generation_forwards_falcon_and_mldsa
+ds-chain-step-with-gen | killed | U2_REC="$R" bash runs/2026-12-05-pqz-pool-l2-U2-copy.sh stale
+dp-profile-any-genesis | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_runtime_profile_other_genesis_unused
+dp-profile-overrides-listed | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_runtime_profile_listed_chain_unused
+dp-profile-on-mainnet | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_runtime_profile_production_chain_unused
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

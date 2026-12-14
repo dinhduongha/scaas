@@ -151,7 +151,7 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
             valid[0] = 0x01;
             vm.mockCall(at, bytes(""), abi.encode(uint256(1)));
             vm.mockCall(at, invalid, abi.encode(uint256(0)));
-            MldsaVerifier v = new MldsaVerifier(ml[i], at, valid, invalid);
+            MldsaVerifier v = new MldsaVerifier(ml[i], at, valid, invalid, PqUA.probeGas(ml[i], 250_000));
             assertEq(v.PRECOMPILE(), at, "the precompile path");
             c[b.length + i] = UARegistry.KindConfig(ml[i], address(v), 250_000, false, 0);
         }
@@ -160,8 +160,12 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
             vm.etch(address(uint160(0x5caa0012 + i)), address(new GasBurner(price[i] + 6 - 2_900)).code);
         }
         c[b.length + 3] = UARegistry.KindConfig(0x0133, address(new SlhdsaVerifier()), 1_400_000, false, 0);
-        c[b.length + 4] = UARegistry.KindConfig(0x0132, address(new FndsaVerifier(0x0132)), 2_500_000, false, 0);
-        c[b.length + 5] = UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), 5_250_000, false, 0);
+        c[b.length + 4] = UARegistry.KindConfig(
+            0x0132, address(new FndsaVerifier(0x0132, address(0), "", "", 0)), 2_500_000, false, 0
+        );
+        c[b.length + 5] = UARegistry.KindConfig(
+            0x0135, address(new FndsaVerifier(0x0135, address(0), "", "", 0)), 5_250_000, false, 0
+        );
     }
 
     function _d(uint256 i, string memory f) internal pure returns (string memory) {
@@ -299,7 +303,7 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
     /// each run to the final norm check (full work, false at the end), less the vector's own; pinned as
     /// `verify_<kind>_varied_extra`. The row's `margin` (the input list) is added on top.
     function _fnVaried(uint16 kind, bytes memory pk, bytes32 m, bytes memory sig) internal returns (uint256 extra) {
-        address v = address(new FndsaVerifier(kind));
+        address v = address(new FndsaVerifier(kind, address(0), "", "", 0));
         uint256 same = meter.run(v, abi.encodeCall(FndsaVerifier.verify, (pk, m, sig)));
         uint256 worst = _fnMost(v, kind, pk, m, sig, "sg-fn");
         extra = worst > same ? worst - same : 0;

@@ -7,7 +7,7 @@
 #                                                             chain id MO_CHAIN, default 1337 (a local dev chain of DeployBase._isTestChain): not 22779,
 #                                                             whose chain_uid DeployBase requires there, NET-ALL-0022)
 #   MO_COPY=<dir> sh script/onchain/mldsa_on_copy.sh up       docker run (--memory MO_MEM, default 1700m) the signer, its RPC on 127.0.0.1:$MO_PORT
-#   MO_COPY=<dir> ../../scripts/capped sh script/onchain/mldsa_on_copy.sh deploy   deploy.sh evm, MLDSA_PRECOMPILE=on, DEPLOY_PQZ=1
+#   MO_COPY=<dir> ../../scripts/capped sh script/onchain/mldsa_on_copy.sh deploy   deploy.sh evm, MLDSA_PRECOMPILE=on FNDSA_PRECOMPILE=on, DEPLOY_PQZ=1
 #   MO_COPY=<dir> ../../scripts/capped sh script/onchain/mldsa_on_copy.sh run [groups]   mldsa_on.py --set mldsa-on
 #   sh script/onchain/mldsa_on_copy.sh down                   stop and remove the container (no leftover)
 # The copy's genesis funds test keys 0x…01-0x…03 (copygen.py); its signer key is a throwaway in <dir>. Test only.
@@ -47,11 +47,11 @@ g["params"]["chainId"]=g["params"]["networkID"]=c; json.dump(g,open(p,"w"),inden
     deploy)
         OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-mldsa-on-copy}
         mkdir -p "$OUTD"
-        echo "[copy] deploy set mldsa-on (MLDSA_PRECOMPILE=on, DEPLOY_PQZ=1, DEPLOY_PQCHAT=1) …"
+        echo "[copy] deploy set mldsa-on (MLDSA_PRECOMPILE=on, FNDSA_PRECOMPILE=on, DEPLOY_PQZ=1, DEPLOY_PQCHAT=1) …"
         t0=$(date +%s)
         env PRIVATE_KEY="$(K 1)" DEPLOY_NAME=local-mldsaon-testnet FOUNDRY_OUT=out/onchain-deploy FOUNDRY_CACHE_PATH=cache/onchain-deploy \
             RELEASE_GAS_GATE=public CHAIN_CODE_LIMIT=131072 RELEASES_WRITE=true RELEASES_JSON=deployments/local-mldsaon-testnet-releases.json DEPLOY_WRAPPED=1 DEPLOY_REGULATED=1 DEPLOY_ZETHER=1 \
-            DEPLOY_PQZ=1 DEPLOY_PQCHAT=1 NOTICE_PERIOD=0 DEMO_SUPPLY=1000000000000 MLDSA_PRECOMPILE=on \
+            DEPLOY_PQZ=1 DEPLOY_PQCHAT=1 NOTICE_PERIOD=0 DEMO_SUPPLY=1000000000000 MLDSA_PRECOMPILE=on FNDSA_PRECOMPILE=on \
             DEPLOY_SALT="$(cast keccak scaas.deploy.mldsa-on.copy)" \
             COMPLIANCE_ADMIN=0x0000000000000000000000004e59b44847b379578588920ca78fbf26c0b4956c \
             ../scripts/deploy.sh evm "$RPC" >"$OUTD/deploy-copy.log" 2>&1 ||

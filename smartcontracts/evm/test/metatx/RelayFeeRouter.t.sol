@@ -19,6 +19,7 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
+import {PqUA} from "../../src/ua/PqUA.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {MtxRegistryMock} from "../helpers/MtxRegistryMock.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
@@ -108,7 +109,7 @@ contract RelayFeeRouterTest is PqzRegistryBase {
         vm.chainId(22779);
         vm.warp(1_800_000_000);
         (bytes memory valid, bytes memory invalid) = _mockMlDsa();
-        mlv = new MldsaVerifier(UAKinds.MLDSA65, ML65, valid, invalid);
+        mlv = new MldsaVerifier(UAKinds.MLDSA65, ML65, valid, invalid, PqUA.probeGas(UAKinds.MLDSA65, 200_000));
         UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](1);
         k[0] = UARegistry.KindConfig(UAKinds.MLDSA65, address(mlv), 200_000, false, 0);
         reg = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);

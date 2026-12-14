@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {PqzMock} from "./PqzMock.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
+import {PqUA} from "../../../src/ua/PqUA.sol";
 import {MldsaVerifier} from "../../../src/ua/MlDsa.sol";
 import {PqzKeyVerifier} from "../../../src/pqz/PqzKeyVerifier.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
@@ -90,7 +91,7 @@ abstract contract PqzRegistryBase is PqzMock {
 
     function _registryStack() internal {
         (bytes memory valid, bytes memory invalid) = _mockMlDsa();
-        mlv = new MldsaVerifier(UAKinds.MLDSA65, ML65, valid, invalid);
+        mlv = new MldsaVerifier(UAKinds.MLDSA65, ML65, valid, invalid, PqUA.probeGas(UAKinds.MLDSA65, 200_000));
         pqv = _newPqzVerifier(PQZL_ID);
         UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](4);
         k[0] = UARegistry.KindConfig(UAKinds.MLDSA65, address(mlv), 200_000, false, 0);

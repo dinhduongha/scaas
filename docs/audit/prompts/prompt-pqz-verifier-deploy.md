@@ -142,6 +142,15 @@ The OFFCHAIN PQZ verifier service, and the EVM deploy scripts with the factory c
   `KindModules.sol`, `PqPrecompileProbe.sol`, `UAPrecompileProbe.sol`, `deploy_batch.py`, `deploy_pqchatstore.py`
   (`initCodeHash` checks), `forkcheck.py`, `tx_gas_cap.py`, `pq_verifiers.py`, `verify-blockscout.sh`, `hedera/`, `modules/`,
   `onchain/`, `pqz/`, `ua/`, `wraplimit/`, and their `test_*.py`
+  (added 2026-12-14, the Falcon precompile spec `T/docs/superpowers/specs/2026-12-08-fndsa-precompile.md` FP-9 and FP-16;
+  holds for a tree that carries branch `pqz-pool-l2-u`: `DeployBase._pqVerifier` alone decides the path of the five PQ
+  verify kinds and `pq_verifiers.py` only sends. **The ML-DSA Draft-candidate probing and the verify-only carry are
+  refused by name, before any registry transaction:** a chain row that sets `probe_draft_precompiles` gets
+  `DRAFT_PROBE_UNAVAILABLE` (`_refuseDraftProbe`), a deploy book with a non-empty `gen_verify_only` gets
+  `VERIFY_ONLY_UNAVAILABLE`. Check that both refusals hold on every entry point and that nothing is sent to a registry
+  before them. The code of the two paths, the ML-DSA part of `PqPrecompileProbe.sol` included, is in
+  `smartcontracts/evm/legacy/fndsa-precompile/`, not built and out of scope; the gaps FP-16 lists for them are known and
+  wait for the redesign)
 - the factory catalogue as the scripts use it: `smartcontracts/evm/src/factory/` (read; unit `evm-metatx-factory` audits the
   contract), `smartcontracts/evm/release-data/`, `test/governance/ReleaseList.t.sol`
 - the books: `smartcontracts/evm/deployments/` is git-ignored and is **not under `T/`**; read the committed copies under
