@@ -2074,13 +2074,29 @@ Closes: PQP-0021; PQP-0009 (completion log).
   precommitment`); `test_paused_refuses`; `test_publicDeposit_deliveryMalformed`
   (each length off by one, `DeliveryMalformed()`); delivery: `test_record_hidden_leafIndexSentinel_thenDepositRecords`,
   `test_record_public_leafIndex`, `test_record_withdrawPass_depositNoSentinel` (driven from Task 13 on),
-  `test_storedBytesEqualCalldata`, `test_lengthsOnly_noRecipientNamed`.
+  `test_storedBytesEqualCalldata`, `test_lengthsOnly_noRecipientNamed`. **The log's order and the empty delivery**
+  (PQP-0009's paragraph of 2026-12-14, owner; required properties: indexes in landing order from 0, `depositNo`
+  rising strictly among the deposits' records, `leafIndex` rising strictly among the public deposits' and the
+  withdraws' records, a hidden deposit's record unchanged by its step 2, and no record, no count move, no pointer
+  and no event for the empty form): `test_delivery_orderInterleaved` (one history: a step 1 with a delivery, a
+  public deposit with one, a public deposit with the empty form, a second step 1 with a delivery, a withdraw's
+  pass, then the two step 2s in reverse order; the records read back by index are those five non-empty ones in
+  landing order, the two orders hold, the leaf of the empty-form deposit appears in no record, and both hidden
+  records still hold `2^32 − 1` after their step 2; the withdraw's row driven from Task 13 on, the step 2 rows
+  from Task 11's entry); `test_delivery_emptyAppendsNothing` (per entry that takes a delivery, as each task brings
+  it: `deliveryCount` equal before and after, `vm.recordLogs` holding no `PoolDelivery`, the slot at the old
+  count still zero; the control: the same call with a non-empty delivery moves the count by one and emits once).
+  If Task 12's commit exists when this is built, the two tests and any fix land as a commit under its title.
 - [ ] **Steps 2–4:** red (`mtxPoolDepositPublic` is not a member); implement; its own tests, G-node-eq, G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=12`): `pub-nonce-not-consumed` killed by `test_nonceConsumed_replayRefused`;
   `pub-passed-unchecked-lineage` killed by `test_passed1_underLineage_refused`; `pub-leaf-omits-passed` killed by
   `test_leaf_rows`; `pub-cap-skipped` killed by `test_maxShielded_asMtxShield`; `pub-denomination-any` killed by
   `test_denominationNotListed`; `delivery-kemct-len-unchecked` killed by `test_publicDeposit_deliveryMalformed`;
-  `delivery-event-only` (the SSTORE2 write dropped) killed by `test_storedBytesEqualCalldata`.
+  `delivery-event-only` (the SSTORE2 write dropped) killed by `test_storedBytesEqualCalldata`;
+  `delivery-empty-recorded` (the empty form stored as a record) killed by `test_delivery_emptyAppendsNothing`;
+  `delivery-count-not-advanced` (a record written at `deliveryCount` without the increment, so the next overwrites
+  it) and `delivery-hidden-leaf-rewritten` (step 2 writing the leaf into the delivery record) killed by
+  `test_delivery_orderInterleaved`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T12: public deposit, delivery record (PQP-0024, PQP-0081)`.
 
 Closes: PQP-0024; PQP-0081 (the contract's part: lengths, storage, the record); PQP-0039 is closed in Task 21.
@@ -2582,12 +2598,16 @@ rule.
 - Produces: PQP-0042's views by their names (`poolRoots`, `poolLeaves(from, count)`, `poolNextIndex`,
   `poolReservedLeaves`, `poolNullifier(nf)`, `poolStepA(nf)`, `poolLink(nf)`, `poolDeposit(n)`,
   `poolDepositCount()`, `poolDepositCount(ua)`, `poolDepositAt(ua, i)`, `poolDeliveries(from, count)`,
-  `poolAssocRoots`, `poolAspRoots`, `poolDeposits`, `poolCompletions`, `poolSpends`).
+  `poolDeliveryCount()` (owner 2026-12-14: the log's end, which L3's continuation reads), `poolAssocRoots`, `poolAspRoots`, `poolDeposits`, `poolCompletions`, `poolSpends`).
 
 - [ ] **Step 1: Write the failing tests:** one per view, `test_view_<name>`, against the records a scripted history
   wrote (a public and a
   hidden deposit, a withdraw, a step A with its link and step B, a ragequit, an exclusion);
   `test_pages_countAbove100_refused` (`PageTooLarge(101)`; 100 the control); `test_pages_pastEnd_short`;
+  `test_view_poolDeliveryCount` (required property: the count is the number of records, on the token's face; it is
+  0 on a fresh pool token, equals the scripted history's non-empty deliveries, differs there from
+  `poolDepositCount()`, `poolDeliveries(0, 100).length` equals it, and `poolDeliveries(count, 1)` is empty while
+  `poolDeliveries(count − 1, 1)` holds the last record);
   `test_poolSpends_fullKey_andRecordsUnderIt` (the nullifier record's `auditorEpoch` among the fields served, S-5);
   `test_view_poolNullifier` and that page test both read `auditorEpoch` of the scripted history's merged hidden
   payout and hidden ragequit, written at a non-zero epoch, equal to `entryAuditorEpoch[entryRef]` (the assertions
@@ -2601,7 +2621,10 @@ rule.
   `view-spends-prefix-key` killed by `test_poolSpends_fullKey_andRecordsUnderIt`; `view-spends-omits-epoch`
   (`poolSpends` serving 0 for `auditorEpoch`) killed by the same test, `view-nullifier-omits-epoch` by
   `test_view_poolNullifier`; `view-deposits-omits-excluded`
-  killed by `test_view_poolDeposits`; `view-completions-off-by-one` killed by `test_view_poolCompletions`.
+  killed by `test_view_poolDeposits`; `view-completions-off-by-one` killed by `test_view_poolCompletions`;
+  `view-delivery-count-off-by-one` and `view-delivery-count-is-deposit-count` killed by
+  `test_view_poolDeliveryCount`; `view-delivery-count-absent` (the view left off a face) killed by the same test's
+  call on the token.
 - [ ] **Step 6: Commit** `pqz-pool L2 T21: pool views, ordered pages, events (PQP-0042)`.
 
 Closes: PQP-0042; PQP-0039 (no entry, no selector).

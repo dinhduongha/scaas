@@ -424,6 +424,28 @@ on its own. A delivery with `depositNo ≠ 2^64 − 1` is a deposit's: its reade
 writes the deposit record and not the delivery record. A delivery with `depositNo = 2^64 − 1` is a withdraw's change,
 and its `leafIndex` is the leaf, `2^32 − 1` included (the tree's last leaf, PQP-0007). No other marker is needed.
 
+**The delivery log: its count, its order, the empty delivery** (owner 2026-12-14; contract surface, so fixed before
+the release: a deployed token gains no view). (1) **The count.** `deliveryCount` is the number of records appended,
+from 0, served by the view `poolDeliveryCount()` (`uint64`, PQP-0042). A record's index is the count before its
+append; the log is append-only, and no entry rewrites or removes a record (step 2 writes the deposit record, never
+the delivery record). A reader that holds every record below index `c` and reads `poolDeliveryCount() = c` at a
+block has shown that the log holds nothing else at that block. (2) **The order.** Each entry that takes a
+`PqzPoolDelivery` appends at most one record, in the transaction that lands it, so indexes follow the order in
+which the entries land. Two orders hold inside the one log, and their records interleave by index as their
+transactions land. *The deposits' records* (`depositNo ≠ 2^64 − 1`, step 1's and the public deposit's):
+`depositNo` rises strictly with the index, since the same transaction takes `n = depositCount++`. *The records
+that carry their leaf* (the public deposit's, and a withdraw's change, `depositNo = 2^64 − 1`): `leafIndex` rises
+strictly with the index, since each names the leaf its own transaction inserts at the tree's next index
+(PQP-0007); it is not contiguous, because a step 2's leaf and the leaf of an entry with an empty delivery take an
+index and no record. So once a reader has seen a leaf-carrying record with `leafIndex > L`, no later record
+delivers a leaf `≤ L` from a public deposit or a withdraw. *A hidden deposit's record is outside the leaf order:*
+it holds `2^32 − 1` for ever and its leaf is the deposit record's, written by a step 2 that lands in any order; it
+is found by its `depositNo`, in the first order. (3) **The empty delivery.** A delivery whose four fields are all
+empty (PQP-0081's one empty form) appends no record on any entry: `deliveryCount` does not move, no SSTORE2
+pointer is written and no `PoolDelivery` event is emitted. Vectors: an interleaved history (a step 1 with a
+delivery, a public deposit with one and one without, a withdraw's pass, the step 2 of the first landing last)
+read back by index; the count before and after each entry with the empty form.
+
 **Accounting** (Codex ALL-18). Amounts are in shielded units; a public move is that amount `· shieldScale` public units
 (`d`, `amount`, `fee`, `feeB`, `feeL`, a ragequit's `v`). `totalShielded` per transition: step 1 as op 1
 (`+ shieldIn − fee`, op 1's beneficiary and verifier fees, CTR-PQZ-0007, CTR-PQZ-0036; the transfer into the sink itself
@@ -631,7 +653,7 @@ CTR-AS-0005); on kinds 12 / 13 admission (PQP-0070); `maxShielded` (as `mtxShiel
 shieldScale` public units into `SHIELD_POOL`, `totalShielded += denomination`, `n = depositCount++`, label `H_6(π; n)`,
 leaf `H_1(d_lo, d_hi, passed, label, precommitment)` computed and inserted, the deposit record (`source = 2`, `status =
 2`, `commitment = precommitment`), the association leaf under `CHAIN_DERIVED`, the delivery record (`depositNo = n`, the
-leaf's index). Event `PoolDeposited`.
+leaf's index) if one is given (PQP-0009: the empty form appends none). Event `PoolDeposited`.
 
 ### 6.4 Withdraw
 
@@ -663,7 +685,7 @@ statement, as in PQP-0020 and PQP-0024, so a malformed delivery is refused befor
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of that day). Effects: the nullifier record, the spend log entry (PQP-0009), the change leaf
 inserted (a zero change too, so a full withdraw looks like a partial one), `amount`
 public units to `recipient` and `fee` to `feeRecipient` out of `SHIELD_POOL` (as `mtxUnshield` pays its `recipient`),
-`totalShielded −= amount + fee`, the delivery. **With the link** (PQP-0036) **nothing is paid here** (Codex ALL-4: a
+`totalShielded −= amount + fee`, the delivery record if one is given (PQP-0009: the empty form appends none). **With the link** (PQP-0036) **nothing is paid here** (Codex ALL-4: a
 positive `fee`, unbounded where `maxFee = 0`, could otherwise carry the whole note out before the link): the link record
 keeps `linkCommit` and `feeL`, the nullifier record `amount`, `recipient`, `fee` and `feeRecipient`, and `mtxPoolLink`
 pays all three when it lands. The change is inserted here and is spendable at once: every value exit from it is a
@@ -1074,7 +1096,8 @@ PQP-0092); under `CREATOR` the payer may instead ragequit and deposit again.
 `poolAssocStep()` (review X-9), `poolRoots()`,
 `poolLeaves(from, count)` (`count ≤ 100`), `poolNextIndex()`, `poolReservedLeaves()`, `poolNullifier(nf)`, `poolStepA(nf)`,
 `poolLink(nf)`, `poolDeposit(n)`, `poolDepositCount()`, `poolDepositCount(ua)`, `poolDepositAt(ua, i)`, `poolDeliveries(from,
-count)`, `poolAssocRoots()` (with `assocEpoch`), `poolAspRoots()` (with `aspSeq`), the statement views of PQP-0061, and
+count)` (`count ≤ 100`, by index, the order of PQP-0009), `poolDeliveryCount()` (`deliveryCount`, so a reader shows
+that nothing follows its last record; owner 2026-12-14), `poolAssocRoots()` (with `assocEpoch`), `poolAspRoots()` (with `aspSeq`), the statement views of PQP-0061, and
 **the ordered pages a wallet or the auditor reads instead of the keyed views** (Codex ALL-7, the Zether anonymity spec's ZAP-0066
 taken over): `poolDeposits(from, count)` (`count ≤ 100`: per position the deposit record, `excluded` and `status`
 included), `poolCompletions(from, count)` (`count ≤ 100`: per completion log position the completed `depositNo`;
@@ -1577,7 +1600,10 @@ for both families.
 refuses as an identifier; one name in every layer: the type string `D` of PQP-0109, the Solidity member, the ABI
 component, the node's JSON field and the vectors; controller call, the owner may override)
 `struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo; }`: all empty, or `kemScheme ==
-1`, `|kemCt| = 1,600`, `|sealedNote| = 133`, `|creatorMemo| = 81` (`DeliveryMalformed()`). The payer encapsulates to the
+1`, `|kemCt| = 1,600`, `|sealedNote| = 133`, `|creatorMemo| = 81` (`DeliveryMalformed()`). **The empty form is `kemScheme
+== 0` with the three `bytes` fields of length 0, and it writes nothing** (owner 2026-12-14; PQP-0009): no record,
+`deliveryCount` unchanged, no pointer, no event, on every entry that takes a delivery. A non-empty delivery
+appends exactly one record. The payer encapsulates to the
 recipient's family-2 key (`kemSecret`), takes `deliveryKey(2, kemSecret, chainUid, token, leaf)` with **the pqz-pool
 leaf encoding = the record's anchor** (8 × `be8`, 64 B), and ZAP-0054's AAD (`u8(2) ‖ chainUid ‖ token ‖ anchor`), and
 seals
