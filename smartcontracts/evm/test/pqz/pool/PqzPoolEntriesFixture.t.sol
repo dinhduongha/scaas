@@ -250,7 +250,7 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
     function _token(uint256 i) internal view returns (string memory) {
         address t = toks[i];
         IPqzPool p = IPqzPool(t);
-        string[] memory f = new string[](17);
+        string[] memory f = new string[](20);
         f[0] = _kv("variant", _q(_name(vs[i])));
         f[1] = _kv("kind", _n(vs[i].kind));
         f[2] = _kv("address", _a(t));
@@ -258,23 +258,27 @@ contract PqzPoolEntriesFixtureTest is PqzRegFixture {
         f[4] = _kv("domainSeparator", _w(_separator(t)));
         f[5] = _kv("verifyMode", _n(IPqzToken(t).pqzVerifyConfig().pqzVerifyMode));
         f[6] = _kv("auditorMode", _n(uint8(NormalPqzToken(t).auditorMode())));
-        f[7] = _kv("poolConfig", _config(p.poolConfig()));
+        IPqzToken.PqzVerifyConfig memory vc = IPqzToken(t).pqzVerifyConfig();
+        f[7] = _kv("valuePsid", _w(NormalPqzToken(t).proofSystemId()));
+        f[8] = _kv("verifierFee", _n(vc.verifierFee));
+        f[9] = _kv("opening", vc.pqzOpening ? "true" : "false");
+        f[10] = _kv("poolConfig", _config(p.poolConfig()));
         uint256[6] memory pi = p.poolConstant();
         string[] memory pw = new string[](6);
         for (uint256 j; j < 6; ++j) {
             pw[j] = _q(_n(pi[j]));
         }
-        f[8] = _kv("pi", _arr(pw, "      "));
-        f[9] = _kv("poolPsid", _w(p.poolPsid()));
+        f[11] = _kv("pi", _arr(pw, "      "));
+        f[12] = _kv("poolPsid", _w(p.poolPsid()));
         (, address ptr,) = p.poolSink();
-        f[10] = _kv("sinkPointerDataHash", _w(keccak256(_data(ptr))));
-        f[11] = _kv("withdrawForm", _n(p.poolWithdrawForm()));
-        f[12] = _kv("assocStep", _n(p.poolAssocStep()));
-        f[13] = _kv("auditorUA", _w(NormalPqzToken(t).auditorUA()));
+        f[13] = _kv("sinkPointerDataHash", _w(keccak256(_data(ptr))));
+        f[14] = _kv("withdrawForm", _n(p.poolWithdrawForm()));
+        f[15] = _kv("assocStep", _n(p.poolAssocStep()));
+        f[16] = _kv("auditorUA", _w(NormalPqzToken(t).auditorUA()));
         (uint32 epoch,,,,) = NormalPqzToken(t).auditorState();
-        f[14] = _kv("auditorEpoch", _n(epoch));
-        f[15] = _kv("shieldScale", _q(_n(NormalPqzToken(t).shieldScale())));
-        f[16] = _kv("depositor", _account(t, alice));
+        f[17] = _kv("auditorEpoch", _n(epoch));
+        f[18] = _kv("shieldScale", _q(_n(NormalPqzToken(t).shieldScale())));
+        f[19] = _kv("depositor", _account(t, alice));
         return _obj(f, "    ");
     }
 

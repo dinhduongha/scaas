@@ -1,5 +1,5 @@
 {
-  "comment": "The fields of entries-fixture.json (pqz-pool L2 plan, controller call 5; Task 9 Step 3b; controller Q3 of 2026-12-14 adds the depositor's op-1 account). One row per field: its name, its type and the token or registry view it is read from. The forge writer (smartcontracts/evm/test/pqz/pool/PqzPoolEntriesFixture.t.sol) and the stage `pqz-pool-vectors entries --check` both refuse a file with a field missing, unknown or of another type. Types: uint8, uint16, uint32, uint64 are JSON numbers; uint256 a decimal string; bytes32, address and bytes 0x-prefixed lowercase hex strings; bool, string as in JSON; T[] a JSON array of T; an object type names its own section below. UNAUDITED.",
+  "comment": "The fields of entries-fixture.json (pqz-pool L2 plan, controller call 5; Task 9 Step 3b; controller Q3 of 2026-12-14 adds the depositor's op-1 account and the token's op-1 words). One row per field: its name, its type and the token or registry view it is read from. The forge writer (smartcontracts/evm/test/pqz/pool/PqzPoolEntriesFixture.t.sol) and the stage `pqz-pool-vectors entries --check` both refuse a file with a field missing, unknown or of another type. Types: uint8, uint16, uint32, uint64 are JSON numbers; uint256 a decimal string; bytes32, address and bytes 0x-prefixed lowercase hex strings; bool, string as in JSON; T[] a JSON array of T; an object type names its own section below. UNAUDITED.",
   "top": [
     {"name": "comment", "type": "string", "source": "the writer: generator, status and the token combinations (controller Q2)"},
     {"name": "set", "type": "string", "source": "PqzSet.NAME"},
@@ -17,6 +17,9 @@
     {"name": "domainSeparator", "type": "bytes32", "source": "token.eip712Domain(), EIP-712 domain separator"},
     {"name": "verifyMode", "type": "uint8", "source": "token.pqzVerifyConfig().pqzVerifyMode (0 PRECOMPILE, 1 OFFCHAIN)"},
     {"name": "auditorMode", "type": "uint8", "source": "token.auditorMode() (the letter U: not NONE)"},
+    {"name": "valuePsid", "type": "bytes32", "source": "token.proofSystemId(): the op-1 id a step-1 row's statement carries (PQP-0061)"},
+    {"name": "verifierFee", "type": "uint64", "source": "token.pqzVerifyConfig().verifierFee (step 1's direct binding on an OFFCHAIN token, PqzCore._bindMode)"},
+    {"name": "opening", "type": "bool", "source": "token.pqzVerifyConfig().pqzOpening (an opening token's step 1 is R_TXS)"},
     {"name": "poolConfig", "type": "PoolConfig", "source": "token.poolConfig()"},
     {"name": "pi", "type": "uint256[]", "source": "token.poolConstant(), six words"},
     {"name": "poolPsid", "type": "bytes32", "source": "token.poolPsid()"},

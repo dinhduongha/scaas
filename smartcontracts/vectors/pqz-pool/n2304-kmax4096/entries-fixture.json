@@ -13,6 +13,9 @@
       "domainSeparator": "0xdb7e35b4cff648d56d29901110a99c6ec124aaff8177f7f4180e21838a0a2a40",
       "verifyMode": 0,
       "auditorMode": 0,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -64,6 +67,9 @@
       "domainSeparator": "0xfded2b091e1014162804d0a89fbac4668502543137b149226dd5ccb3a84ccbc8",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -115,6 +121,9 @@
       "domainSeparator": "0x705bbdb87bac6b05cbc786ff03026a6c0d25dfe82e835a4b151fcb00b862b108",
       "verifyMode": 0,
       "auditorMode": 0,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -166,6 +175,9 @@
       "domainSeparator": "0x740344624a8e8ea4c16956559ee1634b160e7c48bb10272ab08a014432aa2966",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -217,6 +229,9 @@
       "domainSeparator": "0xcbcb4d6b2389c7f5ac32c34fb2404dd8ccc57a543278f05bdff4285758b5aaee",
       "verifyMode": 1,
       "auditorMode": 0,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -268,6 +283,9 @@
       "domainSeparator": "0x0fed3c1eeb21176b4f2c8b9e923e5dd4304d3ac40becfed7b09f880fa5d801ff",
       "verifyMode": 1,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -319,6 +337,9 @@
       "domainSeparator": "0x3e8dea065b0557b990352e21c63aee34ee830d8c75e393bdda1bb5442b5ba79b",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -370,6 +391,9 @@
       "domainSeparator": "0x482bf95dbd934d564f4fe23f97bc78125bd926d7d4cea4f900049e4e8cc08aad",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -421,6 +445,9 @@
       "domainSeparator": "0xc688aec98c207b591ca3a1159e6cdf72d6913f10e7eea245bcee0b144a1cab70",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -472,6 +499,9 @@
       "domainSeparator": "0xd8b12ef73a63513b69e635c2dcc3e8bec05fadb04edaee2c8fee04187db02b3d",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -523,6 +553,9 @@
       "domainSeparator": "0xfe2d4a2e54e3bfe88e88ae82494faed90f978ca4a7d41c3bd09afdff90f8eedb",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -574,6 +607,9 @@
       "domainSeparator": "0x1cf82854b5ba71a39cb3f56f35f7b435cbe2be1b33ae2147353b31be98ba604e",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -625,6 +661,9 @@
       "domainSeparator": "0xa142bc86bb4173b266ead6f7b117d58bd02618957a76c8588bba56a3286f40b4",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 1,
@@ -676,6 +715,9 @@
       "domainSeparator": "0x55b4a6e180b73a9d73b7a89dfd2993900bf4e8067a3eb80a8fd77bad1c605995",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 1,
@@ -727,6 +769,9 @@
       "domainSeparator": "0x46f05351edc8a746e33b6a3d4943c0535b0bd675146d450a3e15ad4371cee3dd",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 1,

@@ -13,6 +13,9 @@
       "domainSeparator": "0x740344624a8e8ea4c16956559ee1634b160e7c48bb10272ab08a014432aa2966",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -64,6 +67,9 @@
       "domainSeparator": "0xfded2b091e1014162804d0a89fbac4668502543137b149226dd5ccb3a84ccbc8",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -115,6 +121,9 @@
       "domainSeparator": "0x40d34f5f0ef3a1daf115c5e9e27effc9088451bec80435fecebe8f578700ee4f",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 0,
@@ -166,6 +175,9 @@
       "domainSeparator": "0xa142bc86bb4173b266ead6f7b117d58bd02618957a76c8588bba56a3286f40b4",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 1,
@@ -217,6 +229,9 @@
       "domainSeparator": "0x55b4a6e180b73a9d73b7a89dfd2993900bf4e8067a3eb80a8fd77bad1c605995",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 1,
@@ -268,6 +283,9 @@
       "domainSeparator": "0x46f05351edc8a746e33b6a3d4943c0535b0bd675146d450a3e15ad4371cee3dd",
       "verifyMode": 0,
       "auditorMode": 2,
+      "valuePsid": "0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931",
+      "verifierFee": 0,
+      "opening": false,
       "poolConfig": {
         "mode": 1,
         "hashMatrix": 1,
