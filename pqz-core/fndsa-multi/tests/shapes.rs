@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Review E-1 / D-C4 (CTR-PQZ-0051, 0052): every count from 1 to 512 builds its shapes, and an input of that count
-//! with valid keys, the right header and a zero body is a named refusal, never `Fault`. No proof is made: the 26
-//! counts of `tests/verify.rs` prove; this covers the other 486 counts' shapes. README "Faults: why no input reaches
-//! one".
+//! with valid keys, the right header and a zero body is a named refusal, never `Fault`. One proof is made, of count 1,
+//! only for its frame header; no count's proof is verified here: the 26 counts of `tests/verify.rs` prove; this covers
+//! the other 486 counts' shapes. README "Faults: why no input reaches one".
 mod common;
 
 use aerie_falcon::protocol::manifest::CommitmentManifest;

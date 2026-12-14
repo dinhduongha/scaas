@@ -28,9 +28,12 @@
 Review E-1 / D-C4 (2026-12-14; CTR-PQZ-0051: status 4 is a fault of this node, never a verdict; CTR-PQZ-0052: never a
 failed call on a cryptographic or format failure). No input byte reaches `UnsupportedBatch`, `Backend` or
 `InvalidStatement`: every producer depends on `count` (validated 1 to 512 before Aerie is called) and on compiled-in
-tables, and all of them read the padded count `2^k` only; the seven `k` are each exercised by a verified proof, and
-`tests/shapes.rs` builds the shapes of all 512 counts. The catch-all `_ => Refusal::Fault` stays (`src/lib.rs:108`): a
-real node fault must not become a verdict. Paths relative to `vendor/aerie-49b6c21/crates/aerie-falcon/src/`:
+tables. The layout producers (`Shape`, the commitment profiles, the schedule row) read the padded count `2^k` only, and
+the seven `k` are each exercised by a verified proof; the live-count producers (`SetupSize`, the record-count checks,
+the binding's `InvalidStatement`) read `count` itself, which the wrapper is built for on every call and the header's
+record count is compared with first; `tests/shapes.rs` builds the shapes of all 512 counts. The catch-all
+`_ => Refusal::Fault` stays (`src/lib.rs:108`): a real node fault must not become a verdict. Paths relative to
+`vendor/aerie-49b6c21/crates/aerie-falcon/src/`:
 
 | Producer | Error | Why no input byte reaches it |
 |---|---|---|
