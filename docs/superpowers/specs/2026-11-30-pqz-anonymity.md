@@ -2037,6 +2037,124 @@ next audit round). The owner closed the L0 review loop after this round:
      `"SCAAS-ZAP-VIEWKEY-V2"`; nothing was built on `-V1`, so nothing migrates. Amends calls 76 and 81 (no listed
      version is taken as shared for being unnamed) and call 75 (the wire form) (Codex fix re-read 3 of 2026-12-14,
      P-7; PQP-0126, PQP-0116, PQP-0117; ZAP-0087, ZAP-0077, ZAP-0078; owner: no, the owner may override; SPECIFIED).
+298. Both designs: role 1 of the custody attestation binds the payee. The deposit's signed digest names no payee and a
+     cosigner can open neither the commitment nor the delivery, so a proposal could show a cosigner another payee's
+     valid request beside the same deposit and attestation. Role 1's `recordDigest` is the struct hash of a typed
+     record, `ZetherPoolCustodyDeposit` / `PqzPoolCustodyDeposit`: the deposit's signed digest and the five payee
+     terms (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`; zero or empty for a self-deposit). The cosigner's check
+     rebuilds it with the payee it shows; a request replaced in the proposal alone is `CustodyAttestationRefused`.
+     `ZetherPoolCustody`'s and `PqzPoolCustody`'s own type strings and roles 2 and 3 do not change. Rejected: a sixth
+     field in the custody struct (it moves a type string and rows already generated); a stated limit only. Stated
+     limit kept: the payee is the building member's signed statement, which no cosigner can check against the
+     commitment (the Zether design's Codex full read of 2026-12-14, C-1; ZAP-0053, ZAP-0074, ZAP-0075, ZAP-0077;
+     PQP-0112, PQP-0114, PQP-0116; owner: no, the owner may override; SPECIFIED).
+299. Zether only: `poolScan`, `poolImport` and `poolRecover` return, for a note found by a delivery, the payment KEM
+     version of the key that opened it, beside `k`, so the SDK counts a used `k` for that version alone; this
+     design's `poolScan` already returns it (the same read, B-26; ZAP-0074, ZAP-0077; owner: no, the owner may
+     override; SPECIFIED).
+300. Zether only: every public-amount (kind-1) withdraw is landed with `payout: unproven`, an in-pool transfer
+     reported apart as `change: proven` by its delivery record: the delivery's bytes are public once sent and the
+     change's `ρ′` is fixed by the nullifier and the payee, so another device of the seed can land another recipient
+     under the same change leaf and delivery. The stated limit of 2026-12-13 (review B-1) is read over both forms; no
+     event read and no record field is added (the same read, C-2; ZAP-0077; owner: no, the owner may override;
+     SPECIFIED).
+301. Zether only: when several attempts of one operation match the landed record (a plain public-amount withdraw
+     built for two relayers at one fee: the kind-1 record holds no relayer), the operation is landed once, the result
+     names every matching attempt and says that state does not tell which relayer was paid; where logs are served
+     the event decides, and no event read is required (the same read, B-24; ZAP-0077; owner: no, the owner may
+     override; SPECIFIED).
+302. Both designs: a gateway's announce names one fee minimum per priced pool entry. The Zether object's `fee_min`
+     gains `withdraw_hidden` beside `withdraw` and `deposit_hidden`; the PQZ object's gains `feeHidden`
+     (`mtxPoolWithdrawHidden`) and `feeA` (`mtxPoolWithdrawStepA`) beside `fee`, `feeB`, `feeL`: entries that
+     resolve through their own `functions` entries could not share one announced minimum. The SDK picks the
+     minimum by entry before the confirmation and the proof (the same read, B-21; the node specs' ZAP-0089 and
+     PQP-0128, NODE-JOB-0030; ZAP-0077, PQP-0116; owner: no, the owner may override; SPECIFIED).
+303. Withdrawn by call 304. It said: both designs, one gateway route (`POST /v1/ua/write {chain, entry, args}`) takes
+     a registered UA's standalone registry writes (the same read, B-22).
+304. Both designs, replacing call 303: no gateway route for a registered UA's standalone registry writes. The job
+     API's plain `registry` row, BUILT, already carries them (`setPaymentKemKey` and `setPaymentRequest` among them)
+     with named `args`, the job's deadline `op.validUntil`, the target generation by CTR-UA-0065 (`holderOf(ua)` for
+     a key write, `pqzHomeOf(ua)` for a PQZ write, `UA_WRONG_GENERATION` otherwise), the job API's own rules for an identical
+     retry and for a distinct submission of a live call (stated once in NODE-GW-0003 "A registered UA's standalone
+     write"; fix re-read 3, P-R20) and the call table's allow-list; the route's review did not converge, each open row (the fix re-read's Z-R1 to Z-R5,
+     P-R2 to P-R6) being a rule that row already has, so the mechanism is removed. The SDK's own two standalone writes
+     (`setPaymentKemKey`, `setPaymentRequest`, both holder writes) it self-relays from a native payer to `holderOf(ua)`
+     (fix re-read 2, P-R16); with no payer it sends nothing (`SubmitPathNone`), and a record signed
+     with `ua-rs` is anyone's to land, a server-side client through that row. Stated limit: an end-user wallet with
+     no native payer publishes no payment KEM version or request by itself (the node's rule: NODE-GW-0003 "A
+     registered UA's standalone write"; ZAP-0077, PQP-0116; owner: no, the owner may override).
+305. Withdrawn by call 306. It said: Zether, on `dead` with `POOL_REPROVE` the attempt already re-proved and held for
+     that job's end is the one sent (fix re-read Z-R6); this design, `POOL_REPROVE` names no cause and the SDK reads
+     each input the entry's proof binds (fix re-read P-R8).
+306. Both designs, replacing call 305 (the `dead`-job reading, B-23). What stands: no attempt is proved ahead and
+     held unsent. An attempt is built only for a relayer of the list that holds no live job of the operation and is
+     sent when built; with no such relayer nothing is built (what follows a `dead` job: call 308). Why: the held attempt's review
+     did not converge (Z-R6, then fix re-read 2's Z-R11, a restart's `resume` sends a held Ready row, and Z-R12, two
+     attempts' bounds read against each other), and the owner's lean-spec rule removes such a mechanism; the cost is
+     a proof made later or once more, no funds (ZAP-0060, PQP-0093). Its reading of a `dead` job was withdrawn by
+     call 307, itself withdrawn by call 308. It said: Zether, a `dead / POOL_REPROVE` job is read by its own attempt's facts (consumption at a
+     final block, that attempt's bound, both windows at the head) and gets at most one build from those reads; this
+     design, `POOL_REPROVE` names no cause, the SDK reads each input the entry's proof binds and rebuilds by that
+     input's own rule, an expired step 2, step B or link proved again by its own rule (P-R13), a merged hidden
+     withdraw ending its attempt on a rotated recipient key (P-R14) (owner: no, the owner may override; SPECIFIED).
+307. Withdrawn by call 308. It said: both designs, a job read `dead`, whatever its error, tells the SDK only that
+     its relayer holds no live job of the operation; for an operation that has not ended the SDK reads state again
+     and runs the operation's build rule as at its first submission, one build per `dead` job; this design, a merged
+     hidden withdraw whose kept bundle the SDK's reads show superseded is refused `PayoutBundleNotCurrent` before
+     any proof, at a first submission too (fix re-read 3's Z-R16, P-R18, P-R19).
+308. Both designs, replacing call 307, call 306's reading of a `dead` job and the B-23 rule: the SDK builds nothing
+     automatically after a job reads `dead`. A job read `dead`, whatever its error (`POOL_REPROVE`, "expired before
+     submit", any other) and whether or not it was read `queued` before, ends the SDK's work on that attempt: no
+     proof and no post because of it, no cause read from it, no relayer taken as free by it, and no further attempt
+     of that operation's first spend built by the SDK. The status stays a hint: it ends no row and no operation (a
+     row ends by the terminal facts, ZAP-0077, PQP-0116), and the SDK reports the operation's state with the job's
+     status and error. An obligation in contract state (an unconsumed credit, a pending step B, a pending link) is
+     never ended by an attempt and never driven by a `dead` reading: it proceeds by its own rule alone, as that
+     rule read before B-23 (step 2 by PQP-0091, the kept proof posted again, a new proof only for an expired struct
+     or a changed proof-bound input; step B and the link by the spending wallet's rule, PQP-0091). A new attempt
+     starts only when the caller calls the withdraw again: a new operation and a first submission from state read
+     then. No node change: an entry's `intent_id` and the answer to a post under an id the
+     node already holds are the node spec's (ZAP-0090; PQP-0129, PQP-0130), and the SDK passes the answer on
+     (call 309 removes the restatement that stood here). Before any job of the operation reads `dead` nothing
+     changes: the next relayer on a refusal, and call 306's part that stands (no attempt proved ahead and held; an
+     attempt built only for a relayer holding no live job of the operation). Call 307's refusal of a merged hidden
+     withdraw from a superseded bundle is withdrawn with it: a first submission does not need it, since the node's
+     simulation refuses such a withdraw and nothing is spent (PQP-0092 "A stale bundle", as before call 307), and
+     `PayoutBundleNotCurrent` is the issuing call's refusal only, as before. Why: the reading of a `dead` job drew
+     new P2 rows in four rounds running (B-23; call 305 after Z-R6 and P-R8; call 306 after Z-R11 to Z-R12 and
+     P-R13 to P-R14; call 307 after Z-R16, P-R18, P-R19; fix re-read 4's Z-R20, Z-R21, P-R23 to P-R25), and the
+     owner's lean-spec rule removes a mechanism whose review does not converge. Cost: after a `dead` job a
+     withdraw goes on only by the user's word, with a new proof; no funds (ZAP-0060; PQP-0092, PQP-0093, PQP-0101,
+     PQP-0116; owner: no, the owner may override; SPECIFIED).
+309. Both designs, after Codex's re-read 5 of call 308's text (Z-R23 to Z-R27, P-R29 to P-R33); no rule of call
+     308 changes. (1) The SDK specs restate no node rule: what a post's `intent_id` is and what a post under an id
+     the node already holds is answered are stated in the node specs alone (ZAP-0090; PQP-0129 with PQP-0130's
+     renewal), and the SDK passes the answer on; the restatements call 308 added ("a `dead` row, a first post; a
+     live row, `200`"; the Zether "same roots, relayer, fee and bounds, the same id") are removed. (2) ZAP-0090
+     extends NODE-JOB-0022's first post at the next origin generation to the pool entries, and the staged
+     amendment (ZAP-0088, the node plans' SH-D) names `docs/node/job-api.md`'s "Other kinds keep generation 0"
+     and its `origin.generation` row beside NODE-GW-0003; PQP-0130's "every other state" is a live row's, a
+     `dead` row being PQP-0129's. (3) This design: a re-proved step B or link is no first spend; on its
+     relayer's refusal or timeout it goes to the next relayer of the list, whether or not a job of the
+     obligation read `dead` (PQP-0092, PQP-0093, PQP-0101). (4) Zether: two withdraw calls of one device whose
+     kind-1 records coincide (the second made while an attempt of the first can still land) are each landed
+     with `payout: unproven`, neither recipient stated as paid; ZAP-0077's "another device" reads "another
+     withdraw of the seed's". No new mechanism, no contract or node code change (ZAP-0060, ZAP-0077, ZAP-0090;
+     PQP-0092, PQP-0130; owner: no, the owner may override; SPECIFIED).
+310. Both designs, after Codex's re-read 6 of call 309's text (Z-R28 to Z-R31, P-R34 to P-R39); no rule of calls
+     308 and 309 changes. (1) NODE-JOB-0022 is the one rule of when a door-A post takes the next origin
+     generation. The staged amendment (ZAP-0088, PQP-0127, the node plans' SH-D) lists once every clause of
+     `docs/node/` that names that moment: NODE-JOB-0022's "Other kinds keep generation 0", NODE-JOB-0004's
+     generation sentence, the `origin.generation` row and the durable EVM door's sentence in `gateway.md`;
+     ZAP-0090 names them and PQP-0129 points to it. This design's signed entries (the ragequit, the public
+     deposit, the ASP root; PQP-0169) take a first post after a `dead` row as every pool entry does, and
+     PQP-0130's fallback in the node plan's Task 17 is a live row's. (2) The SDK specs' last restatements of a
+     node answer are removed (ZAP-0060's "another `intent_id`" and its pending refusal; PQP-0101's pending
+     refusal); the wallet's choice of a relayer that holds no live job stays, citing the node rule. (3) This
+     design: call 309 (3) is for a step B or link built for a relayer; PQP-0093's exits for a committed fee
+     below every quote (`relayer = 0` among them) still hold, after a `dead` job too. No new mechanism, no
+     contract or node code change, `docs/node/` not edited (ZAP-0060, ZAP-0090; PQP-0092, PQP-0101, PQP-0129,
+     PQP-0169; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
@@ -2221,8 +2339,9 @@ node's job API (PQP-0094).
 
 <a id="PQP-0094"></a>**PQP-0094 — Node** (its own round): `typed.rs` rows and `guard.rs` per-kind rules for every pool entry,
 equal to PQP-0124's relay table both ways (its `mtxSelectors()` / `_uaAllowed` column and `selector_audit/` class;
-no `mtxPoolDeliver` row: PQP-0039; the payment KEM record's write `setPaymentKemKey`, PQP-0080, is one of the gateway's
-registry writes, [NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), review X-8); the withdraw jobs, step 2, step B
+no `mtxPoolDeliver` row: PQP-0039; the payment KEM record's write `setPaymentKemKey`, PQP-0080, is a plain `registry`
+row of the job API and no gateway route's, [NODE-GW-0003](../../node/gateway.md#ua-standalone-writes) "A registered
+UA's standalone write", review X-8, controller call 304, fix re-read 2 P-R12); the withdraw jobs, step 2, step B
 and the link carry no signer:
 the node builds their bytes from named fields, refuses hex forms (`HEX_ARGS_REFUSED`), bounds every decode by length and
 depth; it simulates every pool job and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` /

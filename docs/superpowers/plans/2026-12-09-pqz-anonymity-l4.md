@@ -571,6 +571,11 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0092 (A-2): a first-scanned `CREATOR` pass on an opening token takes `poolScan`'s two calls; the second is fed from the held pages and pointer bytes, with no read the returned number chooses (test: the counting RPC list unchanged between the calls). PQP-0092, PQP-0117 (B-4): a note's `NAMED_ASP` state is PQP-0038's over every verified list of the window, a dropped list counting as unavailable; "spendable using an older root" is a shown state with its warning. Test: `rejected_newer_list_beside_usable_older_one_is_spendable_by_older_root`. PQP-0092 (fix re-read P-4): the scan reads the head's ring (roots only) and keeps a verified list whose root is the head's alone, for the proof and nothing else, at most the ring's 30, dropped once its root has left both rings; `pqz_anon_withdraw` takes no list and proves from the kept ones. Tests: `head_only_list_kept_for_the_proof_alone` (Task 7's `asp_root_at_the_head_after_30_posts` run through `pqz_anon_scan` and `pqz_anon_withdraw`; the note's shown state unchanged), `list_in_neither_ring_refused`, `head_only_list_dropped_after_its_root_left_the_ring`; mutant `scan-drops-head-only-lists`.
 
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-5).** The facade's ASP root call is sparse (L3 Task 10). Test: `asp_list_at_the_last_position`
+(a one-record list at position `2^32 − 1`: used when its root is in the ring, refused when it is not, within the
+memory bound of L3's row; the withdraw's membership path taken from L3's sparse path call under the same bound, fix
+re-read P-R11).
+
 - [ ] **Step 1: Write the failing tests:** `delivered_note_found_and_shown`, `unopenable_record_leaves_no_trace`
   (request list, events and state equal to a scan without it), `pending_deposit_record_kept_until_its_leaf`,
   `excluded_note_kept_apart_with_its_exit`, `label_out_of_the_association_root_not_shown_as_money`,
@@ -597,6 +602,11 @@ Waits for L2 Tasks 5, 21 and L3 Tasks 10, 16 … 19. The fake chain serves the p
   hidden deposit's amount `unknown` on a view handle and a later `w` on that line `unverified`; the incoming tier
   "received; this handle does not report spend status", never a balance; an unpassed `CREATOR` delivery shown
   "unpassed".
+
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, A-2).** PQP-0091: a zero change does not end a line; the traversal ends at a ragequit or at a note
+whose nullifier is not in the spend pages. Tests: `line_goes_through_a_zero_change` (a full withdraw, then a spend of
+its zero change: both in the restored line); `unspent_zero_change_is_the_live_note`. Mutant:
+`line-stops-at-zero-change`, killed by the first.
 
 - [ ] **Step 1: Write the failing tests** (the spec's recovery tests by name): `payee_restore_finds_change_7_after_withdraw_3_of_10`,
   `creator_and_payee_restores_after_a_hidden_partial_spend_of_a_passed_note`, `payee_reproves_its_pending_step_b`,
@@ -689,8 +699,9 @@ deliveries), `shared_and_full_handles_issue_for_a_shared_version_pool` (the cont
 **Files:** Modify `P/request.rs`, `P/records.rs`; Create `T/pqz_pool_publish.rs`.
 
 **Interfaces:**
-- Consumes: the registry's `setPaymentKemKey` / `setPaymentRequest` rows; L3's published-request check; the
-  gateway's registry writes (NODE-GW-0003), fee 0 allowed.
+- Consumes: the registry's `setPaymentKemKey` / `setPaymentRequest` rows; L3's published-request check; Task 31's
+  rule for a standalone registry write (a native payer's self-relay, no gateway route: NODE-GW-0003 "A registered
+  UA's standalone write", controller call 304; fix re-read 2, P-R12), fee 0 allowed.
 - Produces: each publication an operation of `src/op/`; a signed `setPaymentRequest` kept pending until it lands
   or is dead (the token's count passed its `seq`), its display saying anyone may land it; after a dedication of a
   pool with a published or pending request, its republication under the version, confirmed by the user, signed and
@@ -952,6 +963,12 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
   store; `CustodyAttestationRefused` for PQP-0090's vectors; with no kept role-2 attestation for the version, "the
   version's member is not verified" and no approval by default.
 
+**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, C-1; controller call 298).** PQP-0116's row: for role 1 `pqz_anon_custody_check` takes the payee the
+cosigner is shown (the proposal's request, or self) with the record and the attestation; a request replaced in the
+proposal alone is `CustodyAttestationRefused`, and the payee shown is the attested one (L3 Task 9). Test:
+`role1_check_refuses_a_swapped_request` (another payee's valid request, then self; the builder's request approved and
+its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by it.
+
 - [ ] **Step 1: Write the failing tests:** PQP-0118's custody items, one each (another member; another digest;
   a role-3 attestation by a member other than the version's; one handed with that member's own role-2 attestation
   while the cosigner kept another's; no kept role-2 attestation), `attesting_member_shown` as the control.
@@ -1156,7 +1173,7 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   remembered per `(deposit, proofHash)`; `pqz_anon_request_auth` returning the five fields to attach, or
   `HandoffMismatch` / `ProofNotValid`; a carrier sending a request unchanged.
 
-**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit; round-2 reread P2-2): an attempt re-proved for the same relayer is refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds it for another relayer, or waits for the bound.
+**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). While such a job waits at its relayer, the SDK builds the next attempt for another relayer (the node's admission rule is PQP-0170's and NODE-JOB-0030's, restated nowhere here; round-2 reread P2-2; fix re-reads 6 and 7, P-R38, P-R41), or builds nothing (nothing proved ahead and held, nothing built because a job read `dead`; fix re-read 3, P-R21; controller call 308).
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0104 (B-2, C-4): a handed proof is bounded by its own relation's `max_proof_len` at its flags, set and matrix; `R_NOTE_IN`'s bound is a step 2's only. Tests: `handed_step_a_and_merged_proofs_within_their_own_bounds` (the committed `WITHDRAW-COMMIT-A1C1L1U0-p2` and `WITHDRAW-HIDDEN-A0C0L0U0-mds` at `n2304-kmax4096`, within their bounds and verified; red under `R_NOTE_IN`'s bound; their contexts bind a relayer no test holds a key of, so the signing is tested on a step A bound to the test's relayer, fix re-read P-6), `own_bound_plus_one_refused_before_verification`.
 
@@ -1339,6 +1356,17 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   and re-sent by the spending wallet only, until they land; a stale bundle on the two-step form leaving a
   recoverable pending payout, step B re-proved at the recipient's current version from Task 9's reads.
 
+**Withdrawn (controller call 308, replacing call 307).** Call 307's refusal of a merged hidden withdraw from a
+superseded bundle is not built: PQP-0092 "A stale bundle" reads as before it (the node's simulation refuses such a
+withdraw; nothing is spent), and `PayoutBundleNotCurrent` stays the issuing call's refusal only (Task 13). Its test
+`merged_withdraw_from_a_superseded_bundle_refused_before_any_proof` and its mutant
+`superseded-bundle-proved-on-the-merged-form` go with it.
+
+**Added (fix re-read 4 of 2026-12-14, P-R26).** The merged form has no association root (PQP-0003, PQP-0027), so
+its build reads none: the merged hidden landing test below also asserts zero reads of an association window or
+path (`poolAssocRoots()`, `poolAspRoots()`), with the two-step form on an association token as the control. Mutant
+`merged-form-reads-an-association-path`, killed by it.
+
 - [ ] **Step 1: Write the failing tests:** one landing test per form (public, merged hidden, two-step, each with
   and without the link); `unfit_step_b_refused_before_step_a_zero_sends`; `note_only_request_for_a_hidden_payout_refused`;
   `bundle_differs_from_a_held_key_refused`; `passed_change_under_creator_with_the_payees_request`;
@@ -1363,17 +1391,75 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   the facade is called. A withdraw sent through a relayer by default; a self-relay (a withdraw, a merged hidden withdraw, a
   step A, the generic `resend` included) only on the user's explicit choice after the display names what it
   links, its `relayer` the user's own address, fee 0; a relayer-bound entry sent to its relayer only, never the
-  same bytes to another gateway; on a refusal or a timeout a new build for the next relayer of the list (a fresh
-  salt, `ctx` bound to it, a new proof), each new fee shown and confirmed again unless the first confirmation
+  same bytes to another gateway; on a refusal or a timeout a new build for the next relayer of the list (a first
+  spend: a fresh salt; a step B or a link: its record's salt, PQP-0064; `ctx` bound to it, a new proof), each new fee shown and confirmed again unless the first confirmation
   covered the whole list at one fee, each attempt a row of its own in the operation's group (Task 26) until one
   lands or each expires, the earlier shown still live; the state "committed fee below every quote" shown by name with the exits PQP-0093
   lists (`relayer = 0` and a send from the recipient's own account or an account the user names, after the
   display; on `OFFCHAIN` only the exits that state names), never sent unasked; a job's waiting reason shown from
   the gateway's status as a hint, never as an end.
 
-**Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt goes to another relayer, or waits for that bound when there is none. Test: one relayer holding such a job: the next attempt held until the bound; two relayers: sent to the second.
+**Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt is built for another relayer, or not built when there is none (nothing proved ahead and held; fix re-read 3, P-R21; nothing built because a job read `dead`, controller call 308, fix re-read 4, P-R27). Test `job_held_by_the_only_relayer_proves_nothing`: one relayer holding such a job: zero proofs and zero posts while it lives, with and without a restart and a `resume` between two polls, and none once it reads `dead` (`dead_job_builds_nothing` below); two relayers, one free: built for the free one and sent, the control. Mutant `reprove-while-a-relayer-holds-the-job`, killed by the proof count while the job lives.
 
 **Restated from the spec (fix re-read of 2026-12-14; the Zether row Z-1, checked here):** PQP-0093: a build for the next relayer and a rebuild on a stale root hand the proving call the payee terms and the request the user confirmed, kept with the operation, never ones taken again from the caller; a request the caller replaces between two attempts is not read, and one that reaches the proving call other than the confirmed terms is `Argument` at PQP-0114's comparison, no proof, zero sends. Tests (re-read 3, P-9: two cases, each a `CREATOR` pass, with `kemPk` and its matching `kemPkHash` replaced, then `k` alone, after a relayer's refusal and after a stale root): `second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends), `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first.
+
+**Added (spec fix of 2026-12-14; controller call 308, replacing call 307, call 306's dispatch and the twin of the
+Zether design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22, P-R23 to P-R27).** PQP-0092 "A job
+read `dead` ends the SDK's work on that attempt", the rule stated there once, for the job of an unsigned pool entry
+(step 1 keeps CLI-SDK-0018's rules). Whatever the job's error and whether or not a waiting reason was read before:
+nothing is proved or posted because of it, no cause is read from it, no relayer or submitter is taken as free by
+it, and no further attempt of that operation's first spend is built by the SDK. The status ends no row (a row ends
+by PQP-0116's facts), no operation and no obligation; the result carries the operation's state and the job's
+status and error. An obligation in contract state (an unconsumed credit, a pending step B, a pending link) is never
+ended by an attempt and never driven by a `dead` reading: it proceeds by its own rule (Task 28's step 2; Task 30's
+step B and link), from the pending record read in state. A new first spend starts only with the caller's new
+withdraw call: a new operation and a first submission from state read then. The SDK passes on the node's answer to a post,
+which is the node's rule alone (PQP-0129, PQP-0130; controller call 309). A re-proved step B or link is no
+first spend: on its relayer's refusal or timeout it goes to the next relayer of the list (PQP-0093, PQP-0101),
+whether or not a job of the obligation read `dead` (fix re-read 5, P-R30); PQP-0093's exits for a committed fee
+below every quote still hold, after a `dead` job too: a step B or a link sent with `relayer = 0` on the user's
+choice is bound to no relayer (fix re-read 6, P-R36).
+Test `dead_job_builds_nothing`: the job of a first spend (a public withdraw, a merged hidden withdraw, a step A)
+read `dead`: zero proofs and zero posts, the counts unchanged after the same terminal job is polled again,
+after a restart and a `resume`, and after another job of the operation then answers a stale root or times out with a
+third relayer free (fix re-read 5, P-R32); parametrized over the error (`POOL_REPROVE`, "expired before submit"), over the job
+read `queued` before or never, and over the list (one relayer; a second one free; a second one holding a live
+job); a group whose step B's job reads `dead` while its step A is still queued, and one whose step A's job reads
+`dead` while its step B is `broadcast` (NODE-JOB-0032's pin): the same, nothing posted to the relayer that holds
+the other job; the result names the operation's state and the job's error; with no first spend of the
+operation in state, the dead attempt's row live until its bound and expired after it, then the caller's second
+call: a first submission, proved and sent, the control; with one in state (the group whose step B is `broadcast`:
+a compatible step A landed through another sender), the row landed or consumed by PQP-0116's facts, the caller's
+second call refused for the spent note with zero proofs, and the journaled step B settled (fix re-read 5, P-R31).
+Test `pending_obligation_proceeds_by_its_own_rule_after_a_dead_job`: a pending step 2 (the credit unconsumed), a
+pending step B and a pending link, a job of each read `dead`: still pending and shown so, then completed by its own
+rule: a step 2 whose job ended by the job's time bound, its struct live and its proof-bound inputs unchanged: zero
+new proofs, the kept proof posted again and landed (PQP-0091; fix re-read 4, P-R24); its struct expired: one new
+proof (beside Task 28's `expired_struct_reproves`), the control; a step B after a final rotation of the recipient's
+key: two step-B proofs at the current version, one bound to each relayer (the first refused or timed out, the
+second landed), both with the salt step A fixed (PQP-0064: no fresh salt, unlike a first spend's next build), the
+stale-version proof sent to no relayer, zero first-spend proofs (P-R30; fix re-read 6, P-R39); the link the same,
+its relayer refusing or timing out and the next one landing it; a step B whose job read `dead` and whose `feeB` is
+below every quote: the state shown by name with PQP-0093's exits, `relayer = 0` among them, nothing sent unasked
+(P-R36).
+Mutants: `build-after-dead`, killed by the first test's zero counts; `dead-ends-the-obligation`, killed by each of
+the second test's three obligations; `reprove-while-a-relayer-holds-the-job` (the round-2 paragraph above).
+Removed with call 307's build after `dead` (call 308): the test `after_dead_the_next_build_is_a_first_build` and
+the mutants `dead-expired-attempt-ends-the-obligation` and `dead-read-by-its-error`.
+Removed earlier, with the dispatch (call 307): the tests `dead_reprove_seen_first_reproves`, `dead_reprove_past_the_bound_expires`,
+`dead_reprove_with_the_note_spent_proves_nothing`,
+`dead_reprove_after_a_final_recipient_rotation_reproves_step_b`, `dead_reprove_of_an_expired_step2_proves_again`,
+`dead_reprove_of_a_merged_withdraw_rebuilds_the_note_path_alone` and
+`dead_reprove_of_a_rotated_merged_withdraw_ends_the_attempt` (the merged form's note-only path is Task 30's
+landing test and its assertion of fix re-read 4, P-R26) and the mutants `reprove-only-after-queued-stale`,
+`dead-reprove-reads-roots-alone`, `dead-expired-step2-ends` and `dead-rotated-merged-withdraw-to-step-b`.
+
+**Added (spec fix of 2026-12-14, controller calls 302, 304, the second replacing 303).** The announce's `fee_min` is read by entry (`fee`,
+`feeHidden`, `feeA`, `feeB`, `feeL`; PQP-0128); test: `fee_minimum_selected_by_entry`; mutant:
+`fee-min-fee-for-every-entry`. The SDK's two standalone registry writes (`setPaymentKemKey`, `setPaymentRequest`; Task 14) take no gateway route: a native payer self-relays them to `holderOf(ua)` (NODE-GW-0003
+"A registered UA's standalone write"); test: `standalone_registry_write_has_no_gateway_route` (no native payer beside a
+gateway announcing every route: `SubmitPathNone`, zero sends, zero posts; with a payer, self-relayed, the control).
+Mutant: `standalone-write-posted-to-ua-register`, killed by it.
 
 - [ ] **Step 1: Write the failing tests:** `withdraw_goes_through_a_relayer_by_default`;
   `self_relay_without_the_named_confirmation_zero_sends` beside `…_with_it_sent`; `through_a_gateway_no_such_row`;
