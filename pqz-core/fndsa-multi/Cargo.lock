@@ -49,6 +49,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "aerie-falcon-witness"
+version = "0.2.0"
+dependencies = [
+ "aerie-falcon-native",
+ "aerie-falcon-statement",
+ "akita-algebra",
+ "shake",
+ "tracing",
+]
+
+[[package]]
 name = "aerie-keccak"
 version = "0.2.0"
 dependencies = [
@@ -64,6 +75,31 @@ dependencies = [
  "akita-config",
  "akita-error",
  "akita-params",
+]
+
+[[package]]
+name = "aerie-prover"
+version = "0.2.0"
+dependencies = [
+ "aerie-falcon",
+ "aerie-falcon-native",
+ "aerie-falcon-statement",
+ "aerie-falcon-witness",
+ "akita-algebra",
+ "akita-config",
+ "akita-error",
+ "akita-params",
+ "akita-pcs",
+ "akita-serialization",
+ "akita-sumcheck",
+ "akita-transcript",
+ "akita-types",
+ "akita-verifier",
+ "jolt-field",
+ "jolt-poly",
+ "shake",
+ "spongefish",
+ "tracing",
 ]
 
 [[package]]
@@ -116,6 +152,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "akita-cpu-backend"
+version = "0.1.0"
+dependencies = [
+ "akita-algebra",
+ "akita-challenges",
+ "akita-config",
+ "akita-error",
+ "akita-params",
+ "akita-prover",
+ "akita-serialization",
+ "akita-sumcheck",
+ "akita-transcript",
+ "akita-types",
+ "jolt-field",
+ "jolt-poly",
+ "tracing",
+]
+
+[[package]]
 name = "akita-error"
 version = "0.1.0"
 dependencies = [
@@ -139,6 +194,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "akita-pcs"
+version = "0.1.0"
+dependencies = [
+ "akita-algebra",
+ "akita-challenges",
+ "akita-config",
+ "akita-cpu-backend",
+ "akita-error",
+ "akita-params",
+ "akita-prover",
+ "akita-serialization",
+ "akita-setup",
+ "akita-transcript",
+ "akita-types",
+ "akita-verifier",
+ "jolt-field",
+ "tracing",
+]
+
+[[package]]
+name = "akita-prover"
+version = "0.1.0"
+dependencies = [
+ "akita-algebra",
+ "akita-challenges",
+ "akita-config",
+ "akita-error",
+ "akita-params",
+ "akita-serialization",
+ "akita-sumcheck",
+ "akita-transcript",
+ "akita-types",
+ "jolt-field",
+ "jolt-poly",
+ "tracing",
+]
+
+[[package]]
 name = "akita-schedules"
 version = "0.1.0"
 dependencies = [
@@ -156,6 +249,20 @@ dependencies = [
  "jolt-field",
  "jolt-poly",
  "thiserror",
+]
+
+[[package]]
+name = "akita-setup"
+version = "0.1.0"
+dependencies = [
+ "akita-config",
+ "akita-cpu-backend",
+ "akita-error",
+ "akita-params",
+ "akita-serialization",
+ "akita-types",
+ "jolt-field",
+ "tracing",
 ]
 
 [[package]]
@@ -356,7 +463,12 @@ dependencies = [
  "aerie",
  "aerie-falcon",
  "aerie-falcon-native",
+ "aerie-prover",
  "akita-challenges",
+ "akita-config",
+ "akita-params",
+ "akita-schedules",
+ "akita-transcript",
  "falcon-rs 0.4.0",
  "getrandom",
  "serde_json",

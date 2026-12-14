@@ -9,6 +9,9 @@
 | Path | What |
 |---|---|
 | `upstream-suite.sh` | Aerie's own suite on the vendored tree (Tasks 3 and 5), through `scripts/capped` |
+| `src/lib.rs` | `verify(input)`: the precompile input of CTR-PQZ-0052 to valid or one named `Refusal` (CTR-PQZ-0051); `lo`, `hi`, `MAX_BODY`, `MAX_INPUT` (Task 6) |
+| `tests/verify.rs`, `tests/sequence_*.rs` | each refusal with its control, the length bounds, the setup of `2^k` for every N, the verdict independent of earlier calls |
+| `tests/max_body.rs` | `MAX_BODY` derived from the wire grammar |
 | `tests/entropy_check.rs` | the integer min-entropy check of Akita patch `0001` against the float oracle |
 | `wasm32/` | the same check natively and in `wasm32-unknown-unknown` under Node (`run.sh`) |
 
@@ -167,3 +170,23 @@ any decoding; `wire.rs:405-423` checks `records · 40` salt bytes are present be
 `u64 LE length ‖ argument`, refused unless non-zero, at most `MAX_PCS_PROOF_BYTES` (`wire.rs:54`, 1 MiB) and exactly
 the rest of the input. The node's own bound comes first: the crate refuses any input outside `lo(count)`..`hi(count)`
 (CTR-PQZ-0052) before Aerie sees it (Task 6). The Akita argument's own decoder is exercised by Task 10's fuzz target.
+
+### `MAX_BODY` (plan Task 6)
+
+The body after the header and the salts is the commitments, the PIOP frames, an LE64 length and Akita's argument.
+Only three parts vary for a given `k`: the projection's Rice section (cap `MAX_ENCODED_BYTES` = 1,471), the LEB128
+work nonces (each at most the width of its difficulty plus the grinding slack) and Akita's argument (at most
+`expanded_schedule_proof_bound` for the selected schedule row). `tests/max_body.rs` takes an honest proof, swaps each
+variable part for its cap and checks both ends of every `k` give the same figure:
+
+| `k` | N | honest body (B) | largest decodable body (B) |
+|---|---|---|---|
+| 3 | 1 / 8 | 60,182 / 60,193 | 65,491 |
+| 4 | 9 / 16 | 60,341 / 60,412 | 65,657 |
+| 5 | 17 / 32 | 60,502 / 60,539 | 65,823 |
+| 6 | 33 / 64 | 60,710 / 60,722 | 65,989 |
+| 7 | 65 / 128 | 61,117 / 61,110 | 66,371 |
+| 8 | 129 / 256 | 62,841 / 62,834 | 68,194 |
+| 9 | 257 / 512 | 63,090 / 63,130 | 68,438 |
+
+So `MAX_BODY` = 68,438 (the spec's estimate was 65,536) and `MAX_INPUT` = `hi(512)` = 548,244 B.

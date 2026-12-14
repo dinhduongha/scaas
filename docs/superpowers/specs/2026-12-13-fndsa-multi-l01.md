@@ -167,9 +167,11 @@ restated here.
   the statement's, trailing bytes.
 - **Padding.** Aerie pads N to `2^k` rows, `k = max(3, ⌈log2 N⌉)`; here `k` is 3 to 9.
 - **Size.** Measured frames [functional], salts included: 63,337 / 66,239 / 73,095 / 83,653 B at N = 64 / 128 / 256 /
-  512, so 60,777 to 63,173 B without the salts. **Bound:** `len(proof) ≤ 27 + 40·N + MAX_BODY`, `MAX_BODY = 65,536`
-  [estimate]. The body holds a variable-length Rice section, so the exact maximum comes from the wire grammar; the
-  plan derives it, and `MAX_BODY` moves to that figure before any vector is made.
+  512, so 60,777 to 63,173 B without the salts. **Bound:** `len(proof) ≤ 27 + 40·N + MAX_BODY`, `MAX_BODY = 68,438`
+  [derived: `pqz-core/fndsa-multi/tests/max_body.rs`]. The body holds a variable-length Rice section, so the maximum
+  comes from the wire grammar: the fixed parts, the Rice section at its cap, every work nonce at its widest and Akita's
+  schedule bound for the selected row; the largest is at `k = 9` (65,491 B at `k = 3`). It replaced the estimate
+  65,536 before any vector was made.
 
 <a id="CTR-PQZ-0048"></a>**CTR-PQZ-0048 — Parameters and their source (SPECIFIED).** No parameter is ours. The core
 runs Aerie's Falcon-512 profile at the pin, unchanged: challenge field `F_{p²}`, `p = 2^64 − 59`; the Akita catalog
@@ -263,7 +265,7 @@ precompile's input bytes and writes 32 bytes. Its properties are those of `pqz_p
   point decides a verdict; the clock read is metrics only and never reaches the verdict. Akita's parameter code
   holds an `f64` constant, so the plan inventories floating point on the verify path before anything else is built.
 - **Bounded.** The input limit is exported by the library, `FNDSA_MULTI_MAX_INPUT = 35 + 512·897 + 27 + 512·40 +
-  MAX_BODY` (545,342 B at the estimate); memory is bounded by it, and the peak is measured at N = 512. The decoder
+  MAX_BODY` (548,244 B); memory is bounded by it, and the peak is measured at N = 512. The decoder
   checks every length before any allocation that depends on it.
 - **Set-independent.** The call reads no PQZ set constant; the four sets' libraries carry the same code.
 - **Verifier setup.** Aerie's verifier setup has two parts [pin]: the derived Akita setup, and a wrapper that holds
