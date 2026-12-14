@@ -385,3 +385,25 @@ fn tree_lists_are_bounded() {
     });
     assert_eq!(asp_tree(&more, None), Err(Error::Argument));
 }
+
+/// Controller call (2026-12-14; a spec question for Fable: refuse such a list, or take the first entry): a list naming
+/// one label at two positions gives the first entry in list order, not the lowest position, and that path verifies.
+#[test]
+fn asp_label_named_twice_first_entry() {
+    let l = |x: u8| {
+        let mut w = [0u8; 32];
+        w[31] = x;
+        w
+    };
+    let e = |position, label| AspEntry { position, label };
+    for (list, want) in [
+        (vec![e(9, l(3)), e(5, l(1)), e(12, l(1))], 5),
+        (vec![e(9, l(3)), e(12, l(1)), e(5, l(1))], 12),
+    ] {
+        let (root, at) = asp_tree(&list, Some(&l(1))).unwrap();
+        let AspPath { position, siblings } = at.unwrap();
+        assert_eq!(position, want, "the first entry in list order");
+        let leaf = association_leaf(&l(1)).unwrap();
+        assert_eq!(path_root(&leaf, position, &siblings).unwrap(), root);
+    }
+}
