@@ -1,0 +1,66 @@
+fndsa-multi L0/L1 Task 5: Aerie's own suite on the round-3 tree with round-3 fixtures, 2026-12-14
+Tree: vendor/aerie-49b6c21 with patches 0001-0004 and 0005-round3-fixtures (owner ruling 2026-12-14, option a: edits
+of three kinds, tests only: fixtures from falcon-rs round-3, the framing assertions, the identifiers), joined to
+vendor/akita-e023b6a (patches 0001, 0002). Command: scripts/capped pqz-core/fndsa-multi/upstream-suite.sh t5,
+rustc 1.100.1, CAPPED_MEM=4G CARGO_BUILD_JOBS=2 (4 jobs: killed by the 4G cap while compiling).
+Full output: git-ignored target/upstream-suite-t5.log. vendor.sh check core: aerie sha256 37e492d8, tree 5d2c683d; OK.
+
+Step 1 red (Task 4 tree, unedited tests): 34 binaries, 427 passed, 33 failed, 9 ignored: 24 fixture (fn-dsa
+signatures under FN-DSA framing, "Falcon norm ... exceeds"), 1 framing assertion (preprocess
+fixed_mode_framing_absorbs_salt_hpk_and_two_zero_bytes), 8 identifier (aerie-falcon: wire_version_1_is_stable,
+commitment_wire_bytes_are_canonical, committed_fuzz_seeds_roundtrip_in_their_salt_mode,
+malformed_and_mismatched_headers_have_precise_kinds, verifier_rejects_setup_record_mismatch_before_body_decode;
+aerie-prover: complete_registry_prover_and_verifier_match_golden_pcs_sessions, proof_bytes_are_pinned;
+protocol_roundtrips: wire::native_v1_wire_golden_vectors).
+
+Edited tests (patch 0005): 25 test functions whose code, helper in the same file, or pinned constant changed:
+  fixtures (12): witness tests/fn_dsa_differential.rs, all 7 (the round-3 reference; its empty-context check became
+    "a round-3 signature is not an FN-DSA one"); aerie tests/facade.rs (1); honest.rs's 4 honest_fixture_bytes_*
+    (pins). The fixture source itself (honest.rs, not a test) changes every honest_aggregation / honest_direct_row
+    consumer: those tests are unedited.
+  framing (2): preprocess fixed_mode_framing_absorbs_salt_hpk_and_two_zero_bytes (now
+    ..._salt_and_message_only); the batch-vs-scalar test (message lengths at the 40-byte frame's rate boundaries).
+  identifier (11): the 8 of Step 1; the honest proof pins of falcon_1024_proof_bytes_are_pinned,
+    common_salt_proof_bytes_are_pinned, falcon_1024_common_salt_proof_bytes_are_pinned (fixture + root).
+  Pins old -> new: runs/2026-12-14-fndsa-multi-t5-pins.txt.
+Not edited, still FN-DSA-named: witness native::target fixed_mode_framing_absorbs_salt_hpk_and_two_zero_bytes (it
+compares the carrier with the helper, passes either way); aerie-falcon-native tests/fn_dsa_differential.rs (codec only).
+Stale and not run: the 4 ignored large-batch pins PIN_512_LARGE, PIN_1024_LARGE, PIN_512_COMMON_LARGE,
+PIN_1024_COMMON_LARGE (upstream's release-profile runs at N = 4096 / 2048).
+
+binary | passed | failed | ignored
+aerie/aerie (src/lib.rs) | 0 | 0 | 0
+aerie/facade (tests/facade.rs) | 1 | 0 | 0
+aerie-bench/aerie_bench (src/lib.rs) | 0 | 0 | 0
+aerie-bench/falcon_args (tests/falcon_args.rs) | 0 | 0 | 0
+aerie-falcon/aerie_falcon (src/lib.rs) | 80 | 0 | 0
+aerie-falcon-native/aerie_falcon_native (src/lib.rs) | 18 | 0 | 0
+aerie-falcon-native/fn_dsa_differential (tests/fn_dsa_differential.rs) | 3 | 0 | 0
+aerie-falcon-statement/aerie_falcon_statement (src/lib.rs) | 3 | 0 | 0
+aerie-falcon-witness/aerie_falcon_witness (src/lib.rs) | 61 | 0 | 0
+aerie-falcon-witness/fn_dsa_differential (tests/fn_dsa_differential.rs) | 7 | 0 | 0
+aerie-invariants/aerie_invariants (src/lib.rs) | 19 | 0 | 0
+aerie-invariants/invariants (tests/invariants.rs) | 40 | 0 | 0
+aerie-keccak/aerie_keccak (src/lib.rs) | 23 | 0 | 0
+aerie-pcs-config/aerie_pcs_config (src/lib.rs) | 4 | 0 | 0
+aerie-pcs-config/schedule_catalog_regen (tests/schedule_catalog_regen.rs) | 6 | 0 | 4
+aerie-profiling/aerie_profiling (src/lib.rs) | 9 | 0 | 0
+aerie-prover/aerie_prover (src/lib.rs) | 135 | 0 | 5
+aerie-prover/adversarial (tests/adversarial.rs) | 30 | 0 | 0
+aerie-prover/protocol_roundtrips (tests/protocol_roundtrips.rs) | 9 | 0 | 0
+aerie-simd/aerie_simd (src/lib.rs) | 11 | 0 | 0
+aerie-verifier/aerie_verifier (src/lib.rs) | 0 | 0 | 0
+aerie (doc) | 1 | 0 | 0
+aerie_bench (doc) | 0 | 0 | 0
+aerie_falcon (doc) | 0 | 0 | 0
+aerie_falcon_native (doc) | 0 | 0 | 0
+aerie_falcon_statement (doc) | 0 | 0 | 0
+aerie_falcon_witness (doc) | 0 | 0 | 0
+aerie_invariants (doc) | 0 | 0 | 0
+aerie_keccak (doc) | 0 | 0 | 0
+aerie_pcs_config (doc) | 0 | 0 | 0
+aerie_profiling (doc) | 0 | 0 | 0
+aerie_prover (doc) | 0 | 0 | 0
+aerie_simd (doc) | 0 | 0 | 0
+aerie_verifier (doc) | 0 | 0 | 0
+TOTAL 34 binaries | 460 | 0 | 9 | cargo rc 0

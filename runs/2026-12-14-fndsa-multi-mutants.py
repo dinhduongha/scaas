@@ -26,6 +26,22 @@ BINDING = "vendor/aerie-49b6c21/crates/aerie-falcon/src/protocol/public_records_
 WIRE = "vendor/aerie-49b6c21/crates/aerie-falcon/src/protocol/wire.rs"
 ROUND3 = "scripts/capped bash -c 'cd pqz-core/fndsa-multi && cargo test --locked --release --test round3_framing'"
 
+LIB = "vendor/aerie-49b6c21/crates/aerie-falcon/src/lib.rs"
+
+
+def upstream(pkg, target, test):
+    """one upstream test, exact name, in the upstream suite's profile and target dir"""
+    return (
+        "scripts/capped bash -c 'cd vendor/aerie-49b6c21 && PYTHONDONTWRITEBYTECODE=1 "
+        "CARGO_TARGET_DIR=$PWD/../../pqz-core/fndsa-multi/target/upstream-suite "
+        f"cargo test --locked --profile ci -p {pkg}{' --features internals' if pkg == 'aerie-prover' else ''} "
+        f"{target} -- --exact {test}'"
+    )
+
+
+ROOT_V1 = [(LIB, 'pub const PROTOCOL_DOMAIN: &[u8] = b"aerie/falcon/r3";', 'pub const PROTOCOL_DOMAIN: &[u8] = b"aerie/falcon/v1";')]
+MAGIC_V1P = [(WIRE, 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/r3p";', 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/v1p";')]
+
 TASKS = {
     # Task 2 / owner ruling 2026-12-14: the integer min-entropy check (Akita patch 0001)
     "t2": [
@@ -160,6 +176,68 @@ TASKS = {
             [(WIRE, 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/r3p";', 'const MAGIC_PCS: &[u8; 16] = b"aerie/falcon/v1p";')],
             ROUND3,
             "transcript_root_and_frame_magic_are_round3 ... FAILED",
+        ),
+    ],
+    # Task 5 / owner ruling 2026-12-14 (a): each upstream test whose identifier the fixture patch (Aerie 0005) moved to
+    # round-3 still fails on a wrong identifier: the transcript root or the per-record magic put back to upstream's
+    "t5": [
+        (
+            "transcript root back to v1: the stability test",
+            ROOT_V1,
+            upstream("aerie-falcon", "--lib", "tests::wire_version_1_is_stable"),
+            "tests::wire_version_1_is_stable ... FAILED",
+        ),
+        (
+            "transcript root back to v1: the golden PCS sessions",
+            ROOT_V1,
+            upstream("aerie-prover", "--lib",
+                     "protocol::transcript::tests::complete_registry_prover_and_verifier_match_golden_pcs_sessions"),
+            "complete_registry_prover_and_verifier_match_golden_pcs_sessions ... FAILED",
+        ),
+        (
+            "transcript root back to v1: the pinned proof bytes",
+            ROOT_V1,
+            upstream("aerie-prover", "--lib", "protocol::transport::tests::proof_bytes_are_pinned"),
+            "protocol::transport::tests::proof_bytes_are_pinned ... FAILED",
+        ),
+        (
+            "transcript root back to v1: the wire golden vectors",
+            ROOT_V1,
+            upstream("aerie-prover", "--test protocol_roundtrips", "wire::native_v1_wire_golden_vectors"),
+            "wire::native_v1_wire_golden_vectors ... FAILED",
+        ),
+        (
+            "per-record magic back to v1p: the committed seeds round-trip",
+            MAGIC_V1P,
+            upstream("aerie-falcon", "--lib", "protocol::wire::tests::committed_fuzz_seeds_roundtrip_in_their_salt_mode"),
+            "committed_fuzz_seeds_roundtrip_in_their_salt_mode ... FAILED",
+        ),
+        (
+            "per-record magic back to v1p: the seeds' commitments",
+            MAGIC_V1P,
+            upstream("aerie-falcon", "--lib", "protocol::wire::tests::commitment_wire_bytes_are_canonical"),
+            "commitment_wire_bytes_are_canonical ... FAILED",
+        ),
+        (
+            "per-record magic back to v1p: the header kinds",
+            MAGIC_V1P,
+            upstream("aerie-falcon", "--lib", "protocol::wire::tests::malformed_and_mismatched_headers_have_precise_kinds"),
+            "malformed_and_mismatched_headers_have_precise_kinds ... FAILED",
+        ),
+        (
+            "per-record magic back to v1p: the setup check before the body",
+            MAGIC_V1P,
+            upstream("aerie-falcon", "--lib",
+                     "protocol::transport::tests::verifier_rejects_setup_record_mismatch_before_body_decode"),
+            "verifier_rejects_setup_record_mismatch_before_body_decode ... FAILED",
+        ),
+        (
+            "FN-DSA framing back at the scalar site: the framing test",
+            [(PRE, "    hasher.update(salt);\n    hasher.update(message);",
+              "    hasher.update(salt);\n    hasher.update(hpk.as_bytes());\n    hasher.update(&[0]);\n    hasher.update(&[0]);\n"
+              "    hasher.update(message);")],
+            upstream("aerie-falcon-native", "--lib", "preprocess::tests::fixed_mode_framing_absorbs_salt_and_message_only"),
+            "fixed_mode_framing_absorbs_salt_and_message_only ... FAILED",
         ),
     ],
 }

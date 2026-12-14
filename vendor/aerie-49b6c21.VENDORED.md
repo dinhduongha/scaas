@@ -33,9 +33,18 @@
     `aerie/falcon/r3p` (upstream `v1`, `v1p`). The metrics' clock reads that prove and verify reach go through
     `aerie_falcon_statement::timing::Instant`: std's clock, a zero clock on `wasm32-unknown-unknown`. Tests:
     `pqz-core/fndsa-multi/tests/round3_framing.rs`.
+  - `0005-round3-fixtures.patch` (owner ruling 2026-12-14, option a): upstream's tests on the round-3 tree, three
+    kinds of edit, tests only. Fixtures: the honest fixtures (`aerie-falcon-witness` `honest`, its differential test,
+    `aerie/tests/facade.rs`) come from `falcon-rs` round-3 ([falcon-rs-0.4.0](falcon-rs-0.4.0.VENDORED.md), a
+    workspace path dependency; the lock gains only the two `falcon-rs` path packages). Framing: the preprocess test
+    pins `SHAKE256(salt || message)`, and the batch test's lengths sit at the rate boundaries of the 40-byte frame.
+    Identifiers: the `r3` / `r3p` literals, the magic of the two committed per-record fuzz seeds, and the golden and
+    proof digests they move, each old -> new in `runs/2026-12-14-fndsa-multi-t5-pins.txt`. No adversarial test is
+    weakened or removed; the four ignored large-batch proof pins are not rerun (their N = 2048 / 4096 runs are
+    upstream's release-profile checks) and stay stale.
 - **Installed tree** (the pins `install` and `check` require): commit as above; sha256
-  `e17ebee9f24cb76d99743bcb2c15431b9c6485d8045d267f6ded6fea3674a0fe`; git tree id
-  `e85a631d091dd43726a81512103d607b6367cfc6`.
+  `37e492d8c31011315f70e6f9060ac2ddaefea1fbcbdc238a5bdc70f1ecfc90e4`; git tree id
+  `5d2c683df47b63480313b285e895bc7a02baec6e`.
 - **Lock rule** (CTR-PQZ-0049; checked by `scripts/aerie_lock_check.py lock <Cargo.lock>`, which reads the two tables
   below). Every crates.io and git package that an `aerie-*` or `akita-*` package reaches, in this tree's lock and in any
   lock that builds the crate, is the one of Aerie's own `Cargo.lock` at the pin, version and source, except the rows of
