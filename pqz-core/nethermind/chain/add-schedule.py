@@ -392,7 +392,13 @@ def check():
             mcal(**bad)
             if bad.get("fndsaMultiSelftestGas", 1) is None:
                 json.dump({"schedules": [{"timestamp": "0x0", "fndsaMulti": mrows}]}, open(cal, "w"))
-            refused(f"--fndsa-multi {name}", f"{cal}: fndsaMulti", "--fndsa-multi")
+            # --fndsa-multi alone (refused() adds --ops 1, which would fail on the missing pqz rows instead)
+            try:
+                main(src, cal, later(), out, "--fndsa-multi")
+                raise AssertionError(f"--fndsa-multi {name}")
+            except SystemExit as e:
+                assert isinstance(e.code, str) and e.code.startswith(f"{cal}: fndsaMulti"), (name, e.code)
+                print(f"  refused (--fndsa-multi {name}): {e.code[:80]}")
         mcal()
         main(src, cal, later(), out, "--fndsa-multi")  # the full output (control)
         chainspec([sched])
