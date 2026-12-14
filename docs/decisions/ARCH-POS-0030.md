@@ -341,3 +341,15 @@ review 2027-03-14 (rows `aerie-49b6c21`, `akita-e023b6a` of `scripts/deps_except
 decision takes at once still move: `serde_json` 1.0.157 and `ctutils` 0.4.8 (RUSTSEC-2026-0649, -0650, -0385) and
 `serde` 1.0.228 (the yanked 1.0.229), listed in `vendor/aerie-49b6c21.VENDORED.md` and checked by
 `scripts/aerie_lock_check.py`.
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`, plan
+2026-12-13-fndsa-multi-l01 Task 10): **the fuzz workspace's lock follows the pinned Aerie lock.** `pqz-core/fuzz` builds
+`pqz-core/fndsa-multi` (its target `fndsa_multi`), so the Change above holds its lock to Aerie's versions; the packages
+it shares with `pqz-ffi`'s side move down with them in that lock only: `cc` 1.8.0 to 1.4.4, `cfg-if` 1.0.5 to 1.0.4,
+`cpufeatures` 0.3.1 to 0.3.0, `find-msvc-tools` 0.1.14 to 0.1.11, `proc-macro2` 1.0.107 to 1.0.106, `quote` 1.0.47 to
+1.0.46, `syn` 2.0.119 to 2.0.118, `unicode-ident` 1.0.27 to 1.0.24. Reason: lock parity with the vendored Aerie, checked
+by `scripts/aerie_lock_check.py lock pqz-core/fuzz/Cargo.lock` (Task 1's check, in `backends.sh locks`). Scope:
+`pqz-core/fuzz/Cargo.lock` only; `pqz-core/ffi/Cargo.lock` and every other lock are unchanged. Ends with the next Aerie
+pin bump; review 2027-03-14. The packages are transitive (none is a direct dependency of `pqz-fuzz`), so
+`scripts/deps_current.py` reads none of them and `scripts/deps_exceptions.toml` has no row (it would print STALE); the
+note beside the pin is in `pqz-core/fuzz/Cargo.toml`.
