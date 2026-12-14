@@ -18,3 +18,4 @@ format: rust, toml (taplo also reformats the Task 6 dev-dependency line), sh (sh
 Note: Aerie's prover asks getrandom (getrandom 0.2 `js`) for a seed, through spongefish's StdRng::from_entropy; no proof byte reads it (proving
 is deterministic, Task 8). In wasm32 it needs wasm-bindgen's glue: the raw module trapped at the import (the first draft), so vectors.mjs runs
 through the glue.
+Review A-3 (2026-12-14): the override picks Aerie's kernels only; Akita's scalar path is the wasm32 run without `simd128`.

@@ -52,6 +52,9 @@ The `lib.rs` lines are `pqz-core/fndsa-multi/src/lib.rs`.
 
 ## Inventory of the verify path (plan Task 2)
 
+Review A-2 (2026-12-14): the crate names `aerie-falcon` directly; `aerie` and `aerie-verifier`, which only passed it
+through, left every lock that builds the crate. The inventory below is as Task 2 took it.
+
 The verifier as the node builds it: `aerie` with default features off (no `parallel`, no `prover`). Its crates:
 `aerie`, `aerie-verifier`, `aerie-falcon`, `aerie-falcon-native`, `aerie-falcon-statement`, `aerie-keccak`,
 `aerie-pcs-config`, `aerie-simd`; `akita-{algebra, challenges, config, error, params, schedules, serialization,

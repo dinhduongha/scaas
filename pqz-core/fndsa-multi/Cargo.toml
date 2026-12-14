@@ -11,7 +11,6 @@ license = "LicenseRef-Vegan-Community-1.0"
 [workspace]
 
 [dependencies]
-aerie = { path = "../../vendor/aerie-49b6c21/crates/aerie", default-features = false }
 # verify (Task 6): the per-record frame's magic, and the Akita setup of 2^k kept for every count of that k
 # (`FalconVerifierSetup::akita`); `internals` adds accessors only, no behaviour (vendor/aerie-49b6c21 lib.rs)
 aerie-falcon = { path = "../../vendor/aerie-49b6c21/crates/aerie-falcon", features = ["internals"] }

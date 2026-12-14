@@ -7,7 +7,8 @@
 #                         AVX-512 path: upstream selection kept; not tested (owner 2026-12-14).
 #                         The runs read the same fixed file: the NEON (or AVX) run against the scalar one is the
 #                         differential. AERIE_SIMD_BACKEND and AERIE_KECCAK_BACKEND pick the back-end (feature
-#                         backend-override); tests/vectors.rs checks the pick took.
+#                         backend-override); tests/vectors.rs checks the pick took. The override picks Aerie's kernels
+#                         only; Akita's scalar path is the wasm32 run without simd128 (review A-3).
 #   backends.sh wasm32    wasm32-unknown-unknown under Node (wasm-bindgen 0.2.130 CLI, nodejs glue), with simd128 and
 #                         without (the scalar path of every run-time detection site): the report of each row equals the
 #                         native one; kat-8 proved in wasm32 is kat-8's bytes and verifies natively.

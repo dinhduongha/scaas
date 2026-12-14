@@ -3,13 +3,6 @@
 version = 4
 
 [[package]]
-name = "aerie"
-version = "0.2.0"
-dependencies = [
- "aerie-verifier",
-]
-
-[[package]]
 name = "aerie-falcon"
 version = "0.2.0"
 dependencies = [
@@ -69,13 +62,6 @@ dependencies = [
 [[package]]
 name = "aerie-simd"
 version = "0.2.0"
-
-[[package]]
-name = "aerie-verifier"
-version = "0.2.0"
-dependencies = [
- "aerie-falcon",
-]
 
 [[package]]
 name = "aes"
@@ -380,7 +366,6 @@ checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
 name = "fndsa-multi"
 version = "0.1.0"
 dependencies = [
- "aerie",
  "aerie-falcon",
  "getrandom",
 ]
