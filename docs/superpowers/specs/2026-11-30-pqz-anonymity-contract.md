@@ -1337,8 +1337,9 @@ rules below follow the measured figures]:
   and link, each with its verdict, fit 2^24 with regular + state gas within the block.
 - **One disposition for every other row** (CTR-PQZ-0010's third Change): no row of a configuration the contract
   accepts at this set is expected over 2^24; the L2 plan's Task 26 measures them and stops, with the numbers, on
-  any that is over or that no block takes. The hidden-payout ragequit of a listed depositor kind, above, is the
-  one row ruled apart.
+  any that is over or that no block takes. Rows of configurations the contract refuses at entry at this set,
+  those of a listed depositor kind and of a listed verifier kind, are measured only to decide whether the kind
+  may leave its list; they never stop the task.
 - **The SDK refuses before any irreversible send:** a hidden deposit by a depositor of a listed kind is refused
   before step 1 (`AnonDepositUnavailable`, zero sends). The list is never kept by hand: the SDK reads it from the
   set's generated data (`gen_set.py`'s outputs, written in the same run and from the same `set.toml` field as

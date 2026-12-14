@@ -3331,17 +3331,16 @@ figures enter it is fix-round question 2) and
   [§10](../specs/2026-11-30-pqz-anonymity-contract.md#n2816-limit)): a measured row of a configuration the
   contract accepts at this set that is over 2^24, or that no profile's block takes, stops the task as every row
   does, with its numbers. What the contract refuses there has no landing row: a hidden deposit of a listed
-  depositor kind (PQP-0020) and a pool token with a verifier of a listed kind (PQP-0002). One row is ruled
-  apart and does not stop the task (the second Change): the hidden-payout ragequit of a depositor kind on the
-  set's list, whose hidden deposit is refused and which, for a public deposit's note, the SDK refuses as at
-  every set (`AnonExitUnfit`). `test_n2816_rows` measures, and records model, crate floor and measured gas
+  depositor kind (PQP-0020) and a pool token with a verifier of a listed kind (PQP-0002).
+  Rows of configurations the contract refuses at entry at this set, those of a listed depositor kind and of a
+  listed verifier kind, are measured only to decide whether the kind may leave its list; they never stop the
+  task. `test_n2816_rows` measures, and records model, crate floor and measured gas
   (regular and state) side by side: every holder kind's hidden ragequit, `C0` and `C1`; every holder kind's
   public ragequit; step B, and the link (op 14) on a token with the auditor link on, each with the empty
   verdict and with the verdict of every single-key verifier kind. A listed verifier kind's two rows are measured
   on a test-only token that holds such a verifier past the entry check (the means are the builder's; no release
-  build holds one) and are marked so. It requires: no row of a verifier kind off the list, no public ragequit
-  and no other accepted row is over (each stops the task); no depositor kind off the list has a hidden ragequit
-  that does not fit (it stops the task). Its control: a record with one step B row of an unlisted verifier kind
+  build holds one) and are marked so. It requires: no row of a verifier kind off its list, no hidden ragequit
+  of a depositor kind off its list, no public ragequit and no other accepted row is over (each stops the task). Its control: a record with one step B row of an unlisted verifier kind
   set over 2^24 fails it.
   **Dropping a kind.** A depositor kind on the list whose measured `C0` and `C1` both fit 2^24 with regular +
   state within the block may be dropped; a verifier kind on its list whose measured step B and link, each with
