@@ -2066,6 +2066,105 @@ pub fn verify_withdraw_bytes(
     verify_withdraw(vk, withdraw_variant(id)?, &st, &out.parse(&st)?)
 }
 
+// ---- the ragequits in bytes (zether-pool L3 Task 18; ZAP-0074: `ua-rs` and this crate exchange bytes only) ----
+
+/// [`crate::circuit::ragequit::RagequitWit`] in bytes, each word big-endian `< r`: `LINEAGE` reads `ask`, `nk`, `d`,
+/// `rho`; `CREATOR` reads `a`, `rho`, `passed`. Not `Copy`, wiped on drop, its Debug redacted.
+#[derive(Clone, Default, PartialEq, Eq, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
+pub struct RagequitWitBytes {
+    pub ask: [u8; 32],
+    pub nk: [u8; 32],
+    pub d: [u8; 32],
+    pub rho: [u8; 32],
+    pub a: [u8; 32],
+    pub passed: bool,
+}
+
+impl core::fmt::Debug for RagequitWitBytes {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("RagequitWitBytes { .. }")
+    }
+}
+
+/// The ragequit circuit of `circuitId` `id` (16 or 17) under `pk` over `public` (ZAP-0031's seven words, 32 bytes each,
+/// in circuit order: `leaf, index, label, v, nf, poolId, ctx`), its witness satisfying the relation; `Input` otherwise.
+fn ragequit_circuit(
+    pk: &ProvingKey,
+    id: u8,
+    public: &[u8],
+    wit: &RagequitWitBytes,
+) -> Result<jf_relation::PlonkCircuit<Fr>, SigmaError> {
+    use crate::circuit::ragequit::{self, RagequitPublic, RagequitWit};
+    use jf_relation::Circuit;
+    if !matches!(id, 16 | 17) {
+        return Err(SigmaError::Input("circuitId: not a ragequit"));
+    }
+    if pk.vk().circuit_id() != Some(id) {
+        return Err(SigmaError::Input("the key of another circuitId"));
+    }
+    let (words, rest) = public.as_chunks::<32>();
+    if words.len() != 7 || !rest.is_empty() {
+        return Err(SigmaError::Input("public: seven words"));
+    }
+    let w = |i: usize| fr_in(&words[i], "public");
+    let p = RagequitPublic {
+        leaf: w(0)?,
+        index: w(1)?,
+        label: w(2)?,
+        v: w(3)?,
+        nf: w(4)?,
+        pool_id: w(5)?,
+        ctx: w(6)?,
+    };
+    let wit = RagequitWit {
+        ask: fr_in(&wit.ask, "ask")?,
+        nk: fr_in(&wit.nk, "nk")?,
+        d: fr_in(&wit.d, "d")?,
+        rho: fr_in(&wit.rho, "rho")?,
+        a: fr_in(&wit.a, "a")?,
+        passed: wit.passed,
+    };
+    let c = ragequit::build(id == 17, &p, Some(wit))
+        .map_err(|_| SigmaError::Input("the ragequit circuit"))?;
+    if c.check_circuit_satisfiability(&p.inputs()).is_err() {
+        return Err(SigmaError::Input(
+            "the witness does not open the public words",
+        ));
+    }
+    Ok(c)
+}
+
+/// A ragequit's proof (circuits 16, 17) in bytes by P4's plain prover, its blinding from the operating system (ZAP-0068);
+/// the circuit's assignment wiped after. `Input`: another `circuitId`, the key of another, public words not seven or
+/// a word `≥ r`, a witness the relation refuses (checked before proving).
+pub fn prove_ragequit_bytes(
+    pk: &ProvingKey,
+    id: u8,
+    public: &[u8],
+    wit: &RagequitWitBytes,
+) -> Result<Vec<u8>, SigmaError> {
+    let mut c = ragequit_circuit(pk, id, public, wit)?;
+    let proof = plonk::prove(pk, &c).map_err(|_| SigmaError::Input("the ragequit proof"));
+    plonk::wipe(&mut c, &mut []);
+    Ok(proof?.to_bytes())
+}
+
+/// Test only: [`prove_ragequit_bytes`] from `seed` (P6; the generator's rows).
+#[cfg(feature = "test-hooks")]
+pub fn prove_ragequit_bytes_seeded(
+    pk: &ProvingKey,
+    id: u8,
+    public: &[u8],
+    wit: &RagequitWitBytes,
+    seed: [u8; 32],
+) -> Result<Vec<u8>, SigmaError> {
+    let mut c = ragequit_circuit(pk, id, public, wit)?;
+    let proof =
+        plonk::prove_seeded(pk, &c, &[], seed).map_err(|_| SigmaError::Input("the ragequit proof"));
+    plonk::wipe(&mut c, &mut []);
+    Ok(proof?.0.to_bytes())
+}
+
 /// Review Z-4 (Codex A-3, X-2, C-2, E-5): a product build's trace keeps no drawn secret (the nonce log is a
 /// `test-hooks` field); its Debug shows no `draws` after a logged draw.
 #[cfg(all(test, not(feature = "test-hooks")))]
