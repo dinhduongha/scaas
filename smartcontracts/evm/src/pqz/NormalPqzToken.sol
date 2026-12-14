@@ -83,6 +83,7 @@ interface INormalPqzTokenAbi {
         address feeRecipient,
         bytes32 indexed entryRef
     );
+    event PoolDelivery(uint64 indexed index, uint32 leafIndex);
     event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
     event PqzDebitProof(
@@ -230,9 +231,11 @@ interface INormalPqzTokenAbi {
     error PoolConfigInvalid(uint8 field);
     error PoolCreditConsumed(uint64 depositNo);
     error PoolCreditUnknown(uint64 depositNo);
+    error PoolDenomination(uint64 denomination);
     error PoolDepositsFull();
     error PoolDisabled();
     error PoolExpired();
+    error PoolFieldForMode();
     error PoolNotAdmitted(bytes32 ua);
     error PoolNotCanonical();
     error PoolSinkKeyMismatch();
@@ -1118,5 +1121,9 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function poolNoteInStatement(PqzPoolNoteIn calldata) external view returns (bytes memory _p0) {
         _forwardView(_MO);
+    }
+
+    function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata, IUARegistry.UASig calldata) external {
+        _forward(_MO);
     }
 }

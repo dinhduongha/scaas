@@ -1104,4 +1104,11 @@ contract NormalPqzTokenO is NormalPqzTokenCore {
     function poolNoteInStatement(PqzPoolNoteIn calldata n) external view onlyDelegated returns (bytes memory _p0) {
         return _poolNoteInStatementBody(n);
     }
+
+    function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata d, IUARegistry.UASig calldata poolAuth)
+        external
+        onlyDelegated
+    {
+        _mtxPoolDepositPublicBody(d, poolAuth);
+    }
 }

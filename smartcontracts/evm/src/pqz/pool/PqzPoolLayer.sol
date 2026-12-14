@@ -15,7 +15,9 @@ import {MetaTxLib} from "../../common/MetaTxLib.sol";
 import {PqzViewLib} from "../PqzViewLib.sol";
 import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
-import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolTyped} from "./PqzPoolTypes.sol";
+import {IMetaTx} from "../../metatx/IMetaTx.sol";
+import {UAKinds} from "../../ua/UAKinds.sol";
+import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolPublicDeposit, PqzPoolTyped} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's layer of the four PQZ kinds' cores (PQP-0001, PQP-0042), between `PqzLayer` and the cores: the
 ///        bodies the generated module `O` entries call (`script/modules/gen_faces.py`, group `O`). **UNAUDITED.**
@@ -165,6 +167,53 @@ abstract contract PqzPoolLayer is PqzLayer {
         _poolOn();
         PqzPoolTyped.canonical(n.leaf);
         return PqzPoolStmtLib.noteIn(n, _poolHash(PqzPoolStore.layout().config.hashMatrix));
+    }
+
+    // ------------------------------------------------------------------ public deposit (PQP-0024)
+
+    /// @notice The public deposit, in PQP-0024's order: §6's common checks and the precommitment canonical; the denomination
+    ///         listed (`PoolDenomination`); `passed ≤ 1`, 0 under `LINEAGE` (`PoolFieldForMode`); the delivery's lengths; the
+    ///         depositor a PQZ holder and its `poolAuth` over the struct (`_poolAuth`); `(batch, nonce)` consumed from the UA
+    ///         ledger's nonce map (`MetaTxBadNonce`); `PAUSE`, `FREEZE` and the lists on kinds 12 / 13 (`_regSender`; the
+    ///         admission of PQP-0070 is Task 20's); `maxShielded` as `mtxShield` (`AmountOutOfRange`); `PoolDepositsFull`,
+    ///         `TreeFull`; then the move of `denomination · shieldScale` public units into `SHIELD_POOL` (the ledger's balance
+    ///         error, controller call T12-2) and `PqzPoolDepositLib.depositPublic`'s effects.
+    function _mtxPoolDepositPublicBody(PqzPoolPublicDeposit calldata d, IUARegistry.UASig calldata poolAuth) internal {
+        _poolCommon(d.chainUid, d.token, d.validUntilBlock);
+        PqzCore.Env memory e = _envOf(0);
+        _poolAuth(e.registry, d.depositor, PqzPoolDepositLib.checkPublic(d, e.domainSeparator), poolAuth);
+        uint256 x = _nonce(d.depositor, d.batch);
+        if (x != d.nonce) revert IMetaTx.MetaTxBadNonce(x, d.nonce);
+        _useNonce(d.depositor, d.batch);
+        _regSender(d.depositor);
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        uint256 room = s.maxShielded - s.totalShielded;
+        if (d.denomination > room) revert IPqzToken.AmountOutOfRange(d.denomination, room);
+        PqzPoolDepositLib._room();
+        _poolMove(d.depositor, MetaTxLib.pad(MetaTxLib.SHIELD_POOL), d.denomination * s.shieldScale);
+        PqzPoolDepositLib.depositPublic(
+            d, s.pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
+        );
+    }
+
+    /// @notice §6: a pool signature (every one but step 1's): the signer a CTR-PQZ-0012 holder, read as a PQZ key of the
+    ///         token's class (`PqzCore._keyOf`; the registry keeps one only for a holder), else `UAPqzHolder`; then
+    ///         `registry.requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, auth)`, a refusal `AuthRejected`, a starved check
+    ///         `UAVerifyGas` (`PqzCore.requireHolder`'s rule; controller call T12-1).
+    function _poolAuth(address registry, bytes32 ua, bytes32 digest, IUARegistry.UASig calldata auth) internal view {
+        (, address ptr, bool proven) = PqzCore._keyOf(registry, ua);
+        if (!PqzCore._usable(proven, ptr)) revert IUARegistry.UAPqzHolder(ua);
+        uint256 g = gasleft();
+        try IUARegistry(registry).requireAuthorized(ua, PqzPoolTyped.PURPOSE_PQZ_POOL, digest, auth) {}
+        catch (bytes memory err) {
+            if (
+                (err.length == 4 && bytes4(err) == UAKinds.UAVerifyGas.selector)
+                    || (err.length == 0 && gasleft() < g / 63)
+            ) {
+                revert UAKinds.UAVerifyGas();
+            }
+            revert IPqzToken.AuthRejected();
+        }
     }
 
     /// @notice The pool hash library of `matrix` (0 Cauchy MDS, 1 Poseidon2), reached by `IPqzPoolHash`. Module `O` alone

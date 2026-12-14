@@ -136,6 +136,8 @@ const NESTED: &[(&str, &str)] = &[
     ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
     // PQP-0021: the hidden deposit's step 2, unsigned (a proof over the step-1 credit; pqz-pool L2 Task 11)
     ("PqzPoolNoteIn", "bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock"),
+    // PQP-0024: the public deposit's struct, signed by the depositor in the call's own arguments (`poolAuth`; pqz-pool L2 Task 12)
+    ("PqzPoolPublicDeposit", "bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -450,6 +452,9 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // step-1 credit; the leaf is a function of state); anyone sends it, the verdict a named argument (the empty one on a
     // `PRECOMPILE` token); the node-built pool verdict, the job kind and the relayer's checks are the node's round
     ("mtxPoolDepositComplete", P, "PqzPoolNoteIn n,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0024, PQP-0124 (pqz-pool L2 Task 12): the public deposit, SIGNED by `poolAuth` in its arguments (the struct carries
+    // `batch`, `nonce`), a direct call by anyone, no envelope; the job kind and the relayer's checks are the node's round
+    ("mtxPoolDepositPublic", P, "PqzPoolPublicDeposit d,UASig poolAuth"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -3428,10 +3433,11 @@ mod tests {
         // 46 -> 52, `PqChat`'s six tree writes; ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 52 -> 53, the registry's
         // `setPaymentKemKey`; Task 25b: 53 -> 54, the registry's `setPaymentRequest`; zether-pool T19 (ZAP-0084): 54 -> 55, the
         // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS);
-        // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS)
+        // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS); T12 (PQP-0024):
+        // 57 -> 58, the PQZ kinds' `mtxPoolDepositPublic` (SIGNED in its arguments)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            57,
+            58,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }

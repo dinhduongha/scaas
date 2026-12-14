@@ -181,6 +181,11 @@
    "error": ""
   },
   {
+   "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
    "sig": "mtxPrepareAcc((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),bytes32,uint64,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
    "class": "SIGNED",
    "error": ""

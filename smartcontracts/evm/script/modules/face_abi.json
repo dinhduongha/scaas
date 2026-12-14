@@ -1306,6 +1306,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -1318,6 +1329,11 @@
     {
      "inputs": [],
      "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
      "type": "error"
     },
     {
@@ -2880,6 +2896,25 @@
       }
      ],
      "name": "PaymentTaxed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
      "type": "event"
     },
     {
@@ -4792,6 +4827,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -4804,6 +4850,11 @@
     {
      "inputs": [],
      "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
      "type": "error"
     },
     {
@@ -6021,6 +6072,25 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
      "type": "event"
     },
     {
@@ -18828,6 +18898,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -18840,6 +18921,11 @@
     {
      "inputs": [],
      "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
      "type": "error"
     },
     {
@@ -20647,6 +20733,25 @@
       }
      ],
      "name": "PaymentTaxed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
      "type": "event"
     },
     {
@@ -22986,6 +23091,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "PoolDepositsFull",
      "type": "error"
@@ -22998,6 +23114,11 @@
     {
      "inputs": [],
      "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
      "type": "error"
     },
     {
@@ -24460,6 +24581,25 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
      "type": "event"
     },
     {

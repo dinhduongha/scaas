@@ -24,17 +24,14 @@ import {EnvKit} from "../../helpers/EnvKit.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {HookLeg} from "../../zether/ZetherWrapped.t.sol";
 import {PqzPoolPrecompile} from "./PqzPoolPrecompile.sol";
-import {PqzPoolStep1Base} from "./PqzPoolStep1Base.sol";
+import {PqzPoolStep2Base} from "./PqzPoolStep2Base.sol";
 
 /// @notice pqz-pool L2 Task 11 (PQP-0021, PQP-0009, PQP-0007, PQP-0061): the hidden deposit's step 2, `R_NOTE_IN` (op 8)
 ///         over a statement the token builds from state, only the leaf from calldata; the leaf into the slot step 1
 ///         reserved, by op 13 on a `PRECOMPILE` token (the stand-in, its `APPEND` rows from `entries.json`) and by the hash
 ///         library on an `OFFCHAIN` one. Step 1 lands as in Task 10 (op 1 mocked on its exact input); op 8 is the stand-in's
 ///         accept set on its exact input, or the verdict on `OFFCHAIN`. UNAUDITED.
-contract PqzPoolDepositCompleteTest is PqzPoolStep1Base {
-    uint256 internal constant S_COMPLETED = 131; // completedDeposit (8 uint32 to a slot)
-    uint256 internal constant S_RING = 65; // notes.roots[j] at 65 + 2j
-    uint256 internal constant S_LEAVES = 125; // notes.leaves[n]
+contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     uint256 internal constant BODY = 192; // the statement's body: π 48 ‖ label 64 ‖ c 64 ‖ cm 64 ‖ pk_pool ‖ u ‖ v_t
     uint256 internal constant O_C = BODY + 48 + 64;
     uint256 internal constant O_CM = O_C + 64;
@@ -43,126 +40,6 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep1Base {
         "PqzPoolDigest(uint256 w0,uint256 w1)"
     );
     bytes32 internal constant DIGEST_TYPEHASH = keccak256("PqzPoolDigest(uint256 w0,uint256 w1)");
-
-    PqzPoolPrecompile internal pq;
-
-    /// a step-2 row of `entries.json` (k = 1)
-    struct Row {
-        PqzPoolNoteIn n;
-        bytes st;
-        bytes proof;
-        bytes appendIn;
-        bytes appendOut;
-        PqzPoolDigest root;
-    }
-
-    function setUp() public override {
-        super.setUp();
-        pq = _standIn(); // op 8 and op 13 (the fixture's mocks of ops 1, 3, 6, 7 and 15 answer before it)
-    }
-
-    // ------------------------------------------------------------------ rows and helpers
-
-    /// The step-2 row (k = 1) of fixture token `variant`.
-    function _row2(string memory variant) internal view returns (Row memory w) {
-        string memory j = vm.readFile(string.concat(_dir(), "entries.json"));
-        uint256 i;
-        while (
-            keccak256(bytes(vm.parseJsonString(j, string.concat(".tokens[", vm.toString(i), "].variant"))))
-                != keccak256(bytes(variant))
-        ) {
-            ++i;
-        }
-        string memory r = string.concat(".tokens[", vm.toString(i), "].rows[1]");
-        assertEq(vm.parseJsonString(j, string.concat(r, ".entry")), "mtxPoolDepositComplete");
-        w.n.chainUid = vm.parseJsonBytes32(j, string.concat(r, ".args.chainUid"));
-        w.n.token = vm.parseJsonAddress(j, string.concat(r, ".args.token"));
-        w.n.depositNo = uint64(vm.parseJsonUint(j, string.concat(r, ".args.depositNo")));
-        w.n.leaf.w0 = vm.parseJsonUint(j, string.concat(r, ".args.leaf.w0"));
-        w.n.leaf.w1 = vm.parseJsonUint(j, string.concat(r, ".args.leaf.w1"));
-        w.n.validUntilBlock = uint64(vm.parseJsonUint(j, string.concat(r, ".args.validUntilBlock")));
-        w.root.w0 = vm.parseJsonUint(j, string.concat(r, ".root.w0"));
-        w.root.w1 = vm.parseJsonUint(j, string.concat(r, ".root.w1"));
-        if (vm.keyExistsJson(j, string.concat(r, ".merkle[0]"))) {
-            w.appendIn = vm.parseJsonBytes(j, string.concat(r, ".merkle[0].input"));
-            w.appendOut = vm.parseJsonBytes(j, string.concat(r, ".merkle[0].output"));
-        }
-        string memory f = vm.readFile(string.concat(_dir(), vm.parseJsonString(j, string.concat(r, ".rowFile"))));
-        w.st = vm.parseJsonBytes(f, ".stmt");
-        w.proof = vm.parseJsonBytes(f, ".proof");
-        assertEq(keccak256(w.st), vm.parseJsonBytes32(j, string.concat(r, ".stmtKeccak")), "the row file's statement");
-        assertEq(keccak256(w.proof), vm.parseJsonBytes32(j, string.concat(r, ".proofKeccak")), "the row file's proof");
-    }
-
-    /// Fixture token `v` with its step 1 (row k = 0) landed: deposit 0 pending.
-    function _rowToken(V memory v) internal returns (address t) {
-        t = _make(v);
-        (IPqzToken.PqzTransferArgs memory a, PqzPoolDigest memory c, PqzPoolDelivery memory d, bytes memory st,) =
-            _row(_name(v));
-        _accept(st, P);
-        IPqzPool(t).mtxPoolDepositHidden(a, c, d, P, _pqAuth(), "", _verdictFor(t, st, P));
-        assertEq(_depositCount(t), 1);
-    }
-
-    /// The row's op 8 input accepted by the stand-in, and its `APPEND` loaded.
-    function _arm(Row memory w) internal {
-        pq.accept(_op8(w.st, w.proof));
-        pq.loadRow(w.appendIn, w.appendOut);
-    }
-
-    function _op8(bytes memory st, bytes memory proof) internal pure returns (bytes memory) {
-        return abi.encodePacked(uint8(8), uint32(st.length), st, proof);
-    }
-
-    /// A step 1 of `alice` on `t` (Task 10's `_land`, its own arguments); returns its deposit number.
-    function _step1(address t, uint256 seed) internal returns (uint64 n) {
-        n = _depositCount(t);
-        bool aud = NormalPqzToken(t).auditorMode() != ZetherTypes.AuditorMode.NONE;
-        _land(t, _sinkArgs(t, seed, aud), _c(seed), _dEmpty());
-    }
-
-    function _n(address t, uint64 no, PqzPoolDigest memory leaf) internal view returns (PqzPoolNoteIn memory) {
-        return PqzPoolNoteIn(EnvKit.codeUidOf(t), t, no, leaf, uint64(_vub()));
-    }
-
-    /// The op 8 answer for `n` on `t`: the stand-in accepts exactly its input (`PRECOMPILE`), or the verdict over exactly its
-    /// statement and proof (`OFFCHAIN`); returns the verdict argument.
-    function _proved(address t, PqzPoolNoteIn memory n) internal returns (IPqzToken.PqzSignedVerdict memory) {
-        bytes memory st = IPqzPool(t).poolNoteInStatement(n);
-        if (IPqzToken(t).pqzVerifyConfig().pqzVerifyMode == PqzCore.OFFCHAIN) return _poolVerdict(t, st, P);
-        pq.accept(_op8(st, P));
-        return noVerdict();
-    }
-
-    function _complete(address t, PqzPoolNoteIn memory n) internal {
-        IPqzToken.PqzSignedVerdict memory v = _proved(t, n);
-        IPqzPool(t).mtxPoolDepositComplete(n, P, v);
-    }
-
-    /// `_verdictFor` with field 2 the pool's id (PQP-0061).
-    function _poolVerdict(address t, bytes memory st, bytes memory proof)
-        internal
-        returns (IPqzToken.PqzSignedVerdict memory sv)
-    {
-        IPqzToken.PqzVerifyConfig memory vc = IPqzToken(t).pqzVerifyConfig();
-        sv.pqzVerdict = IPqzToken.PqzVerdict(
-            t,
-            block.chainid,
-            IPqzPool(t).poolPsid(),
-            keccak256(st),
-            keccak256(proof),
-            vc.pqzVerifierEpoch,
-            uint64(block.timestamp + 600)
-        );
-        sv.sig.signature = hex"5157";
-        bytes32 d =
-            MessageHashUtils.toTypedDataHash(_sep(t), keccak256(abi.encode(PqzCore.VERDICT_TYPEHASH, sv.pqzVerdict)));
-        vm.mockCall(
-            address(reg),
-            abi.encodeCall(IUARegistry.requireAuthorized, (vc.verifier, UAKinds.PURPOSE_PQZ_VERDICT, d, sv.sig)),
-            ""
-        );
-    }
 
     /// The leaf of `k4-precompile-mds-all-A0C0L0U0`'s step 2 and its `APPEND` at index 0 (Cauchy): at index 0 the frontier
     /// is empty, so the same call is any Cauchy `PRECOMPILE` token's first insert of that leaf.
@@ -189,10 +66,6 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep1Base {
                 n.validUntilBlock
             )
         );
-    }
-
-    function _status(address t, uint256 no) internal view returns (uint8) {
-        return uint8(_depositWord(t, no, 5) >> 104);
     }
 
     /// calls into `to` among `r` (with `op` its first input byte when `op` is non-zero)

@@ -16625,6 +16625,28 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzToken": [
@@ -21327,6 +21349,28 @@
      "n"
     ],
     "returns": "bytes memory _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
@@ -40885,6 +40929,28 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -46158,6 +46224,28 @@
     "vis": "external",
     "domain": "pool",
     "group": "O"
+   },
+   {
+    "sel": "aa650add",
+    "sig": "mtxPoolDepositPublic((bytes32,address,bytes32,uint64,uint8,(uint256,uint256),bytes16,(uint8,bytes,bytes,bytes),uint256,uint256,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+    "name": "mtxPoolDepositPublic",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPublicDeposit calldata d",
+     "IUARegistry.UASig calldata poolAuth"
+    ],
+    "names": [
+     "d",
+     "poolAuth"
+    ],
+    "returns": "",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ]
  },
@@ -46364,6 +46452,7 @@
   "PqzPoolDelivery": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolDigest": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolNoteIn": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolPublicDeposit": "src/pqz/pool/PqzPoolTypes.sol",
   "RollOverMode": "src/zether/ZetherTypes.sol",
   "UA": "src/zether/ZetherTypes.sol",
   "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol"

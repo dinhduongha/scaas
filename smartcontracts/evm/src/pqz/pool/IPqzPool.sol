@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {IFactoryToken} from "../../factory/IFactoryToken.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IPqzToken} from "../IPqzToken.sol";
-import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn} from "./PqzPoolTypes.sol";
+import {PqzPoolDigest, PqzPoolDelivery, PqzPoolNoteIn, PqzPoolPublicDeposit} from "./PqzPoolTypes.sol";
 
 /// @title The PQZ pool's views and errors on the four PQZ kinds (PQP-0001, PQP-0002, PQP-0042). **UNAUDITED.**
 interface IPqzPool {
@@ -51,8 +51,17 @@ interface IPqzPool {
     /// @notice PQP-0021: deposit `depositNo`'s sink credit was consumed by its step 2.
     error PoolCreditConsumed(uint64 depositNo);
 
-    /// @notice PQP-0021: step 2 landed: deposit `depositNo`'s leaf is the note tree's leaf `leafIndex`.
+    /// @notice PQP-0021, PQP-0024: deposit `depositNo`'s leaf is the note tree's leaf `leafIndex` (step 2, the public deposit).
     event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+
+    /// @notice PQP-0024: denominations off, or `denomination` not in the list.
+    error PoolDenomination(uint64 denomination);
+
+    /// @notice PQP-0024: `passed > 1`, or `passed = 1` under `LINEAGE`.
+    error PoolFieldForMode();
+
+    /// @notice PQP-0009, PQP-0081: delivery record `index` appended (`leafIndex` `2^32 − 1` for a hidden deposit's).
+    event PoolDelivery(uint64 indexed index, uint32 leafIndex);
 
     /// @notice PQP-0020: hidden deposit, step 1: op 1 to `POOL_SINK` (`t.toUA`), its `memoHash` word folded with the note's
     ///         hiding commitment and the delivery; returns the transfer's `entryRef`. The signed twin (a `UAEnvelope` first, its
@@ -87,6 +96,12 @@ interface IPqzPool {
 
     /// @notice PQP-0061: step 2's statement (`ctx` the struct's `hashStruct`); a view does not repeat the entry's state checks.
     function poolNoteInStatement(PqzPoolNoteIn calldata n) external view returns (bytes memory);
+
+    /// @notice PQP-0024: the public deposit, no proof, signed by the depositor (`poolAuth` over `PqzPoolPublicDeposit`, purpose
+    ///         `pqz-pool`, its `(batch, nonce)` the UA ledger's): `denomination · shieldScale` public units into `SHIELD_POOL`, the
+    ///         leaf `H_1(d_lo, d_hi, passed, label, precommitment)` inserted, the record (`source = 2`, `status = 2`), the
+    ///         delivery record if one is given.
+    function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata d, IUARegistry.UASig calldata poolAuth) external;
 
     /// @notice The resolved answer of PQP-0002, fixed at `initialize` for the token's life.
     function poolOn() external view returns (bool);
