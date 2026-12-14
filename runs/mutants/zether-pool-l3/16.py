@@ -292,3 +292,98 @@ TASKS["16"] += [
         "mark 1",
     ),
 ]
+
+# Task 16 (3/3): the hidden deposit's checked call, each killed by its row of tests/zether_pool_deposit_hidden.rs
+_DH = f"{UA}/src/wallet/pool/hidden.rs"
+
+
+def _hid(name):
+    return ua_test(f"--features vectors --test zether_pool_deposit_hidden {name}")
+
+
+TASKS["16"] += [
+    (
+        # the signature over the statement digest D, which exists before the proofs, not the struct nesting their hashes
+        "dep-sign-before-proof",
+        [
+            (
+                _DH,
+                "        let signature = sign_proved(zkey, &p.typed.digest()?, &mut OsRng)?;",
+                "        let signature = sign_proved(zkey, &p.digest, &mut OsRng)?;",
+            )
+        ],
+        _hid("signed_after_proving"),
+        "ua_msg(&digest)",
+    ),
+    (
+        # a Zether-kind check on the beneficiary: the only Zether UA this layer knows is the depositor's own
+        "dep-beneficiary-zether-only",
+        [
+            (
+                _DH,
+                "        payee_shown(shown.payee.as_ref(), args.payee)?;\n",
+                "        payee_shown(shown.payee.as_ref(), args.payee)?;\n"
+                "        if args.beneficiary != [0; 32] && args.beneficiary != self.ua {\n"
+                "            return Err(Error::Argument);\n"
+                "        }\n",
+            )
+        ],
+        _hid("beneficiary_any_ua"),
+        "native id: Argument",
+    ),
+    (
+        "dep-sink-key-unchecked",
+        [(_DH, "        if args.h_pool != h_pool {", "        if args.h_pool != h_pool && false {")],
+        _hid("sink_key_other_than_h_pool_refused"),
+        "another token's sink key",
+    ),
+    (
+        # the deposit prover's draws from a fixed seed instead of its own (one nonce source the caller could repeat)
+        "dep-nonce-param",
+        [
+            (
+                _DH,
+                "    prove_deposit_bytes(pk, st, v, p, s)\n}",
+                "    ::zether_pool::sigma::prove_deposit_bytes_seeded(pk, st, v, p, s, [7; 32], None)\n}",
+            )
+        ],
+        _hid("no_nonce_from_caller"),
+        "the Σ nonces",
+    ),
+    (
+        "dep-hidden-auditor-unchecked",
+        [(_DP, "    if shown.auditor != auditor {", "    if shown.auditor != auditor && false {")],
+        _hid("shown_terms_changed_by_one_refused"),
+        "failed: auditor",
+    ),
+    (
+        "dep-shown-fee-unchecked",
+        [(_DP, "    if shown.fee != fee {", "    if shown.fee != fee && false {")],
+        _hid("shown_terms_changed_by_one_refused"),
+        "failed: fee",
+    ),
+    (
+        "dep-hidden-payee-unchecked",
+        [(_DH, "        payee_shown(shown.payee.as_ref(), args.payee)?;\n", "")],
+        _hid("shown_terms_changed_by_one_refused"),
+        "failed: payee",
+    ),
+    (
+        "dep-hidden-label-source",
+        [
+            (
+                _DH,
+                "            &self.ua,\n            DepositSource::Hidden,\n            send_counter,\n        );\n        let owner",
+                "            &self.ua,\n            DepositSource::Public,\n            send_counter,\n        );\n        let owner",
+            )
+        ],
+        _hid("signed_after_proving"),
+        "the hidden source's label",
+    ),
+    (
+        "dep-hidden-outgoing-dropped",
+        [(_DH, "            (Some(req), false) => Some(OutgoingEntry {", "            (Some(req), true) => Some(OutgoingEntry {")],
+        _hid("shown_terms_changed_by_one_refused"),
+        "its outgoing entry",
+    ),
+]

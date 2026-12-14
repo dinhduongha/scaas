@@ -477,6 +477,12 @@ required-features = ["zether"]
 name = "zether_pool_deposit"
 required-features = ["zether", "fam-evm"]
 
+# zether-pool L3 Task 16 (3/3): the hidden deposit's checked call (the payee's request built by a secp256k1 UA key, as the
+# public deposit's test: `fam-evm`; the proving tests under `vectors`)
+[[test]]
+name = "zether_pool_deposit_hidden"
+required-features = ["zether", "fam-evm"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"

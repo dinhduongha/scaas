@@ -783,6 +783,150 @@ pub fn verify_deposit_skipping(
     deposit_verify(vk, st, out, skip)
 }
 
+// ---- the deposit in bytes (zether-pool L3 Task 16; ZAP-0074: `ua-rs` and this crate exchange bytes only) ----
+
+/// [`DepositStmt`] in bytes: each point in ZAP-0036's 128-byte G1, each word big-endian.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepositStmtBytes {
+    pub domain: Domain,
+    pub digest: [u8; 32],
+    pub h_pool: [u8; 128],
+    pub c_out: [u8; 128],
+    pub d_out: [u8; 128],
+    pub label: [u8; 32],
+    pub depositor: [u8; 32],
+    pub entry_ref: [u8; 32],
+}
+
+/// [`DepositProof`] in bytes: the leaf, the proof (ZAP-0070), `cCp` and the Σ link with its opening PoK
+/// (`ZetherPoolSigma`'s fields).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DepositBytes {
+    pub leaf: [u8; 32],
+    pub proof: Vec<u8>,
+    pub ccp: [u8; 128],
+    pub a1: [u8; 128],
+    pub a2: [u8; 128],
+    pub z_v: [u8; 32],
+    pub z_s: [u8; 32],
+    pub z_r0: [u8; 32],
+    pub z_r1: [u8; 32],
+    pub pok: [u8; 224],
+}
+
+fn g1_in(b: &[u8; 128], name: &'static str) -> Result<G1Affine, SigmaError> {
+    g1_from_bytes(b).map_err(|_| SigmaError::Input(name))
+}
+
+fn fr_in(b: &[u8; 32], name: &'static str) -> Result<Fr, SigmaError> {
+    fr_from_be32(b).ok_or(SigmaError::Input(name))
+}
+
+impl DepositStmtBytes {
+    /// ZAP-0036's decoding of every point, the label `< r`.
+    pub fn parse(&self) -> Result<DepositStmt, SigmaError> {
+        Ok(DepositStmt {
+            domain: self.domain,
+            digest: self.digest,
+            h_pool: g1_in(&self.h_pool, "H_pool")?,
+            c_out: g1_in(&self.c_out, "C_out")?,
+            d_out: g1_in(&self.d_out, "D_out")?,
+            label: fr_in(&self.label, "label")?,
+            depositor: self.depositor,
+            entry_ref: self.entry_ref,
+        })
+    }
+}
+
+impl DepositBytes {
+    fn of(o: &DepositProof) -> DepositBytes {
+        let s = &o.sigma;
+        DepositBytes {
+            leaf: fr_bytes(&o.leaf),
+            proof: o.proof.to_bytes(),
+            ccp: g1_bytes(&o.ccp),
+            a1: g1_bytes(&s.a1),
+            a2: g1_bytes(&s.a2),
+            z_v: fr_bytes(&s.z_v),
+            z_s: fr_bytes(&s.z_s),
+            z_r0: fr_bytes(&s.z_r0),
+            z_r1: fr_bytes(&s.z_r1),
+            pok: s.pok.to_bytes(),
+        }
+    }
+
+    /// The length (one committed value), every point and every scalar as ZAP-0036 reads them.
+    pub fn parse(&self) -> Result<DepositProof, SigmaError> {
+        if self.proof.len() != crate::strict::proof_len(1) {
+            return Err(SigmaError::Input("proof: length"));
+        }
+        Ok(DepositProof {
+            leaf: fr_in(&self.leaf, "leaf")?,
+            proof: crate::strict::proof_from(&self.proof)
+                .map_err(|_| SigmaError::Input("proof: a point"))?,
+            ccp: g1_in(&self.ccp, "cCp")?,
+            sigma: DepositSigma {
+                a1: g1_in(&self.a1, "a1")?,
+                a2: g1_in(&self.a2, "a2")?,
+                z_v: fr_in(&self.z_v, "zV")?,
+                z_s: fr_in(&self.z_s, "zS")?,
+                z_r0: fr_in(&self.z_r0, "zR0")?,
+                z_r1: fr_in(&self.z_r1, "zR1")?,
+                pok: OpeningPok::from_bytes(&self.pok)?,
+            },
+        })
+    }
+}
+
+/// [`prove_deposit`] in bytes: `p` the note's right pair and `s` the transfer's opening, each a word `< r`.
+pub fn prove_deposit_bytes(
+    pk: &ProvingKey,
+    st: &DepositStmtBytes,
+    v: u64,
+    p: &[u8; 32],
+    s: &[u8; 32],
+) -> Result<DepositBytes, SigmaError> {
+    let wit = DepositWit {
+        v,
+        p: fr_in(p, "p")?,
+    };
+    let o = prove_deposit(pk, &st.parse()?, wit, fr_in(s, "s")?)?;
+    Ok(DepositBytes::of(&o))
+}
+
+/// Test only: [`prove_deposit_bytes`] from `seed` (P6), the witness's value `v`; `sigma_value` the condition-4 forgery
+/// (the Σ over another value, the opening not checked), as the generator's entry rows.
+#[cfg(feature = "test-hooks")]
+pub fn prove_deposit_bytes_seeded(
+    pk: &ProvingKey,
+    st: &DepositStmtBytes,
+    v: u64,
+    p: &[u8; 32],
+    s: &[u8; 32],
+    seed: [u8; 32],
+    sigma_value: Option<u64>,
+) -> Result<DepositBytes, SigmaError> {
+    let wit = DepositWit {
+        v,
+        p: fr_in(p, "p")?,
+    };
+    let forge = Forge {
+        sigma_value: sigma_value.map(Fr::from),
+        ..Forge::default()
+    };
+    let (o, _) = prove_deposit_traced(pk, &st.parse()?, wit, fr_in(s, "s")?, Some(seed), forge)?;
+    Ok(DepositBytes::of(&o))
+}
+
+/// [`verify_deposit`] in bytes, after ZAP-0036's decoding of both (a decoding refusal is `Input`).
+pub fn verify_deposit_bytes(
+    vk: &VerifyingKey,
+    st: &DepositStmtBytes,
+    out: &DepositBytes,
+) -> Result<(), SigmaError> {
+    verify_deposit(vk, &st.parse()?, &out.parse()?)
+}
+
 // ---- the committing withdraws (ZAP-0030, ZAP-0064, ZAP-0040, ZAP-0065) ----
 
 /// A committing withdraw's statement: the fields of `ZetherPoolWithdraw` / `ZetherPoolWithdrawHidden` the witness does

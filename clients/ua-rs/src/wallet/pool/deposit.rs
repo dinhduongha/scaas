@@ -45,6 +45,8 @@ pub struct DepositShown {
     pub amount: u64,
     /// The transfer's fee (a public deposit has none: 0).
     pub fee: u64,
+    /// A hidden deposit's resolved auditor choice: `true` include, `false` omit (a public deposit has no transfer: `false`).
+    pub auditor: bool,
     /// The payee's five terms, or `None`: "self".
     pub payee: Option<PayeeTerms>,
     /// On a group-key UA: ZAP-0053's custody terms were shown before the partial.
@@ -127,15 +129,15 @@ pub struct PublicDeposit {
 }
 
 /// The build's draws: `ρ`'s salt, the encapsulation's `m` and `e`, the outgoing entry's IV.
-struct Draws {
-    salt: [u8; 16],
-    m: Zeroizing<[u8; 32]>,
-    e: Zeroizing<[u8; 32]>,
-    iv: [u8; 12],
+pub(super) struct Draws {
+    pub(super) salt: [u8; 16],
+    pub(super) m: Zeroizing<[u8; 32]>,
+    pub(super) e: Zeroizing<[u8; 32]>,
+    pub(super) iv: [u8; 12],
 }
 
 impl Draws {
-    fn fresh() -> Result<Draws> {
+    pub(super) fn fresh() -> Result<Draws> {
         let mut d = Draws {
             salt: [0; 16],
             m: Zeroizing::new([0; 32]),
@@ -150,7 +152,7 @@ impl Draws {
 }
 
 /// The delivery's named fields; `None` the empty form.
-fn delivery_value(d: Option<&Delivery>) -> Value {
+pub(super) fn delivery_value(d: Option<&Delivery>) -> Value {
     match d {
         None => json!({"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"}),
         Some(d) => json!({"kemScheme": 1, "kemCt": to_hex(&d.kem_ct),
@@ -158,12 +160,20 @@ fn delivery_value(d: Option<&Delivery>) -> Value {
     }
 }
 
-/// The shown amount and fee those of the struct.
-fn amount_shown(shown: &DepositShown, amount: u64, fee: u64) -> Result<()> {
+/// The shown amount, fee and auditor choice those of the struct.
+pub(super) fn amount_shown(
+    shown: &DepositShown,
+    amount: u64,
+    fee: u64,
+    auditor: bool,
+) -> Result<()> {
     if shown.amount != amount {
         return Err(Error::Argument);
     }
     if shown.fee != fee {
+        return Err(Error::Argument);
+    }
+    if shown.auditor != auditor {
         return Err(Error::Argument);
     }
     Ok(())
@@ -171,7 +181,7 @@ fn amount_shown(shown: &DepositShown, amount: u64, fee: u64) -> Result<()> {
 
 /// ZAP-0075 "The shown payee names the request's key and index": the five shown terms those of the checked request the
 /// seal takes, "self" none.
-fn payee_shown(shown: Option<&PayeeTerms>, req: Option<&PaymentRequest>) -> Result<()> {
+pub(super) fn payee_shown(shown: Option<&PayeeTerms>, req: Option<&PaymentRequest>) -> Result<()> {
     match (shown, req) {
         (None, None) => Ok(()),
         (Some(s), Some(r))
@@ -262,7 +272,7 @@ impl ZetherPoolSpend {
         if d.chain_uid != self.chain_uid || d.contract != self.token {
             return Err(Error::Argument);
         }
-        amount_shown(shown, args.denomination, 0)?;
+        amount_shown(shown, args.denomination, 0, false)?;
         payee_shown(shown.payee.as_ref(), args.payee)?;
         if args.dummy && args.payee.is_some() {
             return Err(Error::Argument);
@@ -393,7 +403,7 @@ pub fn cosign_deposit_public(
         deposit,
     )?;
     let digest = td.digest()?;
-    amount_shown(shown, denomination, 0)?;
+    amount_shown(shown, denomination, 0, false)?;
     match by {
         DepositSigner::Group { key_data, .. } => group_shown(shown, key_data, &depositor)?,
         DepositSigner::Msig {

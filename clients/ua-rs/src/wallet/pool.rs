@@ -40,6 +40,7 @@ pub type Word = [u8; 32];
 mod custody;
 mod delivery;
 mod deposit;
+mod hidden;
 mod issue;
 mod kept;
 mod view;
@@ -57,6 +58,9 @@ pub use deposit::{
     cosign_deposit_public, DepositShown, DepositSignature, DepositSigner, OutgoingEntry,
     PublicDeposit, PublicDepositArgs,
 };
+#[cfg(feature = "vectors")]
+pub use hidden::vectors_deposit_hidden_row;
+pub use hidden::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 #[cfg(feature = "vectors")]
 pub use kept::{vectors_box_key_aad, vectors_pool_entry_parses, vectors_record_key_aad};
 pub use kept::{

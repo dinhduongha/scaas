@@ -158,6 +158,8 @@ pub use policy::{
     sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
     Invalidate, SubjectKey,
 };
+#[cfg(all(feature = "zether", feature = "vectors"))]
+pub use pool::vectors_deposit_hidden_row;
 #[cfg(feature = "zether")]
 pub use pool::{
     cosign_deposit_public, Delivery, DepositShown, DepositSignature, DepositSigner, KeptNote,
@@ -184,6 +186,8 @@ pub use pool::{
     ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
     POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
+#[cfg(feature = "zether")]
+pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
 #[cfg(feature = "pqz")]

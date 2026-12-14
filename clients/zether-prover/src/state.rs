@@ -667,17 +667,8 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             }
             _ => {
                 let mut m = p.fields.clone();
-                let hint = match m.remove("cacheBox") {
-                    Some(bx) => {
-                        let (b, seq) = open_cache_entry(k, &bx, &p.token)?;
-                        (seq == a.acc_seq).then_some(b)
-                    }
-                    None => None,
-                };
-                let b = match hint {
-                    Some(b) => b,
-                    None => amount_of(&a.acc, k, &f, BsgsParams::for_target())?,
-                };
+                m.remove("cacheBox");
+                let b = balance_of(p, a, k)?;
                 m.insert("balance".into(), json!(b.to_string()));
                 for x in BSGS {
                     m.remove(*x);
@@ -751,6 +742,30 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             )
         }
     }
+}
+
+/// A debit's balance: the holder's cache box entry at the words' `accSeq`, else BSGS of the rebuilt `acc`.
+fn balance_of(p: &Prepared, a: &Account, k: &ZetherKey<B>) -> R<u64> {
+    let f = Value::Object(p.fields.clone());
+    if let Some(bx) = p.fields.get("cacheBox") {
+        let (b, seq) = open_cache_entry(k, bx, &p.token)?;
+        if seq == a.acc_seq {
+            return Ok(b);
+        }
+    }
+    amount_of(&a.acc, k, &f, BsgsParams::for_target())
+}
+
+/// zether-pool L3 Task 16: the debited account and its balance for a builder outside this module (the pool deposit's
+/// transfer, whose two steps `ua-rs`'s facade runs around the statement digest): `p` prepared as `checkBalance` (the
+/// location, the account words, the cache box), the balance as a debit's ([`run`]'s). Never returned to a caller of a
+/// command.
+pub fn debit(p: &Prepared, k: &ZetherKey<B>) -> R<(Account, u64)> {
+    let a = match (&p.account, p.cmd) {
+        (Some(a), "checkBalance") => a,
+        _ => return Err("a debit reads the account words of `checkBalance`".into()),
+    };
+    Ok((a.clone(), balance_of(p, a, k)?))
 }
 
 /// zether.js `CACHE_INFO` and the AAD of `sealBalanceCache` on BLS12-381.

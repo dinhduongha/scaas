@@ -456,8 +456,12 @@ impl ZetherKey {
         self.secret.with(f)?
     }
 
-    /// `f` over the prover's key, rebuilt from `x` under the guard (its `x` wiped on drop).
-    fn with_key<T>(&self, f: impl FnOnce(&ProverKey<Bls12381>) -> Result<T>) -> Result<T> {
+    /// `f` over the prover's key, rebuilt from `x` under the guard (its `x` wiped on drop); also the pool deposit's
+    /// checked call (zether-pool L3 Task 16), which proves and signs inside the facade.
+    pub(crate) fn with_key<T>(
+        &self,
+        f: impl FnOnce(&ProverKey<Bls12381>) -> Result<T>,
+    ) -> Result<T> {
         self.with_x(|x| {
             let k =
                 ProverKey::from_secret(decode_scalar::<Bls12381>(x).map_err(|_| Error::Argument)?)
@@ -586,5 +590,22 @@ impl ZetherKey {
     /// [`ZetherKey::seal_balance_cache`] at a given iv.
     pub fn vectors_seal_balance_cache(&self, entries_json: &[u8], iv: &[u8; 12]) -> Result<String> {
         self.seal_box(entries_json, iv)
+    }
+    /// A handle on the secret `x` itself (a fixture's key, as the forge rows name it), in a store of its own; conf use.
+    pub fn vectors_from_secret(x: &[u8; 32]) -> Result<ZetherKey> {
+        super::release_or_unlocked()?;
+        let k = ProverKey::<Bls12381>::from_secret(
+            decode_scalar::<Bls12381>(x).map_err(|_| Error::Argument)?,
+        )
+        .map_err(|_| Error::Argument)?;
+        let y = k.encoded_y();
+        Ok(ZetherKey {
+            coin: 0,
+            account: 0,
+            key_use: USE_CONF,
+            ua: crate::derive_ua(0x0141, &y, false)?,
+            y,
+            secret: SecretStore::single(x)?,
+        })
     }
 }

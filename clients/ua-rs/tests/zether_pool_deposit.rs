@@ -112,6 +112,7 @@ fn shown(payee: Option<PayeeTerms>) -> DepositShown {
     DepositShown {
         amount: DENOMINATION,
         fee: 0,
+        auditor: false,
         payee,
         group_terms: false,
         attesting: None,
