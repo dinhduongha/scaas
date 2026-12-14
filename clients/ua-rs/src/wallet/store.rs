@@ -826,6 +826,20 @@ impl Handle {
         self.store.key_in(arena, self.generation, id, derive)
     }
 
+    #[cfg(feature = "zether")]
+    /// `f` over this handle's own store's seed under the read guard, storing nothing (a pool view key's payment KEM root,
+    /// zether-pool L3 Task 14): `KeyRevoked` once the store's generation moved.
+    pub(crate) fn with_store_seed<R>(&self, f: impl FnOnce(&[u8; 64]) -> Result<R>) -> Result<R> {
+        let g = self.store.read();
+        if g.generation != self.generation {
+            return Err(Error::KeyRevoked);
+        }
+        let a = g.arena.as_ref().ok_or(Error::KeyRevoked)?;
+        f(&Zeroizing::new(
+            a.get(a.seed)?.try_into().map_err(|_| Error::Argument)?,
+        ))
+    }
+
     #[cfg(feature = "wallet")]
     /// `test` over the secret once per store for key `id`, under the write lock; the record is the store's (wiped with its
     /// arena). A failed test records nothing and is returned.

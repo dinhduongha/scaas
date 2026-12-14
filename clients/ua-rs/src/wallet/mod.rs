@@ -162,7 +162,14 @@ pub use policy::{
 pub use pool::{
     vectors_box_key_aad, vectors_creator_memo_open, vectors_creator_memo_seal,
     vectors_delivery_aad, vectors_delivery_key, vectors_open_with, vectors_pool_entry_parses,
-    vectors_pool_fs, vectors_pool_key_uses, vectors_record_key_aad, vectors_seal_to, PoolChain,
+    vectors_pool_fs, vectors_pool_key_uses, vectors_pool_views, vectors_record_key_aad,
+    vectors_seal_to, vectors_view_key_parse, PoolChain,
+};
+#[cfg(feature = "zether")]
+pub use pool::{
+    zether_pool_view_import, Dedication, KemRecordPair, ViewFull, ViewIncoming, ViewKeyExport,
+    ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
+    POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
 #[cfg(feature = "zether")]
 pub use pool::{

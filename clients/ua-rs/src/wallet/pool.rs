@@ -16,7 +16,8 @@
 //! ```
 //!
 //! The delivery's seal and open, the creator memo and the dummy are [`delivery`]'s (Task 10); the kept entries and the
-//! SDK's records, each sealed on its own under a key of the handle, [`kept`]'s.
+//! SDK's records, each sealed on its own under a key of the handle, [`kept`]'s; the view keys, their export and import
+//! and the view handles, [`view`]'s (Task 14, ZAP-0087).
 //!
 //! The spend handle ([`ZetherPoolSpend`], [`super::Wallet::zether_pool_spend`]) is keyed by `(ua, chainUid, token)`: its slot
 //! in this wallet's arena holds `poolSeed`, every other value is derived from it per call under the store's guard, and no
@@ -38,6 +39,7 @@ pub type Word = [u8; 32];
 
 mod delivery;
 mod kept;
+mod view;
 #[cfg(feature = "vectors")]
 pub use delivery::{
     vectors_creator_memo_open, vectors_creator_memo_seal, vectors_delivery_aad,
@@ -50,6 +52,13 @@ pub use kept::{
     KeptNote, KeptRead, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX, POOL_MARK_HEAD,
     POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
     POOL_RECORD_TYPES,
+};
+#[cfg(feature = "vectors")]
+pub use view::{vectors_pool_views, vectors_view_key_parse};
+pub use view::{
+    zether_pool_view_import, Dedication, KemRecordPair, ViewFull, ViewIncoming, ViewKeyExport,
+    ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
+    POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
 
 thread_local! {
@@ -106,6 +115,31 @@ fn h2(t: u64, x: &Word, y: &Word) -> Result<Word> {
 /// `Argument` unless `w < r`.
 fn canonical(w: &Word) -> Result<()> {
     fr_from_be32(w).map(|_| ()).ok_or(Error::Argument)
+}
+
+/// `ivkSeed = HKDF(fvkSeed, ∅, "SCAAS-ZAP-IVK-V1", 32)`.
+fn ivk_of(fvk: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+    hkdf32(fvk, &[], &[b"SCAAS-ZAP-IVK-V1"])
+}
+
+/// `ivkSeed_v = HKDF(ivkSeed, ∅, "SCAAS-ZAP-IVK-VER-V1" ‖ u64be(v), 32)`.
+fn ivk_v_of(ivk: &[u8], version: u64) -> Result<Zeroizing<Vec<u8>>> {
+    hkdf32(ivk, &[], &[b"SCAAS-ZAP-IVK-VER-V1", &version.to_be_bytes()])
+}
+
+/// `nk = F_fvkSeed("SCAAS-ZAP-NK-V1")`.
+fn nk_of(fvk: &[u8]) -> Result<Zeroizing<Word>> {
+    fs(fvk, &[b"SCAAS-ZAP-NK-V1"])
+}
+
+/// `o = hash2(IVK, ak, nk)`.
+fn o_of(ak: &Word, nk: &Word) -> Result<Zeroizing<Word>> {
+    Ok(Zeroizing::new(h2(tag::IVK, ak, nk)?))
+}
+
+/// `d_k = F_branch("SCAAS-ZAP-ADDR-V1" ‖ u32be(k))`: `ivkSeed` for `k = 0`, `ivkSeed_v` for `k ≥ 1`.
+fn diversifier_of(branch: &[u8], k: u32) -> Result<Zeroizing<Word>> {
+    fs(branch, &[b"SCAAS-ZAP-ADDR-V1", &k.to_be_bytes()])
 }
 
 /// `poolSeed` of `ua` from the BIP-39 seed.
@@ -192,15 +226,11 @@ impl ZetherPoolSpend {
     }
 
     fn ivk_seed(&self, ps: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
-        hkdf32(&self.fvk(ps)?, &[], &[b"SCAAS-ZAP-IVK-V1"])
+        ivk_of(&self.fvk(ps)?)
     }
 
     fn ivk_seed_v(&self, ps: &[u8], version: u64) -> Result<Zeroizing<Vec<u8>>> {
-        hkdf32(
-            &self.ivk_seed(ps)?,
-            &[],
-            &[b"SCAAS-ZAP-IVK-VER-V1", &version.to_be_bytes()],
-        )
+        ivk_v_of(&self.ivk_seed(ps)?, version)
     }
 
     fn ask(&self, ps: &[u8]) -> Result<Zeroizing<Word>> {
@@ -208,7 +238,7 @@ impl ZetherPoolSpend {
     }
 
     fn nk(&self, ps: &[u8]) -> Result<Zeroizing<Word>> {
-        fs(&self.fvk(ps)?, &[b"SCAAS-ZAP-NK-V1"])
+        nk_of(&self.fvk(ps)?)
     }
 
     fn ak(&self, ps: &[u8]) -> Result<Zeroizing<Word>> {
@@ -217,11 +247,7 @@ impl ZetherPoolSpend {
 
     /// The incoming key `o = hash2(IVK, ak, nk)`.
     fn o(&self, ps: &[u8]) -> Result<Zeroizing<Word>> {
-        Ok(Zeroizing::new(h2(
-            tag::IVK,
-            &*self.ak(ps)?,
-            &*self.nk(ps)?,
-        )?))
+        o_of(&*self.ak(ps)?, &*self.nk(ps)?)
     }
 
     /// `d_0` over `ivkSeed`, `d_k` (k ≥ 1) over `ivkSeed_v`.
@@ -231,7 +257,7 @@ impl ZetherPoolSpend {
         } else {
             self.ivk_seed_v(ps, version)?
         };
-        fs(&branch, &[b"SCAAS-ZAP-ADDR-V1", &k.to_be_bytes()])
+        diversifier_of(&branch, k)
     }
 
     /// The own address `a_0` (`k = 0`, no version), or receiving address `k ≥ 1` of payment KEM version `version`:

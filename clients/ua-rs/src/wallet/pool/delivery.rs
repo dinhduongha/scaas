@@ -17,6 +17,7 @@
 //! `vectors`). The payee's open decapsulates with the handle's own family-1 version, rebuilds the leaf with `a_k` of the
 //! sealed `k` and accepts only that leaf; it returns the public outputs and the note's kept entry, never `ρ`. The dummy is
 //! the seal to a key pair drawn for the call and kept nowhere, never to an own version. UNAUDITED.
+use super::kept::Pocket;
 use super::{canonical, h2, key_used, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::wire::{PaymentRequest, KEM_CT, SEALED_NOTE};
 use crate::wallet::aead::{aead_open, aead_seal, hkdf_sha256, Alg};
@@ -197,7 +198,7 @@ fn open_plain(
 
 /// The note a delivery opens for `leaf` and its owner `owner_of(k)` of the sealed `k`: `LeafMismatch` unless the note
 /// rebuilds `leaf` (the note dropped).
-fn open_note(
+pub(super) fn open_note(
     decaps: impl FnOnce(&[u8], &[u8; 32]) -> Result<Zeroizing<[u8; 32]>>,
     kem_ct: &[u8],
     sealed_note: &[u8],
@@ -216,7 +217,7 @@ fn open_note(
 }
 
 /// The lengths of an opening's inputs and the leaf `< r`, before any key is used (`Argument`).
-fn opening_inputs(kem_ct: &[u8], sealed_note: &[u8], leaf: &Word) -> Result<()> {
+pub(super) fn opening_inputs(kem_ct: &[u8], sealed_note: &[u8], leaf: &Word) -> Result<()> {
     if kem_ct.len() != KEM_CT || sealed_note.len() != SEALED_NOTE {
         return Err(Error::Argument);
     }

@@ -57,8 +57,8 @@ pub const POOL_KEPT_MAX: usize = 1_024;
 /// The SDK's record types.
 pub const POOL_RECORD_TYPES: core::ops::RangeInclusive<u8> = 1..=7;
 
-const BOX: &[u8] = b"SCAAS-ZAP-BOX-V1";
-const RECORD: &[u8] = b"SCAAS-ZAP-RECORD-V1";
+pub(super) const BOX: &[u8] = b"SCAAS-ZAP-BOX-V1";
+pub(super) const RECORD: &[u8] = b"SCAAS-ZAP-RECORD-V1";
 
 thread_local! {
     static PARSES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -70,7 +70,7 @@ pub fn vectors_pool_entry_parses() -> usize {
     PARSES.with(|n| n.get())
 }
 
-fn key_of(
+pub(super) fn key_of(
     label: &[u8],
     branch: &[u8],
     tier: u8,
@@ -93,7 +93,7 @@ fn key_of(
     ))
 }
 
-fn aad_of(
+pub(super) fn aad_of(
     label: &[u8],
     ua: &Word,
     chain_uid: &Word,
@@ -114,7 +114,7 @@ fn aad_of(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn record_aad_of(
+pub(super) fn record_aad_of(
     ua: &Word,
     chain_uid: &Word,
     token: &[u8; 20],
@@ -240,45 +240,21 @@ pub struct KeptRead {
     pub stale: Vec<u64>,
 }
 
-impl ZetherPoolSpend {
-    fn box_key(&self, ps: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
-        key_of(BOX, ps, 0, 0, &self.chain_uid, &self.token, 0)
-    }
-
-    fn box_aad(&self) -> Vec<u8> {
-        aad_of(BOX, &self.ua, &self.chain_uid, &self.token, 0, 0, 0)
-    }
-
-    /// The record scope's `(chainUid, token)`: the pool's, or zero for the UA's.
-    fn record_pool(&self, ua_scope: bool) -> (Word, [u8; 20]) {
-        if ua_scope {
-            ([0; 32], [0; 20])
-        } else {
-            (self.chain_uid, self.token)
-        }
-    }
-
-    fn record_key(&self, ps: &[u8], ua_scope: bool) -> Result<Zeroizing<[u8; 32]>> {
-        let (c, t) = self.record_pool(ua_scope);
-        key_of(RECORD, ps, 0, 0, &c, &t, 0)
-    }
-
-    fn record_aad(&self, record_type: u8, ua_scope: bool) -> Vec<u8> {
-        let (c, t) = self.record_pool(ua_scope);
-        record_aad_of(&self.ua, &c, &t, 0, 0, 0, record_type, u8::from(ua_scope))
-    }
+/// A handle's box and records (the spend handle's, a view handle's: Task 14): the keys and AADs of its fields and its
+/// branch seed.
+pub(super) trait Pocket {
+    /// `f` over the handle's branch seed under its store's guard: `KeyRevoked` once that store was locked.
+    fn with_branch<T>(&self, f: impl FnOnce(&[u8]) -> Result<T>) -> Result<T>;
+    fn box_key(&self, branch: &[u8]) -> Result<Zeroizing<[u8; 32]>>;
+    fn box_aad(&self) -> Vec<u8>;
+    fn record_key(&self, branch: &[u8], ua_scope: bool) -> Result<Zeroizing<[u8; 32]>>;
+    fn record_aad(&self, record_type: u8, ua_scope: bool) -> Vec<u8>;
 
     /// The kept entry of `note` owned by `owner` at `position`, with `mark`, sealed under this handle's box key.
-    pub(super) fn keep(
-        &self,
-        mark: u8,
-        position: u64,
-        note: &Note,
-        owner: &Word,
-    ) -> Result<String> {
+    fn keep(&self, mark: u8, position: u64, note: &Note, owner: &Word) -> Result<String> {
         let plain = entry_plain(mark, position, note, owner);
         let iv = fresh_iv()?;
-        self.with_seed(|ps| seal_form(&*self.box_key(ps)?, &self.box_aad(), &plain, &iv))
+        self.with_branch(|ps| seal_form(&*self.box_key(ps)?, &self.box_aad(), &plain, &iv))
     }
 
     /// The kept entries `entries` read against the pages `leaves` (the words from index `start`) and the tree's leaf
@@ -286,7 +262,7 @@ impl ZetherPoolSpend {
     /// [`POOL_KEPT_MAX`] entries or positions, an entry of another length than [`POOL_ENTRY_LEN`], a run longer than
     /// its bound, a word `≥ r`, pages past the leaf count, or entries without a leaf count (each before any parse);
     /// `Aead`: an entry not sealed by this handle, or changed (nothing returned).
-    pub fn kept_read(
+    fn kept_read(
         &self,
         positions: &[u64],
         entries: &[String],
@@ -314,7 +290,7 @@ impl ZetherPoolSpend {
         }
         leaves.iter().try_for_each(canonical)?;
         key_used();
-        let opened = self.with_seed(|ps| {
+        let opened = self.with_branch(|ps| {
             let key = self.box_key(ps)?;
             let aad = self.box_aad();
             entries
@@ -364,12 +340,12 @@ impl ZetherPoolSpend {
     /// One of the SDK's records (ZAP-0078's kept records that are no opening) sealed under this handle: `record_type` of
     /// [`POOL_RECORD_TYPES`], `ua_scope` the UA as a whole (else this pool); `Argument` for another type or a plaintext
     /// over 1 MiB.
-    pub fn seal_record(&self, record_type: u8, ua_scope: bool, plaintext: &[u8]) -> Result<String> {
+    fn seal_record(&self, record_type: u8, ua_scope: bool, plaintext: &[u8]) -> Result<String> {
         if !POOL_RECORD_TYPES.contains(&record_type) || plaintext.len() > MAX_PT {
             return Err(Error::Argument);
         }
         let iv = fresh_iv()?;
-        self.with_seed(|ps| {
+        self.with_branch(|ps| {
             seal_form(
                 &*self.record_key(ps, ua_scope)?,
                 &self.record_aad(record_type, ua_scope),
@@ -381,7 +357,7 @@ impl ZetherPoolSpend {
 
     /// The plaintext of a record of `record_type` and scope sealed under this handle: `Aead` for a record of another UA,
     /// tier, type or scope, a kept entry, or one changed; `Argument` for another shape.
-    pub fn open_record(
+    fn open_record(
         &self,
         record_type: u8,
         ua_scope: bool,
@@ -391,7 +367,7 @@ impl ZetherPoolSpend {
             return Err(Error::Argument);
         }
         key_used();
-        self.with_seed(|ps| {
+        self.with_branch(|ps| {
             open_form(
                 &*self.record_key(ps, ua_scope)?,
                 &self.record_aad(record_type, ua_scope),
@@ -399,6 +375,68 @@ impl ZetherPoolSpend {
                 BOX_MAX,
             )
         })
+    }
+}
+
+impl Pocket for ZetherPoolSpend {
+    fn with_branch<T>(&self, f: impl FnOnce(&[u8]) -> Result<T>) -> Result<T> {
+        self.with_seed(f)
+    }
+
+    fn box_key(&self, ps: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
+        key_of(BOX, ps, 0, 0, &self.chain_uid, &self.token, 0)
+    }
+
+    fn box_aad(&self) -> Vec<u8> {
+        aad_of(BOX, &self.ua, &self.chain_uid, &self.token, 0, 0, 0)
+    }
+
+    fn record_key(&self, ps: &[u8], ua_scope: bool) -> Result<Zeroizing<[u8; 32]>> {
+        let (c, t) = self.record_pool(ua_scope);
+        key_of(RECORD, ps, 0, 0, &c, &t, 0)
+    }
+
+    fn record_aad(&self, record_type: u8, ua_scope: bool) -> Vec<u8> {
+        let (c, t) = self.record_pool(ua_scope);
+        record_aad_of(&self.ua, &c, &t, 0, 0, 0, record_type, u8::from(ua_scope))
+    }
+}
+
+impl ZetherPoolSpend {
+    /// [`Pocket::kept_read`] under this handle's box.
+    pub fn kept_read(
+        &self,
+        positions: &[u64],
+        entries: &[String],
+        start: u64,
+        leaves: &[Word],
+        next_index: Option<u64>,
+    ) -> Result<KeptRead> {
+        Pocket::kept_read(self, positions, entries, start, leaves, next_index)
+    }
+
+    /// [`Pocket::seal_record`] under this handle (the UA's scope included).
+    pub fn seal_record(&self, record_type: u8, ua_scope: bool, plaintext: &[u8]) -> Result<String> {
+        Pocket::seal_record(self, record_type, ua_scope, plaintext)
+    }
+
+    /// [`Pocket::open_record`] under this handle (the UA's scope included).
+    pub fn open_record(
+        &self,
+        record_type: u8,
+        ua_scope: bool,
+        record: &str,
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        Pocket::open_record(self, record_type, ua_scope, record)
+    }
+
+    /// The record scope's `(chainUid, token)`: the pool's, or zero for the UA's.
+    fn record_pool(&self, ua_scope: bool) -> (Word, [u8; 20]) {
+        if ua_scope {
+            ([0; 32], [0; 20])
+        } else {
+            (self.chain_uid, self.token)
+        }
     }
 }
 

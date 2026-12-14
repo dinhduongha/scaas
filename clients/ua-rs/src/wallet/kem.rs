@@ -287,7 +287,7 @@ fn payment_kem_root(seed: &[u8; 64], family: u8, ua: &[u8; 32]) -> Result<Zeroiz
 }
 
 /// `paymentKemSeed = HKDF-SHA256(root, ∅, "SCAAS-PAYMENT-KEM-VER-V1" ‖ u64be(version), 96)`.
-fn payment_kem_seed(root: &[u8], version: u64) -> Result<Zeroizing<Vec<u8>>> {
+pub(super) fn payment_kem_seed(root: &[u8], version: u64) -> Result<Zeroizing<Vec<u8>>> {
     super::aead::hkdf_sha256(
         root,
         &[],
@@ -404,6 +404,17 @@ pub(super) fn payment_kem_key_of(
     let id = KeyId::PaymentKem(ua, family, version);
     let (secret, kem_pk) = h.derive(id, payment_kem_derive(ua, family, version))?;
     payment_kem_built(ua, family, version, secret, kem_pk)
+}
+
+#[cfg(feature = "zether")]
+/// ZAP-0054's root of `(ua, family)` from the store of `h`, a pool handle's own, storing nothing (a view key's export,
+/// zether-pool L3 Task 14): `KeyRevoked` once that store's generation moved.
+pub(super) fn payment_kem_root_of(
+    h: &Handle,
+    ua: &[u8; 32],
+    family: u8,
+) -> Result<Zeroizing<Vec<u8>>> {
+    h.with_store_seed(|seed| payment_kem_root(seed, family, ua))
 }
 
 impl UaKey {
