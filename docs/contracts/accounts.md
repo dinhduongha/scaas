@@ -542,22 +542,24 @@ L3 and L4), not this rule.
   another chain, or one a relayer kept back, can be landed here by anyone at any time: `paymentKemLatest` and the
   list's order say what landed last on this chain, never which version the holder wants used. A payer takes the
   version from the payment request, which names it (`kemVersion`).
-- **Published payment requests:** `setPaymentRequest(ua, family, chainUid, token, seq, kemVersion, k, aK, sig)`
-  (`0x55904983`): checks in order the holder, the family, `chainUid` this chain's (`UAPaymentRequestChain`), `token`
-  non-zero (`UAPaymentRequestToken`), `kemVersion` published (`UAPaymentRequestVersion`), `aK` 32 B (family 1) or 64 B
-  (family 2) (`UAPaymentRequestLength`), `seq` the list's count (`UAPaymentRequestSeq`), the signature of
-  `UAPaymentRequestRecord`; the record appended per `(ua, family, token)` at the pinned layout slot 30 (`payReq`), its
-  signature by `SSTORE2.write` (over 65,534 B: `SSTORE2WriteFailed`); `UAPaymentRequestSet`. Views
-  `paymentRequestCount`, `paymentRequests` (`n ≤ 100`), `paymentRequestLatest` (`(0, 0, "", "")` at count 0).
-  **Change (owner 2026-12-13; owner: yes; status: SPECIFIED, not built):** the record gains an optional `bytes32
-  kemPkHash` after `kemVersion`, defined once in
-  [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash): the typehash moves
-  `0xa02d6f3b…e629` → `0xb0a40e7b…2f8a` and the selector `0x55904983` → `0xd25ec809`; after the version check, `kemPkHash`
-  zero or the hash stored for `(ua, family, kemVersion)` (`UAPaymentRequestKey`; the check a controller call, owner: no, the owner may override (ARCH-POS-0031)); the views return the word
-  (`(0, 0, 0, "", "")` at count 0) and a non-zero one takes one more word of the list's element at slot 30; the event
-  does not move. Built by Task 25d of plan 2026-12-05-pqz-anonymity-l2, in the registry source of the release every
-  chain is reset to: nothing deployed is upgraded, and a registry of an earlier release is no target (as the stated
-  limit of the registration entries below).
+- **Published payment requests:** `setPaymentRequest(ua, family, chainUid, token, seq, kemVersion, kemPkHash, k, aK,
+  sig)` (`0xd25ec809`): checks in order the holder, the family, `chainUid` this chain's (`UAPaymentRequestChain`),
+  `token` non-zero (`UAPaymentRequestToken`), `kemVersion` published (`UAPaymentRequestVersion`), `kemPkHash` zero or the
+  hash stored for `(ua, family, kemVersion)` (`UAPaymentRequestKey`), `aK` 32 B (family 1) or 64 B (family 2)
+  (`UAPaymentRequestLength`), `seq` the list's count (`UAPaymentRequestSeq`), the signature of `UAPaymentRequestRecord`
+  (`kemPkHash` signed as given, zero included); the record appended per `(ua, family, token)` at the pinned layout slot 30
+  (`payReq`; element `kemVersion ‖ k ‖ sig`, `aK` two words, `kemPkHash` the fourth word, written only when non-zero),
+  its signature by `SSTORE2.write` (over 65,534 B: `SSTORE2WriteFailed`); `UAPaymentRequestSet`. Views
+  `paymentRequestCount`, `paymentRequests` (`n ≤ 100`, each `(kemVersion, kemPkHash, k, aK, sig)`),
+  `paymentRequestLatest` (`(0, 0, 0, "", "")` at count 0).
+  **Change (owner 2026-12-13; owner: yes; status: BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 Task 25d, branch
+  `request-kem-hash`, UNAUDITED):** the record gains an optional `bytes32 kemPkHash` after `kemVersion`, defined once in
+  [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash): the typehash moved
+  `0xa02d6f3b…e629` → `0xb0a40e7b…2f8a` and the selector `0x55904983` → `0xd25ec809`; the `UAPaymentRequestKey` check is a
+  controller call (owner: no, the owner may override; ARCH-POS-0031); a zero word writes no storage and a non-zero one
+  takes the element's fourth word (a controller call on the slot: the spec leaves it open; stride 3 → 4); the event does
+  not move. In the registry source of the release every chain is reset to: nothing deployed is upgraded, and a registry
+  of an earlier release is no target (as the stated limit of the registration entries below).
 - **At registration:** `UAAttrs.paymentKems` (`UAPaymentKemAttr{family, version, kem, sig}[]`): after the record is
   stored (step 8 of [the register steps](#registry); an `msig`'s `pop` slots accepted first, [CTR-UA-0037](#CTR-UA-0037)) and
   `UARegistered` emitted, each entry in array order runs `setPaymentKemKey`'s checks and effects, one internal path; a

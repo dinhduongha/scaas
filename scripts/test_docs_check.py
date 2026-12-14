@@ -129,10 +129,11 @@ def main():
     w = subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
     assert w.returncode == 0, w.stdout + w.stderr
     readme = (sd / "README.md").read_text()
-    assert "S:F✓C◐ P:F?C– B:branch `x-build` A:–" in readme and readme.endswith("\n\nAfter.\n"), readme
+    assert "spec Fable ✓ Codex ◐ · plan Fable ? Codex – · on branch `x-build` · not audited" in readme, readme
+    assert readme.endswith("\n\nAfter.\n"), readme
     r = check(root)
     assert r.returncode == 0 and "C13" not in r.stdout, r.stdout  # positive control
-    (sd / "README.md").write_text(readme.replace("F✓C◐", "F✓C✓"))  # a hand edit of the table
+    (sd / "README.md").write_text(readme.replace("Codex ◐", "Codex ✓"))  # a hand edit of the table
     r = check(root)
     assert r.returncode == 1 and "C13 the README's feature table differs" in r.stdout, r.stdout
     (sd / "README.md").write_text(readme)
@@ -145,6 +146,29 @@ def main():
     assert r.returncode == 1 and "C13 X / : B 'merged' is not a code of the legend" in r.stdout, r.stdout
     (sd / "features.toml").write_text(data)
     assert check(root).returncode == 0
+    # C13, groups (owner 2026-12-14): headings in the data's order; a group naming no feature, or out of order, refused
+    z = '[[feature]]\nname = "Z"\nspecs = ["2026-01-01-x.md"]\n' + PART
+    grp = lambda a, b: f'groups = [{{ name = "Core", first = "{a}" }}, {{ name = "Top", first = "{b}" }}]\n' + data + z
+    (sd / "features.toml").write_text(grp("X", "Z"))
+    w = subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
+    t = (sd / "README.md").read_text()
+    assert w.returncode == 0 and check(root).returncode == 0, w.stdout + check(root).stdout  # the control
+    assert t.index("### Core") < t.index("| **X**") < t.index("### Top") < t.index("| **Z**"), t
+    for bad, msg in (
+        (grp("X", "Nope"), "group Top: 'Nope' is not a feature"),
+        (grp("Z", "X"), "groups: the first starts at the first feature"),
+        ('groups = "x"\n' + data, "features.toml: groups is not a list of tables"),
+        ('groups = [{ name = "Core" }]\n' + data, "features.toml: groups is not a list of tables"),
+        (grp("X", "Z").replace('"Top"', '"T\\rop"'), "the name holds a line break"),
+    ):
+        (sd / "features.toml").write_text(bad)
+        r = check(root)
+        assert r.returncode == 1 and msg in r.stdout and "C13 " in r.stdout, r.stdout
+        w = subprocess.run([sys.executable, str(ft), "--docs", str(root)], capture_output=True, text=True)
+        assert w.returncode == 1 and msg in w.stdout and (sd / "README.md").read_text() == t, w.stdout
+    (sd / "README.md").write_text(readme)
+    (sd / "features.toml").write_text(data)
+    assert check(root).returncode == 0
     # C13, review of 2026-12-14 (D-1, D-2): each negative beside the control above, the tree restored after it
     (sd / "notes.md").write_text("# an undated spec\n")  # D-2: every spec file counts, dated or not
     r = check(root)
@@ -154,7 +178,7 @@ def main():
     r = check(root)
     assert r.returncode == 1 and "C13 X: 2026-01-09-gone.md does not exist" in r.stdout, r.stdout
     tbl = readme[readme.index("<!-- BEGIN") : readme.index("\n\nAfter.")]
-    stale = tbl.replace("F✓C◐", "F✓C✓")
+    stale = tbl.replace("Codex ◐", "Codex ✓")
     (sd / "features.toml").write_text(data)
     (sd / "README.md").write_text(readme + "\n" + stale + "\n")  # D-2: a second, hand-edited copy of the table
     r = check(root)

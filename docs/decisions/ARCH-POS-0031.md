@@ -1186,7 +1186,8 @@ The move is Task 0 of the [Merkle hash plan](../superpowers/plans/2026-12-08-pqz
 with value, so no compatibility step is needed.
 
 Change (owner 2026-12-13; owner: yes; status: SPECIFIED in ZAP-0054, CTR-UA-0075, PQP-0080 and both designs' `ua-rs` and
-SDK layers; not built; the Codex review of both pools' L3 and L4, row D-2 on the Zether design and row D-1 on the PQZ
+SDK layers; the contract, the node and the vectors BUILT on EVM, plan 2026-12-05-pqz-anonymity-l2 Task 25d, branch
+`request-kem-hash`, UNAUDITED; the payer's check and the wallet's default not built (L3, L4); the Codex review of both pools' L3 and L4, row D-2 on the Zether design and row D-1 on the PQZ
 design): **a published payment request may name its key.** `UAPaymentRequestRecord` gains `bytes32 kemPkHash` after
 `kemVersion`, optional.
 - **Non-zero:** it is `keccak256(kemPk)` of the payment KEM key the request was issued for; a payer by UA accepts only

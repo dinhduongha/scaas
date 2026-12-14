@@ -357,9 +357,9 @@ contract PaymentKemTest is UARegistryBase {
         bytes memory aK = new bytes(32);
         aK[0] = 0x07;
         address token = address(0x70cE);
-        bytes32 qd = UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 1, 5, aK);
+        bytes32 qd = UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 1, 0, 5, aK);
         s.members[0] = IUARegistry.MemberSig(a, new IUARegistry.InnerSig[](0), _ecdsa(ALICE, qd));
-        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 1, 5, aK, s);
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 1, 0, 5, aK, s);
         assertEq(r.paymentRequestCount(ua, 1, token), 1);
     }
 
@@ -408,16 +408,16 @@ contract PaymentKemTest is UARegistryBase {
         aK[31] = 0x09;
         address token = address(0x70cE);
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
-        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 5, aK, s);
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 0, 5, aK, s);
         s.members = _mlSigs(
-            d, keys, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 2, 6, aK)
+            d, keys, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 2, 0, 6, aK)
         );
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
-        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 5, aK, s);
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 0, 5, aK, s);
         s.members = _mlSigs(
-            d, keys, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 2, 5, aK)
+            d, keys, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 2, 0, 5, aK)
         );
-        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 5, aK, s);
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 0, 5, aK, s);
         assertEq(r.paymentRequestCount(ua, 1, token), 1);
     }
 

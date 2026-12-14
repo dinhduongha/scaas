@@ -70,7 +70,8 @@ applied under ARCH-POS-0037: 11 confirmed, 3 wording, none rejected; controller 
 C-14: 9 confirmed, 5 wording, none rejected; fix round 2026-12-12 for the Change of 2026-12-07, the note above, not
 yet reviewed). The spec is SPECIFIED.
 Part S (Tasks 2, 3, 25, S-end) is built and merged into `dev` (PR #74, `12c1797a8`); nothing else of L2 is built
-(Task 25d, added 2026-12-13 for the owner's ruling on the request record's `kemPkHash`, is not built). Every relation,
+(Task 25d, added 2026-12-13 for the owner's ruling on the request record's `kemPkHash`, is built on branch
+`request-kem-hash`, `c19a26499`, not yet in `dev`; **UNAUDITED**). Every relation,
 hash,
 statement and contract this plan builds is **UNAUDITED**; the pool release is an audit unit
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ ≠ Zether: the Zether pool has its own L2 plan.
@@ -861,7 +862,11 @@ the auto-split are L3 and L4.
 
 **25d — the request record's optional `kemPkHash` (owner 2026-12-13; added after Part S merged).**
 
-Not built. [ZAP-0054](../specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash) is the rule; ARCH-POS-0031's
+Built on branch `request-kem-hash` (`c19a26499`; `DeployBase`'s per-step memory release `a7c1c8df1`, which the deploy
+test needed; `dev` merged at `9b2c642f0`; the full CI run green at `e86bc643b`; the review of 2026-12-14 approved with
+four P3 fixes), not yet in `dev`; **UNAUDITED**. Step 7's whole-tree default-set run went per test directory (one solc
+run of the tree exceeds the 3 G and 4 G caps), and the other three sets ran on CI.
+[ZAP-0054](../specs/2026-11-30-zether-anonymity-contract.md#request-kem-hash) is the rule; ARCH-POS-0031's
 Change of 2026-12-13 the ruling. Part S is in `dev`, so this task has its own branch and worktree from `dev`
 (`request-kem-hash`), its own gate and merge, and is the prerequisite of every task that builds the request record's
 digest, signing or check above the contract: the Zether pool's L3 plan Tasks 7, 11 and 12 and L4 plan Task 14, the PQZ
@@ -896,7 +901,7 @@ to the hash stored for `(ua, family, kemVersion)`; the check order is ZAP-0054's
 length); the signature covers the word, zero included; nothing else of the registry moves (every other selector,
 typehash, topic and layout row byte for byte).
 
-- [ ] **Step 1: Write the failing tests:** `test_setPaymentRequestSelectorIsPinned` (`0x55904983` → `0xd25ec809`) and
+- [x] **Step 1: Write the failing tests:** `test_setPaymentRequestSelectorIsPinned` (`0x55904983` → `0xd25ec809`) and
   `test_UAPaymentRequestRecordTypehashIsPinned` (`0xa02d6f3b…e629` → `0xb0a40e7b…2f8a`), the old values reproduced
   from the old strings in the test; `test_requestChecks_inOrder` with `UAPaymentRequestKey` in its place;
   `test_kemPkHash_zero_accepted_everyKind` (a single key, an `msig`, `bls12381-multi`), `test_kemPkHash_ofVersion_accepted`
@@ -911,15 +916,15 @@ typehash, topic and layout row byte for byte).
   with the contract's `UAPaymentRequestKey` by name, zero sends, the same job with the version's hash simulated and
   sent (the control; L-4); `test_gas_setPaymentRequest_family1` and
   `_family2`, each with the word zero and set, with their `sdk_gas` and `reference` rows.
-- [ ] **Steps 2–4:** red (the pins hold the old values; the new argument is a compile error first); implement;
+- [x] **Steps 2–4:** red (the pins hold the old values; the new argument is a compile error first); implement;
   regenerate the vectors by their generator; G-default, `script/pqz/at-set.sh others sensitive` and `others modules`
   (a registry change, not a PQZ one), G-size (the registry's rows old → new; a split is the owner's), G-node-eq,
   G-node, G-ck, G-signers, `generate.py` and the SDK's gas tests.
-- [ ] **Step 5: Mutants** (through `scripts/mutant_guard.py`): `pr-keyhash-unchecked` (any non-zero word accepted)
+- [x] **Step 5: Mutants** (through `scripts/mutant_guard.py`): `pr-keyhash-unchecked` (any non-zero word accepted)
   killed by `test_kemPkHash_ofAnotherVersion_refused`; `pr-keyhash-zero-refused` killed by
   `test_kemPkHash_zero_accepted_everyKind`; `pr-digest-omits-keyhash` killed by `test_kemPkHash_signed` and
   `test_requestDigest_rows`; `pr-keyhash-not-stored` killed by `test_views_returnKemPkHash`.
-- [ ] **Step 6: Commit** `registry: the payment request's optional kemPkHash`, the typehash, selector, gas and size
+- [x] **Step 6: Commit** `registry: the payment request's optional kemPkHash`, the typehash, selector, gas and size
   figures old → new in the message, a note for operators on the job shape change (`docs/node/ops.md`: a job built
   for the old `setPaymentRequest` shape is refused, never sent), the `setPaymentRequest` row of
   `docs/node/job-api.md` (`kemPkHash` between `kemVersion` and `k`, always named, the zero word written out, absent

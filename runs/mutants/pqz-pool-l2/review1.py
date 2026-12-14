@@ -166,7 +166,7 @@ MUTANTS = [
     ),
     (
         "d5-node-setPaymentRequest-k-u64",
-        [(ABI_RS, "uint64 kemVersion, uint32 k, bytes aK, UASig sig) external;", "uint64 kemVersion, uint64 k, bytes aK, UASig sig) external;")],
+        [(ABI_RS, "bytes32 kemPkHash, uint32 k, bytes aK, UASig sig) external;", "bytes32 kemPkHash, uint64 k, bytes aK, UASig sig) external;")],  # Task 25d: `kemPkHash` before `k`
         node("submit::tests::ua_portable_registry_writes_are_call_jobs"),
         "ua_portable_registry_writes_are_call_jobs",
     ),

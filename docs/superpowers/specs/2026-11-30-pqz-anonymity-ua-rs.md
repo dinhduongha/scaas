@@ -414,6 +414,24 @@ restores the opened deliveries' entries (`ρ`, `seedLeg`); the rest added since 
 seed: replacement openings, issued requests, dedication records and kept attestations (PQP-0117's sealed records);
 PQP-0117's issuance rule keeps an older box from issuing a paid `k` again (round-2 review P-11).
 
+**Change (owner 2026-12-14): the kept entries have no count limit and none is evicted.** It restates the Change of
+2026-12-09 above, and PQP-0117's of that day, where they read as one sealed blob with a bound of its own. (1)
+**Where they rest.** The kept entries (an opened delivery's `ρ` and `seedLeg`, a replacement opening, the live
+opening of a line) rest in the client's store, like the other sealed data: the facade seals each entry on its own,
+under the box key and associated data above, and the SDK stores it as an item of the `SecureStore` it was opened
+over. "The box" reads as the set of those items for one UA, pool and handle, and "an older box handed back" as an
+older entry handed back, or one left out. (2) **What a call takes.** A call takes, as named inputs, only the entries
+of the line or the delivery identities it works on, never the set, so a command's size is bounded by the command,
+whatever the store holds. The box's length bound above is an entry's length and the count of entries one command
+takes, both the plan's. (3) **No limit, no eviction.** The set has no count limit (the L3 plan's limit of 4,096
+entries is withdrawn), and no entry is removed, replaced or refused to make room. PQP-0092's recheck stands: an
+entry that no longer matches the canonical words is kept apart and never counted. (4) **A line of unknown value.** A
+line whose value the handle does not know (a full handle's own hidden deposit, above) is followed across calls by an
+authenticated record: a sealed entry that holds no value and is bound to canonical chain data, checked against the
+words of each call that uses it. Such a line is barred from proving: no proving call takes that entry. **Why:** three review rounds of the L3 plan's count limit and eviction rules each raised new P2 findings, and a
+mechanism whose review does not converge is removed (owner 2026-12-01).
+Tests: the L3 plan's (its controller call 11).
+
 <a id="PQP-0113"></a>**PQP-0113 — The verifier request on an `OFFCHAIN` token.** The request is the verifier service's
 (plain fields, `requestId` the content hash, VS-0002); `ua-rs` signs its `PqzVerifyRequest` under
 `PURPOSE_PQZ_VERIFY_REQUEST` for the classes VS-0003 authenticates by `requestSig`, after PQP-0104's check before a
@@ -558,3 +576,34 @@ entry point" for a pool list, so each reads every pool row of PQP-0119, the refu
 the derivations and the delivery in Dart: cryptography in a wrapper, the owner's exception to the clause above for
 this wrapper alone. Its implementations read the same rows through their own readers, each with a red-first test and
 mutants.
+
+**Change (owner 2026-12-14): no secret in Dart.** This replaces the last two sentences of the Change of 2026-12-09
+(`ua-dart` implementing the signing, the derivations and the delivery in Dart). `ua-dart` builds in Dart each pool struct of this rule (the structs of PQP-0109, `UAPqzPoolExclude`, `PqzPoolCustody`),
+both digests of each, and the display check (each shown term against the struct's decoded named field; a differing
+term refused, no digest returned), and nothing else of the pool. No seed, no value derived from it, no KEM secret
+and no signing key lives on the Dart heap: the derivations, the payment KEM key, the delivery's seal and open, the
+creator memo and every signature are made by `ua-dart-frb`, in Rust, through `ua-rs`, where a secret stays
+Rust-owned and never crosses the bridge's codec ([CLI-UAL-0005](../../clients/ua-libraries.md#CLI-UAL-0005)). It
+follows that `ua-dart` has no proving call and no reading call that decrypts: both need derived secrets. The same rule holds for the Zether pool (ZAP-0076). So
+`ua-dart` carries no cryptography over a secret, and the clause it was excepted from holds for it again. For
+`ua-dart` alone, a list of PQP-0119 whose call it does not have answers "no entry point", naming `ua-dart-frb`'s
+reader: the one exception to "no wrapper answers 'no entry point' for a pool list"; its builder, digest and display
+rows keep readers of their own, each with a red-first test and mutants. Tests: every typed row's typehash and
+digests built in Dart, byte-equal to `clientkeys`' rows; per display row, the equal terms and one differing term;
+for each signing row, the signature `ua-dart-frb` returns verifies over the digest `ua-dart` built from the same
+named fields; the package exports no call that takes, returns or derives a secret (a seed, a derived key, a KEM
+secret, a signing key) and none that signs, derives, seals, opens or proves; mutants on a builder, a digest and the
+display check.
+
+**The same Change: the pool's calls in Dart, and the web** (owner 2026-12-14, stated directly). (1) `ua-dart`
+neither proves nor reads the pool: this is the owner's ruling, not only what follows from "no secret in Dart".
+(2) On the web, for a JS client and for Dart compiled to the web alike, the pool runs through `ua-rs` compiled to
+wasm: the wasm-bindgen browser binding of `ua-rs`, PLANNED
+([ua-libraries](../../clients/ua-libraries.md#wasm-browser-binding)), which Dart reaches through
+`dart:js_interop`. `ua-dart-frb` has no web build (its `SecretBytes` needs `dart:ffi`), so on the web that binding
+stands where `ua-dart-frb` stands elsewhere; beyond `ua-dart`'s public builders, digests and display check there
+is no pure-Dart cryptography and no pure-Dart prover. (3) On the web a secret stays in the wasm linear memory
+behind an opaque handle, and only public data crosses the JS or Dart boundary, in line with `ua-dart-frb`'s
+Rust-owned `SecretBytes` rule of 2026-11-06 ([CLI-UAL-0005](../../clients/ua-libraries.md#CLI-UAL-0005)). The
+binding stays PLANNED: this names where the pool runs on the web and builds nothing, and whether a pool proof fits
+a browser is not claimed (the bindings spec's §28.10). The same holds for the Zether pool (ZAP-0076).
