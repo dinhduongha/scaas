@@ -1,0 +1,14 @@
+# 13 mutants at commit 11bce4f56 (name | outcome | test)
+cus-digest-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-member-from-proposal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-role3-any-role2-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-none-kept-approves | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-kept-digest-not-landed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-role1-foreign-seed-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-role2-foreign-seed-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-role3-foreign-seed-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-role1-payee-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-native-member-any-signer | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-ua-key-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+cus-role1-delivery-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_custody
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
