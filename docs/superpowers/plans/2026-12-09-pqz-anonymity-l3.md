@@ -554,6 +554,19 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
 
 **Restated from the spec (round 2):** PQP-0126 (verdict P-1): `poolViewKeyImport` returns the `check` it recomputed beside the handle; the export returns and shows its bytes' `check` (all 32 bytes, 64 hex digits; PQP-0114's row); a handle's own export (a full handle's incoming key, a shared handle's per-version one) does the same. The confirmation and its refusal `ViewKeyCheckUnconfirmed` are the SDK's (PQP-0116, PQP-0117; L4 Task 16), not this layer's. Test: an export with `o` replaced by another canonical word, the KEM material genuine and `check` recomputed over the changed bytes, imports, and the returned `check` differs from the one the export's row showed, the genuine bytes returning the shown value as control.
 
+**One export in every pool build (Codex re-read 4, F-4):** an export's bytes do not depend on the set a build is
+compiled for. Required property: for identical inputs (seed, UA, tier, scope and version, dedication entries)
+every pool build exports the same bytes, with every instance PQP-0126 lists in the order PQP-0126 states (never
+the build's own set first) and the same `check`. The expected value is one shared row per exportable form in
+`V/viewkeys.json`, generated once and read as the same file bytes by every pool build, never a row per set or
+a value the build under test computed. Test `export_same_bytes_in_every_pool_build`: each pool build exports from
+the row's inputs and compares the complete bytes, `check` included, with the shared row: every instance PQP-0126
+lists, in its order, none skipped and none taken from the build's own set alone. It runs at the default cell with
+the task and at the other pool sets at G1's end, where it is a named line of the group's record. Its negative,
+in one build: the same export with two instances exchanged (both canonical, each still the genuine key of its
+own instance) and `check` recomputed over the exchanged bytes fails the comparison, on the bytes and on `check`;
+the unexchanged export passing in that build is the control.
+
 - [ ] **Step 1: Write the failing tests:** `viewkey_rows` and `viewkey_refusals` (RFP-0004's three assertions);
   `view_key_fields_by_tier` (each form's exact fields against values computed from `seeds.json`, none a value of
   a higher tier, scope or the spend branch; the spend handle as issuer); `export_refused_unconfirmed` and
@@ -567,8 +580,10 @@ Closes: PQP-0126's tier table (the handle side); PQP-0090's branch and `msig` ru
   cases, each with the genuine KEM material and the old `check`: one word of `o` changed to another canonical
   word, the `seed` changed, the tier byte changed, a dedication entry changed: `Argument`, nothing kept; the
   unaltered bytes imported as the control); `full_export_of_ua_without_family2_version` (the limit in the
-  export's row, the import refused; after one publication, imported).
-- [ ] **Steps 2–4:** red; implement; stage `forms`, G-ck, G-ua, G-sets, G-nopool.
+  export's row, the import refused; after one publication, imported); `export_same_bytes_in_every_pool_build`
+  and its exchanged-instances negative (F-4, above).
+- [ ] **Steps 2–4:** red; implement; stage `forms`, G-ck, G-ua, G-sets, G-nopool. At G1's end:
+  `export_same_bytes_in_every_pool_build` green in every pool build against the one shared row (F-4).
 - [ ] **Step 5: Mutants** (`POOL_TASK=3`): `import-skips-check` killed by the `o` case of `import_stale_check_refused`;
   `dedication-one-pool-per-version-per-chain` killed by the two-chain case of `dedication_list_form` (P-2);
   `export-skips-confirmation` killed by `export_refused_unconfirmed`;
