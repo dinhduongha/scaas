@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # (the frontend pinned by digest like every image below, review S-3; the 1.29 the pinned builds resolved. Review by 2026-12-31.)
 # P6f D13: scaas/nethermind-pqz:2.2.0-pqz<n> = the pinned Nethermind 2.2.0 image + /nethermind/plugins/{Nethermind.Pqz.dll,
-# libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt, LICENSE-falcon-rs.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
+# libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt, LICENSE-falcon-rs.txt,
+# LICENSE-{aerie,akita}-{MIT,APACHE}.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
 #   ffi   - libpqz_ffi.so (release, features pqzl-rust + set-$PQZ_SET + fndsa-multi, no prove, no test-hooks)
 # ARG PQZ_SET (default n2304-kmax4096, pqz-ffi's default set): the parameter set of the library and of the plugin
 # (-p:PqzSet; SelfTest.cs holds each set's reviewed library hash; review R4-C3 / part b of the R0 review fix)
@@ -121,6 +122,12 @@ COPY pqz-core/nethermind/NOTICE-pqz.txt /nethermind/plugins/
 COPY pqz-core/NOTICE /nethermind/plugins/NOTICE-pqz-core.txt
 COPY pqz-core/pqzl/lazer/LICENSE /nethermind/plugins/LICENSE-lazer.txt
 COPY --from=ffi /out/LICENSE-falcon-rs.txt /nethermind/plugins/
+# Aerie and Akita, linked into the library by the feature fndsa-multi: both licences of each, from the vendored trees the
+# rust stage checked (review B-4)
+COPY --from=ffisrc /vendor/aerie-49b6c21/LICENSE-MIT /nethermind/plugins/LICENSE-aerie-MIT.txt
+COPY --from=ffisrc /vendor/aerie-49b6c21/LICENSE-APACHE /nethermind/plugins/LICENSE-aerie-APACHE.txt
+COPY --from=ffisrc /vendor/akita-e023b6a/LICENSE-MIT /nethermind/plugins/LICENSE-akita-MIT.txt
+COPY --from=ffisrc /vendor/akita-e023b6a/LICENSE-APACHE /nethermind/plugins/LICENSE-akita-APACHE.txt
 RUN echo "${FFI_SHA256}  /nethermind/plugins/libpqz_ffi.so" | sha256sum -c -
 RUN echo "${SELFTEST}" | grep -Eqx '[0-9a-f]{64}' || { echo "SELFTEST build arg missing or not 64 hex digits" >&2; exit 1; }
 LABEL scaas.pqz.commit="${COMMIT}" \

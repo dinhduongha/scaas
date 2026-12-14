@@ -168,12 +168,22 @@ for I in "$TAG" $([ "${CALIB:-0}" = 1 ] && echo "$TAG-calib"); do
         echo "FAIL $I: LICENSE-falcon-rs.txt is not vendor/falcon-rs-0.4.0/LICENSE"
         exit 1
     }
+    # Aerie and Akita, linked into the library (plan 2026-12-13-fndsa-multi-l01 Task 16, review B-4): both licences of
+    # each, as the vendored trees hold them
+    for v in aerie-49b6c21 akita-e023b6a; do
+        for l in MIT APACHE; do
+            cmp -s "$Y/LICENSE-${v%-*}-$l.txt" "$ROOT/vendor/$v/LICENSE-$l" || {
+                echo "FAIL $I: no /nethermind/plugins/LICENSE-${v%-*}-$l.txt equal to vendor/$v/LICENSE-$l"
+                exit 1
+            }
+        done
+    done
     G=$(sha256sum $Y/libpqz_ffi.so | cut -d' ' -f1)
     [ "$G" = "$EXP" ] || {
         echo "FAIL $I: libpqz_ffi.so sha256 $G, pin $EXP"
         exit 1
     }
-    echo "image check $I: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt, library = pin $EXP"
+    echo "image check $I: notices NOTICE-pqz.txt NOTICE-pqz-core.txt LICENSE-lazer.txt LICENSE-falcon-rs.txt LICENSE-{aerie,akita}-{MIT,APACHE}.txt, library = pin $EXP"
 done
 # FnDsaKat's pinned digest in the node image's PQZ-START line (fndsa-precompile FP-5, FP-15; the Merkle hash plan's Task
 # 9a): a throwaway node (no network; the test chainspec with the set's provisional schedule from genesis) up to its
