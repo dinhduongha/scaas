@@ -127,6 +127,17 @@ FUZZ_LIB = "pqz-core/fuzz/src/lib.rs"
 FUZZ_SEEDS = "pqz-core/fuzz/seeds.py"
 FUZZ_RUN = "pqz-core/fuzz/run.sh"
 CI_CHANGES = ".github/ci_changes.py"
+FFI_LIB = "pqz-core/ffi/src/lib.rs"
+FFI_TOML = "pqz-core/ffi/Cargo.toml"
+LOCK_CHECK = "scripts/aerie_lock_check.py"
+
+
+def ffi_test(name):
+    """one test of pqz-ffi's tests/fndsa_multi.rs"""
+    return (
+        "scripts/capped bash -c 'cd pqz-core/ffi && CARGO_BUILD_JOBS=2 cargo test --locked --release --offline "
+        f"--features fndsa-multi,test-hooks --test fndsa_multi -- --exact {name}'"
+    )
 # the fuzz targets built apart (build/fuzz-mutant, git-ignored), then 10 s of fndsa_multi; its log there too
 FUZZ_MUTANT = (
     "scripts/capped bash -c 'export PQZ_BUILD_TAG=mutant CARGO_BUILD_JOBS=2 && pqz-core/fuzz/build.sh >/dev/null && "
@@ -541,6 +552,35 @@ TASKS = {
               '        "scripts/aerie_lock_check.py",\n', "")],
             "python3 -I .github/ci_changes.py",
             "AssertionError",
+        ),
+    ],
+    # Task 11 (CTR-PQZ-0051): the pqz-ffi export's statuses, its limit and the feature off by default; the lock and
+    # source check of a workspace whose Aerie is behind a feature
+    "t11": [
+        (
+            "a caught panic mapped to status 0 with …01",
+            [(FFI_LIB, "        Err(_) => (INVALID, PQZ_FFI_INTERNAL),\n", "        Err(_) => (VALID, PQZ_FFI_OK),\n")],
+            ffi_test("a_caught_panic_is_status_3_and_a_fault_status_4"),
+            "a_caught_panic_is_status_3_and_a_fault_status_4 ... FAILED",
+        ),
+        (
+            "the limit check `>` made `>=`",
+            [(FFI_LIB, "    if len > multi::MAX_INPUT {\n", "    if len >= multi::MAX_INPUT {\n")],
+            ffi_test("over_the_limit_is_status_1_with_the_word_zeroed"),
+            "over_the_limit_is_status_1_with_the_word_zeroed ... FAILED",
+        ),
+        (
+            "the feature fndsa-multi made default",
+            [(FFI_TOML, 'default = ["pqzl-rust", "set-n2304-kmax4096"]\n',
+              'default = ["pqzl-rust", "set-n2304-kmax4096", "fndsa-multi"]\n')],
+            ffi_test("default_and_wallet_builds_carry_no_verifier"),
+            "default_and_wallet_builds_carry_no_verifier ... FAILED",
+        ),
+        (
+            "the source check without --all-features (pqz-ffi's Aerie unseen)",
+            [(LOCK_CHECK, ', "--all-features"],\n', "],\n")],
+            "pqz-core/fndsa-multi/backends.sh locks",
+            "FAIL: python3 -I ../../scripts/aerie_lock_check.py sources ../ffi",
         ),
     ],
 }

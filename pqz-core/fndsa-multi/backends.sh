@@ -14,8 +14,8 @@
 #   backends.sh peak      peak resident memory of one verify and one prove at N = 1, 64, 512 (/usr/bin/time; not a timing).
 #   backends.sh red       wasm32 without the clock patch of Task 4 (a copy of the tree whose wasm32 clock panics, as
 #                         std's does there, naming its caller): verify, then prove, must panic; prints each first read.
-#   backends.sh locks     spec CTR-PQZ-0049 on every workspace that builds the vendored Aerie (this crate, wasm32/ and
-#                         ../fuzz): no akita-* package from git, and below Aerie / Akita the lock's packages are upstream's
+#   backends.sh locks     spec CTR-PQZ-0049 on every workspace that builds the vendored Aerie (this crate, wasm32/,
+#                         ../fuzz, ../ffi): no akita-* package from git, and below Aerie / Akita the lock's packages are upstream's
 #                         but for the tables of vendor/aerie-49b6c21.VENDORED.md (scripts/aerie_lock_check.py).
 #   backends.sh tests     the crate's tests (the negatives among them), default features and --features test-hooks.
 #   backends.sh grid      wasm32/run.sh: the Akita entropy grid, native = wasm32.
@@ -198,7 +198,7 @@ EOF
 locks() {
     local log=$here/target/backends/locks.log w
     : >"$log"
-    for w in . wasm32 ../fuzz; do
+    for w in . wasm32 ../fuzz ../ffi; do
         run "$log" python3 -I ../../scripts/aerie_lock_check.py sources "$w"
         run "$log" python3 -I ../../scripts/aerie_lock_check.py lock "$w/Cargo.lock"
         step "locks: $w: $(grep '^lock: ' "$log" | tail -1)"

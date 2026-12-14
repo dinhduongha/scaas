@@ -353,3 +353,15 @@ by `scripts/aerie_lock_check.py lock pqz-core/fuzz/Cargo.lock` (Task 1's check, 
 pin bump; review 2027-03-14. The packages are transitive (none is a direct dependency of `pqz-fuzz`), so
 `scripts/deps_current.py` reads none of them and `scripts/deps_exceptions.toml` has no row (it would print STALE); the
 note beside the pin is in `pqz-core/fuzz/Cargo.toml`.
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`, plan
+2026-12-13-fndsa-multi-l01 Task 11): **`pqz-ffi`'s lock follows the pinned Aerie lock too.** `pqz-ffi` takes
+`pqz-core/fndsa-multi` behind its feature `fndsa-multi` (the spec's FFI boundary), so its lock holds Aerie and the Change above
+holds it to Aerie's versions: in `pqz-core/ffi/Cargo.lock`, `cc` 1.12.0 to 1.4.4, `sha2` 0.11.1 to 0.11.0, `zeroize`
+1.9.1 to 1.9.0, `const-oid` 0.10.3 to 0.10.2, `cpufeatures` 0.3.1 to 0.3.0, `cfg-if` 1.0.5 to 1.0.4, `find-msvc-tools`
+0.1.16 to 0.1.11, `proc-macro2` 1.0.107 to 1.0.106, `quote` 1.0.47 to 1.0.46, `syn` 2.0.119 to 2.0.118, `unicode-ident`
+1.0.27 to 1.0.24. Same reason, check (`aerie_lock_check.py lock pqz-core/ffi/Cargo.lock`, in `backends.sh locks`),
+end and review date as the fuzz lock's. Every lock that takes `pqz-ffi` without the feature is unchanged. Two are
+direct dependencies of `pqz-ffi`: `cc` (feature `pqzl-c`, a minor behind: row `cc` 1.4 of `scripts/deps_exceptions.toml`,
+path `pqz-core/ffi/`) and `sha2` (feature `prove`, a patch behind: a warning only); the note beside each pin names
+this Change.

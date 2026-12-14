@@ -265,3 +265,12 @@ line = "e023b6a"
 reason = "ARCH-POS-0030 Change (controller 2026-12-14): the Akita commit that Aerie 49b6c21 pins (spec CTR-PQZ-0049)"
 ends = "the next Aerie pin"
 review = "2027-03-14"
+
+[[exception]]
+name = "cc"
+ecosystem = "cargo"
+line = "1.4"
+path = "pqz-core/ffi/"
+reason = "ARCH-POS-0030 Change (controller 2026-12-14): pqz-ffi's lock holds the pinned Aerie lock's versions (spec CTR-PQZ-0049, feature fndsa-multi); upstream constraint, aerie-49b6c21's Cargo.lock (cc 1.4.4)"
+ends = "the next Aerie pin"
+review = "2027-03-14"

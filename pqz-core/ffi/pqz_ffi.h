@@ -44,6 +44,10 @@
 #define PQZ_FNDSA_FAULT 2     /* never a word: an unknown degree, input NULL with len > 0, any other falcon-rs code
                                  (SIZE, BADARG, INTERNAL, RANDOM, unknown) or a caught panic; abort block processing */
 
+/* pqz_fndsa_multi's op of a Falcon-512 aggregate (spec CTR-PQZ-0052); the input limit is the library's,
+   pqz_fndsa_multi_max_input () */
+#define PQZ_FNDSA_MULTI_OP_VERIFY_512 1
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -74,6 +78,17 @@ ptrdiff_t pqz_pool_rows (uint8_t *out, size_t cap);
    lengths, msg every byte after (empty included). Returns one of the three PQZ_FNDSA_* statuses; reads no state,
    writes nothing; thread-safe; never unwinds. */
 int pqz_fndsa_verify (uint32_t logn, const uint8_t *input, size_t len);
+
+/* the fndsa512-multi precompile's word (spec CTR-PQZ-0051, 0052; in a library built with feature fndsa-multi):
+   input = op || be16(count) || message (32) || keys (897 each) || proof. Into out[0..32]: ...01 or ...00 with
+   PQZ_FFI_OK; the PQZ_FFI_* statuses of pqz_precompile: PQZ_FFI_BAD_ARGS (input NULL with len > 0, out NULL,
+   out_len < 32; nothing written), checked first; PQZ_FFI_REVERT for len > pqz_fndsa_multi_max_input () (the call
+   fails; out[0..32] zeroed); PQZ_FFI_INTERNAL (a caught panic; ...00); PQZ_FFI_NODE_FAULT (nothing written; abort
+   block processing). Thread-safe; never unwinds. */
+int pqz_fndsa_multi (const uint8_t *input, size_t len, uint8_t *out, size_t out_len);
+
+/* the fndsa512-multi input limit, FNDSA_MULTI_MAX_INPUT (548,244 bytes): the node takes it from here */
+size_t pqz_fndsa_multi_max_input (void);
 
 #ifdef __cplusplus
 }

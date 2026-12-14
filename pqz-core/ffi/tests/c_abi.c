@@ -1,7 +1,7 @@
 /* C smoke test of pqz_ffi.h against libpqz_ffi.so (run.sh): the input limit, argument errors, revert, an invalid input, the
    self-test (printed: it must equal the Rust test's hash), the pool rows, one op 13 PATH through the counted entry, the
    Falcon export per kind (a header-valid frame of zero bytes reaches falcon-rs and is refused: verdict 0; an unknown
-   degree and NULL with a length: the fault status). Exit 0 = ok. */
+   degree and NULL with a length: the fault status), the fndsa512-multi export (its limit and statuses). Exit 0 = ok. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,6 +73,23 @@ int main(void) {
         free(fr);
     }
     fails += pqz_fndsa_verify(9, NULL, 1) != PQZ_FNDSA_FAULT;
+    /* the fndsa512-multi export (spec CTR-PQZ-0051): its limit, bad arguments, the limit + 1 (status 1, the word
+       zeroed) and the limit itself (a verdict: zero keys and proof, ...00) at count 512 */
+    const size_t mmax = pqz_fndsa_multi_max_input();
+    fails += mmax != 548244;
+    fails += pqz_fndsa_multi(NULL, 5, out, sizeof out) != PQZ_FFI_BAD_ARGS;
+    uint8_t *mi = calloc(mmax + 1, 1);
+    fails += mi == NULL;
+    if (mi != NULL) {
+        mi[0] = PQZ_FNDSA_MULTI_OP_VERIFY_512, mi[1] = 2, mi[2] = 0;
+        fails += pqz_fndsa_multi(mi, mmax + 1, out, 31) != PQZ_FFI_BAD_ARGS;
+        memset(out, 0xEE, sizeof out);
+        fails += pqz_fndsa_multi(mi, mmax + 1, out, sizeof out) != PQZ_FFI_REVERT || out[0] != 0 || out[31] != 0;
+        memset(out, 0xEE, sizeof out);
+        fails += pqz_fndsa_multi(mi, mmax, out, sizeof out) != PQZ_FFI_OK || out[0] != 0 || out[31] != 0;
+        printf("\nc_abi: fndsa-multi limit %zu", mmax);
+    }
+    free(mi);
     printf("\nc_abi: %s (%d failures)\n", fails ? "FAIL" : "ok", fails);
     return fails != 0;
 }

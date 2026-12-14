@@ -3,7 +3,7 @@
 """The two checks of spec CTR-PQZ-0049 on a Cargo workspace that builds the vendored Aerie (and the Aerie workspace itself).
 
 aerie_lock_check.py sources <workspace dir>
-    `cargo metadata --locked --offline` of the workspace: refuses any `akita-*` package with a git source
+    `cargo metadata --locked --offline --all-features` of the workspace: refuses any `akita-*` package with a git source
     (AKITA_FROM_GIT); the Aerie patch points every Akita crate at vendor/akita-e023b6a.
 aerie_lock_check.py lock <Cargo.lock> [--vendored <aerie-49b6c21.VENDORED.md>]
     every crates.io and git package that an `aerie-*` or `akita-*` package of the lock reaches must be the upstream
@@ -28,7 +28,8 @@ VENDORED = os.path.join(ROOT, "vendor", "aerie-49b6c21.VENDORED.md")
 def sources(ws):
     env = dict(os.environ, RUSTUP_TOOLCHAIN=os.environ.get("RUSTUP_TOOLCHAIN", "1.100.1"))
     out = subprocess.run(
-        ["cargo", "metadata", "--format-version", "1", "--locked", "--offline"],
+        # every feature: a workspace whose Aerie is behind a feature (pqz-ffi's `fndsa-multi`) is checked with it on
+        ["cargo", "metadata", "--format-version", "1", "--locked", "--offline", "--all-features"],
         cwd=ws,
         env=env,
         check=True,
