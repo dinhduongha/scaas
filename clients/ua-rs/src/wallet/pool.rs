@@ -38,6 +38,7 @@ use zeroize::Zeroizing;
 pub type Word = [u8; 32];
 
 mod delivery;
+mod issue;
 mod kept;
 mod view;
 #[cfg(feature = "vectors")]

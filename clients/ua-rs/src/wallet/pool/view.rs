@@ -23,17 +23,20 @@
 //! form; every dedication refusal is the SDK's. A view handle has, by type, no seal, no dummy, no proving and no signing
 //! call; it opens deliveries of its reach and keeps its entries and records under its own box. UNAUDITED.
 use super::delivery::{open_note, opening_inputs, Opened, Rd};
+use super::issue::Issuer;
 use super::kept::{
     aad_of, key_of, record_aad_of, KeptRead, Pocket, BOX, POOL_MARK_REOPENABLE, RECORD,
 };
 use super::{
     canonical, diversifier_of, h2, ivk_of, ivk_v_of, key_used, nk_of, o_of, Word, ZetherPoolSpend,
 };
+use crate::ua_portable::PaymentRequestRecord;
 use crate::wallet::kem::{kem_pk_of, payment_kem_root_of, payment_kem_seed, KemKeyPair};
 use crate::wallet::store::{Handle, SecretStore};
-use crate::wallet::{Error, Result};
+use crate::wallet::{Error, Result, UaKey};
 use ::zether_pool::poseidon::tag;
 use core::marker::PhantomData;
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use zeroize::Zeroizing;
@@ -745,6 +748,36 @@ impl<T> ZetherPoolView<T> {
             version,
             secret,
         }
+    }
+}
+
+impl<T> Issuer for ZetherPoolView<T> {
+    fn pool(&self) -> (Word, Word, [u8; 20]) {
+        (self.ua, self.chain_uid, self.token)
+    }
+    fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
+        kem_pk_of(&self.with_secret(|s| self.kem_seed(s, version))?)
+    }
+    fn addr(&self, version: u64, k: u32) -> Result<Word> {
+        self.address(version, k)
+    }
+}
+
+impl<T> ZetherPoolView<T> {
+    /// [`ZetherPoolSpend::issue_request`] with this handle's KEM key of `version` (the export's) and its `a_k` (a
+    /// per-version handle: its own version only, another `Argument`).
+    pub fn issue_request(&self, version: u64, k: u32, registered: &Word) -> Result<Value> {
+        self.issue(version, k, registered)
+    }
+
+    /// [`ZetherPoolSpend::sign_payment_request`] with this handle's KEM key and `a_k`: the check unchanged.
+    pub fn sign_payment_request(
+        &self,
+        key: &UaKey,
+        r: &PaymentRequestRecord,
+        registered: &Word,
+    ) -> Result<Vec<u8>> {
+        self.sign(key, r, registered)
     }
 }
 
