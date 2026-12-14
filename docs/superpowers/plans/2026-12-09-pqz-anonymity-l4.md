@@ -1413,23 +1413,29 @@ by PQP-0116's facts), no operation and no obligation; the result carries the ope
 status and error. An obligation in contract state (an unconsumed credit, a pending step B, a pending link) is never
 ended by an attempt and never driven by a `dead` reading: it proceeds by its own rule (Task 28's step 2; Task 30's
 step B and link), from the pending record read in state. A new first spend starts only with the caller's new
-withdraw call: a new operation and a first submission from state read then. Under an `intent_id` the node already
-holds, the SDK passes on the node's answer (PQP-0129: a `dead` row, a first post; a live row, `200` with its
-state).
+withdraw call: a new operation and a first submission from state read then. The SDK passes on the node's answer to a post,
+which is the node's rule alone (PQP-0129, PQP-0130; controller call 309). A re-proved step B or link is no
+first spend: on its relayer's refusal or timeout it goes to the next relayer of the list (PQP-0093, PQP-0101),
+whether or not a job of the obligation read `dead` (fix re-read 5, P-R30).
 Test `dead_job_builds_nothing`: the job of a first spend (a public withdraw, a merged hidden withdraw, a step A)
-read `dead`: zero proofs and zero posts, the counts unchanged after the same terminal job is polled again and
-after a restart and a `resume`; parametrized over the error (`POOL_REPROVE`, "expired before submit"), over the job
+read `dead`: zero proofs and zero posts, the counts unchanged after the same terminal job is polled again,
+after a restart and a `resume`, and after another job of the operation then answers a stale root or times out with a
+third relayer free (fix re-read 5, P-R32); parametrized over the error (`POOL_REPROVE`, "expired before submit"), over the job
 read `queued` before or never, and over the list (one relayer; a second one free; a second one holding a live
 job); a group whose step B's job reads `dead` while its step A is still queued, and one whose step A's job reads
 `dead` while its step B is `broadcast` (NODE-JOB-0032's pin): the same, nothing posted to the relayer that holds
-the other job; the result names the operation's state and the job's error, the dead attempt's row live until its
-bound and expired after it; then the caller's second call: a first submission, proved and sent, the control.
+the other job; the result names the operation's state and the job's error; with no first spend of the
+operation in state, the dead attempt's row live until its bound and expired after it, then the caller's second
+call: a first submission, proved and sent, the control; with one in state (the group whose step B is `broadcast`:
+a compatible step A landed through another sender), the row landed or consumed by PQP-0116's facts, the caller's
+second call refused for the spent note with zero proofs, and the journaled step B settled (fix re-read 5, P-R31).
 Test `pending_obligation_proceeds_by_its_own_rule_after_a_dead_job`: a pending step 2 (the credit unconsumed), a
 pending step B and a pending link, a job of each read `dead`: still pending and shown so, then completed by its own
 rule: a step 2 whose job ended by the job's time bound, its struct live and its proof-bound inputs unchanged: zero
 new proofs, the kept proof posted again and landed (PQP-0091; fix re-read 4, P-R24); its struct expired: one new
 proof (beside Task 28's `expired_struct_reproves`), the control; a step B after a final rotation of the recipient's
-key: one step B at the current version, the stale proof sent to no relayer; the link.
+key: one step B at the current version, the stale proof sent to no relayer, its relayer
+refusing and the next one landing it with zero first-spend proofs (P-R30); the link.
 Mutants: `build-after-dead`, killed by the first test's zero counts; `dead-ends-the-obligation`, killed by each of
 the second test's three obligations; `reprove-while-a-relayer-holds-the-job` (the round-2 paragraph above).
 Removed with call 307's build after `dead` (call 308): the test `after_dead_the_next_build_is_a_first_build` and

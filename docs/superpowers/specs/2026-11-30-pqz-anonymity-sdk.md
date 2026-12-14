@@ -436,8 +436,8 @@ step 1 is a signed envelope and keeps CLI-SDK-0018's rules (PQP-0116). Whatever 
 [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)) and whether or not the wallet read the job `queued` under a
 waiting reason before, the SDK proves nothing and posts nothing because of it, reads no cause from it and takes no
 relayer or submitter as free by it; and once a job of an operation has read `dead`, the SDK builds no further
-attempt of that operation's first spend by itself (PQP-0093's next relayer is for an operation none of whose jobs
-has read `dead`). The status stays a hint ([PQP-0131](2026-12-08-pqz-anonymity-node.md#PQP-0131)): it ends no row,
+attempt of that operation's first spend by itself (for a first spend, PQP-0093's next relayer is for an operation
+none of whose jobs has read `dead`). The status stays a hint ([PQP-0131](2026-12-08-pqz-anonymity-node.md#PQP-0131)): it ends no row,
 no operation and no obligation. An attempt's row ends by PQP-0116's facts alone (landed, consumed, expired at its
 own bound), and an attempt held by another relayer can still land. The SDK reports the operation's state (PQP-0116)
 and beside it the job's status and error as the node gave them. **An obligation in contract state is never ended by
@@ -446,25 +446,33 @@ and a pending link have no deadline, and each proceeds by its own rule alone, as
 thread, from the pending record the SDK reads in state: step 2 by PQP-0091 (retried with no deadline; the kept
 proof posted again, a new proof only when the step-2 struct expired or a proof-bound input changed), a step B and a
 link by the spending wallet's rule above (re-proved and re-sent by the spending wallet only, until it lands; step B
-at the recipient's current version, PQP-0028's rotation path). **A new first spend starts only when the caller
+at the recipient's current version, PQP-0028's rotation path). Such a re-proved step B or link is no first
+spend: it is bound to a relayer of the list as any build is, and on that relayer's refusal or timeout to the next
+one (PQP-0093, PQP-0101), whether or not a job of the obligation read `dead` (fix re-read 5, P-R30; controller
+call 309). **A new first spend starts only when the caller
 calls the withdraw again.** That call is a new operation and a first submission: built from state read then, shown
 and confirmed as any first submission, refused as one; the one nullifier lets at most one of all the attempts
-land. An entry's `intent_id` is PQP-0129's: a new proof has another id, and the same proof posted again (PQP-0091)
-keeps its id. The gateway takes a post under an id whose row is `dead` as a first post at the next origin
-generation, and answers a post under an id whose row is live `200` with that row's state (PQP-0129,
-[NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)); the SDK passes on what the node answers and adds no rule of
-its own. Tests: the job of a first spend (a public withdraw, a merged hidden withdraw, a step A) read `dead`: zero
-proofs and zero posts, the counts unchanged after the same terminal job is polled again and after a restart and a
-`resume`, over the error (`POOL_REPROVE`, "expired before submit"), the job read `queued` before or never, and the
+land. The SDK posts an entry, a new proof or the kept one
+(PQP-0091), and passes on the node's answer. What its `intent_id` is, and what a post under an id the node already
+holds is answered, are the node's rules alone ([PQP-0129](2026-12-08-pqz-anonymity-node.md#PQP-0129), with
+[PQP-0130](2026-12-08-pqz-anonymity-node.md#PQP-0130)'s renewal) and are restated nowhere here (controller call
+309; fix re-read 5, Z-R26, P-R29). Tests: the job of a first spend (a public withdraw, a merged hidden withdraw, a step A) read `dead`: zero
+proofs and zero posts, the counts unchanged after the same terminal job is polled again, after a restart and a
+`resume`, and after another job of the operation then answers a stale root or times out with a third relayer free
+(P-R32), over the error (`POOL_REPROVE`, "expired before submit"), the job read `queued` before or never, and the
 list (one relayer; a second one free; a second one holding a live job); a group whose step B's job reads `dead`
 while its step A is still queued, and one whose step A's job reads `dead` while its step B is `broadcast`: the
 same, nothing posted to the relayer that holds the other job; the result names the operation's state and the job's
-error, the dead attempt's row live until its bound and expired after it; then the caller's second call, the
-control: a first submission, proved and sent. A pending obligation after a job of it read `dead` (a pending step 2,
+error. With no first spend of the operation in state, the dead attempt's row is live until its bound and expired
+after it, and the caller's second call is the control: a first submission, proved and sent. With one in state (the
+group whose step B is `broadcast`: a compatible step A landed through another sender), the row is landed or
+consumed by PQP-0116's facts, the caller's second call is refused for the spent note with zero proofs, and the
+journaled step B settles (fix re-read 5, P-R31). A pending obligation after a job of it read `dead` (a pending step 2,
 the credit unconsumed; a pending step B; a pending link): still pending and shown so, completed by its own rule:
 a step 2 whose job ended by the job's time bound, its struct live and its proof-bound inputs unchanged: zero new
 proofs, the kept proof posted again and landed; its struct expired: one new proof, the control; a step B after a
-final rotation of the recipient's key: at the current version; the link. Mutants: one that builds an attempt when a
+final rotation of the recipient's key: at the current version, its relayer refusing, landed through the next one
+with zero first-spend proofs (P-R30); the link. Mutants: one that builds an attempt when a
 job reads `dead` killed by the zero counts; one that ends an obligation when its job reads `dead` killed by each of
 the three obligations. **Bounds** (review P-6):
 a pointer's bytes are read within the length its record type fixes (CTR-PQZ-0040's stored sizes; PQP-0081's delivery

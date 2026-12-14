@@ -190,8 +190,9 @@ node does with the row it holds. The rule: a post whose `intent_id` names a `~ga
 `POOL_REQUEST_AUTH`, carrying a `pqz_verdict`, is simulated with that verdict (one unit of the namespace's work
 budget). Passing, the verdict replaces the held one in the same transaction that clears the reason, and the answer is
 `200` with the row's state. Failing, the answer is the simulation's refusal by name and the row is unchanged. In every
-other state the post is answered `200` with the stored state and nothing changes (a journaled job is settled by its
-nonce only, [NODE-JOB-0030](../../node/job-api.md#pool-settlement)). The token checks the verdict; the node adds no check
+other state of a live row the post is answered `200` with the stored state and nothing changes (a journaled job is
+settled by its nonce only, [NODE-JOB-0030](../../node/job-api.md#pool-settlement)); a `dead` row is PQP-0129's first
+post (fix re-read 5, P-R29). The token checks the verdict; the node adds no check
 of its own. The wallet obtained the verdict itself from the verifier (PQP-0101), so nothing secret passes the door.
 Pins: a door-A step 2 whose verdict expired while queued: `POOL_REQUEST_AUTH`; the same proof posted with a fresh
 verdict: `200`, leased and sent; with a verdict of another epoch: the token's refusal by name, the row still waiting;

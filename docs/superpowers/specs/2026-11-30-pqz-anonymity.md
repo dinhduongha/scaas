@@ -2111,11 +2111,11 @@ next audit round). The owner closed the L0 review loop after this round:
      status and error. An obligation in contract state (an unconsumed credit, a pending step B, a pending link) is
      never ended by an attempt and never driven by a `dead` reading: it proceeds by its own rule alone, as that
      rule read before B-23 (step 2 by PQP-0091, the kept proof posted again, a new proof only for an expired struct
-     or a changed proof-bound input; step B and the link by the spending wallet's rule, PQP-0092). A new attempt
+     or a changed proof-bound input; step B and the link by the spending wallet's rule, PQP-0091). A new attempt
      starts only when the caller calls the withdraw again: a new operation and a first submission from state read
-     then. No node change: an entry's `intent_id` is the node spec's (ZAP-0090, PQP-0129), a post under an id whose
-     row is `dead` is a first post at the next origin generation, one under an id whose row is live answers `200`
-     with that row's state, and the SDK passes the answer on. Before any job of the operation reads `dead` nothing
+     then. No node change: an entry's `intent_id` and the answer to a post under an id the
+     node already holds are the node spec's (ZAP-0090; PQP-0129, PQP-0130), and the SDK passes the answer on
+     (call 309 removes the restatement that stood here). Before any job of the operation reads `dead` nothing
      changes: the next relayer on a refusal, and call 306's part that stands (no attempt proved ahead and held; an
      attempt built only for a relayer holding no live job of the operation). Call 307's refusal of a merged hidden
      withdraw from a superseded bundle is withdrawn with it: a first submission does not need it, since the node's
@@ -2126,6 +2126,21 @@ next audit round). The owner closed the L0 review loop after this round:
      owner's lean-spec rule removes a mechanism whose review does not converge. Cost: after a `dead` job a
      withdraw goes on only by the user's word, with a new proof; no funds (ZAP-0060; PQP-0092, PQP-0093, PQP-0101,
      PQP-0116; owner: no, the owner may override; SPECIFIED).
+309. Both designs, after Codex's re-read 5 of call 308's text (Z-R23 to Z-R27, P-R29 to P-R33); no rule of call
+     308 changes. (1) The SDK specs restate no node rule: what a post's `intent_id` is and what a post under an id
+     the node already holds is answered are stated in the node specs alone (ZAP-0090; PQP-0129 with PQP-0130's
+     renewal), and the SDK passes the answer on; the restatements call 308 added ("a `dead` row, a first post; a
+     live row, `200`"; the Zether "same roots, relayer, fee and bounds, the same id") are removed. (2) ZAP-0090
+     extends NODE-JOB-0022's first post at the next origin generation to the pool entries, and the staged
+     amendment (ZAP-0088, the node plans' SH-D) names `docs/node/job-api.md`'s "Other kinds keep generation 0"
+     and its `origin.generation` row beside NODE-GW-0003; PQP-0130's "every other state" is a live row's, a
+     `dead` row being PQP-0129's. (3) This design: a re-proved step B or link is no first spend; on its
+     relayer's refusal or timeout it goes to the next relayer of the list, whether or not a job of the
+     obligation read `dead` (PQP-0092, PQP-0093, PQP-0101). (4) Zether: two withdraw calls of one device whose
+     kind-1 records coincide (the second made while an attempt of the first can still land) are each landed
+     with `payout: unproven`, neither recipient stated as paid; ZAP-0077's "another device" reads "another
+     withdraw of the seed's". No new mechanism, no contract or node code change (ZAP-0060, ZAP-0077, ZAP-0090;
+     PQP-0092, PQP-0130; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
