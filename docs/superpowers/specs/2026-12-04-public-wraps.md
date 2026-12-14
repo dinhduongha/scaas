@@ -1366,14 +1366,59 @@ node).
   needs no approval** (the factory's deploy gate passes its call; review of 2026-12-14, B-1), so the same checks
   come before that deploy too: every script that publishes as the admin, the deploy script and the standalone
   `script/pqz/e2e.py` alike, makes them before its publishing send, and a refusal leaves no approval and no
-  catalogue row. **The SDK's approval entry signs the same approval** (re-review 3 of 2026-12-14, B-8):
-  `UAApproveTokenRelease`, which the CLI and the generated bindings reach and a payer self-relays
-  ([CTR-GOV-0023](../../decisions/CTR-GOV-0023.md): release management is no node job). For kinds 4 / 5 it makes
-  the same checks before the signature, on the env the factory holds at the approval's `envVersion`; an env not
-  yet published is refused by name (`PUBLISH_ENV_UNPUBLISHED`), since the approval's hashes name no env. It judges
-  by the set its build carries, so with an env that names a verifier it reads op 6 at every build (controller
-  call, the owner may override; owner: no). A signature made by another tool is the holders' own act and outside
-  this check. **What a pool release is** (re-review of 2026-12-14, B-1; controller call, the owner may
+  catalogue row. **The checks above are the off-chain guard, and it binds the repository's publishing harnesses
+  only** (owner ruling 2026-12-14; owner: yes; re-review 4 of 2026-12-14, B-10 to B-12): the deploy script,
+  `script/pqz/e2e.py` and the on-chain run's scripts named below. The SDK and the CLI are generic signing tools:
+  their typed approval entry (`UAApproveTokenRelease`, which a payer self-relays,
+  [CTR-GOV-0023](../../decisions/CTR-GOV-0023.md)) and their native send, which signs any calldata, a direct
+  `approveTokenRelease` or `deployTokenImplementation` among it, make no publish-order check, and no tool outside
+  this repository makes one. They are outside the harness check and inside the contract's, next. Old (re-review 3
+  of 2026-12-14, B-8; controller calls, owner: no; never built): the SDK's approval entry made the guard's checks
+  before its signature, by the set its build carries, with the refusal `PUBLISH_ENV_UNPUBLISHED`; withdrawn: an
+  approval's hashes name no parameter set, an SDK build with the admin entry may carry no PQZ set, and the native
+  send passes beside the entry.
+
+  **The publish order on-chain** (owner ruling 2026-12-14; owner: yes; SPECIFIED, the pool L2 plan's Task 24b;
+  nothing built; UNAUDITED when built). The precompile's rows are enforced by the pool release's own code, in
+  `validateEnv`. `OpenFactory` calls it by `staticcall` at every `deployTokenImplementation`, after the deploy
+  gate (a live approval consumed, or the native admin's own call) and before the catalogue row is written, and
+  bubbles its revert: the transaction reverts whole, with no catalogue row, the kind's `latestVersion` unchanged
+  and the approval still live. A confidential kind enters a catalogue by that entry only
+  (`UnregisteredConfidentialKind`), and a release's env version is fixed there. **Entered** for kinds 4 and 5, in
+  a build whose set has a pool (`PqzSet.HAS_POOL`, the constant of the release's own build), under an env whose
+  `deps[ENV_PQZ_VERIFIER]` is non-zero. The check then makes two calls to the precompile's address
+  (`PqzSafety.PQZ`), `06 00000000` and op 15's pool self-test, and reads each call's success and its return data
+  apart:
+
+  | Off-chain row | What the release reads | On-chain |
+  |---|---|---|
+  | the env names no `PqzKeyVerifier` | nothing: no call to the precompile | accepted as before this rule |
+  | this set's precompile, the pool schedule in force | op 6 returns the one word `PqzSet.SELFTEST`, op 15 the one word `PqzSet.POOL_SELFTEST` | accepted |
+  | this set's precompile, the pool schedule not in force | op 6 as above; op 15 succeeds with anything else (`…00`: no pool rows) | reverts `PublishPoolScheduleNotInForce()` |
+  | no precompile, or another set's | op 6 succeeds with anything but that word (no data; another set's word) | reverts `PublishEnvVerifierNoPrecompile()` |
+  | the precompile could not be read | either call fails | reverts `PublishPrecompileUnread()` |
+
+  A call that fails for gas is the last row, a refusal, so no gas limit turns a starved read into a publication
+  (ARCH-POS-0038's probe rule); a `validateEnv` that itself runs out of gas returns no data and the factory
+  reverts `EnvRefused`. Op 15 is not asked when op 6 has refused. **Not entered:** kinds 12 and 13 (`DEFAULT`
+  resolves to off there and has no silent case), every build at a set without a pool, and an env that names no
+  verifier; their `validateEnv` is unchanged. **What the contract does not check**, and why each is no silent
+  case: (a) *the approval.* `OpenFactory` is one bytecode for every set and an approval holds hashes only, so the
+  factory cannot tell a pool release at `approveTokenRelease`; the approval publishes nothing, and the deploy
+  under it meets the check, so an approval made before the schedule publishes nothing before it. (b) *The sink
+  pointer at publication:* the token's own check at creation (`PoolSinkKeyMismatch()`, PQP-0005); the off-chain
+  guard checks it before the send. (c) *The kind 5 key rule:* a condition on the registry line that only the
+  off-chain guard checks; it shows that a registration passes on the line and keeps no silent case out. (d) *A release whose code omits the check* is another release: the admin's approval or own deploy
+  names the code by its hash, as for every rule a release's code carries. (e) *After publication:* a chain that
+  drops its pool rows later creates `DEFAULT` tokens without a pool; a chain is assumed to keep an activated
+  schedule. **The off-chain guard stays, as an extra layer:** it refuses before a send, with the operator's
+  remedy in its line, and holds (b) and (c); its two refused rows and its schedule row now also revert on-chain.
+  **Nothing deployed is upgraded** ([CTR-TOK-0003](../../decisions/CTR-TOK-0003.md): the catalogue is append-only):
+  the check ships in the code of the pool release of kinds 4 / 5, a new version in each factory's catalogue, and
+  `OpenFactory`'s code is unchanged by it. **Gas:** a guarded deploy pays the two calls' prices once (on the
+  SCaaS testnet schedule `selftestGas` 2,232,000 and `poolSelftestGas` 2,439,000; a chain's own schedule decides)
+  on top of the release deploy; the plan's task measures the deploy against the transaction cap and the block and
+  stops for the owner if it does not fit. No creation and no token call pays it. **What a pool release is** (re-review of 2026-12-14, B-1; controller call, the owner may
   override; owner: no): a kind 4 / 5 release at a set with a pool (`PqzSet.HAS_POOL`) whose env names a
   `PqzKeyVerifier` or carries the sink slot (`deps[ENV_PQZ_POOL_SINK]`, PQP-0005). **At a set without a pool**
   (re-review 2 of 2026-12-14, B-5; `HAS_POOL` false, at `n2816-kmax65536` only, read from the flag and never from
@@ -1388,7 +1433,7 @@ node).
   silently. The on-chain run's scripts publish such releases on factories of their own; they check that env shape
   before they send (`PUBLISH_HARNESS_ENV`) in place of the rows above. The deploy script and `script/pqz/e2e.py`
   never publish that shape at a set with a pool, so a chain without the precompile still gets its pool from the
-  first row. The pool L2 plan's Task 27 lists every publisher with its treatment, the SDK's approval entry among them,
+  first row. The pool L2 plan's Task 27 lists every publisher with its treatment, the signing tools outside the off-chain guard as a class of their own,
   under a test that fails on one it does not list. A deployment whose registry line is new holds no proven key: its kind 5 release under a verifier
   env is published in a later run, after the first proven registration. The deploy script makes the same
   checks (the env's verifier; then the precompile's row, op 15's answer and, for kind 5, the `0x0142` list; the sink
@@ -1806,6 +1851,11 @@ the owner.
     under the zero-dependency env; an unread precompile is refused as `PUBLISH_PRECOMPILE_UNREAD` (old name
     `PUBLISH_OP6_UNREAD`). Old: published after the sink pointer alone where the precompile is absent (pool review
     of 2026-12-13, S-7). The rule is stated by the chain's precompile; op 6 is named once, as how the check is made.
+    **Enforced on-chain** (owner ruling 2026-12-14; re-review 4, B-10 to B-12): the pool release's `validateEnv`
+    refuses the env at the factory's deploy unless op 6 and op 15 answer this set's words, so the SDK's and the
+    CLI's approval entry and native send, which take no off-chain check, cannot publish before the schedule; the
+    off-chain guard binds the repository's harnesses, as an extra layer. Old: the SDK's approval entry under the
+    guard (re-review 3, B-8; withdrawn).
     Review record: the [specs README](README.md)'s public wraps row.
 
 

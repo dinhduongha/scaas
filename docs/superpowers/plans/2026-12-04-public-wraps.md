@@ -876,9 +876,11 @@ Task 27's, and B6 shows a kind 5 release with the hook passing through it **in b
 a verifier; the `0x0142` check for kind 5 over the registry line), stated there with their tests and mutants
 since the review of 2026-12-14 (B-2; was: a request this plan made to that task); B6 edits no guard. Until Task 27's commit holds them,
 the cases above that need them are red and B6 waits.
-The approval of a kind 4 / 5 pool release is created only after those checks (an owner operating step): by the
-deploy script or through the SDK's approval entry, which Task 27 puts under the same guard (re-review 3 of
-2026-12-14, B-8).
+The deploy script makes those checks before it creates the approval of a kind 4 / 5 pool release or deploys it.
+An approval or a deploy made by another tool (the SDK's or the CLI's approval entry or native send) takes no
+off-chain check; the release's own `validateEnv` refuses its deploy on-chain until the pool schedule is in force
+(PWR-0016, "The publish order on-chain"; owner 2026-12-14; `pqz-pool-l2` Task 24b; was: the SDK's entry under
+Task 27's guard, withdrawn).
 Kinds 3 and 5 enabled. Test 13's reserve rule (`PUBLIC_WRAP_GAS ≥ measured × 1.25`) re-run on the Zether release
 over the release keys: a figure above B3's is a stop, old → new with the owner's word.
 E2E: node and SDK create the public wraps through the direct row; **the relay case is a node relay job with a fee

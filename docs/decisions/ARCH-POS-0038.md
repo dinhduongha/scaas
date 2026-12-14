@@ -97,3 +97,26 @@ with no code, or another set's verifier) or a chain that removed or switched its
 deployed. Old (the Change of 2026-12-07 with the pool review of 2026-12-13, as PWR-0016 stated them): a release
 whose env names a verifier was published after the sink pointer alone on a chain without the precompile, and the
 kind 5 key rule was open there. The rule's reason is unchanged.
+
+Change (owner, 2026-12-14; owner: yes; status: SPECIFIED in
+[PWR-0016](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0016), "The publish order on-chain"; nothing
+built): **the publish order of "The silent case" is enforced on-chain, by the pool release's own code; the
+off-chain check is an extra layer.** In a build whose set has a pool (`PqzSet.HAS_POOL`), the kind 4 / 5 release
+refuses an env that names a `PqzKeyVerifier` unless the chain's precompile answers this set's self-test (op 6) and
+the pool self-test (op 15) in the transaction that enters the release in a factory's catalogue. `OpenFactory` calls
+that check (`validateEnv`) at every deploy of a token implementation, the native admin's own and one under an
+approval, and a refusal reverts the deploy by name. So no tool publishes such a release before the pool schedule is
+in force: not the deploy script, not the SDK's or the CLI's approval entry, not their native send, not a tool
+outside this repository. The rows of the Change above map to on-chain refusals: no precompile or another set's,
+and a precompile that could not be read, each refused by name. The off-chain guard of PWR-0016 stays, as an extra
+layer, and binds the repository's publishing harnesses only (the deploy script, `script/pqz/e2e.py`, the on-chain
+run's scripts); the SDK and the CLI are generic signing tools and take no publish-order check. Old (controller
+calls of the review of 2026-12-14; owner: no; never built): the SDK's approval entry made the guard's checks before
+its signature; withdrawn, since an approval's hashes name no parameter set, an SDK build with the admin entry may
+carry no PQZ set, and the native send passes beside the entry. **What the contract does not check** stays with the
+harness check and the operator: the sink pointer at publication (a wrong pointer is not silent: every creation
+with the pool on reverts `PoolSinkKeyMismatch`), the kind 5 key rule, and the approval itself, which holds hashes
+only and publishes nothing, so an approval made early cannot publish early. The rule's sentence "the pool release
+is approved and published on a chain only after its pool schedule is active at the head block" is read with this:
+the publication is the part the chain enforces. Nothing deployed is upgraded: the check ships in the pool
+release's code, a new version in the catalogue, and `OpenFactory` is unchanged by it.
