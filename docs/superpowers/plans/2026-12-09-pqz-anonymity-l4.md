@@ -1173,7 +1173,7 @@ Also L3 Task 21 and L2 Task 24. Every test's verifier is Task 1's fake, answerin
   remembered per `(deposit, proofHash)`; `pqz_anon_request_auth` returning the five fields to attach, or
   `HandoffMismatch` / `ProofNotValid`; a carrier sending a request unchanged.
 
-**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit; round-2 reread P2-2): an attempt re-proved for the same relayer is refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds it for another relayer, or waits for the bound.
+**Restated from the spec (round 2):** PQP-0101 (PQP-0170, controller call 2026-12-13): a relayer-bound withdraw, step A, step B or link is handed over without a verdict; the bound relayer checks the proof at intake and obtains the verdict after it, before its first simulation; a state refusal the simulation names is read as the job's `reason` (PQP-0131). On an `OFFCHAIN` token such a job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit; round-2 reread P2-2): another attempt for the same relayer would be refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds the next attempt for another relayer, or builds nothing until that job ends (nothing proved ahead and held; fix re-read 3, P-R21).
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0104 (B-2, C-4): a handed proof is bounded by its own relation's `max_proof_len` at its flags, set and matrix; `R_NOTE_IN`'s bound is a step 2's only. Tests: `handed_step_a_and_merged_proofs_within_their_own_bounds` (the committed `WITHDRAW-COMMIT-A1C1L1U0-p2` and `WITHDRAW-HIDDEN-A0C0L0U0-mds` at `n2304-kmax4096`, within their bounds and verified; red under `R_NOTE_IN`'s bound; their contexts bind a relayer no test holds a key of, so the signing is tested on a step A bound to the test's relayer, fix re-read P-6), `own_bound_plus_one_refused_before_verification`.
 
@@ -1356,6 +1356,16 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   and re-sent by the spending wallet only, until they land; a stale bundle on the two-step form leaving a
   recoverable pending payout, step B re-proved at the recipient's current version from Task 9's reads.
 
+**Added (spec fix of 2026-12-14; controller call 307, fix re-read 3, P-R18).** PQP-0092 "A stale bundle": a merged
+hidden withdraw is never built from a bundle the SDK's reads show superseded (a version of that recipient at the
+scope above the bundle's, held from the key reads or, once an attempt of the operation was submitted, from the
+recipient's current key record): `PayoutBundleNotCurrent` before any path is read or proof made, at a first
+submission and at every later build; the attempts already handed over stay live until their own facts. Test
+`merged_withdraw_from_a_superseded_bundle_refused_before_any_proof` (the held version above the bundle's: the
+refusal, zero proofs, zero sends; the bundle at the held current version: built and landed, the control; the
+two-step form from the same superseded bundle: step A built, step B at the current version, the second control).
+Mutant `superseded-bundle-proved-on-the-merged-form`, killed by it.
+
 - [ ] **Step 1: Write the failing tests:** one landing test per form (public, merged hidden, two-step, each with
   and without the link); `unfit_step_b_refused_before_step_a_zero_sends`; `note_only_request_for_a_hidden_payout_refused`;
   `bundle_differs_from_a_held_key_refused`; `passed_change_under_creator_with_the_payees_request`;
@@ -1388,27 +1398,41 @@ to §2 before it is built". Step 1 is therefore a spec change, written by Fable 
   display; on `OFFCHAIN` only the exits that state names), never sent unasked; a job's waiting reason shown from
   the gateway's status as a hint, never as an end.
 
-**Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt goes to another relayer, or waits for that bound when there is none. Test: one relayer holding such a job: the next attempt held until the bound; two relayers: sent to the second.
+**Restated from the spec (round 2):** PQP-0093 (round-2 reread P2-2): on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until its bound (PQP-0170), so the next attempt is built for another relayer, or not built until that job ends when there is none (nothing proved ahead and held; fix re-read 3, P-R21). Test `job_held_by_the_only_relayer_proves_nothing`: one relayer holding such a job: zero proofs and zero posts while it lives, with and without a restart and a `resume` between two polls, then one proof and one post once it ends; two relayers, one free: built for the free one and sent, the control. Mutant `reprove-while-a-relayer-holds-the-job`, killed by the proof count before the job ends.
 
 **Restated from the spec (fix re-read of 2026-12-14; the Zether row Z-1, checked here):** PQP-0093: a build for the next relayer and a rebuild on a stale root hand the proving call the payee terms and the request the user confirmed, kept with the operation, never ones taken again from the caller; a request the caller replaces between two attempts is not read, and one that reaches the proving call other than the confirmed terms is `Argument` at PQP-0114's comparison, no proof, zero sends. Tests (re-read 3, P-9: two cases, each a `CREATOR` pass, with `kemPk` and its matching `kemPkHash` replaced, then `k` alone, after a relayer's refusal and after a stale root): `second_build_keeps_the_confirmed_request_when_the_callers_copy_changes` (the second build made from the kept request and sent), `second_build_refused_on_a_request_other_than_the_confirmed_terms` (the request replaced at the proving call's input, the confirmed terms unchanged: `Argument`, no proof, zero sends), `second_build_with_the_confirmed_request_sent` (the control); mutant `rebuild-takes-the-request-again`, killed by the first.
 
-**Added (spec fix of 2026-12-14, the twin of the Zether design's Codex full read, B-23; fix re-reads P-R8, P-R13,
-P-R14; controller call 306, replacing 305).** PQP-0092 "A `dead` job seen first", the rule stated there once: a job
-read `dead` with `POOL_REPROVE` names no cause and is read whether or not a waiting reason was read before. The reads:
-the operation's terminal facts at a final block, the attempt's bounds, and each input the entry's proof binds (the
-root windows where it binds any, the key version its statement reads). Landed or consumed: nothing proved. Expired:
-an entry that completes a record in state (step 2, step B, a link) is proved again by its own rule; any other proves
-nothing. An input changed: that input's rule (a root gone: each path the entry has rebuilt; a rotated recipient key:
-PQP-0028's step B at the current version on the two-step form, the attempt ended on the merged form). None changed:
-the next relayer. Tests: `dead_reprove_seen_first_reproves`; `dead_reprove_past_the_bound_expires` (a withdraw);
-`dead_reprove_with_the_note_spent_proves_nothing`; `dead_reprove_after_a_final_recipient_rotation_reproves_step_b`
-(the first poll `dead`, the first relayer still listed: one new step B at the current version, the stale proof sent
-to no relayer); `dead_reprove_of_an_expired_step2_proves_again` (the bound passed at a final block, the credit
-unconsumed: one new proof, sent; beside Task 28's `expired_struct_reproves`);
-`dead_reprove_of_a_merged_withdraw_rebuilds_the_note_path_alone` (one proof, no association read);
-`dead_reprove_of_a_rotated_merged_withdraw_ends_the_attempt` (no proof, no step B, zero sends). Mutants:
-`reprove-only-after-queued-stale`, killed by the first; `dead-reprove-reads-roots-alone`, killed by the fourth;
-`dead-expired-step2-ends`, killed by the fifth; `dead-rotated-merged-withdraw-to-step-b`, killed by the seventh.
+**Added (spec fix of 2026-12-14; controller call 307, replacing call 306's dispatch and the twin of the Zether
+design's B-23 rule; fix re-reads P-R8, P-R13, P-R14, P-R18, P-R19, P-R22).** PQP-0092 "After a job reads `dead`",
+the rule stated there once, for the job of an unsigned pool entry (step 1 keeps CLI-SDK-0018's rules): no rule per
+error and none per changed input. A `dead` status, whatever its error and
+whether or not a waiting reason was read before, says only that its relayer or submitter holds no live job of the
+operation; it ends no row (a row ends by PQP-0116's facts), no operation and no obligation in contract state (an
+unconsumed credit, a pending step B and a pending link have no deadline, and the operation that owes one has not
+ended). For an operation that has not ended the next build is a first-submission build from state read again:
+landed or consumed, nothing; a pending obligation, that entry by its own rule (step 2; step B at the recipient's
+current version; the link); else the first spend as its form builds it, with the refusals of a first build (Task
+30's `PayoutBundleNotCurrent` on a merged hidden withdraw, before any path is read); one build per `dead` job, under
+the kept request and confirmation, never for a relayer holding a live job of the operation.
+Test `after_dead_the_next_build_is_a_first_build`: the build after `dead` compared with a first-submission build
+from the same state (the same reads, the same inputs at the proving call), parametrized over the error
+(`POOL_REPROVE`, "expired before submit"), over the job read `queued` before or never, and over the state: a
+pending step 2 (the credit unconsumed), a pending step B, a pending link, each with the dead attempt's bound live
+and passed at a final block (one new proof, sent, the obligation completed; beside Task 28's
+`expired_struct_reproves`); a step B after a final rotation of the recipient's key (one new step B at the current
+version, the stale proof sent to no relayer); a merged hidden withdraw after such a rotation, alone and with its
+note root out of the ring (`PayoutBundleNotCurrent`, no proof, no step B, zero sends, the row shown live until its
+bound and expired after it, the same across a restart); a withdraw with the nullifier spent (nothing built).
+Mutants: `dead-expired-attempt-ends-the-obligation`, killed by each of the three obligations' passed-bound cases;
+`dead-read-by-its-error`, killed by the "expired before submit" cases; `reprove-while-a-relayer-holds-the-job` (the
+round-2 paragraph above).
+Removed with the dispatch: the tests `dead_reprove_seen_first_reproves`, `dead_reprove_past_the_bound_expires`,
+`dead_reprove_with_the_note_spent_proves_nothing`,
+`dead_reprove_after_a_final_recipient_rotation_reproves_step_b`, `dead_reprove_of_an_expired_step2_proves_again`,
+`dead_reprove_of_a_merged_withdraw_rebuilds_the_note_path_alone` and
+`dead_reprove_of_a_rotated_merged_withdraw_ends_the_attempt` (their cases are parameters of the one test, the merged
+form's note-only path being Task 30's landing test) and the mutants `reprove-only-after-queued-stale`,
+`dead-reprove-reads-roots-alone`, `dead-expired-step2-ends` and `dead-rotated-merged-withdraw-to-step-b`.
 
 **Added (spec fix of 2026-12-14, controller calls 302, 304, the second replacing 303).** The announce's `fee_min` is read by entry (`fee`,
 `feeHidden`, `feeA`, `feeB`, `feeL`; PQP-0128); test: `fee_minimum_selected_by_entry`; mutant:

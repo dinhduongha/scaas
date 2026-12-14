@@ -299,8 +299,8 @@ token nothing simulates before one exists. For such an entry on an `OFFCHAIN` to
   is answered `202` and then waits under `POOL_ROOT_STALE`, which [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)
   ends only at either bound, since an association root may return; until then a re-proved attempt of the same note at
   this gateway is refused `422 POOL_NOT_ADMITTED: pending`. On a `PRECOMPILE` token, or for an entry carrying a verdict,
-  the same withdraw is refused at intake and holds no claim, so the re-proved attempt can go at once. The wallet sends
-  the re-proved attempt to another relayer, or waits for the bound (PQP-0101, PQP-0093).
+  the same withdraw is refused at intake and holds no claim, so the re-proved attempt can go at once. The wallet builds
+  the next attempt for another relayer, or builds nothing until this job ends (PQP-0101, PQP-0093).
 
 Pins: an `OFFCHAIN` withdraw posted with no verdict: `202`, one unit and zero simulations at intake, then one request
 signed by the lane key, the verdict, one simulation and the send, in that order, with one proof verify in all when the
