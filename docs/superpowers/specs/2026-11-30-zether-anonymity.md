@@ -982,7 +982,7 @@ of the cited theorem's conditions (F14-2); 288 `ctx` as each entry's own digest,
 (F14-3); 289 call 267 notes call 275's scope (F14-4); 290 `retarget_refused`'s digest assertion on the two `"call"`
 withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
 
-Controller calls 292–306 (2026-12-14, the Codex re-reads of the L3 and L4 specs) are listed once in the PQZ anonymity
+Controller calls 292–307 (2026-12-14, the Codex re-reads of the L3 and L4 specs) are listed once in the PQZ anonymity
 spec's §17; this design's side: 296 the SDK's own records sealed by `ua-rs` in a second form (ZAP-0074, ZAP-0078);
 297 `knownVersions` in a shared or a full view-key export, the `check` domain `-V2` (ZAP-0087, ZAP-0077, ZAP-0078);
 298 role 1 of the custody attestation binds the payee: `recordDigest` the hash of `ZetherPoolCustodyDeposit`, the
@@ -994,9 +994,10 @@ landed record cannot tell apart are all named, the relayer paid not stated, no e
 302 the announce's `fee_min` names one minimum per priced entry, `withdraw_hidden` beside `withdraw` (the node spec's
 ZAP-0089, ZAP-0077; B-21); 303 withdrawn by 304: no gateway route for a registered UA's standalone registry writes, which are a self-relay
 or the job API's plain `registry` row (NODE-GW-0003, ZAP-0077; B-22); 305 withdrawn by 306: no
-attempt is proved ahead and held unsent, a re-prove is built only for a relayer holding no job of the operation and
-sent when built, and a `dead / POOL_REPROVE` job is read by its own attempt's facts (ZAP-0060; fix re-read 2, Z-R11,
-Z-R12);
+attempt is proved ahead and held unsent, an attempt is built only for a relayer holding no live job of the operation
+and sent when built (ZAP-0060; fix re-read 2, Z-R11, Z-R12); 307, replacing 306's reading of a `dead` job: no rule
+per error, a job read `dead` frees its relayer and ends no row and no operation, and the next build is a first build
+from state read again (ZAP-0060; fix re-read 3, Z-R16);
 each owner: no, the owner may override, SPECIFIED. Calls 292 to 295 are PQZ's only.
 
 ## 17. Open questions for the owner
