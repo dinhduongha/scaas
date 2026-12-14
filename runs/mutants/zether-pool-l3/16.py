@@ -172,3 +172,123 @@ TASKS["16"] = [
         "under pop v2, slot",
     ),
 ]
+
+# Task 16 (2/3): the public deposit's checked call, each killed by its row of tests/zether_pool_deposit.rs
+_DP = f"{UA}/src/wallet/pool/deposit.rs"
+_KP = f"{UA}/src/wallet/pool/kept.rs"
+
+
+def _dep(name):
+    return ua_test(f"--features vectors --test zether_pool_deposit {name}")
+
+
+TASKS["16"] += [
+    (
+        "dep-shown-amount-unchecked",
+        [(_DP, "    if shown.amount != amount {", "    if shown.amount != amount && false {")],
+        _dep("shown_terms_changed_by_one_refused"),
+        "amount",
+    ),
+    (
+        "dep-shown-payee-unchecked",
+        [(_DP, "        payee_shown(shown.payee.as_ref(), args.payee)?;\n", "")],
+        _dep("shown_terms_changed_by_one_refused"),
+        "payee",
+    ),
+    (
+        "disp-payee-kemhash-unchecked",
+        [(_DP, "                && s.kem_pk_hash == r.kem_pk_hash\n", "")],
+        _dep("deposit_refused_on_replaced_kem_key"),
+        "left: (None, 1)",
+    ),
+    (
+        "disp-payee-k-unchecked",
+        [(_DP, "                && s.k == r.k\n", "")],
+        _dep("deposit_refused_on_replaced_k"),
+        "left: (None, 1)",
+    ),
+    (
+        "dep-native-registry-domain-unchecked",
+        [(_DP, "                registry_of(registry, &self.chain_uid)?;\n", "")],
+        _dep("native_id_public_deposit_under_the_registry_domain"),
+        "left: (None, 2)",
+    ),
+    (
+        "dep-groupkey-terms-unrequired",
+        [(_DP, "    if !shown.group_terms {", "    if !shown.group_terms && false {")],
+        _dep("group_partial_needs_the_custody_terms"),
+        "left: (None, 1)",
+    ),
+    (
+        "dep-group-not-depositor",
+        [
+            (
+                _DP,
+                "    if crate::derive_ua(BLS_MULTI, key_data, false).ok() != Some(*depositor) {",
+                "    if crate::derive_ua(BLS_MULTI, key_data, false).ok() != Some(*depositor) && false {",
+            )
+        ],
+        _dep("group_partial_needs_the_custody_terms"),
+        "another group",
+    ),
+    (
+        "dep-ua-key-not-depositor",
+        [
+            (
+                _DP,
+                "                if crate::derive_ua(kind, &key_data, false).ok() != Some(self.ua) {",
+                "                if crate::derive_ua(kind, &key_data, false).ok() != Some(self.ua) && false {",
+            )
+        ],
+        _dep("public_deposit_signed_by_the_depositor"),
+        "left: (None, 1)",
+    ),
+    (
+        "dep-msig-attesting-unchecked",
+        [(_DP, "            if shown.attesting != Some(member) {", "            if shown.attesting != Some(member) && false {")],
+        _dep("msig_slots_sign_over_the_attestation"),
+        "another member shown",
+    ),
+    (
+        "dep-msig-registry-unchecked",
+        [(_DP, "                registry_of(r, &chain_uid)?;\n", "")],
+        _dep("msig_slots_sign_over_the_attestation"),
+        "foreign registry",
+    ),
+    (
+        "dep-cosign-single-key",
+        [
+            (
+                _DP,
+                "        DepositSigner::Ua(_) | DepositSigner::Native { .. } => return Err(Error::Argument),",
+                "        DepositSigner::Ua(_) | DepositSigner::Native { .. } => {}",
+            )
+        ],
+        _dep("msig_slots_sign_over_the_attestation"),
+        "right: Some(Argument)",
+    ),
+    (
+        "dep-outgoing-entry-dropped",
+        [(_DP, "            (Some(req), false) => Some(OutgoingEntry {", "            (Some(req), true) => Some(OutgoingEntry {")],
+        _dep("outgoing_entry_kept"),
+        "an outgoing entry",
+    ),
+    (
+        "dep-outgoing-entry-named-by-label",
+        [(_DP, "                label: lbl,\n                leaf,\n", "                label: lbl,\n                leaf: lbl,\n")],
+        _dep("outgoing_attempts_named_apart"),
+        "assertion `left != right` failed",
+    ),
+    (
+        "outgoing-name-any-mark",
+        [
+            (
+                _KP,
+                "        if e.mark != POOL_MARK_OUTGOING || e.position != POOL_POSITION_UNKNOWN {",
+                "        if e.position != POOL_POSITION_UNKNOWN && false {",
+            )
+        ],
+        _dep("outgoing_entry_kept"),
+        "mark 1",
+    ),
+]

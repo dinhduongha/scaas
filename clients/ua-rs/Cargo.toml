@@ -472,6 +472,11 @@ required-features = ["zether"]
 name = "zether_pool_custody"
 required-features = ["zether"]
 
+# zether-pool L3 Task 16 (2/3): the public deposit's checked call (a native EVM key among its signers: `fam-evm`)
+[[test]]
+name = "zether_pool_deposit"
+required-features = ["zether", "fam-evm"]
+
 # zether-pool L3 Task 16: the signing routes (a native EVM key among them: `fam-evm`)
 [[test]]
 name = "zether_pool_routes"

@@ -39,6 +39,7 @@ pub type Word = [u8; 32];
 
 mod custody;
 mod delivery;
+mod deposit;
 mod issue;
 mod kept;
 mod view;
@@ -52,12 +53,16 @@ pub use delivery::{
     vectors_delivery_key, vectors_open_with, vectors_seal_to,
 };
 pub use delivery::{Delivery, Opened, SealedDelivery, POOL_DUMMY_DRAWS};
+pub use deposit::{
+    cosign_deposit_public, DepositShown, DepositSignature, DepositSigner, OutgoingEntry,
+    PublicDeposit, PublicDepositArgs,
+};
 #[cfg(feature = "vectors")]
 pub use kept::{vectors_box_key_aad, vectors_pool_entry_parses, vectors_record_key_aad};
 pub use kept::{
     KeptNote, KeptRead, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX, POOL_MARK_HEAD,
     POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
-    POOL_RECORD_TYPES,
+    POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
 };
 #[cfg(feature = "vectors")]
 pub use view::{vectors_pool_views, vectors_view_key_parse};

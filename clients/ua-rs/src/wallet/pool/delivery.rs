@@ -49,7 +49,7 @@ pub struct SealedDelivery {
     pub delivery: Delivery,
     pub leaf: Word,
     pub salt: [u8; 16],
-    #[allow(dead_code)] // Task 16's deposit builders
+    #[allow(dead_code)] // the withdraws' in-pool transfer (Task 17)
     pub(crate) rho: Zeroizing<Word>,
 }
 
@@ -277,7 +277,7 @@ fn memo_open(
 
 impl ZetherPoolSpend {
     /// `AnonRequestForeign` unless the request was checked for this handle's pool.
-    fn paid_by(&self, req: &PaymentRequest) -> Result<()> {
+    pub(super) fn paid_by(&self, req: &PaymentRequest) -> Result<()> {
         if req.chain_uid != self.chain_uid || req.token != self.token {
             return Err(Error::AnonRequestForeign);
         }
@@ -289,7 +289,7 @@ impl ZetherPoolSpend {
         memo_seal(&key, &self.chain_uid, &self.token, leaf, a, passed)
     }
 
-    fn seal_with(
+    pub(super) fn seal_with(
         &self,
         req: &PaymentRequest,
         note: Note,

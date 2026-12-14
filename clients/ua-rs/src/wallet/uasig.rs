@@ -413,6 +413,77 @@ pub fn msig_slot_sig_current(
     check_told_purpose(purpose)?;
     no_payment_record(record)?;
     let ua = derive_ua(MSIG, first, false)?;
+    slot_sig(
+        ua, first, current, inner, purpose, digest, domain, record, slot,
+    )
+}
+
+/// The pool's checked calls only (zether-pool L3 Task 16): the `UASig` of a single UA key over `uaMessage(kind,
+/// PURPOSE_ZETHER_POOL, digest)`, or of a native EVM key over `UAAuth(id, PURPOSE_ZETHER_POOL, digest)` under `registry`, as
+/// [`ua_sig`] builds them; never a caller's digest.
+#[cfg(feature = "zether")]
+pub(crate) fn ua_sig_pool(
+    key: &dyn Signer,
+    registry: Option<&Domain>,
+    digest: &[u8; 32],
+) -> Result<UASig> {
+    let purpose = purpose_tag("zether-pool")?;
+    let r = key.key_ref();
+    if let KeyRef::Native { .. } = r {
+        let id = native_id(&r).ok_or(Error::Argument)?;
+        let td = eip712::ua_auth(registry.ok_or(Error::Argument)?, &id, &purpose, digest)?;
+        return Ok(UASig {
+            key_data: vec![],
+            signature: key.sign_request(&eip712::request(&td)?)?,
+            members: vec![],
+        });
+    }
+    let KeyRef::Ua { kind, key_data } = r else {
+        return Err(Error::Argument);
+    };
+    if kind == MSIG {
+        return Err(Error::Argument);
+    }
+    let signature = super::webauthn::answer(key, &super::sign::pool_request(kind, digest)?)?;
+    Ok(UASig {
+        key_data: if stored(kind) { vec![] } else { key_data },
+        signature,
+        members: vec![],
+    })
+}
+
+/// The pool's checked calls only (zether-pool L3 Task 16): one slot's `MemberSig` of the `msig` whose first structure is
+/// `first` over `uaMessage(msig, PURPOSE_ZETHER_POOL, digest)`, as [`msig_slot_sig_current`] signs it (a native member
+/// `UAAuth(id, member, md)` under `domain`).
+#[cfg(feature = "zether")]
+pub(crate) fn msig_slot_sig_pool(
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    let ua = derive_ua(MSIG, first, false)?;
+    let purpose = purpose_tag("zether-pool")?;
+    slot_sig(
+        ua, first, current, inner, &purpose, digest, domain, None, slot,
+    )
+}
+
+/// [`msig_slot_sig_current`] after its purpose and record checks.
+#[allow(clippy::too_many_arguments)]
+fn slot_sig(
+    ua: [u8; 32],
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    record: Option<&TypedData>,
+    slot: &Slot,
+) -> Result<MemberSig> {
     let (key_data, enabled, _) = now(&ua, first, current);
     if !on(&enabled, slot.index()) {
         return Err(Error::Argument);

@@ -27,7 +27,7 @@ use ::zether_pool::poseidon::tag;
 use serde_json::{json, Value};
 
 const EVM_EOA: u16 = 0x0001;
-const DEPOSIT_FIELDS: &str = "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock";
+pub(super) const DEPOSIT_FIELDS: &str = "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock";
 
 /// A member of the `msig` as the caller read it: its kind, id and key data (a native member's id is its address).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,7 +100,7 @@ pub enum CustodyVerdict {
 }
 
 /// The 32-byte ABI word of `v` as `ty`.
-fn word_of(ty: &str, v: &Value) -> Result<Word> {
+pub(super) fn word_of(ty: &str, v: &Value) -> Result<Word> {
     abi_encode(&[ty], &[v])?
         .try_into()
         .map_err(|_| Error::Argument)

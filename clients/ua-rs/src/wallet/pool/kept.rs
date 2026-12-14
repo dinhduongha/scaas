@@ -43,6 +43,9 @@ pub const POOL_MARK_OUTGOING: u8 = 3;
 pub const POOL_MARK_IMPORTED: u8 = 4;
 /// The continuation of a line whose value the handle does not know: no value, no proving (Task 22).
 pub const POOL_MARK_HEAD_UNKNOWN: u8 = 5;
+/// An outgoing entry's position (Task 16): the deposit's leaf index is not known before it lands (the label's
+/// `poolDeposits` record gives it, Task 21), and no tree holds a leaf at this index, so no call that names a position uses it.
+pub const POOL_POSITION_UNKNOWN: u64 = u64::MAX;
 /// A kept entry's plaintext length.
 pub const POOL_ENTRY_PLAIN: usize = 1 + 8 + 8 + 32 + 32 + 1 + 4 + 32;
 /// Base64url, unpadded.
@@ -252,9 +255,20 @@ pub(super) trait Pocket {
 
     /// The kept entry of `note` owned by `owner` at `position`, with `mark`, sealed under this handle's box key.
     fn keep(&self, mark: u8, position: u64, note: &Note, owner: &Word) -> Result<String> {
+        self.keep_with(mark, position, note, owner, &fresh_iv()?)
+    }
+
+    /// [`Pocket::keep`] under the IV `iv` (drawn by the caller: the deposit's draws, Task 16).
+    fn keep_with(
+        &self,
+        mark: u8,
+        position: u64,
+        note: &Note,
+        owner: &Word,
+        iv: &[u8; 12],
+    ) -> Result<String> {
         let plain = entry_plain(mark, position, note, owner);
-        let iv = fresh_iv()?;
-        self.with_branch(|ps| seal_form(&*self.box_key(ps)?, &self.box_aad(), &plain, &iv))
+        self.with_branch(|ps| seal_form(&*self.box_key(ps)?, &self.box_aad(), &plain, iv))
     }
 
     /// The kept entries `entries` read against the pages `leaves` (the words from index `start`) and the tree's leaf
@@ -428,6 +442,29 @@ impl ZetherPoolSpend {
         record: &str,
     ) -> Result<Zeroizing<Vec<u8>>> {
         Pocket::open_record(self, record_type, ua_scope, record)
+    }
+
+    /// The name of an outgoing entry this handle sealed (Task 16; controller call 12, R5-1): its label and the leaf rebuilt
+    /// from its sealed opening, never a name the caller gives. `Argument` for an entry of another length or mark (an
+    /// outgoing entry's position is [`POOL_POSITION_UNKNOWN`]), `Aead` for one not sealed by this handle or changed.
+    pub fn outgoing_name(&self, entry: &str) -> Result<(Word, Word)> {
+        if entry.len() != POOL_ENTRY_LEN {
+            return Err(Error::Argument);
+        }
+        key_used();
+        let e = self.with_seed(|ps| {
+            PARSES.with(|n| n.set(n.get() + 1));
+            entry_of(&open_form(
+                &*self.box_key(ps)?,
+                &self.box_aad(),
+                entry,
+                POOL_ENTRY_LEN,
+            )?)
+        })?;
+        if e.mark != POOL_MARK_OUTGOING || e.position != POOL_POSITION_UNKNOWN {
+            return Err(Error::Argument);
+        }
+        Ok((e.note.label, e.note.leaf(&e.owner)?))
     }
 
     /// The record scope's `(chainUid, token)`: the pool's, or zero for the UA's.

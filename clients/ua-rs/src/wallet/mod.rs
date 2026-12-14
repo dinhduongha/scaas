@@ -160,6 +160,14 @@ pub use policy::{
 };
 #[cfg(feature = "zether")]
 pub use pool::{
+    cosign_deposit_public, Delivery, DepositShown, DepositSignature, DepositSigner, KeptNote,
+    KeptRead, Opened, OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery,
+    ZetherPoolSpend, POOL_DUMMY_DRAWS, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX,
+    POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
+    POOL_MARK_REOPENABLE, POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
+};
+#[cfg(feature = "zether")]
+pub use pool::{
     custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
     CustodyVerdict,
 };
@@ -175,12 +183,6 @@ pub use pool::{
     zether_pool_view_import, Dedication, KemRecordPair, ViewFull, ViewIncoming, ViewKeyExport,
     ViewKeyImported, ViewKeyNamed, ViewKeyTerms, ZetherPoolView, ZetherPoolViewHandle,
     POOL_DEDICATIONS_MAX, POOL_KNOWN_VERSIONS_MAX,
-};
-#[cfg(feature = "zether")]
-pub use pool::{
-    Delivery, KeptNote, KeptRead, Opened, SealedDelivery, ZetherPoolSpend, POOL_DUMMY_DRAWS,
-    POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
-    POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE, POOL_RECORD_TYPES,
 };
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
