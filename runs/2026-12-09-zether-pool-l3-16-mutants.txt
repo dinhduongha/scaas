@@ -1,4 +1,4 @@
-# 16 mutants at commit 4899f5a97 (name | outcome | test)
+# 16 mutants at commit c19f1f970 (name | outcome | test)
 digest-route-signs-pool-purpose-ua_request | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
 digest-route-signs-pool-purpose-ua_sig-native | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
 digest-route-signs-pool-purpose-msig_sig | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes digest_routes_refuse_the_pool_purpose
@@ -15,4 +15,27 @@ record-route-signs-payment-kem-quorum | killed | CARGO_INCREMENTAL=0 ../../scrip
 record-route-signs-payment-kem-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
 record-route-checks-by-purpose-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
 record-route-checks-by-purpose-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_routes record_routes_refuse_the_payment_records
-16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded
+dep-shown-amount-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit shown_terms_changed_by_one_refused
+dep-shown-payee-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit shown_terms_changed_by_one_refused
+disp-payee-kemhash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit deposit_refused_on_replaced_kem_key
+disp-payee-k-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit deposit_refused_on_replaced_k
+dep-native-registry-domain-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit native_id_public_deposit_under_the_registry_domain
+dep-groupkey-terms-unrequired | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit group_partial_needs_the_custody_terms
+dep-group-not-depositor | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit group_partial_needs_the_custody_terms
+dep-ua-key-not-depositor | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit public_deposit_signed_by_the_depositor
+dep-msig-attesting-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit msig_slots_sign_over_the_attestation
+dep-msig-registry-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit msig_slots_sign_over_the_attestation
+dep-cosign-single-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit msig_slots_sign_over_the_attestation
+dep-outgoing-entry-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit outgoing_entry_kept
+dep-outgoing-entry-named-by-label | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit outgoing_attempts_named_apart
+outgoing-name-any-mark | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit outgoing_entry_kept
+dep-sign-before-proof | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden signed_after_proving
+dep-beneficiary-zether-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden beneficiary_any_ua
+dep-sink-key-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden sink_key_other_than_h_pool_refused
+dep-nonce-param | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden no_nonce_from_caller
+dep-hidden-auditor-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden shown_terms_changed_by_one_refused
+dep-shown-fee-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden shown_terms_changed_by_one_refused
+dep-hidden-payee-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden shown_terms_changed_by_one_refused
+dep-hidden-label-source | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden signed_after_proving
+dep-hidden-outgoing-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit_hidden shown_terms_changed_by_one_refused
+39 mutants, 39 killed, 0 survived (0 killed elsewhere), 0 not loaded
