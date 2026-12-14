@@ -427,44 +427,46 @@ head whose verified list includes the label (the lists below). What is read at t
 feeds no decapsulation, moves no checkpoint and changes no note's shown state, which stays the final block's. A head
 whose `assocEpoch` is not the final block's (an exclusion in between) builds no proof until a final read holds it.
 `UnknownAspRoot` (the node's `POOL_ROOT_STALE` too) is answered as `UnknownRoot`: both paths rebuilt at the newest
-head. **After a job reads `dead`** (controller call 307, replacing call 306's dispatch by the entry's inputs
-and, before it, the twin of the Zether design's B-23 rule; fix re-reads of 2026-12-14, P-R8, P-R13, P-R14, P-R18,
-P-R19): the SDK keeps no rule per error and none per changed input. The rule is for the job of an unsigned pool
-entry (a step 2, a withdraw of any form, a step A, a step B, a link); step 1 is a signed envelope and keeps
-CLI-SDK-0018's rules (PQP-0116). A status `dead` is a hint, never a fact
-([PQP-0131](2026-12-08-pqz-anonymity-node.md#PQP-0131)), whatever its error (`POOL_REPROVE`, which names no cause,
+head. **A job read `dead` ends the SDK's work on that attempt** (controller call 308, replacing call 307's build
+after a `dead` job, call 306's dispatch by the entry's inputs and the twin of the Zether design's B-23 rule; fix
+re-read 4 of 2026-12-14, P-R23 to P-R27; the mechanism's review did not converge in four rounds, so it is removed).
+The rule is for the job of an unsigned pool entry (a step 2, a withdraw of any form, a step A, a step B, a link);
+step 1 is a signed envelope and keeps CLI-SDK-0018's rules (PQP-0116). Whatever the job's error (`POOL_REPROVE`,
 "expired before submit", `POOL_PARENT_FAILED`, a contract error by name;
 [NODE-JOB-0031](../../node/job-api.md#NODE-JOB-0031)) and whether or not the wallet read the job `queued` under a
-waiting reason before (a restart between two polls). It tells the SDK one thing: that relayer or submitter holds no
-live job of the operation now. It ends no row, no operation and no obligation. An attempt's row ends by PQP-0116's
-facts alone (landed, consumed, expired at its own bound). **An obligation in contract state is never ended by an
-attempt** (fix re-read 2, P-R13): an unconsumed credit (PQP-0091), a pending step B and a pending link have no
-deadline, so the operation that owes one has not ended while it pends, however many of its attempts expired; any
-other operation expires when each of its attempts has (PQP-0093, PQP-0116). For an operation that has not ended, the
-SDK then runs the operation's own build rule again, as at its first submission, from state read again and from
-nothing the dead job said: the operation's terminal facts at a final block (PQP-0116); the obligation of the
-operation that pends in state, if any, with the reads its rule makes (**Which keys**' reads for a pending
-obligation, below); else the first spend's inputs (the root window at the head for each path the entry has; on a
-hidden payout the recipient's current key record at the scope, a public read once an attempt was submitted, **A stale
-bundle** below). Then: landed or consumed, nothing is built; an obligation pends, that entry is proved again by its own rule
-(step 2 by PQP-0091; step B at the recipient's current version, PQP-0028's rotation path; the link); else the first
-spend is built again as its form builds it, and what a first build refuses this one refuses the same way: a merged
-hidden withdraw (PQP-0027) whose kept bundle is not the recipient's current version proves nothing
-(`PayoutBundleNotCurrent`, **A stale bundle** below, answered before any path is read or proof made, so a root gone
-from its window beside it changes nothing; fix re-read 3, P-R18, P-R19). One build per job read `dead`, under the
-kept request and confirmation (PQP-0093), sent as that entry's first attempt is sent, and never built for a relayer
-that holds a live job of the operation: no attempt is proved ahead and held unsent (PQP-0093, PQP-0101; the part of
-call 306 that stands). Tests: after `dead`, the next build equals a first-submission build from the same state (the
-same reads, the same inputs at the proving call), over the error (`POOL_REPROVE`, "expired before submit"), the job
-read `queued` before or never, and the state: a pending step 2 (the credit unconsumed), a pending step B and a
-pending link, each with the dead attempt's bound live and passed at a final block (one new proof, sent, the
-obligation completed); a step B after a final rotation of the recipient's key (re-proved at the current version,
-the stale proof sent to no relayer); a merged hidden withdraw after such a rotation, alone and with its note root
-out of the ring (`PayoutBundleNotCurrent`, no proof, no step B, zero sends, its row shown live until its bound and
-expired after it, the same across a restart); a withdraw with the nullifier spent (nothing built). Mutants: one that
-ends an obligation at its attempt's expiry killed by each of the three obligations; one that builds after
-`POOL_REPROVE` alone killed by the "expired before submit" cases; one that proves while the only relayer holds a
-live job of the operation killed by the proof count before that job ends (PQP-0093's test). **Bounds** (review P-6):
+waiting reason before, the SDK proves nothing and posts nothing because of it, reads no cause from it and takes no
+relayer or submitter as free by it; and once a job of an operation has read `dead`, the SDK builds no further
+attempt of that operation's first spend by itself (PQP-0093's next relayer is for an operation none of whose jobs
+has read `dead`). The status stays a hint ([PQP-0131](2026-12-08-pqz-anonymity-node.md#PQP-0131)): it ends no row,
+no operation and no obligation. An attempt's row ends by PQP-0116's facts alone (landed, consumed, expired at its
+own bound), and an attempt held by another relayer can still land. The SDK reports the operation's state (PQP-0116)
+and beside it the job's status and error as the node gave them. **An obligation in contract state is never ended by
+an attempt and never driven by a `dead` reading** (fix re-read 2, P-R13): an unconsumed credit, a pending step B
+and a pending link have no deadline, and each proceeds by its own rule alone, as that rule read before this
+thread, from the pending record the SDK reads in state: step 2 by PQP-0091 (retried with no deadline; the kept
+proof posted again, a new proof only when the step-2 struct expired or a proof-bound input changed), a step B and a
+link by the spending wallet's rule above (re-proved and re-sent by the spending wallet only, until it lands; step B
+at the recipient's current version, PQP-0028's rotation path). **A new first spend starts only when the caller
+calls the withdraw again.** That call is a new operation and a first submission: built from state read then, shown
+and confirmed as any first submission, refused as one; the one nullifier lets at most one of all the attempts
+land. An entry's `intent_id` is PQP-0129's: a new proof has another id, and the same proof posted again (PQP-0091)
+keeps its id. The gateway takes a post under an id whose row is `dead` as a first post at the next origin
+generation, and answers a post under an id whose row is live `200` with that row's state (PQP-0129,
+[NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)); the SDK passes on what the node answers and adds no rule of
+its own. Tests: the job of a first spend (a public withdraw, a merged hidden withdraw, a step A) read `dead`: zero
+proofs and zero posts, the counts unchanged after the same terminal job is polled again and after a restart and a
+`resume`, over the error (`POOL_REPROVE`, "expired before submit"), the job read `queued` before or never, and the
+list (one relayer; a second one free; a second one holding a live job); a group whose step B's job reads `dead`
+while its step A is still queued, and one whose step A's job reads `dead` while its step B is `broadcast`: the
+same, nothing posted to the relayer that holds the other job; the result names the operation's state and the job's
+error, the dead attempt's row live until its bound and expired after it; then the caller's second call, the
+control: a first submission, proved and sent. A pending obligation after a job of it read `dead` (a pending step 2,
+the credit unconsumed; a pending step B; a pending link): still pending and shown so, completed by its own rule:
+a step 2 whose job ended by the job's time bound, its struct live and its proof-bound inputs unchanged: zero new
+proofs, the kept proof posted again and landed; its struct expired: one new proof, the control; a step B after a
+final rotation of the recipient's key: at the current version; the link. Mutants: one that builds an attempt when a
+job reads `dead` killed by the zero counts; one that ends an obligation when its job reads `dead` killed by each of
+the three obligations. **Bounds** (review P-6):
 a pointer's bytes are read within the length its record type fixes (CTR-PQZ-0040's stored sizes; PQP-0081's delivery
 record), refused above it before any parse, and the read fails over to another node.
 **Privacy** (Codex ALL-7; the Zether anonymity spec's ZAP-0056 rule taken over): a node sees every read, and majority agreement
@@ -529,13 +531,7 @@ recipient's current key at the scope from state (a stale or wrong `pqzKey` fails
 only the recipient's own opening unreadable (CTR-PQZ-0040's contract checks lengths only), which the issuance match of
 PQP-0090 excludes for an honest issuer.
 **A stale bundle** (the recipient rotated after issuing) costs nothing on the merged form (the node's simulation
-refuses; nothing is spent), and the SDK builds no merged hidden withdraw from a bundle its reads show superseded
-(controller call 307; fix re-read 3 of 2026-12-14, P-R18): where it holds a version of that recipient at the scope
-above the bundle's (from the key reads above, or, once an attempt of the operation was submitted and names the
-recipient, from the recipient's current key record, a public read keyed by it that controller call 64 allows), the
-build answers `PayoutBundleNotCurrent` before any proof, at a first submission and at every later build alike. The
-attempts already handed to a relayer stay live until PQP-0116's facts end them (they expire at their bounds), and a
-payout to the rotated recipient is a new withdraw from the recipient's new request. On the **two-step** form step A spends the nullifier and commits the recipient before
+refuses; nothing is spent), but on the **two-step** form step A spends the nullifier and commits the recipient before
 step B reads its key, so it leaves a **recoverable pending payout**: the step-A record stays with no deadline, and the
 spending wallet re-proves step B at the recipient's current version, which the pending-obligation reads above supply
 (PQP-0028's rotation path), never lost. **The cache** (Codex R3-5): every cached pointer's bytes and every cached key
@@ -676,8 +672,8 @@ read, and a request that reaches the proving call other than the confirmed terms
 PQP-0114's comparison, with no proof and no send; the Zether fix re-read's Z-1, checked here; re-read 3, P-9) and keeps both attempts as one operation until one
 lands or each expires at its block bound (one nullifier: at most one lands), the earlier attempt shown as still live
 (on an `OFFCHAIN` token an attempt waiting for its association root holds its nullifier's claim at its relayer until
-its bound, PQP-0170, so the next attempt is built for another relayer, or not built until that job ends when there
-is none: nothing is proved ahead and held, PQP-0092);
+its bound, PQP-0170, so the next attempt is built for another relayer, or not built when there is none: nothing
+is proved ahead and held, and nothing is built because a job read `dead`, PQP-0092);
 a relayer-bound entry is never sent as the same bytes to another gateway (the exception to PQP-0117's write rule).
 **A committed fee below every quote** (review P-2): `feeB` and `feeL` are fixed at the first spend (§6), so after a
 gas-price rise or a quorum raised within the cap no relayer may take step B or the link at its quote (the node's
@@ -868,8 +864,8 @@ simulation names (a root out of the window) is then read as the job's `reason` (
 wallet shows the node's refusal by name and builds again for another relayer (PQP-0093). On an `OFFCHAIN` token such a
 job keeps its nullifier's claim at that relayer until its bound (PQP-0170's stated limit): another attempt for the
 same relayer would be refused `POOL_NOT_ADMITTED: pending` there, so the SDK builds the next attempt for another
-relayer, or builds nothing until that job ends when the list has no other (PQP-0092: nothing is proved ahead and
-held; fix re-read 3, P-R21). **Reading a result** (review
+relayer, or builds nothing when the list has no other (PQP-0092: nothing is proved ahead and held, and nothing is
+built because a job read `dead`; fix re-read 3, P-R21; controller call 308). **Reading a result** (review
 P-6): a result body is read within 64 KiB plus 1 KiB
 of framing (VS-0034, VS-0036's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at
 most 6, VS-0005's rule), a collection reply element by element within VS-0036's bound; a longer or deeper body is dropped
@@ -1058,7 +1054,7 @@ does not match):
 | step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none: it waits (PQP-0091) |
 | a submitter's handoff (PQP-0094) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` (a proof outside the set's lengths or one that fails, PQP-0104) |
 | public deposit | `pqz_anon_deposit_public` | token, denomination, payee (as the hidden deposit's: a request, a payee UA alone, or none for self; review R4-X-3) | deposit number, leaf index | `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified` |
-| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-0033; review P-4) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-0090), `PayoutBundleMismatch` (PQP-0092), `PayoutBundleNotCurrent` (a merged hidden withdraw's bundle that the SDK's reads show superseded, PQP-0092's **A stale bundle**; controller call 307), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-0092); a self-relay only after the confirmation that names the link (PQP-0093) |
+| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-0033; review P-4) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-0090), `PayoutBundleMismatch` (PQP-0092), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-0092); a self-relay only after the confirmation that names the link (PQP-0093) |
 | ragequit | `pqz_anon_ragequit`; the cooperative exit (PQP-0030; controller call 127) as `pqz_anon_ragequit_prove` (the owner: a proof over the statement with payout 1, handed to the depositor) and `pqz_anon_ragequit_sign` (the depositor) | token, note or deposit number, payout (public or hidden; the cooperative exit public only); for `…_prove` the two shown terms, the deposit's depositor and the note's value (PQP-0114); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the complete typed operation it proved over, `PqzPoolRagequit` with every field (`chainUid`, `token`, `depositor`, `depositNo`, `leafIndex`, `nullifier`, payout 1, `amount`, `keyVersion`, `salt`, `openingsHash`, `validUntilBlock`; PQP-0109; Codex U-1, Fable F10-2, controller call 144), and the proof, its length within the set's bound (PQP-0104), so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10); `HandoffMismatch` (`…_sign`, before it signs: a `chainUid`, token or depositor other than the token's and the signing UA's, a record for `depositNo` whose depositor is not the signing UA or whose `status ≠ 2`, `leafIndex ≥ nextIndex`, a spent nullifier, a payout other than 1, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof longer than the bound or failing locally against the statement rebuilt from the typed operation and the stored leaf by the contract-equivalent checks: the call PQP-0104 uses, `pqz-offchain`'s `verify_offchain` (PQP-0052's one pool dispatch, the precompile's `verify_input` too) with op 12, the token's `poolPsid` and the rebuilt statement, after `1 ≤ len(proof) ≤ max_proof_len` of op 12's relation at the token's set (PQP-0052), so it accepts what the precompile or the verifier accepts (PQP-0060; Fable F11-5); PQP-0094's local check; Codex U-2, controller call 145) |
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-0092) | notes and their states (PQP-0117) | `AspListRefused` (local, the list dropped, PQP-0092) |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-0039, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-0092) |
@@ -1209,9 +1205,7 @@ calldata floor and the standard side from the same rows, the proof budget and th
 
 **Tests** (review P-9; as L3's PQP-0115 for its layer): each refusal of PQP-0116's last column has a negative that can
 fail beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: `KemKeyNotOwn` (a
-`kemPkHash` of another seed; the own one issued), `PayoutBundleNotCurrent` (a superseded version; the current one; at the request's issue, and at a merged hidden
-withdraw's build from a bundle below a version the SDK holds, with the two-step form built from the same bundle as
-control),
+`kemPkHash` of another seed; the own one issued), `PayoutBundleNotCurrent` (a superseded version; the current one),
 `AnonDepositUnavailable` and `AnonContinuationUnfit` (§10's pins), `AnonPayeeDepositUnfit` (a populated delivery over
 2^24; the self-deposit under it), `AnonRequestForeign` (another token, another `chainUid`; the request's own),
 `KemHashMismatch` (a request whose `kemPk` is one byte off its `kemPkHash`, for a deposit and for a passed change, and a

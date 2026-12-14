@@ -2088,32 +2088,44 @@ next audit round). The owner closed the L0 review loop after this round:
      each input the entry's proof binds (fix re-read P-R8).
 306. Both designs, replacing call 305 (the `dead`-job reading, B-23). What stands: no attempt is proved ahead and
      held unsent. An attempt is built only for a relayer of the list that holds no live job of the operation and is
-     sent when built; with no such relayer nothing is built until a job reads `dead`. Why: the held attempt's review
+     sent when built; with no such relayer nothing is built (what follows a `dead` job: call 308). Why: the held attempt's review
      did not converge (Z-R6, then fix re-read 2's Z-R11, a restart's `resume` sends a held Ready row, and Z-R12, two
      attempts' bounds read against each other), and the owner's lean-spec rule removes such a mechanism; the cost is
-     a proof made later or once more, no funds (ZAP-0060, PQP-0093). Its reading of a `dead` job is withdrawn by
-     call 307. It said: Zether, a `dead / POOL_REPROVE` job is read by its own attempt's facts (consumption at a
+     a proof made later or once more, no funds (ZAP-0060, PQP-0093). Its reading of a `dead` job was withdrawn by
+     call 307, itself withdrawn by call 308. It said: Zether, a `dead / POOL_REPROVE` job is read by its own attempt's facts (consumption at a
      final block, that attempt's bound, both windows at the head) and gets at most one build from those reads; this
      design, `POOL_REPROVE` names no cause, the SDK reads each input the entry's proof binds and rebuilds by that
      input's own rule, an expired step 2, step B or link proved again by its own rule (P-R13), a merged hidden
      withdraw ending its attempt on a rotated recipient key (P-R14) (owner: no, the owner may override; SPECIFIED).
-307. Both designs, replacing call 306's reading of a `dead` job: the SDK keeps no rule per error and none per
-     changed input. A job read `dead`, whatever its error (`POOL_REPROVE`, "expired before submit", any other) and
-     whether or not it was read `queued` before, tells the SDK only that its relayer holds no live job of the
-     operation. It ends no row, no operation and no obligation in contract state: a row ends by the terminal facts
-     (ZAP-0077, PQP-0116), and an unconsumed credit, a pending step B and a pending link have no deadline. For an
-     operation that has not ended the SDK reads its inputs from state again and runs the operation's own build rule
-     as at its first submission: landed or consumed, nothing; an obligation pending, that entry by its own rule
-     (step 2; step B at the recipient's current version; the link); else the first attempt's build again; one build
-     per `dead` job, under the kept request and confirmation, never for a relayer that holds a live job of the
-     operation (call 306's part that stands). The one outcome the build rule lacked is stated: a merged hidden
-     withdraw whose kept bundle the SDK's reads show superseded proves nothing (`PayoutBundleNotCurrent`, the SDK's
-     existing refusal, before any path is read or proof made, at a first submission too), its attempts live until
-     their bounds, a payout to the rotated recipient being a new withdraw from its new request. Why: the dispatch
-     drew new cases in three rounds running (B-23; call 305 after Z-R6 and P-R8; call 306 after Z-R11 to Z-R12 and
-     P-R13 to P-R14; fix re-read 3's Z-R16, P-R18, P-R19), and the owner's lean-spec rule removes a mechanism whose
-     review does not converge; the cost is a proof made again where the dead attempt's might have served, no funds
-     (ZAP-0060; PQP-0092, PQP-0116; owner: no, the owner may override; SPECIFIED).
+307. Withdrawn by call 308. It said: both designs, a job read `dead`, whatever its error, tells the SDK only that
+     its relayer holds no live job of the operation; for an operation that has not ended the SDK reads state again
+     and runs the operation's build rule as at its first submission, one build per `dead` job; this design, a merged
+     hidden withdraw whose kept bundle the SDK's reads show superseded is refused `PayoutBundleNotCurrent` before
+     any proof, at a first submission too (fix re-read 3's Z-R16, P-R18, P-R19).
+308. Both designs, replacing call 307, call 306's reading of a `dead` job and the B-23 rule: the SDK builds nothing
+     automatically after a job reads `dead`. A job read `dead`, whatever its error (`POOL_REPROVE`, "expired before
+     submit", any other) and whether or not it was read `queued` before, ends the SDK's work on that attempt: no
+     proof and no post because of it, no cause read from it, no relayer taken as free by it, and no further attempt
+     of that operation's first spend built by the SDK. The status stays a hint: it ends no row and no operation (a
+     row ends by the terminal facts, ZAP-0077, PQP-0116), and the SDK reports the operation's state with the job's
+     status and error. An obligation in contract state (an unconsumed credit, a pending step B, a pending link) is
+     never ended by an attempt and never driven by a `dead` reading: it proceeds by its own rule alone, as that
+     rule read before B-23 (step 2 by PQP-0091, the kept proof posted again, a new proof only for an expired struct
+     or a changed proof-bound input; step B and the link by the spending wallet's rule, PQP-0092). A new attempt
+     starts only when the caller calls the withdraw again: a new operation and a first submission from state read
+     then. No node change: an entry's `intent_id` is the node spec's (ZAP-0090, PQP-0129), a post under an id whose
+     row is `dead` is a first post at the next origin generation, one under an id whose row is live answers `200`
+     with that row's state, and the SDK passes the answer on. Before any job of the operation reads `dead` nothing
+     changes: the next relayer on a refusal, and call 306's part that stands (no attempt proved ahead and held; an
+     attempt built only for a relayer holding no live job of the operation). Call 307's refusal of a merged hidden
+     withdraw from a superseded bundle is withdrawn with it: a first submission does not need it, since the node's
+     simulation refuses such a withdraw and nothing is spent (PQP-0092 "A stale bundle", as before call 307), and
+     `PayoutBundleNotCurrent` is the issuing call's refusal only, as before. Why: the reading of a `dead` job drew
+     new P2 rows in four rounds running (B-23; call 305 after Z-R6 and P-R8; call 306 after Z-R11 to Z-R12 and
+     P-R13 to P-R14; call 307 after Z-R16, P-R18, P-R19; fix re-read 4's Z-R20, Z-R21, P-R23 to P-R25), and the
+     owner's lean-spec rule removes a mechanism whose review does not converge. Cost: after a `dead` job a
+     withdraw goes on only by the user's word, with a new proof; no funds (ZAP-0060; PQP-0092, PQP-0093, PQP-0101,
+     PQP-0116; owner: no, the owner may override; SPECIFIED).
 
 ## 18. Open questions for the owner
 
