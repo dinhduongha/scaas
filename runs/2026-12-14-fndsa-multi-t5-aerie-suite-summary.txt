@@ -25,8 +25,17 @@ Edited tests (patch 0005): 25 test functions whose code, helper in the same file
   Pins old -> new: runs/2026-12-14-fndsa-multi-t5-pins.txt.
 Not edited, still FN-DSA-named: witness native::target fixed_mode_framing_absorbs_salt_hpk_and_two_zero_bytes (it
 compares the carrier with the helper, passes either way); aerie-falcon-native tests/fn_dsa_differential.rs (codec only).
-Stale and not run: the 4 ignored large-batch pins PIN_512_LARGE, PIN_1024_LARGE, PIN_512_COMMON_LARGE,
-PIN_1024_COMMON_LARGE (upstream's release-profile runs at N = 4096 / 2048).
+Ignored large-batch pins, run once by hand (controller call 2026-12-14), each alone:
+cargo test --locked --profile ci -p aerie-prover --features internals --lib -- --ignored --exact protocol::transport::tests::<name>
+under scripts/capped, CAPPED_MEM=4G (the suite was oomd-killed at 3G), CARGO_BUILD_JOBS=2.
+test | N | proof bytes | wall | max RSS (KB) | pin old -> new | rc after repin
+large_batch_proof_bytes_are_pinned | 4096 | 228203 | 7:32 (incl. compile) | 3375056 (incl. compile) | 29c171d4... -> fcd04073... | 0
+falcon_1024_large_batch_proof_bytes_are_pinned | 2048 | 146423 | 0:15.9 | 351756 | 50a1accf... -> 7a3928f9... | 0
+common_salt_large_batch_proof_bytes_are_pinned | 4096 | 64516 | 0:12.0 | 358668 | bc1e87a3... -> c5ff536c... | 0
+falcon_1024_common_salt_large_batch_proof_bytes_are_pinned | 2048 | 64506 | 0:15.4 | 355640 | 004f7188... -> 32f723fe... | 0
+After the repin and reinstall, the same four runs: 1 passed / 0 failed each (wall 7:41.00 incl. compile, 0:13.92,
+0:12.18, 0:13.59; max RSS 3423452 incl. compile, 354180, 352464, 353716 KB).
+Full digests: runs/2026-12-14-fndsa-multi-t5-pins.txt.
 
 binary | passed | failed | ignored
 aerie/aerie (src/lib.rs) | 0 | 0 | 0

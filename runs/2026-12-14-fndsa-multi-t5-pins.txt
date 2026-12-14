@@ -12,3 +12,7 @@ identifier | aerie-prover/src/protocol/transcript.rs | golden PCS session Falcon
 fixture+identifier | aerie-prover/tests/protocol_roundtrips.rs | wire golden Falcon-512 | ba20de32370249784c46a80b336dfa2edf346fc06cd930809cf34362cd02fdb2 -> 6efae572c2d3a6e1439e025ae1257dc9fb87c825577257887a5a33ef78c3e2b6
 fixture+identifier | aerie-prover/tests/protocol_roundtrips.rs | wire golden Falcon-1024 | 68a463867865df63eb85f4ca7c85b4d041a8278ec7d09b0ece9b8c50d315bf67 -> e624a81c76545707d9300d7130a611d9a537ca2f3e19961aab650e24a1006798
 identifier | aerie-prover/src/protocol/transcript.rs | golden PCS session Falcon-1024 | 1cae25b63226f0f9849a684fda1b8f3f26ed93bac0e184f7351e975e094355ed -> 1957fb73119c61d4f54994b9e1b0e887e095dfda1cde95da7b594f6930aebd3e
+identifier | aerie-prover/src/protocol/transport.rs | PIN_512_LARGE (constructed, N = 4096), ignored upstream, run once by hand | 29c171d45842b1efa00e30947f022180 -> fcd040731672e0b46d341bcb33c8a10d
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_1024_LARGE (honest, N = 2048), ignored upstream, run once by hand | 50a1accf22b78d4f7b96f1e443ea3759 -> 7a3928f9defa1a13d032511d85e01c03
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_512_COMMON_LARGE (honest, N = 4096), ignored upstream, run once by hand | bc1e87a3b4064e3068ea582589d345e1 -> c5ff536cab3b88220a26cac1200ec244
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_1024_COMMON_LARGE (honest, N = 2048), ignored upstream, run once by hand | 004f71882d7b838fd48b43d54211c6d4 -> 32f723febe5b86821d318741c9175a31

@@ -652,7 +652,7 @@ index 572985c..5b3c844 100644
              };
              assert_eq!(prover_session, golden);
 diff --git a/crates/aerie-prover/src/protocol/transport.rs b/crates/aerie-prover/src/protocol/transport.rs
-index bc75464..d3227fc 100644
+index bc75464..76006a4 100644
 --- a/crates/aerie-prover/src/protocol/transport.rs
 +++ b/crates/aerie-prover/src/protocol/transport.rs
 @@ -1004,12 +1004,12 @@ mod tests {
@@ -661,16 +661,20 @@ index bc75464..d3227fc 100644
  
 -    const PIN_512: &str = "d9917aa254074917bf6dd24009edbd34";
 -    const PIN_1024: &str = "e21ae4a69bd8b9179e3e2cda62d3e8cc";
-+    const PIN_512: &str = "f87d81f45db1b6cc322ede7e240b32c5";
-+    const PIN_1024: &str = "176d19c43c7ebccd73e590fc4ee5ac8a";
-     const PIN_512_LARGE: &str = "29c171d45842b1efa00e30947f022180";
-     const PIN_1024_LARGE: &str = "50a1accf22b78d4f7b96f1e443ea3759";
+-    const PIN_512_LARGE: &str = "29c171d45842b1efa00e30947f022180";
+-    const PIN_1024_LARGE: &str = "50a1accf22b78d4f7b96f1e443ea3759";
 -    const PIN_512_COMMON: &str = "c43c657243f2245c7d6e03387819b0e5";
 -    const PIN_1024_COMMON: &str = "1d2a69d997f41f413751b498ce7a3fea";
+-    const PIN_512_COMMON_LARGE: &str = "bc1e87a3b4064e3068ea582589d345e1";
+-    const PIN_1024_COMMON_LARGE: &str = "004f71882d7b838fd48b43d54211c6d4";
++    const PIN_512: &str = "f87d81f45db1b6cc322ede7e240b32c5";
++    const PIN_1024: &str = "176d19c43c7ebccd73e590fc4ee5ac8a";
++    const PIN_512_LARGE: &str = "fcd040731672e0b46d341bcb33c8a10d";
++    const PIN_1024_LARGE: &str = "7a3928f9defa1a13d032511d85e01c03";
 +    const PIN_512_COMMON: &str = "c5170d06c87c78029a5f89a99b8d05af";
 +    const PIN_1024_COMMON: &str = "bae3bd78de237c9021aa0473250c280a";
-     const PIN_512_COMMON_LARGE: &str = "bc1e87a3b4064e3068ea582589d345e1";
-     const PIN_1024_COMMON_LARGE: &str = "004f71882d7b838fd48b43d54211c6d4";
++    const PIN_512_COMMON_LARGE: &str = "c5ff536cab3b88220a26cac1200ec244";
++    const PIN_1024_COMMON_LARGE: &str = "32f723febe5b86821d318741c9175a31";
  
 diff --git a/crates/aerie-prover/tests/protocol_roundtrips.rs b/crates/aerie-prover/tests/protocol_roundtrips.rs
 index 38bda22..bf8aba0 100644

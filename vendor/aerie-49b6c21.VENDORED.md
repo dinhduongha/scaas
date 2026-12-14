@@ -40,11 +40,11 @@
     pins `SHAKE256(salt || message)`, and the batch test's lengths sit at the rate boundaries of the 40-byte frame.
     Identifiers: the `r3` / `r3p` literals, the magic of the two committed per-record fuzz seeds, and the golden and
     proof digests they move, each old -> new in `runs/2026-12-14-fndsa-multi-t5-pins.txt`. No adversarial test is
-    weakened or removed; the four ignored large-batch proof pins are not rerun (their N = 2048 / 4096 runs are
-    upstream's release-profile checks) and stay stale.
+    weakened or removed. The four ignored large-batch proof pins (N = 2048 / 4096) were run once by hand and repinned
+    the same way.
 - **Installed tree** (the pins `install` and `check` require): commit as above; sha256
-  `37e492d8c31011315f70e6f9060ac2ddaefea1fbcbdc238a5bdc70f1ecfc90e4`; git tree id
-  `5d2c683df47b63480313b285e895bc7a02baec6e`.
+  `60efb6722818ece35040f77ebadd7b08c05a36818903e97f41fec0f342764f89`; git tree id
+  `12b9ef5e42d48adf60fd373764df612531de68be`.
 - **Lock rule** (CTR-PQZ-0049; checked by `scripts/aerie_lock_check.py lock <Cargo.lock>`, which reads the two tables
   below). Every crates.io and git package that an `aerie-*` or `akita-*` package reaches, in this tree's lock and in any
   lock that builds the crate, is the one of Aerie's own `Cargo.lock` at the pin, version and source, except the rows of
