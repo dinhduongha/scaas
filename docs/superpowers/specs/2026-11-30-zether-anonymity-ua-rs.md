@@ -259,7 +259,11 @@ breaks them; a per-version handle issues only when one of its carried entries de
 Change of 2026-12-14 below). **An export is made only from confirmed dedications** (Codex L3L4 D-3, E-4): a handle that would refuse a
 request with `KemDedicationsUnconfirmed` (a wallet restored from the seed before its confirmation, or any handle that
 saw a version outside those its sealed store knows) refuses an export the same way (the SDK's refusal, ZAP-0077),
-since the import reads every listed version its list does not name as shared; an empty list is exported only as the
+since the import reads every listed version its list does not name as shared; before a shared or a full export the
+handle first makes the issuance's read of its UA's `paymentKemVersions` (one final block, the same read rule), so a
+version another device of the same seed published since its last scan is seen and refuses the export until
+confirmed, and a read that fails exports nothing; a per-version export carries its own version's entries only and
+makes no such read (the class of P-1 of the PQZ design's fix re-read of 2026-12-14, checked here); an empty list is exported only as the
 user's confirmed answer. The carried list is complete for the versions the registry listed at the export: a version the import
 lists that no entry names is taken as shared, and the import's display shows every listed version with its status
 (dedicated to a token by a carried entry, or shared) before the handle issues; a version published and dedicated
@@ -485,7 +489,7 @@ records under its pool): a dedication list spans chains and tokens, and a role-2
 payment KEM version, which is per UA (ZAP-0054). The type encoding is the plan's. The record call returns the plaintext to the SDK, which a
 kept entry's never does, and the two forms never cross: each of these is one refusal (`Aead` or `Argument`),
 nothing returned: a kept entry handed to the record call, a record handed to a pool call as an entry, a record of
-another UA, handle tier, type or scope, and one changed in one byte. The SDK puts no `ρ`, seed or key in a record.
+another UA, handle tier, type or scope, and one changed in one byte. The SDK puts no `ρ`, seed or secret key in a record (a paid request's public `kemPk` is kept, ZAP-0078).
 A record is outside seed-only recovery, as ZAP-0078 says. Tests: the dedication list of a UA with tokens on two
 chains sealed under the UA's scope, the process restarted over a plain `SecureStore`, opened and used by a request
 on each chain; that record opened under another UA, as another type and under a pool's scope, each refused; a kept
@@ -547,6 +551,17 @@ holder opens it (under `CREATOR` with `ρ`, so the note's nullifier); a replaced
 payee rebuilds another leaf and drops it. Tests: a hidden and a public deposit whose request's `kemPk` and matching
 `kemPkHash` alone were replaced after the terms were given, and one whose `k` alone was: nothing signed, nothing
 sealed, each; the unchanged request signed as the control; a mutant that leaves either term out of the comparison
+killed by its case. **A withdraw's in-pool payee is compared too** (Codex fix re-read of 2026-12-14, Z-1; as the PQZ
+design's proving call, PQP-0114): under `CREATOR` the proving call of a withdraw, public or hidden-amount, takes the
+confirmed payee (the five terms) and the amount it receives as named fields and refuses (`Argument`, no proof,
+nothing sealed) when they differ from the request its delivery is sealed to and the change it builds. The
+confirmation alone binds the first proof, which is made before the review. A proof made again under the same
+approval (another relayer at the confirmed fee, a stale root; ZAP-0059, ZAP-0060) would otherwise seal to whatever
+request it is handed: one with the same UA, version and `a_k` but another `kemPk` and its matching hash passes the
+payer's checks, and its holder opens the delivery, `ρ′` included. Tests: for each of the two withdraws a second
+proof asked with the request's `kemPk` and matching `kemPkHash` replaced, then with `k` alone replaced, the
+confirmed terms unchanged: no proof and nothing sealed, each; the unchanged request proved again as the control; a
+mutant that leaves either term out of the comparison, and one that skips it on the hidden-amount withdraw, each
 killed by its case. **The cooperative ragequit's owner
 proof** (ZAP-0022; review U-6) is approved, not signed: the owner's facade proves only after a confirmation row naming
 the label's depositor as the payee of the whole note and the note's value, and that the ragequit publishes the

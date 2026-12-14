@@ -439,7 +439,8 @@ never confirmed.
 Task 10), under a pool's scope or, for the dedication list and a cosigner's role-2 attestations, the UA's; the
 openings stay kept entries the SDK never opens. Tests: `ua_scope_records_survive_reopen_without_a_token` (a role-2
 attestation and a two-chain dedication list, over a plain `SecureStore`); mutant `store-ua-record-under-a-pool-scope`
-killed by it.
+killed by it. The UA's scope is the spend handle's alone (ZAP-0074; fix re-read Z-3): a view handle is per pool and keeps its
+dedication list under its pool's scope; test `imported_view_handle_dedication_list_reopens_under_its_pool_scope`.
 
 - [ ] **Step 1: tests:** each record kind written, the SDK reopened over the same store, read back equal; the raw
   stored bytes hold no label, value, UA of a payee or `kemPk` in clear (a byte search, with a clear-store positive
@@ -778,7 +779,9 @@ only on the group's explicit choice, ZAP-0053's custody terms shown before any p
   `zether_anon_publish_request` each under a dedicated version on a UA with no version: version 1 registered first,
   then the dedicated one, and only the dedicated request issued; the same on a UA that already has version 1: no
   second version-1 send; a UA whose only version is a dedicated one published first: version 1 still registered
-  first).
+  first); a dedicated version already registered is not sent again (the class of the PQZ fix re-read's P-2):
+  `sparse_registry_with_a_dedicated_version_sends_version_1_only`, one case per call, the request issued under the
+  held record (red on a second write, `UAKemVersion`).
 - [ ] **Steps 2–4:** red, implement, green; G-sdk.
 - [ ] **Step 5: Mutants** (`ZPL4_TASK=11`): `first-receive-request-before-final`; `first-receive-signs-at-confirm`
   (the second step signed and written with the first); `first-receive-on-view-handle`;
@@ -943,7 +946,15 @@ handle's type: the SDK holds no flag that grants a right.
 **Restated from the spec (2026-12-14; owner: yes; the PQZ re-read's C-1):** `zether_anon_view_key_import`'s display says, for a per-version handle, that it issues for its token (a carried
 entry dedicates it) or that it watches only (ZAP-0087's Change of 2026-12-14); where this task's tests issue a
 request on a per-version view handle, its bytes carry the token's entry. Test:
-`per_version_import_display_says_issues_or_watch_only`.
+`per_version_import_display_says_issues_or_watch_only`; the export's confirmation the same, for bytes with the entry
+and with none (fix re-read Z-4): `per_version_export_display_says_issues_or_watch_only`.
+
+**Restated from the spec (2026-12-14; the class of the PQZ fix re-read's P-1):** ZAP-0077's view-key row, ZAP-0087: a shared or a full export first makes the issuance's read of the UA's
+`paymentKemVersions`; a version another device published since the last scan refuses it
+(`KemDedicationsUnconfirmed`) until confirmed, a failed read exports nothing, a per-version export makes no such
+read. Tests: `stale_store_shared_and_full_export_refused_until_the_new_version_is_confirmed` (red on a store-only
+gate), `per_version_export_makes_no_version_read` (the control), `export_with_a_failed_version_read_exports_nothing`;
+mutant `export-skips-the-version-read`.
 
 - [ ] **Step 1: tests:** a full export from an incoming handle and a shared or another version's export from a
   per-version handle refused; a per-version export from a shared handle and the spend handle's exports as controls;
@@ -1147,7 +1158,8 @@ handle is refused.
 **Restated from the spec (round 2):** ZAP-0077's stated limit (owner 2026-12-13, review B-1): a plain public-amount withdraw whose note another device of the same seed spends with the same amount and fee leaves no record of who was paid; no event read or record field is added to decide it (`payout: unproven` as before).
 
 **Restated from the spec (2026-12-14; the PQZ re-read's class A-1):** the confirmation's payee, when it comes from a request, shows the request's `kemPkHash` and `k` beside the
-recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer).
+recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The confirmed payee terms and the amount the payee receives are handed to L3's proving call as named
+fields (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; L3 Task 17).
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
@@ -1178,6 +1190,10 @@ another UA than the credit's recipient; the gas row takes the dearest variant ov
 columns (Task 17).
 
 **Restated from the spec (round 2):** ZAP-0077 (round-2 review Z-13): the prover's input refusal for a mismatched recipient pair reaches the caller as `AnonRecipientKeyMismatch`, zero sends; the SDK checks nothing more. Test (round-2 reread Z2-4): a `Y_rcpt` of another UA refused under that name, zero sends; the recipient's own key proved as control.
+
+**Restated from the spec (Codex fix re-read of 2026-12-14, Z-1, Z-4):** the confirmation of a `CREATOR` in-pool transfer shows the payee's five terms here as Task 22's does, and they are
+handed with the payee's amount to L3's proving call as named fields (ZAP-0075; L3 Task 17). Test:
+`hidden_withdraw_confirmation_shows_the_request_kem_hash_and_k`.
 
 - [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
   the three modes; a wrong `Y_rcpt` reaching the caller as `BadCreditSigma` from the simulation, with no SDK
@@ -1317,6 +1333,14 @@ store that fails the next write, or a fresh `Sdk` over the same store, then `res
 payer nonce follows OPL-0004's row for a decrypting or a non-decrypting operation as Task 2 placed the class; the
 operation's public state says, for a sent pool row, that it may still land until its block bound or until its
 record is written, whatever a relayer answered, and never "failed" or "cancelled" (OPL-0008, ZAP-0077).
+
+**Restated from the spec (Codex fix re-read of 2026-12-14, Z-1):** ZAP-0059: a build for the next relayer and a re-proof on a stale root hand the proving call the in-pool payee's terms and the
+request the user confirmed, kept with the operation, never ones taken again from the caller; a request replaced
+between two attempts is `Argument` at ZAP-0075's comparison, no proof, zero sends. Tests, each for
+`zether_anon_withdraw` and `zether_anon_withdraw_hidden`:
+`second_build_refused_on_a_request_replaced_between_attempts` (`kemPk` with its matching `kemPkHash`, then `k`
+alone; after a relayer's refusal and after a stale root), `second_build_with_the_confirmed_request_sent` (the
+control); mutant `rebuild-takes-the-request-again`.
 
 **Restated from the spec (round 2):** ZAP-0059 (round-2 review Z-6): the wait is for an admitted job only: an intake refusal (`POOL_ROOT_STALE` among them) queues nothing and leaves no job (NODE-GW-0003), so the re-proved attempt goes to the same relayer at once. Tests: one relayer, a stale root refused at intake: the re-proved attempt sent to it at once; the same relayer holding an admitted stale job: the re-proved attempt held until that job reads `dead`.
 

@@ -772,7 +772,11 @@ changed in one byte, is refused with nothing returned. The type encoding is this
 Tests: `record_sealed_and_opened_under_ua_scope`, `record_refused_under_other_ua_type_scope` (three cases, the
 matching open as control), `kept_entry_refused_by_record_call`, `record_refused_as_entry_by_a_pool_call`,
 `record_one_byte_changed_refused`. Mutants: `record-aad-without-type`, `record-aad-without-scope`,
-`record-key-is-the-box-key` (a kept entry opens as a record), each killed by its case.
+`record-key-is-the-box-key` (a kept entry opens as a record), each killed by its case. **Added (fix re-read of 2026-12-14, Z-2):** the refusal cases do not kill the last two (with the key equal the
+associated data still differs, and without the scope in the associated data the key still does), so the record
+key and associated data are known answers, as the box's are (R3-5): `record_key_and_aad_known_answers`, the
+UA's scope and a pool's, then one row per field changed alone (the label, the type, the scope), each carrying
+both values, which kills them; `record_refused_under_other_ua_type_scope` takes a fourth case, another tier.
 
 - [ ] **Step 1: tests:** every seal and open row of `delivery.json`; `open_returns_no_rho`; a note for `a_k`
   delivered under another version dropped (R-6); under `CREATOR` a `passed = 0` delivery reported unpassed
@@ -977,7 +981,9 @@ its version. The refusal (`KemVersionDedicated`) is the SDK's (L4 Task 13); this
 Required of this task, already among its properties: the import returns the handle's scope and version and the
 carried entries byte for byte, so the SDK can decide; the export's shown terms for a per-version key (ZAP-0075's
 row, Task 19) say that the importing device issues only when the bytes dedicate the token to it. Test:
-`per_version_import_returns_scope_version_and_entries` (an export with T → 2 and one with no entry).
+`per_version_import_returns_scope_version_and_entries` (an export with T → 2 and one with no entry). Task 19's display
+table carries both outcomes of the export's row (fix re-read Z-4): `per_version_export_terms_say_issues_or_watch_only`.
+The export's version read and its refusal are the SDK's too (L4 Task 16; the class of the PQZ fix re-read's P-1).
 
 - [ ] **Step 1: tests** (ZAP-0076's list): an export refused unconfirmed; `view_key_fields_by_tier` (the three
   exportable forms' exact fields against `derivations.json`, the spend handle as issuer and control; no field of a
@@ -1206,6 +1212,15 @@ round 4, R4-3): the change of a partly spent imported root is spendable as any o
 no head entry handed is `Argument`, no proof: a run of `poolRecover` comes first. **A head of unknown value
 proves nothing** (owner 2026-12-14; fix round 4, R4-4): a call handed a `head, value unknown` entry for its note
 is `Argument`, no proof.
+
+**Restated from the spec (Codex fix re-read of 2026-12-14, Z-1):** ZAP-0075 "A withdraw's in-pool payee is compared too". Required properties: under `CREATOR` the proving call of the public and of the hidden-amount
+withdraw takes the confirmed payee (recipient UA, KEM version, `kemPkHash`, `k`, `a_k`) and the amount it receives
+as named fields and compares them with the request its delivery is sealed to (Task 10) and the change it builds;
+one that differs is `Argument`, no proof, nothing sealed. Tests, each for both withdraws:
+`withdraw_refused_on_replaced_kem_key` (the request's `kemPk` and matching `kemPkHash` replaced, the confirmed
+terms unchanged), `withdraw_refused_on_replaced_k`, `withdraw_refused_on_another_payee_amount`,
+`withdraw_proved_again_with_the_confirmed_request` (the control). Mutants: `wd-payee-kemhash-unchecked`,
+`wd-payee-k-unchecked`, `wd-hidden-payee-uncompared`, each killed by its case.
 
 - [ ] **Step 1: tests:** under `vectors`, each row of the six files above reproduced byte for byte, each file's
   count asserted against the count on `dev` (8, 3, 7, 1, 2, 2; a loop over an empty list is a failure), a row made
