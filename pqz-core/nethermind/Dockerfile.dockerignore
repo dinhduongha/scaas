@@ -42,6 +42,12 @@
 !smartcontracts/evm/lib/openzeppelin-contracts
 !smartcontracts/evm/lib/forge-std
 !smartcontracts/vectors/fndsa/verify.json
+# fndsa512-multi (plan 2026-12-13-fndsa-multi-l01 Task 13b): pqz-ffi's feature fndsa-multi builds the crate over the
+# vendored Aerie and Akita (core group, patched as installed and checked); ffi/build.rs reads kat-1 of vectors.json
+!pqz-core/fndsa-multi
+!vendor/aerie-49b6c21
+!vendor/akita-e023b6a
+!smartcontracts/vectors/fndsa-multi/vectors.json
 # op 15's pairs (ffi/build.rs, PQP-0051): each pool set's selftest.json and the two proofs it names (L0 review V-1)
 !smartcontracts/vectors/pqz-pool/*/selftest.json
 !smartcontracts/vectors/pqz-pool/*/proofs/RAGEQUIT-PUB-A0C0L0U0-*.bin.json

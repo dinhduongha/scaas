@@ -49,7 +49,8 @@ if [ -n "${FFI_REV:-}" ]; then
     # the core group into it, checked, before any build (the Dockerfile's rust stage checks it again before cargo)
     # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
     git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST \
-        $(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json) |
+        $(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- scripts/vendor.sh vendor smartcontracts/vectors/fndsa/verify.json \
+            smartcontracts/vectors/fndsa-multi/vectors.json) |
         tar -x -C bin/ffi-src
     if [ -f bin/ffi-src/scripts/vendor.sh ]; then
         run sh bin/ffi-src/scripts/vendor.sh install core
@@ -69,7 +70,8 @@ elif [ -n "$(find "$ROOT/vendor" -maxdepth 1 -type l)" ]; then
     # copied; install writes the forge links inside the copy and fetches nothing that passes its pin
     rm -rf bin/ffi-src && mkdir -p bin/ffi-src/vendor
     (cd "$ROOT" && git ls-files -coz --exclude-standard -- LICENSE scripts/vendor.sh pqz-core smartcontracts/vectors/pqz \
-        smartcontracts/vectors/pqz-pool smartcontracts/vectors/fndsa/verify.json ':(exclude)pqz-core/nethermind/runs' \
+        smartcontracts/vectors/pqz-pool smartcontracts/vectors/fndsa/verify.json smartcontracts/vectors/fndsa-multi/vectors.json \
+        ':(exclude)pqz-core/nethermind/runs' \
         ':(exclude)pqz-core/research' | tar -c --null -T -) | tar -x -C bin/ffi-src
     for P in $(sed -n 's/^core|\([^|]*\)|.*/\1/p' "$ROOT/scripts/vendor.sh"); do
         cp -RL "$ROOT/vendor/$P" bin/ffi-src/vendor/

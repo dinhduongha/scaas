@@ -2,7 +2,7 @@
 # (the frontend pinned by digest like every image below, review S-3; the 1.29 the pinned builds resolved. Review by 2026-12-31.)
 # P6f D13: scaas/nethermind-pqz:2.2.0-pqz<n> = the pinned Nethermind 2.2.0 image + /nethermind/plugins/{Nethermind.Pqz.dll,
 # libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt, LICENSE-falcon-rs.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
-#   ffi   - libpqz_ffi.so (release, features pqzl-rust + set-$PQZ_SET, no prove, no test-hooks)
+#   ffi   - libpqz_ffi.so (release, features pqzl-rust + set-$PQZ_SET + fndsa-multi, no prove, no test-hooks)
 # ARG PQZ_SET (default n2304-kmax4096, pqz-ffi's default set): the parameter set of the library and of the plugin
 # (-p:PqzSet; SelfTest.cs holds each set's reviewed library hash; review R4-C3 / part b of the R0 review fix)
 #   node  - the node image (default)
@@ -49,6 +49,10 @@ COPY --from=ffisrc /pqz-core/pqzl/rust pqz-core/pqzl/rust
 COPY --from=ffisrc /pqz-core/stmt pqz-core/stmt
 COPY --from=ffisrc /pqz-core/pqzh/ligero pqz-core/pqzh/ligero
 COPY --from=ffisrc /pqz-core/ffi pqz-core/ffi
+# fndsa512-multi (plan 2026-12-13-fndsa-multi-l01 Task 13b): the crate pqz-ffi's feature fndsa-multi builds (its Aerie
+# and Akita come with vendor/ below), and the vector file ffi/build.rs reads OP_SELFTEST's kat-1 from
+COPY --from=ffisrc /pqz-core/fndsa-multi pqz-core/fndsa-multi
+COPY --from=ffisrc /smartcontracts/vectors/fndsa-multi/vectors.json smartcontracts/vectors/fndsa-multi/
 # the self-test's compiled-in REGISTER proofs (ffi/build.rs): every set's proof_<sys>.json (the context's allowlist,
 # Dockerfile.dockerignore; n2048-kmax1024's at the top of smartcontracts/vectors/pqz/)
 COPY --from=ffisrc /smartcontracts/vectors/pqz smartcontracts/vectors/pqz
@@ -67,7 +71,7 @@ RUN sh scripts/vendor.sh check core
 FROM rust AS ffi
 ARG PQZ_SET
 # the falcon-rs licence ships beside the library (vendor/falcon-rs-0.4.0/LICENSE = vendor/falcon-rs-0.3.1/LICENSE, MIT)
-RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-${PQZ_SET} \
+RUN cd pqz-core/ffi && cargo build --release --locked -j 2 --no-default-features --features pqzl-rust,set-${PQZ_SET},fndsa-multi \
  && mkdir /out && cp target/release/libpqz_ffi.so /out/ \
  && cmp /src/vendor/falcon-rs-0.4.0/LICENSE /src/vendor/falcon-rs-0.3.1/LICENSE \
  && cp /src/vendor/falcon-rs-0.4.0/LICENSE /out/LICENSE-falcon-rs.txt \
